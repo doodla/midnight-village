@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/stage_requests.dart';
+import '../data/game_service.dart';
 import '../domain/game_me.dart';
 
 /// The kinds of tap this phone sends during a game. Each is a lane of the
@@ -15,15 +15,32 @@ enum Leg {
   /// Waiting behind the one in flight (the latest tap of its kind).
   queued,
 
-  /// Sent, no answer yet.
+  /// Sent, no answer yet (it goes again by itself, `TapSending`).
   inFlight,
 
-  /// No answer came: it may not have arrived ("Try again").
+  /// Lost: no answer came, it may not have arrived ("Try again"). It still
+  /// goes again by itself.
   unsent,
 
   /// Answered (taken, or 409 stale): still shown until a `/me/` fetched
   /// after the answer comes back, so an older `/me/` cannot undo the tap.
   confirming,
+}
+
+/// How far this phone's latest tap of a lane has come, for the screens
+/// ([LiveGame.tapOf]).
+enum TapState {
+  /// Nothing tapped in this stage (and turn) that a `/me/` does not hold.
+  none,
+
+  /// On its way: from the tap on, and again from every new sending.
+  sending,
+
+  /// No answer came, though it was sent again: "Try again".
+  lost,
+
+  /// The server has it; a `/me/` read after its answer turns it to [none].
+  landed,
 }
 
 /// One tap's request in the [Outbox].
@@ -35,6 +52,7 @@ class OutboxItem {
     required this.key,
     required this.request,
     required this.leg,
+    this.asked,
     this.confirmAfter = 0,
     this.learned,
   });
@@ -46,8 +64,11 @@ class OutboxItem {
   /// past it, the item is gone, whatever its leg ([Outbox.afterFetch]).
   final String key;
 
-  /// The request as first made: a "Try again" sends exactly this.
+  /// The request as first made: every copy is exactly this.
   final StageRequest request;
+
+  /// When it was tapped, for a ready or a vote ([GameService.send]).
+  final int? asked;
   final Leg leg;
 
   /// While [Leg.confirming]: the first `/me/` fetch number sent after the
@@ -71,6 +92,7 @@ class OutboxItem {
     key: key,
     request: request,
     leg: leg ?? this.leg,
+    asked: asked,
     confirmAfter: confirmAfter ?? this.confirmAfter,
     learned: learned ?? this.learned,
   );
@@ -104,22 +126,27 @@ String? laneKey(OutboxLane lane, GameMe me) => switch (lane) {
 
 /// What this phone has tapped that `/me/` may not show yet, by lane: the
 /// one request per lane in flight, unsent or confirming, and the latest tap
-/// queued behind it. What the screens show of this phone's taps is derived
-/// from it ([on]); nothing else holds tap state.
+/// queued behind it. A confirming one stays underneath a newer tap that takes
+/// its place, until a `/me/` shows it. What the screens show of this phone's
+/// taps is derived from it ([on]); nothing else holds tap state.
 @immutable
 class Outbox {
-  const Outbox._(this._current, this._queued);
+  const Outbox._(this._current, this._queued, this._beneath);
 
-  static const empty = Outbox._({}, {});
+  static const empty = Outbox._({}, {}, {});
 
   final Map<OutboxLane, OutboxItem> _current;
   final Map<OutboxLane, OutboxItem> _queued;
+  final Map<OutboxLane, OutboxItem> _beneath;
 
   /// The request in flight, unsent or confirming.
   OutboxItem? current(OutboxLane lane) => _current[lane];
 
   /// The latest tap waiting behind it.
   OutboxItem? queued(OutboxLane lane) => _queued[lane];
+
+  /// The answered tap under it that no `/me/` has shown yet.
+  OutboxItem? beneath(OutboxLane lane) => _beneath[lane];
 
   /// The tap shown for [lane]: the latest one.
   OutboxItem? shown(OutboxLane lane) => _queued[lane] ?? _current[lane];
@@ -136,17 +163,38 @@ class Outbox {
       _queued.isNotEmpty ||
       _current.values.any((item) => item.leg != Leg.confirming);
 
-  Outbox withCurrent(OutboxItem item) =>
-      Outbox._({..._current, item.lane: item}, _queued);
+  Outbox withCurrent(OutboxItem item) {
+    final lane = item.lane;
+    final before = _current[lane];
+    return Outbox._(
+      {..._current, lane: item},
+      _queued,
+      item.leg == Leg.confirming
+          ? ({..._beneath}..remove(lane))
+          : before != null &&
+                before.id != item.id &&
+                before.leg == Leg.confirming
+          ? {..._beneath, lane: before}
+          : _beneath,
+    );
+  }
 
   Outbox withQueued(OutboxItem item) =>
-      Outbox._(_current, {..._queued, item.lane: item});
+      Outbox._(_current, {..._queued, item.lane: item}, _beneath);
 
-  Outbox withoutCurrent(OutboxLane lane) =>
-      Outbox._({..._current}..remove(lane), _queued);
+  /// The tap of [lane] is gone; the answered one under it shows again.
+  Outbox withoutCurrent(OutboxLane lane) => Outbox._(
+    {
+      for (final e in _current.entries)
+        if (e.key != lane) e.key: e.value,
+      lane: ?_beneath[lane],
+    },
+    _queued,
+    {..._beneath}..remove(lane),
+  );
 
   Outbox withoutQueued(OutboxLane lane) =>
-      Outbox._(_current, {..._queued}..remove(lane));
+      Outbox._(_current, {..._queued}..remove(lane), _beneath);
 
   /// After the `/me/` [me] of fetch number [fetch] is applied: a tap of a
   /// stage or turn that has ended is gone (queued, in flight or unsent: a
@@ -156,24 +204,45 @@ class Outbox {
     bool keep(OutboxItem item) =>
         item.key == laneKey(item.lane, me) &&
         !(item.leg == Leg.confirming && fetch >= item.confirmAfter);
-    return Outbox._(
-      {
-        for (final e in _current.entries)
-          if (keep(e.value)) e.key: e.value,
-      },
-      {
-        for (final e in _queued.entries)
-          if (keep(e.value)) e.key: e.value,
-      },
-    );
+    Map<OutboxLane, OutboxItem> kept(Map<OutboxLane, OutboxItem> items) => {
+      for (final e in items.entries)
+        if (keep(e.value)) e.key: e.value,
+    };
+    return Outbox._(kept(_current), kept(_queued), kept(_beneath));
+  }
+
+  /// How far the latest tap of [lane] has come, in [server]'s stage (and
+  /// turn).
+  TapState stateOf(OutboxLane lane, GameMe server) {
+    final item = shown(lane);
+    if (item == null || item.key != laneKey(lane, server)) return TapState.none;
+    return switch (item.leg) {
+      Leg.queued || Leg.inFlight => TapState.sending,
+      Leg.unsent => TapState.lost,
+      Leg.confirming => TapState.landed,
+    };
   }
 
   /// [server] with this phone's taps on it, each only for its own stage
   /// (and turn).
-  GameMe on(GameMe server) {
+  GameMe on(GameMe server) => _with(_with(server, beneath), shown);
+
+  /// [on], with a ready or a vote only once the server has it.
+  GameMe settledOn(GameMe server) => _with(
+    server,
+    (lane) => switch (lane) {
+      OutboxLane.ready || OutboxLane.vote => switch (current(lane)) {
+        final item? when item.leg == Leg.confirming => item,
+        _ => beneath(lane),
+      },
+      OutboxLane.choose || OutboxLane.ack => shown(lane),
+    },
+  );
+
+  static GameMe _with(GameMe server, OutboxItem? Function(OutboxLane) of) {
     var me = server;
     for (final lane in OutboxLane.values) {
-      final item = shown(lane);
+      final item = of(lane);
       if (item == null || item.key != laneKey(lane, server)) continue;
       me = switch (item.request) {
         ChooseRequest() => switch (item.learned) {
@@ -196,12 +265,14 @@ class Outbox {
   bool operator ==(Object other) =>
       other is Outbox &&
       mapEquals(other._current, _current) &&
-      mapEquals(other._queued, _queued);
+      mapEquals(other._queued, _queued) &&
+      mapEquals(other._beneath, _beneath);
 
   @override
   int get hashCode => Object.hash(
     Object.hashAllUnordered(_current.values),
     Object.hashAllUnordered(_queued.values),
+    Object.hashAllUnordered(_beneath.values),
   );
 }
 
@@ -226,10 +297,16 @@ final class Answered extends TapOutcome {
   const Answered(this.answer);
 
   final StageAnswer answer;
+
+  @override
+  bool operator ==(Object other) => other is Answered && other.answer == answer;
+
+  @override
+  int get hashCode => answer.hashCode;
 }
 
-/// "Try again" found, by fetching `/me/` first, that the lost request had
-/// landed: nothing was sent again.
+/// A `/me/` showed the tap stored before any answer to it came: it is not
+/// sent again.
 final class Landed extends TapOutcome {
   const Landed();
 }
@@ -264,4 +341,8 @@ enum DeclineReason {
 
   /// "Try again" with nothing unsent.
   nothingToRetry,
+
+  /// It waited for its next sending when a newer tap of its lane took its
+  /// place.
+  replaced,
 }

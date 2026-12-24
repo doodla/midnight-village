@@ -3,7 +3,7 @@ A late, lost vote or ready must not overwrite a newer tap (issue #16).
 
 A phone may send ``"asked"`` (its tap time in ms, increasing per phone) with a
 vote or a ready. Per lane (``vote``, ``ready``) the server keeps the newest
-``asked`` it applied and the stage it was for (``PlayerRole.asked``). A request
+``asked`` it judged and the stage it was for (``PlayerRole.asked``). A request
 for the SAME stage with an OLDER ``asked`` changes nothing: ``409 stale_request``.
 That check comes last, after every refusal there was before (``wrong_stage``,
 ``vote_locked``, a bad target), so those answer as they always did. A request
@@ -17,6 +17,9 @@ from __future__ import annotations
 
 import random
 from typing import Any
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 from rest_framework import status
@@ -62,6 +65,16 @@ def make_table(make_night):
 
 def vote(night: Night, who: str, target: str, asked: Any = None, *, lock=False):
     body: dict[str, Any] = {"target_player_id": pid(night, target), "lock": lock}
+    if asked is not None:
+        body["asked"] = asked
+    return send(night, who, "onuw:vote", staged(night, body))
+
+
+def give(night: Night, who: str, target: str | None, asked: int | None):
+    """A given vote, for a player or (``target`` None) for no one."""
+    if target is not None:
+        return vote(night, who, target, asked, lock=True)
+    body: dict[str, Any] = {"target_player_id": None, "lock": True}
     if asked is not None:
         body["asked"] = asked
     return send(night, who, "onuw:vote", staged(night, body))
@@ -179,7 +192,8 @@ class TestVote:
 
     def test_after_the_lock_the_old_rule_still_answers(self, voting) -> None:
         """After the lock a pick, older or newer, is ``vote_locked`` whatever
-        ``asked`` says; the same lock again is the same 200."""
+        ``asked`` says; the same lock again is the same 200, tapped earlier it is
+        stale."""
         night = voting
         assert vote(night, "seer", "wolf", 2000, lock=True).status_code == 200
 
@@ -187,10 +201,10 @@ class TestVote:
             reply = vote(night, "seer", "robber", asked)
             assert reply.status_code == status.HTTP_409_CONFLICT
             assert reply.data["code"] == "vote_locked"
-        for asked in (1000, 2000):
-            again = vote(night, "seer", "wolf", asked, lock=True)
-            assert again.json()["status"] == "submitted"
-            assert again.json()["target_player_id"] == pid(night, "wolf")
+        assert vote(night, "seer", "wolf", 1000, lock=True).data == stale(2000)
+        again = vote(night, "seer", "wolf", 2000, lock=True)
+        assert again.json()["status"] == "submitted"
+        assert again.json()["target_player_id"] == pid(night, "wolf")
         assert voted_for(night, "seer") == pid(night, "wolf")
 
     def test_a_stage_that_is_over_is_still_wrong_stage(self, voting) -> None:
@@ -395,6 +409,107 @@ class TestReady:
 
         assert night.refresh().phase == Phase.DISCUSSION
         assert {n: row(night, n).phase_ready for n in newest} == newest
+
+
+class TestAGivenVoteRepeated:
+    """A given vote that repeats the stored one changes no vote, and is a tap like
+    any other: the highest ``asked`` judged is the one kept."""
+
+    @pytest.mark.parametrize("target", ["wolf", None])
+    def test_a_vote_given_back_keeps_the_late_older_move_out(
+        self, voting, target
+    ) -> None:
+        """The hole: the Seer votes, moves to the Robber (that request is held up on
+        a dead line) and gives the first vote back. The Robber's arrives last."""
+        night = voting
+        assert give(night, "seer", target, 1000).status_code == 200
+        events = len(night.recorder.events)
+        back = give(night, "seer", target, 3000)
+        assert back.status_code == status.HTTP_200_OK
+
+        late = give(night, "seer", "robber", 2000)
+
+        assert late.status_code == status.HTTP_409_CONFLICT
+        assert late.data == stale(3000)
+        seer = row(night, "seer")
+        assert seer.vote_target_id == (target and pid(night, target))
+        assert seer.votes_for_no_one is (target is None)
+        assert seer.asked == {"vote": [stage_token(night.game), 3000]}
+        assert len(night.recorder.events) == events  # nobody hears of either
+
+    def test_a_repeat_tapped_earlier_is_stale_and_lowers_nothing(self, voting) -> None:
+        night = voting
+        give(night, "seer", "wolf", 3000)
+
+        assert give(night, "seer", "wolf", 1000).data == stale(3000)
+
+        assert row(night, "seer").asked["vote"][1] == 3000
+        assert give(night, "seer", "robber", 2000).data == stale(3000)
+        assert voted_for(night, "seer") == pid(night, "wolf")
+
+    @pytest.mark.parametrize("asked", [3000, None])
+    def test_the_same_tap_again_or_one_without_asked_writes_nothing(
+        self, voting, asked
+    ) -> None:
+        night = voting
+        first = give(night, "seer", "wolf", 3000)
+
+        with CaptureQueriesContext(connection) as queries:
+            again = give(night, "seer", "wolf", asked)
+
+        assert again.status_code == status.HTTP_200_OK
+        assert again.content == first.content
+        assert not [q for q in queries if q["sql"].startswith("UPDATE")]
+        assert row(night, "seer").asked["vote"][1] == 3000
+
+    @pytest.mark.parametrize(
+        ("target", "lock", "code"),
+        [
+            ("robber", False, "vote_locked"),
+            ("wolf", False, "vote_locked"),
+            ("seer", True, "invalid_target"),
+        ],
+    )
+    def test_a_tap_refused_for_another_reason_is_not_noted(
+        self, voting, target, lock, code
+    ) -> None:
+        """It was never the player's vote: the last vote they really gave, even one
+        tapped before it that arrives after it, is the one counted."""
+        night = voting
+        give(night, "seer", "wolf", 1000)
+
+        refused = vote(night, "seer", target, 3000, lock=lock)
+
+        assert refused.data["code"] == code
+        assert row(night, "seer").asked["vote"][1] == 1000
+        assert give(night, "seer", "hunter", 2000).status_code == 200
+        assert voted_for(night, "seer") == pid(night, "hunter")
+
+    @pytest.mark.parametrize("seed", range(8))
+    def test_given_votes_in_any_order_leave_each_phones_newest(
+        self, voting, seed
+    ) -> None:
+        """Seeded: four phones each give four votes between two targets (so votes are
+        given back), every request sent twice, all delivered shuffled."""
+        night = voting
+        rng = random.Random(seed)  # noqa: S311 (seeded test data, not secret)
+        taps = []
+        newest = {}
+        for who in NAMES[:4]:  # the fifth never votes: the stage stays open
+            pair = rng.sample([n for n in NAMES if n != who], 2)
+            for asked in (100, 200, 300, 400):
+                target = rng.choice(pair)
+                taps += [(who, target, asked)] * 2
+                newest[who] = target
+        rng.shuffle(taps)
+
+        for who, target, asked in taps:
+            assert give(night, who, target, asked).status_code in (200, 409)
+
+        assert {n: voted_for(night, n) for n in newest} == {
+            n: pid(night, t) for n, t in newest.items()
+        }
+        assert night.refresh().phase == Phase.VOTING
 
 
 def test_choose_and_the_results_ack_ignore_asked(make_table) -> None:

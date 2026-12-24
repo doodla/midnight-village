@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
@@ -12,6 +14,7 @@ import '../../../core/requests/player_request.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../design_system/primitives/countdown.dart' show Countdown;
+import '../../../core/websocket/reopen_on_network_return.dart';
 import '../../../core/websocket/socket_health.dart';
 import '../../../core/websocket/websocket_channel.dart';
 import '../../../design_system/night/night_pick.dart';
@@ -30,12 +33,14 @@ import '../domain/server_clock.dart';
 import '../domain/stage_progress.dart';
 import 'game_socket.dart';
 import 'outbox.dart';
+import 'tap_sending.dart';
 
 export 'outbox.dart';
 
 part 'live_game.g.dart';
 part 'live_game_state.dart';
 part 'live_game_events.dart';
+part 'live_game_sending.dart';
 part 'live_game_taps.dart';
 
 /// A game for the shell's screens, keyed by game id. The game id comes from
@@ -48,20 +53,20 @@ part 'live_game_taps.dart';
 /// same form ([GameEvent]); reconnect, resume and the stage's deadline fetch
 /// too. The screen is a function of fetched state alone.
 ///
-/// Taps out: through the [Outbox], one request per kind in flight, later
-/// taps coalescing to the latest, each keyed to its stage (and turn) and
-/// dropped when that ends. The shown state is derived from it.
+/// Taps out: through the [Outbox], one tap per kind on its way, later taps
+/// coalescing to the latest, each keyed to its stage (and turn) and dropped
+/// when that ends. One without an answer is sent again until the server has
+/// it ([TapSending]). The shown state is derived from it.
 ///
-/// Known and accepted: a request whose answer was lost but which the server
-/// processes later can land after a newer tap of the same lane (the latest
-/// is resent only after a fetch, but the server orders what it receives);
-/// closing that needs a per-phone sequence number on the server.
+/// A copy that reaches the server late cannot undo a newer tap: a choose says
+/// how many came before it, a ready and a vote when they were tapped
+/// (contract, section 9).
 ///
 /// Riverpod's own retry is off ([noRetry]): this notifier retries its
 /// fetches itself, and a Riverpod rebuild would drop the taps in flight.
 @Riverpod(retry: noRetry)
 class LiveGameNotifier extends _$LiveGameNotifier
-    with _LiveGameTaps, _LiveGameEvents {
+    with _LiveGameSending, _LiveGameTaps, _LiveGameEvents {
   StreamSubscription<dynamic>? _events;
   @override
   Timer? _healTimer;
@@ -70,10 +75,6 @@ class LiveGameNotifier extends _$LiveGameNotifier
   int _failedFetches = 0;
   Timer? _outcomeTimer;
   int _failedOutcomes = 0;
-  @override
-  Timer? _ackTimer;
-  @override
-  int _failedAcks = 0;
 
   /// Down, or not up yet: the next "connected" reads everything again
   /// (a socket that opens hears nothing said before it listened).
@@ -134,7 +135,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       _healTimer?.cancel();
       _retryTimer?.cancel();
       _outcomeTimer?.cancel();
-      _ackTimer?.cancel();
+      _stopSending();
     });
     ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
         ? state.value?.server.placeName ?? GamePlace.none
@@ -150,6 +151,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
       gameConnectionStateProvider(gameId),
       (_, next) => _onConnection(next.value),
     );
+    final returns = ref
+        .watch(networkReturnsProvider)
+        .listen((_) => _lineIsBack(sure: true));
+    ref.onDispose(() => unawaited(returns.cancel()));
     ref.listen(appResumesProvider, (_, next) {
       if (!next.hasValue) return;
       _serverClock.cameBack();
@@ -161,8 +166,12 @@ class LiveGameNotifier extends _$LiveGameNotifier
         return;
       }
       _healEverything();
+      _lineIsBack();
     });
     ref.listen(myTableProvider, (_, next) => _compareTable(next.value));
+    // A request is signed as whoever is signed in when it leaves: a tap of the
+    // player before is not sent as the next.
+    ref.listen(authProvider.select(_playerOf), (_, _) => _dropTaps());
 
     _building = true;
     _sentFetches++;
@@ -256,7 +265,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
   }) async {
     try {
       final fetched = await read;
-      if (ref.mounted) _accept(seq, fetched, crossed: answered());
+      if (!ref.mounted) return;
+      _accept(seq, fetched, crossed: answered());
+      _lineHeard(read: seq);
     } on NotFoundException {
       if (ref.mounted) _tableGone();
     } catch (e, stack) {
@@ -297,7 +308,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
     }
     _heldProgress = null;
     _viewsApplied++;
-    final outbox = (current?.outbox ?? Outbox.empty).afterFetch(me, seq);
+    final outbox = _afterRead(
+      (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
+      me,
+    );
     _set(
       current == null
           ? LiveGame._(server: me, outbox: outbox)
@@ -483,3 +497,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The quiet host line has been shown.
   void clearHostNotice() => _update((s) => s.copyWith(clearHostNotice: true));
 }
+
+/// The player this phone is signed in as.
+int? _playerOf(AuthState auth) => switch (auth) {
+  AuthAuthenticated(:final user) => user.id,
+  _ => null,
+};

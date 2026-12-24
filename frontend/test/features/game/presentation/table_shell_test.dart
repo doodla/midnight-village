@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
@@ -12,10 +13,12 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/live_game.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -331,6 +334,7 @@ void main() {
       expect(s.lastBody('/ready/'), {
         'stage': recordedMe('me_look_stage')['stage'],
         'ready': true,
+        'asked': isA<int>(),
       });
       replies.releaseAll();
       await s.settle(tester);
@@ -436,7 +440,9 @@ void main() {
     });
 
     testWidgets('a Ready that got no answer: "Not sent." and Try again, '
-        'which reads /me/ before sending again', (tester) async {
+        'which sends the same again at once and reads /me/ beside it', (
+      tester,
+    ) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_look_stage'),
@@ -452,12 +458,23 @@ void main() {
       expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
 
+      final body = s.lastBody('/ready/');
+      final replies = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/ready/',
+      );
+      await tester.pump(testHealTiming.maxRetry);
       s.answerPost('/ready/', 'game/ready_look');
-      final fetched = s.meFetches;
+      final (sent, fetched) = (s.posts('/ready/'), s.meFetches);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+      await tester.pump();
+      expect(s.posts('/ready/'), sent + 1);
+      expect(s.lastBody('/ready/'), body);
+      expect(said(BannerCopy.notSent), findsNothing);
+      replies.releaseAll();
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
-      expect(s.posts('/ready/'), 2);
+      expect(s.posts('/ready/'), sent + 1);
       expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
@@ -596,14 +613,146 @@ void main() {
       expect(_button(tester), NightCopy.chosen);
       final first = s.lastBody('/action/');
 
+      final replies = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/action/',
+      );
+      await tester.pump(testHealTiming.maxRetry);
       s.answerPost('/action/', 'game/choose_submitted_seer');
+      final sent = s.posts('/action/');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+      await tester.pump();
+      expect(s.posts('/action/'), sent + 1);
+      replies.releaseAll();
       await s.settle(tester);
-      expect(s.posts('/action/'), 2);
+      expect(s.posts('/action/'), sent + 1);
       expect(s.lastBody('/action/'), first);
       expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
+
+    testWidgets('a choose that landed by itself after "Not sent.": the notice '
+        'goes, nobody tapping, and the result opens', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_seer'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.failPost('/action/');
+      await pressLikeAFinger(tester, _seat('Cleo'));
+      await tester.pump();
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+
+      s.answerPost('/action/', 'game/choose_submitted_seer');
+      await tester.pump(testHealTiming.maxRetry * 2);
+      await s.settle(tester);
+
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(_button(tester), NightCopy.chosen);
+      expect(find.byType(HeldFace), findsOneWidget);
+      await s.close(tester);
+    });
+
+    /// The board says what [LiveGame.tapOf] says of the choose.
+    void agrees(WidgetTester tester, ShellSetup s, TapState at) {
+      final game = ProviderScope.containerOf(
+        tester.element(find.byType(NightScreen)),
+      ).read(liveGameProvider(s.gameId)).requireValue;
+      expect(game.tapOf(OutboxLane.choose), at);
+      expect(
+        _button(tester),
+        at == TapState.none ? 'See Cleo' : NightCopy.chosen,
+      );
+      expect(
+        said(BannerCopy.notSent),
+        at == TapState.lost ? findsOneWidget : findsNothing,
+      );
+    }
+
+    final ways = <String, Future<void> Function(WidgetTester, ShellSetup)>{
+      'by itself': (_, _) async {},
+      'the line back': (tester, s) async {
+        s.socket(connected: false);
+        await tester.pump();
+        s.socket(connected: true);
+        await tester.pump();
+        await tester.pump();
+      },
+      '"Try again"': (tester, s) async {
+        await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+        await tester.pump();
+      },
+      'the line back, then the "Try again" of the frame before':
+          (tester, s) async {
+            final press = tester.widget<Notice>(find.byType(Notice)).onAction!;
+            s.socket(connected: false);
+            await tester.pump();
+            s.socket(connected: true);
+            await tester.pump();
+            press();
+            await tester.pump();
+          },
+    };
+    for (final MapEntry(key: way, value: again) in ways.entries) {
+      for (final then in ['refused', 'lost again', 'taken']) {
+        testWidgets('a lost choose goes again ($way) and is $then: the board '
+            'agrees with the tap at each step', (tester) async {
+          final s = await ShellSetup.pump(
+            tester,
+            recordedMe('me_choose_prompt_seer'),
+            learned: Cue.values.toSet(),
+          );
+          await s.settle(tester);
+          s.failPost('/action/');
+          await pressLikeAFinger(tester, _seat('Cleo'));
+          await tester.pump();
+          await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+          await s.settle(tester);
+          agrees(tester, s, TapState.lost);
+
+          final path = '/onuw/games/${s.gameId}/action/';
+          final copies = s.http.hold(method: 'POST', path: path);
+          switch (then) {
+            case 'refused':
+              s.answerPost('/action/', 'game/choose_bad_request', status: 400);
+            case 'taken':
+              s.answerPost('/action/', 'game/choose_submitted_seer');
+          }
+          await tester.pump(testHealTiming.maxRetry * 2);
+          agrees(tester, s, TapState.lost);
+          await again(tester, s);
+          agrees(
+            tester,
+            s,
+            way == 'by itself' ? TapState.lost : TapState.sending,
+          );
+
+          copies.releaseAll();
+          s.http.stopHolding(method: 'POST', path: path);
+          await s.settle(tester);
+          agrees(tester, s, switch (then) {
+            'refused' => TapState.none,
+            'taken' => TapState.landed,
+            _ => TapState.lost,
+          });
+          expect(
+            find.byType(HeldFace),
+            then == 'taken' ? findsOneWidget : findsNothing,
+          );
+          if (then == 'refused') {
+            s.answerPost('/action/', 'game/choose_submitted_seer');
+            await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+            await s.settle(tester);
+            agrees(tester, s, TapState.landed);
+          }
+          await s.close(tester);
+        });
+      }
+    }
 
     testWidgets('a refused choose (400) arms the board again', (tester) async {
       final s = await ShellSetup.pump(
