@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show min;
 
-import 'package:web_socket_channel/web_socket_channel.dart' as wsc;
-
 import '../logging/app_logger.dart';
 import '../perf/perf.dart';
 import '../storage/token_storage.dart';
+import 'live_websocket_channel.dart';
 import 'websocket_channel.dart';
 
 /// Factory type for creating underlying WebSocket channels.
@@ -55,8 +54,8 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   final TokenStorage _tokenStorage;
   final Duration _initialBackoff;
 
-  /// The longest wait between two attempts. Short on purpose: nothing else
-  /// brings a socket back (a resume and the healing reads go over HTTP), and
+  /// The longest wait between two attempts. Short on purpose: on an awake
+  /// phone whose network never went, nothing else brings a socket back, and
   /// after a deploy the server gives phones seconds, not half a minute, to be
   /// back before it counts them away. A table is a handful of phones, so there
   /// is no crowd to hold off. (Until "connected" meant "open", the backoff was
@@ -223,6 +222,25 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     }
     _watch(every * 2.5 - quiet);
     return false;
+  }
+
+  /// The phone is on a network again, or on another one: a connection from
+  /// before is most likely dead though it looks open, so it is opened again
+  /// at once, whatever its last beat (opening reads everything again), and
+  /// one still opening or waiting to is tried on the new network now. Hidden:
+  /// left for [verify], which takes it for silent unless a frame came since.
+  void networkReturned() {
+    if (_disposed) return;
+    if (_paused) {
+      final longAgo = DateTime.utc(1970);
+      if (_lastHeard != null) _lastHeard = longAgo;
+      if (_openingSince != null) _openingSince = longAgo;
+    } else if ((_reconnectTimer?.isActive ?? false) || _openingSince != null) {
+      _reconnectTimer?.cancel();
+      unawaited(_doConnect(isReconnect: true));
+    } else {
+      _reopenCurrent?.call();
+    }
   }
 
   final _messageController = StreamController<dynamic>.broadcast(sync: true);
@@ -415,7 +433,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       if (over || _disposed || attempt != _attempt) return;
       over = true;
       unawaited(channel.close());
-      _endConnection();
+      _endConnection(chosen: true);
       // Straight to the new connection: no backoff, no "reconnecting" (whose
       // read the new connection's "connected" makes anyway).
       _emitState(WebSocketConnectionState.disconnected);
@@ -431,8 +449,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _scheduleReconnect();
   }
 
-  void _endConnection() {
-    _connectionOver();
+  /// [chosen]: this phone replaced it, which says nothing of its beats.
+  void _endConnection({bool chosen = false}) {
+    if (!chosen) _connectionOver();
     _silence?.cancel();
     _silence = null;
     _dropCurrent = null;
@@ -480,32 +499,5 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   // ---------------------------------------------------------------------------
 
   static WebSocketChannelInterface _defaultFactory(Uri uri) =>
-      _LiveWebSocketChannel(wsc.WebSocketChannel.connect(uri));
-}
-
-/// Adapts [wsc.WebSocketChannel] from the `web_socket_channel` package to
-/// [WebSocketChannelInterface].
-class _LiveWebSocketChannel implements WebSocketChannelInterface {
-  _LiveWebSocketChannel(this._channel);
-
-  final wsc.WebSocketChannel _channel;
-  bool _isClosed = false;
-
-  @override
-  Stream<dynamic> get stream => _channel.stream;
-
-  @override
-  Future<void> get ready => _channel.ready;
-
-  @override
-  void send(dynamic data) => _channel.sink.add(data);
-
-  @override
-  Future<void> close([int? code, String? reason]) async {
-    _isClosed = true;
-    await _channel.sink.close(code, reason);
-  }
-
-  @override
-  bool get isClosed => _isClosed;
+      LiveWebSocketChannel(uri);
 }
