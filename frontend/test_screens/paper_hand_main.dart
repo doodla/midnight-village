@@ -1,8 +1,11 @@
-// A standalone web entry with nothing but your card on a still board, to feel
-// it and to measure what it costs (tool/scene_web_measure.js has the browser).
+// A standalone web entry with nothing but your card and the vote's rope on a
+// still board, to feel them and to measure what they cost (tool/scene_web_measure.js has the browser).
 // Not part of the app: nothing imports it.
 //
-//   touch it, hold it, drag it; a line under it says seen and closed
+//   your card: touch it, hold it, drag it; a line at the top says seen, closed
+//   the four cards at the sides: touch one and the rope is thrown over it
+//   the lantern's place at the top: the end, all four hanged, pulled tight
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -10,6 +13,10 @@ import 'package:flutter/widgets.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_card_view.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_hand.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_picture.dart';
+import 'package:midnight_village/design_system/feel/rope/rope_painter.dart';
+import 'package:midnight_village/design_system/feel/rope/rope_ribbon.dart';
+import 'package:midnight_village/design_system/feel/rope/vote_rope.dart';
+import 'package:midnight_village/design_system/feel/rope/vote_rope_view.dart';
 
 void main() => runApp(const _Probe());
 
@@ -24,8 +31,74 @@ class _Probe extends StatefulWidget {
   State<_Probe> createState() => _ProbeState();
 }
 
-class _ProbeState extends State<_Probe> {
+class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
   PaperHand? _hand;
+  VoteRope? _rope;
+  RopeRibbon? _ribbon;
+  var _friends = const <Rect>[];
+  var _over = false;
+  late final _pull = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  late final _ends = HangedRopesPainter(
+    cards: _friends,
+    leans: const [.03, -.02, -.03, .02],
+    top: 80,
+    middle: MediaQuery.sizeOf(context).width / 2,
+    pull: _pull,
+    ribbon: _ribbon!,
+  );
+
+  /// The art where it is served beside the page; else strands drawn here.
+  static Future<ui.Image> _strip() async {
+    try {
+      final got = Completer<ui.Image>();
+      NetworkImage(Uri.base.resolve('rope.png').toString())
+          .resolve(ImageConfiguration.empty)
+          .addListener(
+            ImageStreamListener(
+              (info, _) => got.complete(info.image),
+              onError: (error, _) => got.completeError(error),
+            ),
+          );
+      return await got.future;
+    } on Object {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 3, 1024, 40),
+          Paint()..color = const Color(0xFF6E5836),
+        );
+      for (var x = -64.0; x < 1088; x += 64) {
+        canvas.drawLine(
+          Offset(x, 8),
+          Offset(x + 56, 38),
+          Paint()
+            ..strokeWidth = 14
+            ..color = const Color(0xFFB59A68),
+        );
+      }
+      return recorder.endRecording().toImage(1024, 46);
+    }
+  }
+
+  void _down(Offset at) {
+    if (at.dy < 80) {
+      setState(() => _over = !_over);
+      _over ? _pull.forward(from: 0) : _pull.value = 0;
+      return;
+    }
+    for (final (i, card) in _friends.indexed) {
+      if (!card.inflate(12).contains(at)) continue;
+      return _rope!.throwTo(
+        card.inflate(5),
+        lean: const [.03, -.02, -.03, .02][i],
+      );
+    }
+    _hand!.down(at);
+  }
+
   PaperPicture? _picture;
   String _said = '';
 
@@ -43,11 +116,27 @@ class _ProbeState extends State<_Probe> {
     final picture = await PaperPicture.make(
       back: back,
       face: face,
-      name: 'Robber',
+      words: 'Robber',
       ratio: ratio,
       style: const TextStyle(fontFamily: 'Gloock', color: _ink),
       paper: _bone,
       line: const Color(0xFF8C281F),
+    );
+    final ribbon = RopeRibbon(await _strip(), 11);
+    final high = wide * ratio;
+    _friends = [
+      for (final x in [wide * .75, size.width - wide * .75])
+        for (final y in [.26, .5])
+          Rect.fromCenter(
+            center: Offset(x, size.height * y),
+            width: wide,
+            height: high,
+          ),
+    ];
+    final rope = VoteRope(
+      nail: Offset(size.width / 2, size.height * .16),
+      rest: Offset(size.width / 2, size.height * .3),
+      still: const bool.fromEnvironment('STILL'),
     );
     final hand = PaperHand(
       stage: size,
@@ -56,6 +145,7 @@ class _ProbeState extends State<_Probe> {
         width: wide,
         height: wide * ratio,
       ),
+      still: const bool.fromEnvironment('STILL'),
       top: size.height * .15,
       bottom: size.height * .85,
       readingTime: const Duration(milliseconds: 2800),
@@ -65,6 +155,8 @@ class _ProbeState extends State<_Probe> {
     if (mounted) {
       setState(() {
         _hand = hand;
+        _rope = rope;
+        _ribbon = ribbon;
         _picture = picture;
       });
     }
@@ -90,7 +182,7 @@ class _ProbeState extends State<_Probe> {
         }
         return Listener(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) => hand.down(e.localPosition),
+          onPointerDown: (e) => _down(e.localPosition),
           onPointerMove: (e) => hand.move(e.localPosition),
           onPointerUp: (_) => hand.up(),
           onPointerCancel: (_) => hand.close(),
@@ -113,6 +205,24 @@ class _ProbeState extends State<_Probe> {
                   opacity: _awake ? 0 : 1,
                   child: CustomPaint(painter: _Lying(picture)),
                 ),
+              ),
+              for (final friend in _friends)
+                AnimatedBuilder(
+                  animation: _pull,
+                  builder: (context, child) => Positioned.fromRect(
+                    rect: friend.shift(
+                      Offset(0, -HangedRopesPainter.rise(_pull.value)),
+                    ),
+                    child: child!,
+                  ),
+                  child: RepaintBoundary(
+                    child: CustomPaint(painter: _Lying(picture)),
+                  ),
+                ),
+              Positioned.fill(
+                child: _over
+                    ? IgnorePointer(child: CustomPaint(painter: _ends))
+                    : VoteRopeView(rope: _rope!, ribbon: _ribbon!),
               ),
               Positioned(
                 left: 0,

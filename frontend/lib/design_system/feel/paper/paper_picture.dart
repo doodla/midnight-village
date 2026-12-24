@@ -57,10 +57,12 @@ class PaperPicture {
     image.dispose();
   }
 
+  /// [face] and [words] are the side a finger opens: a role and its name, or
+  /// whatever else its player may know of it (a back, and a line that says so).
   static Future<PaperPicture> make({
     required ui.Image back,
     required ui.Image face,
-    required String name,
+    required String words,
     required double ratio,
     required TextStyle style,
     required Color paper,
@@ -94,7 +96,7 @@ class PaperPicture {
       _cover(canvas, face, Rect.fromLTWH(22, 22, wide - 44, high - 150), .2);
       _write(
         canvas,
-        name,
+        words,
         style,
         const Offset(wide / 2, 0),
         high - 70,
@@ -112,7 +114,7 @@ class PaperPicture {
           ..translate(wide / 2, low ? high : 0)
           ..scale(1, -1);
         final y = low ? 26 * u : -24 * u;
-        _write(canvas, name, style, Offset(0, y), 0, 34 * u, 170 * u);
+        _write(canvas, words, style, Offset(0, y), 0, 34 * u, 170 * u);
         final box = Rect.fromLTWH(
           -98 * u,
           low ? 46 * u : -196 * u,
@@ -157,7 +159,7 @@ class PaperPicture {
 
   static void _write(
     Canvas canvas,
-    String name,
+    String words,
     TextStyle style,
     Offset at,
     double y,
@@ -166,7 +168,7 @@ class PaperPicture {
   ) {
     TextPainter set(double size) => TextPainter(
       text: TextSpan(
-        text: name,
+        text: words,
         style: style.copyWith(fontSize: size),
       ),
       textDirection: TextDirection.ltr,

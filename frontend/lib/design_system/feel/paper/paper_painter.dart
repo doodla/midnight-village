@@ -64,7 +64,9 @@ class PaperPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!hand.awake) return;
+    // once before a finger needs it, unseen: the picture is sent up then
+    final unseen = !hand.awake;
+    if (unseen && _ready) return;
     if (!_ready) _prepare();
     final s = hand.sheet, p = s.at, n = s.facing;
     final x0 = hand.at.dx, y0 = hand.at.dy, scale = hand.scale;
@@ -94,6 +96,7 @@ class PaperPainter extends CustomPainter {
     }
     _shade(p);
     _stack(p);
+    if (unseen) _light.fillRange(0, _light.length, 0x01FFFFFF);
     final mesh = ui.Vertices.raw(
       VertexMode.triangles,
       _place,
@@ -104,6 +107,11 @@ class PaperPainter extends CustomPainter {
     canvas.drawVertices(mesh, BlendMode.modulate, _paint);
     _last?.dispose();
     _last = mesh;
+  }
+
+  void dispose() {
+    _last?.dispose();
+    _last = null;
   }
 
   static int _grey(double light) {

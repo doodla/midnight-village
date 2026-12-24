@@ -115,6 +115,21 @@ class PaperSheet {
     _face();
   }
 
+  /// Where a hand holds it to be read, without the way there.
+  void show() {
+    lay();
+    for (var j = 0, k = 0; j < down; j++) {
+      for (var i = 0; i < across; i++, k += 3) {
+        at[k + 1] = -height * .5 - _v(j) * height;
+        at[k + 2] = _readHigh;
+      }
+    }
+    _was.setAll(0, at);
+    _face();
+  }
+
+  static const _readHigh = 110.0;
+
   bool get faceUp {
     var z = 0.0;
     for (var k = 2; k < facing.length; k += 3) {

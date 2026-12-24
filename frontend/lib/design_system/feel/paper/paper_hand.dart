@@ -21,6 +21,7 @@ class PaperHand extends ChangeNotifier {
     required this.top,
     required this.bottom,
     required this.readingTime,
+    this.still = false,
     this.onSeen,
     this.onClosed,
   }) {
@@ -48,6 +49,9 @@ class PaperHand extends ChangeNotifier {
   final double top;
   final double bottom;
   final Duration readingTime;
+
+  /// Reduce motion: the card is open or closed at once, for as long.
+  final bool still;
   final VoidCallback? onSeen;
   final VoidCallback? onClosed;
 
@@ -110,12 +114,15 @@ class PaperHand extends ChangeNotifier {
     _down = at;
     _age = 0;
     _aim(place.center.dx, place.center.dy - sheet.height * .12, _s * 1.35);
+    if (still) _take();
     _wake();
   }
 
   void move(Offset at) {
     final from = _down;
-    if (from == null || _nodding != null || _reading != null) return;
+    if (from == null || _nodding != null || _reading != null || still) {
+      return;
+    }
     final d = at - from;
     if (sheet.finger == null && d.distance > _slop) {
       _peel(bottom: d.dy <= d.dx.abs() * .5);
@@ -130,8 +137,8 @@ class PaperHand extends ChangeNotifier {
       if (_kept) close();
       return;
     }
-    if (sheet.finger != null) return close();
-    _take();
+    if (still ? _age > _rest : sheet.finger != null) return close();
+    if (!still) _take();
     _kept = false;
     _reading = Timer(readingTime, close);
     _wake();
@@ -139,11 +146,30 @@ class PaperHand extends ChangeNotifier {
 
   /// The edge lifts by itself, once, and falls back.
   void nod() {
-    if (_awake) return;
+    if (_awake || still) return;
     _down = place.center;
     _wake();
     _peel(bottom: true);
     _nodding = 0;
+  }
+
+  /// For a screen reader, which has no finger to rest: opened, it stays open
+  /// until it is put down.
+  void toggle() {
+    if (_down != null) return close();
+    down(place.center);
+    if (!still) _take();
+    _kept = true;
+  }
+
+  /// Its arithmetic done once before a finger needs it.
+  void warm() {
+    if (_awake) return;
+    sheet.finger = PaperFinger.edge(sheet, bottom: true)..y = 0;
+    for (var i = 0; i < 40; i++) {
+      sheet.step(_step);
+    }
+    sheet.lay();
   }
 
   void close() {
@@ -161,6 +187,13 @@ class PaperHand extends ChangeNotifier {
     _down = null;
     sheet.finger = null;
     _aim(place.center.dx, place.center.dy, place.width / big);
+    if (still) _arrive();
+  }
+
+  void _arrive() {
+    _x = _toX;
+    _y = _toY;
+    _s = _toS;
   }
 
   void _take() {
@@ -168,6 +201,7 @@ class PaperHand extends ChangeNotifier {
     sheet.finger = PaperFinger.whole(sheet);
     const s = 1.12;
     _aim(stage.width / 2, (top + bottom) / 2 + sheet.height * .5 * s, s);
+    if (still) _arrive();
   }
 
   void _peel({required bool bottom}) {
@@ -201,6 +235,7 @@ class PaperHand extends ChangeNotifier {
   /// [dt] seconds later, however many frames that was.
   void tick(double dt) {
     if (!_awake) return;
+    if (still) return _stand(dt);
     final late = dt.clamp(0.0, .05);
     _age += late;
     final nodding = _nodding;
@@ -229,13 +264,25 @@ class PaperHand extends ChangeNotifier {
     final off = (_toX - _x).abs() + (_toY - _y).abs() + (_toS - _s).abs() * big;
     if (_down == null && !sheet.homing && off < 1.5) {
       _awake = false;
-      _x = _toX;
-      _y = _toY;
-      _s = _toS;
+      _arrive();
     }
     // at rest under a resting finger it asks for no more pictures
-    final still = !sheet.moving && off < .3 && _nodding == null;
-    _quiet = still && sheet.finger != null && _seen ? _quiet + 1 : 0;
+    final rests = !sheet.moving && off < .3 && _nodding == null;
+    _quiet = rests && sheet.finger != null && _seen ? _quiet + 1 : 0;
+    notifyListeners();
+  }
+
+  void _stand(double dt) {
+    _age += dt;
+    final open = _down != null;
+    if (open != sheet.faceUp) open ? sheet.show() : sheet.lay();
+    _awake = open;
+    // the frames a resting finger needs to be told from a tap
+    _quiet = _age > _rest ? 6 : 0;
+    if (open && !_seen) {
+      _seen = true;
+      onSeen?.call();
+    }
     notifyListeners();
   }
 
