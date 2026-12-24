@@ -52,19 +52,59 @@ class _TeamPicture extends StatelessWidget {
   }
 }
 
-/// The cards in their rows, centred, as tall as they are.
+/// The others of her team under a role's text ([FacePage.mates]): the same
+/// cards, small, in one row, their words alone where long names need more.
+/// Nobody: the team's word and "Only you" or "No one".
+class _TeamRow extends StatelessWidget {
+  const _TeamRow(this.team);
+
+  final FaceTeam team;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.skin.typography;
+    final ink = context.ground.text;
+    if (team.alone case final word?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(team.label, style: type.tag.copyWith(color: ink)),
+          FitWords(word, style: type.heading.copyWith(color: ink)),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.xs),
+      child: LayoutBuilder(
+        builder: (context, constraints) => _TeamCards(
+          _TeamLayout.row(context, team, constraints.maxWidth),
+          start: true,
+        ),
+      ),
+    );
+  }
+}
+
+/// The cards in their rows, centred (or from the [start]), as tall as they
+/// are.
 class _TeamCards extends StatelessWidget {
-  const _TeamCards(this.layout);
+  const _TeamCards(this.layout, {this.start = false});
 
   final _TeamLayout layout;
+  final bool start;
 
   @override
   Widget build(BuildContext context) {
     final tilt = context.skin.tilt;
     final paper = BoardPaper.atNight(layout.role);
-    return Center(
+    return Align(
+      alignment: start ? AlignmentDirectional.centerStart : Alignment.center,
       heightFactor: 1,
       child: Column(
+        crossAxisAlignment: start
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         spacing: _TeamLayout.gap,
         children: [
@@ -107,7 +147,35 @@ class _TeamLayout {
     this.rows,
   );
 
+  /// The largest cards that fill [room].
   factory _TeamLayout.of(BuildContext context, FaceTeam team, Size room) {
+    final widest = (room.width - gap) / 2 - 2 * BoardCard.inset;
+    return _TeamLayout._largest(
+      context,
+      team,
+      room.width,
+      widest,
+      (layout) => layout.height <= room.height,
+    );
+  }
+
+  /// Small cards in one row as wide as [width].
+  factory _TeamLayout.row(BuildContext context, FaceTeam team, double width) =>
+      _TeamLayout._largest(
+        context,
+        team,
+        width,
+        context.skin.parts.squarePortraitMany,
+        (layout) => layout.rows.length == 1,
+      );
+
+  factory _TeamLayout._largest(
+    BuildContext context,
+    FaceTeam team,
+    double width,
+    double widest,
+    bool Function(_TeamLayout layout) fits,
+  ) {
     final type = context.skin.typography;
     final parts = context.skin.parts;
     final role = team.role;
@@ -134,32 +202,31 @@ class _TeamLayout {
       final rows = <List<(String, Size)>>[];
       var used = 0.0;
       for (final (name, line) in names) {
-        final width = math.min(
-          room.width,
+        final wide = math.min(
+          width,
           [
             portrait + 2 * BoardCard.inset,
             line.width + 2 * BoardCard.namePad,
             stripWidth,
           ].reduce(math.max),
         );
-        if (rows.isEmpty || used + gap + width > room.width) {
+        if (rows.isEmpty || used + gap + wide > width) {
           rows.add([]);
           used = -gap;
         }
-        rows.last.add((name, Size(width, height)));
-        used += gap + width;
+        rows.last.add((name, Size(wide, height)));
+        used += gap + wide;
       }
       return _TeamLayout._(role, portrait, header, strip, rows);
     }
 
-    final widest = (room.width - gap) / 2 - 2 * BoardCard.inset;
     for (
       var portrait = widest;
       portrait >= parts.squarePortraitLeast;
       portrait -= parts.squarePortraitStep
     ) {
       final layout = at(portrait);
-      if (layout.height <= room.height) return layout;
+      if (fits(layout)) return layout;
     }
     return at(0);
   }

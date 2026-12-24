@@ -54,6 +54,8 @@ class BoardHarness {
   late Map<String, dynamic> me;
   late ChoosePrompt prompt;
   late FaceContent face;
+  late bool told;
+  late bool became;
   late List<NightSeat> seats;
   late int selfId;
   final Set<Cue> learned;
@@ -68,7 +70,10 @@ class BoardHarness {
   void show(Map<String, dynamic> next) {
     me = next;
     prompt = ChoosePrompt.fromMe(next);
-    face = NightReport.fromMe(next).you(prompt);
+    final report = NightReport.fromMe(next);
+    face = report.you(prompt);
+    told = report.toldOn(prompt);
+    became = report.became;
     seats = NightSeat.seatsOf(next);
     selfId = selfIn(next);
   }
@@ -92,6 +97,8 @@ class BoardHarness {
       selfId: selfId,
       prompt: prompt,
       face: face,
+      told: told,
+      became: became,
       dress: dress,
       countdown: switch (secondsLeft) {
         final seconds? => Countdown.held(seconds, share: share),

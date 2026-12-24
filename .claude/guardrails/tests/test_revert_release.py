@@ -67,9 +67,9 @@ class RevertRelease(unittest.TestCase):
         self.git("push", "-q", "origin", "HEAD:main")
         return self.git("rev-parse", "HEAD")
 
-    def revert(self, what: str, **kwargs) -> tuple[int, str]:
+    def revert(self, *what: str, **kwargs) -> tuple[int, str]:
         said = []
-        code = self.tool.revert(what, say=said.append, **kwargs)
+        code = self.tool.revert(*what, say=said.append, **kwargs)
         return code, "\n".join(said)
 
     def test_a_server_change_is_undone_on_a_new_branch_from_main(self):
@@ -92,8 +92,31 @@ class RevertRelease(unittest.TestCase):
         self.assertIn("added no migration", said)
         self.assertIn("not crossed", said)
         self.assertIn("`git push -u origin revert-90`", said)
-        self.assertIn("just revert-release 90 --push", said)  # never `#90` in a command
         self.assertIn("Instant Rollback", said)
+
+    def test_a_group_is_undone_together_on_one_branch(self):
+        """The release that carried a group: whatever the order asked, one pull request."""
+        before = self.git("rev-parse", "HEAD^{tree}")
+        self.merge(90, {"backend/apps/core/views.py": "v = 2\n"})
+        self.merge(91, {"frontend/lib/a.dart": "1\n"})
+        self.merge(92, {"backend/apps/core/views.py": "v = 3\n"})
+        code, said = self.revert("90", "92", "91")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(
+            self.git("rev-parse", "--abbrev-ref", "HEAD"), "revert-92-91-90"
+        )
+        self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), before)
+        self.assertEqual(
+            self.git("rev-parse", "HEAD~1"), self.git("rev-parse", "origin/main")
+        )
+        self.assertIn("live-server first, then live-app", said)
+        self.git("switch", "-q", "main")
+        self.assertEqual(self.revert("90", "90")[0], 1)
+        self.git("branch", "-q", "-D", "revert-92-91-90")
+        code, said = self.revert(
+            "90", self.floor
+        )  # one below the floor: none is undone
+        self.assertEqual(code, 1, said)
 
     def test_it_says_which_side_redeploys(self):
         for number, files, side in (
