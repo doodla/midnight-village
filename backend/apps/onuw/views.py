@@ -178,13 +178,13 @@ class GameStartView(APIView):
             dealt_center_cards=list(center_cards),
         )
 
-        _snapshot_player_roles(game, members, player_id_to_role)
+        dealt = _snapshot_player_roles(game, members, player_id_to_role)
 
         # Open the first window in the SAME transaction that creates the game,
         # so there is no committed night that never opened (an instance dying
         # between the two). Its sends and timers still run after the commit.
         begin_night(game)
-        readiness.schedule_deal_grace(game)
+        readiness.schedule_deal_grace(game, dealt)
 
         return game
 
