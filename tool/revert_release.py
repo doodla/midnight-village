@@ -5,7 +5,7 @@
 # ///
 """The way back from a bad release: a revert branch, and exactly what happens next.
 
-    just revert-release <PR number or commit> [--push]
+    just revert-release <PR number or commit> [<another> ...] [--push]
 
 It never rewinds a live branch: going back is a NEW commit on top of main that undoes
 the change, merged like any other (every check green), then promoted by the release job
@@ -16,8 +16,9 @@ What it does, from a clean working tree:
 1. finds the change on origin/main (a PR number is the squash merge whose subject ends
    with `(#N)`); refuses one that is not on main, or that is at or below the floor;
 2. makes the branch `revert-<N or commit>` from origin/main and reverts the change there
-   (`git revert --no-commit`, then a commit the git hooks check). On a conflict it puts
-   everything back as it was and says so;
+   (`git revert --no-commit`, then a commit the git hooks check). Several changes (a
+   release that carried a group) are undone together, newest first. On a conflict it
+   puts everything back as it was and says so;
 3. keeps every migration file the change added: the live database has run them, and a
    deploy only migrates forward (docs/dev/deploy-vercel.md, "Deploy-safe changes");
 4. prints which side redeploys, what the migrations mean, and the next steps.
@@ -166,7 +167,7 @@ def next_steps(
     lines.append("Next:")
     if not pushed:
         lines.append(
-            f"  1. push it: `git push -u origin {branch}` (or next time `just revert-release {label} --push`);"
+            f"  1. push it: `git push -u origin {branch}` (or next time add `--push`);"
         )
     lines += [
         f"  {'1' if pushed else '2'}. open its pull request; it merges like any other, with every check green;",
@@ -179,7 +180,13 @@ def next_steps(
     return "\n".join(lines)
 
 
-def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
+def newest_first(commits: list[str]) -> list[str]:
+    """In the order main can give them back: the last merged is undone first."""
+    order = git("rev-list", "--first-parent", MAIN).stdout.split()
+    return sorted(commits, key=order.index)
+
+
+def revert(*whats: str, push: bool = False, fetch: bool = True, say=print) -> int:
     try:
         if git("status", "--porcelain").stdout.strip():
             raise Refused(
@@ -187,13 +194,17 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
             )
         if fetch:
             git("fetch", "-q", "origin", MAIN.split("/", 1)[1])
-        commit, label = find_change(what)
-        if promote_live.is_ancestor(commit, promote_live.FLOOR):
-            raise Refused(
-                f"{commit[:10]} is at or below the rollback floor ({promote_live.FLOOR_WHY}):"
-                " undoing it would bring back code the live database can no longer serve. Roll forward with a fix."
-            )
-        subject = git("log", "-1", "--format=%s", commit).stdout.strip()
+        found = dict(find_change(what) for what in whats)
+        if len(found) != len(whats):
+            raise Refused("the same change is named twice.")
+        commits = newest_first(list(found))
+        for commit in commits:
+            if promote_live.is_ancestor(commit, promote_live.FLOOR):
+                raise Refused(
+                    f"{commit[:10]} is at or below the rollback floor ({promote_live.FLOOR_WHY}):"
+                    " undoing it would bring back code the live database can no longer serve. Roll forward with a fix."
+                )
+        label = "-".join(found[c] for c in commits)
         branch = f"revert-{label}"
         if (
             git(
@@ -204,7 +215,7 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
             raise Refused(f"the branch {branch} already exists: delete it or use it.")
         back_to = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         git("switch", "-q", "-c", branch, MAIN)
-        undone = git("revert", "--no-commit", commit, check=False)
+        undone = git("revert", "--no-commit", *commits, check=False)
         if undone.returncode != 0:
             git("revert", "--abort", check=False)
             git("switch", "-q", back_to)
@@ -213,18 +224,19 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
                 f"{label} does not revert cleanly (later changes build on it): nothing was made."
                 f" Roll forward with a fix instead. git said: {undone.stderr.strip()[:300]}"
             )
-        migrations = added_migrations(commit)
+        migrations = [m for c in commits for m in added_migrations(c)]
         if migrations:
             git("checkout", MAIN, "--", *migrations)
-        git(
-            "commit",
-            "-q",
-            "-m",
-            f'fix(revert): undo {label}, "{subject}"',
-            "-m",
-            f"This reverts commit {commit}.",
+        subjects = [git("log", "-1", "--format=%s", c).stdout.strip() for c in commits]
+        title = (
+            f'undo {label}, "{subjects[0]}"'
+            if len(commits) == 1
+            else f"undo {', '.join(found[c] for c in commits)}, released together"
         )
-        sides = shipped_sides(commit)
+        undoes = "\n".join(f"This reverts commit {c}." for c in commits)
+        git("commit", "-q", "-m", f"fix(revert): {title}", "-m", undoes)
+        touched = {side for c in commits for side in shipped_sides(c)}
+        sides = [side for side in promote_live.SIDES if side in touched]
         if push:
             git("push", "-q", "-u", "origin", branch)
         say(
@@ -244,10 +256,10 @@ def revert(what: str, push: bool = False, fetch: bool = True, say=print) -> int:
 
 def main(argv: list[str]) -> int:
     args = [a for a in argv if not a.startswith("--")]
-    if len(args) != 1 or set(argv) - set(args) - {"--push"}:
+    if not args or set(argv) - set(args) - {"--push"}:
         print(__doc__.split("\n\n")[1].strip())
         return 2
-    return revert(args[0], push="--push" in argv)
+    return revert(*args, push="--push" in argv)
 
 
 if __name__ == "__main__":
