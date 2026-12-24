@@ -166,6 +166,58 @@ grep -qx "repo check" "$TMP/just.log" && fail "a shell tool change ran the Pytho
 echo 'print("hi")' > "$R/tool/x.py"; (cd "$R" && git add tool/x.py)
 commit_ok -m "fix: a python tool" || fail "a Python tool commit whose checks pass was blocked"
 grep -qx "repo check" "$TMP/just.log" || fail "a Python tool change did not run the root check (ruff, ty, astral_only)"
+
+# ---- a join with main owes only what differs from both sides ----
+# `side` has changed a tool, main another tool and the app
+join() {  # join clean|mixed|conflict|other: makes the merge; what ran is in the two logs
+  (
+    cd "$R" && git checkout -q -B side && git reset -q --hard "$JOIN_BASE" \
+      && echo "echo side" > tool/side.sh && printf 'side\n2\n3\n4\n5\n' > tool/both.sh \
+      && git add -A && git commit -q --no-verify -m "fix: side" \
+      && git checkout -q -B theirs "$JOIN_BASE" && echo "echo main" > tool/main.sh \
+      && echo m >> frontend/lib/y.dart && git rm -q tool/x.sh \
+      && case "$1" in
+           conflict) printf 'main\n2\n3\n4\n5\n' > tool/both.sh ;;
+           mixed) printf '1\n2\n3\n4\nmain\n' > tool/both.sh ;;
+         esac \
+      && git add -A && git commit -q --no-verify -m "fix: main" \
+      && git update-ref refs/remotes/origin/main "$([ "$1" = other ] && echo "$JOIN_BASE" || echo theirs)" \
+      && git checkout -q side
+  ) || fail "could not set up the $1 join"
+  : > "$TMP/just.log"; : > "$TMP/runner.log"
+  (cd "$R" && PATH="$TMP/bin:$PATH" GATE_BLOCK_TIMEOUT=5 git merge -q --no-edit theirs >/dev/null 2>&1)
+}
+printf '1\n2\n3\n4\n5\n' > "$R/tool/both.sh"
+(cd "$R" && git add -A && git commit -q --no-verify -m "chore: base")
+home=$(cd "$R" && git rev-parse --abbrev-ref HEAD); JOIN_BASE=$(cd "$R" && git rev-parse HEAD)
+ran() { [ -s "$TMP/just.log" ] || [ -s "$TMP/runner.log" ]; }
+join clean || fail "a clean join with main was blocked"
+ran && fail "a clean join with main ran checks both sides had passed: $(cat "$TMP/just.log" "$TMP/runner.log")"
+[ "$(cd "$R" && git rev-list --parents -n1 HEAD | wc -w)" = 3 ] || fail "the clean join made no merge commit"
+# a file git put together from both sides is neither side's: its checks run, only its own
+join mixed || fail "a mixed join whose checks pass was blocked"
+[ -s "$TMP/runner.log" ] || fail "a file put together from both sides ran no guardrail test"
+grep -q analyze "$TMP/just.log" && fail "a mixed join ran the app's checks for a file as main has it"
+# a conflict finished by hand is checked the same way, and so is what was slipped in beside it
+join conflict && fail "the conflict join did not stop"
+(cd "$R" && printf 'hand\n2\n3\n4\n5\n' > tool/both.sh && git add tool/both.sh)
+commit_ok --no-edit || fail "a finished conflict whose checks pass was blocked"
+[ -s "$TMP/runner.log" ] || fail "a conflict finished by hand ran no guardrail test"
+join conflict && fail "the conflict join did not stop"
+(cd "$R" && git checkout -q --ours tool/both.sh && echo slipped >> frontend/lib/y.dart && git add -A)
+commit_ok --no-edit || fail "a finished conflict with an edit beside it was blocked"
+grep -q analyze "$TMP/just.log" || fail "an edit slipped into a join ran no check"
+# joining anything that is not on main is checked on everything it brings
+join other || fail "a join with another branch whose checks pass was blocked"
+[ -s "$TMP/runner.log" ] && grep -q analyze "$TMP/just.log" || fail "a join with a branch that is not on main skipped checks"
+# only the merge hook believes git's GITHEAD_ names: a plain commit cannot claim to be a join
+join clean
+: > "$TMP/runner.log"; rm -rf "$R/$(cd "$R" && gate_stamp_dir)"
+(cd "$R" && git checkout -q --detach "$JOIN_BASE" && git checkout -q theirs -- tool/main.sh)
+(export "GITHEAD_$(cd "$R" && git rev-parse theirs)=main"; commit_ok -m "fix: plain") || fail "a plain commit was blocked"
+[ -s "$TMP/runner.log" ] || fail "a plain commit passed itself off as a join"
+(cd "$R" && git checkout -q "$home" && git branch -qD side theirs && git update-ref -d refs/remotes/origin/main)
+
 # `just gate-full` runs the suites and the extras, records the pass, and fails when a suite fails
 : > "$TMP/just.log"
 (cd "$R" && PATH="$TMP/bin:$PATH" gate_full >/dev/null 2>&1) || fail "gate_full failed with every step passing"
