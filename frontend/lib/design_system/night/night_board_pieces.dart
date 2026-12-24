@@ -43,15 +43,81 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     ),
   );
 
-  /// The other seats in [layout]'s rows, then the band in front of the
+  /// The room the board has under its lowest foot: one line on the button and
+  /// nothing unsent. From the screen, never from the room left, so it is the
+  /// same however the foot grows during a turn.
+  Size _roomAtRest(double width) {
+    final screen = MediaQuery.of(context);
+    final type = context.skin.typography;
+    final title = screen.textScaler.clamp(maxScaleFactor: ClockBanner.maxScale);
+    final label = type.buttonLabel;
+    final button = math.max(
+      ButtonSize.regular.primaryHeight,
+      2 * Space.sm +
+          screen.textScaler
+              .clamp(maxScaleFactor: NightBoard.buttonScale)
+              .scale(label.fontSize! * label.height!),
+    );
+    final banner =
+        ClockBanner.titleTop(
+          widget.prompt.kind.title,
+          type.screenTitle,
+          title,
+        ) +
+        ClockBanner.lineHeight(type, title) +
+        Space.md;
+    final around =
+        ScreenFrame.underSlot + Space.md + Space.xs + Space.screenBottom;
+    return Size(
+      width,
+      screen.size.height - screen.padding.vertical - banner - button - around,
+    );
+  }
+
+  /// The last board drawn, with what [_layoutFor] solved it was drawn from.
+  (BoardLayout, Size, BoardLayout)? _drawn;
+
+  /// [solved] as the turn keeps it ([BoardLayout.from]).
+  BoardLayout _forTurn(BoardLayout solved, Size rest) {
+    if (_drawn case (
+      final from,
+      final at,
+      final drawn,
+    ) when identical(from, solved) && at == rest) {
+      return drawn;
+    }
+    final drawn = solved.from(rest);
+    _drawn = (solved, rest, drawn);
+    return drawn;
+  }
+
+  /// [child], its words no larger than the board has room for. Never around
+  /// the held face, which is as large as the phone's text asks.
+  Widget _words(BoardLayout layout, Widget child) =>
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: layout.wordScale,
+        child: child,
+      );
+
+  /// The other seats in the layout's rows, then the band in front of the
   /// player; what is to spare (little: the cards grew to the room) goes in
   /// equal shares above the seats, between the rows, between them and the
   /// band and under the band, so no one gap is a dead band.
   Widget _board(
-    BoardLayout layout,
+    BoardLayout solved,
     Size room,
     Widget Function(Widget card) wave,
   ) {
+    final said = _roomAtRest(room.width);
+    // A screen shorter than the room is one with no size given.
+    assert(
+      room.height <= said.height + 0.5 ||
+          MediaQuery.sizeOf(context).height < room.height,
+      'The night board has $room and _roomAtRest says $said: keep it true to '
+      'ScreenFrame, ClockBanner and PrimaryButton.',
+    );
+    final rest = Size(room.width, math.max(room.height, said.height));
+    final layout = _forTurn(solved, rest);
     final spare = math.max(0.0, room.height - layout.used);
     // The board stands in the middle of the room: a share under the band
     // too, and the frame's gap under the clock banner counted in the first.
@@ -80,68 +146,68 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     // Below the board's own DressScope: `context` here is the dressed one (the
     // State's own context is above it and always reads the plain dress).
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: layout.wordScale,
-      child: Builder(
-        builder: (context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: first),
-            // Room for the Seer's "1 player", empty on every other board.
-            SizedBox(
-              height: layout.seatLabelRoom,
-              child: widget.prompt.kind.seats == null
-                  ? null
-                  : Align(
-                      alignment: Alignment.topCenter,
-                      child: _label(widget.prompt.kind.seats!),
-                    ),
+    return Builder(
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: first),
+          // Room for the Seer's "1 player", empty on every other board.
+          SizedBox(
+            height: layout.seatLabelRoom,
+            child: widget.prompt.kind.seats == null
+                ? null
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: _label(layout, widget.prompt.kind.seats!),
+                  ),
+          ),
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) SizedBox(height: layout.betweenRows + share),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: BoardLayout.columnGap,
+              children: [for (final (at, s) in row.indexed) seat(s, i, at)],
             ),
-            for (final (i, row) in rows.indexed) ...[
-              if (i > 0) SizedBox(height: layout.betweenRows + share),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: BoardLayout.columnGap,
-                children: [for (final (at, s) in row.indexed) seat(s, i, at)],
-              ),
-            ],
-            SizedBox(height: share / 2),
-            // The gap above the band: her rule with "or" on it, empty on every
-            // other board, in the middle of it.
-            SizedBox(
-              height: layout.ruleRoom,
-              child: widget.prompt.kind.seats == null
-                  ? null
-                  : Padding(
-                      // The last row's cells reach above this: the middle of
-                      // the whole gap.
-                      padding: EdgeInsets.only(bottom: layout.seatTapExtra),
-                      child: _rule(context),
-                    ),
-            ),
-            SizedBox(height: share / 2),
-            _band(context, me, layout, wave),
-            SizedBox(height: share),
           ],
-        ),
+          SizedBox(height: share / 2),
+          // The gap above the band: her rule with "or" on it, empty on every
+          // other board, in the middle of it.
+          SizedBox(
+            height: layout.ruleRoom,
+            child: widget.prompt.kind.seats == null
+                ? null
+                : Padding(
+                    // The last row's cells reach above this: the middle of
+                    // the whole gap.
+                    padding: EdgeInsets.only(bottom: layout.seatTapExtra),
+                    child: _rule(context, layout),
+                  ),
+          ),
+          SizedBox(height: share / 2),
+          _band(context, me, layout, wave),
+          SizedBox(height: share),
+        ],
       ),
     );
   }
 
   /// A label on the board: a caption line in full ink, like the captions
   /// under the cards.
-  Widget _label(String text) => Builder(
-    // Read the ground where the label is drawn (the screen's own scope), for
-    // the ink of its plate.
-    builder: (context) => TextBacking(
-      id: text,
-      child: FitWords(
-        text,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        style: context.skin.typography.caption.copyWith(
-          color: TextBacking.inkOf(context),
+  Widget _label(BoardLayout layout, String text) => _words(
+    layout,
+    Builder(
+      // Read the ground where the label is drawn (the screen's own scope), for
+      // the ink of its plate.
+      builder: (context) => TextBacking(
+        id: text,
+        child: FitWords(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          style: context.skin.typography.caption.copyWith(
+            color: TextBacking.inkOf(context),
+          ),
         ),
       ),
     ),
@@ -149,9 +215,11 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
 
   /// The Seer's thin rule with "or" on it, between her seats and the table's
   /// cards.
-  Widget _rule(BuildContext context) {
+  Widget _rule(BuildContext context, BoardLayout layout) {
     // Dressed up the word stands alone on its tag: no line either side.
-    if (context.dress.isPaper) return Center(child: _label(NightCopy.seerOr));
+    if (context.dress.isPaper) {
+      return Center(child: _label(layout, NightCopy.seerOr));
+    }
     final line = Expanded(
       child: Container(height: 1, color: context.ground.hairline),
     );
@@ -160,7 +228,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       children: [
         const SizedBox(width: Space.sm),
         line,
-        _label(NightCopy.seerOr),
+        _label(layout, NightCopy.seerOr),
         line,
         const SizedBox(width: Space.sm),
       ],
@@ -210,6 +278,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: _label(
+                        layout,
                         widget.prompt.kind.strip ?? NightCopy.centerLabel,
                       ),
                     ),
@@ -270,20 +339,23 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final pick = PlayerPick(seat.id);
     return _fidget(
       pick,
-      FaceDownCard(
-        size: FaceDownSize.board,
-        cardWidth: layout.cardWidth,
-        signOnly: layout.signs,
-        nameSize: layout.nameSize,
-        nameHeight: layout.nameHeights[row],
-        tapExtra: layout.seatTapExtra,
-        owner: seat.token,
-        ownerName: seat.name,
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
-        semanticLabel: seat.name,
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+      _words(
+        layout,
+        FaceDownCard(
+          size: FaceDownSize.board,
+          cardWidth: layout.cardWidth,
+          signOnly: layout.signs,
+          nameSize: layout.nameSize,
+          nameHeight: layout.nameHeights[row],
+          tapExtra: layout.seatTapExtra,
+          owner: seat.token,
+          ownerName: seat.name,
+          selected: _picks.contains(pick),
+          dimmed: _dims(pick),
+          semanticLabel: seat.name,
+          semanticHint: _hint(pick),
+          onTap: () => _tap(pick),
+        ),
       ),
     );
   }
@@ -292,17 +364,20 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final pick = CenterPick(index);
     return _fidget(
       pick,
-      FaceDownCard(
-        size: FaceDownSize.board,
-        cardWidth: layout.bandCard,
-        caption: centerName(index),
-        tilt: Tilt.scatter(index),
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
-        tapExtra: layout.bandTapExtra,
-        semanticLabel: centerName(index),
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+      _words(
+        layout,
+        FaceDownCard(
+          size: FaceDownSize.board,
+          cardWidth: layout.bandCard,
+          caption: centerName(index),
+          tilt: Tilt.scatter(index),
+          selected: _picks.contains(pick),
+          dimmed: _dims(pick),
+          tapExtra: layout.bandTapExtra,
+          semanticLabel: centerName(index),
+          semanticHint: _hint(pick),
+          onTap: () => _tap(pick),
+        ),
       ),
     );
   }
@@ -345,15 +420,18 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           child: wave(
             _fidget(
               const SelfPick(),
-              OwnNightCard(
-                cardWidth: layout.bandCard,
-                nameSize: layout.nameSize,
-                nameHeight: layout.youNameHeight,
-                tapExtra: layout.bandTapExtra,
-                owner: seat.token,
-                selected: _picks.contains(const SelfPick()),
-                teaching: teaching,
-                onTap: pick,
+              _words(
+                layout,
+                OwnNightCard(
+                  cardWidth: layout.bandCard,
+                  nameSize: layout.nameSize,
+                  nameHeight: layout.youNameHeight,
+                  tapExtra: layout.bandTapExtra,
+                  owner: seat.token,
+                  selected: _picks.contains(const SelfPick()),
+                  teaching: teaching,
+                  onTap: pick,
+                ),
               ),
             ),
           ),

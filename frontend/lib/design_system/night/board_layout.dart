@@ -36,9 +36,11 @@ part 'board_layout_table.dart';
 ///   gaps' room: they close up as far as it needs, never past a picked
 ///   card's lift. A board with its cards at [smallest] keeps its gaps.
 /// - A card still under [sign] is too small to be one: every seat is its
-///   friend's sign over the name instead, in words no larger than at the
-///   phone's own text size where larger ones leave the signs no room. A
-///   board too low even so (the band's cards under [small]) keeps its cards.
+///   friend's sign over the name instead, in the same rows where they fit.
+///   A board where no rows hold signs with the names near their floor, the
+///   band's cards at [small] and its taps as high, keeps its cards.
+/// - All of that is settled once for a turn, from the room at rest ([from]).
+///   A foot that grows only makes the cards or the signs smaller.
 /// - The seats' rows are balanced and never leave one card alone on a row
 ///   (4 is 4 or 2 + 2, 7 is 4 + 3, 8 is 4 + 4, 9 is 5 + 4 or 3 + 3 + 3).
 /// - Of splits whose names are as good, where none keeps every card at
@@ -75,6 +77,7 @@ class BoardLayout {
     required this.bandTapExtra,
     required this.wordScale,
     required this.used,
+    required this.from,
   });
 
   /// Cards per row of the other players, top to bottom.
@@ -148,6 +151,13 @@ class BoardLayout {
   /// The height the board takes: the rest of the room is to spare.
   final double used;
 
+  /// This board in the same room, where the room at rest, with the lowest
+  /// foot the turn has, is `rest`: whether the seats are cards or signs, their
+  /// rows and the words' size are what `rest` asks for, so a foot that grows
+  /// (two lines on the button, a choose not sent) only makes the cards or the
+  /// signs smaller.
+  final BoardLayout Function(Size rest) from;
+
   /// Gap between two columns of players.
   static const columnGap = Space.sm;
 
@@ -191,9 +201,9 @@ class BoardLayout {
   /// player card, still a thumb's width.
   static final smallest = FaceDownSize.player.mock.width * 0.6;
 
-  /// A seat's card narrower than this is its friend's sign instead, this
-  /// wide or as wide as the band's cards, up to [signMost]. Only a board too
-  /// low for signs and its names draws one.
+  /// A seat's card narrower than this at rest is its friend's sign instead,
+  /// this wide or as wide as the band's cards, up to [signMost]; smaller only
+  /// while the foot is tall. A board too low for signs keeps the card.
   static const sign = 28.0;
   static const signMost = 34.0;
 
@@ -300,50 +310,88 @@ class BoardLayout {
     double plate = 0,
     double labelBleed = 0,
   }) {
-    _Table tableFor(_Give give) {
-      final words = give.wordScale == null
-          ? scaler
-          : scaler.clamp(maxScaleFactor: give.wordScale!);
+    late final BoardLayout Function(Size rest) from;
+    _Words measured(TextScaler words) {
       final captionHeight = _lineHeight(captionStyle, words);
       final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
-      return _Table(
+      return _Words(
         names: [for (final n in names) _Need.of(n, nameStyle, words)],
         you: _Need.of(you, nameStyle, words),
         nameStyle: nameStyle,
         captionHeight: captionHeight,
         ruleRoom: ruleRoom,
-        words: words,
-        room: room,
+        scaler: words,
         // A tilted card's height: its turned box.
         turn: math.cos(tilt) + math.sin(tilt.abs()) / heightOf(1),
         plate: plate,
-        give: give,
+        from: from,
       );
     }
 
-    _Candidate bestOf(_Table table) =>
-        splits(others).map(table.lay).reduce((a, b) => b.beats(a) ? b : a);
+    late final asSet = measured(scaler);
+    late final calm = measured(scaler.clamp(maxScaleFactor: 1));
+    _Table table(_Give give, Size room) =>
+        _Table(give.wordScale == null ? asSet : calm, room, give);
 
-    _Candidate? best;
-    late _Table chosen;
-    for (final give in _Give.values) {
-      final table = tableFor(give);
-      final here = bestOf(table);
-      final shares = give == _Give.columns;
-      if (best == null || here.gains(best, under: shares ? modest : small)) {
-        best = here;
-        chosen = table;
+    _Kept kept(Size rest) {
+      _Candidate? best;
+      var chosen = _Give.nothing;
+      for (final give in _Give.values) {
+        final here = splits(
+          others,
+        ).map(table(give, rest).lay).reduce((a, b) => b.beats(a) ? b : a);
+        final shares = give == _Give.columns;
+        if (best == null || here.gains(best, under: shares ? modest : small)) {
+          best = here;
+          chosen = give;
+        }
+        if (best.whole && (shares || best.layout.cardWidth >= modest)) break;
       }
-      if (best.whole && (shares || best.layout.cardWidth >= modest)) break;
+      final rows = best!.layout.rows;
+      final cards = table(chosen, rest).cards(rows);
+      final asCards = (give: chosen, rows: rows, signs: false);
+      if (cards.layout.cardWidth >= sign) return asCards;
+
+      // Signs in the same rows if they fit, else in any that has room, no tap
+      // lower for them than the cards had it.
+      _Kept? asSigns;
+      var name = math.min(near, cards.name);
+      final first = math.min(chosen.index, _Give.gaps.index);
+      final last = math.max(chosen.index, _Give.gaps.index);
+      for (final give in _Give.values.sublist(first, last + 1)) {
+        for (final split in [rows, ...splits(others)]) {
+          final here = table(give, rest).signs(split);
+          if (here.layout.bandCard < small) continue;
+          if (here.name > name + (asSigns == null ? -sameName : sameName)) {
+            asSigns = (give: give, rows: split, signs: true);
+            name = here.name;
+          }
+        }
+      }
+      return asSigns ?? asCards;
     }
-    final layout = chosen.closedUp(best!.layout);
-    if (layout.cardWidth >= sign || chosen.give.wordScale != null) {
-      return layout;
-    }
-    // Larger words are what leaves no room for the signs.
-    final calmer = tableFor(_Give.largeWords);
-    final signs = calmer.closedUp(bestOf(calmer).layout);
-    return signs.signs ? signs : layout;
+
+    from = (rest) {
+      final (:give, :rows, :signs) = kept(rest);
+      BoardLayout laid(_Give give) {
+        final here = table(give, room);
+        if (!signs) return here.cards(rows).layout;
+        final whole = here.signs(rows).layout;
+        return whole.bandCard >= small
+            ? whole
+            : here.signs(rows, squeezed: true).layout;
+      }
+
+      // Where the words alone are too high for the room, the board gives more.
+      return _Give.values
+          .skip(give.index)
+          .map(laid)
+          .firstWhere(
+            (board) => board.used <= room.height + 0.01,
+            orElse: () => laid(_Give.values.last),
+          );
+    };
+    return from(room);
   }
 
   static double _lineHeight(TextStyle style, TextScaler scaler) {

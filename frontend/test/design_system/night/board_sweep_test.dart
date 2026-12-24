@@ -109,13 +109,15 @@ double _leastName(Size phone, _Names names, int seats, double scale) {
     8 || 9 when short && wide => 9.7,
     7 when short && names == _Names.widest => 13.8,
     10 when phone.width == 320 && names == _Names.widest => 13.6,
+    9 when phone == const Size(320, 568) && names == _Names.widest => 13.6,
     _ => BoardLayout.nameFloor - BoardLayout.sameName,
   };
 }
 
 /// The boards too low for their friends' signs: with every name at its least
 /// size and every tap a thumb high, a sign for each friend leaves the table's
-/// cards nothing. They alone keep cards narrower than [BoardLayout.sign].
+/// cards narrower than [BoardLayout.small]. They alone keep friends' cards
+/// narrower than [BoardLayout.sign].
 bool _tooLow(Size phone, _Names names, int seats, double scale) =>
     switch (phone) {
       _barsOnSmallest => switch (names) {
@@ -123,7 +125,6 @@ bool _tooLow(Size phone, _Names names, int seats, double scale) =>
         _Names.wrapping => seats >= 6,
         _ => seats >= 5,
       },
-      Size(width: 320, height: 568) => names == _Names.widest && seats == 9,
       Size(width: 360, height: 560) =>
         names == _Names.widest && scale > 1 && (seats == 8 || seats == 10),
       Size(width: 375, height: 553) =>
