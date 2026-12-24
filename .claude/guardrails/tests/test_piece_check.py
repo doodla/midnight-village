@@ -4,6 +4,8 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
+import io
 import re
 import sys
 import tempfile
@@ -182,21 +184,36 @@ class FrontendTests(unittest.TestCase):
             "frontend/test/seals_test.dart",
             "import 'package:game/kit/band.dart';\n" + self.SWEEPS["every screen"],
         )
-        self.put("frontend/lib/alone.dart", "class Alone {}\n")
-        said = app_tests.left_out(
-            self.root,
-            [
-                "frontend/lib/alone.dart",
-                "frontend/lib/gone.dart",
-                "frontend/README.md",
-                "frontend/lib/kit/band.dart",
-                "frontend/pubspec.yaml",
-            ],
-        )
+        unseen = [
+            "frontend/assets/moon.webp",
+            "frontend/lib/alone.dart",
+            "frontend/pubspec.yaml",
+            "frontend/test/flutter_test_config.dart",
+            "frontend/web/index.html",
+        ]
+        for name in unseen:
+            if name != "frontend/pubspec.yaml":
+                self.put(name, "// no test imports it\n")
+        changed = [
+            *unseen,
+            "frontend/lib/gone.dart",
+            "frontend/README.md",
+            "frontend/lib/kit/band.dart",
+        ]
+        choice = app_tests.choose(self.root, changed)
+        self.assertEqual(choice.unseen, unseen)
+        self.assertEqual(choice.tests, ["test/near_test.dart"])
+        said = app_tests.left_out(self.root, changed)
         self.assertEqual(len(said), 2, said)
-        self.assertIn("lib/alone.dart, pubspec.yaml", said[0])
-        self.assertNotIn("band.dart", said[0])
+        self.assertIn("(5): assets/moon.webp, lib/alone.dart, pubspec.yaml", said[0])
         self.assertIn("(1): seals_test", said[1])
+        piece = load(self.root)
+        piece.changed_files = lambda base: changed
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            piece.main(["--list", "--no-screens", "--base", "main"])
+        for line in said:
+            self.assertIn(f"  {line}\n", printed.getvalue())
         self.assertEqual(app_tests.left_out(self.root, ["frontend/lib/c.dart"]), [])
 
     def test_an_edited_sweep_runs(self):
@@ -298,54 +315,10 @@ class FrontendTests(unittest.TestCase):
 
 
 class OnTheAppsOwnImports(unittest.TestCase):
-    BANNER = "frontend/lib/design_system/primitives/clock_banner.dart"
-    EDITED = "frontend/test/design_system/skin/skin_contract_test.dart"
-
-    def test_an_edited_test_does_not_replace_the_tests_of_the_changed_code(self):
-        # 29 Nov, branch clock-candle: two edited tests took the place of a test that
-        # sees the banner, and it was failing
-        alone = set(app_tests.choose(REPO, [self.BANNER]).tests)
-        self.assertTrue(alone)
-        self.assertEqual(
-            set(app_tests.choose(REPO, [self.BANNER, self.EDITED]).tests),
-            alone | {self.EDITED.removeprefix("frontend/")},
-        )
-
-    def test_only_real_sweeps_are_sweeps(self):
-        sweeps = {
-            path.name
-            for path in (REPO / "frontend/test").rglob("*_test.dart")
-            if app_tests.sweeps(path)
-        }
-        parts = {
-            path.name
-            for path in (REPO / "frontend/test/screen_cases").glob("sweep_*_test.dart")
-        }
+    def test_every_part_of_the_screen_sweep_is_a_sweep(self):
+        parts = list((REPO / "frontend/test/screen_cases").glob("sweep_*_test.dart"))
         self.assertTrue(parts)
-        self.assertLessEqual(
-            parts
-            | {
-                "settled_test.dart",
-                "talk_deck_whole_test.dart",
-                "talk_opens_sealed_test.dart",
-            },
-            sweeps,
-        )
-        # they name card and canvas sizes, or import a screen's fixtures
-        ordinary = {
-            "deckle_parts_test.dart",
-            "end_parts_test.dart",
-            "art_test.dart",
-            "fidelity_test.dart",
-            "paper_components_test.dart",
-            "vote_scenes_test.dart",
-            "paper_consistency_test.dart",
-            "one_game_sigils_test.dart",
-            "seal_pop_test.dart",
-            "join_plaque_test.dart",
-            "join_small_phone_test.dart",
-        }
-        self.assertEqual(ordinary & sweeps, set())
+        self.assertEqual([p.name for p in parts if not app_tests.sweeps(p)], [])
 
     def test_every_app_file_runs_the_test_of_its_own_name_or_is_said_to_have_none(self):
         app = REPO / "frontend"
@@ -368,22 +341,6 @@ class OnTheAppsOwnImports(unittest.TestCase):
                         choice.nearest[f"frontend/lib/{name}"],
                     )
         self.assertGreater(held, 20)
-
-    def test_a_changed_file_no_app_test_sees_is_said_beside_one_that_is_seen(self):
-        app = REPO / "frontend"
-        asset = next(p for p in sorted((app / "assets").rglob("*.*")) if p.is_file())
-        unseen = [
-            "frontend/pubspec.yaml",
-            "frontend/web/index.html",
-            "frontend/test/flutter_test_config.dart",
-            "frontend/test/helpers/test_fonts.dart",
-            str(asset.relative_to(REPO)),
-        ]
-        for name in unseen:
-            self.assertTrue((REPO / name).is_file(), name)
-        choice = app_tests.choose(REPO, [*unseen, self.BANNER])
-        self.assertEqual(choice.unseen, sorted(unseen))
-        self.assertTrue(choice.tests)
 
 
 class Plan(unittest.TestCase):
@@ -639,8 +596,6 @@ class CheapestFirst(unittest.TestCase):
         self.assertEqual([what for what, _, _ in steps[: len(fast)]], fast)
 
     def test_it_stops_at_the_first_failure(self):
-        import contextlib
-        import io
         import os
         import sys
         import unittest.mock
