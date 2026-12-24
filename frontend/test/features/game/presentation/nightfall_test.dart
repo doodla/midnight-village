@@ -3,12 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/layered_art.dart';
+import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -454,6 +457,32 @@ void main() {
       await s.close(tester);
     });
   }
+
+  testWidgets('the deal builds 04 once: its data, late in the nightfall, '
+      'comes into the frame that is up', (tester) async {
+    final s = await _atTable(tester);
+    final hold = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/${s.gameId}/me/',
+    );
+    _deal(s);
+    await _begun(tester, find.byType(CardWait));
+    Set<Element> built(Type screen) => {
+      for (final part in [ScreenFrame, Scaffold, LayeredArt])
+        ...find
+            .descendant(of: find.byType(screen), matching: find.byType(part))
+            .evaluate(),
+    };
+    final up = built(CardWait);
+    expect(up, hasLength(3));
+    await tester.pump(_ms * 200);
+    hold.releaseAll();
+    await _begun(tester, find.byType(YourCardScreen));
+    expect(find.byType(CardWait), findsNothing);
+    expect(built(YourCardScreen), up);
+    await tester.pump(Motion.nightfall);
+    await s.close(tester);
+  });
 
   testWidgets('straight to the night board, where nothing stands over its '
       'rest, the moon is drawn to the end and ends on the board\'s own '

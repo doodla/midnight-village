@@ -360,8 +360,35 @@ class _RenderAtFoot extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
+/// What stands in the screen's light, [lean] of it (null: a plain screen,
+/// which declares none).
+class _Lit extends StatefulWidget {
+  const _Lit({required this.lean, required this.child});
+
+  final double? lean;
+  final Widget child;
+
+  @override
+  State<_Lit> createState() => _LitState();
+}
+
+class _LitState extends State<_Lit> {
+  /// One lit or not: a plain wait's parts stay when the paper screen lands in
+  /// its frame.
+  final _parts = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = KeyedSubtree(key: _parts, child: widget.child);
+    return switch (widget.lean) {
+      final lean? => PaperLight(lean: lean, child: parts),
+      null => parts,
+    };
+  }
+}
+
 /// The top picture, its lower part fading into the ground.
-class _TopArt extends StatelessWidget {
+class _TopArt extends StatefulWidget {
   const _TopArt({
     required this.picture,
     required this.fadeTo,
@@ -379,7 +406,18 @@ class _TopArt extends StatelessWidget {
   final double fadeFrom;
 
   @override
+  State<_TopArt> createState() => _TopArtState();
+}
+
+class _TopArtState extends State<_TopArt> {
+  /// The picture is one in both its ways of thinning away: a plain wait's
+  /// stays when the paper screen lands in its frame.
+  final _picture = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final _TopArt(:fadeTo, :fadeFrom, :veil) = widget;
+    final picture = KeyedSubtree(key: _picture, child: widget.picture);
     // Dressed up, the ground under the picture is the mood (a lit pool, a
     // vignette), never one flat colour: the picture's own paper thins away
     // into it, so no seam shows where the picture ends and the form lies on
@@ -398,26 +436,24 @@ class _TopArt extends StatelessWidget {
         ),
       );
     }
-    return _plain();
-  }
-
-  Widget _plain() => Stack(
-    fit: StackFit.expand,
-    children: [
-      picture,
-      if (veil > 0) ColoredBox(color: fadeTo.withValues(alpha: veil)),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [fadeFrom.clamp(0, 1), 1],
-            colors: [fadeTo.withValues(alpha: 0), fadeTo],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        picture,
+        if (veil > 0) ColoredBox(color: fadeTo.withValues(alpha: veil)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [fadeFrom.clamp(0, 1), 1],
+              colors: [fadeTo.withValues(alpha: 0), fadeTo],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// The screen's ground colour, [ink] of it, in its own paint.

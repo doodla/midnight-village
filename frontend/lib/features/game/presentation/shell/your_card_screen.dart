@@ -27,6 +27,45 @@ import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'lane_tap.dart';
 import 'waiting_tags.dart';
+import 'waits.dart';
+
+/// 04 from its first frame: its wait until [game] is here ([CardWait]), then
+/// the card ([YourCardScreen]) in the same frame.
+class LookStage extends StatefulWidget {
+  const LookStage({
+    super.key,
+    required this.game,
+    required this.gameId,
+    required this.failing,
+    required this.onRetry,
+  });
+
+  final LiveGame? game;
+  final String gameId;
+  final bool failing;
+  final VoidCallback onRetry;
+
+  @override
+  State<LookStage> createState() => _LookStageState();
+}
+
+class _LookStageState extends State<LookStage> {
+  final _frame = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => switch (widget.game) {
+    null => CardWait(
+      frame: _frame,
+      failing: widget.failing,
+      onRetry: widget.onRetry,
+    ),
+    final game => YourCardScreen(
+      frame: _frame,
+      game: game,
+      gameId: widget.gameId,
+    ),
+  };
+}
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
@@ -64,11 +103,16 @@ class YourCardScreen extends ConsumerStatefulWidget {
     required this.game,
     required this.gameId,
     this.dress,
+    this.frame,
   });
 
   /// How the screen is dressed (`ScreenFrame.dress`; null: as the screen
   /// above it).
   final Dress? dress;
+
+  /// The frame's own key: the screen's wait (`CardWait`) under the same one
+  /// hands its frame and village over, not built again (`LookStage`).
+  final GlobalKey? frame;
 
   /// Where this device keeps the look stage its card was seen in
   /// (`DevicePreferences`, beside the learned cues).
@@ -141,6 +185,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   Widget _screen(BuildContext context) {
     final me = widget.game.settledMe;
     return ScreenFrame(
+      key: widget.frame,
       ground: GroundKind.night,
       topScene: LayeredSceneId.nightVillage,
       topArtLayout: TopArtLayout.backdrop,

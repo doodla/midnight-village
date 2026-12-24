@@ -50,13 +50,21 @@ const double hangsFromVillage = 322;
 /// and, where the card will be, the wait; the card lands on it
 /// (`TableChanges.cardLands`).
 class CardWait extends StatelessWidget {
-  const CardWait({super.key, required this.failing, required this.onRetry});
+  const CardWait({
+    super.key,
+    this.frame,
+    required this.failing,
+    required this.onRetry,
+  });
 
+  /// The frame's own key ([YourCardScreen.frame]).
+  final GlobalKey? frame;
   final bool failing;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) => ScreenFrame(
+    key: frame,
     ground: GroundKind.night,
     topScene: LayeredSceneId.nightVillage,
     topArtLayout: TopArtLayout.backdrop,
