@@ -29,6 +29,7 @@ Future<void> _tap(
 ) async {
   setup.failPost(path);
   if (sent == Sent.onItsWay) {
+    setup.tapsStayOnTheirWay(tester);
     final answers = setup.http.hold(
       method: 'POST',
       path: '/onuw/games/${setup.gameId}$path',

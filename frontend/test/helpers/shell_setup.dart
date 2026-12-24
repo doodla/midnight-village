@@ -71,6 +71,7 @@ class ShellSetup {
   final _resumes = StreamController<int>.broadcast();
   final _connection = StreamController<WebSocketConnectionState>.broadcast();
   var _resumeCount = 0;
+  var _timing = testHealTiming;
 
   String get gameId => me['game_id'] as String;
   String get _base => '/onuw/games/$gameId';
@@ -118,6 +119,7 @@ class ShellSetup {
       MockWebSocketChannel(),
       wakelock ?? FakeWakelockService(),
     );
+    setup._timing = healTiming;
     if (holdMe) {
       setup.meReplies = setup.http.hold(
         method: 'GET',
@@ -136,7 +138,6 @@ class ShellSetup {
         entry: entry,
         appRoutes: appRoutes,
         userId: userId ?? me['player_id'] as int,
-        healTiming: healTiming,
       ),
     );
     await tester.pump();
@@ -175,7 +176,6 @@ class ShellSetup {
     required bool entry,
     required bool appRoutes,
     required int userId,
-    required HealTiming healTiming,
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
@@ -201,7 +201,7 @@ class ShellSetup {
           (ref, id) => _connection.stream,
         ),
         appResumesProvider.overrideWith((ref) => _resumes.stream),
-        healTimingProvider.overrideWithValue(healTiming),
+        healTimingProvider.overrideWith((ref) => _timing),
         clockProvider.overrideWithValue(() => clock),
         phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
         wakelockServiceProvider.overrideWithValue(wakelock),
@@ -296,6 +296,22 @@ class ShellSetup {
   /// What `GET /me/table/` answers.
   void answerTable(Map<String, dynamic> body) =>
       http.answer('GET', '/me/table/', body);
+
+  /// The next tap without an answer stays on its way for good: a screen held
+  /// between the tap and the answer, however long a check looks at it.
+  void tapsStayOnTheirWay(WidgetTester tester) {
+    _timing = HealTiming(
+      afterDeadline: _timing.afterDeadline,
+      poll: _timing.poll,
+      firstRetry: _timing.firstRetry,
+      maxRetry: _timing.maxRetry,
+      lostAfter: const Duration(days: 1),
+      tablePoll: _timing.tablePoll,
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    ).invalidate(healTimingProvider);
+  }
 
   /// The deal to come is one this phone is there for ([DealHeard]), as when
   /// `game_started` reaches it at 02; else it is one it missed.
