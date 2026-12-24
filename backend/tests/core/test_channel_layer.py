@@ -453,6 +453,46 @@ def test_a_silent_redis_is_waited_for_once_then_only_tried(redis_url, monkeypatc
     assert max(later) < 0.6, f"a later one waited the long wait again: {later}"
 
 
+@pytest.mark.parametrize("ending", ["cancelled", "the phone leaves"])
+def test_a_cancelled_connection_waits_less_for_a_silent_redis(
+    redis_url, monkeypatch, ending
+):
+    """Cancelled is how a server that stops ends each of its connections."""
+    _patience(monkeypatch, long=1.5, short=1, silence=60)
+    monkeypatch.setattr(channel_layer, "CANCELLED_SECONDS", 0.4)
+
+    class Seat(_Phone):
+        def tidy_steps(self) -> list[Any]:
+            leave = self.channel_layer.group_discard
+            return [
+                lambda: leave("quiet_table", self.channel_name),
+                lambda: leave("seat_ana", self.channel_name),
+            ]
+
+    async def run() -> float:
+        line = _Line(redis_url)
+        async with line.layers() as (layer, _beside):
+            with patch("channels.consumer.get_channel_layer", return_value=layer):
+                phone = WebsocketCommunicator(Seat.as_asgi(), "/ws/")
+                assert (await phone.connect())[0]
+            line.answers.clear()
+            began = time.monotonic()
+            if ending == "cancelled":
+                phone.future.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await phone.future
+            else:
+                await phone.disconnect(timeout=10)
+            return time.monotonic() - began
+
+    took = asyncio.run(run())
+
+    if ending == "cancelled":
+        assert 0.2 <= took < 1
+    else:
+        assert took >= 1.5, "a phone that leaves is tidied up with the usual patience"
+
+
 def test_messages_keep_their_order_when_redis_stops_in_the_middle_of_one(
     redis_url, monkeypatch
 ):

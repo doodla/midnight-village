@@ -110,11 +110,25 @@ final _pages06 = <ScreenEntry>[
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
-    for (final (role, prompt) in _alone)
+    '-lone-werewolf-held-x1.6': _AtText(
+      1.6,
+      (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
+    ),
+    for (final (role, prompt) in _alone) ...{
       '-$role-held': _NoMain(
         _asleep,
-        (tester) => pumpNightTeamHeld(tester, prompt, alone: true),
+        (tester) => pumpNightTeamHeld(tester, prompt, only: 0),
       ),
+      '-$role-held-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, only: 0),
+        scale: 1.6,
+      ),
+    },
+    '-minion-one-held': _NoMain(
+      _asleep,
+      (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_minion', only: 1),
+    ),
     for (final (role, prompt) in _teams) ...{
       '-$role-held': _NoMain(
         _asleep,
@@ -124,6 +138,28 @@ final _pages06 = <ScreenEntry>[
         _asleep,
         (tester) => pumpNightTeamHeld(tester, prompt, long: true),
         scale: 2.0,
+      ),
+      '-$role-held-10-long': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, long: true),
+      ),
+      '-$role-held-three': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true),
+      ),
+      '-$role-held-three-10-long': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true, long: true),
+      ),
+      '-$role-held-three-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true),
+        scale: 1.6,
+      ),
+      '-$role-held-three-10-long-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true, long: true),
+        scale: 1.6,
       ),
     },
     '-3': pumpNightThree,
