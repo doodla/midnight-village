@@ -31,7 +31,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
 at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun).
 `Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
-`Motion.voteOpens` and `Motion.voteEnds` (2000 ms each) are the day going on and the dusk on the same stage.
+`Motion.voteOpens` (2000 ms) is the day going on, and `Motion.voteEnds` (700 ms) the dusk behind the reveal, on the same stage.
 
 ## 3. Vibration
 

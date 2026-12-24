@@ -57,7 +57,8 @@ import 'your_card_screen.dart';
 ///   [Motion.voteOpens]) and the vote to the end board (dusk,
 ///   [Motion.voteEnds]): the leaving screen folds away over the stage and
 ///   the arriving one stands up (at the nightfall and the dawn, its button
-///   first). 04 to the board carries the card. With reduce motion it is
+///   first; the vote's end fades, its reveal already playing). 04 to the
+///   board carries the card. With reduce motion it is
 ///   instant. Every control of the arriving screen takes a touch from the
 ///   first frame: the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A

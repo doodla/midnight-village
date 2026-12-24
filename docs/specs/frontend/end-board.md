@@ -116,16 +116,23 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   results shows the settled board at once.
 - The board shows every card face down in the seat it keeps; no back says who won or who hangs. The banner lies
   furled on the roof (`FurledScroll`).
-- The held beat is `reveal` (the owner's no-added-waits rule). Each death lifts and turns face up; HANGED slams on
-  with a knock. The banner is taken up off the roof and unrolls down, once. It holds, then drops back to its seat;
-  the stamp lifts off and the ribbon is pinned on. Each further death gets its own beat.
-- As the last death drops, every other card turns, row by row. Then the dealt cards and seals come out,
-  the pool comes on and the tags drop in; last, your own card's line (3a).
-- From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down; the reveal starts as it ends. A
-  touch in the dusk ends both.
+- **2026-12-24: the news comes at once** (the table waited 2 s for a sunset). From the vote the board is there face
+  down; at `Motion.newsFrom` the first card leaves its seat, on every phone, whatever the vote showed. The sun sets
+  behind it (`TableChanges.voteEnds`). ~~The reveal starts as the dusk ends.~~ Superseded.
+- **2026-12-24: a death is one shout** (three small news items made none). The card comes up big and face down with
+  its name; HANGED lands on its back with a knock; it turns, is held, and goes home, where the ribbon is pinned on.
+  ~~It turns first and is stamped after; each further death gets its own beat.~~ Superseded.
+- **Two hanged** are up together, the second a short stagger behind, in the time of one. **The Hunter:** the Hunter's
+  card first; then it moves over and the friend taken comes up beside it, without HANGED.
+- **Nothing tells early:** no card, back, plate or colour shows a role or team before that friend's own face. The
+  banner, which says who won, unrolls once every death is face up; size, pool and tags wait for every card.
+- As the last death goes home every other card turns, row by row. **Nobody hanged:** the banner first, then the cards,
+  the Werewolves last. Then the pool, the tags and your own card's line (3a).
 - Results late: the board's own picture with the lantern below it, never an empty board (`TableChanges.boardLands`).
 - **Skip:** one touch anywhere settles it, and the control under it still takes the touch.
-- **Reduce motion,** or a screen reader: the settled board at once.
+- **2026-12-24: reduce motion** gets the same news at the same moments in still pictures, hard cuts, the knock on its
+  beat (`EndReveal.stills`; it missed the moment the table shares). ~~The settled board at once.~~ Superseded; a
+  **screen reader** still gets that.
 
 ### What happened, on the board
 
@@ -150,9 +157,9 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 ## 9. Haptics
 
 - **No vibration when cards turn,** by the owner's word: not on the reveal and not in What happened.
-- **The knock belongs to the stamp.** `Haptics.thud` as each HANGED lands, on every phone. **Nobody hanged:**
+- **The knock belongs to the stamp.** `Haptics.thud` as each HANGED lands, on every phone (a friend the Hunter took has none). **Nobody hanged:**
   `Haptics.light` once, as the banner unrolls.
-- **A skipped or reduce-motion reveal** fires one vibration as the board settles, if none had come yet.
+- **A skipped reveal, or a screen reader's,** fires one vibration as the board settles, if none had come yet.
 - **Never:** What happened and its steps, a scroll, Leave, or a guest's mark. **The host's Play again:** as every main
   button.
 
