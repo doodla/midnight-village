@@ -17,26 +17,36 @@ import checks_reach  # noqa: E402
 import train  # noqa: E402
 
 
+def joined(found: dict[str, str]) -> list[str]:
+    """What a group would let in of the files `found`."""
+    return [f for f in found if not train.why_alone("1", [f])]
+
+
 def lets_through(root: Path) -> list[str]:
     """What the checks run in `root` and a group would let in."""
-    return [f for f in checks_reach.reached(root) if not train.why_alone("1", [f])]
+    return joined(checks_reach.reached(root))
 
 
 class TheRealTree(unittest.TestCase):
+    found: dict[str, str]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.found = checks_reach.reached(REPO)
+
     def test_everything_the_checks_run_goes_alone(self):
         self.assertEqual(
-            lets_through(REPO),
+            joined(self.found),
             [],
             "the required checks or the release now run these: add them to ALONE in"
             " tool/train.py",
         )
 
     def test_the_list_holds_nothing_that_is_gone_or_no_longer_run(self):
-        found = set(checks_reach.reached(REPO))
+        found = set(self.found)
         self.assertEqual(sorted(train.ALONE - found - {"tool/checks_reach.py"}), [])
 
     def test_what_is_known_to_judge_the_game_is_found(self):
-        found = checks_reach.reached(REPO)
         for name in (
             "tool/heavy.py",  # a prefix of nearly every recipe
             "tool/failed_tests.py",  # named by a workflow and by recipes
@@ -50,7 +60,7 @@ class TheRealTree(unittest.TestCase):
             "tool/repo_files.py",  # only the backend's own tests import it
         ):
             with self.subTest(name):
-                self.assertIn(name, found)
+                self.assertIn(name, self.found)
 
     def test_a_hand_over_and_a_report_may_join(self):
         for name in (
@@ -63,12 +73,19 @@ class TheRealTree(unittest.TestCase):
 
 
 class ANewCall(unittest.TestCase):
-    """A copy of the scripts, workflows and recipes, in which something new is called."""
+    """A copy of the scripts, workflows and recipes, in which something new is called.
 
-    def setUp(self):
+    One copy for all of these tests (making and scanning it is the slow part): each undoes
+    its edit, and none starts on a copy that is not as it was made."""
+
+    root: Path
+    made: dict[str, bytes]
+
+    @classmethod
+    def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(tmp.name)
         for name in checks_reach.tracked(REPO):
             if (
                 name.startswith((".github/", "tool/", "frontend/tool/"))
@@ -76,17 +93,36 @@ class ANewCall(unittest.TestCase):
                 or name.endswith(("justfile", "vercel.json"))
                 or name == "docs/dev/main-ruleset.json"
             ) and (REPO / name).is_file():
-                (self.root / name).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(REPO / name, self.root / name)
-        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        (self.root / "tool/new_judge.py").write_text("print('fine')\n")
-        self.assertEqual(lets_through(self.root), [])
+                (cls.root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO / name, cls.root / name)
+        subprocess.run(["git", "init", "-q", str(cls.root)], check=True)
+        (cls.root / "tool/new_judge.py").write_text("print('fine')\n")
+        found = lets_through(cls.root)
+        assert found == [], f"the copy as made already lets in {found}"
+        cls.made = cls.files()
+
+    @classmethod
+    def files(cls) -> dict[str, bytes]:
+        return {
+            str(path.relative_to(cls.root)): path.read_bytes()
+            for path in cls.root.rglob("*")
+            if path.is_file() and ".git" not in path.relative_to(cls.root).parts
+        }
+
+    def setUp(self):
+        now = self.files()
+        left = [f for f in {**self.made, **now} if self.made.get(f) != now.get(f)]
+        self.assertEqual(left, [], "an earlier test did not undo its edit of these")
+
+    def edit(self, path: Path, text: str) -> None:
+        self.addCleanup(path.write_bytes, path.read_bytes())
+        path.write_text(text)
 
     def adds(self, name: str, before: str, after: str) -> None:
         path = self.root / name
         text = path.read_text()
         self.assertIn(before, text, f"{name} changed: this test must find its place")
-        path.write_text(text.replace(before, after, 1))
+        self.edit(path, text.replace(before, after, 1))
         self.assertEqual(lets_through(self.root), ["tool/new_judge.py"])
 
     def test_by_a_recipe(self):
@@ -161,7 +197,7 @@ class ANewCall(unittest.TestCase):
 
     def test_a_comment_calls_nothing(self):
         path = self.root / "tool/previous_build_check.sh"
-        path.write_text(path.read_text() + "\n# as tool/new_judge.py does\n")
+        self.edit(path, path.read_text() + "\n# as tool/new_judge.py does\n")
         self.assertEqual(lets_through(self.root), [])
 
 
