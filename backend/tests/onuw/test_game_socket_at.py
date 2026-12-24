@@ -165,9 +165,6 @@ async def test_a_view_that_cannot_be_built_costs_the_socket_nothing(caplog) -> N
     await socket.disconnect()
 
 
-# ── Who is refused by the read is refused the view ──────────────────────────
-
-
 async def _refused(game: Game, user: User, token: str | None = None) -> int | None:
     socket = dialled(_path(game), token or signed(user), b"&at=none")
     connected, code = await socket.connect(timeout=10)
@@ -207,7 +204,7 @@ async def test_an_account_switched_off_is_read_nothing_on_either_way() -> None:
     assert "me" not in _kinds(await _opened(game, ben, b"&at=none"))
 
 
-async def test_a_player_taken_out_while_the_socket_opens_gets_no_view(caplog) -> None:
+async def test_a_player_taken_out_while_the_socket_opens_gets_no_view() -> None:
     """In the game when the socket is let in, out of it when the view is built: the
     read's own check is asked again, not the socket's earlier one."""
     game, users, _host = await in_db(_seat)(FOUR, Phase.DISCUSSION, 0)
@@ -231,9 +228,6 @@ async def test_a_view_of_someone_else_never_leaves_the_socket() -> None:
     read = me.read_me
     with patch.object(me, "read_me", lambda game_id, _user: read(game_id, ana)):
         assert "me" not in _kinds(await _opened(game, ben, b"&at=none"))
-
-
-# ── No order of messages leaves a phone on an old stage ─────────────────────
 
 
 class Phone:
@@ -370,9 +364,6 @@ async def test_a_frame_that_says_at_is_still_refused() -> None:
         frames.append(await socket.receive_json_from(timeout=10))
     assert "me" not in _kinds(frames)
     await socket.disconnect()
-
-
-# ── What it costs ───────────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("phase", [Phase.NIGHT, Phase.VOTING, Phase.RESULTS])

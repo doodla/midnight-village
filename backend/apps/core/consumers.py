@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 TidyStep = Callable[[], Awaitable[None]]
 
-# The longest ``at`` that is read.
 AT_LENGTH = 32
 
 
@@ -319,7 +318,6 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
             timers.release_connections()
 
     def _read_table(self) -> tuple[int | None, str | None]:
-        """The lobby's ``rev`` and its status."""
         from apps.core.models import Lobby
 
         table = Lobby.objects.filter(code=self.lobby_code)

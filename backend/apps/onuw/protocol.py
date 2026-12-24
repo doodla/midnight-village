@@ -32,7 +32,6 @@ NIGHT_WINDOWS = (1, 2)
 LOOK, W1, W2, TALK, VOTE = "look", "w1", "w2", "talk", "vote"
 NIGHT_CHOOSE_STAGES = (W1, W2)
 
-# The phases of a dealt game, in the order it goes through them.
 PHASES_IN_ORDER = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING, Phase.RESULTS)
 # What a phone says it holds as its game socket opens: ``<phase>.<window>``, or this
 # when it has no game loaded.

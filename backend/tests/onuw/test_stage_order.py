@@ -10,7 +10,6 @@ from apps.onuw.models import Phase
 
 pytestmark = pytest.mark.unit
 
-# Every stage of a game, in the order it goes through them.
 IN_ORDER = [
     (Phase.NIGHT, 0),
     (Phase.NIGHT, 1),
