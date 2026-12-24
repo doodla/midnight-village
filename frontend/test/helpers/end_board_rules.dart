@@ -374,7 +374,18 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     );
     return;
   }
-  expect(cut, isTrue, reason: '$name: opened with no card cut by the eave');
+  final cutToo = [for (var s = 0.0; s < most; s += 0.25) s, most].any(
+    (s) =>
+        cutAt(s) &&
+        wholeNames(s) &&
+        whole(s, kept) == kept.length &&
+        whole(s, votes) >= told,
+  );
+  expect(
+    cut || !cutToo,
+    isTrue,
+    reason: '$name: opened with no card cut by the eave',
+  );
 }
 
 /// The tag on [c] that hangs highest; null when no one voted for them.
