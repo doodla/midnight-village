@@ -4,7 +4,8 @@
 # 24 Dec 2026, about 3 a day), so the schedule asks twice an hour, and a start stops at once
 # when the last good look began under 2.5 hours ago: 8 to 9 looks a day at most while the
 # game works. Stopped early is green with the look job skipped: no pass of the game.
-# After a failed look the next start looks again; by hand ("Run workflow") always looks.
+# After a failed look the next start looks again, after two in a row one 2.5 hours later.
+# By hand ("Run workflow") always looks.
 #
 # A look runs the same live-game check as the release job, without moving anything: the
 # server reaches its database and Redis (`/api/health/?deep=1`), the app and its server, a

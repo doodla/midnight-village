@@ -230,7 +230,7 @@ starts, so it asks twice an hour and stops when the last good look began under 2
 It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part; still down at the next
 start, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
 Failed once: a line on the closed issue "live watch: hiccups". Cost: five guest rows and Neon awake about 7 minutes
-a look, at most 8 to 9 a day (7 to 8 of its 100 free hours a month), more while it fails; if short, raise `EVERY`.
+a look, at most 8 to 10 a day (7 to 8 of its 100 free hours a month); if short, raise `EVERY`.
 Nobody plays its game: every stage must end by its timer. It does not prove the phone's side of an event
 or a night action.
 

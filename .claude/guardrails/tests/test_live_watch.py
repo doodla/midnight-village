@@ -498,6 +498,21 @@ class WhenItLooks(unittest.TestCase):
                 self.ran(1, "success")
                 self.assertLooks()
 
+    def test_after_two_failed_in_a_row_the_owner_knows_and_looks_go_back_to_every(self):
+        self.ran(0.5, "failure")
+        self.ran(0.7, "skipped")
+        self.ran(1, "failure")
+        self.assertIn("The last two looks failed", self.assertStops())
+        self.runs.clear()
+        self.ran(2.6, "failure")
+        self.ran(5.2, "failure")
+        self.assertLooks()
+
+    def test_a_failure_after_one_that_never_finished_is_looked_at_again(self):
+        self.ran(0.5, "failure")
+        self.ran(1, "cancelled")
+        self.assertLooks()
+
     def test_a_failed_look_still_ran_so_the_watch_is_not_late(self):
         self.ran(0.5, "skipped")
         self.ran(1, "failure")
@@ -534,7 +549,7 @@ class WhenItLooks(unittest.TestCase):
             self.ran(n / 2, "skipped")
         self.assertLooks()
         self.assertIn("live-watch.yml/runs?branch=main&", self.asked[0])
-        self.assertLessEqual(len(self.asked), 9)
+        self.assertLessEqual(len(self.asked), 15)
 
     def test_the_look_before_is_always_within_the_runs_it_asks_about(self):
         starts = self.tool.EVERY / timedelta(minutes=30)

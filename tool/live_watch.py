@@ -6,7 +6,8 @@
 """The watch between merges (.github/workflows/live-watch.yml): looks, and says so.
 
 `ask` decides whether a start by the schedule looks at all: not when the newest look passed
-and started under EVERY ago, or is still going. When GitHub cannot say, it looks.
+and started under EVERY ago, or is still going, or was the second in a row to fail. When
+GitHub cannot say, it looks.
 
 `look` runs the live-game check (tool/deployed_check.py, deep, with sockets). When it
 fails it waits PAUSE seconds and runs it once more. The verdict: `ok`; `hiccup` (failed,
@@ -16,9 +17,9 @@ failed, in the words of PARTS only.
 `say` keeps the issues (the one job that may write them):
 - down: opens ONE issue, "the live game may be down", with nobody on it;
 - still down at the next watch, or a part only the owner can mend (OWNERS: a plan used
-  up, a paused project): the owner is put on it, once, and hears no more until it works:
-  each further look that fails is a line in the issue's text (a changed text notifies
-  nobody), for looks come up to twice an hour then;
+  up, a paused project): the owner is put on it, once, and hears no more from the issue
+  until it works: each further look that fails is a line in its text (a changed text
+  notifies nobody);
 - the second look passed, or the first: closes it;
 - a hiccup, or more than LATE hours since the watch before: a line in the text of the
   closed issue "live watch: hiccups". A hiccup can be a real fault that comes and
@@ -55,9 +56,10 @@ GOING = timedelta(minutes=45)  # the look job's limit: one "going" for longer ha
 LATE = 12  # hours without a watch worth a line
 LOOK = "Live game works right now"  # the look job; skipped when a run stops early
 REHEARSAL = "Live Watch (rehearsal)"  # the title of a run that touches no live address
-# Runs asked for their jobs, one call each. Between two looks at most six stop early
-# (two starts an hour for EVERY), so the look before is always among them.
-ASKED = 8
+NEVER = (None, None, None)  # no look found: its run, start and end
+# Runs asked for their jobs, one call each until two looks are found. About six stop early
+# between two looks (two starts an hour for EVERY); if more did, it looks.
+ASKED = 14
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
 KEPT = 100  # lines the hiccups' issue keeps
@@ -223,14 +225,21 @@ class GitHub:
 
 def nothing_due(looks: Iterable[tuple], now: datetime) -> str | None:
     """What a start that looks at nothing says; None: look. Only the newest look counts,
-    so after one that failed the next start looks again."""
+    so after one that failed the next start looks again. After two in a row the owner has
+    been told: looks go back to EVERY, or each start would be one more red run, and GitHub
+    may mail those."""
     looks = iter(looks)
-    _, started, ended = next(looks, (None, None, None))
+    _, started, ended = next(looks, NEVER)
     if started is None:
         return None
     age = abs(now - started)
     if ended == "success" and age < EVERY:
         good = started
+    elif ended == "failure" and age < EVERY and next(looks, NEVER)[2] == "failure":
+        return (
+            f"Nothing was looked at. The last two looks failed, the newest {started:%H:%M}"
+            " UTC: the open issue says so."
+        )
     elif ended is None and age < GOING:
         good = next((at for _, at, how in looks if how == "success"), None)
     else:
