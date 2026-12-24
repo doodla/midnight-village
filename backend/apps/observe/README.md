@@ -27,8 +27,8 @@ No game logic; of the rest it imports `apps.core` only.
   phone and per group, how long the game took to open, each opening once. `commit` and
   `renderer` pick before `last`; a bad value is 400. 60 an hour (`field_report`). `just
   field-report [args]` prints it, with `FIELD_REPORT_KEY` set (`tool/field_report.py`).
-- `GET /api/observe/report/?part=late_frames` (`smooth.py`): only the frames over 50 ms in every
-  1,000, one number per summary and screen, of every build and phone kept; `just field-report
+- `GET /api/observe/report/?part=late_frames` (`smooth.py`): only the frames over 50 ms, the share
+  in every 1,000 and the count, one pair per summary and screen, of every build and phone kept; `just field-report
   --smoother-since <commit>` reads it (`tool/field_smoother.py`).
 - `FieldSummary`: `received_at`, `commit`, `device`, `body` (JSON).
 - `ServerCount`: `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`; no game, player or table.

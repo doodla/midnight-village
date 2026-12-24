@@ -266,7 +266,8 @@ def lost_text(phones: list[dict[str, Any]]) -> list[str]:
         )
     return [
         *out,
-        "  One not seen to land may have: a tap that ended its step, or was refused.",
+        "  Not landed can also be a tap that ended its step, was refused, or was replaced "
+        "by a newer one. Older versions of the app count none.",
     ]
 
 

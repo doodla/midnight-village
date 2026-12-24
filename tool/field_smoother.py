@@ -1,15 +1,18 @@
 """Is the game smoother since a version, on which phone, on which screen?
 
 `just field-report --smoother-since <commit>` prints it. It reads the server's late frames
-(over 50 ms, in every 1,000; `backend/apps/observe/smooth.py`): one number per summary and
-screen, of every build kept. Builds from the version on are set beside those before it,
-as git's main orders them, per kind of phone.
+(over 50 ms; `backend/apps/observe/smooth.py`): per summary and screen the share in every
+1,000 and the count, of every build kept. Builds from the version on are set beside those
+before it, as git's main orders them, per kind of phone.
 
-"smoother" and "worse" need ENOUGH summaries on both sides, middles at least APART apart,
-and a difference that chance alone gives about once in 400 screens (SURE: the rank test's
-standard errors). One phone sends several summaries: with the same friends on both sides an
-unchanged game reads as changed under 1 in 100 times, with other friends' phones about 1
-in 12 (10 phones, 4 games each) to 1 in 4 (5 phones, 10 games each). So the text says so.
+"smoother" and "worse" need ENOUGH summaries on both sides, the shares' middles at least
+APART apart, and both the share and the count moved that way by more than chance alone
+gives (SURE: the rank test's standard errors). The share alone would call a screen smoother
+for drawing more quick frames; the count alone, for a shorter game.
+
+A hint, not a proof: one phone sends several summaries, some many more than others, and an
+evening can be bad for all. And it is slow to say anything: with 20 summaries on each side
+a real halving is often still "no clear change".
 """
 
 from __future__ import annotations
@@ -26,25 +29,39 @@ ENOUGH = 10
 APART = 5
 SURE = 3.0
 WHOLE = "whole"
+Late = list[int]  # one summary: its share in every 1,000, its count
 
 
-def verdict(before: list[int], since: list[int]) -> str:
-    """ "smoother", "worse", "no clear change" or "too few"."""
+def _moved(before: list[int], since: list[int]) -> float:
+    """By how many standard errors ``since`` ranks lower than ``before``."""
     a, b = len(before), len(since)
-    if min(a, b) < ENOUGH:
-        return "too few"
     fewer = sum((x > y) + (x == y) / 2 for x in before for y in since) / (a * b)
-    errors = (fewer - 0.5) / math.sqrt((a + b + 1) / (12 * a * b))
-    if abs(errors) < SURE or abs(median(before) - median(since)) < APART:
+    return (fewer - 0.5) / math.sqrt((a + b + 1) / (12 * a * b))
+
+
+def verdict(before: list[Late], since: list[Late]) -> str:
+    """ "smoother", "worse", "no clear change" or "too few"."""
+    if min(len(before), len(since)) < ENOUGH:
+        return "too few"
+    share, count = (
+        _moved([one[i] for one in before], [one[i] for one in since]) for i in (0, 1)
+    )
+    if abs(_middle(before) - _middle(since)) < APART:
         return "no clear change"
-    return "smoother" if errors > 0 else "worse"
+    if min(share, count) >= SURE:
+        return "smoother"
+    return "worse" if max(share, count) <= -SURE else "no clear change"
 
 
-def _middles(before: list[int], since: list[int]) -> str:
-    return f"{median(before):.0f}, now {median(since):.0f}"
+def _middle(side: list[Late]) -> float:
+    return median(share for share, _ in side)
 
 
-def _phone(device: str, before: dict[str, list[int]], since: dict[str, Any]) -> list:
+def _middles(before: list[Late], since: list[Late]) -> str:
+    return f"{_middle(before):.0f}, now {_middle(since):.0f}"
+
+
+def _phone(device: str, before: dict[str, list[Late]], since: dict[str, Any]) -> list:
     whole = before.get(WHOLE, []), since.get(WHOLE, [])
     sent = f"({len(whole[0])} reports before, {len(whole[1])} since)"
     said = verdict(*whole)
@@ -82,15 +99,20 @@ def lines(
             for name, numbers in one["late"].items():
                 side[one["device"]][name].extend(numbers)
     out = [
-        f"Smoother since {version}? Late frames (over 50 ms) in every 1,000, the middle "
-        "report's:"
+        f"Smoother since {version}? Pictures that took over 50 ms to draw, in every "
+        "1,000, the middle report's:"
     ]
     for device in sorted({*before, *since}):
         out.extend(_phone(device or "?", before[device], since[device]))
     if len(out) == 1:
         out.append("  no reports yet")
     elif any(": smoother" in line or ": worse" in line for line in out):
-        out.append("  Other friends' phones before and since can do this too: a hint.")
+        out.append(
+            "  A hint: other friends' phones, another evening, or one phone that sent "
+            "many reports can do this too."
+        )
+    if any("no clear change" in line for line in out):
+        out.append("  No clear change does not mean that nothing got better.")
     if left := sorted({one["commit"] or "?" for one in late} - known):
         out.append(f"  Left out, not in git's main here: {', '.join(left)}")
     return out

@@ -56,13 +56,16 @@ def test_each_report_gives_one_number_per_screen_and_a_glimpse_none() -> None:
         {
             "commit": "aaaaaaa",
             "device": "android chrome",
-            "late": {"talk": [10, 80], "whole": [10, 163]},
+            "late": {
+                "talk": [[10, 1], [80, 80]],
+                "whole": [[10, 1], [163, 179]],
+            },
         },
-        {"commit": "aaaaaaa", "device": "iphone safari", "late": {"whole": [50]}},
+        {"commit": "aaaaaaa", "device": "iphone safari", "late": {"whole": [[50, 6]]}},
         {
             "commit": "bbbbbbb",
             "device": "android chrome",
-            "late": {"talk": [5], "whole": [5]},
+            "late": {"talk": [[5, 1]], "whole": [[5, 1]]},
         },
     ]
 
@@ -87,12 +90,44 @@ def test_it_reads_a_server_and_says_which_phone_and_screen_got_smoother() -> Non
         "    no clear change: vote",
         "  iphone safari: too few to say (0 reports before, 12 since), "
         "10 of each are needed",
-        "  Other friends' phones before and since can do this too: a hint.",
+        "  A hint: other friends' phones, another evening, or one phone that sent many "
+        "reports can do this too.",
+        "  No clear change does not mean that nothing got better.",
     ]
 
 
+def pairs(shares: list[int]) -> list[list[int]]:
+    """Games of 1,000 frames: the share is the count."""
+    return [[n, n] for n in shares]
+
+
 def late(build: str, whole: list[int]) -> dict[str, Any]:
-    return {"commit": build * 7, "device": "android chrome", "late": {"whole": whole}}
+    by = {"whole": pairs(whole)}
+    return {"commit": build * 7, "device": "android chrome", "late": by}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("quick", [(400, 1600), (1600, 400)])
+def test_more_or_fewer_quick_frames_alone_change_nothing(
+    quick: tuple[int, int],
+) -> None:
+    """A longer talk whose clock ticks on, or a clock that ticks less often: the same
+    slow frames among more, or fewer, quick ones."""
+    for build, frames in zip("ac", quick, strict=True):
+        for i in range(20):
+            sent(build, "android chrome", talk=(frames, 16 + i % 8), vote=(300, 9))
+
+    said = lines(smooth.late_frames())
+
+    assert "no clear change" in said[1]
+    assert said[2] == "    no clear change: talk; vote"
+
+
+@pytest.mark.parametrize("times", [2, 0.5])
+def test_a_shorter_or_longer_game_alone_changes_nothing(times: float) -> None:
+    before = [[60 + i, 60 + i] for i in range(20)]
+    since = [[54 + i, round((60 + i) * times)] for i in range(20)]
+    assert smoother.verdict(before, since) == "no clear change"
 
 
 def test_the_version_itself_is_since_and_the_worse_is_said() -> None:
@@ -117,7 +152,7 @@ def test_the_version_itself_is_since_and_the_worse_is_said() -> None:
 def test_what_is_called_smoother(
     before: list[int], since: list[int], said: str
 ) -> None:
-    assert smoother.verdict(before, since) == said
+    assert smoother.verdict(pairs(before), pairs(since)) == said
 
 
 def test_a_version_or_build_git_does_not_know_is_said_not_guessed() -> None:
@@ -138,5 +173,5 @@ def test_the_same_friends_on_an_unchanged_game_seldom_read_as_a_change() -> None
             [round(p * 2.7 ** rng.gauss(0, 0.4)) for p in phones for _ in range(4)]
             for _ in "ab"
         )
-        wrong += smoother.verdict(a, b) != "no clear change"
+        wrong += smoother.verdict(pairs(a), pairs(b)) != "no clear change"
     assert wrong <= 4, wrong

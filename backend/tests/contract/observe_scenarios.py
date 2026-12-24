@@ -73,5 +73,5 @@ def observe_samples(run: Recording) -> None:
             "/observe/report/?part=late_frames",
             status=200,
             about="The late frames of every summary kept, per build, kind of phone and "
-            "screen: one number per summary, in every 1,000.",
+            "screen: one pair per summary, the share in every 1,000 and the count.",
         )

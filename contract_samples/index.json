@@ -2303,7 +2303,7 @@
       "method": "GET",
       "path": "/observe/report/?part=late_frames",
       "status": 200,
-      "description": "The late frames of every summary kept, per build, kind of phone and screen: one number per summary, in every 1,000."
+      "description": "The late frames of every summary kept, per build, kind of phone and screen: one pair per summary, the share in every 1,000 and the count."
     },
     {
       "name": "http/observe/report",
