@@ -56,15 +56,21 @@ void main() {
     bool inPlace = false,
     bool away = false,
     bool open = false,
+    bool still = false,
   }) => pumpSkinned(
     tester,
-    HoldToReveal(
-      target: 'Your card',
-      face: FaceContent.roleText(RoleId.seer),
-      inPlace: inPlace,
-      away: away,
-      open: open,
-      cover: const SizedBox(width: 200, height: 280),
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: still),
+        child: HoldToReveal(
+          target: 'Your card',
+          face: FaceContent.roleText(RoleId.seer),
+          inPlace: inPlace,
+          away: away,
+          open: open,
+          cover: const SizedBox(width: 200, height: 280),
+        ),
+      ),
     ),
   );
 
@@ -114,6 +120,63 @@ void main() {
     await finger.up();
     await tester.pumpAndSettle();
     expect(recorder.missedHolds, 1);
+  });
+
+  testWidgets('a finger that lands while the card turns back is not owed the '
+      'face still going away', (tester) async {
+    await pumpCard(tester, inPlace: true);
+    final first = _Finger(tester);
+    await first.down();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(_frame);
+    }
+    await first.up();
+    await tester.pump(_frame);
+
+    final second = _Finger(tester, pointer: 10);
+    await second.down();
+    await tester.pump(_frame);
+    expect(find.byType(HeldFace), findsOneWidget, reason: 'still going away');
+    await second.up();
+    await tester.pumpAndSettle();
+    expect(recorder.missedHolds, 1);
+  });
+
+  testWidgets('with reduced motion a face shown tells nothing, one that never '
+      'got a frame counts one', (tester) async {
+    await pumpCard(tester, inPlace: true, still: true);
+    final finger = _Finger(tester);
+    await finger.down();
+    await tester.pump(HoldToReveal.holdDelay);
+    expect(find.byType(HeldFace), findsOneWidget, reason: 'up at once');
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(recorder.missedHolds, 0);
+    await missOne(tester);
+    expect(recorder.missedHolds, 1);
+  });
+
+  testWidgets('a lift that never came is forgotten once the page left the '
+      'front: every miss after it counts', (tester) async {
+    await pumpCard(tester);
+    void page(AppLifecycleState state) =>
+        tester.binding.handleAppLifecycleStateChanged(state);
+    addTearDown(() => page(AppLifecycleState.resumed));
+
+    await _Finger(tester).down();
+    await tester.pump(HoldToReveal.holdDelay);
+    expect(find.byType(HeldFace), findsOneWidget);
+    page(AppLifecycleState.inactive);
+    page(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    for (var n = 1; n <= 3; n++) {
+      final finger = _Finger(tester, pointer: 20 + n);
+      await finger.down();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(recorder.missedHolds, n);
+    }
   });
 
   testWidgets('two missed one after the other, no frame between, count two', (

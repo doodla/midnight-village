@@ -216,7 +216,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
-      _missed.excuse();
+      _missed.pageLeft();
       _hide();
     }
   }

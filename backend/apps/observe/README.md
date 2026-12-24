@@ -13,7 +13,9 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `failed` (per request, no answer or a server error), `lost_taps` (per kind of tap, `lost`
   and `landed` later, maybe in the next summary), `missed_holds` (cards held that never showed: one number),
   `stalls` (tasks and frames of 1 s or more, the worst) and `restart` (the last game's page
-  `died`, `reloaded` or `discarded`). 8 KB at most
+  `died`, `reloaded` or `discarded`). Taps are counted per kind, a press of half a second or more
+  as its own ("nightBoard hold card"): so how often a card was held on an unnamed phone is in the
+  summary, with no player, game, table or role. 8 KB at most
   (413), not a summary or too deep is 400, limited per address (`field_summary`, 600 an hour).
   Rows are stamped to the hour; one statement clears rows older than 30 days and all but the
   newest 2,000. Answers 204.
