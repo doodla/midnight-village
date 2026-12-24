@@ -380,11 +380,9 @@ Future<void> pumpTableHost(WidgetTester tester, {double textScale = 1}) =>
 /// phone's keyboard up.
 Future<void> pumpTableRename(WidgetTester tester) => _rename(tester);
 
-/// The same with the longest name the field takes.
 Future<void> pumpTableRenameLong(WidgetTester tester) =>
     _rename(tester, name: longNames['Cleo']!);
 
-/// The same with nothing typed.
 Future<void> pumpTableRenameEmpty(WidgetTester tester) async {
   final setup = await _rename(tester);
   await tester.enterText(find.byType(EditableText), '');
