@@ -6,6 +6,10 @@ import 'api_client.dart';
 /// Dio interceptor that injects JWT bearer tokens and handles 401 responses
 /// by refreshing the access token and retrying the original request.
 ///
+/// Whoever sent the request gets what became of it: the retry's own answer or
+/// failure, or no answer when the token could not be renewed. A 401 reaches
+/// them only when the server refused the sign-in itself.
+///
 /// Extends [QueuedInterceptorsWrapper] so that concurrent requests queue up
 /// while a token refresh is in progress — preventing parallel refresh calls.
 class AuthInterceptor extends QueuedInterceptorsWrapper {
@@ -82,33 +86,59 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
       return handler.next(err);
     }
 
+    final String newAccess;
     try {
-      final response = await _unauthenticatedClient.post<Map<String, dynamic>>(
-        '/auth/token/refresh/',
-        data: {'refresh': refreshToken},
-      );
+      newAccess = await _renew(refreshToken);
+    } on DioException catch (renewal) {
+      if (renewal.response?.statusCode == 401) return _refused(err, handler);
+      return handler.next(_unanswered(err, renewal));
+    } catch (unreadable) {
+      return handler.next(_unanswered(err, unreadable));
+    }
 
-      // The refresh token is rotated: both come back.
-      final data = response.data!;
-      final newAccess = data['access'] as String;
-      final newRefresh = data['refresh'] as String;
-
-      await _tokenStorage.saveTokens(
-        accessToken: newAccess,
-        refreshToken: newRefresh,
-      );
-
-      err.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
-      final retryResponse = await _retryFetch(err.requestOptions);
-      return handler.resolve(retryResponse);
-    } on DioException catch (dioErr) {
-      if (dioErr.response?.statusCode == 401) {
-        await _tokenStorage.deleteTokens();
-        _onAuthFailure();
-      }
-      return handler.next(err);
-    } catch (_) {
-      return handler.next(err);
+    err.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
+    try {
+      return handler.resolve(await _retryFetch(err.requestOptions));
+    } on DioException catch (retryErr) {
+      if (retryErr.response?.statusCode == 401) return _refused(err, handler);
+      return handler.next(retryErr);
+    } catch (unreadable) {
+      return handler.next(_unanswered(err, unreadable));
     }
   }
+
+  Future<String> _renew(String refreshToken) async {
+    final response = await _unauthenticatedClient.post<Map<String, dynamic>>(
+      '/auth/token/refresh/',
+      data: {'refresh': refreshToken},
+    );
+
+    // The refresh token is rotated: both come back.
+    final data = response.data!;
+    final access = data['access'] as String;
+    await _tokenStorage.saveTokens(
+      accessToken: access,
+      refreshToken: data['refresh'] as String,
+    );
+    return access;
+  }
+
+  /// The server refused the saved sign-in itself: signed out.
+  Future<void> _refused(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    await _tokenStorage.deleteTokens();
+    _onAuthFailure();
+    handler.next(err);
+  }
+
+  /// [err]'s request, never answered because of [cause] (the sign-in could not
+  /// be renewed for it): its caller may send it again. Its 401 would read as
+  /// the server's own no.
+  DioException _unanswered(DioException err, Object cause) => DioException(
+    requestOptions: err.requestOptions,
+    error: cause,
+    message: 'Not answered: the sign-in could not be renewed',
+  );
 }
