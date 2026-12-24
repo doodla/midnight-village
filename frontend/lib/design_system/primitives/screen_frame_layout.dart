@@ -13,10 +13,12 @@ class FadingScroll extends StatelessWidget {
 
   final Widget child;
 
-  /// How tall the fade over its foot is while [below] of the child lies past
-  /// the edge: what it covers is out of view.
-  static double fadeOver(double below) =>
-      math.max(0.0, math.min(below, _ScrollBody.fade));
+  /// How tall the fade over the foot of a [view] this tall is while [below]
+  /// of the child lies past the edge: what it covers is out of view.
+  static double fadeOver(double below, double view) => math.max(
+    0.0,
+    math.min(below, math.min(_ScrollBody.fade, view * _ScrollBody.fadeShare)),
+  );
 
   @override
   Widget build(BuildContext context) =>
@@ -45,6 +47,10 @@ class _ScrollBody extends StatefulWidget {
   /// read as not in play).
   static const fade = Space.xxl * 2;
 
+  /// The most of the view the fade covers: in a low one the first row stays
+  /// clear.
+  static const fadeShare = 0.4;
+
   @override
   State<_ScrollBody> createState() => _ScrollBodyState();
 }
@@ -63,7 +69,10 @@ class _ScrollBodyState extends State<_ScrollBody> {
 
   bool _measure(ScrollMetricsNotification note) {
     // Only the last of it changes the fade: no rebuild per scrolled pixel.
-    final below = math.min(note.metrics.extentAfter, _ScrollBody.fade);
+    final below = FadingScroll.fadeOver(
+      note.metrics.extentAfter,
+      note.metrics.viewportDimension,
+    );
     if (below != _below) setState(() => _below = below);
     return false;
   }

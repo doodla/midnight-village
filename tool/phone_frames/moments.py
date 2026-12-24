@@ -426,6 +426,8 @@ class Run:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
+            if hold >= checks.HOLD_CHECKED:
+                await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
             await self.record(name, wall, final, before)
             await self.note(name)
