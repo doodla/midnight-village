@@ -200,7 +200,8 @@ async def host_back(t, then_leave):
 
 async def deck_closes(t, learns):
     """The stand-in host is on the deck and the first host is back: it closes at once,
-    however her phone learns it: `learns` "told", "cut" (her line gone meanwhile) or
+    however her phone learns it: `learns` "told", "cut" (her line gone meanwhile),
+    "unsaved" (the same, and a deck picked on the dead line: it must not land later) or
     "refused" (no socket, and a tap on the deck the server refuses)."""
     host, stand_in = t.host, t.phones[1]
     await gone(host)
@@ -210,6 +211,10 @@ async def deck_closes(t, learns):
     if learns != "told":
         await gone(stand_in)
         await asyncio.sleep(2)
+    chosen = (await table_of(t, t.phones[2]))["settings"]
+    if learns == "unsaved":
+        await stand_in.tap("^Classic", 10)
+        await stand_in.shot("a deck picked, not sent")
     if learns == "refused":
         stand_in.line.socket_wait = 100
         await back(stand_in)
@@ -217,7 +222,7 @@ async def deck_closes(t, learns):
     await back(host)
     await hosts(t, host, 60)
     since = time.time()
-    if learns == "cut":
+    if learns in ("cut", "unsaved"):
         await back(stand_in)
     if learns == "refused":
         if box := await stand_in.says("^Classic"):
@@ -247,6 +252,11 @@ async def deck_closes(t, learns):
         t.fault(f"{stand_in.name} is on the table with a host's button: {words}")
     await stand_in.shot("the host is back")
     stand_in.line.socket_wait = 0
+    if learns != "told":
+        await asyncio.sleep(25)
+        now = (await table_of(t, t.phones[2]))["settings"]
+        if now != chosen:
+            t.fault(f"the former host's deck was saved: {chosen} is now {now}")
     if learns == "told":
         await edit(host)
         await asyncio.sleep(15)
@@ -397,82 +407,9 @@ async def leave_dealt(t, end_board, kept, socket_wait=0):
         t.fault(f"{guest.name} was dealt in, and the old Leave went out {sent}")
 
 
-async def still_watching(t):
-    """The host plays again while two guests watch What happened, one marked to go again
-    and one not. What are they offered, and does each tap on it do something?"""
-    host, (marked, plain) = t.host, t.phones[-2:]
-    await marked.tap("^Play again")
-    for p in (marked, plain):
-        await p.tap("^What happened")
-    await asyncio.sleep(1.5)
-    await host.tap("^Play again")
-    await asyncio.sleep(2)
-    for p in (marked, plain):
-        await p.shot("host went on")
-        for i in range(1, 4):
-            before, since = await p.text(), time.time()
-            box = await p.says("^Play again|^Go again")
-            if not box or box["off"]:
-                t.verdicts.append(
-                    f"{p.name}, tap {i}: no live Play again; {before[:6]}"
-                )
-                break
-            await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
-            await asyncio.sleep(2)
-            answers = [
-                (k, words[:80])
-                for at, k, words in p.heard
-                if at > since and re.match("POST .*/again/", k)
-            ]
-            same = await p.text() == before
-            t.verdicts.append(
-                f"{p.name}, tap {i} on Play again: {answers}, "
-                f"{'nothing changes' if same else 'the screen changes'}"
-            )
-            if any(" 409" in k for k, _ in answers):
-                t.fault(f"{p.name}: Play again was offered and refused, {answers}")
-        await p.shot("after the taps")
-        t.note(f"{p.name} sees {await p.text()}")
-    for p in (marked, plain):
-        way = await p.says("^The result|^Go on")
-        if way:
-            await p.touch(way["x"] + way["w"] / 2, way["y"] + way["h"] / 2)
-    await asyncio.sleep(3)
-    for p in (marked, plain):
-        await p.shot("at the end")
-        t.note(f"{p.name} at the end sees {(await p.text())[:8]}")
-
-
-async def late_story(t):
-    """The host plays again, and each guest taps What happened a moment later: does it
-    open, or has the end board gone from under the finger?"""
-    guests, after = t.phones[1:], (0.0, 0.4, 1.0, 2.0)
-    spot = {p.name: await p.wait("^What happened", 60) for p in guests}
-    await t.host.tap("^Play again")
-    went = time.time()
-
-    async def one(p, wait):
-        await asyncio.sleep(max(0, went + wait - time.time()))
-        there, box = await p.says("^What happened"), spot[p.name]
-        at = time.time() - went
-        await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
-        await asyncio.sleep(0.3)
-        soon = (await p.text())[:4]
-        await asyncio.sleep(3)
-        await p.shot("after the tap")
-        t.verdicts.append(
-            f"{p.name} taps What happened {at:.2f} s after Play again (still there: "
-            f"{bool(there)}): 0.3 s later {soon}, then {(await p.text())[:6]}"
-        )
-
-    await asyncio.gather(*(one(p, after[i % 4]) for i, p in enumerate(guests)))
-
-
 ACTS = {
     "deck_closes": deck_closes,
-    "late_story": late_story,
     "host_back": host_back,
-    "still_watching": still_watching,
     "leave_dealt": leave_dealt,
     "land": land,
     "stays": stays,
@@ -523,11 +460,6 @@ for word, kept in (("", False), ("_kept", True)):
         "games": [g(*small(FOUR, "Bea", "Cal"))],
         "tables": ("leave_dealt", True, kept),
     }
-EVENINGS["still_watching"] = {
-    "players": FIVE,
-    "games": [g(*small(FIVE, "Bea", "Cal"))],
-    "tables": ("still_watching",),
-}
 for word, end_board in (
     ("table", False),
     ("end", True),
@@ -543,7 +475,6 @@ EVENINGS["leave_stays_former"] = {
 EVENINGS["deck_host_back"] = EVENINGS["leave_stays_former"] | {
     "tables": ("host_back", False)
 }
-EVENINGS["late_story"] = EVENINGS["still_watching"] | {"tables": ("late_story",)}
 EIGHT = [*FIVE, "Fay", "Gil", "Hal"]
 roles, _, acts, votes = small(EIGHT, "Bea", "Cal")
 roles |= {"Dan": "Hunter", "Gil": "Tanner"}  # no more than three Villagers in a deck
@@ -551,7 +482,7 @@ EVENINGS["eight"] = {
     "players": EIGHT,
     "games": [g(roles, ["Werewolf", "Drunk", "Troublemaker"], acts, votes)],
 }
-for how in ("told", "cut", "refused"):
+for how in ("told", "cut", "unsaved", "refused"):
     EVENINGS[f"deck_closes_{how}"] = EVENINGS["leave_stays_former"] | {
         "tables": ("deck_closes", how)
     }

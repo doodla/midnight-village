@@ -20,6 +20,7 @@ import evenings
 import holds
 import night_ends  # noqa: F401 (its evenings)
 import own_taps
+import play_again  # noqa: F401 (its evenings)
 import reckon
 from line import Line
 from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
@@ -75,7 +76,9 @@ async def phone(chromium, name, args, folder):
     cdp = await ctx.new_cdp_session(page)
     if args.cpu > 1:
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.cpu})
-    return Phone(name, ctx, page, cdp, folder, args.app, line)
+    p = Phone(name, ctx, page, cdp, folder, args.app, line)
+    p.cpu = args.cpu  # for a second tab: the slowing is each tab's own
+    return p
 
 
 def picks(act, shown=None):

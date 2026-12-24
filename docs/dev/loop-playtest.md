@@ -6,8 +6,8 @@ is one kind of evening nobody has checked yet. The loop finds; the owner of each
 - `tool/playtest/serve.sh` keeps a server and both web builds up; `tool/playtest/run.sh <evening>` plays one
   (`tool/playtest/evenings.py` lists them). Each phone's screens and words go to `frontend/build/playtest_table/`.
 - The end is checked against `tool/playtest/reckon.py`, the rules worked out apart from the server's engine.
-- Holds and motion: `just play-through`. This bench reads the screen as a screen reader does, so a hold is a tap and
-  the end board skips its reveal.
+- This bench reads the screen as a screen reader does, so a hold is a tap and the end board skips its reveal. Real
+  holds are played in a second tab (`tool/playtest/holds.py`); motion is not judged here.
 - The browser is Chromium only: the JavaScript build runs here (`--js`), Safari itself does not.
 
 A fault is something seen, repeated (how many times of how many), and told apart from a fault of the bench.
@@ -64,7 +64,10 @@ All at normal speed on the WebAssembly build, 411 x 915, unless a line says othe
 | 24 | The same change at the app loop's 4e326bb8: the stand-in host's phone told at once, cut off meanwhile, or refused at a tap, twice each | The deck closes by itself, 6 of 6: at once, 10.3 s after the line is back (a read that hangs), 1 to 4 s after the refused tap. It does not open by itself the second time they host (2 of 2), and the returning host's own stays open (2 of 2) |
 | 25 | What happened tapped 0 to 2.5 s after the host plays again, main at 40df1e2a, two tables (first seen by the fun lane) | By the rules: at once, the story opens; from 0.4 s on the phone is already at the table |
 | 26 | The night's clock runs out on players about to tap, main at 40df1e2a, two tables (first seen by the fun lane) | "Ready to vote" stands where the night's button was: a tap 0.1 to 1.2 s after it comes marks them ready, 8 of 8; a finger down before the end and up after it does not, 2 of 2. With touch and motion. A choice picked but not confirmed is lost, "You did nothing." (6 of 6); the spec is silent, a question for the owner. Confirmed 0.3 s or more before the end it counts, 9 of 9 on three tables |
-| 27 | A finger on the card from 2 s before the night to 0.3 to 12 s into it, main at 40df1e2a without isolation headers, 6 tables (the fun lane saw an error in the app there on slow phones, 3 times) | No error, 12 of 12 holds, with the screens some seconds behind; nor with the headers and on the JavaScript build, 3 tables and 6 holds each. Slowed phones are next |
+| 27 | A finger on the card from 2 s before the night to 0.3 to 12 s into it, main at 40df1e2a without isolation headers, 6 tables (the fun lane saw an error in the app there on slow phones, 3 times) | No error, 12 of 12 holds, with the screens some seconds behind; nor with the headers and on the JavaScript build, 3 tables and 6 holds each; nor on phones slowed 4 times, 19 of 19 holds that began in time. Not repeated; the fun lane is asked what differed |
+| 28 | Eight players, one game each at 411 x 915, 360 x 780 and 360 x 640, main at 40df1e2a | Every card, vote and result right on all eight phones. The end board opens on the hanged player and the votes, as designed: at 360 x 780 the top row is hidden, at 360 x 640 two rows, the winning Werewolf among them, and the next two names are cut by the banner on the guests' phones. Players of the fun lane missed them. With look and feel |
+| 29 | The finger lost while it holds the card, the page put away or out of focus, main at 40df1e2a (with #520) beside 3c33d421 (without) | The next hold opens the card within 1 s 25 of 26 times, without the fix 0 of 28. With the finger down until the card is up: 53 of 53, none slower than 1.7 s here. It holds |
+| 30 | The open deck once more, on main at 8f982154 (#560): told at once; a deck picked on a dead line as the first host returns | The deck closes, the table shows the new host, the pick is not saved in the 25 s after (2 of 2). It holds |
 
 Faults of the bench that looked like the game's: on a busy machine the picture comes seconds after the words, so a
 card tapped by its words alone was not drawn yet and the tap was lost; the bench now waits for the picture.

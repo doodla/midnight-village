@@ -177,11 +177,19 @@ async def lost_finger(t, p, board, x, y):
         points = at if kind == "touchStart" else []
         return touch("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
 
+    async def held(rest):
+        """The finger goes down: the card's picture and the seconds it took, 5 at most."""
+        began = time.time()
+        await finger("touchStart")
+        while changed(rest, seen := await look(page)) < PICKED:
+            if time.time() > began + 5:
+                break
+        return seen, time.time() - began
+
     for way, (away, back) in ways.items():
         rest = await look(page)
-        await finger("touchStart")
-        await asyncio.sleep(0.8)
-        first = changed(rest, await look(page)) >= SHOWN
+        seen, took = await held(rest)
+        first = changed(rest, seen) >= PICKED
         await page.evaluate(*away)
         await page.evaluate("window.__deaf = true")
         await finger("touchEnd")
@@ -191,15 +199,17 @@ async def lost_finger(t, p, board, x, y):
         await asyncio.sleep(1.5)
         after = await look(page)
         shut = changed(rest, after) < PICKED
-        await finger("touchStart")
-        await asyncio.sleep(1)
-        again = await look(page)
+        again, late = await held(rest)
         await finger("touchEnd")
         await asyncio.sleep(1)
         opens = changed(rest, again) >= PICKED
+        # The night ends once all who act have chosen.
+        if (await t.oracle())["phase"] != "night":
+            t.verdicts.append(f"{p.name}, the page {way}: the night was over, no word")
+            break
         t.verdicts.append(
-            f"{p.name}, the page {way} under the finger: the card opened first {first}, "
-            f"shut on coming back {shut}, opens on the next hold {opens}"
+            f"{p.name}, the page {way} under the finger: the card opened first {first} ({took:.1f} s), "
+            f"shut on coming back {shut}, opens on the next hold {opens} ({late:.1f} s)"
         )
         if not (first and shut and opens):
             name = f"{p.folder}/{p.name}-g{p.round}-lost-{way.replace(' ', '-')}"
@@ -291,16 +301,25 @@ async def touches(t, p, count, page, touch, point, name):
     )
 
 
-async def into_the_night(t):
+WORK = """() => {
+  const began = performance.now();
+  let x = 0;
+  for (let i = 0; i < 3e7; i++) x += i % 7;
+  return performance.now() - began + x * 0;
+}"""  # how long the same sum takes: is this tab slowed at all?
+
+
+async def into_the_night(t, watched=True, down_for=2, lifts=(0.2, 1, 3, 5.5, 8, 12)):
     """Two players hold their card on 04 as the look runs out, and let go only in the
     night: does anything break, and does the night show? Two, and their pictures long
-    before: with five the machine drew so late that the finger came after the look."""
+    before: with five the machine drew so late that the finger came after the look.
+    Not `watched`: no picture under the finger, which a slowed phone takes 10 s for."""
     names = [p.name for p in t.phones]
     kinds = ["Seer", "Robber", "Villager", "Werewolf", "Villager"]
     seed = random.Random(t.host.code)  # the table's code: in its log
     seed.shuffle(kinds)
     roles = dict(zip(names, kinds, strict=True))
-    lengths = STAGES | {"card_look_seconds": 60, "night_wave_seconds": 60}
+    lengths = STAGES | {"card_look_seconds": 120, "night_wave_seconds": 60}
     await t.deal(roles, ["Werewolf", "Drunk", "Troublemaker"], lengths)
 
     async def one(p, after):
@@ -308,19 +327,24 @@ async def into_the_night(t):
         page, broke = await p.ctx.new_page(), []
         page.on("pageerror", lambda e: broke.append(f"{e.message} {e.stack}"[:900]))
         await page.goto(p.app, wait_until="commit")
+        before = await page.evaluate(WORK)
+        cdp = await p.ctx.new_cdp_session(page)
+        await cdp.send("Emulation.setCPUThrottlingRate", {"rate": p.cpu})
+        slowed = await page.evaluate(WORK)
         ends = datetime.fromisoformat((await t.me(p))["deadline"]).timestamp()
         touch = (await p.ctx.new_cdp_session(page)).send
         at = {"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2}
         point = [at | {"radiusX": 6, "radiusY": 6, "force": 1}]
-        await asyncio.sleep(max(0, ends - 20 - time.time()))
+        await asyncio.sleep(max(0, ends - 50 - time.time()))
         rest, drawn = await look(page), ends - time.time()
-        await asyncio.sleep(max(0, ends - 2 - time.time()))
+        await asyncio.sleep(max(0, ends - down_for - time.time()))
         down = ends - time.time()
         await touch(
             "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
         )
         await asyncio.sleep(0.7)
-        seen, held = await look(page), ends - time.time()
+        seen = await look(page) if watched else rest
+        held = ends - time.time()
         name = f"{p.folder}/{p.name}-into-the-night"
         rest.save(f"{name}-0-rest.png")
         seen.save(f"{name}-1-held.png")
@@ -332,16 +356,17 @@ async def into_the_night(t):
         t.verdicts.append(
             f"{p.name} ({roles[p.name]}): finger down {down:.1f} s before the end, up "
             f"{up:.1f} s after; pictures {drawn:.1f} and {held:.1f} s before it, "
-            f"moved {changed(rest, seen):.3f} (open from {SHOWN}); errors {broke}"
+            f"moved {changed(rest, seen):.3f} (open from {SHOWN}); "
+            f"work {before:.0f}, slowed {slowed:.0f} ms; errors {broke}"
         )
-        if drawn < 5 or down < 0.5:
+        if down < 0.5:
             t.fault(f"BENCH: {p.name}'s finger came too late to say anything")
         if broke:
             t.fault(f"{p.name}, held into the night, let go after {after} s: {broke}")
         await page.close()
 
     holding = seed.sample(t.phones, 2)
-    after = seed.sample((0.2, 1, 3, 5.5, 8, 12), 2)
+    after = seed.sample(lifts, 2)
     await asyncio.gather(*(one(p, s) for p, s in zip(holding, after, strict=True)))
 
 
@@ -350,6 +375,13 @@ EVENINGS["held_into_night"] = {
     "players": FIVE,
     "games": [],
     "tables": ("into_the_night",),
+}
+EVENINGS["held_into_night_unseen"] = EVENINGS["held_into_night"] | {
+    "tables": ("into_the_night", False, 2, (0.2, 0.6, 1, 2, 4))
+}
+# As the fun lane's three: 3 s down, up in the moment the night begins, a crawling phone.
+EVENINGS["held_to_the_night"] = EVENINGS["held_into_night"] | {
+    "tables": ("into_the_night", False, 3, (-0.5, -0.2, 0, 0.3, 0.8))
 }
 ONCE = {
     "held_at_once": "spread",

@@ -62,7 +62,7 @@ class Phone:
         self.user, self.token, self.code, self.game = None, None, None, None
         self.shown = name  # what they type as their name; two players may type the same
         self.heard, self.shots, self.errors = [], 0, []
-        self.round = 1
+        self.round, self.cpu = 1, 1.0
         self.patience, self.back, self.back_at = 0, None, 0.0
         self.absent, self.dealt = False, 0  # dealt: how much was heard before this game
         self._listen(page)
