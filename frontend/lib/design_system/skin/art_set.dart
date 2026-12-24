@@ -98,6 +98,18 @@ enum HousePiece {
   static const lights = [light1, light2, light3, light4, light5];
 }
 
+/// The far street of the sky's stage (`SkyStage`): the hill the friends'
+/// houses stand on, and the roofs it is seen over. Two pixels a point there.
+enum FarPiece {
+  hill('hill', Size(780, 240)),
+  roofs('roofs', Size(780, 812));
+
+  const FarPiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
+}
+
 /// The two header pictures that are drawn in layers, each cut of paper laid
 /// on its own (the stage of a turn of the sky draws some of them alone).
 enum LayeredSceneId {
@@ -465,6 +477,10 @@ class ArtSet {
 
   /// A piece of the friends' street (`village/`).
   ArtImage house(HousePiece piece) =>
+      ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
+
+  /// A piece of the far street (`village/`).
+  ArtImage far(FarPiece piece) =>
       ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
 
   /// [token]'s emblem alone, one dark shape: the sign in a friend's window.

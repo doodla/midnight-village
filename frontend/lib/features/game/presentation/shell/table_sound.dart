@@ -22,7 +22,7 @@ import '../table_screen.dart';
 /// A phone put away gives the tune up, and asks for it again once the server
 /// has said that the table is still waiting: the deal may have come meanwhile.
 class TableSound extends ConsumerStatefulWidget {
-  const TableSound({super.key, required this.child});
+  const TableSound({super.key, this.child = const SizedBox.shrink()});
 
   final Widget child;
 
