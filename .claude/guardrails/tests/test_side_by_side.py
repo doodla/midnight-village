@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from heavy_uses import clash, uses  # noqa: E402
 from test_heavy import HEAVY, Heavy  # noqa: E402
-from waits import until  # noqa: E402
+from waits import BOUND, until  # noqa: E402
 
 
 class Sharing(unittest.TestCase):
@@ -43,7 +43,7 @@ class TheQueue(Heavy):
 
     def setUp(self):
         super().setUp()
-        self.env["HEAVY_SLOTS"] = "3"
+        self.env.update(HEAVY_SLOTS="3", HEAVY_REPORT="0.1")  # it says so at each look
         self.tree = self.tmp / "one"
         (self.tree / "frontend").mkdir(parents=True)
         subprocess.run(["git", "init", "-q", str(self.tree)], check=True)
@@ -59,26 +59,62 @@ class TheQueue(Heavy):
 
     def job(self, name: str, *words: str) -> tuple[Path, Path]:
         held, go = self.tmp / f"{name}.held", self.tmp / f"{name}.go"
-        process = subprocess.Popen(
-            [sys.executable, str(HEAVY), "--name", name, "--",
-             str(self.flutter), *words, str(held), str(go)],
-            cwd=self.tree, env=self.env,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )  # fmt: skip
+        self.saying[name] = self.tmp / f"{name}.said"
+        with self.saying[name].open("w") as said:
+            process = subprocess.Popen(
+                [sys.executable, str(HEAVY), "--name", name, "--",
+                 str(self.flutter), *words, str(held), str(go)],
+                cwd=self.tree, env=self.env, stdout=subprocess.DEVNULL, stderr=said,
+            )  # fmt: skip
         self.started.append(process)
         return held, go
 
+    def looked_again(self, name: str) -> None:
+        """Returns once the waiting job has tried for a slot again, from now: it says it
+        waits before each try, so between its next two notices lies a whole one. Also
+        returns when it got in."""
+
+        def notices() -> int:
+            return self.said(name).count("heavy: waiting")
+
+        before = notices()
+        held = self.tmp / f"{name}.held"
+        until(
+            lambda: held.exists() or notices() >= before + 2,
+            f"{name} tried for a slot again",
+        )
+
     def test_two_plain_flutter_tests_run_at_once_and_a_build_waits_for_both(self):
-        a_held, a_go = self.job("a", "test")
-        b_held, b_go = self.job("b", "test")
-        until(lambda: a_held.exists() and b_held.exists(), "a and b run side by side")
+        """Whichever of the two ends first: a holds the first slot and b the second, so
+        a tool that sees only one of them lets c in on one of the two rounds."""
+        for first, last in (("a", "b"), ("b", "a")):
+            with self.subTest(ends_first=first):
+                self.a_build_waits_for_both(first, last)
+
+    def a_build_waits_for_both(self, first: str, last: str) -> None:
+        jobs = {}
+        for name in ("a", "b"):
+            jobs[name] = self.job(name, "test")
+            until(jobs[name][0].exists, f"{name} runs, beside any before it")
+        ending = self.started[-2 if first == "a" else -1]
         c_held, c_go = self.job("c", "build", "web")
-        until(lambda: "waiting 1: `c`" in self.status(), "c waits for the folders")
-        a_go.write_text("x")
-        self.assertFalse(c_held.exists(), "c never ran beside b")
-        b_go.write_text("x")
+        until(
+            lambda: "waiting 1: `c`" in self.status() or c_held.exists(),
+            "c waits for the folders",
+        )
+        self.assertFalse(c_held.exists(), "c never ran beside a and b")
+        jobs[first][1].write_text("x")
+        self.assertEqual(ending.wait(timeout=BOUND), 0)
+        self.looked_again("c")
+        self.assertFalse(c_held.exists(), f"c never ran beside {last}")
+        jobs[last][1].write_text("x")
         until(c_held.exists, "c runs once both are done")
         c_go.write_text("x")
+        for process in self.started[-3:]:
+            self.assertEqual(process.wait(timeout=BOUND), 0)
+        for name in ("a", "b", "c"):
+            for left in ("held", "go"):
+                (self.tmp / f"{name}.{left}").unlink()
 
 
 if __name__ == "__main__":
