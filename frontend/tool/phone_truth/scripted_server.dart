@@ -114,7 +114,6 @@ class ScriptedServer implements HttpClientAdapter {
     return tables[_me?['phase'] ?? 'waiting'] as Json;
   }
 
-  /// A socket of the app's, at [uri].
   WebSocketChannelInterface open(Uri uri) {
     refuseReal(uri);
     final socket = _ScriptedSocket(uri.path);
