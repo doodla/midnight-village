@@ -2,8 +2,21 @@
 
 from django.urls import path
 
+from channels.routing import URLRouter
+
 from . import consumers, converters  # noqa: F401  (converters: ``<code:code>``)
 
 websocket_urlpatterns = [
     path("ws/lobby/<code:code>/", consumers.LobbyConsumer.as_asgi()),
 ]
+
+
+class SocketRouter(URLRouter):
+    """An address no socket has is refused, as an unknown table is (Channels' own answer
+    is an exception, a 500 to the phone)."""
+
+    async def __call__(self, scope, receive, send):
+        path = scope["path"].lstrip("/")
+        if any(route.pattern.match(path) for route in self.routes):
+            return await super().__call__(scope, receive, send)
+        await send({"type": "websocket.close", "code": 4004})

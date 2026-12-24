@@ -13,7 +13,6 @@ from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
 from channels.generic.websocket import (
     AsyncJsonWebsocketConsumer,
-    AsyncWebsocketConsumer,
 )
 
 from . import frames
@@ -123,14 +122,6 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
                 await super().dispatch(message)
             return
         await super().dispatch(message)
-
-
-class NoSuchSocket(AsyncWebsocketConsumer):
-    """An address no socket has: refused, as an unknown table is (the router's own
-    answer is an exception, a 500 to the phone)."""
-
-    async def connect(self):
-        await self.close(code=4004)
 
 
 class LobbyConsumer(TolerantJsonWebsocketConsumer):
