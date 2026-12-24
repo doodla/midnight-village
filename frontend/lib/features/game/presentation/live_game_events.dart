@@ -147,10 +147,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     }
   }
 
-  int? get _viewer => switch (ref.read(authProvider)) {
-    AuthAuthenticated(:final user) => user.id,
-    _ => null,
-  };
+  int? get _viewer => _playerOf(ref.read(authProvider));
 
   /// The socket opening or coming back, and resume: anything may have
   /// happened, the end board's marks too (their events are not sent again).

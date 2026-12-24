@@ -430,6 +430,25 @@ void main() {
     );
   });
 
+  test('another player signs in on this phone while a tap is lost: it is '
+      'never sent as them', () async {
+    final setup = await phone(recordedMe('me_voting_untimed'));
+    setup.failPost('/vote/');
+    await setup.notifier.lockVote(setup.game.server.seats.last.id);
+    expect(setup.game.tapOf(OutboxLane.vote), TapState.lost);
+
+    setup.signIn(null);
+    await setup.settle();
+    final sent = setup.posts('/vote/');
+    await setup.wait(testHealTiming.maxRetry * 3);
+    setup
+      ..signIn(999)
+      ..networkBack()
+      ..reconnect();
+    await setup.wait(testHealTiming.maxRetry * 3);
+    expect(setup.posts('/vote/'), sent);
+  });
+
   group('a table that no clock ends', () {
     test('the vote: the last given vote is lost, the line comes back, nobody '
         'taps: it lands and the game ends', () async {

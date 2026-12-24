@@ -87,6 +87,21 @@ class _NoTokens extends Mock implements TokenStorage {
   Future<String?> get accessToken async => null;
 }
 
+class _SignedIn extends AuthNotifier {
+  _SignedIn(this.userId);
+
+  final int userId;
+
+  @override
+  AuthState build() => _as(userId);
+
+  static AuthState _as(int? userId) => userId == null
+      ? const AuthState.loading()
+      : AuthState.authenticated(User(id: userId, displayName: 'P$userId'));
+
+  void change(int? userId) => state = _as(userId);
+}
+
 /// A [LiveGameNotifier] (and the table screen) wired to the strict
 /// HTTP mock and a fake game socket, every answer a recorded server payload.
 class LiveGameSetup {
@@ -139,9 +154,7 @@ class LiveGameSetup {
     final setup = LiveGameSetup._(
       ProviderContainer(
         overrides: [
-          authProvider.overrideWithValue(
-            AuthState.authenticated(User(id: userId, displayName: 'P$userId')),
-          ),
+          authProvider.overrideWith(() => _SignedIn(userId)),
           authenticatedClientProvider.overrideWithValue(client),
           gameServiceProvider.overrideWithValue(GameService(client: client)),
           lobbyServiceProvider.overrideWithValue(LobbyService(client: client)),
@@ -258,6 +271,10 @@ class LiveGameSetup {
     ..add(WebSocketConnectionState.reconnecting);
 
   void networkBack() => _network.add(null);
+
+  /// The phone is signed in as [userId] now; null while it is signing in.
+  void signIn(int? userId) =>
+      (container.read(authProvider.notifier) as _SignedIn).change(userId);
 
   /// The socket is open again.
   void back() => _connection.add(WebSocketConnectionState.connected);

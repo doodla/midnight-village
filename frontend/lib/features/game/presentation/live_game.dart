@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
@@ -167,6 +169,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
       _lineIsBack();
     });
     ref.listen(myTableProvider, (_, next) => _compareTable(next.value));
+    // A request is signed as whoever is signed in when it leaves: a tap of the
+    // player before is not sent as the next.
+    ref.listen(authProvider.select(_playerOf), (_, _) => _dropTaps());
 
     _building = true;
     _sentFetches++;
@@ -492,3 +497,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The quiet host line has been shown.
   void clearHostNotice() => _update((s) => s.copyWith(clearHostNotice: true));
 }
+
+/// The player this phone is signed in as.
+int? _playerOf(AuthState auth) => switch (auth) {
+  AuthAuthenticated(:final user) => user.id,
+  _ => null,
+};
