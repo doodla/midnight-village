@@ -1076,6 +1076,14 @@ class WorkflowAfterMerge(unittest.TestCase):
         checked = self.code.index("tool/deployed_check.py")
         self.assertLess(moved, checked)
         self.assertIn("steps.live.outputs.server", self.code)
+        # only the step that plays may be left out, and only on the word of the step before
+        self.assertLess(moved, self.code.index("tool/live_look.py"))
+        self.assertLess(self.code.index("tool/live_look.py"), checked)
+        self.assertEqual(
+            re.findall(r"(?m)^        if: (.*)$", self.code)[:1],
+            ["steps.look.outputs.look != 'no'"],
+        )
+        self.assertNotIn("continue-on-error", self.code)
         self.assertIn("steps.live.outputs.app", self.code)
         # the deal and a restart reach the other phones only by socket: the one
         # check that opens one against the live server stays switched on

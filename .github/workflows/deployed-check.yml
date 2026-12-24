@@ -10,7 +10,8 @@
 #    a red run with the reason. This is the job's one write: a push to those two branches.
 #    If the gate itself is broken: "Run workflow" on main with skip_waits ticked (the
 #    two waits are skipped, loudly; forward-only and the floor still hold).
-# 2. tool/deployed_check.py waits until each live address serves the commit its
+# 2. When what is live has not passed this yet (tool/live_look.py: a merge that sent players
+#    nothing makes no request to it), tool/deployed_check.py waits until each live address serves the commit its
 #    branch holds, then does a real Start and Join through the deployed routing.
 #    A red run here means players may be looking at a broken game: read the failed
 #    step's line in the log (docs/dev/deploy-vercel.md, "The check after each merge").
@@ -87,7 +88,18 @@ jobs:
           SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
         run: uv run tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
 
+      # A merge that sent nothing to players makes no request to the live game, unless what
+      # is live has not passed a look yet (tool/live_look.py; any doubt looks).
+      - name: Is there anything new on the live game to look at?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          uv run tool/live_look.py
+          --server "${{ steps.live.outputs.server }}" --app "${{ steps.live.outputs.app }}"
+
       - name: Wait for each side's build, then Start, Join and a deal heard on the live game
+        if: steps.look.outputs.look != 'no'
         run: >
           uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"

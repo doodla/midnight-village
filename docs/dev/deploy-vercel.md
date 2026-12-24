@@ -190,18 +190,19 @@ Android browser only. It is not a required check; a failed build leaves the prev
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
 docstring lists the steps) moves the live branches, waits for both builds to serve the merged
 commit, then plays a real Start, Join, deal and restart against the live addresses with no
-account, and every guest leaves at the end.
+account, and every guest leaves at the end. A merge that sends players
+nothing asks the live game nothing, once what is live has passed this (`tool/live_look.py`).
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
-The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)
+The run's summary shows, per kind of request, the caller's time (first, median, worst)
 and the server's own `Server-Timing` header (`total`, and `connect` when it made a database connection),
-then how long after the deal and play again were sent the other guests' sockets had the event.
-The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
-`uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
-A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
+then how long the deal and play again took to reach the other guests' sockets.
+The same numbers are kept 30 days as the run's `deployed-timings` file; to compare two:
+`uv run tool/deployed_timing.py compare <before.json> <after.json>`.
+A report only: no number fails the check (the runner's network is noisy).
 The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
 says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
-It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
+It leaves five guest accounts per run (`Deploy check A`, ...; no table).
 The run also says which changes the release carried, which went live before it without a passed
 check, and the one command that undoes it.
 When it fails the run is red on `main` with one `ok` or `FAIL` line per step: players may be

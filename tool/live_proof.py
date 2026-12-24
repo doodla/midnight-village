@@ -30,7 +30,7 @@ A proof holds only when ALL of this is true (each has a deliberate break in
    again: those always wait.
 6. **Every change carried came by a pull request** whose own "PR description" passed.
 7. **Nothing new on a broken game.** The newest live check ("Deployed Check") passed, on
-   what is live now. When it failed, or was cut off, only a way back is proved: a tree
+   what is live now (green without a look says it had passed one: tool/live_look.py). When it failed, or was cut off, only a way back is proved: a tree
    main had before that passed its live check, not older than the rollback floor, with no
    migration since. Anything else waits.
 """
