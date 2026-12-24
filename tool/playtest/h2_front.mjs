@@ -5,15 +5,15 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
+import https from 'node:https';
 import net from 'node:net';
 
 const [port, far, key, cert, only] = process.argv.slice(2);
-const server = http2.createSecureServer({
-  key: fs.readFileSync(key),
-  cert: fs.readFileSync(cert),
-  allowHTTP1: true,
-  ...(only === 'http1' ? { ALPNProtocols: ['http/1.1'] } : {}),
-});
+const tls = { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+const server =
+  only === 'http1'
+    ? https.createServer(tls)
+    : http2.createSecureServer({ ...tls, allowHTTP1: true });
 const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade']);
 const kept = (headers) =>
   Object.fromEntries(Object.entries(headers).filter(([k]) => !k.startsWith(':') && !HOP.has(k)));
