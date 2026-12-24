@@ -102,10 +102,7 @@ class PaperPiece extends StatelessWidget {
 
   /// A locked piece's paper, whatever it is a piece of: the ground's own
   /// well (`PaperParts.lockedWell`), dark and quiet, the same on every part.
-  /// [OnPanel], where that well is the panel's own colour, it is sunk into the
-  /// panel as a disc that cannot be used is ([PaperPart.well]).
   static Color lockedPaper(BuildContext context) {
-    if (OnPanel.of(context)) return fillOf(context, PaperPart.well);
     final ground = context.ground;
     final parts = context.skin.parts;
     // On a light ground (the day, the paper) the well is no darker than the
@@ -254,18 +251,6 @@ class PaperPiece extends StatelessWidget {
       child: body,
     );
   }
-}
-
-/// Says that what is below lies on the night's panel, not on its ground (a navy
-/// `SheetScaffold`).
-class OnPanel extends InheritedWidget {
-  const OnPanel({super.key, required super.child});
-
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<OnPanel>() != null;
-
-  @override
-  bool updateShouldNotify(OnPanel old) => false;
 }
 
 /// Forces the state of every [PaperPiece] below it (the parts page shows each

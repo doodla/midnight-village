@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,9 +40,14 @@ class NameFieldState extends State<NameField> {
   final _nudge = GlobalKey<NudgeState>();
 
   /// A tap on what needs a name before there is one: the cursor goes to the
-  /// field and it is nudged, so the button never looks dead.
+  /// field, a screen reader with it, the keyboard opens and the field is
+  /// nudged, so the button never looks dead.
   void ask() {
-    widget.focusNode.requestFocus();
+    final field = widget.focusNode.context;
+    // Not the focus alone: a field that has it already would leave a keyboard
+    // the player put away where it is, and the screen reader on the button.
+    field?.findAncestorStateOfType<EditableTextState>()?.requestKeyboard();
+    field?.findRenderObject()?.sendSemanticsEvent(const FocusSemanticEvent());
     _nudge.currentState?.nudge();
   }
 

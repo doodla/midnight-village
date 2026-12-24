@@ -19,8 +19,8 @@ import 'rename_sending.dart';
 /// - "Done" or Enter asks for the name, and the sheet closes when the table
 ///   has it. A name with no answer yet stays in the field and is sent again
 ///   by itself; the button says "Try again" until something else is typed.
-/// - The name they have already closes it. With no name the button is locked
-///   and says what it needs; a tap nudges the field.
+/// - The name they have already closes it. With no name "Done" is as ever, and
+///   a tap on it asks for one ([NameFieldState.ask]).
 /// - A refusal closes it with no words, and the table is read again; a deal
 ///   closes it as it does every sheet over 02 (`BackPolicy`).
 ///
@@ -121,13 +121,11 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       container: true,
       liveRegion: lost,
       label: lost ? BannerCopy.notSent : null,
-      child: typed.isEmpty
-          ? PrimaryButton.locked(label: JoinCopy.nameHint, onLockedTap: _done)
-          : PrimaryButton(
-              label: lost ? BannerCopy.tryAgain : DeckCopy.done,
-              onPressed: _done,
-              busy: sending.step == RenameStep.sending,
-            ),
+      child: PrimaryButton(
+        label: lost ? BannerCopy.tryAgain : DeckCopy.done,
+        onPressed: _done,
+        busy: sending.step == RenameStep.sending && typed.isNotEmpty,
+      ),
     );
   }
 }

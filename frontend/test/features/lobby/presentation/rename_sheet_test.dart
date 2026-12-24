@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -95,6 +96,42 @@ List<Object?> _asked(TableSetup s) => [
   for (final r in s.http.requests)
     if (r.path == _path(s)) (r.data as Map)['display_name'],
 ];
+
+/// With no name in the field and the keyboard put away, a tap on Done only
+/// asks for one.
+Future<void> _asksForAName(WidgetTester tester, TableSetup s) async {
+  expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+  final field = find.byType(EditableText);
+  tester.testTextInput.hide();
+  final read = <Object?>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockDecodedMessageHandler<Object?>(
+    SystemChannels.accessibility,
+    (message) async {
+      if (message case {'type': 'focus', 'nodeId': final id}) read.add(id);
+      return null;
+    },
+  );
+  final rest = tester.getTopLeft(field).dx;
+  await pressLikeAFinger(tester, _button);
+  var nudged = false;
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+    nudged |= (tester.getTopLeft(field).dx - rest).abs() > 1;
+  }
+  await s.settle(tester);
+  messenger.setMockDecodedMessageHandler<Object?>(
+    SystemChannels.accessibility,
+    null,
+  );
+  expect(_sheet, findsOneWidget);
+  expect(nudged, isTrue, reason: 'the field is nudged');
+  expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+  expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard');
+  final node = tester.getSemantics(field);
+  expect(node.label, contains(JoinCopy.nameHint));
+  expect(read, [node.id], reason: 'a screen reader goes to the field');
+}
 
 void main() {
   testWidgets(
@@ -250,28 +287,18 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets(
-    'no name: the button is locked and asks for one, a tap on it leaves the sheet and '
-    'the cursor in the field',
-    (tester) async {
+  for (final (what, typed) in [('no name', ''), ('only spaces', '   ')]) {
+    testWidgets('$what: Done is as ever, and a tap on it sends nothing, nudges '
+        'the field, brings the keyboard back and has it read out', (
+      tester,
+    ) async {
       final s = await _open(tester);
-      expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
-      await _type(tester, '');
-      expect(_says(tester), (JoinCopy.nameHint, ButtonPhase.locked));
-      await pressLikeAFinger(tester, _button);
-      await s.settle(tester);
-      expect(_sheet, findsOneWidget);
-      expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText))
-            .focusNode
-            .hasFocus,
-        isTrue,
-      );
+      await _type(tester, typed);
+      await _asksForAName(tester, s);
       expect(_asked(s), isEmpty);
       await s.close(tester);
-    },
-  );
+    });
+  }
 
   testWidgets('no answer: the name stays in the field, the one button says '
       '"Try again", and it lands by itself once the line is back', (
@@ -321,7 +348,9 @@ void main() {
     expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
     expect(said(BannerCopy.notSent), findsNothing);
     await _type(tester, '');
-    expect(_says(tester), (JoinCopy.nameHint, ButtonPhase.locked));
+    final asked = _asked(s).length;
+    await _asksForAName(tester, s);
+    expect(_asked(s), hasLength(asked));
     await _type(tester, 'Anna');
     expect(_says(tester), (BannerCopy.tryAgain, ButtonPhase.ready));
 
@@ -331,6 +360,25 @@ void main() {
     expect(_sheet, findsNothing);
     expect(_asked(s).last, 'Anne');
     expect(_signedInAs(tester, s), 'Anne');
+    await s.close(tester);
+  });
+
+  testWidgets('emptied while a name is on its way: Done asks for one, and the '
+      'name that lands leaves the sheet open', (tester) async {
+    final s = await _open(tester);
+    _takes(s, 'Anna');
+    final held = s.http.hold(method: 'POST', path: _path(s));
+    await _type(tester, 'Anna');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pump();
+    await _type(tester, '');
+    await _asksForAName(tester, s);
+    expect(held.length, 1);
+    held.release();
+    await s.settle(tester);
+    expect(_sheet, findsOneWidget);
+    expect(_asked(s), ['Anna']);
+    expect(_signedInAs(tester, s), 'Anna');
     await s.close(tester);
   });
 

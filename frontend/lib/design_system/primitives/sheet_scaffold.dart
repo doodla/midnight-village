@@ -11,7 +11,6 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'paper_grain.dart';
-import 'paper_piece.dart';
 import 'primary_button.dart';
 import 'text_action.dart';
 import 'screen_frame.dart';
@@ -116,11 +115,10 @@ class SheetScaffold extends StatelessWidget {
       top: Radius.circular(skin.shape.sheetRadius),
     );
     final media = MediaQuery.of(context);
-    final sheet = _sheet(context, top, media);
     // The navigation bar's icons are over the paper here.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBarsOver(skin.ground(_ground)),
-      child: navy ? OnPanel(child: sheet) : sheet,
+      child: _sheet(context, top, media),
     );
   }
 

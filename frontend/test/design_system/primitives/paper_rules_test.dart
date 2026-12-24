@@ -18,7 +18,6 @@ import 'package:midnight_village/design_system/primitives/paper_light.dart';
 import 'package:midnight_village/design_system/skin/mood_palette.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
-import 'package:midnight_village/design_system/primitives/skin_field.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/primitives/tilted_paper.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -498,48 +497,6 @@ void main() {
         expect(inside.ground.paper, isNotNull);
       });
     }
-
-    testWidgets('a navy sheet: the field and every form of its button stand '
-        'off it, the locked one the darkest', (tester) async {
-      _size(tester);
-      await _screen(tester, const TablePage());
-      await _settle(tester);
-      unawaited(
-        showSkinSheet<void>(
-          tester.element(find.byType(RoleCard).first),
-          builder: (_) => SheetScaffold(
-            navy: true,
-            actions: [
-              Expanded(
-                child: PrimaryButton(
-                  label: Words.forTest('Done'),
-                  onPressed: () {},
-                ),
-              ),
-              Expanded(
-                child: PrimaryButton.locked(
-                  label: Words.forTest('Not yet'),
-                  onLockedTap: () {},
-                ),
-              ),
-            ],
-            child: const SkinField.paper(hint: 'Name'),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 600));
-      final skin = tester.element(find.byType(SheetScaffold)).skin;
-      final pieces = piecesOf(tester);
-      final surfaces = surfacesOf(tester);
-      expect(pieces, hasLength(3));
-      expect(surfaces.map((s) => s.fill), contains(skin.night.panel));
-      expect(separationFaults(pieces, _groundOf(tester), surfaces), isEmpty);
-      final darkest = pieces.reduce(
-        (a, b) => a.fill.computeLuminance() < b.fill.computeLuminance() ? a : b,
-      );
-      expect(darkest.fill, skin.night.ground);
-      expect(darkest.words.toSet(), {skin.night.text});
-    });
 
     test('every opener in lib/ is walked', () {
       final found = <String>{};
