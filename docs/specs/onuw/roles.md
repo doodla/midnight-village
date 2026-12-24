@@ -343,7 +343,7 @@ The Doppelganger's physical card stays as "Doppelganger" in front of them. The c
   (`night-phase.md`); a follow-up then times out as its role does
 - Team changes immediately upon copying
 - For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes
-- For wave-2 copied roles (Werewolf, Mason, Minion): the Doppelganger wakes again during that wave to participate
+- For wave-2 copied roles (Werewolf, Mason): the Doppelganger wakes again during that wave to participate; a copied Minion sees the Werewolves at once
 - For wave-4 copied role (Insomniac): the Doppelganger wakes after the real Insomniac
 - For roles with no night action (Villager, Tanner, Hunter): no follow-up
 - Win conditions match the copied role entirely
