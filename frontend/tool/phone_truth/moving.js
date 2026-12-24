@@ -16,7 +16,6 @@
   const NO_PICTURE = 500;
   const MOMENTS = {
     table: 'table', deal: 'deal', hold: 'deal', night: 'card-night', talk: 'night-talk', vote: 'talk-vote', end: 'vote-end',
-    slide: 'slide', card: 'card',
   };
   const TOUCHED = { deal: 'hold', hold: 'hold', night: 'night-pick', vote: 'vote-pick' };
 
@@ -29,7 +28,7 @@
   let onStill = () => {};
   let since = 0;
   let first = true;
-  let waits = {};
+  const waits = {};
 
   function begin() {
     since = page.performance.now();
@@ -116,11 +115,6 @@
     },
     still: () => open === null,
     starts: () => waits,
-    /** A new run: this and the meter forget what they counted. */
-    reset() {
-      waits = {};
-      meter.reset();
-    },
     set onStill(listener) { onStill = listener; },
   };
 });

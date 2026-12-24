@@ -20,27 +20,29 @@
     button { font: 600 17px system-ui, sans-serif; min-height: 48px; padding: 0 22px; border: 0; border-radius: 6px;
       background: #e7a53c; color: #14172f; }
     button.plain { background: #2a2f5c; color: #f3ead7; }
-    #plain { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
-    #score { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
-    #facts { margin: 14px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.35 ui-monospace, monospace; user-select: text; }
+    #start .buttons { display: flex; gap: 12px; }
+    #start .buttons button { flex: 1; }
+    .plain-words { font-size: 20px; font-weight: 600; margin: 20px 0 6px; }
+    .facts { margin: 14px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.35 ui-monospace, monospace; user-select: text; }
   </style>
 </head>
 <body>
   <div id="line" data-meter="off">Starting</div>
   <div id="app"></div>
   <div id="start" data-meter="off">
-    <h1>How smoothly does today's game move on this phone?</h1>
-    <p>One made-up round with ten players, about 90 seconds. It plays by itself; you hold your card, pick Cleo at night and vote for Cleo. Then one card moves alone, for 10 seconds.</p>
-    <p><b>Please compare with care:</b> this page draws the game in another way than when you really play, probably slower.</p>
-    <button id="go" type="button">Start</button>
+    <h1>How smoothly does the game move on this phone?</h1>
+    <p>One made-up round with ten players, about 90 seconds. It plays by itself; you hold your card, pick Cleo at night and vote for Cleo. Play it once each way.</p>
+    <p>The real game runs better than this page.</p>
+    <div class="buttons">
+      <button data-version="today" type="button">Today</button>
+      <button data-version="new" type="button">New</button>
+    </div>
   </div>
   <div id="result" data-meter="off" hidden>
-    <p id="plain"></p>
-    <div id="score"></div>
-    <button id="copy" type="button">Copy the result</button>
-    <button id="again" class="plain" type="button">Again</button>
+    <button id="again" type="button">Play the other one</button>
+    <button id="copy" class="plain" type="button">Copy</button>
     <button id="hide" class="plain" type="button">Hide</button>
-    <pre id="facts"></pre>
+    <div id="results"></div>
   </div>
   <script src="meter.js"></script>
   <script src="moving.js"></script>

@@ -12,18 +12,13 @@
     talk: 'Morning. The talk begins.',
     vote: 'Vote for Cleo.',
     end: 'The end board.',
-    slide: 'A whole screen slides in.',
-    over: 'Now one card, alone.',
-    card: 'One card moves, alone.',
-    done: 'Done.',
+    over: 'Done.',
   };
   const started = performance.now();
   const errors = [];
   const steps = [];
   const workers = [];
   let firstFrame = null;
-  let game = null;
-  let closing = false;
 
   const attempt = (read) => {
     try { return read(); } catch (error) { return `refused (${error.name})`; }
@@ -59,33 +54,15 @@
     return gpu;
   }
 
-  /** The first line of what is copied: the other look's page writes the same one, so keep its words. */
-  function head({ rate, whole } = meter.result()) {
-    const { version, players } = self.truthAbout;
-    return [
-      "page: today's game",
-      `version: ${version}`,
-      `players: ${players}`,
-      `drawn: ${workers.length ? 'worker' : "page's thread"}`,
-      `screen: ${rate.sound ? `${rate.hz} a second` : 'could not tell'}`,
-      `longest wait: ${whole.worst === null ? 'nothing moved' : `${Math.round(whole.worst)} ms`}`,
-      `on time: ${whole.onTime === null ? 'could not tell' : `${Math.floor(whole.onTime)} of 100`}`,
-    ].join(' | ');
-  }
-
+  const VERSIONS = { today: 'Today', new: 'New' };
   const ms = (value) => `${Math.round(value)}`;
 
   /** Building at a change (its first picture) apart from moving what is built (the later ones). */
-  function starts(waits) {
-    const rows = Object.entries(waits).map(([name, { first, later }]) => [name, ms(first), ms(later)]);
+  function starts() {
+    const rows = Object.entries(moving.starts()).map(([name, { first, later }]) => [name, ms(first), ms(later)]);
     return [['longest wait, ms', 'first picture', 'later ones'], ...rows]
       .map(([name, first, later]) => `${name.padEnd(18)}${first.padEnd(15)}${later}`).join('\n');
   }
-
-  const DRAWN = {
-    worker: "Drawn by a second thread beside the page's own, as when you really play.",
-    page: "Drawn on the page's own thread, so drawing and the game wait for each other. When you really play, a second thread draws.",
-  };
 
   const SMOOTH = 95;
   const MOSTLY = 80;
@@ -96,31 +73,64 @@
   };
 
   /** How it ran, for someone who reads no numbers. */
-  function plain(played, card) {
-    const share = played.whole.onTime;
-    if (share === null) return "This phone would not say how fast its screen is. The waits below still count.";
-    const ran = share >= SMOOTH ? 'The game ran smoothly.'
-      : share >= MOSTLY ? 'The game ran mostly smoothly.' : 'The game stuttered.';
-    const longest = played.moments.reduce((a, b) => ((b.worst ?? 0) > (a.worst ?? 0) ? b : a));
-    const stood = `The longest wait was ${(longest.worst / 1000).toFixed(2)} seconds, ${MOMENT[longest.name]}.`;
-    if (!card || card.onTime === null) return `${ran} ${stood}`;
-    const alone = card.onTime >= SMOOTH ? 'One card alone moved smoothly.' : 'One card alone did not move smoothly either.';
-    return `${ran} ${stood} ${alone}`;
+  function plain({ whole, moments }) {
+    if (whole.worst === null) return 'Nothing moved.';
+    const longest = moments.reduce((a, b) => ((b.worst ?? 0) > (a.worst ?? 0) ? b : a));
+    const waited = `The longest wait was ${(longest.worst / 1000).toFixed(2)} seconds, ${MOMENT[longest.name]}.`;
+    if (whole.onTime === null) return `This phone would not say how fast its screen is. ${waited}`;
+    const ran = whole.onTime >= SMOOTH ? 'ran smoothly' : whole.onTime >= MOSTLY ? 'ran mostly smoothly' : 'stuttered';
+    return `The game ${ran}. ${waited}`;
+  }
+
+  function line({ whole }) {
+    return [
+      `version: ${self.truthVersion}`,
+      `players: ${self.truthAbout.players}`,
+      `longest wait: ${whole.worst === null ? 'nothing moved' : `${ms(whole.worst)} ms`}`,
+      `on time: ${whole.onTime === null ? 'could not tell' : `${Math.floor(whole.onTime)} of 100`}`,
+    ].join(' | ');
+  }
+
+  // Each version plays in a fresh page. The window's name outlives a reload, also where the page
+  // is given no storage.
+  // A later play finds the phone warm, so each says which one it was.
+  const kept = attempt(() => JSON.parse(self.name));
+  const results = kept?.truthResults ?? {};
+  const play = (kept?.truthPlays ?? 0) + 1;
+  for (const version of Object.keys(results)) {
+    document.querySelector(`[data-version="${version}"]`).textContent = `${VERSIONS[version]}, played`;
   }
 
   function write() {
-    if (!moving.still() || !self.truthAbout) return;
-    const played = game ?? { result: meter.result(), text: meter.text(), starts: moving.starts() };
-    const card = game && meter.result().moments.find(({ name }) => name === 'card');
-    document.getElementById('plain').textContent = plain(played.result, card);
-    document.getElementById('score').textContent = head(played.result);
-    document.getElementById('facts').textContent = [
-      `${played.text}\n\n${starts(played.starts)}`,
-      ...(card ? [`One card alone:\n${meter.text()}\n\n${starts(moving.starts())}`] : []),
-      DRAWN[workers.length ? 'worker' : 'page'],
-      facts(),
-    ].join('\n\n');
+    if (!moving.still() || !self.truthVersion) return;
+    const ran = meter.result();
+    results[self.truthVersion] = {
+      plain: plain(ran),
+      line: line(ran),
+      facts: `${meter.text()}\n\n${starts()}\n\nplay ${play} on this page | built from ${self.truthAbout.built[self.truthVersion]}\n${facts()}`,
+    };
+    show();
   }
+
+  /** Both short results first, one under the other; the numbers behind them after. */
+  function show() {
+    const played = Object.keys(VERSIONS).filter((version) => results[version]);
+    const texts = [
+      ...played.flatMap((version) => [
+        ['plain-words', `${VERSIONS[version]}: ${results[version].plain}`], ['line', results[version].line]]),
+      ...played.map((version) => ['facts', `${VERSIONS[version]}\n${results[version].facts}`]),
+    ];
+    document.getElementById('results').replaceChildren(...texts.map(([kind, text]) => {
+      const element = document.createElement('div');
+      element.className = kind;
+      element.textContent = text;
+      return element;
+    }));
+  }
+
+  const copied = () => Object.keys(VERSIONS).filter((version) => results[version])
+    .map((version) => `${results[version].line}\n\n${results[version].facts}`).join('\n\n\n');
+
   const result = document.getElementById('result');
   let shown = false;
   function showResult() {
@@ -131,27 +141,25 @@
   document.getElementById('again').addEventListener('click', () => location.reload());
   document.getElementById('hide').addEventListener('click', () => { result.hidden = true; });
   document.getElementById('copy').addEventListener('click', (event) => {
-    const words = `${document.getElementById('score').textContent}\n\n${document.getElementById('facts').textContent}`;
-    navigator.clipboard.writeText(words).then(
+    navigator.clipboard.writeText(copied()).then(
       () => { event.target.textContent = 'Copied'; },
-      () => { getSelection().selectAllChildren(document.getElementById('facts')); },
+      () => { getSelection().selectAllChildren(document.getElementById('results')); },
     );
   });
 
-  /** The game is over: its numbers are put aside, and the one card is counted from nothing. */
-  async function gameOver() {
-    closing = true;
-    game = { result: await meter.finish(), text: meter.text(), starts: moving.starts() };
-    self.truthRan = game.result;
-    moving.reset();
-    self.truthCard();
+  async function finished() {
+    await meter.finish();
+    write();
+    self.name = JSON.stringify({ truthResults: results, truthPlays: play });
+    if (Object.keys(results).length === Object.keys(VERSIONS).length) {
+      document.getElementById('again').textContent = 'Play again';
+    }
+    showResult();
   }
 
   function atRest() {
     write();
-    const last = steps.at(-1)?.split('@')[0];
-    if (last === 'over' && !closing && self.truthCard) gameOver().catch(self.truthFailed);
-    if (last === 'done') showResult();
+    if (steps.at(-1)?.startsWith('over')) finished().catch(self.truthFailed);
   }
   moving.onStill = atRest;
 
@@ -223,7 +231,7 @@
     moving.step(step);
     document.getElementById('line').textContent = SAYS[step];
     write();
-    if (['over', 'done'].includes(step) && moving.still()) atRest();
+    if (step === 'over' && moving.still()) atRest();
   };
   self.truthFailed = (error) => failed(told(error));
   self.truthFacts = facts;

@@ -1,4 +1,4 @@
-// How much of the page's thread the drawing takes: one laid-out folder (build.sh), played untouched
+// How much of the page's thread the drawing takes: today's app in one laid-out folder, played untouched
 // with the live app's two isolation headers (a worker draws) and without them (the page's own thread
 // draws, as on the private page).
 // usage, from frontend/: ../tool/heavy.py --alone -- node tool/phone_truth/paths.cjs <folder> <out.json>
@@ -102,10 +102,10 @@ async function visit(chromium, folder, worker, then) {
 
 /** Starts the page, waits for its end, and says what keeps the run from counting. */
 async function toTheEnd(page, worker) {
-  await page.click('#go');
+  await page.click('[data-version="today"]');
   await page.waitForFunction(() => document.getElementById('line').textContent === 'Done.', null,
     { timeout: 240000, polling: 500 });
-  const ran = await page.evaluate(() => ({ ...(self.truthRan ?? meter.result()), facts: truthFacts(), isolated: crossOriginIsolated }));
+  const ran = await page.evaluate(() => ({ ...meter.result(), facts: truthFacts(), isolated: crossOriginIsolated }));
   const started = Number(ran.facts.match(/workers started (\d+)/)[1]);
   const wrong = [
     !ran.facts.includes('errors none') && 'errors on the page',
@@ -177,10 +177,7 @@ async function main(folder, out) {
   console.log(told(runs));
 }
 
-module.exports = { counted, median, play, toTheEnd, visit };
-if (require.main === module) {
-  main(...process.argv.slice(2)).catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
-}
+main(...process.argv.slice(2)).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
