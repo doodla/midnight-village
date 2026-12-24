@@ -20,6 +20,8 @@ import pytest
 import deployed_check
 from apps.core import health
 
+from .door import Door
+
 pytestmark = pytest.mark.integration
 
 ALLOWED = {"ok", "failed", "not used"}
@@ -48,7 +50,7 @@ class TestDeepHealth:
     def test_a_database_that_fails_is_a_503_that_says_nothing_more(
         self, api_client, monkeypatch
     ):
-        def broken():
+        def broken(_connected):
             raise RuntimeError(f"could not connect to {SECRET}")
 
         monkeypatch.setattr(health, "database_answers", broken)
@@ -65,7 +67,7 @@ class TestDeepHealth:
         self, api_client, monkeypatch
     ):
         monkeypatch.setattr(health, "TIMEOUT", 0.2)
-        monkeypatch.setattr(health, "database_answers", lambda: time.sleep(3) or True)
+        monkeypatch.setattr(health, "database_answers", lambda _: time.sleep(3) or True)
         started = time.monotonic()
         response = deep(api_client)
         assert time.monotonic() - started < 2
@@ -98,6 +100,28 @@ class TestDeepHealth:
         body = response.json()
         assert (body["database"], body["database_why"]) == ("failed", why)
         assert "127.0.0.1" not in response.content.decode()
+
+    @pytest.mark.parametrize(
+        ("held", "why"), [(Door.CONNECTION, "slow"), (Door.FIRST_QUERY, "slow_query")]
+    )
+    def test_slow_says_where(self, api_client, monkeypatch, held, why):
+        monkeypatch.setattr(health, "TIMEOUT", 1.0)
+        door = Door(held, 5)
+        settings = door.settings()
+        make = connections.create_connection
+
+        def through_the_door(alias):
+            conn = make(alias)
+            conn.settings_dict = {**conn.settings_dict, **settings}
+            return conn
+
+        monkeypatch.setattr(connections, "create_connection", through_the_door)
+        try:
+            response = deep(api_client)
+        finally:
+            door.close()
+        assert door.held
+        assert response.json()["database_why"] == why
 
     def test_a_connection_given_up_on_is_slow_and_a_failed_query_an_error(
         self, api_client, monkeypatch
