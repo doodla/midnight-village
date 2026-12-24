@@ -159,10 +159,10 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 /// with what hangs on them; the hanged's cards with the top of each one's
 /// first tag ([_firstTagCut]); the hanged's cards; the same three of the
 /// vote's dead alone. Opened down the board at all it has a card cut by the
-/// eave, at least [EndMetrics.cutLeast] of it showing (more above). Only the
-/// hanged with their tags, or the top of them, are shown without one, and only
-/// where no opening that shows them cuts a card: who voted for whom comes
-/// first.
+/// eave, at least [EndMetrics.cutLeast] of it showing (more above), wherever
+/// an opening that shows the same has one to cut. Where none has, who voted
+/// for whom still comes first, then the hanged's cards; and there the votes
+/// whole on the vote's dead come before the Hunter's pick with votes cut.
 void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final top = plan.initialScroll;
   final most = plan.boardHeight - plan.viewHeight;
@@ -205,25 +205,26 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       ? you.leaned
       : you.leaned.expandToInclude(you.sealRect!);
   final voted = hanged.where((c) => !c.pickedByHunter);
-  for (final (what, boxes, votes) in [
+  final cards = [...hanged.map((c) => c.leaned)];
+  final tops = [...cards, ...voted.expand(_firstTagCut)];
+  // [uncut]: it opens so even with no card to cut at the eave.
+  for (final (what, boxes, uncut) in [
     ('the hanged and your card', [...hanged.map((c) => c.reach), yours], false),
     ('the hanged and their tags', [...hanged.map((c) => c.reach)], true),
-    (
-      'the hanged and the top of their first tags',
-      [...hanged.map((c) => c.leaned), ...voted.expand(_firstTagCut)],
-      true,
-    ),
-    ('the hanged', [...hanged.map((c) => c.leaned)], false),
+    ('the hanged and the top of their first tags', tops, false),
     ('the vote\'s dead and their tags', [...voted.map((c) => c.reach)], true),
+    ('the hanged and the top of their first tags', tops, true),
+    ('the hanged', cards, false),
     (
       'the vote\'s dead and the top of their first tags',
       [...voted.map((c) => c.leaned), ...voted.expand(_firstTagCut)],
       true,
     ),
-    ('the vote\'s dead', [...voted.map((c) => c.leaned)], false),
+    ('the hanged', cards, true),
+    ('the vote\'s dead', [...voted.map((c) => c.leaned)], true),
   ]) {
     final withCut = canShow(boxes);
-    if (!withCut && !(votes && canShow(boxes, uncut: true))) continue;
+    if (!withCut && !(uncut && canShow(boxes, uncut: true))) continue;
     expect(
       boxes.every((r) => inView(top, r)),
       isTrue,

@@ -221,6 +221,14 @@ abstract final class EndMetrics {
   static double tallness(double screenHeight) =>
       ((screenHeight - shortScreen) / (tallScreen - shortScreen)).clamp(0, 1);
 
+  /// Whether a phone is low for its text size: its foot's rows and a hanged
+  /// card with the top of a vote tag would not both stand on it, so the foot
+  /// gives a row back. A phone 640 tall is low at text 1.6 and not at 1.3; one
+  /// 780 tall is not at 1.6.
+  static bool lowPhone(double screenHeight, double textScale) =>
+      screenHeight / textScale < _lowPhone;
+  static const _lowPhone = 470.0;
+
   /// The banner's top: less sky on a short phone, and never above [least]
   /// (under the phone's status bar, its words under the screen's lantern).
   static double bannerTopFor(double screenHeight, {double least = 0}) =>

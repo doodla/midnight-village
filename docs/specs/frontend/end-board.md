@@ -77,13 +77,15 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    a 360 x 780 phone, as far as the hard rule lets them (the owner's wish), closing up in steps (`EndFit`). Why: the
    owner found round three too busy and asked for calm; scrolling keeps every card, name and tag as at 6 players.
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
-   (more below, without words), unless the air that adds would push the hanged down the board: opened down the
-   board, that air would only stand open between two rows. Where the hanged,
-   their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. Where
-   the votes themselves do not fit under a whole hanged card, the board opens a little further down: the foot cuts the
-   first vote tag on each hanged player, at least a third of it in view (`EndMetrics.tagShows`), clear of the foot's lip
-   and shadow. A clean edge there would look like the end of the board. The line over the foot (3a) takes its height
-   from the window: with it, a few boards of five and six scroll a little.
+   (more below, without words), unless the air that adds would push the hanged down the board: opened down the board,
+   that air would only stand open between two rows. Where the hanged, their votes and your card do not all fit, the
+   votes, then the hanged cards, win over your card and over an uncut card at the edge. Where the votes themselves do
+   not fit under a whole hanged card, the board opens a little further down: the foot cuts the first vote tag on each
+   hanged player, at least a third of it in view (`EndMetrics.tagShows`), clear of the foot's lip and shadow. A clean
+   edge there would look like the end of the board. The line over the foot (3a) takes its height from the window:
+   with it, a few boards of five and six scroll a little. The hanged card is whole there for the host and for a
+   guest: on a phone low for its text size (`EndMetrics.lowPhone`: 640 tall at text 1.6), where "What happened"
+   stands under the middle cards, the slip saying who starts the next game stands beside it, not under it.
 10. **The same places on every phone:** the line over the foot (3a) is as tall on all of them, but for one set smaller to fit, which is as much shorter.
 
 ## 3a. Your own card's line
@@ -118,7 +120,7 @@ foot a strip of paper is a button.
   middle cards and the buttons stay where they are.
 - **What it may cost:** in no recorded game does it hide a hanged card; ten players, two hanged and text 1.6 can. On the
   shortest phones and with large text it can push votes under the edge, the first tag cut (section 3, rule 9); the
-  games are listed in `end_own_line_test.dart`.
+  games are listed in `end_own_line_sweep_test.dart`.
 
 ## 4. Copy
 

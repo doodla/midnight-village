@@ -33,7 +33,8 @@ import 'end_words.dart';
 // mark, and once set lies as a tag of paper that clears it), a guest's with
 // who starts the next game on a slip above them. Its rows are as tall as what
 // is in them, measured at the phone's text size, and its air is less on a short
-// phone; the board's window is what is left above it. Its torn lip lies over
+// phone; the board's window is what is left above it, and where that is too
+// low the slip shares the row of "What happened". Its torn lip lies over
 // the board's foot.
 
 /// The middle cards' portrait, the least a middle card is wide, and the paper
@@ -166,14 +167,9 @@ class EndFootBand extends StatelessWidget {
                 ),
                 const SizedBox(height: Space.xs),
               ],
-              EndRead.foot.part(
-                LayoutBuilder(
-                  builder: (context, box) => _firstRow(context, box.maxWidth),
-                ),
-              ),
-              SizedBox(height: between),
-              EndRead.foot.part(
-                foot.host ? _hostRow(context) : _guestRows(context, between),
+              LayoutBuilder(
+                builder: (context, box) =>
+                    _rows(context, box.maxWidth, between),
               ),
             ],
           ),
@@ -190,14 +186,12 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// "What happened" at the left and the middle cards at the right, on one
-  /// row when they fit (its words on two lines if that makes them fit);
-  /// otherwise the cards take a row of their own above.
-  Widget _firstRow(BuildContext context, double width) {
+  /// "What happened" and the middle cards, who starts the next game on its
+  /// slip, then the buttons. "What happened" stands at the left of the cards
+  /// when it fits there (on two lines if that makes it fit), else under them;
+  /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
+  Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
-    if (!foot.whatHappened) {
-      return Align(alignment: Alignment.centerRight, child: cards);
-    }
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
@@ -208,25 +202,54 @@ class EndFootBand extends StatelessWidget {
       angle: _whatHappenedTurn,
       child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
     );
+    const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
     final room = width - Space.xs - cards.widthIn(context);
-    for (final label in [EndCopy.whatHappened, EndCopy.whatHappenedTwoLines]) {
-      if (wide(label) <= room) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [scrap(label), const Spacer(), cards],
+    final beside = [
+      if (foot.whatHappened) ...[one, two],
+    ].where((label) => wide(label) <= room).firstOrNull;
+    final under = foot.whatHappened && beside == null;
+    final slip = _slip();
+    final paired =
+        under &&
+        slip != null &&
+        EndMetrics.lowPhone(
+          screenHeight,
+          MediaQuery.textScalerOf(context).scale(1),
         );
-      }
-    }
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(alignment: Alignment.centerRight, child: cards),
-        // Clear of the turned scrap's corners.
-        const SizedBox(height: Space.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: scrap(EndCopy.whatHappened),
+        EndRead.foot.part(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (beside != null) ...[scrap(beside), const Spacer()],
+              cards,
+            ],
+          ),
         ),
+        if (under) ...[
+          // Clear of the turned scrap's corners.
+          const SizedBox(height: Space.md),
+          EndRead.foot.part(
+            Row(
+              children: [
+                scrap(paired ? two : one),
+                if (paired) ...[
+                  const SizedBox(width: Space.xs),
+                  Expanded(child: slip),
+                ],
+              ],
+            ),
+          ),
+        ],
+        SizedBox(height: between),
+        if (slip != null && !paired) ...[
+          EndRead.foot.part(slip),
+          SizedBox(height: between),
+        ],
+        EndRead.foot.part(foot.host ? _hostRow() : _guestRow()),
       ],
     );
   }
@@ -253,7 +276,7 @@ class EndFootBand extends StatelessWidget {
     ],
   );
 
-  Widget _hostRow(BuildContext context) => _row(
+  Widget _hostRow() => _row(
     PrimaryButton(
       label: EndCopy.playAgain,
       onPressed: onPlayAgain,
@@ -262,11 +285,9 @@ class EndFootBand extends StatelessWidget {
     ),
   );
 
-  /// A guest's row, and above it, on a slip, who starts the next game while
-  /// the host is at the table.
-  Widget _guestRows(BuildContext context, double between) {
+  Widget _guestRow() {
     final mark = onMark ?? () {};
-    final row = _row(
+    return _row(
       marked
           ? _MarkedAgain(onTap: mark)
           : PrimaryButton(
@@ -275,29 +296,28 @@ class EndFootBand extends StatelessWidget {
               size: ButtonSize.large,
             ),
     );
-    final host = foot.hostName;
-    if (host == null) return row;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Visibility(
-          visible: !newGame,
-          maintainState: true,
-          maintainAnimation: true,
-          maintainSize: true,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: PaperSlip(
-              label: EndCopy.hostDealsNext.fill({'host': host}),
-              pinned: false,
-              small: true,
-              maxLines: 2,
-            ),
-          ),
+  }
+
+  /// Who starts the next game, on a guest's phone while the host is at the
+  /// table; null on any other.
+  Widget? _slip() {
+    final host = foot.host ? null : foot.hostName;
+    if (host == null) return null;
+    return Visibility(
+      visible: !newGame,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: Align(
+        alignment: Alignment.centerRight,
+        heightFactor: 1,
+        child: PaperSlip(
+          label: EndCopy.hostDealsNext.fill({'host': host}),
+          pinned: false,
+          small: true,
+          maxLines: 2,
         ),
-        SizedBox(height: between),
-        row,
-      ],
+      ),
     );
   }
 

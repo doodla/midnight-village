@@ -14,9 +14,10 @@ import 'end_board_metrics.dart';
 /// hanged with what hangs on them; else the hanged's cards, the foot cutting
 /// the first vote tag on each with [EndMetrics.tagShows] of it in view; else
 /// the hanged's cards alone; else the same of the vote's dead (the Hunter's
-/// pick further down). The votes, whole or cut, show even where no card can be
-/// cut at the eave for them. 0 when they are in view at the top. A null
-/// [viewerId]: the hanged alone, the same on every phone.
+/// pick further down). The votes, whole or cut, and then the cards show even
+/// where no card can be cut at the eave for them; the pick's card gives way to
+/// whole votes there. 0 when they are in view at the top. A null [viewerId]:
+/// the hanged alone, the same on every phone.
 double openingOf(
   List<EndCard> cards,
   int? viewerId,
@@ -66,24 +67,29 @@ double openingOf(
       if (c.firstTag case final t?)
         t.topLeft & Size(t.width, t.height * EndMetrics.tagShows),
   ];
-  // What to show, most first.
+  final all = range(hanged.map((c) => c.leaned));
+  final allTops = range([...hanged.map((c) => c.leaned), ...tagTops]);
+  // What to show, most first; [uncut]: even with no card cut at the eave. The
+  // vote's dead with every vote come before the Hunter's pick with votes cut,
+  // but for the eave's cut.
   final ranges = [
-    (range([...hanged.map((c) => c.reach), ...you]), votes: false),
-    (range(hanged.map((c) => c.reach)), votes: true),
-    (range([...hanged.map((c) => c.leaned), ...tagTops]), votes: true),
-    (range(hanged.map((c) => c.leaned)), votes: false),
-    (range(voted.map((c) => c.reach)), votes: true),
-    (range([...voted.map((c) => c.leaned), ...tagTops]), votes: true),
-    (range(voted.map((c) => c.leaned)), votes: false),
+    (range([...hanged.map((c) => c.reach), ...you]), uncut: false),
+    (range(hanged.map((c) => c.reach)), uncut: true),
+    (allTops, uncut: false),
+    (range(voted.map((c) => c.reach)), uncut: true),
+    (allTops, uncut: true),
+    (all, uncut: false),
+    (range([...voted.map((c) => c.leaned), ...tagTops]), uncut: true),
+    (all, uncut: true),
+    (range(voted.map((c) => c.leaned)), uncut: true),
   ];
-  for (final ((:lo, :hi), :votes) in ranges) {
+  for (final ((:lo, :hi), :uncut) in ranges) {
     final from = math.max(0.0, lo), to = math.min(hi, most);
     if (from > to + 1e-9) continue;
     // In view at the top: nothing above.
     if (from <= 0) return 0;
     if (cutFrom(from, to) case final s?) return s;
-    // Who voted for them comes before a card cut at the eave.
-    if (votes) return from;
+    if (uncut) return from;
   }
   // Nothing shows them whole with a card cut above: the vote's first dead as
   // high as a cut lets them stand (or the top).
