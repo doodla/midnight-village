@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -8,6 +10,10 @@ import 'in_this_task.dart';
 import '../update/stale_page_interceptor.dart';
 import 'logging_interceptor.dart';
 import 'repeatable_read.dart';
+
+/// Whether a browser showing [page] asks [server] for permission before the
+/// first request to each address: it does when they are on different origins.
+bool browserAsksFirst(Uri page, Uri server) => page.origin != server.origin;
 
 /// Authenticated HTTP client that injects JWT tokens on every request.
 ///
@@ -24,7 +30,9 @@ class AuthenticatedClient {
     required AuthInterceptor interceptor,
     Dio? dio,
     DateTime Function() now = DateTime.now,
+    bool browserAsksFirst = false,
   }) : _now = now,
+       _browserAsksFirst = browserAsksFirst,
        _dio =
            dio ??
            Dio(
@@ -53,11 +61,14 @@ class AuthenticatedClient {
   AuthenticatedClient.forTesting({
     required Dio dio,
     DateTime Function() now = DateTime.now,
+    bool browserAsksFirst = false,
   }) : _dio = dio,
-       _now = now;
+       _now = now,
+       _browserAsksFirst = browserAsksFirst;
 
   final Dio _dio;
   final DateTime Function() _now;
+  final bool _browserAsksFirst;
 
   /// Lets requests under way finish, then closes every connection instead of
   /// keeping it for the next request (a kept one arms an idle timer).
@@ -93,6 +104,43 @@ class AuthenticatedClient {
     for (final read in [..._readsOut]) {
       if (read.outFor > healthyRead) read.ask();
     }
+  }
+
+  /// How long an address asked for ahead is not asked for again: within what
+  /// every browser remembers (Safari the least, 10 minutes).
+  static const askedAheadFor = Duration(minutes: 5);
+
+  final _askedAhead = <String, DateTime>{};
+
+  /// Has the browser's question about [path] out of the way before a tap
+  /// needs it. A browser on another origin than the server's asks it for
+  /// permission before the first request to each address, a whole trip, and
+  /// remembers the answer: an `OPTIONS` now, which does nothing on the
+  /// server, leaves the tap one trip. Nothing waits for it, and one that fails
+  /// is only asked again next time. Refused for a sign-in that ran out, it has
+  /// done its work (the browser had its permission first) and renews nothing.
+  void askAhead(String path) {
+    if (!_browserAsksFirst) return;
+    final asked = _askedAhead[path];
+    if (asked != null && _now().difference(asked) < askedAheadFor) return;
+    _askedAhead[path] = _now();
+    unawaited(
+      _dio
+          .request<Object?>(
+            path,
+            options: Options(
+              method: 'OPTIONS',
+              extra: {AuthInterceptor.noRenewal: true},
+            ),
+          )
+          .then<void>(
+            (_) {},
+            onError: (Object e) {
+              if (e is DioException && e.response?.statusCode == 401) return;
+              _askedAhead.remove(path);
+            },
+          ),
+    );
   }
 
   /// The writes take the [Door] (`core/requests/player_request.dart`): the

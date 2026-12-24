@@ -64,11 +64,7 @@ class FakeLayer:
 @pytest.fixture
 def layer():
     fake = FakeLayer()
-    with (
-        patch("apps.core.effects.get_channel_layer", return_value=fake),
-        patch("apps.core.views.get_channel_layer", return_value=fake),
-        patch("apps.onuw.views.get_channel_layer", return_value=fake),
-    ):
+    with patch("apps.core.effects.get_channel_layer", return_value=fake):
         yield fake
 
 
@@ -580,7 +576,7 @@ class TestJoinRace:
                 threading.Thread(target=join, args=(c, user, barrier, answers))
                 for c in codes
             ]
-            with patch("apps.core.views.get_channel_layer", return_value=None):
+            with patch("apps.core.effects.get_channel_layer", return_value=None):
                 for thread in threads:
                     thread.start()
                 for thread in threads:

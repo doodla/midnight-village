@@ -2,6 +2,8 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
+A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
+the page, `test_phone_build.py` which build it measures (the one players get).
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
@@ -79,6 +81,9 @@ After editing a break or a test it names, run `just prove-guards <name>`.
 
 **As GitHub's backend job runs it.** That job has no Flutter and no Pillow. `tool/guardrail_run.py` takes Flutter and
 Dart off PATH, so a guardrail test that needs them fails here too; a test that needs Pillow is skipped.
+
+**Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
+after it takes the lock, and `holder` waits for it.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
 requests separately and fail once both are merged, for a builder who did neither. So a rule

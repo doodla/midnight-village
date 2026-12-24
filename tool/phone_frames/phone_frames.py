@@ -1,7 +1,7 @@
 """A whole game on a phone profile: every screen, transition and tap, measured.
 
 One phone (headless Chrome: Android's user agent, touch, `--width` x 915 CSS px at
-2.625 device pixels, the release web build as Vercel builds it, CanvasKit) plays the game in
+2.625 device pixels, the release web build players get: build_kind.sh) plays the game in
 `script.py` at one of its tables (`--table`: a guest opening a link; a host setting up,
 then its games; with a film, a guest's whole game with a bot hosting) while bots, as
 many as the table has seats, fill it over the API.
@@ -162,12 +162,12 @@ async def phone(browser, args, measuring, film=None):
     if measuring and args.trace:
         await page.add_init_script("window.__pfMem = true;")
     await page.add_init_script(RECORDER)
+    await page.add_init_script(OWING)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)
     cdp = await ctx.new_cdp_session(page)
     await cdp.send("Network.enable")
     if not measuring:
-        await page.add_init_script(OWING)
         return ctx, Page(page, cdp, args.width)
     await cdp.send(
         "Network.emulateNetworkConditions",

@@ -58,6 +58,22 @@ def by_letters(a, b):
     )
 
 
+class TheTool(unittest.TestCase):
+    def test_a_film_of_another_build_is_another_film(self):
+        said = set()
+        for env in (
+            {},
+            {"PHONE_FRAMES_BUILD": "js"},
+            {"PHONE_FRAMES_FLAGS": "--no-strip-wasm"},
+            {"PHONE_FRAMES_HEADERS": ""},
+            {"PHONE_FRAMES_DEFINES": "A=b"},
+        ):
+            clean = {k: v for k, v in os.environ.items() if "PHONE_FRAMES" not in k}
+            with unittest.mock.patch.dict(os.environ, {**clean, **env}, clear=True):
+                said.add(base_film.instrument())
+        self.assertEqual(len(said), 5)
+
+
 class MainsFilmIsMadeOnce(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

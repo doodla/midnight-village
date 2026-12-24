@@ -270,6 +270,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   @override
   void _afterApply(GameMe me, {bool told = false}) {
     _armHealing(me);
+    _service.askAhead(me);
     final table = ref.read(myTableProvider.exists)
         ? ref.read(myTableProvider).value
         : null;
