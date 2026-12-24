@@ -70,9 +70,9 @@ class SceneSwitcher<T> extends StatefulWidget {
   /// from the frame (null: the data comes in place).
   final PhaseChange? Function(PhaseChange? played, T to)? landed;
 
-  /// Whether the player themself went from one screen to the other, on this
-  /// phone alone ([FootGuard]).
-  final bool Function(T from, T to)? byHand;
+  /// Whether the player themself goes from one screen to the other, on this
+  /// phone alone, or never does; null: their tap may have ([FootGuard]).
+  final bool? Function(T from, T to)? byHand;
   final Duration late;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
@@ -211,9 +211,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     // A waiting frame has nothing a hand was on its way to: what lands on it
     // is still the change that brought the frame.
     if (old.stage != widget.stage && !old.held) {
-      _foot.arrive(
-        byHand: widget.byHand?.call(old.stage, widget.stage) ?? false,
-      );
+      _foot.arrive(byHand: widget.byHand?.call(old.stage, widget.stage));
     }
     final run = _run;
     if (old.held && !widget.held && _lands(old)) return;
