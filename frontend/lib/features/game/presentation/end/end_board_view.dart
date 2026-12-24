@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
@@ -35,6 +36,7 @@ export 'end_foot.dart' show EndAct;
 import 'end_board_window.dart';
 import 'end_cards.dart' show EndMarksScope;
 import 'end_foot.dart';
+import 'end_next_host.dart';
 import 'end_words.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
@@ -158,17 +160,12 @@ class _EndBoardViewState extends State<EndBoardView>
   };
 
   /// Who may come to host, on a phone that opened as a guest's.
-  late final _nextHosts = [
-    if (!widget.isHost)
-      for (final s in widget.outcome.seats)
-        if (s.id != widget.viewerId) s.name,
-  ];
+  late final _nextHosts = widget.isHost
+      ? const <String>[]
+      : nextHostsOf(widget.outcome, widget.viewerId);
 
-  /// Every line that may say it: the banner keeps the room of the tallest.
-  Iterable<String> get _newGameLines => {
-    ..._nextHosts,
-    ?widget.hostName,
-  }.map((name) => StoryCopy.newGame.fillIn([name]));
+  Iterable<String> get _newGameLines =>
+      newGameLines({..._nextHosts, ?widget.hostName});
 
   AnimationController? _fade;
 
@@ -334,7 +331,9 @@ class _EndBoardViewState extends State<EndBoardView>
             // A touch anywhere settles the reveal; it is no button of its own,
             // and the controls under it take the same touch.
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _settle(),
+            onPointerDown: (down) {
+              if (!FootGuard.dropped(down)) _settle();
+            },
             child: fade == null
                 ? page
                 : FadeTransition(opacity: fade, child: page),

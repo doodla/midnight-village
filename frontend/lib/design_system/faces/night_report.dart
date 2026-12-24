@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/role.dart';
 import '../night/choose_prompt.dart';
+import '../night/night_pick.dart';
 import 'face_content.dart';
 
 /// What `/me/` tells this phone about its night, as the faces that show it:
@@ -98,6 +99,34 @@ class NightReport {
   /// look gave her ([became]) has come since.
   bool opensAfter(NightReport before, ChoosePrompt prompt) =>
       (toldOn(prompt) && !before.toldOn(prompt)) || (became && !before.became);
+
+  /// The cards the server says [prompt]'s turn took or looked at, among
+  /// [seats]: chosen, or the server's own choice for a turn that ran out.
+  /// Empty when it names none. Two seats with one name are both in it.
+  Set<NightPick> tookOn(ChoosePrompt prompt, List<NightSeat> seats) {
+    Set<NightPick> named(List<String> names) => {
+      for (final seat in seats)
+        if (names.contains(seat.name)) PlayerPick(seat.id),
+    };
+    Set<NightPick> cards(NightResult? result) => switch (result) {
+      SeerPlayerResult(:final name) ||
+      RobbedResult(:final name) => named([name]),
+      SwappedResult(:final a, :final b) => named([a, b]),
+      SeerCenterResult(:final cards) => {
+        for (final (index, _) in cards) CenterPick(index),
+      },
+      DrunkResult(:final center) => {CenterPick(center)},
+      LoneWerewolfResult(look: (final index, _)) => {CenterPick(index)},
+      _ => const {},
+    };
+    return switch (windowOne) {
+      final CopiedResult look when prompt.window == 1 =>
+        prompt.kind == NightPrompt.doppelgangerLook
+            ? named([look.name])
+            : cards(look.followUp),
+      _ => prompt.window == 2 ? cards(saw) : const {},
+    };
+  }
 
   /// 08's My night.
   FaceContent get myNight => FaceContent.myNight(

@@ -6,7 +6,20 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../domain/game_outcome.dart';
 import 'end_words.dart';
+
+/// Everyone at the table of [outcome] but [viewerId]: who may come to host on
+/// a guest's phone.
+List<String> nextHostsOf(GameOutcome outcome, int viewerId) => [
+  for (final s in outcome.seats)
+    if (s.id != viewerId) s.name,
+];
+
+/// Every line that may say the host has played again, one for each of [names]:
+/// the banner keeps the room of the tallest.
+Iterable<String> newGameLines(Set<String> names) =>
+    names.map((name) => StoryCopy.newGame.fillIn([name]));
 
 /// Who starts the next game, on a slip in a guest's foot. It keeps the room of
 /// the longest of [names], whoever [host] is, so nothing round it moves when
