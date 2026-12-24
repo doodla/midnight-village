@@ -35,6 +35,16 @@ Future<void> pumpTalkCardInsomniac(WidgetTester tester) => _cardAtDawn(tester, (
   pick: null,
 ));
 
+/// The longest card: a Doppelganger who copied the Seer and looked at two
+/// center cards.
+Future<void> pumpTalkCardDoppelgangerSeer(WidgetTester tester) =>
+    _cardAtDawn(tester, (
+      night: 'me_choose_doppelganger_followup',
+      talk: 'me_discussion_choose_doppelganger',
+      answer: 'game/choose_submitted_doppelganger_followup',
+      pick: null,
+    ));
+
 typedef _Turn = ({String night, String talk, String answer, String? pick});
 
 final _Turn _robber = (
@@ -58,6 +68,7 @@ Future<void> _cardAtDawn(
   await setup.settle(tester);
   setup
     ..answerPost('/action/', turn.answer)
+    ..answerPost('/ready/', 'game/ready_talk')
     ..answerPost('/night-results/seen/', 'game/night_results_seen');
   setup.http.hold(method: 'POST', path: '/onuw/games/${setup.gameId}/action/');
   if (turn.pick case final pick?) {

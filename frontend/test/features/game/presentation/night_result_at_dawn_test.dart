@@ -30,8 +30,10 @@ import '../../../helpers/shell_setup.dart';
 Finder get _held => find.byType(HeldFace);
 
 /// The night's card, over the talk.
-Finder get _letter =>
-    find.descendant(of: find.byType(Flow), matching: find.byType(HeldFace));
+Finder get _letter => find.descendant(
+  of: find.byType(CustomSingleChildLayout),
+  matching: find.byType(HeldFace),
+);
 
 NightBoard get _board =>
     find.byType(NightBoard).evaluate().single.widget as NightBoard;
@@ -354,6 +356,28 @@ void main() {
       });
     }
 
+    for (final role in _roles) {
+      testWidgets('${role.name}: tapped and never confirmed, played as the '
+          'night ends', (tester) async {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe(role.night),
+          learned: Cue.values.toSet(),
+        );
+        await s.settle(tester);
+        s.answerPost('/night-results/seen/', 'game/night_results_seen');
+        for (final pick in role.picks) {
+          await pressLikeAFinger(tester, find.text(pick).last);
+          await tester.pump();
+        }
+        _dawn(s, recordedMe(role.talk));
+        await _wait(tester, s);
+        expect(_letter, findsOneWidget, reason: 'out of My night');
+        await _fold(tester, s);
+        await s.close(tester);
+      });
+    }
+
     testWidgets('the Robber keeps her card: nothing to read, the talk comes '
         'at once, before the answer', (tester) async {
       final (s, held) = await _pressed(tester, _keeps);
@@ -484,6 +508,61 @@ void main() {
       expect(tester.widget<TalkView>(find.byType(TalkView)).me.ready, isTrue);
       expect(_letter, findsOneWidget, reason: 'the card is still read');
       await s.settle(tester);
+      await s.close(tester);
+    });
+
+    testWidgets('a phone that sleeps through the dawn wakes with its card in '
+        'My night; one that looked away and came back sees it', (tester) async {
+      void app(List<AppLifecycleState> states) =>
+          states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      const away = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      const back = [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ];
+      for (final early in [true, false]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_choose_prompt_insomniac'),
+          learned: Cue.values.toSet(),
+        );
+        await s.settle(tester);
+        s.answerPost('/night-results/seen/', 'game/night_results_seen');
+        app(away);
+        if (early) {
+          app(back);
+          s.resume();
+          await s.settle(tester);
+        }
+        _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+        if (!early) {
+          app(back);
+          s.resume();
+        }
+        await _wait(tester, s);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        expect(_letter, early ? findsOneWidget : findsNothing);
+        if (early) await _fold(tester, s);
+        await s.close(tester);
+      }
+    });
+
+    testWidgets('a phone that loads into the talk plays no card', (
+      tester,
+    ) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_discussion_choose_robber'),
+        learned: Cue.values.toSet(),
+      );
+      await _wait(tester, s);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_held, findsNothing);
       await s.close(tester);
     });
 

@@ -65,7 +65,6 @@ class NightCardOver extends StatefulWidget {
     required this.card,
     required this.now,
     required this.note,
-    required this.low,
     required this.room,
     required this.onOut,
     required this.onIn,
@@ -76,9 +75,8 @@ class NightCardOver extends StatefulWidget {
   final NightCard? card;
   final DateTime Function() now;
 
-  /// The envelope ([SealedNote]), and whether it opens at its side.
+  /// The envelope ([SealedNote]).
   final GlobalKey note;
-  final ValueGetter<bool> low;
 
   /// The board, which a card still to come stays inside.
   final GlobalKey room;
@@ -96,7 +94,7 @@ class NightCardOver extends StatefulWidget {
   static const goesIn = Duration(milliseconds: 350);
   static const _shrinks = 0.55;
 
-  /// Of the envelope's width, or height ([low]), what the card shrinks to.
+  /// Of the envelope's width, what the card shrinks to.
   static const _share = 0.82;
 
   @override
@@ -106,6 +104,7 @@ class NightCardOver extends StatefulWidget {
 class _NightCardOverState extends State<NightCardOver>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _portal = OverlayPortalController();
+  final _face = GlobalKey();
 
   /// How far in the envelope it is: 0 lies open, 1 gone.
   late final _in = AnimationController(
@@ -244,9 +243,11 @@ class _NightCardOverState extends State<NightCardOver>
     if (event is PointerUpEvent || _due) _tuck();
   }
 
-  static Rect? _rectOf(GlobalKey key) {
+  /// [whole]: its own box, whatever is done to it.
+  static Rect? _rectOf(GlobalKey key, {bool whole = false}) {
     final box = key.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
+    if (whole) return Offset.zero & box.size;
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
@@ -254,7 +255,6 @@ class _NightCardOverState extends State<NightCardOver>
     final card = _card;
     if (card == null) return const SizedBox.shrink();
     final note = _rectOf(widget.note);
-    final low = widget.low();
     final place = card.place;
     // One still to come waits for the envelope to stand.
     if (place == null && (!_stands || note == null)) {
@@ -280,6 +280,7 @@ class _NightCardOverState extends State<NightCardOver>
           ),
           Positioned.fill(
             child: UntilTouched(
+              here: true,
               child: Semantics(
                 button: true,
                 label: RoleSheetCopy.close,
@@ -293,56 +294,92 @@ class _NightCardOverState extends State<NightCardOver>
         ],
       ),
     );
+    final within = Rect.fromLTRB(0, top, screen.width, math.max(top, bottom));
     return ClipRect(
-      clipper: _Mouth(_in, note: note, low: low),
-      child: Flow(
-        clipBehavior: Clip.none,
-        delegate: _Way(
-          _in,
-          width: width,
-          place: place,
-          within: Rect.fromLTRB(0, top, screen.width, math.max(top, bottom)),
-          note: note,
-          low: low,
+      clipper: _Mouth(_in, note: note),
+      child: CustomSingleChildLayout(
+        delegate: _Lies(width: width, place: place, within: within),
+        child: AnimatedBuilder(
+          animation: _in,
+          builder: (context, child) => Transform(
+            transform: _way(
+              place?.topLeft ?? within.center,
+              note,
+              centred: place == null,
+            ),
+            child: child,
+          ),
+          child: KeyedSubtree(key: _face, child: face),
         ),
-        children: [face],
       ),
     );
   }
 
+  /// From where it lies ([from]: its corner, or its middle when [centred]) to
+  /// where it is now: shrunk to the envelope's mouth, then through. Moved in
+  /// the paint alone.
+  Matrix4 _way(Offset from, Rect? note, {required bool centred}) {
+    final t = _in.value;
+    if (t == 0) return Matrix4.identity();
+    final size = _rectOf(_face, whole: true)?.size;
+    if (t == 1 || note == null || size == null) return Matrix4.zero();
+    final lies = centred ? from - size.center(Offset.zero) : from;
+    final shrunk = Motion.curve.transform(
+      (t / NightCardOver._shrinks).clamp(0, 1),
+    );
+    final through = Curves.easeIn.transform(
+      ((t - NightCardOver._shrinks) / (1 - NightCardOver._shrinks)).clamp(0, 1),
+    );
+    final least = note.width * NightCardOver._share / size.width;
+    final small = size * least;
+    // Before the mouth, then all of it past the mouth.
+    final mouth = Offset(
+      note.center.dx - small.width / 2,
+      note.top - small.height * (1 - through),
+    );
+    final moved = (mouth - lies) * shrunk;
+    final scale = 1 - (1 - least) * shrunk;
+    return Matrix4.translationValues(moved.dx, moved.dy, 0)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+
   @override
-  Widget build(BuildContext context) => BackHandler(
-    open: _card != null && _stands,
-    onBack: _tuck,
-    child: OverlayPortal.overlayChildLayoutBuilder(
-      controller: _portal,
-      overlayChildBuilder: _over,
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) => _own == null
+      ? widget.child
+      : BackHandler(
+          open: _card != null && _stands,
+          onBack: _tuck,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              widget.child,
+              // Beside the screen, not round it: a new layout of the card is
+              // none of the screen's.
+              Positioned(
+                left: 0,
+                top: 0,
+                child: OverlayPortal.overlayChildLayoutBuilder(
+                  controller: _portal,
+                  overlayChildBuilder: _over,
+                  child: const SizedBox.shrink(),
+                ),
+              ),
+            ],
+          ),
+        );
 }
 
 /// The card where the board had it, or in the middle of the talk's board
-/// ([within]); and its way in: shrunk to the envelope's mouth, then through.
-class _Way extends FlowDelegate {
-  _Way(
-    this.run, {
-    required this.width,
-    required this.place,
-    required this.within,
-    required this.note,
-    required this.low,
-  }) : super(repaint: run);
+/// ([within]).
+class _Lies extends SingleChildLayoutDelegate {
+  _Lies({required this.width, required this.place, required this.within});
 
-  final Animation<double> run;
   final double width;
   final Rect? place;
   final Rect within;
-  final Rect? note;
-  final bool low;
 
   @override
-  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints(
         minWidth: width,
         maxWidth: width,
@@ -350,68 +387,21 @@ class _Way extends FlowDelegate {
       );
 
   @override
-  void paintChildren(FlowPaintingContext context) {
-    final size = context.getChildSize(0)!;
-    final from =
-        place?.topLeft ??
-        within.center - Offset(size.width / 2, size.height / 2);
-    final note = this.note;
-    final t = run.value;
-    if (note == null || t == 0) {
-      context.paintChild(
-        0,
-        transform: Matrix4.translationValues(from.dx, from.dy, 0),
-      );
-      return;
-    }
-    if (t == 1) return;
-    final shrunk = Motion.curve.transform(
-      (t / NightCardOver._shrinks).clamp(0, 1),
-    );
-    final through = Curves.easeIn.transform(
-      ((t - NightCardOver._shrinks) / (1 - NightCardOver._shrinks)).clamp(0, 1),
-    );
-    final least = low
-        ? note.height * NightCardOver._share / size.height
-        : note.width * NightCardOver._share / size.width;
-    final small = size * least;
-    // Before the mouth, then all of it past the mouth.
-    final mouth = low
-        ? Offset(
-            note.left - small.width * (1 - through),
-            note.center.dy - small.height / 2,
-          )
-        : Offset(
-            note.center.dx - small.width / 2,
-            note.top - small.height * (1 - through),
-          );
-    final at = Offset.lerp(from, mouth, shrunk)!;
-    final scale = 1 - (1 - least) * shrunk;
-    context.paintChild(
-      0,
-      transform: Matrix4.translationValues(at.dx, at.dy, 0)
-        ..scaleByDouble(scale, scale, 1, 1),
-    );
-  }
+  Offset getPositionForChild(Size size, Size childSize) =>
+      place?.topLeft ?? within.center - childSize.center(Offset.zero);
 
   @override
-  bool shouldRelayout(_Way old) =>
+  bool shouldRelayout(_Lies old) =>
       old.width != width || old.place != place || old.within != within;
-
-  @override
-  bool shouldRepaint(_Way old) =>
-      shouldRelayout(old) || old.note != note || old.low != low;
 }
 
 /// Nothing of the card is drawn past the envelope's mouth once it goes
 /// through: it is behind the front paper.
 class _Mouth extends CustomClipper<Rect> {
-  _Mouth(this.run, {required this.note, required this.low})
-    : super(reclip: run);
+  _Mouth(this.run, {required this.note}) : super(reclip: run);
 
   final Animation<double> run;
   final Rect? note;
-  final bool low;
 
   @override
   Rect getClip(Size size) {
@@ -419,11 +409,9 @@ class _Mouth extends CustomClipper<Rect> {
     if (note == null || run.value < NightCardOver._shrinks) {
       return Offset.zero & size;
     }
-    return low
-        ? Rect.fromLTRB(0, 0, note.left, size.height)
-        : Rect.fromLTRB(0, 0, size.width, note.top);
+    return Rect.fromLTRB(0, 0, size.width, note.top);
   }
 
   @override
-  bool shouldReclip(_Mouth old) => old.note != note || old.low != low;
+  bool shouldReclip(_Mouth old) => old.note != note;
 }

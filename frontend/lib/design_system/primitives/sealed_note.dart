@@ -26,8 +26,8 @@ import 'you_seal.dart';
 /// built, when it is above 0): the gesture taught by doing it, never in words
 /// (reduce motion: open, then shut, with nothing in between). The flap is a
 /// fold of the same paper (filled shapes, no line). Plain, it is its words.
-/// [low]: the same note where height is short: the flap folds in from its
-/// side, the seal on the flap's point and the words beside it.
+/// [low]: the same note where height is short: a shallow flap along the same
+/// top edge, the seal on it at the left and the words beside it.
 class SealedNote extends StatefulWidget {
   const SealedNote({
     super.key,
@@ -60,6 +60,9 @@ class SealedNote extends StatefulWidget {
 
   /// The flap's depth, of the note's height at rest.
   static const flapShare = 0.5;
+
+  /// The same, [low]: clear of the words beside the seal.
+  static const lowFlap = Space.md;
 
   /// The wax seal across.
   static const seal = 28.0;
@@ -228,7 +231,9 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
     }
     final low = widget.low;
     final height = SealedNote.heightOf(context, style, low: low);
-    final flap = SealedNote.size.height * SealedNote.flapShare;
+    final flap = low
+        ? SealedNote.lowFlap
+        : SealedNote.size.height * SealedNote.flapShare;
     const half = SealedNote.seal / 2;
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
     final fold = Color.lerp(fill, skin.paper.text, skin.parts.foldShade)!;
@@ -245,7 +250,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: low ? flap + half + Space.sm : Space.sm,
+              left: low ? SealedNote.seal + 2 * Space.md : Space.sm,
               right: Space.sm,
               top: low ? 0 : null,
               bottom: low ? 0 : Space.sm,
@@ -253,11 +258,9 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
             ),
             Positioned(
               left: 0,
-              right: low ? null : 0,
+              right: 0,
               top: 0,
-              bottom: low ? 0 : null,
-              width: low ? flap : null,
-              height: low ? null : flap,
+              height: flap,
               child: AnimatedBuilder(
                 animation: _stir,
                 builder: (context, seal) {
@@ -267,29 +270,24 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
                     fit: StackFit.expand,
                     clipBehavior: Clip.none,
                     children: [
-                      RotatedBox(
-                        quarterTurns: low ? 3 : 0,
-                        child: CustomPaint(
-                          painter: _FlapPainter(
-                            fold: fold,
-                            face: face,
-                            inside: inside,
-                            depth: depth,
-                          ),
+                      CustomPaint(
+                        painter: _FlapPainter(
+                          fold: fold,
+                          face: face,
+                          inside: inside,
+                          depth: depth,
+                          shallow: low,
                         ),
                       ),
                       if (depth > 0)
                         Positioned(
-                          left: low ? flap * depth - half : 0,
+                          left: low ? Space.md : 0,
                           right: low ? null : 0,
-                          top: low ? 0 : flap * depth - half,
-                          bottom: low ? 0 : null,
+                          // Low, it is wax over the flap's edge, in the
+                          // note's middle.
+                          top: (low ? height / 2 : flap) * depth - half,
                           child: Center(
-                            child: Transform.scale(
-                              scaleX: low ? depth : 1,
-                              scaleY: low ? 1 : depth,
-                              child: seal,
-                            ),
+                            child: Transform.scale(scaleY: depth, child: seal),
                           ),
                         ),
                     ],
@@ -327,12 +325,16 @@ class _FlapPainter extends CustomPainter {
     required this.face,
     required this.inside,
     required this.depth,
+    required this.shallow,
   });
 
   final Color fold;
   final Color face;
   final Color inside;
   final double depth;
+
+  /// Cut straight along its edge, not to a point.
+  final bool shallow;
 
   /// How far down inside the letter's top edge lies.
   static const _letter = 0.3;
@@ -342,7 +344,8 @@ class _FlapPainter extends CustomPainter {
     Path flap(double point) => Path()
       ..moveTo(Space.xxs, 0)
       ..lineTo(size.width - Space.xxs, 0)
-      ..lineTo(size.width / 2, point)
+      ..lineTo(shallow ? size.width - Space.lg : size.width / 2, point)
+      ..lineTo(shallow ? Space.lg : size.width / 2, point)
       ..close();
     if (depth < 1) {
       canvas
@@ -370,5 +373,6 @@ class _FlapPainter extends CustomPainter {
       old.fold != fold ||
       old.face != face ||
       old.inside != inside ||
-      old.depth != depth;
+      old.depth != depth ||
+      old.shallow != shallow;
 }

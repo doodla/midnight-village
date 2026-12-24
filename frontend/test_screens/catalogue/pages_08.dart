@@ -42,6 +42,11 @@ final _pages08 = <ScreenEntry>[
     '-card-still': pumpTalkCardRobberStill,
     '-card-drunk': pumpTalkCardDrunk,
     '-card-insomniac': pumpTalkCardInsomniac,
+    '-card-doppelganger-seer': pumpTalkCardDoppelgangerSeer,
+    '-card-doppelganger-seer-x1.6': const _AtText(
+      1.6,
+      pumpTalkCardDoppelgangerSeer,
+    ),
   }),
   // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at
   // rest and with My night held.

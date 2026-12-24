@@ -201,11 +201,16 @@ class _TableShellState extends ConsumerState<TableShell>
     super.dispose();
   }
 
+  int _heard(String gameId) =>
+      ref.read(liveGameProvider(gameId).notifier).viewsHeard;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The platform drops the lock in the background. (The game fetches
     // again on resume by itself: `appResumesProvider`.)
     if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable(this));
+    if (state == AppLifecycleState.resumed) _turn.woke(_heard);
+    if (state == AppLifecycleState.hidden) _turn.slept();
   }
 
   void _keepAwake(Future<void> call) => unawaited(
@@ -254,7 +259,7 @@ class _TableShellState extends ConsumerState<TableShell>
       }
     }
 
-    _turn.named(shown?.screen, game?.me);
+    _turn.named(shown?.screen, game?.me, heard: _heard);
     final kept = shown == null ? null : _turn.kept(shown.screen, game?.me);
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (

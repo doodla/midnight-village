@@ -144,9 +144,6 @@ class TalkView extends ConsumerStatefulWidget {
 typedef _Layout = ({bool low, TagPlan tags, double deck});
 
 class _TalkViewState extends ConsumerState<TalkView> {
-  /// The note is the low one, as last laid out.
-  var _low = false;
-
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
@@ -258,7 +255,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       body: LayoutBuilder(
         builder: (context, box) {
           final layout = _layoutOf(context, me, box.maxHeight);
-          final low = _low = layout.low;
+          final low = layout.low;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -298,7 +295,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
       now: ref.read(clockProvider),
       note: _noteKey,
       room: _boardKey,
-      low: () => _low,
       onOut: () => setState(() => _out = true),
       onIn: () => setState(() => _out = false),
       child: Listener(

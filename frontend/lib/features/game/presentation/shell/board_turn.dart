@@ -27,6 +27,22 @@ class BoardTurn {
   /// id with it, for that game's talk alone.
   (String, NightCard)? _card;
 
+  var _slept = false;
+
+  /// How many views of the server the phone had heard as it woke.
+  int? _woke;
+
+  /// The phone sleeps, or shows another app.
+  void slept() => _slept = true;
+
+  /// It is back, with [heard] views taken in. When the first it hears now is
+  /// the talk, the night ended while it was away: what that told is in My
+  /// night, and nothing plays.
+  void woke(int Function(String gameId) heard) {
+    if (_board case final board? when _slept) _woke = heard(board.gameId);
+    _slept = false;
+  }
+
   void keep(BoardKeep keeps, DateTime now) {
     if (keeps == BoardKeep.open) _openedAt = now;
     this.keeps = keeps;
@@ -71,7 +87,11 @@ class BoardTurn {
   /// all the night told: the card the board had open goes on from where it
   /// was; news that came with the talk (an answer on its way, the
   /// Insomniac's look) opens there.
-  void named(AppScreen? screen, GameMe? me) {
+  void named(
+    AppScreen? screen,
+    GameMe? me, {
+    required int Function(String gameId) heard,
+  }) {
     if (screen != AppScreen.talk) {
       _card = null;
       return;
@@ -83,6 +103,7 @@ class BoardTurn {
         me!.phase != GamePhase.discussion) {
       return;
     }
+    if (_woke case final woke? when heard(me.gameId) - woke <= 1) return;
     final report = board!.withNightOf(me).report;
     final news = report.opensAfter(board.report, turn);
     final open = keeps == BoardKeep.open;
@@ -116,6 +137,7 @@ class BoardTurn {
         return;
       }
       _board = null;
+      _woke = null;
       this.key = null;
       keeps = BoardKeep.nothing;
       return;
