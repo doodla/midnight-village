@@ -235,7 +235,7 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('no answer twice: the lantern is out until one comes', (
+  testWidgets('no answer twice: Try again, said as lost, until one comes', (
     tester,
   ) async {
     final s = await _ben(tester);

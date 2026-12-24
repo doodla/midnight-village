@@ -11,7 +11,6 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/mood.dart';
-import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/paper_piece.dart';
 import '../../../design_system/primitives/paper_scrap.dart';
 import '../../../design_system/primitives/screen_frame.dart';
@@ -171,13 +170,18 @@ class DoorView extends StatelessWidget {
               style: type.headline.copyWith(color: context.ground.text),
             ),
           ),
-          // In the line's place: nobody waits while nothing is asked.
-          DoorAsking.lost => LostSign(
-            spoken: BannerCopy.offline,
-            onRetry: onAgain,
-          ),
-          DoorAsking.stopped => Center(
-            child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
+          // In the line's place, alone: the picture has its own lamp, so no
+          // lantern hangs here, and a screen reader hears what is lost.
+          DoorAsking.lost || DoorAsking.stopped => Semantics(
+            container: true,
+            liveRegion: true,
+            label: asking == DoorAsking.lost ? BannerCopy.offline : null,
+            child: Center(
+              child: Semantics(
+                container: true,
+                child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
+              ),
+            ),
           ),
         },
       ),
