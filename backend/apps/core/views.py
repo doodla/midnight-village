@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from . import again, practice, too_late
 from . import asked as ask
 from .effects import send_after_commit
-from .games import hooks_for, hooks_for_type
+from .games import hooks_for, hooks_for_type, known_only
 from .lobbies import (
     LobbyFullError,
     add_member,
@@ -70,6 +70,13 @@ class LobbyCreateView(CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        given = serializer.validated_data.get("settings", {})
+        if not isinstance(given, dict):
+            return Response(
+                {"detail": "Settings must be an object.", "code": "bad_request"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # ``defaults`` (optional) names a set of settings the game offers for a new
         # table; the settings given in the body win over it. Nothing is written
         # unless the body asks.
@@ -87,33 +94,16 @@ class LobbyCreateView(CreateAPIView):
                     {"detail": "Unknown defaults.", "code": "bad_request"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            given = serializer.validated_data.get("settings") or {}
-            if not isinstance(given, dict):
-                return Response(
-                    {"detail": "Settings must be an object.", "code": "bad_request"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             serializer.validated_data["settings"] = {**offered, **given}
 
         # What the table starts with is checked now, not at the deal: a combination
         # the game refuses is refused here. Who will sit at the table is not known
         # yet, so the card list is not checked against a player count.
-        # ``practice`` is the practice endpoint's alone (``practice.strip_setting``).
         if "settings" in serializer.validated_data:
-            serializer.validated_data["settings"] = practice.strip_setting(
-                serializer.validated_data["settings"]
-            )
-        merged = serializer.validated_data.get("settings") or {}
-        if merged:
-            errors = hooks_for_type(
-                serializer.validated_data["game_type"]
-            ).validate_settings(
-                merged,
-                0,
-                changed=set(merged) - {"roles", "deck"}
-                if isinstance(merged, dict)
-                else None,
-            )
+            hooks = hooks_for_type(serializer.validated_data["game_type"])
+            given = known_only(hooks, serializer.validated_data["settings"])
+            serializer.validated_data["settings"] = given
+            errors = hooks.validate_settings(given, 0, changed=set(given))
             if errors:
                 return Response(
                     # one message, a string, as every refusal's is
@@ -186,17 +176,16 @@ class LobbyDetailView(RetrieveAPIView):
             asked, refusal = ask.read(request.data)
             if refusal is not None:
                 return refusal
-            # ``practice`` is set and cleared by the practice endpoint alone. A key
-            # a newer tap of this user set is dropped; all dropped is 409.
-            given = practice.strip_setting(given)
+            hooks = hooks_for(lobby)
+            given = known_only(hooks, given)
+            # A key a newer tap of this user set is dropped; all dropped is 409.
             kept, newest = ask.fresh(lobby.asked, given, request.user.id, asked)
             if newest is not None and not kept:  # every key given was stale
                 return ask.stale_response(newest)
             given = kept
-            merged = {**lobby.settings, **given}
-            from apps.core import games
-
-            errors = games.hooks_for(lobby).validate_settings(
+            stored = lobby.settings if isinstance(lobby.settings, dict) else {}
+            merged = {**stored, **given}
+            errors = hooks.validate_settings(
                 merged,
                 lobby.players.count(),
                 changed=set(given),

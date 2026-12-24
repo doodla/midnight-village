@@ -280,7 +280,7 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).
   With the key on both sides, `FIELD_REPORT_KEY=... just field-report` (`tool/field_report.py`) prints the
   last summaries merged; its options and parts: `backend/apps/observe/README.md`.
-  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body, and nothing a caller sends comes back
+  `backend/tests/core/test_open_routes.py` checks every route: no 5xx for a hostile body or address, and nothing a caller sends comes back
   to anyone without an account.
 - **Not free, so not on** (each needs Pro): Speed Insights Plus, Observability Plus, drains, Web Analytics custom
   events. On Hobby, Observability keeps 12 hours with no latency figures and runtime logs keep 1 hour.
