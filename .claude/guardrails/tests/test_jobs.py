@@ -709,6 +709,42 @@ class Cancelling(Job):
         self.assertEqual(self.ended(path)["steps"][0]["status"], job_run.PASSED)
 
 
+class Slow(Job):
+    """A busy machine: the run comes up late, or takes long to stop."""
+
+    def test_a_run_that_comes_up_late_is_waited_for(self):
+        """However late: the run itself says when it holds its lock."""
+        late = self.tmp / "late.py"
+        late.write_text(
+            f"import sys, time\nsys.path.insert(0, {str(REPO / 'tool')!r})\nimport job_run, jobs\n"
+            "job_run.daemon(sys.argv[1:])\ntime.sleep(2)\n"
+            "sys.exit(jobs.run(jobs.Path(sys.argv[2])))\n"
+        )
+        go, code = self.gate("late")
+        with unittest.mock.patch.object(jobs, "ENTRY", late):
+            path = self.start("late", [("it", self.root, self.py(code))])
+        self.assertTrue(jobs.alive(path), "start left before the run had its lock")
+        go.write_text("")
+        self.assertEqual(self.ended(path)["steps"][0]["status"], job_run.PASSED)
+
+    def test_a_run_that_is_gone_at_once_is_not_waited_for(self):
+        gone = self.tmp / "gone.py"
+        gone.write_text("")
+        began = time.monotonic()
+        with unittest.mock.patch.object(jobs, "ENTRY", gone):
+            self.start("gone", [("it", self.root, self.py("pass"))])
+        self.assertLess(time.monotonic() - began, job_run.STARTING / 2)
+
+    def test_a_run_slow_to_stop_still_says_why(self):
+        _, code = self.gate("slow")
+        path = self.start("slow", [("it", self.root, self.py(code))])
+        until((self.tmp / "slow.started").exists, "it runs", self.running(path))
+        info = job_run.holder(jobs.lock_of(path))
+        assert info, "nothing holds the lock"
+        job_run.stop(info, jobs.lock_of(path), grace=0, why="its files changed")
+        self.assertEqual(self.ended(path)["run"]["stopped"], "its files changed")
+
+
 class KilledOutright(Job):
     def test_a_run_killed_hard_leaves_nothing_running_and_says_stopped(self):
         """#277's review: `kill -9` of the run left its step's child running and the file

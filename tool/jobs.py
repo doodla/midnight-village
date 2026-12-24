@@ -329,7 +329,7 @@ def stop(path: Path, why: str) -> None:
     """Stops a job, queued or running, and writes down why."""
     info = job_run.holder(lock_of(path))
     if info:
-        job_run.stop(info, lock_of(path))
+        job_run.stop(info, lock_of(path), why=why)
     state = None if alive(path) else load(path)
     if state and verdict(state) not in ("PASSED", FAILED):
         state.setdefault("run", {})["stopped"] = why
