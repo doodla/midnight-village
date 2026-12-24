@@ -57,7 +57,9 @@ def keep_own(path: Path, head: str) -> None:
     worktree, or by an older version of the tool, took it."""
     own = []
     for target in handover_run.targets(path):
-        lines = target.read_text().splitlines() if target.is_file() else []
+        lines = (
+            target.read_text(errors="replace").splitlines() if target.is_file() else []
+        )
         if not lines or head[:9] in lines[0]:
             own.append(target)
     handover_run.job_run.whole(
