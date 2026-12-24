@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/perf/control_kind.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
@@ -219,6 +220,19 @@ void main() {
     await _leave(tester);
   });
 
+  testWidgets('a tap is counted as the picture it was on', (tester) async {
+    await _pump(tester);
+    String? at(Finder f) => controlAt(tester.getCenter(f), tester.view.viewId);
+    expect(at(_horn), 'horn');
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    expect(
+      [for (var i = 0; i < Sounds.board.length; i++) at(_keys.at(i))],
+      [for (final sound in Sounds.board) 'sound_${sound.name}'],
+    );
+    await _leave(tester);
+  });
+
   testWidgets('"Not sent." is never under the strip: it shuts', (tester) async {
     await _pump(tester);
     await pressLikeAFinger(tester, _horn);
@@ -229,6 +243,11 @@ void main() {
     await tester.pump();
     expect(_keys, findsNothing);
     expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
+    expect(_horn, findsNothing, reason: 'nor opened over it');
+    await _show(tester);
+    await tester.pump();
+    expect(_horn, findsOneWidget);
+    expect(_keys, findsNothing);
     await _leave(tester);
   });
 

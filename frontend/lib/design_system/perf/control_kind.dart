@@ -27,15 +27,6 @@ String? _kind(Widget widget) => switch (widget) {
   IconAction() => 'icon_action',
   PaperScrap() => 'scrap',
   SoundSwitch() => 'sound',
-  // Which one: what nobody taps goes (counted with the taps, no player named).
-  SoundKey(sound: Sfx(name: 'gasp')) => 'sound_gasp',
-  SoundKey(sound: Sfx(name: 'boo')) => 'sound_boo',
-  SoundKey(sound: Sfx(name: 'crickets')) => 'sound_crickets',
-  SoundKey(sound: Sfx(name: 'drum')) => 'sound_drum',
-  SoundKey(sound: Sfx(name: 'cat')) => 'sound_cat',
-  SoundKey(sound: Sfx(name: 'clock')) => 'sound_clock',
-  SoundKey(sound: Sfx(name: 'door')) => 'sound_door',
-  SoundKey(sound: Sfx(name: 'howl')) => 'sound_howl',
   SoundHorn() => 'horn',
   PresetChip() => 'preset',
   PlayerRow() => 'player_row',
@@ -46,6 +37,19 @@ String? _kind(Widget widget) => switch (widget) {
   ValueStepper() => 'stepper',
   HoldToReveal() => 'hold',
   EditableText() => 'text_field',
+  _ => null,
+};
+
+/// Which picture of the soundboard: what nobody taps goes (a count, no player).
+String? _sound(Sfx sound) => switch (sound.name) {
+  'gasp' => 'sound_gasp',
+  'boo' => 'sound_boo',
+  'crickets' => 'sound_crickets',
+  'drum' => 'sound_drum',
+  'cat' => 'sound_cat',
+  'clock' => 'sound_clock',
+  'door' => 'sound_door',
+  'howl' => 'sound_howl',
   _ => null,
 };
 
@@ -65,6 +69,11 @@ String? controlAt(Offset position, int viewId) {
     final target = entry.target;
     if (target is! RenderObject) continue;
     hit ??= target;
+    // The strip lies in the overlay, where the way down through the elements
+    // below does not lead: a picture says itself which it is.
+    if (target case RenderMetaData(metaData: final Sfx sound)) {
+      return _sound(sound);
+    }
     if (target is RenderPointerListener ||
         target is RenderSemanticsGestureHandler) {
       touchable = true;

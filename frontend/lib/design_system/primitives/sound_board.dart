@@ -31,7 +31,7 @@ class SoundBoard extends ConsumerStatefulWidget {
   const SoundBoard({super.key, this.yields = false});
 
   /// Something the player must see has come where the strip lies (the foot's
-  /// "Not sent."): an open strip shuts.
+  /// "Not sent."): an open strip shuts, and there is no horn meanwhile.
   final bool yields;
 
   /// The strip's inside, and over the button.
@@ -47,13 +47,16 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   /// Until this device has opened a strip, the horn swings once
   /// ([Cue.horn]), when the change that brought its screen is over.
   Timer? _scene;
-  var _swings = false;
+
+  /// Null on a phone that knows it: no layer, no clock.
+  bool? _swings;
 
   @override
   void initState() {
     super.initState();
     Sounds.boarded.addListener(_left);
     if (ref.read(learnedCuesProvider).contains(Cue.horn)) return;
+    _swings = false;
     _scene = Timer(Motion.dawn, () => setState(() => _swings = true));
   }
 
@@ -86,7 +89,6 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   void _open() {
     Sounds.openBoard();
     _scene?.cancel();
-    _swings = false;
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.horn));
     setState(_strip.show);
   }
@@ -94,12 +96,13 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   void _close() {
     if (!_strip.isShowing) return;
     Sounds.closeBoard();
+    if (_swings != null) _swings = false;
     setState(_strip.hide);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!Sounds.available) return const SizedBox.shrink();
+    if (!Sounds.available || widget.yields) return const SizedBox.shrink();
     return ValueListenableBuilder(
       valueListenable: Sounds.silenced,
       builder: (context, silenced, _) => silenced
@@ -145,14 +148,14 @@ class SoundHorn extends StatelessWidget {
     super.key,
     required this.open,
     required this.onTap,
-    this.swings = false,
+    this.swings,
   });
 
   /// Whether the strip is open.
   final bool open;
 
-  /// Swings once, there and back, from when this is set.
-  final bool swings;
+  /// Swings once, there and back, from when this turns true; null: never.
+  final bool? swings;
   final VoidCallback onTap;
 
   static final _once = AmbientCue();
@@ -164,7 +167,7 @@ class SoundHorn extends StatelessWidget {
   static const _raised = -0.03;
 
   /// How far that one swing goes, in turns.
-  static const _swing = 0.05;
+  static const _swing = 0.035;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -184,6 +187,17 @@ class SoundHorn extends StatelessWidget {
               math.min(box.maxWidth, Sizes.finger),
               _tallest * shape,
             );
+            final horn = AnimatedRotation(
+              turns: open ? _raised : 0,
+              alignment: Alignment.topCenter,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Motion.settle,
+              child: PressSettle(
+                press: press,
+                child: ArtPicture(context.skin.art.end.piece(EndPiece.horn)),
+              ),
+            );
             // Its strap reaches over the button's row.
             return OverflowBox(
               minWidth: 0,
@@ -192,48 +206,38 @@ class SoundHorn extends StatelessWidget {
               child: SizedBox(
                 width: wide,
                 height: wide / shape,
-                child: Ambient(
-                  id: 'horn',
-                  still: 0,
-                  period: Motion.beat,
-                  curve: Curves.linear,
-                  reverse: false,
-                  cue: _once,
-                  running: swings,
-                  builder: (context, at, child) => AnimatedBuilder(
-                    animation: at,
-                    builder: (context, child) => Transform.rotate(
-                      angle:
-                          -_swing *
-                          (1 - at.value / 2) *
-                          math.sin(at.value * 2 * math.pi) *
-                          2 *
-                          math.pi,
-                      alignment: Alignment.topCenter,
-                      child: child,
-                    ),
-                    child: child,
-                  ),
-                  child: AnimatedRotation(
-                    turns: open ? _raised : 0,
-                    alignment: Alignment.topCenter,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : Motion.settle,
-                    child: PressSettle(
-                      press: press,
-                      child: ArtPicture(
-                        context.skin.art.end.piece(EndPiece.horn),
-                      ),
-                    ),
-                  ),
-                ),
+                child: swings == null ? horn : _swinging(horn),
               ),
             );
           },
         ),
       ),
     ),
+  );
+
+  Widget _swinging(Widget horn) => Ambient(
+    id: 'horn',
+    still: 0,
+    period: Motion.beat,
+    curve: Curves.linear,
+    reverse: false,
+    cue: _once,
+    running: swings!,
+    builder: (context, at, child) => AnimatedBuilder(
+      animation: at,
+      builder: (context, child) => Transform.rotate(
+        angle:
+            -_swing *
+            (1 - at.value / 2) *
+            math.sin(at.value * 2 * math.pi) *
+            2 *
+            math.pi,
+        alignment: Alignment.topCenter,
+        child: child,
+      ),
+      child: child,
+    ),
+    child: horn,
   );
 }
 
@@ -312,10 +316,14 @@ class SoundKey extends StatelessWidget {
       excludeSemantics: true,
       onTap: _strike,
       child: Pressable(
-        builder: (context, press, child) => Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _strike,
-          child: PressSettle(press: press, child: child!),
+        // Which it is, for the count of taps (`control_kind.dart`).
+        builder: (context, press, child) => MetaData(
+          metaData: sound,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _strike,
+            child: PressSettle(press: press, child: child!),
+          ),
         ),
         child: SizedBox(
           height: _height,

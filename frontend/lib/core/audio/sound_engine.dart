@@ -134,7 +134,7 @@ class SoundEngine {
       _dropIfClosed();
       if (_hidden || _muted) return;
       // A call took the output: what it cut short does not go on now.
-      if (_backend.isOpen && _backend.state == AudioState.interrupted) {
+      if (_backend.isOpen && _backend.state != AudioState.running) {
         _board.broken();
       }
       final any = _awake || _set.cues.isNotEmpty;

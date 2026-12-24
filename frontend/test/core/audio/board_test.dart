@@ -119,21 +119,25 @@ void main() {
     });
   });
 
-  test('a sound a call cut short does not go on at the next touch', () {
-    fakeAsync((async) {
-      final backend = FakeAudioBackend();
-      final (engine, _) = started(backend, sounds: boardSet);
-      open(backend, engine.board);
-      async.flushMicrotasks();
-      engine.strike(cat);
-      backend
-        ..interrupt()
-        ..touch();
-      async.flushMicrotasks();
-      expect(backend.on, isEmpty);
-      expect(backend.current, AudioState.running);
+  for (final after in [AudioState.interrupted, AudioState.suspended]) {
+    test('a sound a call cut short does not go on at the next touch '
+        '(${after.name})', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        final (engine, _) = started(backend, sounds: boardSet);
+        open(backend, engine.board);
+        async.flushMicrotasks();
+        engine.strike(cat);
+        backend
+          ..interrupt()
+          ..current = after
+          ..touch();
+        async.flushMicrotasks();
+        expect(backend.on, isEmpty);
+        expect(backend.current, AudioState.running);
+      });
     });
-  });
+  }
 
   test('open, the output stays awake; closed, it sleeps once the longest '
       'sound is over', () {
