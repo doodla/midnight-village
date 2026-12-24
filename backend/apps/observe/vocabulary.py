@@ -91,6 +91,37 @@ SOCKET_EVENTS = frozenset(
 )
 # The taps whose loss a phone counts (``PlayerTap``, frontend/lib/core/perf/perf.dart).
 LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
+# What the diary may say of a table's choices (``diary.py``): how its deck is made, the
+# cards that can be in it, and its lengths.
+DECK_WORDS = frozenset({"auto", "custom", "simple", "classic", "chaos"})
+ROLES = frozenset(
+    {
+        "Doppelganger",
+        "Drunk",
+        "Hunter",
+        "Insomniac",
+        "Mason",
+        "Minion",
+        "Robber",
+        "Seer",
+        "Tanner",
+        "Troublemaker",
+        "Villager",
+        "Werewolf",
+    }
+)
+LENGTHS = frozenset(
+    {
+        "night_wave_seconds",
+        "night_min_window_seconds",
+        "night_doppelganger_window_seconds",
+        "discussion_seconds",
+        "voting_seconds",
+        "disconnect_grace_seconds",
+        "card_look_seconds",
+        "host_handover_seconds",
+    }
+)
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 # What the server counts of itself (``counts.add``): a game's lazy repair failed.
 SERVER_COUNTS = frozenset({"repair_failed"})

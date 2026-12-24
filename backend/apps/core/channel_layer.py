@@ -172,7 +172,18 @@ class Patience:
         self._silent_until = 0.0
 
 
+# A second script (with its keys and arguments) to go along with these messages, or None.
+Rider = Callable[
+    [list[tuple[str, dict[str, Any]]], str], tuple[str, list[str], list[Any]] | None
+]
+
+
 class BatchingRedisChannelLayer(RedisChannelLayer):
+    # Asked with every batch and the layer's prefix: its script goes in the SAME round
+    # trip, after the messages. Whatever goes wrong with it, the messages have gone
+    # (``apps.observe.diary``, set by that app as it starts).
+    rider: Rider | None = None
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._patience = Patience()
@@ -219,9 +230,25 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
                         (key, key_message[key], key_capacity[key], score)
                     )
         cutoff = int(now) - int(self.expiry)
+        rides = self._ride(messages) if 0 in pushes else None
         await asyncio.gather(
-            *(self._push(shard, batch, cutoff) for shard, batch in pushes.items())
+            *(
+                self._push(shard, batch, cutoff, None if shard else rides)
+                for shard, batch in pushes.items()
+            )
         )
+
+    def _ride(
+        self, messages: list[tuple[str, dict[str, Any]]]
+    ) -> tuple[str, list[str], list[Any]] | None:
+        rider = type(self).rider
+        if rider is None:
+            return None
+        try:
+            return rider(messages, self.prefix)
+        except Exception:
+            logger.warning("Nothing rides with these messages", exc_info=True)
+            return None
 
     async def _members(self, groups: list[str]) -> dict[str, list[str]]:
         """Every group's channels (expired members dropped first), one pipeline per
@@ -246,7 +273,11 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         return members
 
     async def _push(
-        self, shard: int, batch: list[tuple[Any, Any, int, float]], cutoff: int
+        self,
+        shard: int,
+        batch: list[tuple[Any, Any, int, float]],
+        cutoff: int,
+        rides: tuple[str, list[str], list[Any]] | None = None,
     ) -> None:
         keys = [key for key, _, _, _ in batch]
         args = [
@@ -256,6 +287,17 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
             cutoff,
             self.expiry,
         ]
-        over = await self.connection(shard).eval(PUSH_LUA, len(keys), *keys, *args)
+        if rides is None:
+            over = await self.connection(shard).eval(PUSH_LUA, len(keys), *keys, *args)
+        else:
+            script, its_keys, its_args = rides
+            pipe = self.connection(shard).pipeline(transaction=False)
+            pipe.eval(PUSH_LUA, len(keys), *keys, *args)
+            pipe.eval(script, len(its_keys), *its_keys, *its_args)
+            over, rode = await pipe.execute(raise_on_error=False)
+            if isinstance(over, Exception):
+                raise over
+            if isinstance(rode, Exception):
+                logger.warning("What rode with the messages failed: %s", rode)
         if over:
             logger.info("%s of %s messages over capacity", over, len(batch))
