@@ -207,6 +207,7 @@ ORDINARY: dict[str, At] = {
     "/api/lobbies/<code>/": At(WAITING, {"settings": EVERY_SETTING, "asked": 5}),
     "/api/lobbies/<code>/join/": At(WAITING, {}),
     "/api/lobbies/<code>/leave/": At(WAITING, {}),
+    "/api/lobbies/<code>/rename/": At(WAITING, {"display_name": "Ann"}),
     "/api/lobbies/<code>/play-again/": At(Phase.RESULTS, {}),
     "/api/lobbies/<code>/again/": At(Phase.RESULTS, {"again": True}),
     "/api/lobbies/<code>/practice/": At(WAITING, {"on": True, "count": 1, "asked": 5}),
@@ -332,7 +333,7 @@ class Asked:
     """A table of four in ``phase``, and anyone's request to it, undone after."""
 
     def __init__(self, phase: str) -> None:
-        in_game = Phase.NIGHT if phase == WAITING else phase
+        in_game = Phase.RESULTS if phase == WAITING else phase  # its last game
         wave = 1 if in_game == Phase.NIGHT else 0
         game, users, _host = seat_game(
             SEATS, phase=in_game, wave=wave, settings={"roles": DECK}

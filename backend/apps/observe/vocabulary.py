@@ -61,6 +61,7 @@ CONTROLS = frozenset(
         "stepper",
         "hold",
         "text_field",
+        "sound",
         "other",
     }
 )

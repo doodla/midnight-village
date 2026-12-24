@@ -124,6 +124,11 @@ class GameHooks:
         of the table is running."""
         return self.played_user_ids(lobby, username_prefix)
 
+    def in_running_game(self, user_id: int, since: datetime) -> bool:
+        """Whether the user was dealt into a game that still runs, at any table active
+        since ``since``, and whether or not they have left that table."""
+        return False
+
 
 def known_only(hooks: GameHooks, given: dict[str, Any]) -> dict[str, Any]:
     """The settings given that the game knows. Any other key is dropped quietly: never
@@ -150,3 +155,9 @@ def hooks_for(lobby) -> GameHooks:
 def hooks_for_type(game_type: str) -> GameHooks:
     """The hooks registered for a ``game_type`` (do-nothing hooks if none)."""
     return _registry.get(game_type, _NO_GAME)
+
+
+def in_running_game(user_id: int, since: datetime) -> bool:
+    """Whether the user plays in a running game of any game app
+    (``GameHooks.in_running_game``)."""
+    return any(hooks.in_running_game(user_id, since) for hooks in _registry.values())
