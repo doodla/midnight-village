@@ -5,7 +5,7 @@ const path = require('node:path');
 const { pack } = require('./game.cjs');
 
 const LIMITS = { files: 256, file: 30e6, all: 64e6 };
-const DROPPED = /(\.symbols|\.map|^NOTICES|^flutter_service_worker\.js|^flutter_bootstrap\.js|^manifest\.json|^index\.html|^\.last_build_id|^version\.json)$/;
+const DROPPED = /(\.symbols|\.map|^NOTICES|^flutter_service_worker\.js|^flutter_bootstrap\.js|^manifest\.json|^index\.html|^\.last_build_id|^version\.json|^built_from)$/;
 const UNUSED = [/^zxing\//, /^icons\//, /^_vercel\//, /^canvaskit\/(webparagraph|wimp)/, /^\.well-known\//];
 
 const [built, site] = process.argv.slice(2);
@@ -23,7 +23,13 @@ fs.copyFileSync(path.join(__dirname, 'page.html'), path.join(site, 'index.html')
 for (const name of ['meter.js', 'moving.js', 'page.js']) fs.copyFileSync(path.join(__dirname, name), path.join(site, name));
 fs.writeFileSync(path.join(site, 'start.js'),
   fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8').replace('__BUILD_CONFIG__', () => config[0]));
-fs.writeFileSync(path.join(site, 'game.js'), `self.truthGame = ${JSON.stringify(JSON.stringify(pack()))};\n`);
+const game = pack();
+const about = {
+  version: fs.readFileSync(path.join(built, 'built_from'), 'utf8').trim(),
+  players: game.lobbies.at(-1).players.length,
+};
+fs.writeFileSync(path.join(site, 'game.js'),
+  `self.truthAbout = ${JSON.stringify(about)};\nself.truthGame = ${JSON.stringify(JSON.stringify(game))};\n`);
 
 const files = fs.readdirSync(site, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
   .map((entry) => path.join(entry.parentPath, entry.name))

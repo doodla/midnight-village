@@ -13,6 +13,7 @@
   const NO_PICTURE = 500;
   const MOMENTS = {
     table: 'table', deal: 'deal', hold: 'deal', night: 'card-night', talk: 'night-talk', vote: 'talk-vote', end: 'vote-end',
+    slide: 'slide',
   };
   const TOUCHED = { deal: 'hold', hold: 'hold', night: 'night-pick', vote: 'vote-pick' };
 

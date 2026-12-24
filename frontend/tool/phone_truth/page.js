@@ -12,6 +12,7 @@
     talk: 'Morning. The talk begins.',
     vote: 'Vote: pick a player.',
     end: 'The end board.',
+    slide: 'A whole screen slides in.',
     over: 'Done.',
   };
   const started = performance.now();
@@ -54,19 +55,25 @@
     return gpu;
   }
 
-  function score() {
-    const run = meter.result();
-    const { onTime, worst } = run.whole;
-    const rate = run.rate.sound ? `screen: ${run.rate.hz} times a second` : "could not tell the screen's own rate";
-    if (worst === null) return `nothing has moved yet | ${rate}`;
-    if (onTime === null) return `longest wait: ${Math.round(worst)} ms | ${rate}`;
-    return `${Math.floor(onTime)} of 100 frames on time | longest wait: ${Math.round(worst)} ms | ${rate}`;
+  /** The first line of what is copied: the other look's page writes the same one, so keep its words. */
+  function head() {
+    const { rate, whole } = meter.result();
+    const { version, players } = self.truthAbout;
+    return [
+      "page: today's game",
+      `version: ${version}`,
+      `players: ${players}`,
+      `drawn: ${workers.length ? 'worker' : "page's thread"}`,
+      `screen: ${rate.sound ? `${rate.hz} a second` : 'could not tell'}`,
+      `longest wait: ${whole.worst === null ? 'nothing moved' : `${Math.round(whole.worst)} ms`}`,
+      `on time: ${whole.onTime === null ? 'could not tell' : `${Math.floor(whole.onTime)} of 100`}`,
+    ].join(' | ');
   }
 
   function write() {
-    if (!moving.still()) return;
-    document.getElementById('score').textContent = score();
-    document.getElementById('facts').textContent = `${facts()}\n\n${meter.text()}`;
+    if (!moving.still() || !self.truthAbout) return;
+    document.getElementById('score').textContent = head();
+    document.getElementById('facts').textContent = `${meter.text()}\n\n${facts()}`;
   }
   const result = document.getElementById('result');
   let shown = false;

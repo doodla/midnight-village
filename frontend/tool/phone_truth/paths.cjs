@@ -28,6 +28,7 @@ const RUNS = 3;
 const TRIES = 3;
 const SLOWED = 4;
 const PHONE = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const SIDE = { true: 'worker', false: 'own thread' };
 const CHANGES = ['deal', 'night', 'talk', 'vote', 'end'];
 const MOMENT = { deal: 'deal', night: 'card-night', talk: 'night-talk', vote: 'talk-vote', end: 'vote-end' };
 const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
@@ -80,7 +81,8 @@ function busyBetween({ traceEvents }) {
   };
 }
 
-async function play(chromium, folder, worker) {
+/** Opens the page in a fresh browser, on one path or the other, for what [then] does with it. */
+async function visit(chromium, folder, worker, then) {
   const server = await serve(folder, worker ? ISOLATED : {});
   const browser = await chromium.launch();
   try {
@@ -91,40 +93,50 @@ async function play(chromium, folder, worker) {
     await page.goto(`${home}meter.js`);
     const slower = await slowing(page);
     await page.goto(home);
-    await page.evaluate(() => {
-      const said = self.truthSaid;
-      self.truthSaid = (step) => {
-        performance.mark(`step:${step}`);
-        said(step);
-      };
-    });
-    await browser.startTracing(page, { categories: ['toplevel', 'blink.user_timing'] });
-    await page.click('#go');
-    await page.waitForFunction(() => document.getElementById('line').textContent === 'Done.', null,
-      { timeout: 240000, polling: 500 });
-    const busy = busyBetween(JSON.parse((await browser.stopTracing()).toString()));
-    const ran = await page.evaluate(() => ({ ...meter.result(), facts: truthFacts(), isolated: crossOriginIsolated }));
-    const started = Number(ran.facts.match(/workers started (\d+)/)[1]);
-    const wrong = [
-      !ran.facts.includes('errors none') && 'errors on the page',
-      (ran.isolated !== worker || (started > 0) !== worker) && 'not the path it was meant to take',
-      !ran.rate.sound && 'no sound rate',
-    ].filter(Boolean);
-    const changes = CHANGES.map((step, i) => {
-      const moment = ran.moments.find(({ name }) => name === MOMENT[step]);
-      const work = busy(step, CHANGES[i + 1] ?? 'over');
-      return { name: moment.name, longest: moment.worst, pictures: moment.shown, work, each: work / moment.shown };
-    });
-    return { side: worker ? 'worker' : 'own thread', wrong, slower, share: ran.whole.onTime, changes, facts: ran.facts };
+    return { side: SIDE[worker], slower, ...await then(page, browser) };
   } finally {
     await browser.close();
     server.close();
   }
 }
 
+/** Starts the page, waits for its end, and says what keeps the run from counting. */
+async function toTheEnd(page, worker) {
+  await page.click('#go');
+  await page.waitForFunction(() => document.getElementById('line').textContent === 'Done.', null,
+    { timeout: 240000, polling: 500 });
+  const ran = await page.evaluate(() => ({ ...meter.result(), facts: truthFacts(), isolated: crossOriginIsolated }));
+  const started = Number(ran.facts.match(/workers started (\d+)/)[1]);
+  const wrong = [
+    !ran.facts.includes('errors none') && 'errors on the page',
+    (ran.isolated !== worker || (started > 0) !== worker) && 'not the path it was meant to take',
+    !ran.rate.sound && 'no sound rate',
+  ].filter(Boolean);
+  return { ...ran, wrong };
+}
+
+const play = (chromium, folder, worker) => visit(chromium, folder, worker, async (page, browser) => {
+  await page.evaluate(() => {
+    const said = self.truthSaid;
+    self.truthSaid = (step) => {
+      performance.mark(`step:${step}`);
+      said(step);
+    };
+  });
+  await browser.startTracing(page, { categories: ['toplevel', 'blink.user_timing'] });
+  const { moments, whole, facts, wrong } = await toTheEnd(page, worker);
+  const busy = busyBetween(JSON.parse((await browser.stopTracing()).toString()));
+  const changes = CHANGES.map((step, i) => {
+    const moment = moments.find(({ name }) => name === MOMENT[step]);
+    const work = busy(step, CHANGES[i + 1] ?? 'over');
+    return { name: moment.name, longest: moment.worst, pictures: moment.shown, work, each: work / moment.shown };
+  });
+  return { wrong, share: whole.onTime, changes, moments, facts };
+});
+
 function told(runs) {
-  const own = runs.filter((run) => run.side === 'own thread');
-  const worker = runs.filter((run) => run.side === 'worker');
+  const own = runs.filter((run) => run.side === SIDE.false);
+  const worker = runs.filter((run) => run.side === SIDE.true);
   const row = (what, read, digits = 0) => {
     const [a, b] = [own.map(read), worker.map(read)];
     const apart = Math.min(...a) > Math.max(...b) || Math.max(...a) < Math.min(...b);
@@ -145,9 +157,10 @@ function told(runs) {
   return rows.map((cells) => cells.map((cell, i) => cell.padEnd(wide[i])).join('  ').trimEnd()).join('\n');
 }
 
-async function countedRun(chromium, folder, worker) {
+/** One run that counts by the rule; one that does not is told and played again. */
+async function counted(once) {
   for (let tried = 1; ; tried++) {
-    const run = await play(chromium, folder, worker);
+    const run = await once();
     console.log(`${run.side}: ${run.wrong.length ? `thrown away, ${run.wrong.join(', ')}` : 'counts'}`);
     if (!run.wrong.length) return run;
     if (tried === TRIES) throw new Error(`${TRIES} runs in a row did not count\n${run.facts}`);
@@ -158,13 +171,13 @@ async function main(folder, out) {
   const { chromium } = require('playwright');
   const runs = [];
   for (let turn = 0; turn < RUNS; turn++) {
-    for (const worker of [false, true]) runs.push(await countedRun(chromium, path.resolve(folder), worker));
+    for (const worker of [false, true]) runs.push(await counted(() => play(chromium, path.resolve(folder), worker)));
   }
   fs.writeFileSync(out, JSON.stringify(runs, null, 1));
   console.log(told(runs));
 }
 
-module.exports = { play };
+module.exports = { counted, median, play, toTheEnd, visit };
 if (require.main === module) {
   main(...process.argv.slice(2)).catch((error) => {
     console.error(error);

@@ -12,4 +12,5 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 flutter build web --wasm --release --no-web-resources-cdn --output build/phone_truth \
   --target tool/phone_truth/phone_truth.dart --dart-define=ENV=prod --dart-define=API_ORIGIN=https://truth.invalid
+git describe --always --dirty=+changed --exclude='*' > build/phone_truth/built_from
 node tool/phone_truth/site.cjs build/phone_truth "$1"
