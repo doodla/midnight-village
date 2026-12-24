@@ -84,6 +84,7 @@ After editing a break or a test it names, run `just prove-guards <name>`.
 **As GitHub's backend job runs it.** That job has no Flutter and no Pillow. `tool/guardrail_run.py` takes Flutter and
 Dart off PATH, so a guardrail test that needs them fails here too; a test that needs Pillow is skipped.
 It also gives the tests git settings that sign nothing: signing a throwaway commit takes 80 ms in a cloud session.
+The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
