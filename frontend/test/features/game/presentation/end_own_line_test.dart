@@ -29,7 +29,6 @@ import '../../../helpers/test_fonts.dart';
 EndBoardPlan _plan(WidgetTester tester) =>
     tester.widget<EndBoardWindow>(find.byType(EndBoardWindow)).plan;
 
-/// The line's paper on the screen.
 Finder get _paper => find.descendant(
   of: find.byType(EndOwnLine),
   matching: find.byWidgetPredicate(

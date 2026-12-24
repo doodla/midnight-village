@@ -151,7 +151,6 @@ class EndOwnLine extends StatelessWidget {
         ),
       ),
     );
-    // Who did it: their face and their name held together.
     Widget doer(OwnName by) => DecoratedBox(
       decoration: BoxDecoration(
         color: ink.withValues(alpha: 0.13),

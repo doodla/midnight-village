@@ -54,7 +54,6 @@ class SizedCard {
   /// across and down (the same up).
   final Size lean;
 
-  /// How tall each of its tags is.
   final double tagHeight;
 
   /// Its strand hangs across the whole row (the other card in it has none),

@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 import 'package:midnight_village/features/game/domain/end_tag_pack.dart';
 
-// How a strand's tags share lines (`TagPack`).
-
 TagPack pack(List<double> widths, {double room = 287, int across = 1}) =>
     TagPack.of(widths, room: room, across: across);
 

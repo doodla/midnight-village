@@ -51,7 +51,6 @@ class OwnName {
 /// A small card on the line, with its role's name on its strip.
 typedef OwnCard = ({StoryFace face, Size size, double strip});
 
-/// The line, planned for one phone.
 class OwnLine {
   const OwnLine._({
     required this.kind,
@@ -220,7 +219,6 @@ OwnLine? _swapLine(
   ]) {
     final held = words.card(move.held, share);
     final tall = held.size.height;
-    // What the names do not take.
     final rest =
         2 * OwnLineMetrics.across +
         (faced ? faceWide : 0) +

@@ -36,7 +36,6 @@ class MyMove {
   /// The card it left before the player.
   final StoryFace held;
 
-  /// The step's line in What happened.
   final String line;
 }
 
@@ -52,7 +51,6 @@ class MyCard {
   StoryFace get last => moves.isEmpty ? dealt : moves.last.held;
 }
 
-/// What happened in [story] to the card of [playerId].
 MyCard myCardOf(EndStory story, int playerId) {
   final me = PlayerPlace(playerId);
   return MyCard(
