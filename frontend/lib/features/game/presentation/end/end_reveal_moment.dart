@@ -7,6 +7,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/death_mark.dart';
+import '../../../../design_system/primitives/drawn.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -171,36 +172,31 @@ class RevealHanged extends StatelessWidget {
   static const _fromTheLantern = Alignment(0.6, -0.7);
 }
 
-/// HANGED landing on the back of a card the vote hanged, up at its biggest:
-/// laid in a box of its first place ([EndReveal.big]), turned as the card is,
-/// across its lower edge where the role's tab will be over it
-/// ([DeathMark.stampRect]), at its own size (the words at their size, not
-/// grown with the card). It slams down from larger, goes round with the card
-/// as it turns, and lifts off as the card is about to move.
+/// HANGED on a card the vote hanged, in a box of the card's first place
+/// ([EndReveal.big]), turned as the card is: as wide as the card, it slams
+/// down across the lower part of the back, its force in rays out past the
+/// card's edge ([StampBurst]). It goes round with the card; by the time the
+/// card is on its edge it has slid down to hang under the card's foot, clear
+/// of the face and the role's name ([EndReveal.stamps]). It lifts off as the
+/// card is about to move.
 class RevealStamp extends StatelessWidget {
   const RevealStamp({super.key, required this.driver, required this.card});
 
   final EndRevealDriver driver;
   final EndCard card;
 
-  /// How large the stamp comes down from, a share of its size, and how much
-  /// larger it grows as it lifts off.
-  static const slamFrom = 1.8;
+  /// How large the stamp comes down from, a share of its size (less where the
+  /// card's part of the window is narrower), and how much larger it grows as
+  /// it lifts off.
+  static const slamFrom = 1.5;
   static const liftGrowth = 0.3;
 
-  /// The plate is this share of the big card's width (the mock's), and never
-  /// narrower than its word.
-  static const plateShare = 0.62;
-
-  /// The foot of the role's tab on the big card, down from its top: where
-  /// the stamp hangs from ([DeathMark.stampRect]).
-  static double tabFootOf(EndCard c, EndReveal reveal) {
-    final big = reveal.big[c.id]!.first;
-    final scale = big.width / reveal.up[c.id]!.width;
-    return big.height - BoardCard.stripUp * scale;
-  }
-
   double _beat(RevealBeat kind) => driver.at(kind, card: card.id);
+
+  double _shown() => math.min(
+    math.min(1.0, _beat(RevealBeat.stamp) * 2),
+    1 - _beat(RevealBeat.unstamp),
+  );
 
   /// The card's own turn, as the stamp on it goes: round to the edge, and
   /// back round from there.
@@ -210,53 +206,83 @@ class RevealStamp extends StatelessWidget {
     return RevealTurn.turned(size, v, flat: true, face: PaperFlip.isFaceUp(v));
   }
 
+  /// How far it is from where it landed to where it hangs: all the way once
+  /// the card is on its edge.
+  double _slid() => Motion.curve.transform(
+    (RevealTurn.landed(_beat(RevealBeat.turn)) * 2).clamp(0.0, 1.0),
+  );
+
   @override
   Widget build(BuildContext context) {
     final reveal = driver.reveal!;
+    final big = reveal.big[card.id]!.first;
+    final tilt = reveal.bigTurn[card.id]!;
+    final turn = RevealMetrics.stampTurn * tilt.sign;
+    final (:lands, :hangs, :room, :names) = reveal.stamps[card.id]!;
+    final most = math.max(
+      1.0,
+      math.min(
+        slamFrom,
+        room.width / EndMetrics.leaned(lands, turn + tilt).width,
+      ),
+    );
+
+    // It lands hard: the landing's overshoot stops at its own size (its word
+    // is never drawn smaller).
+    double larger() =>
+        math.max(
+          1.0,
+          lerpDouble(most, 1, Motion.land.transform(_beat(RevealBeat.stamp)))!,
+        ) *
+        (1 + _beat(RevealBeat.unstamp) * math.min(liftGrowth, most - 1));
+
     return IgnorePointer(
       child: Transform.rotate(
-        angle: reveal.bigTurn[card.id]!,
+        angle: tilt,
         child: revealPaint(
           driver,
           transform: _round,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned(
-                left: -RevealMetrics.bigMargin,
-                right: -RevealMetrics.bigMargin,
-                top: tabFootOf(card, reveal),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: revealPaint(
-                    driver,
-                    opacity: () => math.min(
-                      math.min(1.0, _beat(RevealBeat.stamp) * 2),
-                      1 - _beat(RevealBeat.unstamp),
-                    ),
-                    transform: (size) {
-                      // It lands hard: the landing's overshoot stops at its
-                      // own size (its word is never drawn smaller).
-                      final slam = math.max(
-                        1.0,
-                        lerpDouble(
-                          slamFrom,
-                          1,
-                          Motion.land.transform(_beat(RevealBeat.stamp)),
-                        )!,
-                      );
-                      final off = _beat(RevealBeat.unstamp);
-                      return about(
-                        size.center(Offset.zero),
-                        scaled(slam * (1 + off * liftGrowth)),
-                      );
-                    },
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: reveal.big[card.id]!.first.width * plateShare,
+              Positioned.fill(
+                child: revealPaint(
+                  driver,
+                  opacity: _shown,
+                  child: Drawn(
+                    DrawnKind.inkStamp,
+                    child: CustomPaint(
+                      painter: StampBurst(
+                        ink: context.skin.paper.paper,
+                        from: lands.center,
+                        clear: (Offset.zero & big.size).expandToInclude(
+                          EndMetrics.leaned(hangs, turn),
+                        ),
+                        room: room.shift(-big.topLeft),
+                        names: [for (final n in names) n.shift(-big.topLeft)],
+                        turn: tilt,
                       ),
-                      child: const InkStamp(label: EndCopy.hangedStamp),
                     ),
+                  ),
+                ),
+              ),
+              Positioned.fromRect(
+                rect: hangs,
+                child: revealPaint(
+                  driver,
+                  opacity: _shown,
+                  transform: (size) =>
+                      Matrix4.translationValues(
+                        0,
+                        (lands.top - hangs.top) * (1 - _slid()),
+                        0,
+                      )..multiply(
+                        about(size.center(Offset.zero), scaled(larger())),
+                      ),
+                  child: InkStamp(
+                    label: EndCopy.hangedStamp,
+                    size: hangs.size,
+                    turn: turn,
                   ),
                 ),
               ),

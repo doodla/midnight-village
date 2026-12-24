@@ -685,33 +685,70 @@ void main() {
       }
     });
 
-    testWidgets('the stamp: a narrow plate that lands under a big card\'s '
-        'face and over no word', (tester) async {
+    testWidgets('the stamp in a size of its own: the plate that size, its word '
+        'whole in it and more than twice as large', (tester) async {
       _phone(tester);
-      await _pump(
-        tester,
-        const InkStamp(label: 'HANGED', burst: false, width: 120),
-      );
-      final stamp = tester.getSize(find.byType(InkStamp));
-      expect(stamp.width, 120);
-      // A card as the reveal holds it up: 200 wide, its art filling it.
-      Rect card(double w) => Rect.fromLTWH(0, 0, w, 44 + w * 0.75 + 20);
-      Rect portrait(double w) => Rect.fromLTWH(8, 44, w - 16, (w - 16) * 3 / 4);
-      double tab(double w) => card(w).bottom - 1;
-      for (final w in <double>[180, 200, 240]) {
-        expect(
-          DeathMark.stampFits(card(w), portrait(w), stamp, tabBottom: tab(w)),
-          isTrue,
-          reason: 'a stamp of $stamp on a card $w wide',
-        );
+      await _pump(tester, const InkStamp(label: 'HANGED'));
+      final word = find.text('HANGED');
+      double tall() => MatrixUtils.transformRect(
+        tester.renderObject<RenderBox>(word).getTransformTo(null),
+        Offset.zero & const Size(1, 1),
+      ).height;
+      final own = tall();
+      for (final width in <double>[140, 175, 230]) {
+        final size = Size(width, width * 0.23);
+        await _pump(tester, InkStamp(label: 'HANGED', size: size, turn: 0));
+        final plate = tester.getRect(find.byType(InkStamp));
+        expect(plate.width, closeTo(size.width, 0.01));
+        expect(plate.height, closeTo(size.height, 0.01));
+        final at = tester.getRect(word);
+        expect(plate.expandToInclude(at), plate, reason: 'the word at $width');
+        expect(tall() / own, greaterThan(1.9), reason: 'letters at $width');
       }
-      // The check bites: on a card the size of a thumbnail it would lie over
-      // the face and be most of the card.
-      expect(
-        DeathMark.stampFits(card(60), portrait(60), stamp, tabBottom: tab(60)),
-        isFalse,
-      );
-      expect(DeathMark.stampShare, lessThanOrEqualTo(0.16));
+    });
+
+    test('its rays start clear of the card and the stamp and end inside the '
+        'room; with no room there are none', () {
+      const card = Size(200, 210);
+      final clear = Rect.fromLTWH(0, 0, card.width, card.height + 50);
+      List<(Offset, Offset)> rays(
+        Rect room, {
+        double turn = 0,
+        List<Rect> names = const [],
+      }) => StampBurst(
+        ink: const Color(0xFFFFFFFF),
+        from: const Offset(100, 165),
+        clear: clear,
+        room: room,
+        names: names,
+        turn: turn,
+      ).linesOn(card);
+      final wide = clear.inflate(80);
+      expect(rays(wide), hasLength(StampBurst.lines));
+      for (final (a, b) in rays(wide)) {
+        for (final p in [a, b]) {
+          expect(clear.contains(p), isFalse, reason: '$p');
+          expect(wide.contains(p), isTrue, reason: '$p');
+        }
+      }
+      expect(rays(clear), isEmpty);
+      const name = Rect.fromLTWH(215, 120, 60, 24);
+      final past = rays(wide, names: const [name]);
+      expect(past, isNot(rays(wide)));
+      for (final (a, b) in past) {
+        for (var i = 0; i <= 20; i++) {
+          expect(name.contains(Offset.lerp(a, b, i / 20)!), isFalse);
+        }
+      }
+      // Room for two or three only: none, and no stray strokes.
+      final corner = Rect.fromLTRB(80, 0, 120, clear.bottom + 40);
+      expect(rays(corner), isEmpty);
+      // Room at the sides alone: rays there, none down.
+      final sides = Rect.fromLTRB(-60, 0, 260, clear.bottom);
+      expect(rays(sides), isNotEmpty);
+      for (final (a, _) in rays(sides, turn: 0.05)) {
+        expect(a.dx < 0 || a.dx > card.width, isTrue, reason: '$a');
+      }
     });
 
     testWidgets('the ribbon and the stamp draw on both dresses', (

@@ -175,15 +175,40 @@ Rect _around(WidgetTester tester, Finder f) {
   );
 }
 
-Rect _twinRect(WidgetTester tester, int id) => _around(
-  tester,
-  find
-      .descendant(
-        of: find.byWidget(_twin(tester, id)),
-        matching: find.byType(RevealTurn),
-      )
-      .first,
+Finder _turning(WidgetTester tester, int id) => find
+    .descendant(
+      of: find.byWidget(_twin(tester, id)),
+      matching: find.byType(RevealTurn),
+    )
+    .first;
+
+Rect _twinRect(WidgetTester tester, int id) =>
+    _around(tester, _turning(tester, id));
+
+RenderBox _boxOf(WidgetTester tester, Finder f) =>
+    tester.renderObject<RenderBox>(f);
+
+/// HANGED's plate on the card of [id], turned as it is.
+Finder _plateOf(int id) => find
+    .descendant(
+      of: find.descendant(
+        of: find.byWidgetPredicate((w) => w is RevealStamp && w.card.id == id),
+        matching: _stamp,
+      ),
+      matching: find.byType(DecoratedBox),
+    )
+    .first;
+
+/// The box round [a] as [b] sees it, in its own coordinates.
+Rect _within(RenderBox a, RenderBox b) => MatrixUtils.transformRect(
+  Matrix4.inverted(b.getTransformTo(null))..multiply(a.getTransformTo(null)),
+  Offset.zero & a.size,
 );
+
+/// Whether two boxes, each turned its own way, lie over each other.
+bool _touch(RenderBox a, RenderBox b) =>
+    _within(a, b).overlaps((Offset.zero & b.size).deflate(0.5)) &&
+    _within(b, a).overlaps((Offset.zero & a.size).deflate(0.5));
 
 /// A real finger: down, a frame (the touch settles the board, which builds
 /// again), then up.
@@ -441,10 +466,11 @@ void main() {
     }
   });
 
-  testWidgets('HANGED lands under the face and over no word, whole on the '
-      'glass from its landing until it lifts off, on every death of every '
-      'sample', (tester) async {
+  testWidgets('HANGED lands as wide as the card across the lower part of its '
+      'back; it covers no name and no role name once the face is up, nor the '
+      'eyes; whole on the board, and two never touch', (tester) async {
     for (final screen in const [
+      Size(320, 454),
       Size(360, 560),
       Size(375, 553),
       Size(360, 780),
@@ -458,60 +484,161 @@ void main() {
           results: results(),
           screen: screen,
         ))!.reveal!;
-        for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
-          await _to(tester, r.of(RevealBeat.stamp, card: id)!.end);
-          final plateOf = find
-              .descendant(
-                of: find.descendant(
-                  of: find.byWidgetPredicate(
-                    (w) => w is RevealStamp && w.card.id == id,
-                  ),
-                  matching: _stamp,
-                ),
-                matching: find.byType(DecoratedBox),
-              )
-              .first;
-          expect(_painted(plateOf.evaluate().single), isTrue);
-          final plate = tester.getSize(plateOf);
-          final big = r.big[id]!.first, up = r.up[id]!;
-          final s = big.width / up.width;
-          final card = _twin(tester, id).card;
-          final portrait = Rect.fromLTWH(
-            big.left + BoardCard.inset * s,
-            big.top + card.header * s,
-            big.width - 2 * BoardCard.inset * s,
-            (big.width - 2 * BoardCard.inset * s) * 3 / 4,
-          );
-          final tabBottom = big.bottom - BoardCard.stripUp * s;
-          expect(
-            DeathMark.stampFits(big, portrait, plate, tabBottom: tabBottom),
-            isTrue,
-            reason:
-                '$name at $screen: a plate of $plate on $big, face line '
-                '${portrait.top + DeathMark.faceShare * portrait.height}, tab foot $tabBottom',
-          );
-        }
-        // Landed or turning with its card, the plate is inside the board's
-        // window: under the eave, over the foot, clear of the phone's edges.
         final window = tester.getRect(find.byType(EndBoardWindow));
         final off = r.of(RevealBeat.unstamp);
-        if (off != null) {
-          for (var t = _driver(tester)!.now; t < off.start; t += _frame) {
-            await _to(tester, t);
-            for (final e in _stamp.evaluate().where(_painted)) {
-              final plate = find
-                  .descendant(
-                    of: find.byElementPredicate((x) => x == e),
-                    matching: find.byType(DecoratedBox),
-                  )
-                  .first;
-              final at = _around(tester, plate);
+        // In a window with no room under the card HANGED stays on the picture.
+        bool low(int id) => r.stamps[id]!.lands == r.stamps[id]!.hangs;
+        for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
+          await _to(tester, r.of(RevealBeat.stamp, card: id)!.end);
+          final card = _boxOf(tester, _turning(tester, id));
+          final plate = _boxOf(tester, _plateOf(id));
+          final lies = _within(plate, card);
+          expect(
+            lies.width,
+            greaterThan((low(id) ? 0.75 : 0.9) * card.size.width),
+            reason: '$name at $screen: $lies on ${card.size}',
+          );
+          expect(lies.top, greaterThan(card.size.height / 2));
+          expect(lies.bottom, lessThan(card.size.height));
+        }
+        if (screen.height > 500) {
+          expect(r.stamps.keys.where(low), isEmpty, reason: '$name, $screen');
+        }
+        for (
+          var t = r.all(RevealBeat.stamp).firstOrNull?.end ?? r.total;
+          t < (off?.start ?? r.total);
+          t += _frame
+        ) {
+          await _to(tester, t);
+          final at = '$name at $screen, ${t.inMilliseconds} ms';
+          final plates = <int, RenderBox>{};
+          for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
+            if (t < r.of(RevealBeat.stamp, card: id)!.end) continue;
+            final plate = _boxOf(tester, _plateOf(id));
+            final around = _around(tester, _plateOf(id));
+            expect(window.expandToInclude(around), window, reason: at);
+            for (final other in plates.values) {
+              expect(_touch(plate, other), isFalse, reason: 'two, $at');
+            }
+            plates[id] = plate;
+          }
+          for (final id in r.dead) {
+            final turn = r.turnOf(id).at(t);
+            if (turn > 0 && turn < 1) continue;
+            final words = find.descendant(
+              of: _turning(tester, id),
+              matching: find.byType(RichText),
+            );
+            for (final e in words.evaluate().where(_painted)) {
+              final word = (e.widget as RichText).text.toPlainText();
+              for (final plate in plates.values) {
+                expect(
+                  _touch(plate, e.renderObject! as RenderBox),
+                  isFalse,
+                  reason: 'HANGED over "$word", $at',
+                );
+              }
+            }
+            if (turn < 1) continue;
+            final card = _boxOf(tester, _turning(tester, id));
+            for (final MapEntry(:key, value: plate) in plates.entries) {
+              if (key != id) {
+                expect(_touch(plate, card), isFalse, reason: 'next card, $at');
+                continue;
+              }
               expect(
-                window.expandToInclude(at),
-                window,
-                reason: '$name at $screen, ${t.inMilliseconds} ms: $at',
+                _within(plate, card).top,
+                greaterThan((low(id) ? 0.57 : 0.95) * card.size.height),
+                reason: 'over the face, $at',
               );
             }
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('HANGED\'s rays cross no word, on the big cards or behind them', (
+    tester,
+  ) async {
+    var drawn = 0;
+    for (final screen in const [
+      Size(320, 454),
+      Size(360, 560),
+      Size(375, 553),
+      Size(411, 915),
+    ]) {
+      for (final MapEntry(key: name, value: results) in _endings.entries) {
+        final r = (await _pump(
+          tester,
+          '',
+          results: results(),
+          screen: screen,
+        ))!.reveal!;
+        final off = r.of(RevealBeat.unstamp);
+        for (final t in [
+          if (off != null) ...[
+            r.all(RevealBeat.stamp).last.end,
+            off.start - _frame,
+          ],
+        ]) {
+          await _to(tester, t);
+          final words = [
+            for (final e in find.byType(RichText).evaluate().where(_painted))
+              e.renderObject! as RenderBox,
+          ];
+          final bursts = find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is StampBurst,
+          );
+          for (final e in bursts.evaluate()) {
+            final box = e.renderObject! as RenderBox;
+            final burst = (e.widget as CustomPaint).painter! as StampBurst;
+            for (final (a, b) in burst.linesOn(box.size)) {
+              drawn++;
+              for (var i = 0; i <= 20; i++) {
+                final p = box.localToGlobal(Offset.lerp(a, b, i / 20)!);
+                for (final word in words) {
+                  expect(
+                    word.size.contains(word.globalToLocal(p)),
+                    isFalse,
+                    reason: '$name at $screen, ${t.inMilliseconds} ms',
+                  );
+                }
+              }
+            }
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+    expect(drawn, greaterThan(0));
+  });
+
+  testWidgets('a card up big is clear of the board\'s planks', (tester) async {
+    for (final screen in const [
+      Size(320, 454),
+      Size(360, 560),
+      Size(411, 915),
+    ]) {
+      for (final MapEntry(key: name, value: results) in _endings.entries) {
+        final r = (await _pump(
+          tester,
+          '',
+          results: results(),
+          screen: screen,
+        ))!.reveal!;
+        final board = tester
+            .getRect(find.byType(BoardFrame))
+            .deflate(BoardFrame.ends.left);
+        for (final id in r.dead) {
+          for (final beat in [r.of(RevealBeat.lift, card: id)!, r.turnOf(id)]) {
+            await _to(tester, beat.end);
+            final at = _twinRect(tester, id);
+            expect(at.left, greaterThan(board.left), reason: '$name, $screen');
+            expect(at.right, lessThan(board.right), reason: '$name, $screen');
+            expect(at.top, greaterThan(board.top), reason: '$name, $screen');
+            expect(at.bottom, lessThan(board.bottom), reason: '$name, $screen');
           }
         }
         await tester.pumpWidget(const SizedBox());

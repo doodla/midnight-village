@@ -423,7 +423,7 @@ const inventory = <PartEntry>[
     'primitives/death_mark.dart',
     plain: 'the ribbon\'s picture alone; the stamp the same (no paper in it)',
     paper:
-        'the black mourning ribbon pinned on a card\'s top right corner, a bone edge so it reads on red, a shadow away from the light; the stamp a narrow plate of dark ink in a double bone rule, its word in bone, bone lines bursting out round it, laid across a card\'s lower edge clear of the face and the role',
+        'the black mourning ribbon pinned on a card\'s top right corner, a bone edge so it reads on red, a shadow away from the light; the stamp a narrow plate of dark ink in a double bone rule, its word in bone, as wide as the card it lands across, bone rays past the card\'s edge',
   ),
   PartEntry(
     'BoardCardBack',

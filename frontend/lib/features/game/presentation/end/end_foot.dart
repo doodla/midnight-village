@@ -366,7 +366,6 @@ class _MarkedAgain extends StatelessWidget {
             height: ButtonSize.large.primaryHeight,
             child: InkStamp(
               label: EndCopy.againTag,
-              burst: false,
               turn: 0,
               plate: skin.parts.againStamp,
               style: type,

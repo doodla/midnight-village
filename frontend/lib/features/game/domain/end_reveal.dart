@@ -4,7 +4,10 @@ import 'dart:ui';
 import '../../../design_system/layout/space.dart' show Motion;
 import '../../../design_system/models/role.dart';
 import 'end_board_cards.dart';
-import 'end_board_metrics.dart';
+import 'end_reveal_places.dart';
+
+export 'end_reveal_places.dart'
+    show RevealMetrics, RevealStampPlace, backOf, upOf;
 
 // The reveal of the end board (docs/specs/frontend/end-board.md, section 8),
 // as a timeline: from the board's plan to named beats, each with its start and
@@ -100,24 +103,6 @@ class RevealSpan {
       '${start.inMilliseconds}+${length.inMilliseconds}';
 }
 
-/// The sizes the reveal adds to the board's: how big a dead card is up in the
-/// window, and how it is turned there.
-abstract final class RevealMetrics {
-  /// A dead card up is at most this share of the board's width (the mock's) ...
-  static const bigWidthShare = 0.58;
-
-  /// ... clear of the window's edges by this, and of the next card up ...
-  static const bigMargin = 12.0;
-  static const bigApart = 12.0;
-
-  /// ... with this much under it, for what of HANGED hangs below its edge.
-  static const stampRoom = 20.0;
-
-  /// How far a dead card is turned at its biggest (the first one way, the
-  /// next the other).
-  static const bigTiltDegrees = 3.0;
-}
-
 /// One still picture of the reveal, for a phone with motion switched off:
 /// from [from] the board is drawn as the timeline has it at [stands].
 class RevealStill {
@@ -139,6 +124,7 @@ class EndReveal {
     required this.up,
     required this.big,
     required this.bigTurn,
+    required this.stamps,
     required this.stills,
     required this.backs,
     required this.backPortrait,
@@ -172,6 +158,9 @@ class EndReveal {
   /// it is turned there (radians). By player id.
   final Map<int, List<Rect>> big;
   final Map<int, double> bigTurn;
+
+  /// HANGED on each card the vote hanged, by player id.
+  final Map<int, RevealStampPlace> stamps;
 
   /// The reveal in still pictures, in order, the first from the start: the
   /// same news at the same moments with nothing moving.
@@ -260,6 +249,8 @@ EndReveal revealOf(EndBoardPlan plan) {
     for (final (i, c) in dead.indexed)
       c.id: (i.isEven ? -1 : 1) * RevealMetrics.bigTiltDegrees * math.pi / 180,
   };
+  final places = bigOf(plan, waves, up, scroll);
+  final backs = {for (final c in plan.cards) c.id: backOf(c, backPortrait)};
   return EndReveal(
     spans: spans,
     total: total,
@@ -268,10 +259,21 @@ EndReveal revealOf(EndBoardPlan plan) {
     scroll: scroll,
     dead: [for (final c in dead) c.id],
     up: up,
-    big: _bigOf(plan, waves, up, scroll),
+    big: {
+      for (final MapEntry(key: id, value: at) in places.entries)
+        id: [for (final p in at) p.card],
+    },
     bigTurn: turns,
+    stamps: {
+      if (waves.isNotEmpty)
+        for (final c in waves.first)
+          c.id: stampOn(c, places[c.id]!.first, [
+            for (final o in plan.cards)
+              if (!waves.first.contains(o)) nameOn(o, backs[o.id]!),
+          ]),
+    },
     stills: stills,
-    backs: {for (final c in plan.cards) c.id: backOf(c, backPortrait)},
+    backs: backs,
     backPortrait: backPortrait,
   );
 }
@@ -472,114 +474,8 @@ Duration _others(
   return last + Motion.settle;
 }
 
-/// The back of [c] face down, with a portrait [portrait] wide: as wide as the
-/// portrait and its paper, or the name and its room, centred on the card.
-/// Never wider or taller than the card.
-Rect backOf(EndCard c, double portrait) {
-  final width = math.min(
-    c.rect.width,
-    math.max(portrait + 2 * EndMetrics.portraitInset, c.nameWidth),
-  );
-  final height = math.min(
-    c.rect.height,
-    EndMetrics.cardHeight(portrait, header: c.header),
-  );
-  return Rect.fromCenter(center: c.rect.center, width: width, height: height);
-}
-
-/// A dead card's twin in its slot: as wide as the card, its portrait as wide
-/// as the paper lets it, so the art fills the card.
-Rect upOf(EndCard c) => Rect.fromCenter(
-  center: c.rect.center,
-  width: c.rect.width,
-  height: EndMetrics.cardHeight(
-    c.rect.width - 2 * EndMetrics.portraitInset,
-    header: c.header,
-  ),
-);
-
 /// The most rows the cascade of turns gives a full [Motion.othersRow] each.
 const _cascadeRows = 5;
 
 Duration _latest(Iterable<Duration> times) =>
     times.fold(Duration.zero, (a, b) => b > a ? b : a);
-
-/// Where each dead card stands while it is up: all that are up in a wave
-/// share the window ([_share]), so a card has a place for each wave it is up
-/// in.
-Map<int, List<Rect>> _bigOf(
-  EndBoardPlan plan,
-  List<List<EndCard>> waves,
-  Map<int, Rect> up,
-  double scroll,
-) {
-  final room = Rect.fromLTWH(
-    0,
-    scroll,
-    plan.boardWidth,
-    plan.seenAtTop,
-  ).deflate(RevealMetrics.bigMargin);
-  final widest = RevealMetrics.bigWidthShare * plan.boardWidth;
-  final places = <int, List<Rect>>{};
-  final standing = <int>[];
-  for (final wave in waves) {
-    standing.addAll([for (final c in wave) c.id]);
-    final at = _share(room, [for (final id in standing) up[id]!.size], widest);
-    for (final (i, id) in standing.indexed) {
-      places.putIfAbsent(id, () => []).add(at[i]);
-    }
-  }
-  return places;
-}
-
-/// [cards] (their sizes in their slots) sharing [room] as large as they go:
-/// side by side or stacked, whichever leaves them larger, all of one width,
-/// none wider than [widest] and none smaller than it is. Each is whole in its
-/// own share of the room, turned and with [RevealMetrics.stampRoom] under it.
-List<Rect> _share(Rect room, List<Size> cards, double widest) {
-  const turn = RevealMetrics.bigTiltDegrees * math.pi / 180;
-  const gap = RevealMetrics.bigApart;
-  final n = cards.length;
-  Size cellOf(int columns) {
-    final rows = (n / columns).ceil();
-    return Size(
-      (room.width - gap * (columns - 1)) / columns,
-      (room.height - gap * (rows - 1)) / rows,
-    );
-  }
-
-  double widthIn(Size cell) => cards.fold(widest, (least, c) {
-    final tall = c.height / c.width;
-    return [
-      least,
-      cell.width / (math.cos(turn) + tall * math.sin(turn)),
-      (cell.height - RevealMetrics.stampRoom) /
-          (math.sin(turn) + tall * math.cos(turn)),
-    ].reduce(math.min);
-  });
-  var columns = 1;
-  for (var k = 2; k <= n; k++) {
-    if (widthIn(cellOf(k)) > widthIn(cellOf(columns))) columns = k;
-  }
-  final cell = cellOf(columns);
-  final width = widthIn(cell);
-  return [
-    for (final (i, c) in cards.indexed)
-      () {
-        final row = i ~/ columns;
-        final inRow = math.min(columns, n - row * columns);
-        final along = i % columns - (inRow - 1) / 2;
-        final w = math.max(c.width, width);
-        return Rect.fromCenter(
-          center: Offset(
-            room.center.dx + along * (cell.width + gap),
-            room.top +
-                row * (cell.height + gap) +
-                (cell.height - RevealMetrics.stampRoom) / 2,
-          ),
-          width: w,
-          height: w * c.height / c.width,
-        );
-      }(),
-  ];
-}

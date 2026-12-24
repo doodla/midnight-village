@@ -1,20 +1,21 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
-import 'deckle.dart';
 import 'drawn.dart';
 import 'paper_light.dart';
 
 /// How death is marked on the end board, and how much of a card's portrait a
 /// mark may hide. A mark is the black corner ribbon ([DeathRibbon], on a card
 /// for good), which may cover no more than [maxCover] of a portrait, or the
-/// HANGED stamp ([InkStamp], in the reveal's moment only), a narrow plate laid
-/// under the face ([stampFits]): the face is seen whatever is pinned to it.
+/// HANGED stamp ([InkStamp], in the reveal's moment only), as wide as the card:
+/// it lands on the card's back and hangs under the face (`EndReveal.stamps`),
+/// so the face and the role's name are seen whatever is pinned to it.
 abstract final class DeathMark {
   /// The most of a portrait's area a mark may lie over.
   static const maxCover = 0.35;
@@ -60,43 +61,6 @@ abstract final class DeathMark {
       width,
       height,
     );
-  }
-
-  /// The stamp is a narrow plate: at most this share of the card it lands on
-  /// is its height (the mock's, near enough) ...
-  static const stampShare = 0.16;
-
-  /// ... and it lies clear of the face: a portrait's face is in its top
-  /// [faceShare] (the portrait is cut with headroom).
-  static const faceShare = 0.7;
-
-  /// Where a stamp of size [stamp] lies on [card]: across its lower edge,
-  /// centred, hung from the foot of the role's tab ([tabBottom]), so it
-  /// covers neither the face nor the role's word.
-  static Rect stampRect(Rect card, Size stamp, {required double tabBottom}) =>
-      Rect.fromLTWH(
-        card.center.dx - stamp.width / 2,
-        tabBottom,
-        stamp.width,
-        stamp.height,
-      );
-
-  /// Whether a stamp of size [stamp] may land on [card] (its [portrait], the
-  /// foot of its role's tab at [tabBottom]): a narrow plate ([stampShare] of
-  /// the card at most), on the card's lower edge, clear of the face
-  /// ([faceShare]) and of the role's word.
-  static bool stampFits(
-    Rect card,
-    Rect portrait,
-    Size stamp, {
-    required double tabBottom,
-  }) {
-    final at = stampRect(card, stamp, tabBottom: tabBottom);
-    return stamp.height <= stampShare * card.height + 0.01 &&
-        at.top >= portrait.top + faceShare * portrait.height - 0.01 &&
-        at.top >= tabBottom - 0.01 &&
-        at.top <= card.bottom &&
-        at.bottom >= card.bottom;
   }
 }
 
@@ -156,11 +120,11 @@ class DeathRibbon extends StatelessWidget {
 }
 
 /// The word HANGED stamped on a card in the reveal's moment only (it lifts
-/// off again as the ribbon is pinned), as the mock draws it: a narrow plate of
+/// off again as the ribbon is pinned), as the mock draws it: a plate of
 /// dark ink with a double bone rule round it, the word in bone in the 12 pt
-/// tag face, turned a little, and the stamp's force in bone lines bursting out
-/// round it ([burst]). The burst is drawn outside the plate's box: the box is
-/// the plate alone. The words are the caller's (`copy.dart`).
+/// tag face, turned a little; in the reveal as large as the card asks ([size]),
+/// its force beside it ([StampBurst]). The words are the caller's
+/// (`copy.dart`).
 ///
 /// The same stamp in an ink of its own ([plate], solid) and one rule
 /// ([inner] off) marks a card on the end board ([CardStamp]) and a marked
@@ -169,9 +133,8 @@ class InkStamp extends StatelessWidget {
   const InkStamp({
     super.key,
     required this.label,
-    this.burst = true,
     this.turn = -0.07,
-    this.width,
+    this.size,
     this.plate,
     this.room = padding,
     this.style,
@@ -180,14 +143,12 @@ class InkStamp extends StatelessWidget {
 
   final String label;
 
-  /// The bone lines round the plate.
-  final bool burst;
-
   /// How far it is turned, in radians.
   final double turn;
 
-  /// How wide the plate is (null: as wide as its word and room).
-  final double? width;
+  /// The plate's size, its word as large as it holds and its rules as heavy
+  /// as that asks (null: as large as its word and room).
+  final Size? size;
 
   /// The plate's ink, solid (null: the night's, a little of the card
   /// through it).
@@ -224,63 +185,64 @@ class InkStamp extends StatelessWidget {
   /// How much of the plate's ink shows (the card a little through it).
   static const plateAlpha = 0.88;
 
-  /// The burst: this many lines, from a little off the plate to as far as
-  /// [burstReach] of its size past it.
-  static const lines = 22;
-  static const burstFrom = 0.12;
-  static const burstReach = 0.55;
-  static const lineWidth = 2.0;
+  /// How tall a stamp stands at its word's own size: a [size] this tall has
+  /// the rules as they are.
+  static const standing = 24.0;
+
+  /// The line of a word that fills a [size]: capitals alone, no air round them.
+  static const _capitals = 0.8;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final bone = skin.paper.paper;
-    final type = (style ?? skin.typography.tag).copyWith(color: bone);
+    final size = this.size;
+    final heavy = size == null ? 1.0 : size.height / standing;
+    final type = (style ?? skin.typography.tag).copyWith(
+      color: bone,
+      height: size == null ? null : _capitals,
+      leadingDistribution: size == null ? null : TextLeadingDistribution.even,
+    );
     final radius = BorderRadius.circular(skin.shape.radiusTiny);
+    final text = Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      textAlign: TextAlign.center,
+      style: type,
+    );
     final word = Padding(
       padding: room,
-      child: Align(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          textAlign: TextAlign.center,
-          style: type,
-        ),
-      ),
+      child: size == null
+          ? Align(widthFactor: 1, heightFactor: 1, child: text)
+          : FittedBox(child: text),
     );
     final drawn = DecoratedBox(
       decoration: BoxDecoration(
         color: plate ?? skin.night.ground.withValues(alpha: plateAlpha),
         borderRadius: radius,
-        border: Border.all(color: bone, width: rule),
+        border: Border.all(color: bone, width: rule * heavy),
       ),
       child: inner
           ? Padding(
-              padding: const EdgeInsets.all(ruleGap),
+              padding: EdgeInsets.all(ruleGap * heavy),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: bone, width: innerRule),
+                  border: Border.all(color: bone, width: innerRule * heavy),
                 ),
                 child: word,
               ),
             )
           : word,
     );
-    final sized = width == null ? drawn : SizedBox(width: width, child: drawn);
     return ExcludeSemantics(
       child: Transform.rotate(
         angle: turn,
         child: Drawn(
           DrawnKind.inkStamp,
-          child: burst
-              ? CustomPaint(
-                  painter: _BurstPainter(ink: bone, seed: deckleSeed(label)),
-                  child: sized,
-                )
-              : sized,
+          child: size == null
+              ? drawn
+              : SizedBox.fromSize(size: size, child: drawn),
         ),
       ),
     );
@@ -302,7 +264,6 @@ class CardStamp extends StatelessWidget {
     fit: BoxFit.scaleDown,
     child: InkStamp(
       label: label,
-      burst: false,
       turn: 0,
       plate: ink,
       room: InkStamp.tight,
@@ -311,41 +272,103 @@ class CardStamp extends StatelessWidget {
   );
 }
 
-/// The stamp's force: bone lines out from round the plate, seeded so they are
-/// the same each time, longer across than up and down.
-class _BurstPainter extends CustomPainter {
-  const _BurstPainter({required this.ink, required this.seed});
+/// The force of a stamp hitting a card: bone lines out from where it hit
+/// ([from]), seeded so they are the same each time. They begin clear of
+/// everything in [clear] (the card and the stamp: a line never crosses a word
+/// of theirs), run to the sides and down, and end inside [room], short of the
+/// [names] behind. A line with no room for [shortest] is not drawn, and fewer
+/// than [fewest] are no force: then there are none. The canvas is the card's,
+/// turned [turn] about its middle; [room] and [names] are upright, from the
+/// card's top left.
+class StampBurst extends CustomPainter {
+  const StampBurst({
+    required this.ink,
+    required this.from,
+    required this.clear,
+    required this.room,
+    this.names = const [],
+    required this.turn,
+  });
 
   final Color ink;
-  final int seed;
+  final Offset from;
+  final Rect clear;
+  final Rect room;
+  final List<Rect> names;
+  final double turn;
+
+  static const lines = 26;
+  static const lineWidth = 3.0;
+  static const shortest = 8.0;
+  static const fewest = 6;
+
+  /// A line starts this far off what it keeps clear of, and is at most this
+  /// share of its width long.
+  static const off = 6.0;
+  static const reach = 0.24;
+
+  /// How far above level the lines at the two sides begin (radians).
+  static const _above = 0.35;
+
+  /// The lines, from and to, on a card of [size].
+  List<(Offset, Offset)> linesOn(Size size) {
+    final random = math.Random(lines);
+    final middle = size.center(Offset.zero);
+    final box = clear.inflate(off);
+    final inside = room.deflate(lineWidth / 2);
+    bool fits(Offset p) {
+      final d = p - middle;
+      final c = math.cos(turn), s = math.sin(turn);
+      final at = middle + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
+      return inside.contains(at) && !names.any((n) => n.contains(at));
+    }
+
+    final drawn = <(Offset, Offset)>[];
+    for (var i = 0; i < lines; i++) {
+      final angle =
+          -_above +
+          (math.pi + 2 * _above) * (i + 0.5 * random.nextDouble()) / lines;
+      final long = reach * clear.width * (0.45 + 0.55 * random.nextDouble());
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      final start = from + dir * _way(box, dir);
+      var length = 0.0;
+      while (length <= long && fits(start + dir * length)) {
+        length += 1;
+      }
+      if (length < shortest) continue;
+      drawn.add((start, start + dir * (length - 1)));
+    }
+    return drawn.length < fewest ? const [] : drawn;
+  }
+
+  /// How far [from] is from the edge of [box] along [dir].
+  double _way(Rect box, Offset dir) {
+    final x = dir.dx == 0
+        ? double.infinity
+        : ((dir.dx > 0 ? box.right : box.left) - from.dx) / dir.dx;
+    final y = dir.dy == 0
+        ? double.infinity
+        : ((dir.dy > 0 ? box.bottom : box.top) - from.dy) / dir.dy;
+    return math.min(x, y);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final random = math.Random(seed);
-    final centre = size.center(Offset.zero);
     final paint = Paint()
       ..color = ink
-      ..strokeWidth = InkStamp.lineWidth
+      ..strokeWidth = lineWidth
       ..strokeCap = StrokeCap.round;
-    // The plate's own box as an ellipse round it: a line starts a little past
-    // the ellipse through the plate's corners and runs out from there.
-    final rx = size.width / 2 * math.sqrt2, ry = size.height / 2 * math.sqrt2;
-    for (var i = 0; i < InkStamp.lines; i++) {
-      final angle =
-          2 * math.pi * (i + 0.5 * random.nextDouble()) / InkStamp.lines;
-      final dir = Offset(math.cos(angle), math.sin(angle));
-      final edge = Offset(dir.dx * rx, dir.dy * ry);
-      final from = 1 + InkStamp.burstFrom * random.nextDouble();
-      // Long across, short up and down: the plate is narrow, the face above.
-      final reach =
-          InkStamp.burstReach *
-          (0.45 + 0.55 * random.nextDouble()) *
-          edge.distance;
-      final a = centre + edge * from;
-      canvas.drawLine(a, a + dir * reach, paint);
+    for (final (a, b) in linesOn(size)) {
+      canvas.drawLine(a, b, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_BurstPainter old) => ink != old.ink || seed != old.seed;
+  bool shouldRepaint(StampBurst old) =>
+      ink != old.ink ||
+      from != old.from ||
+      clear != old.clear ||
+      room != old.room ||
+      !listEquals(names, old.names) ||
+      turn != old.turn;
 }

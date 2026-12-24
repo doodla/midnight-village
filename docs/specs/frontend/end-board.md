@@ -120,7 +120,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   down; at `Motion.newsFrom` the first card leaves its seat, on every phone, whatever the vote showed. The sun sets
   behind it (`TableChanges.voteEnds`). ~~The reveal starts as the dusk ends.~~ Superseded.
 - **2026-12-24: a death is one shout** (three small news items made none). The card comes up big and face down with
-  its name; HANGED lands on its back with a knock; it turns, is held, and goes home, where the ribbon is pinned on.
+  its name; HANGED, as wide as the card, lands across its back with a knock; it turns, is held, and goes home, where
+  the ribbon is pinned on. Under the face HANGED hangs from the card's foot: over no name, no role, no other card.
   ~~It turns first and is stamped after; each further death gets its own beat.~~ Superseded.
 - **Two hanged** are up together, the second a short stagger behind, in the time of one. **The Hunter:** the Hunter's
   card first; then it moves over and the friend taken comes up beside it, without HANGED.
