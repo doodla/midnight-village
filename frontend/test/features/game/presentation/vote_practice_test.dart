@@ -35,6 +35,7 @@ void main() {
           overrides: learnedOverrides(Cue.values.toSet()),
           child: VoteView(
             me: GameMe.fromJson(recordedMe('me_voting_practice')),
+            pick: null,
             clock: Countdown.held(72),
             onPick: picks.add,
             onLock: (_) {},

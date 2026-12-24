@@ -11,7 +11,8 @@ It catches the embarrassing things in seconds; GitHub is the wall. On through
 what git is about to commit, however it was typed.
 
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
-  staged text, then the fast checks the commit's paths need.
+  staged text, then the fast checks the commit's paths need; a join with main, only for files that
+  differ from both sides.
 - `commit-msg`: the subject reads `type(scope): description`.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of
