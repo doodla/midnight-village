@@ -42,6 +42,7 @@ its line out.
 ## Press and Ambient (`feel/`)
 
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
+- A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
@@ -62,6 +63,8 @@ its line out.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
   roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
+- At both the friends' houses stand on the hill behind the roofs (`VillageScope`), one window each, turning in seat
+  order (`windowsDark`, `windowsLight`): an ember for a dropped phone, dark for one who left. Never by role or act.
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
   the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes
@@ -90,7 +93,8 @@ its line out.
   `step_rows`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `control_taps`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
+- `feel/`: `ambient`, `card_flight`, `control_taps`, `glide`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`,
+  `upright`, `upright_sign`
 - `layout/`: `set_words`, `space`
 - `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
   `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`

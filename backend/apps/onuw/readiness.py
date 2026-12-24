@@ -17,6 +17,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from apps.core import timers
 from apps.core.practice import is_practice
 from apps.onuw import presence
 
@@ -48,7 +49,7 @@ LEFT = "left"
 
 # Who a grace timer is for when it is not one dropped player: the people who have not
 # opened the game and whose phone was away from the table at the deal, or was there:
-# at the table is a socket on the lobby or on any game of it (``presence.at_the_table``).
+# at the table is a socket on the lobby or on any game of it (``with_at_the_table``).
 # No account has these ids: a build that does not know them finds nobody to time.
 AWAY_AT_DEAL = 0
 HERE_AT_DEAL = -1
@@ -286,21 +287,23 @@ def _grace_timer_key(game_id: Any, who: int) -> str:
     return f"{game_id}:grace:{DEAL_GROUPS.get(who, who)}"
 
 
-def schedule_deal_grace(game: Game, prs: list[PlayerRole]) -> None:
-    """At the deal: time the phones that never open the game, one timer for each group
-    that has anyone in it. ``prs``: the rows just dealt."""
+def deal_grace_timers(game: Game, dealt: list[PlayerRole]) -> list[timers.Plan]:
+    """At the deal: the timers of the phones that never open the game, one for each
+    group that has anyone in it. ``dealt``: the rows just dealt."""
     grace = _grace_seconds(game)
     if grace <= 0:
-        return
-    dealt = {pr.disconnected_at for pr in prs}
-    for stamp, group in deal_stamps(game).items():
-        if stamp in dealt:
-            basics._schedule_after_commit(
-                _grace_timer_key(game.id, group),
-                grace - seconds_away(game, stamp, now=stamp),
-                "grace_expired",
-                {"game_id": str(game.id), "user_id": group},
-            )
+        return []
+    stamped = {pr.disconnected_at for pr in dealt}
+    return [
+        timers.Plan(
+            _grace_timer_key(game.id, group),
+            grace - seconds_away(game, stamp, now=stamp),
+            "grace_expired",
+            {"game_id": str(game.id), "user_id": group},
+        )
+        for stamp, group in deal_stamps(game).items()
+        if stamp in stamped
+    ]
 
 
 def ready_to_close(
