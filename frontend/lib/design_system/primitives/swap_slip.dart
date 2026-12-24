@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
 import '../models/swap_words.dart';
+import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
@@ -24,7 +25,8 @@ class SwapSlip extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final part = words.role == null ? PaperPart.nameTag : PaperPart.scrap;
-    final ink = PaperPiece.inkOf(context, part);
+    final onPaper = context.dress.isPaper;
+    final ink = onPaper ? PaperPiece.inkOf(context, part) : context.ground.text;
     final style = skin.typography.name.copyWith(color: ink);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
@@ -55,27 +57,33 @@ class SwapSlip extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [for (final l in lines) line(l)],
     );
-    Widget paper(Widget child, {required double down}) => Semantics(
-      container: true,
-      label: words.spoken ?? EndCopy.cardStayed,
-      excludeSemantics: true,
-      child: SizedBox(
-        width: width,
-        height: fit.height,
-        child: PaperPiece(
-          part: part,
-          id: words.spoken ?? EndCopy.cardStayed,
-          level: true,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: SwapFit.across,
-              vertical: down,
-            ),
-            child: child,
-          ),
+    Widget paper(Widget child, {required double down}) {
+      final padded = Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: SwapFit.across,
+          vertical: down,
         ),
-      ),
-    );
+        child: child,
+      );
+      return Semantics(
+        container: true,
+        label: words.spoken ?? EndCopy.cardStayed,
+        excludeSemantics: true,
+        child: SizedBox(
+          width: width,
+          height: fit.height,
+          child: onPaper
+              ? PaperPiece(
+                  part: part,
+                  id: words.spoken ?? EndCopy.cardStayed,
+                  level: true,
+                  child: padded,
+                )
+              : padded,
+        ),
+      );
+    }
+
     final role = words.role;
     if (role == null) {
       return paper(block(fit.doer), down: SwapFit.quietDown);
@@ -144,7 +152,8 @@ class SwapSlip extends StatelessWidget {
   }
 }
 
-/// Two arrows side by side, one up and one down: the two changed places.
+/// Two arrows side by side, one up and one down: the two changed places. Cut
+/// shapes, filled, as every mark on paper is.
 class SwapArrows extends CustomPainter {
   const SwapArrows(this.ink, {this.across = false});
 
@@ -153,39 +162,39 @@ class SwapArrows extends CustomPainter {
   /// One arrow to the right instead: what came next.
   final bool across;
 
-  static const _stroke = 1.8;
-  static const _head = 3.6;
+  static const _shaft = 2.0;
+  static const _headLong = 6.0;
+  static const _headWide = 7.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()..color = ink;
     void arrow(Offset from, Offset to) {
       final along = (to - from) / (to - from).distance;
       final side = Offset(-along.dy, along.dx);
-      final path = Path()
-        ..moveTo(from.dx, from.dy)
-        ..lineTo(to.dx, to.dy);
-      for (final s in [side, -side]) {
-        final barb = to - along * _head + s * _head;
-        path
-          ..moveTo(to.dx, to.dy)
-          ..lineTo(barb.dx, barb.dy);
-      }
-      canvas.drawPath(path, pen);
+      final neck = to - along * _headLong;
+      final shaft = side * (_shaft / 2), wide = side * (_headWide / 2);
+      canvas.drawPath(
+        Path()..addPolygon([
+          from + shaft,
+          neck + shaft,
+          neck + wide,
+          to,
+          neck - wide,
+          neck - shaft,
+          from - shaft,
+        ], true),
+        fill,
+      );
     }
 
     if (across) {
       final y = size.height / 2;
-      return arrow(Offset(_stroke, y), Offset(size.width - _stroke, y));
+      return arrow(Offset(1, y), Offset(size.width - 1, y));
     }
     final left = size.width / 4, right = size.width * 3 / 4;
-    arrow(Offset(left, size.height - _stroke), Offset(left, _stroke));
-    arrow(Offset(right, _stroke), Offset(right, size.height - _stroke));
+    arrow(Offset(left, size.height), Offset(left, 0));
+    arrow(Offset(right, 0), Offset(right, size.height));
   }
 
   @override

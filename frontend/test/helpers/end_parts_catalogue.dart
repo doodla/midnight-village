@@ -81,18 +81,18 @@ final List<PartSample> endPartsCatalogue = [
     ),
   ),
   PartSample(
-    'SwapSlip / CardChain',
+    'SwapSlip',
     PartState.rest,
     (c) => const SwapSlip(width: 230, words: _swap),
   ),
   PartSample(
-    'SwapSlip / CardChain',
-    PartState.locked,
+    'SwapSlip',
+    PartState.rest,
     (c) => const SwapSlip(width: 230, words: SwapWords.stayed()),
   ),
   PartSample(
-    'SwapSlip / CardChain',
-    PartState.picked,
+    'CardChain',
+    PartState.rest,
     (c) => CardChain(
       fit: ChainFit.of(
         const [RoleId.seer, RoleId.robber, RoleId.seer],
