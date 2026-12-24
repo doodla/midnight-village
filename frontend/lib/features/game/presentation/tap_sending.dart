@@ -32,7 +32,6 @@ class TapSending {
        _onLost = onLost,
        _onStuck = onStuck;
 
-  /// Its [OutboxItem.id].
   final int id;
   final StageRequest request;
   final HealTiming _timing;
@@ -89,7 +88,6 @@ class TapSending {
     _send(onSign: onSign);
   }
 
-  /// The player's "Try again".
   Future<TapOutcome> tryAgain() {
     lineIsBack(sure: true);
     return outcome;

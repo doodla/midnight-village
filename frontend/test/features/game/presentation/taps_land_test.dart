@@ -18,7 +18,6 @@ import '../../../helpers/mock_http_client.dart';
 // player taps something else (`TapSending`, one mechanism for every lane).
 // Recorded answers; the line is what the test says it is.
 
-/// The recorded server answer [name].
 Map<String, dynamic> answerOf(String name) =>
     ContractSamples.map('http/game/$name');
 
@@ -42,7 +41,6 @@ void main() {
         (r.data as Map).cast<String, dynamic>(),
   ];
 
-  /// The first [players] others are chosen.
   Future<TapOutcome> chooses(LiveGameSetup s, int players) =>
       s.notifier.choose(s.game.me.prompt!.stage, [
         for (final seat

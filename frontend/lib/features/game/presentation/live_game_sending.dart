@@ -315,7 +315,6 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     if (state.value != null) _setOutbox(Outbox.empty);
   }
 
-  /// Whether [lane]'s latest tap is [request] and is lost.
   bool _isLost(OutboxLane lane, StageRequest request) {
     final shown = _game.outbox.shown(lane);
     return shown?.leg == Leg.unsent && shown?.request == request;

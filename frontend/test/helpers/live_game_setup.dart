@@ -257,7 +257,6 @@ class LiveGameSetup {
     ..add(WebSocketConnectionState.disconnected)
     ..add(WebSocketConnectionState.reconnecting);
 
-  /// The browser says the phone is on a network again.
   void networkBack() => _network.add(null);
 
   /// The socket is open again.
