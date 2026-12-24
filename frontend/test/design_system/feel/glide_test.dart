@@ -11,6 +11,7 @@ import '../../helpers/finger.dart';
 class _Page extends StatelessWidget {
   const _Page({
     this.gap = 0,
+    this.tall = 100,
     this.across = false,
     this.still = false,
     this.width = 400,
@@ -18,7 +19,7 @@ class _Page extends StatelessWidget {
     this.onTap,
   });
 
-  final double gap, width;
+  final double gap, tall, width;
   final bool across, still;
   final List<String> names;
   final ValueChanged<String>? onTap;
@@ -34,7 +35,7 @@ class _Page extends StatelessWidget {
             onTap: () => onTap?.call(name),
             child: SizedBox(
               width: across ? 50 : 100,
-              height: across ? 50 : 100,
+              height: across ? 50 : tall,
               child: CustomPaint(painter: _Spot(name)),
             ),
           ),
@@ -127,6 +128,33 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 20));
     expect(_drawn(tester, 'a').top, 90);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  for (final tall in [160.0, 40.0]) {
+    testWidgets('it is $tall high at once: no jump in the first frame, and on '
+        'from where its top is', (tester) async {
+      await tester.pumpWidget(const _Page());
+      await tester.pumpWidget(_Page(gap: 90, tall: tall));
+      expect(_drawn(tester, 'a').topLeft, Offset.zero);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final at = _drawn(tester, 'a').top;
+      await tester.pumpWidget(const _Page());
+      expect(_drawn(tester, 'a').top, closeTo(at, 0.01));
+      await tester.pumpAndSettle();
+      expect(_drawn(tester, 'a').top, 0);
+    });
+  }
+
+  testWidgets('motion turned off on its way: it is drawn in its place', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const _Page());
+    await tester.pumpWidget(const _Page(gap: 90));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pumpWidget(const _Page(gap: 90.2, still: true));
+    expect(_drawn(tester, 'a').top, closeTo(90.2, 0.01));
     expect(tester.hasRunningAnimations, isFalse);
   });
 

@@ -175,9 +175,12 @@ class DeckViewState extends State<DeckView> {
               ),
             ),
             if (need != null)
-              Nudge(
-                key: _nudge,
-                child: DeckCount(key: _count, picked: picked, need: need),
+              Glide(
+                id: 'count',
+                child: Nudge(
+                  key: _nudge,
+                  child: DeckCount(key: _count, picked: picked, need: need),
+                ),
               ),
             Glide(
               id: 'cards',

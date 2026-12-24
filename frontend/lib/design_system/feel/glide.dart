@@ -79,17 +79,19 @@ class _GlideScope extends InheritedWidget {
 /// Where each thing on a ground stands, and where it set out from.
 class _Places {
   _Places(this.time) {
-    time.addListener(() {
-      for (final glide in glides) {
-        glide.markNeedsPaint();
-      }
-    });
+    time.addListener(_drawAgain);
   }
 
   final AnimationController time;
   final glides = <_RenderGlide>{};
   var _stands = <Object, Rect>{};
   var _from = <Object, Rect>{};
+
+  void _drawAgain() {
+    for (final glide in glides) {
+      glide.markNeedsPaint();
+    }
+  }
 
   Rect? drawn(Object id) {
     final to = _stands[id], from = _from[id];
@@ -103,6 +105,7 @@ class _Places {
       _stands = stands;
       _from = {};
       time.stop();
+      _drawAgain();
       return;
     }
     final moved = stands.entries.any(
@@ -216,12 +219,11 @@ class _RenderGlide extends RenderProxyBox {
     final to = places?._stands[id], at = places?.drawn(id);
     if (to == null || at == null || at == to || to.isEmpty) return null;
     final scale = at.width / to.width;
-    final move = at.center - to.center;
-    final middle = stands.center(Offset.zero);
+    // By its top corner: one that is higher now still sets out from where it was.
+    final move = at.topLeft - to.topLeft;
     return Matrix4.identity()
-      ..translateByDouble(middle.dx + move.dx, middle.dy + move.dy, 0, 1)
-      ..scaleByDouble(scale, scale, 1, 1)
-      ..translateByDouble(-middle.dx, -middle.dy, 0, 1);
+      ..translateByDouble(move.dx, move.dy, 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   @override
