@@ -15,6 +15,7 @@ import pytest
 
 from apps.core import timers
 from apps.onuw.models import Phase
+from tests.onuw.scheduling import scheduling
 from tests.onuw.seating import SEED
 from tests.onuw.test_night_windows import Night, _Recorder
 
@@ -37,7 +38,7 @@ def make_night(db, django_capture_on_commit_callbacks):
     with (
         patch("apps.core.effects.get_channel_layer", return_value=mock_layer),
         patch("apps.core.effects.async_to_sync", side_effect=lambda f: f),
-        patch("apps.core.timers.schedule", side_effect=fake_schedule),
+        scheduling(fake_schedule),
     ):
 
         def factory(
