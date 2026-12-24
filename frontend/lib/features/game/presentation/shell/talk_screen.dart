@@ -368,6 +368,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
         // Not a semantic tap: a screen reader shows the night through
         // HoldToReveal's own action, with no second, unnamed target here.
         excludeFromSemantics: true,
+        // The whole note takes the finger, its torn edge too: low, it is no
+        // taller than a finger needs.
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           if (!_learned) setState(() => _stirs++);
         },

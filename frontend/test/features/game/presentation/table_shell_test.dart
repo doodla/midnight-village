@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -400,15 +402,28 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('while held, the card turns over in its own frame', (
-      tester,
-    ) async {
+    testWidgets('while held, the card turns over where it lies, as low as '
+        'it needs to be read, and nothing moves', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_stage'));
       await s.settle(tester);
       final frame = tester.getRect(find.byType(FaceDownCard));
+      final button = tester.getRect(find.byType(PrimaryButton).last);
       final gesture = await holdDown(tester, find.byType(FaceDownCard));
       await tester.pump(HoldToReveal.flip);
-      expect(tester.getRect(find.byType(HeldFace)), frame);
+      final face = tester.getRect(find.byType(HeldFace));
+      expect(face.topLeft, frame.topLeft);
+      expect(face.width, frame.width);
+      expect(face.bottom, greaterThanOrEqualTo(frame.bottom));
+      final readable = HeldFace.readable(tester.element(find.byType(HeldFace)));
+      expect(face.height, greaterThanOrEqualTo(readable));
+      expect(
+        face.bottom,
+        lessThanOrEqualTo(math.max(button.top, face.top + readable)),
+        reason: 'over the button only as far as it takes to be read',
+      );
+      final phone = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(face.bottom, lessThanOrEqualTo(phone.height));
+      expect(tester.getRect(find.byType(PrimaryButton).last), button);
       await gesture.up();
       // The turn back: its first frame, then the flip.
       await tester.pump();
