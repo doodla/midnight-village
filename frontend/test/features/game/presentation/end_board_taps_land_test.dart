@@ -219,6 +219,33 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('the last to leave, whose first Leave closed the table with its '
+      'answer lost: the copy finds no table, and nothing is said', (
+    tester,
+  ) async {
+    final s = await _board(tester, viewer: 'Ben', timing: _signsOnly);
+    final line = s.http.hold(method: 'POST', path: _leave(s));
+    await _tap(tester, EndCopy.leave);
+    line.lose();
+    await tester.pump(_moment);
+    s.http
+      ..stopHolding(method: 'POST', path: _leave(s))
+      ..answer(
+        'POST',
+        _leave(s),
+        ContractSamples.load('http/lobby/leave_not_found'),
+        status: 404,
+      );
+    _offTheTable(s);
+    s.networkBack();
+    await s.settle(tester);
+    expect(_posts(s, _leave(s)), 2);
+    expect(s.screenOn(tester), AppScreen.join);
+    expect(find.text(BannerCopy.tableClosed), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
+    await s.close(tester);
+  });
+
   testWidgets('the table moved on by itself: the Play again stops', (
     tester,
   ) async {

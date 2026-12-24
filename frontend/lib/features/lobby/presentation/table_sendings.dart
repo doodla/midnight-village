@@ -120,6 +120,8 @@ class TableSendings extends Notifier<TableSending?> {
       try {
         await service.leaveLobby(copy.door, code);
       } catch (e) {
+        // The last to leave: an earlier copy closed the table.
+        if (e is NotFoundException && !copy.alone) return true;
         if (serverAnswered(e) || e is NetworkException || e is NoLongerWanted) {
           rethrow;
         }
