@@ -1978,6 +1978,14 @@
       "description": "A player joins the table."
     },
     {
+      "name": "http/lobby/leave_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 409,
+      "description": "A Leave tapped before the first deal that arrives after it (`after_game`, the game `/me/table/` named at the tap, is another one now): nothing changes."
+    },
+    {
       "name": "http/lobby/leave_not_found",
       "kind": "http",
       "method": "POST",
@@ -2104,6 +2112,14 @@
       "path": "/lobbies/{code}/play-again/",
       "status": 200,
       "description": "Play again at a table opened the way the app opens it (its settings carry the starting set): the lobby, waiting."
+    },
+    {
+      "name": "http/lobby/play_again_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/play-again/",
+      "status": 409,
+      "description": "A Play again tapped after an earlier game that arrives once the next is dealt: nothing changes."
     },
     {
       "name": "http/lobby/play_again_not_finished",
