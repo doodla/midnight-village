@@ -325,6 +325,20 @@ void main() {
     expect(recorder.said, ['lost vote']);
   });
 
+  test('nor is the 409 that says this turn has been chosen: another choose '
+      'is stored, a resend of this one is answered as taken', () async {
+    final setup = await lost(_taps[PlayerTap.choose]!);
+    setup.http.answer(
+      'POST',
+      '/onuw/games/${setup.gameId}/action/',
+      {'detail': 'You have already chosen.', 'code': 'already_chosen'},
+      status: 409,
+      offContract: true,
+    );
+    await online(setup);
+    expect(recorder.said, ['lost choose']);
+  });
+
   test('a lost tap whose table is gone is one loss and no landing', () async {
     final setup = await lost(_taps[PlayerTap.ready]!);
     setup.http.answer(
