@@ -7,7 +7,8 @@
 
 `ask` decides whether a start by the schedule looks at all: not when the newest look passed
 and started under EVERY ago, or is still going, or was the second in a row to fail. When
-GitHub cannot say, it looks.
+GitHub cannot say, or `ask` breaks, only the start of every third hour looks (the workflow
+knows it by its cron line), so the database's free hours last, and `say` keeps a line.
 
 `look` runs the live-game check (tool/deployed_check.py, deep, with sockets). When it
 fails it waits PAUSE seconds and runs it once more. The verdict: `ok`; `hiccup` (failed,
@@ -54,11 +55,15 @@ PAUSE = 120  # seconds between the two looks: a sleeping database is awake by th
 EVERY = timedelta(hours=2.5)  # from one good look's start to the next look
 GOING = timedelta(minutes=45)  # the look job's limit: one "going" for longer hangs
 LATE = 12  # hours without a watch worth a line
+UNANSWERED = (
+    "GitHub did not say when the last look was. Until it does, the watch looks every"
+    " 3 hours at most: if this line comes back, mend `ask` in tool/live_watch.py."
+)
 LOOK = "Live game works right now"  # the look job; skipped when a run stops early
 REHEARSAL = "Live Watch (rehearsal)"  # the title of a run that touches no live address
 NEVER = (None, None, None)  # no look found: its run, start and end
 # Runs asked for their jobs, one call each until two looks are found. About six stop early
-# between two looks (two starts an hour for EVERY); if more did, it looks.
+# between two looks (two starts an hour for EVERY).
 ASKED = 14
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
@@ -69,7 +74,7 @@ DOWN = "the live game may be down"
 HICCUPS = "live watch: hiccups"
 HICCUPS_TEXT = (
     "Failed once and passed two minutes later, or a watch that came late. Newest first."
-    " Nothing to do here; the same part again and again is a real fault."
+    " Nothing to do unless a line says so; the same part again and again is a real fault."
 )
 WATCH = "the watch itself"
 TIMERS = "the timers"
@@ -223,41 +228,59 @@ class GitHub:
         return next((at for run, at, _ in looks if run < int(this_run)), None)
 
 
+class Unsure(Exception):
+    """GitHub's runs do not say when the last look was."""
+
+
 def nothing_due(looks: Iterable[tuple], now: datetime) -> str | None:
-    """What a start that looks at nothing says; None: look. Only the newest look counts,
-    so after one that failed the next start looks again. After two in a row the owner has
-    been told: looks go back to EVERY, or each start would be one more red run, and GitHub
-    may mail those."""
+    """What a start that looks at nothing says; None: a look is due. Only the newest look
+    counts, so after one that failed the next start looks again. After two in a row the
+    owner has been told: looks go back to EVERY, or each start would be one more red run,
+    and GitHub may mail those. Any "due" must end with the look it brings: what could stay
+    due for ever is Unsure."""
     looks = iter(looks)
     _, started, ended = next(looks, NEVER)
     if started is None:
-        return None
-    age = abs(now - started)
-    if ended == "success" and age < EVERY:
-        good = started
-    elif ended == "failure" and age < EVERY and next(looks, NEVER)[2] == "failure":
-        return (
-            f"Nothing was looked at. The last two looks failed, the newest {started:%H:%M}"
-            " UTC: the open issue says so."
-        )
-    elif ended is None and age < GOING:
+        raise Unsure("no look among the last runs")
+    age = now - started
+    if age < timedelta(0) or (ended is None and age >= GOING):
+        raise Unsure(f"a look that started {started} and ended {ended}")
+    if ended is None:
         good = next((at for _, at, how in looks if how == "success"), None)
+    elif age >= EVERY:
+        return None
+    elif ended == "success":
+        good = started
     else:
+        before = next(looks, NEVER)[2]
+        if ended == before == "failure":
+            return (
+                "Nothing was looked at. The last two looks failed, the newest"
+                f" {started:%H:%M} UTC: the open issue says so."
+            )
+        if ended != "failure" and before not in ("success", "failure"):
+            raise Unsure(f"the last two looks ended {ended} and {before}")
         return None
     last = f"started {good:%d %b %Y %H:%M} UTC" if good else "is not in the last runs"
     going = "" if ended else " One is going now."
     return f"Nothing was looked at.{going} The last good look {last}."
 
 
-def ask(github, this_run: str, now: datetime) -> str | None:
-    """`nothing_due`, from GitHub's own runs; no answer, or nonsense: look."""
+def ask(github, this_run: str, now: datetime) -> tuple[str, str]:
+    """`due` ("yes", "no" or "unknown", from GitHub's own runs) and what the run says."""
     try:
-        return nothing_due(github.looks(this_run), now)
-    except (NoAnswer, AttributeError, KeyError, TypeError, ValueError) as error:
-        print(
-            f"::warning::Looking: GitHub did not say when the last look was ({error!r})"
-        )
-        return None
+        nothing = nothing_due(github.looks(this_run), now)
+    except (
+        NoAnswer,
+        Unsure,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+    ) as error:
+        print(f"::warning::{UNANSWERED} ({error!r})")
+        return "unknown", UNANSWERED
+    return ("no", nothing) if nothing else ("yes", "")
 
 
 def keep_line(github, title: str, line: str) -> None:
@@ -367,13 +390,13 @@ def main(argv=None) -> int:
     env = os.environ
     github = GitHub(env["GITHUB_REPOSITORY"])
     if args.what == "ask":
-        nothing = ask(github, env["GITHUB_RUN_ID"], datetime.now(UTC))
+        due, said = ask(github, env["GITHUB_RUN_ID"], datetime.now(UTC))
         with open(env["GITHUB_OUTPUT"], "a") as f:
-            f.write(f"due={'no' if nothing else 'yes'}\n")
-        if nothing:
-            print(f"::notice::{nothing}")
+            f.write(f"due={due}\n")
+        if said:
+            print(f"::notice::{said}")
             with open(env["GITHUB_STEP_SUMMARY"], "a") as f:
-                f.write(f"{nothing}\n")
+                f.write(f"{said}\n")
         return 0
     verdict, parts = heard(env["RESULT"], env["VERDICT"], env["PARTS"])
     repo, run = env["GITHUB_REPOSITORY"], env["GITHUB_RUN_ID"]
@@ -391,6 +414,8 @@ def main(argv=None) -> int:
     )
     print(f"said: {verdict} {', '.join(parts)}")
     if not args.rehearse:  # after the alarm: a failure here can no longer stop it
+        if env["UNANSWERED"] == "true":
+            keep_line(github, HICCUPS, f"{now:%d %b %Y %H:%M} UTC: {UNANSWERED} {url}")
         say_if_late(github, github.last_watch(run), url=url, now=now)
     return 0
 

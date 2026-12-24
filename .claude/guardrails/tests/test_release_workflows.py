@@ -10,6 +10,7 @@
 Run with: uv run --no-project python .claude/guardrails/tests/test_release_workflows.py
 """
 
+import itertools
 import json
 import re
 import subprocess
@@ -144,12 +145,17 @@ class TheWatch(unittest.TestCase):
     def test_it_asks_twice_an_hour_at_quiet_minutes_and_by_hand_never_on_a_pull_request(
         self,
     ):
-        (cron,) = re.findall(r'cron:\s*"([^"]+)"', self.code)
-        minutes, *rest = cron.split()
-        self.assertEqual(rest, ["*"] * 4)
-        first, second = map(int, minutes.split(","))
-        self.assertEqual(second - first, 30)
-        self.assertFalse({first, second} & {0, 15, 30, 45})
+        starts = []
+        for cron in re.findall(r'cron:\s*"([^"]+)"', self.code):
+            minute, hours, *rest = cron.split()
+            self.assertEqual(rest, ["*"] * 3)
+            hours = {"*": range(24), "*/3": range(0, 24, 3)}.get(hours, hours)
+            hours = hours.split(",") if isinstance(hours, str) else hours
+            starts += [int(hour) * 60 + int(minute) for hour in hours]
+        starts.sort()
+        self.assertEqual(len(starts), 48)
+        self.assertEqual({b - a for a, b in itertools.pairwise(starts)}, {30})
+        self.assertFalse({start % 60 for start in starts} & {0, 15, 30, 45})
         self.assertIn("workflow_dispatch:", self.code)
         self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
 

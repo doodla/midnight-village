@@ -290,6 +290,7 @@ class GitHubItself(unittest.TestCase):
         "RESULT": "failure",
         "VERDICT": "down",
         "PARTS": "the app",
+        "UNANSWERED": "false",
     }
 
     def run_say(self, answer):
@@ -329,6 +330,22 @@ class GitHubItself(unittest.TestCase):
         self.assertEqual(len(opened), 1, asked)
         self.assertLess(opened[0], read[0])
         self.assertIn("HTTP 502", said)
+
+    def test_a_look_nobody_could_say_was_due_is_a_line_where_a_person_sees_it(self):
+        for unanswered, lines in (("true", 1), ("false", 0)):
+            with (
+                self.subTest(unanswered=unanswered),
+                mock.patch.dict(self.ENV, UNANSWERED=unanswered),
+            ):
+                asked, _ = self.run_say(
+                    lambda what: (
+                        (1, "", "HTTP 502")
+                        if "/runs" in what
+                        else (0, "[]" if "creator=" in what else '{"number": 1}', "")
+                    )
+                )
+                closed = [x for x in asked if "PATCH" in x]
+                self.assertEqual(len(closed), lines, asked)
 
     def test_a_call_that_fails_once_is_asked_again(self):
         failed = []
@@ -459,6 +476,12 @@ class WhenItLooks(unittest.TestCase):
         due, page, _ = self.start(**how)
         self.assertEqual((due, page), ("due=yes\n", ""))
 
+    def assertUnsure(self, **how):
+        due, page, log = self.start(**how)
+        self.assertEqual(due, "due=unknown\n")
+        self.assertIn(self.tool.UNANSWERED, page)
+        self.assertIn("::warning::", log)
+
     def assertStops(self):
         due, page, _ = self.start()
         self.assertEqual(due, "due=no\n")
@@ -525,10 +548,6 @@ class WhenItLooks(unittest.TestCase):
         page = self.assertStops()
         self.assertIn("One is going now", page)
         self.assertIn("24 Dec 2026 05:17 UTC", page)
-        self.runs.clear()
-        self.ran(0.8, None)
-        self.ran(1, "success")
-        self.assertLooks()
 
     def test_a_rehearsal_or_a_run_replaced_while_it_waited_is_no_look(self):
         self.ran(0.2, "success", title=self.tool.REHEARSAL)
@@ -547,7 +566,7 @@ class WhenItLooks(unittest.TestCase):
     def test_it_asks_about_main_only_and_a_handful_of_runs(self):
         for n in range(20):
             self.ran(n / 2, "skipped")
-        self.assertLooks()
+        self.assertUnsure()
         self.assertIn("live-watch.yml/runs?branch=main&", self.asked[0])
         self.assertLessEqual(len(self.asked), 15)
 
@@ -555,7 +574,7 @@ class WhenItLooks(unittest.TestCase):
         starts = self.tool.EVERY / timedelta(minutes=30)
         self.assertGreater(self.tool.ASKED, starts + 1)
 
-    def test_when_github_cannot_say_it_looks_and_says_why(self):
+    def test_when_github_cannot_say_nobody_knows_if_a_look_is_due_and_it_says_why(self):
         self.ran(1, "success")
         good = self.jobs[1000][1]
 
@@ -572,16 +591,28 @@ class WhenItLooks(unittest.TestCase):
 
         for gh in (refused, silent, *map(answers, ("", "<html>", "[]", "{}", "7"))):
             with self.subTest(gh=gh):
-                due, _, log = self.start(gh=gh)
-                self.assertEqual(due, "due=yes\n")
-                self.assertIn("::warning::", log)
+                self.assertUnsure(gh=gh)
         for nonsense in (
             {"started_at": "soon"},
             {"started_at": "2031-01-01T00:00:00Z"},
         ):
             with self.subTest(nonsense=nonsense):
                 self.jobs[1000] = [good | nonsense]
-                self.assertLooks()
+                self.assertUnsure()
+
+    def test_what_could_stay_due_for_ever_is_not_known(self):
+        for looks in (
+            [],
+            [(0.5, "skipped")] * 20,
+            [(0.8, None), (1, "success")],
+            [(0.5, "cancelled"), (1, "cancelled"), (1.5, "success")],
+            [(0.5, "neutral")],
+        ):
+            with self.subTest(looks=looks):
+                self.runs.clear()
+                for look in looks:
+                    self.ran(*look)
+                self.assertUnsure()
 
 
 class TheWorkflow(unittest.TestCase):
@@ -596,26 +627,59 @@ class TheWorkflow(unittest.TestCase):
         self.assertNotRegex(before, r": write\b")
         self.assertEqual(re.findall(r"(\w+): write\b", say), ["issues"])
 
+    def looks_when(self, **said):
+        """Whether the look job runs, by its own condition."""
+        text = re.search(r"if: >-\n\s+\$\{\{ (.*?) \}\}", self.job("watch"), re.S)
+        assert text
+        words = {
+            "!cancelled()": "True",
+            "github.event_name": repr(said.get("event", "schedule")),
+            "github.event.schedule": repr(said.get("cron", "")),
+            "needs.ask.outputs.due": repr(said.get("due", "")),
+            "github.ref": repr(said.get("ref", "refs/heads/main")),
+            "inputs.rehearse": repr(said.get("rehearse", "")),
+            "&&": "and",
+            "||": "or",
+        }
+        code = " ".join(text[1].split())
+        for word, value in words.items():
+            self.assertIn(word, code)
+            code = code.replace(word, value)
+        return bool(eval(code, {"__builtins__": {}}))  # noqa: S307 (our own file)
+
     def test_off_main_it_can_only_rehearse(self):
-        self.assertRegex(
-            self.code,
-            r"(?m)^    if: \$\{\{ !cancelled\(\) && .* && "
-            r"\(github\.ref == 'refs/heads/main' \|\| inputs\.rehearse\) \}\}$",
+        off = {"event": "workflow_dispatch", "ref": "refs/heads/x"}
+        self.assertFalse(self.looks_when(**off))
+        self.assertTrue(self.looks_when(**off, rehearse="down"))
+
+    def test_a_day_of_unanswered_questions_is_eight_looks_not_forty_eight(self):
+        starts = []
+        for cron in re.findall(r'cron:\s*"([^"]+)"', self.code):
+            hours = {"*": 24, "*/3": 8}.get(cron.split()[1])
+            starts += [cron] * (hours or len(cron.split()[1].split(",")))
+        self.assertEqual(len(starts), 48)
+        for due in ("unknown", ""):  # it could not tell; it broke
+            with self.subTest(due=due):
+                looks = [cron for cron in starts if self.looks_when(cron=cron, due=due)]
+                self.assertEqual(len(looks), 8)
+        self.assertTrue(all(self.looks_when(cron=c, due="yes") for c in starts))
+        self.assertFalse(any(self.looks_when(cron=c, due="no") for c in starts))
+        self.assertTrue(self.looks_when(event="workflow_dispatch"))
+        self.assertIn(
+            "UNANSWERED: ${{ github.event_name == 'schedule'"
+            " && needs.ask.outputs.due != 'yes' }}\n",
+            self.job("say"),
         )
 
     def job(self, name):
         return re.split(r"(?m)^  (?=\w+:$)", self.code.split(f"\n  {name}:\n")[1])[0]
 
-    def test_only_the_schedule_asks_and_only_a_clear_no_stops_a_look(self):
+    def test_only_the_schedule_asks(self):
         self.assertIn(
             "    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'\n",
             self.job("ask"),
         )
         self.assertIn("    needs: ask\n", self.job("watch"))
-        self.assertIn(
-            "if: ${{ !cancelled() && needs.ask.outputs.due != 'no' && ",
-            self.job("watch"),
-        )
 
     def test_the_job_that_asks_reads_runs_and_touches_no_live_address(self):
         ask = self.job("ask")
@@ -639,7 +703,7 @@ class TheWorkflow(unittest.TestCase):
         )
 
     def test_a_red_look_still_reaches_the_job_that_says_so(self):
-        self.assertIn("needs: watch", self.code)
+        self.assertIn("needs: [ask, watch]", self.code)
         self.assertIn(
             "    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}\n",
             self.code,

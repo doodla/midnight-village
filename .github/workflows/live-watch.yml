@@ -24,7 +24,9 @@ run-name: Live Watch${{ inputs.rehearse && ' (rehearsal)' }}
 
 on:
   schedule:
-    - cron: "23,53 * * * *"
+    - cron: "23 */3 * * *"  # the one that looks when nobody knows if a look is due
+    - cron: "23 1,2,4,5,7,8,10,11,13,14,16,17,19,20,22,23 * * *"
+    - cron: "53 * * * *"
   workflow_dispatch:
     inputs:
       rehearse:
@@ -82,8 +84,13 @@ jobs:
     needs: ask
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # only a clear "no" stops it: by hand `ask` is skipped, and a broken `ask` says nothing
-    if: ${{ !cancelled() && needs.ask.outputs.due != 'no' && (github.ref == 'refs/heads/main' || inputs.rehearse) }}
+    # By hand always. By the schedule when `ask` says so; when it cannot tell, or broke, only
+    # the start of every third hour: a question broken for weeks costs 8 looks a day, not 48.
+    if: >-
+      ${{ !cancelled()
+      && (github.event_name != 'schedule' || needs.ask.outputs.due == 'yes'
+      || (needs.ask.outputs.due != 'no' && github.event.schedule == '23 */3 * * *'))
+      && (github.ref == 'refs/heads/main' || inputs.rehearse) }}
     outputs:
       verdict: ${{ steps.look.outputs.verdict }}
       parts: ${{ steps.look.outputs.parts }}
@@ -113,7 +120,7 @@ jobs:
 
   say:
     name: Say so in one issue, or take it back
-    needs: watch
+    needs: [ask, watch]
     # 'cancelled' alone is a job past its limit; a run stopped by hand is cancelled()
     if: ${{ !cancelled() && needs.watch.result != 'skipped' }}
     runs-on: ubuntu-latest
@@ -140,5 +147,6 @@ jobs:
           RESULT: ${{ needs.watch.result }}
           VERDICT: ${{ needs.watch.outputs.verdict }}
           PARTS: ${{ needs.watch.outputs.parts }}
+          UNANSWERED: ${{ github.event_name == 'schedule' && needs.ask.outputs.due != 'yes' }}
           REHEARSE: ${{ inputs.rehearse }}
         run: uv run tool/live_watch.py say --rehearse "$REHEARSE"

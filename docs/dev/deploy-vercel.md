@@ -226,7 +226,8 @@ back (GitHub and the Bash guard refuse it).
 ## The watch between merges
 
 "Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing. GitHub drops
-starts, so it asks twice an hour and stops when the last good look began under 2.5 hours ago (green, not a pass).
+starts, so it asks twice an hour and stops when the last good look began under 2.5 hours ago (green, not a pass);
+when GitHub cannot say when that was, only the start of every third hour looks.
 It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part; still down at the next
 start, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
 Failed once: a line on the closed issue "live watch: hiccups". Cost: five guest rows and Neon awake about 7 minutes
