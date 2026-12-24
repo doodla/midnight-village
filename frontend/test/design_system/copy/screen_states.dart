@@ -260,6 +260,12 @@ final screens = <String, Screen>{
         text(JoinCopy.nameHint),
         button(JoinCopy.join),
       ],
+      // Came while the table plays (then, asking no more, the way to ask).
+      'at the door': [headline(JoinCopy.nextGame), button(CommonCopy.leave)],
+      'at the door, no answer': [
+        button(BannerCopy.tryAgain),
+        button(CommonCopy.leave),
+      ],
       // Only a page in an Android browser: a quiet link under the numbers.
       'in an Android browser, Get the app': [
         headline(JoinCopy.title),
