@@ -20,6 +20,7 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
+import '../../helpers/choose_held.dart';
 import '../../helpers/component_sheet.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/sheet/sheet_data.dart';
@@ -92,23 +93,28 @@ class BoardHarness {
   NightSeat seat(String name) => seats.firstWhere((s) => s.name == name);
 
   Widget build({Widget Function(Widget board)? wrap}) {
-    final board = NightBoard(
-      seats: seats,
-      selfId: selfId,
+    final board = ChooseHeld(
       prompt: prompt,
-      face: face,
-      told: told,
-      became: became,
-      dress: dress,
-      countdown: switch (secondsLeft) {
-        final seconds? => Countdown.held(seconds, share: share),
-        null => null,
-      },
-      onChoose: (stage, picks) {
+      answer: (stage, picks) {
         stages.add(stage);
         sent.add(picks);
         return answer();
       },
+      board: (choose, onChoose) => NightBoard(
+        seats: seats,
+        selfId: selfId,
+        prompt: prompt,
+        face: face,
+        told: told,
+        became: became,
+        dress: dress,
+        countdown: switch (secondsLeft) {
+          final seconds? => Countdown.held(seconds, share: share),
+          null => null,
+        },
+        choose: choose,
+        onChoose: onChoose,
+      ),
     );
     return UncontrolledProviderScope(
       container: container,
