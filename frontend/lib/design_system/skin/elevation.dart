@@ -38,6 +38,19 @@ class HardShadow {
       : HardShadow(offset, color);
 }
 
+/// A shadow with no blur, which sets no filter on its paint: a [BoxShadow]'s
+/// own paint always carries a blur, one of nothing too.
+class FlatShadow extends BoxShadow {
+  const FlatShadow({super.color, super.offset});
+
+  @override
+  Paint toPaint() => Paint()..color = color;
+
+  @override
+  FlatShadow scale(double factor) =>
+      FlatShadow(color: color, offset: offset * factor);
+}
+
 /// The paper shadow, the one token every cast shadow goes through: a tight
 /// CONTACT shadow where the paper meets what it lies on, and a soft CAST
 /// shadow beyond it. The reach comes from the drop (the layer's larger
@@ -70,14 +83,14 @@ abstract final class PaperShadow {
     double alpha(double a) => ink.a * a;
     return [
       for (var i = castSteps; i >= 1; i--)
-        BoxShadow(
+        FlatShadow(
           color: ink.withValues(alpha: alpha(castAlpha)),
           offset: Offset(
             lean * drop * castFall * i / castSteps,
             drop * castFall * i / castSteps,
           ),
         ),
-      BoxShadow(
+      FlatShadow(
         color: ink.withValues(alpha: alpha(contactAlpha)),
         offset: Offset(lean * 0.5, 0.5 + drop * contactReach),
       ),
@@ -107,7 +120,7 @@ class Elevation {
       if (!layer.drop)
         // The paper's own thickness leans with the light too: one light. (A
         // plain layer is the hard copy of today and never leans.)
-        BoxShadow(
+        FlatShadow(
           color: layer.color,
           offset: layer.edge
               ? layer.offset + Offset(lean * layer.offset.dy, 0)
@@ -118,10 +131,8 @@ class Elevation {
           if (lean == 0)
             s
           else
-            BoxShadow(
+            FlatShadow(
               color: s.color,
-              blurRadius: s.blurRadius,
-              spreadRadius: s.spreadRadius,
               offset: s.offset + Offset(lean * s.offset.dy, 0),
             ),
   ];

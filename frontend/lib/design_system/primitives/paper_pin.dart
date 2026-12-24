@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
+import '../skin/elevation.dart';
 import '../skin/skin.dart';
 import 'paper_light.dart';
 
@@ -28,7 +29,7 @@ class PaperPin extends StatelessWidget {
               shape: BoxShape.circle,
               color: ink.withValues(alpha: pin.pinInkAlpha),
               boxShadow: [
-                BoxShadow(
+                FlatShadow(
                   color: pin.pinShadow,
                   offset: Offset(lean * pin.pinDrop.dx, pin.pinDrop.dy),
                 ),
