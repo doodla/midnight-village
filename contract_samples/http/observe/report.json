@@ -1,8 +1,8 @@
 {
   "summaries": 1,
   "at_game_end": 1,
-  "first": "2024-03-07T23:00:00Z",
-  "last": "2024-03-07T23:00:00Z",
+  "first": "2024-03-08T00:00:00Z",
+  "last": "2024-03-08T00:00:00Z",
   "commits": {
     "faf62a1": 1
   },
@@ -213,7 +213,7 @@
     "summaries_with_any": 1,
     "latest": [
       {
-        "received_at": "2024-03-07T23:00:00Z",
+        "received_at": "2024-03-08T00:00:00Z",
         "device": "android chrome",
         "kind": "db_wake",
         "path": "GET /api/onuw/games/·/me/",
@@ -272,8 +272,8 @@
       "device": "android chrome",
       "summaries": 1,
       "at_game_end": 1,
-      "first": "2024-03-07T23:00:00Z",
-      "last": "2024-03-07T23:00:00Z",
+      "first": "2024-03-08T00:00:00Z",
+      "last": "2024-03-08T00:00:00Z",
       "taps": [
         {
           "kind": "talk tap main_button POST /api/onuw/games/·/ready/",
@@ -478,7 +478,7 @@
         "summaries_with_any": 1,
         "latest": [
           {
-            "received_at": "2024-03-07T23:00:00Z",
+            "received_at": "2024-03-08T00:00:00Z",
             "device": "android chrome",
             "kind": "db_wake",
             "path": "GET /api/onuw/games/·/me/",

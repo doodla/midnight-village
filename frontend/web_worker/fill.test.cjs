@@ -127,3 +127,140 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
   assert.deepEqual(asked.map((r) => r.url).filter((url) => !CODE.test(url)), ['index.html', 'flutter_bootstrap.js', 'assets/FontManifest.json']);
   assert.ok(asked.every((r) => r.cache === 'no-cache'), 'asked of the server each time, answered 304 when unchanged');
 });
+
+// The worker on a phone: its caches, and the browser's own copies of what a first visit loaded
+// (`held`: name to text). A copy's ETag is its MD5, as on our host.
+const ORIGIN = 'https://x.test';
+function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false } = {}) {
+  const asked = [];
+  const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
+  const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
+  const cacheOf = (kept) => ({
+    match: async (key) => kept.get(at(key)),
+    put: async (key, response) => {
+      if (full.includes(new URL(at(key)).pathname.slice(1))) throw new Error('QuotaExceededError');
+      kept.set(at(key), response);
+    },
+    delete: async (key) => kept.delete(at(key)),
+    keys: async () => [...kept.keys()].map((url) => ({ url })),
+  });
+  const caches = {
+    open: async (name) => {
+      if (noCaches) throw new Error('SecurityError');
+      if (!stores.has(name)) stores.set(name, new Map());
+      return cacheOf(stores.get(name));
+    },
+    delete: async (name) => stores.delete(name),
+  };
+  const fetch = async (key, init = {}) => {
+    const name = at(key).slice(ORIGIN.length + 1) || '/';
+    if (init.cache === 'only-if-cached') {
+      assert.equal(init.mode, 'same-origin', 'the browser refuses it in any other mode');
+      if (!(name in held)) throw new TypeError('Failed to fetch');
+      return untagged.includes(name) ? answer(held[name], null) : answer(held[name]);
+    }
+    asked.push(name);
+    if (!(name in server)) throw new TypeError('Failed to fetch');
+    return answer(server[name]);
+  };
+  const run = (text) => {
+    const handlers = {};
+    const self = { addEventListener: (name, does) => { handlers[name] = does; }, skipWaiting() {}, location: { origin: ORIGIN }, clients: { claim() {} } };
+    class Response { constructor(body) { return answer(body); } }
+    vm.runInNewContext(text, { self, caches, fetch, Response, console: { error() {} } });
+    const fire = async (name, event) => {
+      let work;
+      handlers[name]({ ...event, waitUntil: (w) => { work = w; }, respondWith: (w) => { work = w; } });
+      return work;
+    };
+    return {
+      activate: () => fire('activate', {}),
+      say: (data) => fire('message', { data }),
+      open: (name) => fire('fetch', { request: { method: 'GET', url: at(name) } }),
+    };
+  };
+  const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
+  return { run, kept, asked, stores };
+}
+
+const ART = { 'assets/a.webp': 'a', 'assets/b.webp': 'b', 'assets/c.webp': 'c' };
+const built = (extra) => worker(build({ ...ART, ...extra }));
+
+test('what a first visit loaded is kept, page included, and the network is never asked', async () => {
+  const p = phone({ held: { '/': '<html>', 'assets/a.webp': 'a', 'assets/b.webp': 'b' } });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: ['/', 'assets/a.webp', 'assets/b.webp'] });
+  assert.deepEqual(p.kept(), { '/': '<html>', 'assets/a.webp': 'a', 'assets/b.webp': 'b' }, 'only what was named, never the whole build');
+  assert.deepEqual(p.asked, []);
+});
+
+test("a release between the page and its worker: the old build's copy is never kept as the new one's", async () => {
+  const p = phone({ held: { '/': '<html>', 'assets/a.webp': 'a', 'assets/b.webp': 'b' }, server: { 'assets/a.webp': 'new' } });
+  const w = p.run(built({ 'index.html': '<html new>', 'assets/a.webp': 'new' }));
+  await w.activate();
+  await w.say({ keep: ['/', 'assets/a.webp', 'assets/b.webp'] });
+  assert.deepEqual(p.kept(), { 'assets/b.webp': 'b' });
+  assert.equal((await w.open('assets/a.webp')).text, 'new');
+});
+
+test('a release after the keeping drops what it changed and leaves the rest', async () => {
+  const p = phone({ held: ART });
+  const old = p.run(built());
+  await old.activate();
+  await old.say({ keep: Object.keys(ART) });
+  await p.run(built({ 'assets/a.webp': 'new' })).activate();
+  assert.deepEqual(p.kept(), { 'assets/b.webp': 'b', 'assets/c.webp': 'c' });
+});
+
+test('a copy with no ETag cannot be told to be this build\'s, and is not kept', async () => {
+  const p = phone({ held: ART, untagged: ['assets/a.webp'] });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: Object.keys(ART) });
+  assert.deepEqual(p.kept(), { 'assets/b.webp': 'b', 'assets/c.webp': 'c' });
+});
+
+test('a file the browser no longer holds, or that does not fit, loses only itself', async () => {
+  const p = phone({ held: { 'assets/b.webp': 'b', 'assets/c.webp': 'c' }, full: ['assets/b.webp'] });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: Object.keys(ART) });
+  assert.deepEqual(p.kept(), { 'assets/c.webp': 'c' });
+  assert.deepEqual(p.asked, [], 'what is not held is not downloaded: the next visit asks for it if it needs it');
+});
+
+test("a name that is not the build's is left alone, and so is any other message", async () => {
+  const p = phone({ held: { 'commit.txt': 'x', ...ART } });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: ['commit.txt', 'https://y.test/z.js', ''] });
+  for (const other of [undefined, null, 'keep', {}, { keep: 'assets/a.webp' }]) await w.say(other);
+  assert.deepEqual(p.kept(), {});
+});
+
+test('a file kept already is not written again', async () => {
+  const p = phone({ held: ART, server: ART, full: [] });
+  const w = p.run(built());
+  await w.activate();
+  await w.open('assets/a.webp');
+  const first = p.stores.get('flutter-app-cache').get(`${ORIGIN}/assets/a.webp`);
+  await w.say({ keep: ['assets/a.webp'] });
+  assert.equal(p.stores.get('flutter-app-cache').get(`${ORIGIN}/assets/a.webp`), first);
+});
+
+test('a phone that keeps no caches: the keeping ends quietly', async () => {
+  const p = phone({ held: ART, noCaches: true });
+  await assert.doesNotReject(async () => p.run(built()).say({ keep: Object.keys(ART) }));
+});
+
+test('stopped half-way, what is in is whole and the next visit fetches and keeps the rest', async () => {
+  const p = phone({ held: { 'assets/a.webp': 'a' }, server: ART });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: ['assets/a.webp'] });
+  const next = p.run(built());
+  for (const name of Object.keys(ART)) assert.equal((await next.open(name)).text, ART[name]);
+  assert.deepEqual(p.asked, ['assets/b.webp', 'assets/c.webp']);
+  assert.deepEqual(p.kept(), ART);
+});

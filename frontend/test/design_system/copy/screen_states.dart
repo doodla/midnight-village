@@ -575,16 +575,16 @@ final screens = <String, Screen>{
     },
   ),
   // The end board: the banner's two sentences (the whole line one and line
-  // two of each outcome), the foot, the slip of the Hunter's pick and the
-  // cards' word tags. The
-  // names on cards, tags and strips are the players' and the roles', not
-  // words.
+  // two of each outcome), the line about your own card, the foot, the slip of
+  // the Hunter's pick and the cards' word tags. The names on cards, tags and
+  // strips are the players' and the roles', not words.
   '12 End board': (
     states: {
       for (final you in _endYouLines) ...{
         'host, $you': [
           text(EndCopy.hangedToo),
           headline(you),
+          text(EndCopy.cardStayed),
           text(EndCopy.picked),
           text(EndCopy.againTag),
           text(EndCopy.leftTag),
@@ -595,6 +595,7 @@ final screens = <String, Screen>{
         'guest, $you': [
           text(EndCopy.hangedToo),
           headline(you),
+          text(EndCopy.cardStayed),
           text(EndCopy.picked),
           text(EndCopy.againTag),
           text(EndCopy.leftTag),
@@ -604,6 +605,30 @@ final screens = <String, Screen>{
           button(EndCopy.playAgain),
         ],
       },
+      // The night moved your card: once (names and faces, with one word: the
+      // middle's, or another player's), or folded with how many swaps there
+      // were.
+      for (final word in [EndCopy.middleCard, EndCopy.swapped])
+        'your card moved once, $word': [
+          text(EndCopy.hanged),
+          headline(EndCopy.youWinVillage),
+          text(word),
+          text(EndCopy.youNow),
+          button(EndCopy.whatHappened),
+          button(EndCopy.leave),
+          button(EndCopy.playAgain),
+        ],
+      for (final count in [EndCopy.oneSwap, EndCopy.swapCount])
+        'your card moved, folded, $count': [
+          text(EndCopy.hanged),
+          headline(EndCopy.youWinVillage),
+          text(NightCopy.you),
+          text(EndCopy.now),
+          text(count),
+          button(EndCopy.whatHappened),
+          button(EndCopy.leave),
+          button(EndCopy.playAgain),
+        ],
       // The reveal at the stamp: the word on the hanged card, the banner
       // just out, the foot live.
       'reveal, the stamp': [
@@ -676,6 +701,8 @@ const _storyLines = [
   StoryCopy.now,
   StoryCopy.copiesA,
   StoryCopy.copiesAn,
+  StoryCopy.passes,
+  StoryCopy.inMiddle,
 ];
 
 const _endYouLines = [
@@ -714,6 +741,13 @@ final spoken = [
   EndCopy.cardYou,
   EndCopy.cardPicked,
   EndCopy.wasRole,
+  EndCopy.spokenStayed,
+  EndCopy.spokenSwap,
+  EndCopy.youSwapped,
+  EndCopy.youSwappedMiddle,
+  EndCopy.swappedWithYou,
+  EndCopy.swappedYouAnd,
+  EndCopy.spokenSwaps,
   EndCopy.hangedWord,
   EndCopy.diedWord,
   EndCopy.wonWord,
