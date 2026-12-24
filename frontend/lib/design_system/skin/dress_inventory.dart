@@ -386,7 +386,7 @@ const inventory = <PartEntry>[
     'primitives/viewfinder.dart',
     plain: 'a paper window with four corners; a closed one is outlined',
     paper:
-        'the same window; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
+        'the same window in a torn frame; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
   ),
   // ---- The end board
   PartEntry(
@@ -541,7 +541,6 @@ const notAComponent = <String, String>{
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
   'primitives/drawn.dart': 'the allow-list of drawings',
-  'primitives/faint_art.dart': 'a faint picture behind a screen',
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',
