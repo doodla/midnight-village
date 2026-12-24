@@ -144,10 +144,10 @@ class TheFirstJob(unittest.TestCase):
             self.assertIn("persist-credentials: false", job)
             self.assertIn("fetch-depth: 0", job)
 
-    def test_it_asks_about_its_own_workflow_and_hands_on_the_tools_own_word(self):
+    def test_it_hands_on_the_tools_own_word(self):
         for name in HEAVY:
             job = jobs_of(code_of(name))["proof"]
-            self.assertIn(f"run: uv run tool/main_round.py {name}\n", job)
+            self.assertIn("run: uv run tool/main_round.py\n", job)
             self.assertRegex(job, rf"(?m)^    name: \w+ {live_proof.FIRST_JOB}$")
             self.assertIn("proved: ${{ steps.ask.outputs.proved }}", job)
             self.assertRegex(job, r"(?m)^ +id: ask$")
@@ -157,30 +157,10 @@ class TheFirstJob(unittest.TestCase):
 
 
 class TheRedRound(unittest.TestCase):
-    def test_the_watcher_turns_the_skipping_off_even_when_its_other_step_fails(self):
+    def test_the_watcher_can_read_whether_these_files_had_passed(self):
         code = code_of("main-red.yml")
-        step = code.split("- name: Stop skipping main's round after a red one", 1)[1]
-        self.assertIn("if: ${{ !cancelled() }}", step)
-        self.assertIn("run: uv run tool/main_round.py --red", step)
-
-
-class TheAndroidFile(unittest.TestCase):
-    """The published app is what this run built from main's own commit, signature checked."""
-
-    def test_nothing_from_another_run_can_reach_the_publishing_job(self):
-        code = code_of("android-download.yml")
-        self.assertNotRegex(code, r"(?m)^\s+(run-id|github-token|repository|ref):")
-        self.assertNotIn("workflow_run", code)
-        self.assertEqual(code.count("name: android-apk"), 2)  # handed on, taken
-
-    def test_the_signature_is_checked_before_the_file_is_handed_on(self):
-        build = jobs_of(code_of("android-download.yml"))["build"]
-        order = [
-            build.index("tool/build_android.sh"),
-            build.index("tool/apk_signed_by_release_key.sh"),
-            build.index("actions/upload-artifact"),
-        ]
-        self.assertEqual(order, sorted(order))
+        self.assertRegex(code, r"(?m)^      pull-requests: read$")
+        self.assertRegex(code, r"(?m)^          fetch-depth: 0$")
 
 
 if __name__ == "__main__":

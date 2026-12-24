@@ -1323,29 +1323,6 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.tool.gh = lambda *_a: json.dumps(runs)
         self.assertFalse(self.tool.newest_passed("Flutter Tests"))
 
-    def test_a_skipped_round_turns_no_red_main_green(self):
-        first, part = "App files already passed", "Widget Tests"
-        runs = [
-            {
-                "status": "completed",
-                "conclusion": ended,
-                "event": "push",
-                "databaseId": n,
-            }
-            for n, ended in ((3, "success"), (2, "success"), (1, "failure"))
-        ]
-        jobs = {3: {first: "success", part: "skipped"}, 2: {part: "success"}}
-        self.tool.gh = lambda *a: json.dumps(
-            {"jobs": [{"name": n, "conclusion": c} for n, c in jobs[int(a[2])].items()]}
-            if a[1] == "view"
-            else runs
-        )
-        self.assertTrue(self.tool.newest_passed("Flutter Tests"))
-        jobs[2] = jobs[3]
-        self.assertFalse(self.tool.newest_passed("Flutter Tests"))
-        del runs[2]  # only skipped ones are left to see
-        self.assertFalse(self.tool.newest_passed("Flutter Tests"))
-
     def test_a_live_check_that_failed_by_hand_is_not_green_by_an_older_one(self):
         runs: list[dict] = [
             {
@@ -1356,7 +1333,6 @@ class WorkflowMainIsRed(unittest.TestCase):
             {"status": "completed", "conclusion": "success", "event": "push"},
         ]
         self.tool.gh = lambda *_a: json.dumps(runs)
-        self.tool.skipped = lambda _run: False
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
         self.assertTrue(self.tool.newest_passed("Flutter Tests"))
         runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again

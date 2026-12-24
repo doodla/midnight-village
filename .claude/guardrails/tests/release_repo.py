@@ -74,6 +74,7 @@ class GitHub:
         self.pulls: list[dict] = []
         self.events: dict[int, list[dict]] = {}
         self.asked: list[str] = []
+        self.issues: object = []  # the open ones, odd answers too
 
     def check(self, commit: str, event: str, branch: str, **over) -> list[dict]:
         """The three workflows ran on `commit` and passed."""
@@ -94,6 +95,7 @@ class GitHub:
                 "display_title": f"the merge at {commit[:10]}",
                 "run_started_at": "2026-01-01T00:00:00Z",
                 "updated_at": "2026-01-01T00:10:00Z",
+                "html_url": f"https://github.com/{NAME}/actions/runs/{number}",
                 "repository": {"full_name": NAME},
                 "head_repository": {"full_name": NAME},
                 **over,
@@ -105,18 +107,18 @@ class GitHub:
             made.append(run)
         return made
 
-    def skipped_round(self, commit: str, event="push", branch="main") -> list[dict]:
-        """The round as GitHub shows a skipped one: each run a success, its checks skipped. A
-        skipped matrix job is never filled in: "Screens strict at 360" is not there at all."""
-        runs = self.check(commit, event, branch)
+    def skipped_round(self, commit: str) -> list[dict]:
+        """A round main skipped, as GitHub shows it: each run a success, its checks skipped. A
+        skipped matrix job's name is never filled in: "Screens strict at 360" is not there."""
+        runs = self.check(commit, "push", "main")
         for run in runs[:2]:
-            jobs = {
-                re.sub(r"\d+$", "${{ matrix.width }}", job["name"]): "skipped"
+            names = {
+                re.sub(r"\d+$", "${{ matrix.width }}", job["name"])
                 for job in self.jobs[run["id"]]
             }
-            jobs[f"Some {live_proof.FIRST_JOB}"] = "success"
             self.jobs[run["id"]] = [
-                {"name": name, "conclusion": ended} for name, ended in jobs.items()
+                {"name": f"Some {live_proof.FIRST_JOB}", "conclusion": "success"},
+                *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
             ]
         return runs
 
@@ -137,6 +139,8 @@ class GitHub:
 
     def __call__(self, path: str, *more: str) -> object:
         self.asked.append(path)
+        if path.startswith("issues?"):
+            return self.issues
         url = urlsplit(path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if m := re.fullmatch(r"actions/runs/(\d+)/jobs", url.path):

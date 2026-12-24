@@ -19,14 +19,11 @@ A proof holds only when ALL of this is true (each has a deliberate break in
    this repository's own workflow runs, never from a check's name alone: anybody's
    workflow can post a check named "Widget Tests". Skipped and neutral are not success; a
    check that needed a second attempt is a doubt.
-3. **Main is not red, and main has caught up.** Main repeats its checks only at a doubt
-   (tool/main_round.py), so a skipped check on main is neither a pass nor a failure:
-   - the newest finished run of each workflow on main passed;
-   - a commit at or after what is live passed main's own round, or its round was skipped
-     and what proved it still does (`main_passed`);
-   - main's last full round (`last_full`) passed, at most `ROUND_DUE_AFTER` changes and
-     `ROUND_DUE_AFTER_HOURS` hours ago. So what is live is at most that far ahead of it,
-     and a red main closes the short way until main is green again.
+3. **Main is not red, and main has caught up.** The newest finished run of each workflow
+   on main passed, and so did main's own checks on a commit at or after what is live: in
+   full, or skipped because of this same proof (tool/main_round.py), which must still
+   hold. At most `ROUND_DUE_AFTER` changes and a day ago they passed in full (`last_full`).
+   A red main closes the short way until main is green again.
 4. **It does not vouch for itself.** Nothing that decides which checks run, how, or what is
    built and released (`PROTECTED`: the libraries too, which can bring migrations) changed
    since that full round. A changed test is not in this: it is read in review.
@@ -54,8 +51,9 @@ MOVE_STEP = "Move the live branches"  # the step of its other job that puts main
 DUE_AFTER = 10  # changes on main since the last try, and the next is due
 AT_MOST = 20  # changes without one; then a release waits for it
 ROUND_DUE_AFTER = 25  # changes on main since its last full round: this one runs in full
-ROUND_DUE_AFTER_HOURS = 26  # a day, and two hours to spare
-FIRST_JOB = "files already passed"  # how the job that may skip a round ends its name
+FIRST_JOB = (
+    "files already passed"  # how the job that may skip main's round ends its name
+)
 DESCRIPTION = "PR description"
 # What decides which checks run, how, and what is built and goes live.
 PROTECTED = re.compile(
@@ -100,6 +98,14 @@ def _text(row: object, *path: str) -> str:
     return row
 
 
+def skipped(jobs: list[dict]) -> bool:
+    """A round main skipped: its first job said yes and nothing else ran. Told by every job:
+    GitHub never fills in the name of a skipped matrix job."""
+    first = [j for j in jobs if _text(j, "name").endswith(FIRST_JOB)]
+    rest = {j.get("conclusion") for j in jobs if j not in first}
+    return [j.get("conclusion") for j in first] == ["success"] and rest == {"skipped"}
+
+
 class Proof:
     """One question about one merged commit. `git` is promote_live's, `api` a GET."""
 
@@ -130,12 +136,11 @@ class Proof:
         )
 
     def fetched(self, ref: str, commit: str) -> bool:
-        """Whether `commit` is here; `ref` is asked for only when it is not."""
-        here = ("cat-file", "-e", f"{commit}^{{commit}}")
-        if self.git(*here, check=False).returncode == 0:
-            return True
         self.git("fetch", "-q", "--no-tags", "origin", ref, check=False)
-        return self.git(*here, check=False).returncode == 0
+        return (
+            self.git("cat-file", "-e", f"{commit}^{{commit}}", check=False).returncode
+            == 0
+        )
 
     def changed(self, older: str, newer: str) -> list[str]:
         return self.out(
@@ -207,10 +212,11 @@ class Proof:
     def jobs_of(self, run: dict) -> list[dict]:
         return _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
 
-    def green(self, commit: str, event: str, branch: str, first_try: bool) -> None:
+    def green(self, commit: str, event: str, branch: str, first_try: bool) -> list[str]:
         """Every required check succeeded on `commit`, in this repository's own runs; with
-        `first_try` (a proof) every such run did, at its first attempt."""
-        runs = self.runs_on(commit, event)
+        `first_try` (a proof) every such run did, at its first attempt. The link of each
+        workflow's run, or '' where main skipped its round: that proves nothing itself."""
+        runs, links = self.runs_on(commit, event), []
         for path, wanted in self.workflows(commit).items():
             mine = self.own(runs, path, commit, event, branch)
             if mine and (not first_try or wanted == [DESCRIPTION]):
@@ -230,10 +236,15 @@ class Proof:
                     raise Doubt(f"{path} needed a second attempt on {commit[:10]}")
             newest = max(mine, key=lambda r: r["id"])
             jobs = self.jobs_of(newest)
+            if (event, branch) == ("push", "main") and skipped(jobs):
+                links.append("")
+                continue
+            links.append(_text(newest, "html_url"))
             for name in wanted:
                 ended = [j.get("conclusion") for j in jobs if j.get("name") == name]
                 if ended != ["success"]:
                     raise Doubt(f"{name} on {commit[:10]}: {ended or 'did not run'}")
+        return links
 
     def on_main(self, workflow: str) -> list[dict]:
         return _list(
@@ -246,13 +257,12 @@ class Proof:
 
     def ended_on_main(self, workflow: str) -> list[dict]:
         """The finished runs of a workflow on main, newest first; one that a newer merge
-        cut off says nothing, unless it was run again: it was red then (see `tries`)."""
+        cut off says nothing."""
         runs = self.on_main(workflow)
         ended = [
             r
             for r in runs
-            if r.get("run_attempt") != 1
-            or (r.get("status") == "completed" and r.get("conclusion") != "cancelled")
+            if r.get("status") == "completed" and r.get("conclusion") != "cancelled"
         ]
         if not ended:
             raise Doubt(f"no finished run of {workflow} on main")
@@ -288,69 +298,31 @@ class Proof:
             self.out("rev-list", "--first-parent", "--count", f"{older}..{newer}")
         )
 
-    def last_full(self, path: str, commit: str) -> dict:
-        """The newest run of a workflow on main in which nothing was skipped, or a doubt when
-        it is red, too old or too many changes back."""
+    def last_full(self, commit: str) -> str:
+        """Where main last ran every check and passed, at most a day and `ROUND_DUE_AFTER`
+        changes ago; of several workflows, the one furthest back."""
         line = self.out(
             "rev-list", "--first-parent", f"--max-count={ROUND_DUE_AFTER}", commit
         ).splitlines()
-        wanted = self.workflows(commit)[path]
-        for run in self.ended_on_main(path.rsplit("/", 1)[1]):
-            sha, event = _text(run, "head_sha"), _text(run, "event")
-            if event not in ("push", "schedule"):
-                continue
-            if not self.own([run], path, sha, event, "main"):
-                continue
-            if run.get("conclusion") != "success":
-                raise Doubt(f"main is red ({path} at {sha[:10]})")
-            if sha not in line:
-                continue
-            ended = {j.get("name"): j.get("conclusion") for j in self.jobs_of(run)}
-            if any(ended.get(name) != "success" for name in wanted):
-                continue  # a skipped round says nothing new
-            began = datetime.fromisoformat(_text(run, "run_started_at"))
-            if now() - began > timedelta(hours=ROUND_DUE_AFTER_HOURS):
-                raise Doubt(
-                    f"main's last full round is over {ROUND_DUE_AFTER_HOURS} hours old"
-                )
-            return run
-        raise Doubt(f"no full round of {path} in main's last {ROUND_DUE_AFTER} changes")
-
-    def main_passed(self, commit: str) -> str:
-        """What says main's checks passed on `commit`: its own round, or, where that was
-        skipped, what proved it. NotYet while it may still come."""
-        runs, skipped = self.runs_on(commit, "push"), False
+        found = []
         for path, wanted in self.workflows(commit).items():
-            mine = self.own(runs, path, commit, "push", "main")
-            if not mine:
-                raise NotYet(f"{path} has no run on {commit[:10]}")
-            newest = max(mine, key=lambda r: r["id"])
-            if newest.get("status") != "completed":
-                raise NotYet(f"{path} is still running on {commit[:10]}")
-            if newest.get("conclusion") != "success":
-                raise Doubt(f"{path} ended {newest.get('conclusion')} on {commit[:10]}")
-            jobs = {_text(j, "name"): j.get("conclusion") for j in self.jobs_of(newest)}
-            first = [end for name, end in jobs.items() if name.endswith(FIRST_JOB)]
-            rest = {end for name, end in jobs.items() if not name.endswith(FIRST_JOB)}
-            # by every job: GitHub never fills in the name of a skipped matrix job
-            if first == ["success"] and rest == {"skipped"}:
-                skipped = True
-            elif {jobs.get(name) for name in wanted} != {"success"}:
-                raise Doubt(f"{path} did not pass in full on {commit[:10]}")
-        if not skipped:
-            return "main's own round"
-        ((_, pull),) = self.carried(f"{commit}^", commit)
-        return self.before_the_merge(commit, pull)
-
-    def where_skipped(self, commit: str) -> tuple[list[str], list[str]]:
-        """(failed, not done) of main's checks on a commit where one was skipped."""
-        try:
-            self.main_passed(commit)
-        except NotYet as doubt:
-            return [], [str(doubt)]
-        except Doubt as doubt:
-            return [str(doubt)], []
-        return [], []
+            for run in self.ended_on_main(path.rsplit("/", 1)[1]):
+                sha = _text(run, "head_sha")
+                if sha not in line or not self.own([run], path, sha, "push", "main"):
+                    continue
+                if run.get("conclusion") != "success":
+                    raise Doubt(f"main is red ({path} at {sha[:10]})")
+                ended = {j.get("name"): j.get("conclusion") for j in self.jobs_of(run)}
+                if any(ended.get(name) != "success" for name in wanted):
+                    continue  # a skipped round says nothing new
+                began = datetime.fromisoformat(_text(run, "run_started_at"))
+                if now() - began > timedelta(days=1):
+                    raise Doubt("main's last full round is over a day old")
+                found.append(line.index(sha))
+                break
+            else:
+                raise Doubt(f"no full round of {path} in {ROUND_DUE_AFTER} changes")
+        return line[max(found)]
 
     # ---- the conditions ----
 
@@ -399,8 +371,8 @@ class Proof:
                 )
 
     def caught_up(self, commit: str, live: str) -> str:
-        """Main's checks passed at or after what is live, before the merge; the commit of
-        main's last full round (of several workflows, the one furthest back)."""
+        """Main's checks passed at or after what is live, before the merge, and where one
+        was skipped its proof still holds. The commit of main's last full round."""
         line = self.out(
             "rev-list", "--first-parent", f"--max-count={LOOK_BACK}", f"{commit}^"
         ).splitlines()
@@ -411,18 +383,14 @@ class Proof:
         why: Doubt | None = None
         for older in line[: line.index(live) + 1]:
             try:
-                self.main_passed(older)
-                break
+                if not all(self.green(older, "push", "main", first_try=False)):
+                    self.before_the_merge(older)
+                return self.last_full(commit)
             except Doubt as doubt:
                 # a run still going may settle it; an ended one will not
                 why = doubt if why is None or isinstance(doubt, NotYet) else why
-        else:
-            assert why is not None
-            raise type(why)(f"main has not finished checking what is live: {why}")
-        full = [
-            _text(self.last_full(p, commit), "head_sha") for p in self.workflows(commit)
-        ]
-        return max(full, key=lambda sha: self.since(sha, commit))
+        assert why is not None
+        raise type(why)(f"main has not finished checking what is live: {why}")
 
     def carried(self, live: str, commit: str) -> list[tuple[str, dict]]:
         """(merge, its pull request) of every merge after `live`, oldest first."""
@@ -481,8 +449,8 @@ class Proof:
         events = _list(self.api(f"issues/{number}/events?per_page=100"))
         if any(re.search("base_(ref|change)", _text(e, "event")) for e in events):
             raise Doubt(f"#{number} once had another base")
-        self.green(head, "pull_request", branch, first_try=True)
-        return f"#{number}'s own checks, on {head[:10]}"
+        links = self.green(head, "pull_request", branch, first_try=True)
+        return f"#{number}'s own checks, on {head[:10]}: {' '.join(links)}"
 
     def by_a_joined_branch(self, commit: str) -> str:
         want, why = self.tree(commit), None
@@ -494,14 +462,17 @@ class Proof:
                 continue
             branch = ref.removeprefix("refs/heads/")
             try:
-                self.green(tip, "push", branch, first_try=True)
-                return f"the joined checks of {branch}, on {tip[:10]}"
+                links = self.green(tip, "push", branch, first_try=True)
+                return (
+                    f"the joined checks of {branch}, on {tip[:10]}: {' '.join(links)}"
+                )
             except Doubt as doubt:
                 why = doubt
         raise why or Doubt("no joined branch has this tree")
 
-    def before_the_merge(self, commit: str, pull: dict) -> str:
-        """Every required check passed on exactly this tree before it was merged."""
+    def before_the_merge(self, commit: str) -> str:
+        """Every required check passed on exactly this tree before it was on main."""
+        ((_, pull),) = self.carried(f"{commit}^", commit)
         try:
             return self.by_its_own_checks(commit, pull)
         except Doubt as own:
@@ -530,7 +501,6 @@ class Proof:
         itself = [p for p in self.changed(checked, commit) if PROTECTED.match(p)]
         if itself:
             raise Doubt(f"it changes what checks or releases it ({itself[0]})")
-        carried = self.carried(live, commit)
-        for _, pull in carried:
+        for _, pull in self.carried(live, commit):
             self.described(pull)
-        return self.before_the_merge(commit, carried[-1][1])
+        return self.before_the_merge(commit)

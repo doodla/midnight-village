@@ -5,7 +5,7 @@
 # ///
 """Says when main is red, in one place, and takes it back when main is green.
 
-A merge is checked again on main itself unless its files already passed every check
+A merge is checked again on main itself unless the same files already passed
 (tool/main_round.py), and the recorded breaks run once a week.
 Two pull requests that were each green can still break main between them, and
 until now nobody was told: the next builder met the failure as if it were theirs.
@@ -13,10 +13,11 @@ until now nobody was told: the next builder met the failure as if it were theirs
 Run by .github/workflows/main-red.yml after each of main's own runs:
 - a run failed and no issue is open: open ONE issue, "main is red", naming the
   check, the run and the merge it ran on (that merge, or one since the last green
-  run: a newer merge replaces an older one's run);
+  run: a newer merge replaces an older one's run), and whether these same files had
+  passed before they were merged;
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
-  workflow on main that was not skipped has passed, close it.
+  workflow on main has passed, close it.
 
 usage: tool/main_red.py     (reads the run from the workflow's environment; needs `gh`)
 """
@@ -26,7 +27,8 @@ import os
 import subprocess
 import sys
 
-from live_proof import FIRST_JOB
+import promote_live
+from live_proof import Doubt
 
 TITLE = "main is red"
 WATCHED = (
@@ -94,15 +96,6 @@ def open_issue() -> int | None:
     return next((i["number"] for i in found if i["title"].startswith(TITLE)), None)
 
 
-def skipped(run: dict) -> bool:
-    """A round skipped because its files had passed before: GitHub calls it a success, and
-    it says nothing of the red one it came after."""
-    jobs = json.loads(gh("run", "view", str(run["databaseId"]), "--json", "jobs"))
-    ended = {j["name"]: j["conclusion"] for j in jobs["jobs"]}
-    rest = {end for name, end in ended.items() if not name.endswith(FIRST_JOB)}
-    return len(ended) > 1 and rest == {"skipped"}
-
-
 def newest_passed(workflow: str) -> bool:
     """Its newest run on main itself passed, or it never ran there. A pull request's branch
     in someone's copy can be called main too. A run by hand counts for the weekly breaks
@@ -119,28 +112,35 @@ def newest_passed(workflow: str) -> bool:
             "--workflow",
             workflow,
             "--limit",
-            "40",
+            "20",
             "--json",
-            "conclusion,status,event,attempt,databaseId",
+            "conclusion,status,event,attempt",
         )
     )
     # the next try of the live game may be ten changes away: one that failed by hand counts,
     # run again and cut off too (tool/live_proof.py `tries`)
-    own = [
-        r
-        for r in runs
-        if r["event"] in started
-        or (
-            workflow == LIVE
-            and r["conclusion"] != "success"
-            and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
-        )
-    ]
-    for run in own:
-        passed = (run["status"], run["conclusion"]) == ("completed", "success")
-        if not (passed and workflow in ROUNDS and skipped(run)):
-            return passed
-    return not own
+    own = next(
+        (
+            r
+            for r in runs
+            if r["event"] in started
+            or (
+                workflow == LIVE
+                and r["conclusion"] != "success"
+                and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
+            )
+        ),
+        None,
+    )
+    return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
+
+
+def passed_before(sha: str) -> str:
+    """The run in which exactly these files had passed every check, or ''."""
+    try:
+        return promote_live.proof().before_the_merge(sha)
+    except (Doubt, promote_live.Refused, *promote_live.UNKNOWN_SHAPE):
+        return ""
 
 
 def main() -> int:
@@ -161,6 +161,11 @@ def main() -> int:
         weekly=workflow == WEEKLY,
     )
     line = f"**{workflow}** failed on main at {merge}: {url}"
+    if action in ("open", "add") and workflow in ROUNDS:
+        if how := passed_before(os.environ["RUN_SHA"]):
+            line = (
+                f"**{workflow}** passed in {how}, failed here: {url}, main at {merge}"
+            )
     if workflow == LIVE:  # the live game is tried once in ten changes or more
         line += " (the run's summary lists every change since the last try that passed)"
     if action == "open":

@@ -58,8 +58,8 @@ env:
 jobs:
   # After a merge: did every required check already pass on exactly these files? Only a clear
   # yes skips the jobs below; if this job fails, is cut off or says anything else, they all
-  # run. Skipped itself (no machine, no wait) on anything but a push to main, and when a
-  # person runs main's round again: that one is full.
+  # run. It is skipped itself on anything but a push to main, and on a second attempt: that
+  # one is full.
   proof:
     name: App files already passed
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
@@ -73,7 +73,6 @@ jobs:
       pull-requests: read
     outputs:
       proved: ${{ steps.ask.outputs.proved }}
-      by: ${{ steps.ask.outputs.by }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -90,7 +89,7 @@ jobs:
         id: ask
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run tool/main_round.py flutter-tests.yml
+        run: uv run tool/main_round.py
 
   # ─── Analyze and Format ────────────────────────────────────────────────────
   # The same two recipes the local commit gate runs for frontend changes, and the

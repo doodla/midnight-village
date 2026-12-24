@@ -1,6 +1,6 @@
 # Main is red: say so in one place, and take it back when main is green.
 #
-# A merge is checked again on main itself unless its files already passed every check
+# A merge is checked again on main itself unless the same files already passed
 # (tool/main_round.py), and the recorded breaks run once a week. Two pull requests that were
 # each green can still break main between them, and the next builder would meet the failure
 # as if it were theirs. After each of main's own runs, tool/main_red.py opens ONE
@@ -8,8 +8,7 @@
 # every watched workflow on main has passed.
 #
 # It is not a check on a pull request and not a required check: it only reads runs and
-# writes that issue, and one more after a red round, which only a person closes: until then
-# no round is skipped (tool/main_round.py). guardrails/tests/test_workflows.py holds it to that.
+# writes that one issue. guardrails/tests/test_workflows.py holds it to that.
 name: Main Is Red
 
 on:
@@ -30,11 +29,13 @@ jobs:
     permissions:
       contents: read
       actions: read
-      issues: write  # "main is red", and the one that stops the skipping (main_round.py)
+      issues: write  # the one "main is red" issue, nothing else
+      pull-requests: read  # whether the same files had passed before the merge
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # the merge and its pull request, to compare their files
           persist-credentials: false  # main_red.py writes the issue through gh, not git
 
       - name: Install uv
@@ -51,14 +52,3 @@ jobs:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_COMMIT: ${{ github.event.workflow_run.head_commit.message }}
         run: uv run tool/main_red.py
-
-      # The first red round: main checks every merge in full until a person closes that issue.
-      - name: Stop skipping main's round after a red one
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: uv run tool/main_round.py --red

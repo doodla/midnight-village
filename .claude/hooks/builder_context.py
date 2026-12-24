@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "guardrails"))
@@ -32,7 +33,10 @@ from agent_defs import repo_agents
 
 from change_base import MAIN
 
+BEGAN = time.monotonic()
 CAP = 150
+PATIENCE = 12  # seconds for all of git's answers: settings.json gives the hook 15
+UNKNOWN = "(not known: git did not answer in time)"
 DIFF_LINES = 40
 NEW_FILES = 40
 LINE_CHARS = 200
@@ -60,14 +64,23 @@ def builder(hook: dict) -> bool:
 
 
 def git(cwd: str, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-C", cwd, *args], capture_output=True, text=True, timeout=10
-    )
+    """What git says, or UNKNOWN: one slow answer must not cost the rest of the summary."""
+    left = BEGAN + PATIENCE - time.monotonic()
+    try:
+        done = subprocess.run(
+            ["git", "-C", cwd, *args],
+            capture_output=True,
+            text=True,
+            timeout=max(0.1, left),
+        )
+    except subprocess.TimeoutExpired:
+        return UNKNOWN
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def compact(hook: dict) -> str:
     cwd = hook.get("cwd") or os.getcwd()
+    top = git(cwd, "rev-parse", "--show-toplevel")
     branch = git(cwd, "branch", "--show-current") or "(no branch)"
     left = git(cwd, "merge-base", MAIN, "HEAD")
     stat = git(cwd, "diff", "--stat", left).splitlines() if left else []
@@ -78,19 +91,23 @@ def compact(hook: dict) -> str:
             stat[-1],
         ]
     stat = [line[:LINE_CHARS] for line in stat]
-    if not left:
+    if UNKNOWN in (left, *stat):
+        stat = [UNKNOWN]
+    elif not left:
         stat = [f"({MAIN} not found, so no base to compare with)"]
     elif not stat:
         stat = [f"(no change from {MAIN})"]
     porcelain = git(cwd, "status", "--porcelain", "--untracked-files=all")
     new = [x[3:] for x in porcelain.splitlines() if x.startswith("?? ")]
+    if porcelain == UNKNOWN:
+        new = [UNKNOWN]
     if len(new) > NEW_FILES:
         new = [*new[:NEW_FILES], f"... {len(new) - NEW_FILES} more"]
     new = [line[:LINE_CHARS] for line in new]
     facts = [
         "",
         "Facts to carry over as they are:",
-        f"- worktree: {git(cwd, 'rev-parse', '--show-toplevel') or cwd}",
+        f"- worktree: {cwd if top in ('', UNKNOWN) else top}",
         f"- branch: {branch}",
         f"- `git diff --stat` from where it left {MAIN}:",
         *(f"    {line}" for line in stat),

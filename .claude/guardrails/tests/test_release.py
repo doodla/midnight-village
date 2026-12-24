@@ -212,10 +212,6 @@ class Groups(ReleaseRepo):
             release.finish(["1"], say=self.said.append)
         self.assertIn(f"the merge at {self.first[:10]}", str(raised.exception))
         self.assertIn("about 7 min left", str(raised.exception))
-        for number in range(100, 120):  # skipped rounds: over at once
-            quick = self.github.check(f"{number:040}", "push", "main")[1]
-            quick["updated_at"] = "2026-01-01T00:00:20Z"
-        self.refuses("about 7 min left", "1", step=release.finish)
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
 

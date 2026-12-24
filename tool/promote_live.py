@@ -384,16 +384,17 @@ def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
     asks = 0
     while True:
         failed, waiting = check_state(check_runs(sha), required)
-        if any(name.endswith("(skipped)") for name in failed):
-            failed, waiting = proof().where_skipped(sha)
+        if proved:  # main skips its round on this same proof: a doubt wants real checks
+            waiting += [name for name in failed if name.endswith("(skipped)")]
+            failed = [name for name in failed if name not in waiting]
         if failed and remote_head(MAIN.split("/", 1)[1]) != sha:
             # a newer merge cut these off (they read as failed): its own run releases both
             waiting = failed
         elif failed:
             raise Refused(
                 f"main is red at {sha[:10]}: {', '.join(failed)}. Nothing moved, so players"
-                " keep the last green build. The fix is a new merge to main (the 'main is"
-                " red' issue tracks it); that merge's run promotes it."
+                " keep the last green build. Fix: a new merge to main, whose run promotes it;"
+                " if only skipped, run all jobs of both test workflows again, then this one."
             )
         if not waiting:
             say(f"main's {len(required)} required checks passed on {sha[:10]}.")
@@ -402,14 +403,13 @@ def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
             answer = proved()
             if answer:
                 return
-            if answer is False:
-                proved = None
+            proved = proved if answer is None else None
         asks += 1
         if clock() >= deadline:
             raise Refused(
-                f"after {seconds // 60} minutes main's checks on {sha[:10]} are still not"
-                f" done: {', '.join(waiting)}. Nothing moved. The next merge's run tries"
-                " again; or run 'Deployed Check' by hand once they finish."
+                f"after {seconds // 60} minutes main's checks on {sha[:10]} are still not done:"
+                f" {', '.join(waiting)}. Nothing moved. The next merge's run tries again; or"
+                " run 'Deployed Check' by hand once they finish."
             )
         say(
             f"waiting for main's checks on {sha[:10]}: {len(waiting)} not done ({waiting[0]}, ...)"
