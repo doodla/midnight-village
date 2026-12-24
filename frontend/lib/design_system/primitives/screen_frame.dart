@@ -68,7 +68,6 @@ class ScreenFrame extends StatelessWidget {
     this.fitsHeight = false,
     this.minBodyHeight,
     this.foot,
-    this.backdrop,
     this.dress,
     this.mood,
     this.moodLight = MoodLight.standard,
@@ -155,10 +154,6 @@ class ScreenFrame extends StatelessWidget {
   /// so where the slot and the body scroll together the button on it stays
   /// on the screen (08 and 09's cobbles, `SquareFoot`).
   final Widget? foot;
-
-  /// Drawn on the ground behind everything, never taking a touch (the
-  /// scanner's faint village, `FaintArt`).
-  final Widget? backdrop;
 
   /// How the screen is dressed: [Dress.plain] (the look the game has today)
   /// or [Dress.paper] (torn, grained, pinned paper in a mood of light). The
@@ -515,13 +510,6 @@ class ScreenFrame extends StatelessWidget {
             )
           else if (ink != null)
             CustomPaint(painter: GroundPaint(colors.ground, ink)),
-          if (backdrop case final backdrop?)
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: IgnorePointer(child: backdrop),
-              ),
-            ),
           if (standing != null)
             Align(
               alignment: Alignment.topCenter,

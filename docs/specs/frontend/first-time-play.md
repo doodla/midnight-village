@@ -76,7 +76,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 exit stays locked until the thing is done) and holds in every game on every phone. A tap on a locked gate replays
 that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a friend's phone). A cue never adds a wait.
 
-**Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8). A reveal counts
+**Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
 up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb. Every phone has a face at the same moment, so a held
