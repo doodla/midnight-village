@@ -77,6 +77,7 @@ class FaceDownCard extends StatefulWidget {
     super.key,
     this.size = FaceDownSize.player,
     this.owner,
+    this.signOnly = false,
     this.ownerName,
     this.caption,
     this.selected = false,
@@ -96,6 +97,9 @@ class FaceDownCard extends StatefulWidget {
 
   final FaceDownSize size;
   final TokenId? owner;
+
+  /// The [owner]'s token alone, [cardWidth] wide, in the card's place.
+  final bool signOnly;
   final String? ownerName;
   final String? caption;
   final bool selected;
@@ -327,7 +331,9 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (owner case final owner?)
+        if (widget.signOnly)
+          lit(_sign(context, owner, width))
+        else if (owner case final owner?)
           lit(
             Stack(
               clipBehavior: Clip.none,

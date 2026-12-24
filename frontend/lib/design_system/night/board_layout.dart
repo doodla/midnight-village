@@ -35,6 +35,9 @@ part 'board_layout_table.dart';
 /// - The rows and the names settled, a card still under [smallest] takes the
 ///   gaps' room: they close up as far as it needs, never past a picked
 ///   card's lift. A board with its cards at [smallest] keeps its gaps.
+/// - A card still under [sign] is too small to be one: every seat is its
+///   friend's sign over the name instead, and the room goes to the band's
+///   cards.
 /// - The seats' rows are balanced and never leave one card alone on a row
 ///   (4 is 4 or 2 + 2, 7 is 4 + 3, 8 is 4 + 4, 9 is 5 + 4 or 3 + 3 + 3).
 /// - Of splits whose names are as good, where none keeps every card at
@@ -55,6 +58,7 @@ class BoardLayout {
     required this.rows,
     required this.columns,
     required this.cardWidth,
+    required this.signs,
     required this.bandCard,
     required this.bandCell,
     required this.bandHeight,
@@ -79,8 +83,11 @@ class BoardLayout {
   /// Alike, unless a name needs more to be read ([nameFloor]).
   final List<List<double>> columns;
 
-  /// A player's card.
+  /// A player's card, or their sign ([signs]).
   final double cardWidth;
+
+  /// The seats are the friends' signs, with no card ([sign]).
+  final bool signs;
 
   /// The player's own card and the table's three, in the band.
   final double bandCard;
@@ -182,6 +189,11 @@ class BoardLayout {
   /// The smallest card the board would rather not draw: 60% of the mocks'
   /// player card, still a thumb's width.
   static final smallest = FaceDownSize.player.mock.width * 0.6;
+
+  /// A seat's card narrower than this is its friend's sign instead, this
+  /// wide or as wide as the band's cards, up to [signMost].
+  static const sign = 28.0;
+  static const signMost = 34.0;
 
   /// A card narrower than this is hard to see: the gaps close up before a
   /// board draws one.

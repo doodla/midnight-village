@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/board_layout.dart';
+import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
@@ -166,6 +167,26 @@ List<String> _rowGaps(WidgetTester tester) {
   ];
 }
 
+/// What is wrong with the friends' signs: some seats a sign and some a card, "You"
+/// a sign, or a sign outside its sizes.
+List<String> _signs(WidgetTester tester) {
+  final cards = tester.widgetList<FaceDownCard>(find.byType(FaceDownCard));
+  final seats = [
+    for (final c in cards)
+      if (c.ownerName != null && c.ownerName != NightCopy.you) c,
+  ];
+  if (!seats.any((c) => c.signOnly)) return const [];
+  return [
+    if (!seats.every((c) => c.signOnly)) 'signs and cards among the seats',
+    for (final c in seats)
+      if (c.cardWidth! < BoardLayout.sign ||
+          c.cardWidth! > BoardLayout.signMost)
+        '"${c.ownerName}" has a sign ${c.cardWidth!.toStringAsFixed(1)} wide',
+    for (final c in cards)
+      if (c.signOnly && c.ownerName == NightCopy.you) 'You are a sign',
+  ];
+}
+
 /// The seats' cards (not the table's), grouped into rows by where they lie.
 List<int> _rows(WidgetTester tester) {
   final tops = <double, int>{};
@@ -244,6 +265,7 @@ void main() {
               for (final word in brokenWords(tester)) '$where: $word',
               for (final card in offBoard(tester)) '$where: $card',
               for (final gap in _rowGaps(tester)) '$where: $gap',
+              for (final sign in _signs(tester)) '$where: $sign',
               for (final MapEntry(key: name, value: size) in _nameSizes(
                 tester,
               ).entries)
@@ -430,6 +452,53 @@ void main() {
         },
       );
     }
+  }
+
+  for (final (phone, signs) in const [
+    (Size(375, 553), true),
+    (Size(360, 640), false),
+  ]) {
+    testWidgets('ten long names on a ${phone.width.round()} x '
+        '${phone.height.round()} phone: a friend is '
+        '${signs ? 'their sign' : 'a card'} over the name, said and picked as '
+        'ever, the table\'s cards and "You" are cards', (tester) async {
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        BoardPage(
+          viewer: Viewer.robber,
+          table: (me) => tableOf(
+            me,
+            add: 10 - NightSeat.seatsOf(me).length,
+            rename: longNames,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      final cards = tester
+          .widgetList<FaceDownCard>(find.byType(FaceDownCard))
+          .toList();
+      final seats = [
+        for (final c in cards)
+          if (c.ownerName != null && c.ownerName != NightCopy.you) c,
+      ];
+      expect(cards.length - seats.length, 4);
+      expect(cards.where((c) => c.signOnly), signs ? seats : isEmpty);
+      final backs = find.byType(CardBackPaper);
+      expect(backs, findsNWidgets(signs ? 4 : cards.length));
+
+      final friend = seats[1].ownerName!;
+      expect(
+        tester.getSemantics(card(friend)),
+        isSemantics(label: friend, isButton: true, hasTapAction: true),
+      );
+      await pressLikeAFinger(tester, card(friend));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<FaceDownCard>(card(friend)).selected, isTrue);
+      expect(find.text('Swap with $friend'), findsOneWidget);
+    });
   }
 
   testWidgets('the board is laid out from every name at the table: a long '

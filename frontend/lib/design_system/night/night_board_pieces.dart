@@ -273,6 +273,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       FaceDownCard(
         size: FaceDownSize.board,
         cardWidth: layout.cardWidth,
+        signOnly: layout.signs,
         nameSize: layout.nameSize,
         nameHeight: layout.nameHeights[row],
         tapExtra: layout.seatTapExtra,

@@ -1,7 +1,24 @@
 part of 'face_down_card.dart';
 
-/// The words on a card: the owner's name under the token.
+/// Whose card it is: the owner's name under the token, and the token that
+/// stands for a card too small to draw.
 mixin _FaceDownCardWords on State<FaceDownCard> {
+  /// The owner's token [width] wide, with a pick's mark on it.
+  Widget _sign(BuildContext context, TokenId? owner, double width) =>
+      PaperMarkCorner(
+        shown: widget.selected,
+        child: SizedBox.square(
+          dimension: width,
+          child: FittedBox(
+            child: PlayerToken(
+              owner,
+              size: TokenSize.card,
+              ringColor: widget.selected ? context.ground.selection : null,
+            ),
+          ),
+        ),
+      );
+
   /// The owner's name under the token.
   Widget _name(BuildContext context, String name) =>
       widget.youName && context.dress.isPaper

@@ -138,7 +138,9 @@ class _Table {
       _base * width * BoardLayout._safety / n.narrowest;
 
   /// [board], its gaps closed up as far as its cards need to be
-  /// [BoardLayout.smallest]. The rows and the names stay as they are.
+  /// [BoardLayout.smallest]; where they are still under [BoardLayout.sign],
+  /// the friends' signs in their place, if that gives the band larger cards.
+  /// The rows and the names stay as they are.
   BoardLayout closedUp(BoardLayout board) {
     var best = board;
     for (var step = 1; step <= _closings; step++) {
@@ -146,7 +148,9 @@ class _Table {
       final next = _Table._closing(this, step / _closings).lay(board.rows);
       if (next.layout.cardWidth > best.cardWidth) best = next.layout;
     }
-    return best;
+    if (best.cardWidth >= BoardLayout.sign) return best;
+    final signs = _Table._closing(this, 1).lay(board.rows, signs: true).layout;
+    return signs.bandCard > best.bandCard ? signs : best;
   }
 
   /// The names a place in the rows may hold: every phone leaves its own seat
@@ -179,7 +183,14 @@ class _Table {
     return [for (final n in needed) math.max(n, low)];
   }
 
-  _Candidate lay(List<int> rows) {
+  /// The best board of these [rows]; with [signs], a seat is its sign and
+  /// not a card, and the cards laid out are the band's.
+  _Candidate lay(List<int> rows, {bool signs = false}) {
+    double seat(double card) =>
+        signs ? card.clamp(BoardLayout.sign, BoardLayout.signMost) : card;
+    double seatHeight(double card) => signs
+        ? seat(card)
+        : BoardLayout.heightOf(card) + FaceDownCard.ownerTokenFor(card) / 2;
     double across(int count) =>
         room.width - (count - 1) * BoardLayout.columnGap;
     final column = across(rows.first) / rows.first;
@@ -267,10 +278,7 @@ class _Table {
     }
 
     double heightFor(double card) =>
-        rows.length *
-            (BoardLayout.heightOf(card) +
-                FaceDownCard.ownerTokenFor(card) / 2 +
-                FaceDownCard.nameGap) +
+        rows.length * (seatHeight(card) + FaceDownCard.nameGap) +
         nameHeights.reduce((a, b) => a + b) +
         (rows.length - 1) * _gap +
         _seatLabelRoom +
@@ -309,7 +317,7 @@ class _Table {
         for (var i = 0; i < count; i++) drawn(r, i),
     ].reduce(math.max);
     final seatColumn = [
-      card + BoardLayout.seatGap,
+      seat(card) + BoardLayout.seatGap,
       widestName / BoardLayout._safety + plate,
       BoardLayout.minTap,
     ].reduce(math.max);
@@ -335,7 +343,8 @@ class _Table {
       BoardLayout._(
         rows: rows,
         columns: columns,
-        cardWidth: card,
+        cardWidth: seat(card),
+        signs: signs,
         bandCard: band(card),
         bandCell: math.min(_bandMost, math.max(band(card), BoardLayout.minTap)),
         bandHeight: bandFor(card).height,
@@ -368,8 +377,7 @@ class _Table {
                 )),
       spare: math.max(0.0, room.height - heightFor(card)),
       tapHeight:
-          BoardLayout.heightOf(card) +
-          FaceDownCard.ownerTokenFor(card) / 2 +
+          seatHeight(card) +
           FaceDownCard.nameGap +
           nameHeights.reduce(math.min) +
           _seatTap,
