@@ -526,7 +526,8 @@ def persist_wave_results(
         rows[pid].night_action_data = data
         touched[pid] = rows[pid]
     # Both fields are written for every touched row (one read a moment ago): safe
-    # because every writer of a PlayerRole holds the Game row lock first, as this does.
+    # because every writer of these two holds the Game row lock first, as this does. (A
+    # read of ``/me/`` and a results ack write a column of their own without it.)
     PlayerRole.objects.bulk_update(
         list(touched.values()), ["current_role", "night_action_data"]
     )
