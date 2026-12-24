@@ -17,6 +17,8 @@ is kept while nothing it can see changes (tool/piece_kept.py). For a helper
 (tool/jobs.py's `foreground_reason` says when) the fast steps run now, and the rest as one
 job that returns at once: `just heavy --ask` answers in pieces.
 
+- A test of one side that reads a file of the other by its path runs when that file
+  changed (tool/app_tests.py).
 - Backend: `just check`, then every backend test in parallel (a few minutes;
   choosing among them does not pay, see `plan`); the migration tests when a
   migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
@@ -145,11 +147,19 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             steps.append(
                 ("the migration tests", "backend", ["just", "test-migrations"])
             )
-    if frontend or samples:
-        if frontend:
-            steps.append(("analyze", "frontend", ["just", "analyze"]))
-            steps.append(("format", "frontend", ["just", "flutter-format-check"]))
-        tests = app_tests.choose(ROOT, changed).tests
+    elif reading := app_tests.server_tests(ROOT, changed):
+        steps.append(
+            (
+                f"{len(reading)} server test files that read a changed app file",
+                "backend",
+                ["just", "test-backend", "-n", "auto", *reading],
+            )
+        )
+    if frontend:
+        steps.append(("analyze", "frontend", ["just", "analyze"]))
+        steps.append(("format", "frontend", ["just", "flutter-format-check"]))
+    tests = app_tests.choose(ROOT, changed).tests
+    if frontend or samples or tests:
         if tests:
             steps.append(
                 (
@@ -241,6 +251,8 @@ HEARTBEAT = 30
 
 
 def guess(what: str, command: list[str]) -> int:
+    if "server test files" in what:
+        return 20
     if "frontend test files" in what:
         files = sum(1 for part in command if part.endswith("_test.dart"))
         return FRONTEND_START + FRONTEND_FILE * files
