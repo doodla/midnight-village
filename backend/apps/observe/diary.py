@@ -66,7 +66,7 @@ _GAME = re.compile(r"game_[0-9a-f-]{36}")
 # (a list of name and value: only what changed is written). ``{7}`` is player 7, ``[..]``
 # several, told in the order of their letters. ``night`` is a part of it that begins;
 # ``day`` ends it, ``deal`` begins a game. ``people``: who would be dealt in, by id;
-# ``phone`` and ``here``: one's phone came or went. ``count``: a line of who is done. ``order`` is the evening's letters,
+# ``phone`` and ``here``: one's phone came or went; ``over``: its game has ended. ``count``: a line of who is done. ``order`` is the evening's letters,
 # shuffled.
 # What is known of the evening is read once and written once, however many entries.
 SCRIPT = """
@@ -146,7 +146,12 @@ end
 -- Whether this may be told: by night only that a part of it begins. The clock stops
 -- there, and runs again once it is day and every phone dealt in is here, or at the next
 -- deal.
+-- A phone's line belongs to one game: at the end it goes back to the table, which looks
+-- like a phone that is gone. It counts for the game being played, and no other.
 local function told(at, e)
+  if e.phone and known[at].game ~= KEYS[e.at] then return false end
+  if e.game then put(at, 'game', KEYS[e.game]) end
+  if e.over then put(at, 'game', '') end
   if e.people then put(at, 'seated', e.people) end
   if e.phone then put(at, 'here' .. e.phone, e.here and '1' or '') end
   if e.deal then
@@ -376,6 +381,8 @@ def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entr
             )
         elif event["type"] == "progress":
             entry["count"] = True
+        if event["type"] == "game.results":
+            entry["over"] = True
         if event["type"] == "game.started":
             entry["game"] = f"game_{event['game_id']}"
         kept.append(entry)

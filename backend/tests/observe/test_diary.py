@@ -404,6 +404,33 @@ def test_the_clock_stands_still_from_nightfall_to_the_talk(book, back):
     ]
 
 
+def test_a_phone_that_goes_back_to_the_table_is_not_told_as_gone(book):
+    """It lets the finished game's line go, now or when the next is dealt already."""
+    old, new = (f"game_{n * 8}-5b8e-4c2d-9a6f-1e0b3c4d5e6f" for n in "12")
+
+    def dealt(game: str) -> tuple[str, dict[str, Any]]:
+        return ("lobby_ABCDEF", {"type": "game.started", "game_id": game[5:]})
+
+    def phone(game: str, player: int, here: bool) -> tuple[str, dict[str, Any]]:
+        said = {"type": "player.presence", "player_id": player, "connected": here}
+        return (game, said)
+
+    book.write([update(7, 8), dealt(old), phone(old, 7, True)], 7_200)
+    book.write([phone(old, 8, True), phone(old, 8, False)], 7_210)
+    book.write([(old, {"type": "game.results"}), phone(old, 7, False)], 7_220)
+    book.write([("lobby_ABCDEF", {"type": "play.again"}), dealt(new)], 7_230)
+    book.write([phone(new, 7, True), phone(old, 7, False)], 7_240)
+    book.write([phone(new, 7, False)], 7_250)
+
+    assert [line for line in book.evenings()[0] if "phone " in line] == [
+        "0 phone A here",
+        "10 phone B here",
+        "10 phone B gone",
+        "40 phone A here",
+        "50 phone A gone",
+    ]
+
+
 def test_the_same_friends_have_other_letters_another_evening(redis_url):
     book, seen = Book(redis_url), set()
     try:
