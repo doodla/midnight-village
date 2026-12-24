@@ -262,7 +262,8 @@ void main() {
       );
       expect(
         tester.getSemantics(said(line)),
-        isNot(isSemantics(hasTapAction: true)),
+        isSemantics(hasTapAction: drawnLine(tester).kind == OwnLineKind.folded),
+        reason: 'only the folded line is pressed, as a finger presses it',
       );
     }
     semantics.dispose();

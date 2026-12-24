@@ -143,6 +143,9 @@ abstract final class EndMetrics {
   static double strand(int lines, double tag) =>
       lines == 0 ? 0 : tagFirst + lines * tag + (lines - 1) * tagGap;
 
+  /// How far a strand's twine hangs out from the straight line to its tag.
+  static const twineSag = Offset(-10, 0);
+
   // ---- The Hunter's slip (a `PaperSlip`: 40 tall, its words and the pin).
   static const slipHeight = 40.0;
   static const slipRoom = 33.0;

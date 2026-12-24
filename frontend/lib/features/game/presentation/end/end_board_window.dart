@@ -232,16 +232,23 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     );
     if (night == null) return window;
     // At night a tap is the next step (or finishes the one playing), a swipe
-    // to the left the next and to the right the one before.
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      excludeFromSemantics: true,
-      onTap: night.next,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (v < 0) night.next();
-        if (v > 0) night.back();
-      },
+    // to the left the next and to the right the one before. By day the board
+    // takes neither.
+    return ListenableBuilder(
+      listenable: night,
+      builder: (context, child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: night.on ? night.next : null,
+        onHorizontalDragEnd: !night.on
+            ? null
+            : (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v < 0) night.next();
+                if (v > 0) night.back();
+              },
+        child: child,
+      ),
       child: window,
     );
   }

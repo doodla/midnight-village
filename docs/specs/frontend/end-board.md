@@ -84,7 +84,7 @@ this foot a strip of paper is a button.
 - **One swap:** who did it and the other side first, then the arrows, then you: `EndCopy.youNow` as one phrase, and
   your card right after it.
 - **Two swaps or more:** folded: the card you began with, the card you ended with, how many. Began and ended alike: the
-  same, never "stayed". A tap plays What happened; it is no button to look at, nor to a screen reader.
+  same, never "stayed". A tap plays What happened; it is no button to look at, nor called one.
 - **"Now" is said of you, never of another player.** You are "you", never your own name.
 - **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **Names are whole; the words give way:** what goes first is `EndOwnLine`'s order, last of all it folds. "You now"

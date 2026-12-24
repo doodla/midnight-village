@@ -144,7 +144,7 @@ class StrandTwines extends StatelessWidget {
         first,
         TwineRoute(
           from,
-          Offset.lerp(from, to, 0.5)! + const Offset(-10, 0),
+          Rect.fromPoints(from, to).center + EndMetrics.twineSag,
           to,
         ),
       ),
@@ -155,7 +155,7 @@ class StrandTwines extends StatelessWidget {
               t.rect,
               TwineRoute(
                 left.rect.center,
-                Offset.lerp(left.rect.center, hole(t.rect), 0.5)!,
+                Rect.fromPoints(left.rect.center, hole(t.rect)).center,
                 hole(t.rect),
               ),
             ),

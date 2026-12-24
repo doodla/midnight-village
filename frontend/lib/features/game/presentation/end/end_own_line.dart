@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
@@ -74,6 +75,7 @@ class EndOwnLine extends StatelessWidget {
     final driver = EndRevealScope.maybeOf(context);
     final night = EndNightScope.maybeOf(context)?.on ?? false;
     final scaler = MediaQuery.textScalerOf(context);
+    final takes = line.kind == OwnLineKind.folded && driver == null && !night;
     // The line's words, all of them at its one share.
     final words = MediaQuery(
       data: MediaQuery.of(
@@ -84,6 +86,8 @@ class EndOwnLine extends StatelessWidget {
     final piece = Semantics(
       container: true,
       label: line.spoken,
+      // Pressed by a screen reader too, and no button there either.
+      onTap: takes ? onTell : null,
       excludeSemantics: true,
       child: words,
     );
@@ -94,11 +98,16 @@ class EndOwnLine extends StatelessWidget {
     );
     if (line.kind != OwnLineKind.folded) return shown;
     // Outside what hides it, which lets no touch through.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: driver != null || night ? null : onTell,
-      child: shown,
+    return Pressable(
+      enabled: takes,
+      builder: (context, press, child) =>
+          PressFade(press: press, to: context.skin.dimmed, child: child),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: takes ? onTell : null,
+        child: shown,
+      ),
     );
   }
 
