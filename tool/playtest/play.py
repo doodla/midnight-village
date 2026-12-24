@@ -126,6 +126,8 @@ async def night_of(t, p, dealt, act):
 async def look(t, p):
     dealt = (p.name, "deal") in t.plan
     if dealt:  # may come back to a night already begun
+        await asyncio.sleep(1)
+        await p.shot("cut off")
         await p.wait("Your card, hidden|^You, hidden|^The village", 90)
         t.note(f"{p.name}: first sees {(await p.text())[:3]}{t.since_back(p)}")
         if not await p.says("Your card, hidden"):
@@ -145,6 +147,8 @@ async def look(t, p):
     if not dealt:
         await asyncio.sleep(t.pace)
     await p.tap("^Ready$")
+    await asyncio.sleep(2)
+    await p.shot("waiting")
     await t.at(p, "card seen")
 
 

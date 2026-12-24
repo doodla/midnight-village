@@ -67,6 +67,7 @@ class Phone:
         page.on("console", self._console)
         page.on("pageerror", self._broke)
         page.on("request", self._request)
+        page.on("requestfailed", lambda r: self._asked("gave up", r))
         page.on("response", lambda r: asyncio.ensure_future(self._response(r)))
         page.on("websocket", self._socket)
 
@@ -81,6 +82,13 @@ class Phone:
     def _request(self, r):
         if r.headers.get("authorization"):
             self.token = r.headers["authorization"]
+        self._asked("asked", r)
+
+    def _asked(self, what, r):
+        """When a request left and when it was given up: a slow answer shows its wait."""
+        if "/api/" in r.url:
+            path = r.url.split("/api", 1)[1]
+            self.heard.append((time.time(), f"{what} {r.method} {path}", ""))
 
     async def _response(self, r):
         if "/api/" not in r.url:
