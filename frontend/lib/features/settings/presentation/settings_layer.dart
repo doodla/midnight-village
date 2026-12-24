@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +31,8 @@ import 'settings_sheet.dart';
 /// this" sees it (`BackPolicy.place`, `mayReloadNow`). It shows nothing of the
 /// game. While it is open the screen's own foot is away ([FootTaken]) and
 /// "Close" stands there; Close, the cog, a touch anywhere beside the sheet,
-/// Back and a screen reader's dismiss all close it and do nothing else.
+/// Back and a screen reader's dismiss all close it and do nothing else: the
+/// second tap of a double tap ([kDoubleTapTimeout]) falls on nothing.
 class SettingsLayer extends ConsumerStatefulWidget {
   const SettingsLayer({
     super.key,
@@ -58,6 +61,9 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     ..addStatusListener((_) => setState(() {}));
   var _open = false;
 
+  /// Runs while a tap may still be the second of the two that closed it.
+  Timer? _closing;
+
   /// The titles and clocks on the screens under this, and where they end.
   final _heads = <RenderBox>{};
   var _headsEnd = 0.0;
@@ -67,12 +73,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     _rise.duration = Motion.within(context, Motion.settle);
     setState(() => _open = !_open);
     if (_open) {
+      _closing?.cancel();
       _headsEnd = ScreenHeads.endOf(_heads);
       if (!_following) _followHeads();
       _rise.forward();
       return;
     }
     _rise.reverse();
+    _closing = Timer(kDoubleTapTimeout, () => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => _readCogNext());
   }
 
@@ -97,6 +105,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
 
   @override
   void dispose() {
+    _closing?.cancel();
     _rise.dispose();
     super.dispose();
   }
@@ -212,6 +221,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
             bottom: foot,
             child: SettingsOpener(key: _cog, open: _open, onTap: _toggle),
           ),
+        if (_closing?.isActive ?? false)
+          const Positioned.fill(child: AbsorbPointer()),
       ],
     );
   }
