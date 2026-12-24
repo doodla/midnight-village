@@ -13,7 +13,7 @@ fit (rows 38 to 52, buttons 48). Where a row below still quotes a mock's size, t
 rules.
 
 **The first-time play spec (`docs/specs/frontend/first-time-play.md`) and the app's rules win over the mocks.**
-Rows they changed say so (copy, amber, the reading floor, plain pips, the held face, the one night board, no 07).
+Rows they changed say so (copy, amber, the reading floor, no pips, the held face, the one night board, no 07).
 The component sheet's pages are rebuilt to the spec, not to the mock.
 
 How to read the tables:
@@ -117,8 +117,8 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Status dot 12 amber with a 5 px 25% halo | **Cut** by the first-time play spec ("Holding…") |
 | "Holding..." 15/600, gap 10, margin-top 22 | `type.body`, `Space.smPlus`; margin `Space.xxs` + the column's `Space.lgPlus` |
 | "I know my card": 60 tall, 21 px, 6,6 | `PrimaryButton(size: ButtonSize.large)` |
-| Pips: 12 dots, gap 8, bone / hairline, label 14/600 at margin 6 | `ProgressPips(done:, total:, label: "{d} of {n}", centred: true)` (`shape.pip`, `ground.text`/`hairline`, `type.body` 16, `Space.xs`) |
-| Gap 16 between button and pips | `actionGap: Space.lg` |
+| Pips: 12 dots, gap 8, bone / hairline, label 14/600 at margin 6 | **Cut**: the count is the button's own line (`PrimaryButton(detail:)`), the names still to go under it (`WaitingTags`) |
+| Gap 16 under the button | `actionGap: Space.lg` |
 
 ## S05 Night, waiting (night)
 
@@ -172,7 +172,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | "My night" Gloock 24, "Hold to peek" 14/600 quiet | `type.heading`; "Hold to peek" is cut; until My night has been held on this device the cue's "Hold" (`type.cue`) sits under the title |
 | "In the deck tonight" 12/700 day quiet, gap 10 | **Cut** by the first-time play spec ("In the deck tonight") |
 | Deck thumbnails 50 x 68, ring 2 indigo, "×2" badges, gap 10 | `RoleCard(size: RoleCardSize.mini)` in `Flexible` (they shrink: the mock's six overrun 342) |
-| Token pips 30, waiting ring #8f8a99 at 0.35; "2 of 5 ready to vote" 14/700 day quiet | `ProgressPips` plain, "{d} of {n} ready" (`type.body`) |
+| Token pips 30, waiting ring #8f8a99 at 0.35; "2 of 5 ready to vote" 14/700 day quiet | `PrimaryButton(detail:)`, "{d} of {n} ready"; who is still to go: `BoardTags` |
 | "I'm ready to vote": indigo, 5,5 blood | `PrimaryButton`, never locked (section 8): 08's one amber fill (the owner, 23 November 2026; `frontend/docs/app-rules.md`) |
 
 ## S09 Vote (day)
@@ -186,7 +186,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 | Rows 68 tall, radius 34/6, padding 0 16 0 8, gap 14, token 52, Gloock 26; gap 12 | `PlayerRow(size: PlayerRowSize.large, onTap:)`; `Space.md`. Sized to the room (`VoteRows`, measuring each name at the text size): `PlayerRowSize.compact` with `Space.sm` when the tall rows do not fit, scrolling with the fade (`FadingScroll`) only when nothing does. Each row keeps `Space.xs` for the lift, out of the gap, so a lifted row leaves the gaps even |
 | Picked: blood fill, 4,4 indigo, bone ring | `picked: true`: lifts and takes `ground.selection` (ink) at `shape.selectedRing`; the blood fill is cut while choosing. Once locked the pick's row turns dried-blood red with a seal on its token (owner, 22 November 2026: option B, red row and seal, replacing the pick staying as it is) and every other row is `dimmed: true` (owner, 20 November 2026) |
 | X icon 26, stroke 3.5, "Your pick" | "Lock in {name}": `PrimaryButton(icon: Icons.lock_outline)`; the X is cut (it read as "remove") |
-| Token pips, "3 of 5 locked in" | `ProgressPips` plain, "{d} of {n} locked" |
+| Token pips, "3 of 5 locked in" | `PrimaryButton(detail:)`; who is still to go: `VoteSlip.state` |
 | "Lock in Cleo" | `PrimaryButton` |
 
 ## S10 and S11

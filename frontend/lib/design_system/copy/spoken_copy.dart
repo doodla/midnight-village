@@ -9,6 +9,13 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// After the name of a player the table still waits on (04, 08, 09): the
+  /// hourglass, said.
+  static const stillToGo = Words._('Still to go');
+
+  /// After the name on the row your vote is given to (09).
+  static const yourVote = Words._('Your vote');
+
   /// The vote's button before a name is picked.
   static const pickFirst = Words._('Pick a name first');
 

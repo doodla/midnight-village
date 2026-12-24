@@ -25,9 +25,10 @@ export 'primary_button_kinds.dart';
 /// The one main action of a screen: lantern amber with a hard shadow (and an
 /// ink edge on day grounds), pressed down while held, when [phase] is ready.
 /// Waiting, locked and quiet are an outline with no fill; done is no
-/// button at all, a check and its word in quiet ink, and so is on (a done
-/// step a tap takes back): so the only amber on a screen is a button that
-/// acts, and a finished step never looks like a gate. A label ending in [checkMark] is drawn with the check
+/// button at all, a check and its word in quiet ink; on (a done step a tap
+/// takes back) is that check and word on quiet paper, still a button: so the
+/// only amber on a screen is a button that acts, and a finished step never
+/// looks like a gate. A label ending in [checkMark] is drawn with the check
 /// before the words, in every phase. [busy] keeps a ready button filled and
 /// readable, pressed in and lit from inside ([BusyGlow]) while the action is
 /// on its way, and ignores more taps.
@@ -214,13 +215,12 @@ class PrimaryButton extends StatefulWidget {
 
   /// As tall with a [detail] or none, with the check mark or none: the label
   /// stays centred and the screen above does not move when a detail or the
-  /// mark comes and goes (09's vote at rest and its change, the count giving
-  /// way to the players' seals).
+  /// mark comes and goes (04, 08 and 09: two lines while the button asks, one
+  /// with the check once it is done).
   final bool roomForDetail;
 
   /// As tall with the check mark or none, a detail's line aside: the screen
-  /// above does not move when the mark comes and goes (08 and 09 while the
-  /// seals say the count).
+  /// above does not move when the mark comes and goes.
   final bool roomForMark;
   final ButtonPhase _phase;
 
@@ -289,13 +289,21 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
     final markSize = PrimaryButton._markOf(context, style);
+    final on = widget.phase == ButtonPhase.on;
+    final ground = context.ground;
     final check = context.dress.isPaper
-        ? PaperMark(size: markSize)
+        // On paper the wax is a picked slip's, dark on the bone.
+        ? PaperMark(
+            size: markSize,
+            color: on ? ground.onMark : null,
+            onColor: on ? ground.mark : null,
+          )
         : Icon(Icons.check, color: style.color, size: markSize);
     final bare = label.endsWith(PrimaryButton.checkMark)
         ? label.substring(0, label.length - PrimaryButton.checkMark.length)
         : label;
-    if (widget.phase == ButtonPhase.done ||
+    if (on ||
+        widget.phase == ButtonPhase.done ||
         label.endsWith(PrimaryButton.checkMark)) {
       // The check first: one form of "Ready ✓" everywhere.
       return Row(
@@ -327,15 +335,14 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     final down = widget.busy || _rising;
     final travel = rest.travel(keep);
     final sunk = down ? travel : Offset.zero;
-    // Dressed up every phase but done and on is a piece of paper (`PaperPiece`): the
+    // Dressed up every phase but done is a piece of paper (`PaperPiece`): the
     // amber plaque when ready; when it waits or is locked (a slot too) the
     // quietest piece (dark indigo, barely lifted: one locked form), its label saying why; a
-    // quiet button a bone scrap.
-    final bare =
-        widget.phase == ButtonPhase.done || widget.phase == ButtonPhase.on;
+    // quiet button, and one that is on, a bone scrap.
+    final bare = widget.phase == ButtonPhase.done;
     final onPaper = context.dress.isPaper && !bare;
     final part = switch (widget.phase) {
-      ButtonPhase.quiet => PaperPart.scrap,
+      ButtonPhase.quiet || ButtonPhase.on => PaperPart.scrap,
       _ => PaperPart.primary,
     };
     final dim =
@@ -447,7 +454,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           return AnimatedContainer(
             // A button that has done its thing is cut in, not blended from
             // the amber it was (a muddy middle for a few frames).
-            key: ValueKey((_rises, bare)),
+            key: ValueKey((_rises, bare, widget.phase == ButtonPhase.on)),
             duration: duration,
             curve: Motion.curve,
             constraints: BoxConstraints(
@@ -550,7 +557,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   }
 
   /// The paper under the button's [child] (dressed up: the same every build,
-  /// from the label); plain, the child as it is.
+  /// from the label; one that is on is one paper whatever it counts); plain,
+  /// the child as it is.
   Widget _paper({
     required PaperPart? part,
     required bool pressed,
@@ -561,7 +569,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       ? child
       : PaperPiece(
           part: part,
-          id: widget.label,
+          id: widget.phase == ButtonPhase.on ? ButtonPhase.on : widget.label,
           pressed: pressed,
           press: press,
           lifted: _focused && !pressed,

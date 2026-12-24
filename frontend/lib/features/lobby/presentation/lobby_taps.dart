@@ -5,15 +5,14 @@ part of 'lobby_notifier.dart';
 /// deal, leaving). The other half, in lobby_notifier.dart, is what comes in:
 /// the reads, the socket, the host moving. One class in two files, so each
 /// can be read whole.
-mixin _LobbyTaps on _$LobbyNotifier {
+mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   // What this half uses of the other, defined in [LobbyNotifier].
-  abstract SettingsLane _lane;
   abstract LobbyState? _base;
   void _putBase(LobbyState base);
   void _showServer(LobbyState fresh);
   LobbyState _adopt(LobbyState fresh);
   Future<T> _hostAction<T>(Future<T> Function() call);
-  void _applyStartedGame(String id);
+  void _applyStartedGame(String id, {required bool heard});
   Future<void> refreshLobby();
 
   /// The settings lane's requests, one after another: each change's send
@@ -312,7 +311,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
         () => playerRequest((door) => service.startGame(door, code)),
       );
       // The host does not have to wait for the lobby event to open the game.
-      if (ref.mounted) _applyStartedGame(id);
+      if (ref.mounted) _applyStartedGame(id, heard: true);
       return id;
     } catch (e, stack) {
       logger.e('Error starting game', error: e, stackTrace: stack);
@@ -329,6 +328,12 @@ mixin _LobbyTaps on _$LobbyNotifier {
   /// only when this phone is still at the table and the server could not be
   /// asked ("Not sent.").
   Future<void> leave() async {
+    final toldOff = _toldOff;
+    await _askToLeave();
+    if (ref.mounted) _noteLeft(toldOff: toldOff);
+  }
+
+  Future<void> _askToLeave() async {
     final service = ref.read(lobbyServiceProvider);
     try {
       await playerRequest((door) => service.leaveLobby(door, code));

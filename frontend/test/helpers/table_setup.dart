@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -400,7 +401,9 @@ class TableSetup {
   void event(Map<String, dynamic> event) {
     if (!_reconnecting) return ws.addServerEvent(event);
     final live = lobbyConnections.lastOrNull;
-    if (live != null && _open.contains(live)) live.addServerEvent(event);
+    if (live != null && _open.contains(live)) {
+      live.addServerEvent(jsonEncode(event));
+    }
   }
 
   /// `PATCH /lobbies/<code>/` answers [body] (a recorded settings answer).

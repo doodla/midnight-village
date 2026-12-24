@@ -256,6 +256,7 @@ def write_result(state: dict, path: Path, changed=None) -> None:
 
 
 def publish(state: dict, path: Path) -> str:
+    piece_kept.after_job(state["steps"])  # first: whoever reads "passed" may run again
     for step in state["steps"]:
         step.pop("unseen", None)
     if not any(s["status"] == RUNNING for s in state["steps"]):
@@ -512,9 +513,7 @@ def again(job: str) -> int:
 
 def run(path: Path) -> int:
     state = a_state(load(path), path)
-    code = job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
-    piece_kept.after_job(state["steps"])
-    return code
+    return job_run.run_steps(state, path, lock_of(path), ENTRY, publish, progress)
 
 
 def main(argv: list[str]) -> int:
