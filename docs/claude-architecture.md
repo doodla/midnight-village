@@ -2,7 +2,8 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
-A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in the page.
+A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
+the page, `test_phone_build.py` which build it measures (the one players get).
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 

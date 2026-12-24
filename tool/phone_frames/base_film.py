@@ -211,10 +211,18 @@ def local_imports(start):
     return sorted(seen)
 
 
+BUILD_SETTINGS = tuple(
+    f"PHONE_FRAMES_{name}" for name in ("BUILD", "FLAGS", "HEADERS", "DEFINES")
+)
+
+
 def instrument():
-    """The tool that plays, by content: run.sh and what phone_frames.py imports."""
+    """The tool that plays, by content: run.sh, the build it is asked for, and what
+    phone_frames.py imports."""
     h = hashlib.sha1(usedforsecurity=False)
-    for path in [HERE / "run.sh", *local_imports(HERE / "phone_frames.py")]:
+    for name in BUILD_SETTINGS:
+        h.update(f"{name}={os.environ.get(name)}\0".encode())
+    for path in [*sorted(HERE.glob("*.sh")), *local_imports(HERE / "phone_frames.py")]:
         h.update(path.name.encode() + b"\0" + path.read_bytes())
     return h.hexdigest()[:12]
 

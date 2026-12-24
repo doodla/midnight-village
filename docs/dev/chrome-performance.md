@@ -10,10 +10,17 @@ All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 w
 pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
 
 - **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
-- **What each moment was spent on**: add `--trace t.json`, then
-  `tool/chrome_bench/causes.py f.raw.json t.json --map <build>/main.dart.js.map --wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
+  players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
+- **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
+  `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
+  It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
+  layout, picture decoding), dearest first. Phases overlap (a LayoutBuilder builds inside layout): never add them up.
+  Without names a phase is a dash.
   It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
-  functions by name, and the graphics process's time. A build has a map when made with `--source-maps`.
+  functions by name, and the graphics process's time. For the JavaScript build give
+  `--map <build>/main.dart.js.map` (made with `--source-maps`) and `--wasm-symbols <build>/canvaskit/chromium/canvaskit.js.symbols`.
+  The raw file's `mem` has a traced run's memory once a second: ms, script heap, drawing library (CanvasKit's or skwasm's), in bytes.
   A traced run is slower: take names and shares from it, times from an untraced run.
 - **Opening the app**: `tool/chrome_bench/start.py --app <origin> --cpu 4 --runs 5`
   (first visits and repeat visits, the files and bytes fetched; `--trace` says what the open was spent on).
@@ -23,18 +30,18 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 
 ### Other builds
 
-Plain `just phone-frames` builds the JavaScript build alone (dart2js, CanvasKit from the CDN).
+Plain `just phone-frames` (and so `just speed-verdict` and `just play-through`) builds what players get: the WebAssembly
+build, with the live build's flags (`frontend/tool/vercel_build.sh`) and served with its headers (`frontend/vercel.json`).
+The settings are in `tool/phone_frames/build_kind.sh`:
 
-- The default app (wasm, served cross-origin isolated): `just phone-frames --cpu 4 --games 1 --out f.json` with
-  `PHONE_FRAMES_FLAGS="--wasm --no-web-resources-cdn"` and
-  `PHONE_FRAMES_HEADERS="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"`
-- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --head-env PHONE_FRAMES_FLAGS=... --head-env PHONE_FRAMES_HEADERS=...`
-  with the two values above (`--base-env` sets the other side; each side gets only its own settings).
+- The JavaScript build alone, what a browser that cannot run the other gets: `PHONE_FRAMES_BUILD=js just phone-frames ...`
+- One checkout, two builds, a verdict: `just speed-verdict HEAD HEAD --base-env PHONE_FRAMES_BUILD=js`
+  (`--head-env` sets the other side; each side gets only its own settings).
   "Across moments": slower on 16 of 16 is a shift, not "level".
+- `PHONE_FRAMES_FLAGS` adds build flags (split at spaces, no quotes);
+  `PHONE_FRAMES_HEADERS="Name: value; Name: value"` replaces the headers (a value cannot hold `;`; empty sends none).
 
-The flags name the build's folder and are in its stamp; headers are not, since they do not change the build.
-`PHONE_FRAMES_FLAGS` is split at spaces, no quotes; in
-`PHONE_FRAMES_HEADERS="Name: value; Name: value"` a value cannot hold `;`.
+The build and its flags name its folder and are in its stamp; headers are not, since they do not change the build.
 
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
