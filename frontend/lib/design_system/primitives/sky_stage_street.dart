@@ -3,7 +3,8 @@ part of 'sky_stage.dart';
 /// The friends' street on the hill behind the roofs, on the stage of the
 /// nightfall and the dawn: one house a friend, in seat order. At the
 /// nightfall their windows go dark one after another; at the dawn they light
-/// again. It follows seats alone, which every phone knows alike.
+/// again. A friend whose phone has dropped has an ember, one who left a dark
+/// window: what the table's own lists say, the same on every phone.
 ///
 /// Three layers: the houses, dark, and in front of their windows the hill
 /// and the roofs, are drawn once; between them only the lights repaint, and
@@ -12,13 +13,13 @@ class _FarStreet extends StatelessWidget {
   const _FarStreet({
     required this.clock,
     required this.turn,
-    required this.friends,
+    required this.homes,
     required this.place,
   });
 
   final Animation<double> clock;
   final SkyTurn turn;
-  final int friends;
+  final List<HouseLight> homes;
 
   /// From the stage's points to the screen's.
   final Rect Function(Rect) place;
@@ -39,29 +40,33 @@ class _FarStreet extends StatelessWidget {
 
   /// Every picture of the street and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) => [
-    for (final piece in [...HousePiece.houses, ...HousePiece.lights])
+    for (final piece in HousePiece.values)
       (skin.art.house(piece), FriendHouse.boxOf(piece, _wall)),
     (skin.art.far(FarPiece.hill), _hillAt.size),
     (skin.art.far(FarPiece.roofs), _roofsAt.size),
   ];
 
-  static HousePiece _light(int seat) =>
-      HousePiece.lights[seat % HousePiece.lights.length];
+  HousePiece _light(int seat) => homes[seat] == HouseLight.dimmed
+      ? HousePiece.ember
+      : HousePiece.lights[seat % HousePiece.lights.length];
 
   /// How much of [seat]'s light shows at [t].
   double _shown(int seat, double t) {
     final lights = turn == SkyTurn.dawn;
     final all = lights ? Motion.windowsLight : Motion.windowsDark;
     final from =
-        all.begin + (all.end - all.begin) * (friends < 2 ? 0 : seat / friends);
-    final passed = ((t - from) / Motion.windowTurns).clamp(0.0, 1.0);
+        all.begin +
+        (all.end - all.begin) * seat / math.min(homes.length, _most);
+    final length = lights ? Motion.dawn : Motion.nightfall;
+    final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
+    final passed = ((t - from) / turning).clamp(0.0, 1.0);
     return lights ? passed : 1 - passed;
   }
 
   @override
   Widget build(BuildContext context) {
     final art = context.skin.art;
-    final count = math.min(friends, _most);
+    final count = math.min(homes.length, _most);
     Widget piece(ArtImage image, Rect at, {Animation<double>? opacity}) =>
         Positioned.fromRect(
           rect: place(at),
@@ -80,30 +85,34 @@ class _FarStreet extends StatelessWidget {
       );
     }
 
-    Widget layer(List<Widget> pieces) => Positioned.fill(
-      child: RepaintBoundary(
-        // Cut to the stage inside their own picture: no clip layer.
-        child: ClipRect(child: Stack(children: pieces)),
-      ),
-    );
+    Widget layer(Widget pieces) =>
+        Positioned.fill(child: RepaintBoundary(child: pieces));
+    // Cut to the stage inside a picture drawn once: no clip in any frame.
+    Widget still(List<Widget> pieces) =>
+        layer(ClipRect(child: Stack(children: pieces)));
     return Stack(
       children: [
-        layer([
+        still([
           for (var seat = 0; seat < count; seat++)
             piece(
               art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
               box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
             ),
         ]),
-        layer([
-          for (var seat = 0; seat < count; seat++)
-            piece(
-              art.house(_light(seat)),
-              box(seat, _light(seat)),
-              opacity: _Watch(clock, (t) => _shown(seat, t)),
-            ),
-        ]),
-        layer([
+        layer(
+          Stack(
+            children: [
+              for (var seat = 0; seat < count; seat++)
+                if (homes[seat] != HouseLight.out)
+                  piece(
+                    art.house(_light(seat)),
+                    box(seat, _light(seat)),
+                    opacity: _Watch(clock, (t) => _shown(seat, t)),
+                  ),
+            ],
+          ),
+        ),
+        still([
           piece(art.far(FarPiece.hill), _hillAt),
           piece(art.far(FarPiece.roofs), _roofsAt),
         ]),

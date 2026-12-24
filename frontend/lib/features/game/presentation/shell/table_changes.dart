@@ -384,14 +384,14 @@ abstract final class TableChanges {
       SkyStage(
         clock: clock,
         turn: SkyTurn.dawn,
-        friends: VillageScope.friendsOf(context),
+        homes: VillageScope.homesOf(context),
       );
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
       SkyStage(
         clock: clock,
         turn: SkyTurn.nightfall,
-        friends: VillageScope.friendsOf(context),
+        homes: VillageScope.homesOf(context),
       );
 
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
@@ -411,7 +411,7 @@ abstract final class TableChanges {
     clock: clock,
     turn: SkyTurn.nightfall,
     home: MoonHome.ground,
-    friends: VillageScope.friendsOf(context),
+    homes: VillageScope.homesOf(context),
   );
 
   static Widget _nightSkyOnWait(
@@ -421,7 +421,7 @@ abstract final class TableChanges {
     clock: clock,
     turn: SkyTurn.nightfall,
     home: MoonHome.backdrop,
-    friends: VillageScope.friendsOf(context),
+    homes: VillageScope.homesOf(context),
   );
 
   static const all = <TableChange>[

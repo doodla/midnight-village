@@ -22,6 +22,7 @@ Future<void> _pump(
   Animation<double> clock,
   SkyTurn turn, {
   int friends = 5,
+  List<HouseLight>? homes,
   Size size = const Size(360, 640),
 }) async {
   tester.view.physicalSize = size;
@@ -31,7 +32,11 @@ Future<void> _pump(
     tester,
     SizedBox.fromSize(
       size: size,
-      child: SkyStage(clock: clock, turn: turn, friends: friends),
+      child: SkyStage(
+        clock: clock,
+        turn: turn,
+        homes: homes ?? List.filled(friends, HouseLight.lit),
+      ),
     ),
   );
 }
@@ -91,6 +96,48 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('ten windows take no longer than three', (tester) async {
+    for (final turn in [SkyTurn.nightfall, SkyTurn.dawn]) {
+      final (stretch, whole) = turn == SkyTurn.dawn
+          ? (Motion.windowsLight, Motion.dawn)
+          : (Motion.windowsDark, Motion.nightfall);
+      final end =
+          stretch.end +
+          Motion.windowTurns.inMilliseconds / whole.inMilliseconds;
+      for (final friends in [3, 10]) {
+        await _pump(
+          tester,
+          AlwaysStoppedAnimation(end),
+          turn,
+          friends: friends,
+        );
+        final last = turn == SkyTurn.dawn ? 1.0 : 0.0;
+        expect(_lights(tester), List.filled(friends, last));
+      }
+    }
+  });
+
+  testWidgets('a dropped phone is an ember, who left a dark window, each at '
+      'its own seat', (tester) async {
+    await _pump(
+      tester,
+      kAlwaysCompleteAnimation,
+      SkyTurn.dawn,
+      homes: const [HouseLight.lit, HouseLight.dimmed, HouseLight.out],
+    );
+    final houses = _pictures('house_');
+    expect(houses, findsNWidgets(3));
+    expect(_pictures('light_'), findsOneWidget);
+    expect(
+      tester.getCenter(_pictures('light_')).dx,
+      closeTo(tester.getCenter(houses.at(0)).dx, 2),
+    );
+    expect(
+      tester.getCenter(_pictures('ember')).dx,
+      closeTo(tester.getCenter(houses.at(1)).dx, 2),
+    );
   });
 
   testWidgets('a light that is not changing repaints nothing', (tester) async {

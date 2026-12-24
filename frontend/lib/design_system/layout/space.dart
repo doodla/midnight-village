@@ -163,10 +163,10 @@ abstract final class Motion {
 
   /// The friends' windows on the hill, one after another in seat order: going
   /// dark over [windowsDark] of the [nightfall], alight again over
-  /// [windowsLight] of the [dawn], each turning for [windowTurns] of either.
+  /// [windowsLight] of the [dawn], each turning for [windowTurns].
   static const windowsDark = Interval(250 / _nightfall, 1250 / _nightfall);
   static const windowsLight = Interval(600 / _dawn, 1300 / _dawn);
-  static const windowTurns = 120 / _nightfall;
+  static const windowTurns = Duration(milliseconds: 120);
 
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to

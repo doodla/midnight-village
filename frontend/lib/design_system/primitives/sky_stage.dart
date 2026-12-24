@@ -68,7 +68,7 @@ enum MoonHome {
 /// The sun, a quarter of the stage wide, has its glow round it and its paper
 /// shadow under it. Drawn on the change's one [clock], 0 to 1.
 ///
-/// On the hill behind the roofs stand the friends' houses ([friends], in seat
+/// On the hill behind the roofs stand the friends' houses ([homes], in seat
 /// order): their windows go dark one after another at the nightfall and light
 /// again at the dawn.
 ///
@@ -92,7 +92,7 @@ class SkyStage extends StatelessWidget {
     required this.turn,
     this.home = MoonHome.covered,
     this.band,
-    this.friends = 0,
+    this.homes = const [],
   });
 
   final Animation<double> clock;
@@ -102,8 +102,8 @@ class SkyStage extends StatelessWidget {
   /// Where the dusk's village lands: the end board's band.
   final SkyHome? band;
 
-  /// How many houses stand on the hill at the nightfall and the dawn.
-  final int friends;
+  /// The houses on the hill at the nightfall and the dawn, and who is home.
+  final List<HouseLight> homes;
 
   static const design = Size(390, 844);
 
@@ -134,9 +134,8 @@ class SkyStage extends StatelessWidget {
   /// below this line they cover the stage's left half.
   static const leftRoofLine = 472.0;
 
-  /// The hill behind them, at the nightfall and the dawn, covers the stage
-  /// from side to side below its own line; above this one only the friends'
-  /// houses stand in the sky.
+  /// The hill behind them, at the nightfall and the dawn, reaches no
+  /// higher than this: above it only the friends' houses stand in the sky.
   static const hillTop = 428.0;
 
   /// One disc at a time: at the dawn the moon is under the [roofLine] when
@@ -149,7 +148,7 @@ class SkyStage extends StatelessWidget {
   static const _behind = 20.0;
 
   /// How far under the [leftRoofLine] the nightfall's turned moon starts:
-  /// out of sight for its first frame, then straight out of the roofs.
+  /// out of sight for its first frame, then straight out from behind the hill.
   static const _under = 6.0;
 
   /// At the dawn the moon's centre sinks from [_moonFrom] by [_moonVia] to
@@ -370,7 +369,7 @@ class SkyStage extends StatelessWidget {
                 child: _FarStreet(
                   clock: clock,
                   turn: turn,
-                  friends: friends,
+                  homes: homes,
                   place: place,
                 ),
               )
