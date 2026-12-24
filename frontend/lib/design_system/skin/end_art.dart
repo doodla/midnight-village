@@ -13,15 +13,7 @@ enum EndPiece {
   bannerRed('banner_red', Size(1460, 477)),
   frame('frame', Size(666, 863)),
   roof('roof', Size(629, 140)),
-  postLeft('post_l', Size(79, 147)),
-  postRight('post_r', Size(81, 148)),
   lantern('lantern', Size(264, 456)),
-  crow1('crow_1', Size(312, 424)),
-  crow2('crow_2', Size(312, 232)),
-  crow3('crow_3', Size(312, 311)),
-  crow4('crow_4', Size(312, 255)),
-  crow5('crow_5', Size(312, 244)),
-  crow6('crow_6', Size(312, 310)),
   cobbles('cobbles', Size(1170, 651)),
   seal('seal', Size(90, 90)),
   ribbon('ribbon', Size(153, 193));
@@ -73,11 +65,6 @@ class SliceArt {
 
   /// The size at rest: the file's own, in logical pixels.
   Size get natural => pixels / pixelsPerPoint;
-
-  /// The same piece cut another way: a banner that takes a third line is cut
-  /// with [bannerTall], a middle that stretches in height too, the ends staying
-  /// as they are.
-  SliceArt withSlice(Rect slice) => SliceArt(piece, slice, pixelsPerPoint);
 
   /// The swallowtail banner is 128 tall; its three pieces (an end, a middle
   /// that stretches with the words, an end) run the full height.
@@ -141,15 +128,5 @@ class EndArt {
     EndPiece.seal,
     EndPiece.ribbon,
     EndPiece.cobbles,
-  ];
-
-  /// The crows, in the order of the files.
-  static const crows = [
-    EndPiece.crow1,
-    EndPiece.crow2,
-    EndPiece.crow3,
-    EndPiece.crow4,
-    EndPiece.crow5,
-    EndPiece.crow6,
   ];
 }

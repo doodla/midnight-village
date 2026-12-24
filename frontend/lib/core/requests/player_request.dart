@@ -168,18 +168,3 @@ void _answered(AsyncValue<Object?> now, Completer<bool> done) {
     done.complete(true);
   }
 }
-
-/// [whileHeld] for code that has a container, not a [Ref] (a button's
-/// handler, whose widget goes with the screen it leads to).
-Future<R> whileHeldIn<R>(
-  ProviderContainer container,
-  ProviderListenable<Object?> provider,
-  Future<R> Function() wait,
-) async {
-  final held = container.listen(provider, (_, _) {});
-  try {
-    return await wait();
-  } finally {
-    held.close();
-  }
-}

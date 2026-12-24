@@ -308,10 +308,10 @@ void main() {
         '/lobbies/R5ZD3H/',
         ContractSamples.load('http/lobby/settings_deck_chip'),
       );
-      final table = await lobby.setDeckChip(
+      final table = await lobby.patchSettings(
         Door.forTest(),
         'R5ZD3H',
-        DeckChip.simple,
+        LobbyService.deckChip(DeckChip.simple),
       );
       expect(sent(), {
         'settings': {'deck': 'auto', 'deck_chip': 'simple'},
@@ -325,10 +325,11 @@ void main() {
         '/lobbies/K7QX4M/',
         ContractSamples.load('http/lobby/settings_updated'),
       );
-      await lobby.setCustomDeck(Door.forTest(), 'K7QX4M', {
-        'Werewolf': 2,
-        'Seer': 1,
-      });
+      await lobby.patchSettings(
+        Door.forTest(),
+        'K7QX4M',
+        LobbyService.customDeck({'Werewolf': 2, 'Seer': 1}),
+      );
       expect(sent(), {
         'settings': {
           'deck': 'custom',

@@ -63,35 +63,6 @@ Decoration deckledPaper(
   );
 }
 
-/// A ring drawn along the torn edge of a [deckledPaper] of the same [id] (and
-/// [depth] and [step]): the pick's outline, the viewer's own row's. Never a
-/// rounded ring over torn paper; paint it as a foreground decoration. On a
-/// plain screen the paper is cut, so it is a [ringDecoration] of [radius].
-Decoration deckledRing(
-  BuildContext context, {
-  required Object id,
-  required Color color,
-  required double width,
-  BorderRadius? radius,
-}) {
-  final skin = context.skin;
-  if (!context.dress.isPaper) {
-    return ringDecoration(
-      color: color,
-      width: width,
-      radius: radius ?? BorderRadius.circular(skin.shape.radius),
-    );
-  }
-  return TornPaper(
-    shape: DeckleBorder(
-      seed: deckleSeed(id),
-      depth: skin.parts.deckleDepth,
-      step: skin.parts.deckleStep,
-      side: BorderSide(color: color, width: width),
-    ),
-  );
-}
-
 /// A picture cut out of paper: its deckled edge clips [child], and the paper
 /// casts its shadow of [elevation] from the screen's light. What a dressed
 /// screen draws wherever a picture would be a rounded rectangle with a ring or

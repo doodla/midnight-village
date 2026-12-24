@@ -12,18 +12,26 @@ import '../../../helpers/contract/sample_sets.dart';
 
 void main() {
   group('lobby bodies', () {
-    test('every one parses, every seat with its token', () {
-      final bodies = lobbyBodies();
-      expect(bodies.length, greaterThan(8));
-      for (final (name, body) in bodies) {
-        final lobby = LobbyState.fromJson(body);
-        expect(
-          lobby.players.every((p) => p.token != null),
-          isTrue,
-          reason: name,
-        );
-      }
-    });
+    test(
+      'every one parses, every seat with its token, its status one we know',
+      () {
+        final bodies = lobbyBodies();
+        expect(bodies.length, greaterThan(8));
+        for (final (name, body) in bodies) {
+          final lobby = LobbyState.fromJson(body);
+          expect(
+            lobby.players.every((p) => p.token != null),
+            isTrue,
+            reason: name,
+          );
+          expect(
+            () => TableStatus.fromServer(lobby.status),
+            returnsNormally,
+            reason: name,
+          );
+        }
+      },
+    );
 
     test('a v2 table with a chip: the deck automatic', () {
       final lobby = FromSample.lobby(
