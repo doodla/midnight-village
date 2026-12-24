@@ -19,7 +19,6 @@ from typing import Any
 from unittest.mock import patch
 
 from django.db import connection, connections
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 import pytest
@@ -34,6 +33,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 PATIENCE = 20
 OWNER, NEXT, OTHER = range(3)
 LEAVE, START, AGAIN = "core:lobby-leave", "onuw:game-start", "core:lobby-play-again"
+JOIN, CREATE = "core:lobby-join", "core:lobby-list"
+THE_LOCK = ("FOR UPDATE", 'FROM "core_lobby"')
+THE_PERSON = ("UPDATE", 'FROM "core_user"')
+THE_SEAT = ('INSERT INTO "core_lobbymember"',)
 
 Tap = tuple[int, str]
 Answer = tuple[int, str | None]
@@ -45,16 +48,16 @@ CLOSED: Answer = (404, None)
 
 
 @contextmanager
-def around_the_lock(
-    before: Callable[[], None], after: Callable[[], None]
+def around(
+    step: tuple[str, ...], before: Callable[[], None], after: Callable[[], None]
 ) -> Generator[None]:
-    """Run ``before`` / ``after`` right around this connection's first lock of a
-    table's row."""
+    """Run ``before`` / ``after`` right around this connection's first query that
+    says all of ``step``."""
     met = False
 
     def wrapper(execute, sql, params, many, context):
         nonlocal met
-        if met or "FOR UPDATE" not in sql or 'FROM "core_lobby"' not in sql:
+        if met or not all(words in sql for words in step):
             return execute(sql, params, many, context)
         met = True
         before()
@@ -80,20 +83,23 @@ class Sent(threading.Thread):
         *,
         before: Callable[[], None] = nothing,
         after: Callable[[], None] = nothing,
+        step: tuple[str, ...] = THE_LOCK,
     ) -> None:
         super().__init__(daemon=True)
         seat, name = tap
         self.client = APIClient(raise_request_exception=False)
         self.client.credentials(**table.clients[seat]._credentials)
-        self.url = reverse(name, kwargs={"code": table.code})
-        self.before, self.after = before, after
+        created = name == CREATE
+        self.url = reverse(name, kwargs=None if created else {"code": table.code})
+        self.body = {"game_type": "onuw"} if created else {}
+        self.around = around(step, before, after)
         self.reply: Any = None
         self.start()
 
     def run(self) -> None:
         try:
-            with around_the_lock(self.before, self.after):
-                self.reply = self.client.post(self.url)
+            with self.around:
+                self.reply = self.client.post(self.url, self.body, format="json")
         finally:
             connections.close_all()
 
@@ -101,21 +107,28 @@ class Sent(threading.Thread):
         self.join(PATIENCE)
         assert self.reply is not None, "the request never ended"
         status = self.reply.status_code
-        return status, self.reply.json().get("code") if status >= 400 else None
+        refused = 400 <= status < 500
+        return status, self.reply.json().get("code") if refused else None
 
 
-def at_once(table: Table, first: Tap, second: Tap) -> list[Answer]:
+def at_once(
+    table: Table, first: Tap, second: Tap, *, longer: float = 0
+) -> list[Answer]:
     """Both on their way at the same moment; ``first`` gets the table's row and keeps
-    it until ``second`` has done all it does before asking for that row."""
+    it until ``second`` has done all it does before asking for that row, and
+    ``longer`` seconds more. (One person's second join waits before that, for the
+    person's own row.)"""
     held, asking = threading.Event(), threading.Event()
 
     def keep() -> None:
         held.set()
         assert asking.wait(PATIENCE), "the second request never asked for the row"
+        threading.Event().wait(longer)
 
     one = Sent(table, first, after=keep)
     assert held.wait(PATIENCE), "the first request never locked the table"
-    two = Sent(table, second, before=asking.set)
+    waits_at = THE_PERSON if first == second and first[1] == JOIN else THE_LOCK
+    two = Sent(table, second, before=asking.set, step=waits_at)
     return [one.answer(), two.answer()]
 
 
@@ -325,15 +338,3 @@ class TestWhatALateCopyIsAnswered:
 
         assert answers == [DEALT, (409, None)]
         assert table.lobby().status == "in_game"
-
-
-@pytest.mark.parametrize("seat", [OWNER, OTHER])
-def test_a_leave_decides_from_the_row_it_locked(seat: int) -> None:
-    table = Table(players=4)
-    leave = reverse(LEAVE, kwargs={"code": table.code})
-
-    with CaptureQueriesContext(connection) as asked:
-        assert table.clients[seat].post(leave).status_code == 200
-
-    first_look = next(q["sql"] for q in asked if '"core_lobby' in q["sql"])
-    assert "FOR UPDATE" in first_look

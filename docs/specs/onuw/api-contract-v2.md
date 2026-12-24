@@ -169,32 +169,30 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 ## 9. Sending a request twice
 
-A phone whose answer is lost sends the same request again; the game ends as if it was sent once
+A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after
-its first copy ended the stage it is `409 wrong_stage`. A second `join`, `leave` or `start`, at the same moment or
-late, is `400` `already_in_lobby`, `not_in_lobby` (`404` once the table is gone) or `lobby_not_waiting`: the app counts
-its own resend as done and reads the table again. A second `play-again` changes nothing: 200 while the table waits,
-409 once a game runs.
+(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
+table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
+its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
+Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
+`play-again` reopens the table.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
-made, by that phone's own clock, always rising on that phone. The server compares it only with the highest `asked`
-it judged for the same thing (in a game: and stage) from the same player, also one that changed nothing (not one
-refused for another reason), never with its own clock and never between two people. An older one changes nothing:
-`409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
-equal one is the same tap again and gets the same answer. The app sends it with every `vote` and `ready`. A phone
-whose NEWEST tap is answered stale may send it again above `newest` (the app does, once). The limit: `asked` is
-keyed by player, not phone, so a second
-phone with a clock behind is answered stale until it sends above `newest`.
+made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
+same thing (in a game: and stage) from the same player, also one that changed nothing (not one refused for another
+reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
+`newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
+gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
+send it again above `newest` (the app does, once), as a player's second phone with a clock behind must.
 
 **A request every phone has given up on.** The app names the limit (`frontend/lib/core/api/`): in a browser it waits
 20 s for a request with a body, on Android 10 s. The server's number follows the longest: 18.5 s since the request
 arrived (`backend/tests/core/test_too_late.py` ties them), and nothing waits for it. Only `POST /auth/guest/` and
 `POST /lobbies/` have it, as a second one makes a second guest or table: past it they change nothing, tell nobody and
-answer 503, the app's "Not sent." with "Try again". An app that is to wait longer raises the server's number first; until
-then it gets that same 503. One that waits less, as Android does, can still make a second one between its own wait and
-18.5 s. Also left: a slow commit, a lost answer, and the time before the server's clock starts (a slow upload, a server
-that is still starting).
+answer 503, the app's "Not sent." with "Try again". Raise the server's number before an app waits longer. One that
+waits less (Android) can still make a second one before 18.5 s; so can a slow commit, a lost answer, or the time
+before the server's clock starts (a slow upload or start).
 
 ## 10. Accepted tells and limits
 

@@ -228,9 +228,13 @@ class LobbyJoinView(APIView):
         # The joining user's row is locked first, so two joins by one user to
         # two tables cannot both pass the one-table check; then the Lobby row,
         # from the checks to the insert, so two joins cannot both take the last
-        # seat or the same token. (Lock order: User, then Lobby.)
+        # seat or the same token. (Lock order: User, then Lobby.) ``no_key``: who
+        # holds the Lobby row may write a row that points at this user, which a
+        # plain FOR UPDATE stops; each would then wait for the other (a deadlock).
         with transaction.atomic():
-            User.objects.select_for_update().filter(pk=request.user.pk).first()
+            User.objects.select_for_update(no_key=True).filter(
+                pk=request.user.pk
+            ).first()
             try:
                 lobby = Lobby.objects.select_for_update().get(code=code)
             except Lobby.DoesNotExist:
