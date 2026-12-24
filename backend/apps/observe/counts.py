@@ -49,7 +49,7 @@ def add(word: str) -> None:
 
 def on_failure(*, word: str, error: BaseException | None, **_: Any) -> None:
     """Count one failure as it is handled. Never raises, and does not ask a database
-    that just could not be reached: such an outage is counted by nobody."""
+    that just could not be reached: this count misses such an outage."""
     if _unreachable(error):
         return
     try:

@@ -267,10 +267,7 @@
     {
       "device": "android chrome",
       "summaries": 1,
-      "never": 0,
-      "once": 0,
-      "twice": 1,
-      "more": 0
+      "lost": 0
     }
   ],
   "groups": 1,

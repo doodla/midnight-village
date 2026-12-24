@@ -38,8 +38,8 @@ At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
 taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
-more, with the newest release (tool/field_since_release.py). Further down, per phone, how
-often the live connection was opened.
+more, with the newest release (tool/field_since_release.py). Further down, per phone, in how
+many summaries the live connection was lost.
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -243,19 +243,15 @@ def rung_text(rung: dict[str, Any]) -> list[str]:
 
 
 def line_text(line: list[dict[str, Any]]) -> list[str]:
-    """How often each kind of phone opened its live connection."""
+    """In how many summaries each kind of phone lost its live connection."""
     if not line:  # a server from before it
         return []
     return [
         "",
-        "The live connection, summaries that opened it never/once/twice/3 times or more. A "
-        "game from its table opens two; more is a line that broke, or a phone locked "
-        "and opened again (the report cannot tell which):",
-        *(
-            f"  {n['device'] or '?'}: {n['never']}/{n['once']}/{n['twice']}/{n['more']} "
-            f"of {n['summaries']}"
-            for n in line
-        ),
+        "The live connection was lost at least once (a bad line, a phone locked and opened "
+        "again, another network or a server restart: the report cannot tell which), "
+        "in summaries, of which one phone sends several:",
+        *(f"  {n['device'] or '?'}: {n['lost']} of {n['summaries']}" for n in line),
     ]
 
 

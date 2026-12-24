@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/field_recorder.dart';
+import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
@@ -396,6 +398,34 @@ void main() {
       expect(ws.isClosed, isFalse);
       ws.dispose();
       expect(ws.isClosed, isTrue);
+    });
+
+    test('the recorder is told of a line that broke, not of one closed on '
+        'purpose (the owner\'s report counts lines lost)', () async {
+      final recorder = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
+      Perf.recorder = recorder;
+      addTearDown(() => Perf.recorder = const PerfOff());
+      int lost() =>
+          recorder.sockets.where((s) => s.what == 'disconnected').length;
+
+      final left = _makeWs(
+        tokenStorage: tokenStorage,
+        channelFactory: successFactory,
+      );
+      await left.connect();
+      left.dispose();
+      await pumpEventQueue();
+      expect(lost(), 0);
+
+      final broken = _makeWs(
+        tokenStorage: tokenStorage,
+        channelFactory: successFactory,
+      );
+      await broken.connect();
+      await createdChannels.last.close();
+      await pumpEventQueue();
+      expect(lost(), 1);
+      broken.dispose();
     });
   });
 }

@@ -24,9 +24,9 @@ frame of a second or more (``with_any``), their totals and the ``worst`` (ms; No
 none measured). ``restarts``: how many summaries came after a page that died, was
 reloaded or was discarded mid-game. Neither splits a group.
 
-``line``: per phone, how many summaries saw its live connection (table or game) open
-not at all, once, twice, or three or more times. A game from its table opens two; more
-is a line that broke, or a phone that was locked: both open it again.
+``line``: per phone, in how many summaries its live connection was ``lost`` at least
+once (not how often: each failed try to open it again is one more). An unbroken game
+has none; ``opened`` says nothing, since a guest's end board opens the table's again.
 """
 
 from __future__ import annotations
@@ -56,7 +56,6 @@ MOST_GROUPS = 6
 MOST_GROUP_ROWS = 10
 MOST_GROUP_COLD = 3
 UNKNOWN = "unknown"
-LINE_OPENED = ("never", "once", "twice", "more")
 
 
 def percentile(values: list[float], p: float) -> float | None:
@@ -254,9 +253,10 @@ def _line(rows: list[Any]) -> list[dict[str, Any]]:
         socket = row.body.get("socket")
         if not isinstance(socket, dict):
             continue
-        into = by.setdefault(row.device, dict.fromkeys(LINE_OPENED, 0))
-        into[LINE_OPENED[min(socket.get("opened", 0), len(LINE_OPENED) - 1)]] += 1
-    counted = [{"device": d, "summaries": sum(n.values()), **n} for d, n in by.items()]
+        into = by.setdefault(row.device, {"summaries": 0, "lost": 0})
+        into["summaries"] += 1
+        into["lost"] += 1 if socket.get("dropped") else 0
+    counted = [{"device": device, **n} for device, n in by.items()]
     return sorted(counted, key=lambda r: (-r["summaries"], r["device"]))
 
 

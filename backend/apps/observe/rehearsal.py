@@ -14,8 +14,9 @@ and at most once a day (UTC): ``days`` is how many times the owner would have be
 tap that ended its stage (often the last one waited for) when only its answer was lost.
 
 Counted from ``COUNTED_FROM``, when both were live: a day before it could not have rung.
-Known to be off: a database that is down counts nothing; a phone that hides its tab sends more than one summary, and one that
-leaves before the end board is still sends none for that game.
+Known to be off: the server's own count misses a database that is down; a phone that
+hides its tab sends more than one summary, and one that leaves before the end board is
+still sends none for that game.
 """
 
 from __future__ import annotations

@@ -136,32 +136,23 @@ def test_taps_that_started_nothing_are_summed() -> None:
     assert (other["taps"], other["idle"]) == (10, 6)
 
 
-def test_how_often_each_phone_opened_its_line_is_counted_apart() -> None:
-    def opened(n: int, device: str) -> SimpleNamespace:
-        # ten drops say nothing here: each failed try to open again is one
-        return row(summary(socket={"events": 9, "opened": n, "dropped": 10}), device)
+def test_a_lost_line_is_counted_once_per_summary_and_apart_per_phone() -> None:
+    def dropped(n: int, device: str) -> SimpleNamespace:
+        # a guest's first game opens three on a line that never broke
+        return row(summary(socket={"events": 9, "opened": 3, "dropped": n}), device)
 
-    phones = [opened(n, "iphone safari") for n in (0, 1, 2, 2, 3, 40)]
     old = row(summary(), "iphone safari")
     del old.body["socket"]
 
-    got = report.build([opened(3, "android chrome"), old, *phones])
+    got = report.build(
+        [
+            dropped(1, "android chrome"),
+            old,
+            *(dropped(n, "iphone safari") for n in (0, 0, 1, 40)),
+        ]
+    )
 
     assert got["line"] == [
-        {
-            "device": "iphone safari",
-            "summaries": 6,
-            "never": 1,
-            "once": 1,
-            "twice": 2,
-            "more": 2,
-        },
-        {
-            "device": "android chrome",
-            "summaries": 1,
-            "never": 0,
-            "once": 0,
-            "twice": 0,
-            "more": 1,
-        },
+        {"device": "iphone safari", "summaries": 4, "lost": 2},
+        {"device": "android chrome", "summaries": 1, "lost": 1},
     ]
