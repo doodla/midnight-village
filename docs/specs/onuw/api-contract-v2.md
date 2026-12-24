@@ -181,7 +181,8 @@ it judged for the same thing (in a game: and stage) from the same player, also o
 refused for another reason), never with its own clock and never between two people. An older one changes nothing:
 `409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
 equal one is the same tap again and gets the same answer. The app sends it with every `vote` and `ready`. A phone
-whose NEWEST tap is answered stale may send it again above `newest` (the app does, once). The limit: `asked` is keyed by player, not phone, so a second
+whose NEWEST tap is answered stale may send it again above `newest` (the app does, once). The limit: `asked` is
+keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
 ## 10. Accepted tells and limits
