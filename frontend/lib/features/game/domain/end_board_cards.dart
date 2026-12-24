@@ -302,6 +302,7 @@ class EndBoardPlan {
     this.fit = EndFit.loose,
     this.refused = const [],
     this.nightOnly,
+    this.nightMore = 0,
   });
 
   final EndBanner banner;
@@ -354,9 +355,13 @@ class EndBoardPlan {
   /// reads them: a board that scrolls gave up nothing it could have given).
   final List<EndBoardPlan> refused;
 
-  /// The same board with the players' cards alone, when it has No one's
-  /// piece ([atNight]).
+  /// The board the night replays on, where it is not this one ([atNight]):
+  /// without No one's piece, or in a taller window ([nightMore]).
   final EndBoardPlan? nightOnly;
+
+  /// How much of [viewHeight] is the night's alone: a board that scrolls has
+  /// the room of the line in the foot while the night plays.
+  final double nightMore;
 
   /// The board the night replays on: the players' cards, where they lie.
   EndBoardPlan get atNight => nightOnly ?? this;

@@ -18,19 +18,23 @@ import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
+import '../../domain/own_line.dart';
 
 import 'end_night.dart';
 import 'end_night_foot.dart';
+import 'end_own_line.dart';
 import 'end_reveal.dart';
+import 'end_words.dart';
 
-// The foot of the end board, on the cobbles, under the board's window: "What
+// The foot of the end board, on the cobbles, under the board's window: what
+// the night did to this player's own card, on one line (`EndOwnLine`); "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
 // again" on every phone, Play again the amber plaque (a guest's sets their
 // mark, and once set lies as a tag of paper that clears it), a guest's with
-// who starts the next game on a slip above them. Its rows are as
-// tall as what is in them, measured at the phone's text size, and its air is
-// less on a short phone; the board's window is what is left above it. Its torn
-// lip lies over the board's foot.
+// who starts the next game on a slip above them. Its rows are as tall as what
+// is in them, measured at the phone's text size, and its air is less on a short
+// phone; the board's window is what is left above it. Its torn lip lies over
+// the board's foot.
 
 /// The middle cards' portrait, the least a middle card is wide, and the paper
 /// beside its role's tab (the tab is the role and 5 each side).
@@ -41,6 +45,10 @@ const _middleRoom = 2 * BoardCard.stripPad + 2;
 /// How far apart the middle cards stand, and how much each is turned.
 const _middleApart = 3.0;
 const _middleTurn = 1.5 * math.pi / 180;
+
+/// How far the card of a role nobody woke for comes up out of its row: at
+/// night no line lies over it.
+const _asleepUp = 18.0;
 const _whatHappenedTurn = -3 * math.pi / 180;
 
 /// What a control at the foot asks for: the one on its way shows busy, and
@@ -53,6 +61,7 @@ class EndFootBand extends StatelessWidget {
     required this.foot,
     required this.centre,
     required this.screenHeight,
+    this.own,
     required this.busy,
     required this.onWhatHappened,
     required this.onPlayAgain,
@@ -67,6 +76,10 @@ class EndFootBand extends StatelessWidget {
   final EndFoot foot;
   final List<RoleId> centre;
   final double screenHeight;
+
+  /// What the night did to this player's own card, on one line over the
+  /// rest; null while the results tell no night.
+  final OwnLine? own;
   final EndAct? busy;
 
   /// The last request did not work: one quiet line over the controls, with
@@ -90,12 +103,31 @@ class EndFootBand extends StatelessWidget {
   /// game is not said twice (its room is kept, so the board stays put).
   final bool newGame;
 
+  static double _topAir(double screenHeight) =>
+      lerpDouble(Space.sm, Space.lgPlus, EndMetrics.tallness(screenHeight))!;
+
+  /// How much taller the foot is for [own]: what the board's window gets
+  /// back while the night plays on a board that scrolls.
+  static double lineCost(OwnLine? own, double screenHeight) => own == null
+      ? 0
+      : Space.xxs + own.height + Space.xs - _topAir(screenHeight);
+
   @override
   Widget build(BuildContext context) {
+    final night = EndNightScope.maybeOf(context);
+    if (night == null) return _band(context, own);
+    return ValueListenableBuilder(
+      valueListenable: night.laidOut,
+      builder: (context, _, _) => _band(context, night.tallWindow ? null : own),
+    );
+  }
+
+  Widget _band(BuildContext context, OwnLine? own) {
     final tall = EndMetrics.tallness(screenHeight);
     double air(double short, double tallAir) =>
         lerpDouble(short, tallAir, tall)!;
-    final top = air(Space.sm, Space.lgPlus);
+    // The line lies close under the lip: the board gives up no more for it.
+    final top = own == null ? _topAir(screenHeight) : Space.xxs;
     final between = air(Space.sm, Space.md);
     final bottom =
         air(Space.sm, Space.lgPlus) + MediaQuery.paddingOf(context).bottom;
@@ -116,21 +148,33 @@ class EndFootBand extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (failure case final failure?) ...[
-                Notice(
-                  message: failure.words,
-                  action: failure.canRetry ? BannerCopy.tryAgain : null,
-                  onAction: failure.canRetry ? onTryAgain : null,
+                EndRead.foot.part(
+                  Notice(
+                    message: failure.words,
+                    action: failure.canRetry ? BannerCopy.tryAgain : null,
+                    onAction: failure.canRetry ? onTryAgain : null,
+                  ),
                 ),
                 SizedBox(height: between),
               ],
-              LayoutBuilder(
-                builder: (context, box) => _firstRow(context, box.maxWidth),
+              if (own != null) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: EndRead.own.part(
+                    EndOwnLine(line: own, onTell: onWhatHappened),
+                  ),
+                ),
+                const SizedBox(height: Space.xs),
+              ],
+              EndRead.foot.part(
+                LayoutBuilder(
+                  builder: (context, box) => _firstRow(context, box.maxWidth),
+                ),
               ),
               SizedBox(height: between),
-              if (foot.host)
-                _hostRow(context)
-              else
-                _guestRows(context, between),
+              EndRead.foot.part(
+                foot.host ? _hostRow(context) : _guestRows(context, between),
+              ),
             ],
           ),
         ),
@@ -156,11 +200,13 @@ class EndFootBand extends StatelessWidget {
     }
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
-    double wide(String day) =>
-        math.max(_scrapWidth(context, day), _scrapWidth(context, _backOf(day)));
+    double wide(String day) => math.max(
+      _scrapWidth(context, day),
+      _scrapWidth(context, nightBackOf(day)),
+    );
     Widget scrap(Words label) => Transform.rotate(
       angle: _whatHappenedTurn,
-      child: _NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
+      child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
     );
     final room = width - Space.xs - cards.widthIn(context);
     for (final label in [EndCopy.whatHappened, EndCopy.whatHappenedTwoLines]) {
@@ -309,35 +355,6 @@ class _MarkedAgain extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The scrap's words at night for its words [day] (on as many lines).
-Words _backOf(String day) =>
-    day.contains('\n') ? EndCopy.backToResultTwoLines : EndCopy.backToResult;
-
-/// "What happened" by day; while the night plays, the way back to the result,
-/// in the same place and the same paper.
-class _NightScrap extends StatelessWidget {
-  const _NightScrap({
-    required this.day,
-    required this.width,
-    required this.onTap,
-  });
-
-  final Words day;
-  final double width;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = EndNightScope.maybeOf(context)?.on ?? false;
-    return PaperScrap(
-      label: on ? _backOf(day) : day,
-      id: EndCopy.whatHappened,
-      width: width,
-      onTap: onTap,
     );
   }
 }
@@ -497,6 +514,7 @@ class _MiddleCards extends StatelessWidget {
       for (final p in night.current?.places ?? const <CardPlace>[])
         if (p is CenterPlace && !raised.contains(p.index)) p.index,
     };
+    final asleep = night.current?.asleep ?? const <int>[];
     Widget turned(int i) {
       final size = sizes[i];
       final box = Offset.zero & size;
@@ -546,7 +564,14 @@ class _MiddleCards extends StatelessWidget {
               SizedBox.fromSize(
                 key: night.placeKey(CenterPlace(i)),
                 size: sizes[i],
-                child: turned(i),
+                child: AnimatedSlide(
+                  offset: asleep.contains(i)
+                      ? Offset(0, -_asleepUp / sizes[i].height)
+                      : Offset.zero,
+                  duration: night.cut ? Duration.zero : Motion.quick,
+                  curve: Motion.curve,
+                  child: turned(i),
+                ),
               ),
         ],
       ),

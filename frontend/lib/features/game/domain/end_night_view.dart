@@ -181,10 +181,13 @@ Map<int, Offset> _flowed(
   return docked;
 }
 
-/// How far the board may scroll at night: far enough that its lowest card
-/// stands whole above the foot's lip.
+/// How far the board may scroll at night: as far as by day, and far enough
+/// that its lowest card stands whole above the foot's lip.
 double nightMostScroll(EndBoardPlan plan) {
-  final day = math.max(0.0, plan.boardHeight - plan.viewHeight);
+  final day = math.max(
+    0.0,
+    plan.boardHeight - plan.viewHeight + plan.nightMore,
+  );
   final lowest = plan.cards.map((c) => c.leaned.bottom).fold(0.0, math.max);
   final seen = plan.viewHeight - EndMetrics.lip;
   return math.max(day, lowest + nightClear - seen);
@@ -193,7 +196,7 @@ double nightMostScroll(EndBoardPlan plan) {
 /// The room a board that scrolls takes under its foot at night, so its
 /// lowest card can stand above the lip.
 double nightRoomOf(EndBoardPlan plan) => plan.scrolls
-    ? nightMostScroll(plan) - math.max(0.0, plan.boardHeight - plan.viewHeight)
+    ? nightMostScroll(plan) - (plan.boardHeight - plan.viewHeight)
     : 0;
 
 /// A card lifted into the window for a step is drawn level (no tilt): all

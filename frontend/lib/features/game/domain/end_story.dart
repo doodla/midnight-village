@@ -84,7 +84,7 @@ class StoryStep {
     required this.werewolf,
     required this.line,
     required this.after,
-    this.asleep,
+    this.asleep = const [],
   });
 
   /// 1, 2, ... in the order played (steps left out are not counted).
@@ -92,7 +92,8 @@ class StoryStep {
   final StoryKind kind;
 
   /// The role that acted, as [line] says it: the Doppelganger for what one
-  /// did with the role it copied.
+  /// did with the role it copied; the first of roles told together because
+  /// their cards lay in the middle.
   final RoleId role;
 
   /// Who acted: their cards are where the step happens. None for a role whose
@@ -112,9 +113,9 @@ class StoryStep {
   /// Every card's face once the step is done.
   final StoryFaces after;
 
-  /// For a role whose card was dealt to the middle: which middle card it is
-  /// at this step (null when a Doppelganger has taken it).
-  final int? asleep;
+  /// For roles whose cards were dealt to the middle: which middle cards they
+  /// are at this step (none for a card a Doppelganger has taken).
+  final List<int> asleep;
 
   /// Every place the step touches: the actors' cards and both ends of every
   /// thread, each once, actors first.
@@ -155,8 +156,9 @@ const _movers = {RoleId.robber, RoleId.troublemaker, RoleId.drunk};
 /// The story of [outcome]'s night; null when the results carry no timeline
 /// (the board has no "What happened" then). A role that moves cards always has
 /// a step, in its place in the night: what it did, that it did nothing, or
-/// that its card was in the middle. Any other role that did nothing or was in
-/// the middle is left out, and the Villagers never have a step.
+/// that its card was in the middle (several of these in a row are one step).
+/// Any other role that did nothing or was in the middle is left out, and the
+/// Villagers never have a step.
 EndStory? endStoryOf(GameOutcome outcome) {
   final timeline = outcome.timeline;
   if (timeline == null) return null;
@@ -188,26 +190,37 @@ EndStory? endStoryOf(GameOutcome outcome) {
   ];
   var lie = timeline.dealt;
   void tellAsleepBefore(int turn) {
-    while (asleep.isNotEmpty && nightOrder.indexOf(asleep.first) < turn) {
-      final role = asleep.removeAt(0);
-      final at = lie.center.indexWhere((c) => timeline.cards[c]!.role == role);
-      steps.add(
-        StoryStep(
-          number: steps.length + 1,
-          kind: StoryKind.still,
-          role: role,
-          actors: const [],
-          threads: const [],
-          werewolf: false,
-          line: StoryCopy.line(StoryAct.inMiddle, role: role.displayName),
-          after: steps.isEmpty ? dealt : steps.last.after,
-          asleep: at < 0 ? null : at,
+    final now = [
+      for (final role in asleep)
+        if (nightOrder.indexOf(role) < turn) role,
+    ];
+    if (now.isEmpty) return;
+    asleep.removeRange(0, now.length);
+    steps.add(
+      StoryStep(
+        number: steps.length + 1,
+        kind: StoryKind.still,
+        role: now.first,
+        actors: const [],
+        threads: const [],
+        werewolf: false,
+        line: StoryCopy.line(
+          StoryAct.inMiddle,
+          names: [for (final role in now) role.displayName],
         ),
-      );
-    }
+        after: steps.isEmpty ? dealt : steps.last.after,
+        asleep: [
+          for (final (i, card) in lie.center.indexed)
+            if (now.contains(timeline.cards[card]!.role)) i,
+        ],
+      ),
+    );
   }
 
   for (final step in timeline.steps) {
+    if (step.action == TimelineAction.skip && !_movers.contains(step.role)) {
+      continue;
+    }
     // What a Doppelganger does with its copy comes in the Doppelganger's turn.
     tellAsleepBefore(
       nightOrder.indexOf(
@@ -216,9 +229,6 @@ EndStory? endStoryOf(GameOutcome outcome) {
             : step.role,
       ),
     );
-    if (step.action == TimelineAction.skip && !_movers.contains(step.role)) {
-      continue;
-    }
     if (step.action == TimelineAction.copy && step.copiedRole != null) {
       for (final actor in step.actors) {
         final card = timeline.dealt.players[actor];

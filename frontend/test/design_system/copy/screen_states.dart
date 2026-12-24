@@ -556,10 +556,9 @@ final screens = <String, Screen>{
     },
   ),
   // The end board: the banner's two sentences (the whole line one and line
-  // two of each outcome), your own card's slip, the foot, the slip of the Hunter's pick and the
-  // cards' word tags. The
-  // names on cards, tags and strips are the players' and the roles', not
-  // words.
+  // two of each outcome), the line about your own card, the foot, the slip of
+  // the Hunter's pick and the cards' word tags. The names on cards, tags and
+  // strips are the players' and the roles', not words.
   '12 End board': (
     states: {
       for (final you in _endYouLines) ...{
@@ -587,16 +586,27 @@ final screens = <String, Screen>{
           button(EndCopy.playAgain),
         ],
       },
-      // The night moved your card: a slip each time, names and faces only but
-      // for the middle.
-      'your card moved': [
+      // The night moved your card: once ("You", names and faces, but for the
+      // middle), or folded with how many swaps there were.
+      'your card moved once': [
         text(EndCopy.hanged),
         headline(EndCopy.youWinVillage),
+        text(NightCopy.you),
         text(EndCopy.middleCard),
         button(EndCopy.whatHappened),
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
+      for (final count in [EndCopy.oneSwap, EndCopy.swapCount])
+        'your card moved, folded, $count': [
+          text(EndCopy.hanged),
+          headline(EndCopy.youWinVillage),
+          text(NightCopy.you),
+          text(count),
+          button(EndCopy.whatHappened),
+          button(EndCopy.leave),
+          button(EndCopy.playAgain),
+        ],
       // The reveal at the stamp: the word on the hanged card, the banner
       // just out, the foot live.
       'reveal, the stamp': [
@@ -710,6 +720,7 @@ final spoken = [
   EndCopy.cardPicked,
   EndCopy.wasRole,
   EndCopy.spokenSwap,
+  EndCopy.spokenSwaps,
   EndCopy.hangedWord,
   EndCopy.diedWord,
   EndCopy.wonWord,

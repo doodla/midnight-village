@@ -4,7 +4,6 @@ import 'package:midnight_village/features/game/domain/end_story.dart';
 import 'package:midnight_village/features/game/domain/my_card.dart';
 import 'package:midnight_village/features/game/domain/night_timeline.dart';
 
-import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/outcome_samples.dart';
 
 // Which steps of the night moved the card in front of a player (`myCardOf`),
@@ -12,7 +11,7 @@ import '../../../helpers/outcome_samples.dart';
 // players, never, never for someone who swapped two others, a card the Drunk
 // swapped, a Doppelganger who copied a role that moves cards.
 
-/// What the end board's head says for [name] in [sample], in short:
+/// What happened to the card of [name] in [sample], in short:
 /// `[dealt, then "role doer: a <> b = held" for each move]`.
 List<String> cardOf(String sample, String name) {
   final outcome = outcomeOf(recordedResults(sample));
@@ -99,34 +98,15 @@ void main() {
   });
 
   // The recording's own positions, not the app's reading of its steps: a
-  // player has a row for each step after which another card lies before them.
-  test('on every recorded game: a row for each time the card changed', () {
+  // player has a move for each step after which another card lies before them.
+  test('on every recorded game: a move for each time the card changed', () {
     var moved = 0, still = 0;
-    for (final info in ContractSamples.index) {
-      if (!info.name.startsWith('http/game/results') || info.status != 200) {
-        continue;
-      }
-      final body = ContractSamples.map(info.name);
-      final timeline = body['night_timeline'] as Map?;
-      if (timeline == null) continue;
-      final outcome = outcomeOf(
-        recordedResults(info.name.substring('http/game/'.length)),
-      );
+    for (final MapEntry(key: name, value: body) in toldResults().entries) {
+      final outcome = outcomeOf(body);
       for (final seat in outcome.seats) {
-        String at(Map p) => (p['players'] as Map)['${seat.id}'] as String;
-        var card = at(timeline['dealt'] as Map);
-        var changes = 0;
-        for (final s in (timeline['steps'] as List).cast<Map>()) {
-          final now = at(s['positions_after'] as Map);
-          if (now != card) changes++;
-          card = now;
-        }
+        final changes = servedCardsOf(body, seat.id).length - 1;
         final mine = myCardOf(endStoryOf(outcome)!, seat.id);
-        expect(
-          mine.moves,
-          hasLength(changes),
-          reason: '${info.name} ${seat.name}',
-        );
+        expect(mine.moves, hasLength(changes), reason: '$name ${seat.name}');
         for (final m in mine.moves) {
           expect([m.first, m.second], contains(PlayerPlace(seat.id)));
         }

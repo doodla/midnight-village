@@ -36,12 +36,19 @@ abstract final class EndCopy {
   static const youWinShort = Words._('You win.');
   static const youLoseShort = Words._('You lose.');
 
-  /// On this phone, over the cards: what the night did to your own card.
+  /// On this phone's own line, over the foot: what the night did to your own
+  /// card.
   static const cardStayed = Words._('Your card stayed');
   static const middleCard = Words._('Middle card');
+  static const oneSwap = Words._('1 swap');
+  static const swapCount = Template('{n} swaps');
 
-  /// The same, said by a screen reader: a swap, and the card it left you.
+  /// The same, said by a screen reader: a swap, and the card it left you; or
+  /// the cards you began and ended with, and how many swaps lay between.
   static const spokenSwap = Template('{swap}: you are now the {held}.');
+  static const spokenSwaps = Template(
+    'You went from {dealt} to {held} in {count}.',
+  );
 
   /// The foot.
   static const whatHappened = Words._('What happened');
@@ -174,8 +181,9 @@ abstract final class StoryCopy {
 
   /// The line of [act]: [role] is the actor's role as it reads (a
   /// Doppelganger's follow-up says "Doppelganger"), [name] the actor's,
-  /// [names] a team's, [other] and [third] the players acted on, [seen] the
-  /// role looked at or copied; [same] says the Insomniac's card never moved.
+  /// [names] a team's or the roles in the middle, [other] and [third] the
+  /// players acted on, [seen] the role looked at or copied; [same] says the
+  /// Insomniac's card never moved.
   static String line(
     StoryAct act, {
     String role = '',
@@ -207,7 +215,7 @@ abstract final class StoryCopy {
                 : copiesA)
             .fillIn([w, other, seen]),
       StoryAct.passes => passes.fillIn([w]),
-      StoryAct.inMiddle => inMiddle.fillIn([role]),
+      StoryAct.inMiddle => inMiddle.fillIn([listOf(names)]),
     };
   }
 

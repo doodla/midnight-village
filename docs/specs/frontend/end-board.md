@@ -8,11 +8,11 @@ payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are 
 ## 0. What this is
 
 A notice board in the village square at dawn, lit by one lantern. A banner says who was hanged and whether you won;
-every player's card is pinned on it, the winners bigger and in the light, the hanged with a black ribbon, the votes
-as name tags under the card they chose. At its head, what the night did to your own card. The owner (23 November 2026): small scraps, with air between the scraps, the
-middle cards and the plaque. Its foot: "Leave" and "Play again" on every phone, no "Edit deck" (the deck is
-edited at the table, 02). The host's Play again takes the table back at once; a guest's marks them as wanting another
-game, and every phone sees the marks and who has left.
+every player's card is pinned on it, the winners bigger and in the light, the hanged with a black ribbon, the votes as
+name tags under the card they chose. The owner (23 November 2026): small scraps, with air between the scraps, the
+middle cards and the plaque. Its foot: one line on what the night did to your own card (3a), then "Leave" and "Play
+again" on every phone, no "Edit deck" (the deck is edited at the table, 02). The host's Play again takes the table
+back at once; a guest's marks them as wanting another game, and every phone sees the marks and who has left.
 
 ## 1. Rules that hold everywhere
 
@@ -27,10 +27,9 @@ game, and every phone sees the marks and who has left.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
   happened plays, the moon is the light.
 - **One death mark: the black ribbon.** HANGED is a stamp seen only during the reveal, then it lifts off.
-- **The dealt card** shows only when the dealt role differs from the final one, and never on your own card: the head
-  shows yours (3a).
+- **The dealt card** shows only when the dealt role differs from the final one, on your own card as on every other.
 - **Hidden information:** everything here is public once the game has ended; only the seal ("you"), the banner's
-  second line and the head (3a) differ by phone.
+  second line and your card's line (3a) differ by phone.
 - **No added waits:** the reveal uses the motion tokens; one tap finishes it; every control works from the first frame.
 
 ## 2. What each mark means
@@ -39,7 +38,8 @@ game, and every phone sees the marks and who has left.
   (never red because this player lost).
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
-  under the No one card. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
+  under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has
+  its own. Red twine is the Werewolves' alone; the Hunter's pick is bone twine with a slip.
 - A guest sees who starts the next game (14, on a paper slip above Play again) only while the host is at the table,
   and not while What happened says the host started a new game.
 - **The mark:** a guest's Play again sets or clears their mark, shown on the tap; on every phone their card wears a
@@ -77,34 +77,34 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    owner found round three too busy and asked for calm; scrolling keeps every card, name and tag as at 6 players.
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
    (more below, without words), unless the air that adds would push the hanged down the board: opened down the
-   board, that air would only stand open between two rows. A head that tells how your card moved pushes the board
-   down: such a board may scroll at five or six, and is made long enough to open on the hanged. A board whose head
-   is the quiet slip fits as before.
-10. **The same places on every phone.** Phones whose heads are as tall hang every card alike. A taller head keeps the
-   rows and their order; it pushes them down, and may leave small tables less room to grow the cards.
+   board, that air would only stand open between two rows. Where the hanged,
+   their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. The line
+   over the foot (3a) takes its height from the window: with it, a few boards of five and six scroll a little.
+10. **The same places on every phone,** but for the room the line leaves: one that says your card stayed is lower
+   than one with cards on it, so a small table may close up a step more on one phone than on another.
 
-## 3a. The head: what the night did to your card
+## 3a. Your own card's line
 
-Beside the lantern and over the cards, on every phone about its own player (`endHeadOf`, `EndHeadView`).
+One paper line just over the foot, on every phone about its own player (`ownLineOf`, `EndOwnLine`). The hanged, who
+voted for them and who won come first; this comes second. **Always one line,** at every size and text size.
 
-- **Your card moved:** the cards you held, first to last, as small held cards with arrows (`CardChain`). Under them one
-  paper slip for each night step that moved your card, in order (`SwapSlip`): the face of the role that did it,
-  who did it, and the two places that changed, one over the other, with a pair of arrows between.
-- **One order of names, everywhere:** who did it, then the two places as the step's line in What happened names them.
-  A doer who is one of the two is not printed twice. A middle card is `EndCopy.middleCard`.
-- **Your card never moved:** one quiet slip, `EndCopy.cardStayed`, on the frame's top beam. You get it too when you
-  swapped two others. A card that went and came back moved: it gets its rows.
-- **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no head.
+- **Your card never moved:** `EndCopy.cardStayed`. You get it too when you swapped two others.
+- **One swap:** who did it, "You", a pair of arrows, the other place, an arrow, the card you got. The doer's face stands
+  with the doer's name, wherever that is: before "You", or as the other place. A middle card is `EndCopy.middleCard`.
+- **Two swaps or more:** folded: the card you began with, an arrow, the card you ended with, and how many
+  (`EndCopy.swapCount`). Began and ended alike: the same, never "stayed". What happened, right under it, has the
+  steps; a tap on the line plays it. It is no button to look at, nor to a screen reader.
+- **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **A Doppelganger who copied a mover** is the doer of her swap, under her own face.
-- **Names are whole:** a slip grows taller, the name on two lines, before a name shrinks. Four cards held with long
-  names name the first and last and show the others' faces; where even that does not fit (text 1.6), the first and
-  last only. Every move keeps its slip.
-- **Your own small dealt card is not hung on your card:** the chain shows it. Everyone else keeps theirs.
-- **In the reveal** it comes in with the dealt cards, once every card has turned. In What happened it is away.
-- **The board goes up to it by itself:** it opens on the hanged (section 3, rule 9), and once the reveal is over a
-  board whose own card moved glides to its top (`Motion.settle`), where the head is. A phone that opens in the
-  results, and reduce motion, is there at once; a finger on the board stops the glide. A card that never moved:
-  the board stays where it opened.
+- **Names are whole.** Where one swap is too wide, in this order: a name breaks on two lines or stands in the tags'
+  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), and last it folds
+  as one swap.
+- **It never moves the board:** its room is there from the first frame, and it comes in as the reveal ends.
+- **While What happened plays it is away:** the banner tells the steps, and the threads to the middle cards cross its
+  place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the
+  middle cards and the buttons stay where they are.
+- **What it may cost:** no hanged card is ever hidden by it. On the shortest phones and at text 1.6 it can push the
+  votes under the edge; the games are listed in `end_own_line_test.dart`.
 
 ## 4. Copy
 
@@ -127,8 +127,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   with a knock. The banner is taken up off the roof and unrolls down, once. It holds, then drops back to its seat; the
   stamp lifts off and the ribbon is pinned on. Each further death gets its own beat.
 - As the last death drops, every other card turns where it sits, row by row. Then the dealt cards and seals come out,
-  the pool comes on and the tags drop in on their twine. If the night moved your card, the board then goes up to the
-  head (section 3a).
+  the pool comes on and the tags drop in on their twine. Last, your own card's line comes in over the foot (section
+  3a).
 - From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down, the banner furled; the reveal
   starts as the dusk ends. A touch in the dusk ends both.
 - Results late: the board's own picture with the lantern hung below it, no empty board. When they come the board
@@ -140,13 +140,14 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 - Calm, one thing at a time: **no auto-advance**; a tap (or a swipe) plays one step; the first step is the deal.
   The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
-- **A mover that moved nothing has its step:** a Robber, Troublemaker or Drunk, or a Doppelganger who copied one,
-  says `StoryCopy.passes`; one whose card lay in the middle says `StoryCopy.inMiddle`, its middle card lit in the
-  foot, no player's card lit and the board standing still. The results do not tell a choice to pass from no choice
-  sent, so both read the same.
+- **A mover that moved nothing has its step:** a Robber, Troublemaker or Drunk, or a Doppelganger who copied one, says
+  `StoryCopy.passes`; those whose cards lay in the middle one after another share one step, `StoryCopy.inMiddle`,
+  their cards raised out of the foot's row. No player's card is lit and the board stands still. The results do not
+  tell a choice to pass from no choice sent, so both read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
-- **A middle card a player touches is lifted onto the board for its step** (owner, 24 November 2026: a thread down to the foot
-  swept a long way); never a bare "Left", "Right" or "Middle"; lifting never covers a name, card, seal or tag.
+- **A middle card a player touches is lifted onto the board for its step** (owner, 24 November 2026: a thread down to
+  the foot swept a long way); never a bare "Left", "Right" or "Middle"; lifting never covers a name, card, seal or
+  tag.
 - **Links** (owner, 24 November 2026: the links were unpolished and had breaks): one part,
   `CardLink`, tied on each card's edge, clear of every other card; a take and a swap solid, a look gapped, a team
   gapped (red for the Werewolves and the Minion, bone for the Masons).
@@ -168,14 +169,15 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 - **The knock belongs to the stamp.** `Haptics.thud` fires as each HANGED lands, on every phone: two deaths, two
   knocks a beat apart; three, three.
 - **Nobody hanged:** `Haptics.light` once, as the banner unrolls.
-- **A skipped or reduce-motion reveal** fires one vibration as the board settles, if none had come yet; the knocks not yet come are not played.
+- **A skipped or reduce-motion reveal** fires one vibration as the board settles, if none had come yet; the knocks not
+  yet come are not played.
 - **Never:** What happened and its steps, a scroll, Leave, or a guest's mark. **The host's Play again:** as every main
   button.
 
 ## 10. Accessibility
 
-The banner first, as one sentence; then the head, each slip one plain sentence that ends with the card it left you;
-then the board row by row in visual order, each card one node of 8 words or
+The banner first, as one sentence; then your own card's line as one plain sentence, though it lies under the board
+(`EndRead`); then the board row by row in visual order, each card one node of 8 words or
 fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
 table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, stamps, crows and the
 lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.

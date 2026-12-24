@@ -86,8 +86,8 @@ void main() {
           for (final s in (raw['steps'] as List).cast<Map>())
             if (s['action'] != 'skip' || movers.contains(s['role'])) s,
         ];
-        // A role that moves cards, dealt to the middle, has a step of its own
-        // that the recording has not: nobody woke for it, nothing moved.
+        // A role that moves cards, dealt to the middle, is told in a step
+        // the recording has not: nobody woke for it, nothing moved.
         final inMiddle = {
           for (final card in ((raw['dealt'] as Map)['center'] as List))
             if (movers.contains(roleOf[card]!.displayName))
@@ -97,15 +97,29 @@ void main() {
           for (final s in story.steps)
             if (s.actors.isEmpty) s,
         ];
-        expect({for (final s in asleep) s.role.displayName}, inMiddle);
-        expect(asleep, hasLength(inMiddle.length));
+        const end = ' in the middle: no swap.';
+        final toldRoles = [
+          for (final s in asleep)
+            ...s.line
+                .substring(0, s.line.length - end.length)
+                .split(RegExp(', | and ')),
+        ];
+        expect(toldRoles, unorderedEquals(inMiddle));
         for (final s in asleep) {
-          expect(s.line, '${s.role.displayName} in the middle: no swap.');
+          expect(s.line, endsWith(end));
           expect(s.kind, StoryKind.still);
           expect(s.after, same(story.before(s.number - 1)));
-          // Its own middle card is the one raised in the foot.
-          if (s.asleep case final int index) {
-            expect(s.after.centre[index].strip, s.role);
+          // Never two such steps in a row: they are told as one.
+          if (s.number > 1) {
+            expect(story.steps[s.number - 2].actors, isNotEmpty, reason: name);
+          }
+          // Its own middle cards are the ones raised in the foot.
+          for (final index in s.asleep) {
+            expect(
+              s.line,
+              contains(s.after.centre[index].strip.displayName),
+              reason: name,
+            );
           }
         }
         final told = [
@@ -325,12 +339,13 @@ void main() {
     );
   });
 
-  test('a mover in the middle points at its own middle card', () {
-    int? asleep(String sample, RoleId role) => storyOf(
-      sample,
-    ).steps.firstWhere((s) => s.actors.isEmpty && s.role == role).asleep;
-    expect(asleep('results_three_players', RoleId.robber), 0);
-    expect(asleep('results_three_players', RoleId.troublemaker), 1);
+  test('movers in the middle, one after the other, are one step and point at '
+      'their own cards', () {
+    final step = storyOf(
+      'results_three_players',
+    ).steps.singleWhere((s) => s.actors.isEmpty);
+    expect(step.line, 'Robber and Troublemaker in the middle: no swap.');
+    expect(step.asleep, [0, 1]);
   });
 
   test('a step names the role its line leads with', () {
@@ -339,7 +354,7 @@ void main() {
         if (s.kind == StoryKind.team) continue;
         expect(
           s.line.replaceFirst('Lone ', ''),
-          startsWith('${s.role.displayName} '),
+          startsWith(s.role.displayName),
           reason: name,
         );
       }

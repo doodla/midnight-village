@@ -60,7 +60,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     super.didUpdateWidget(old);
     // The plan made again: once laid out, the night's step is brought into
     // view where the new plan has it (the plan's own room is laid out first).
-    if (_shown != null) {
+    if (_shown != null && !identical(old.plan, widget.plan)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _aim(glide: false);
       });

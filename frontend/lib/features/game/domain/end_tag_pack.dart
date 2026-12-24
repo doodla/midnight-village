@@ -17,8 +17,8 @@ class TagPack {
   /// Up to [across] tags hang one under the other. More share lines when
   /// that takes fewer of them: columns as wide as the widest name; else, by
   /// what each name really measures, the longest on lines of their own under
-  /// the rest. Tags that share
-  /// a line never pass [room], in [mostColumns] columns at most.
+  /// the rest. Tags that share a line never pass [room], in [mostColumns]
+  /// columns at most.
   factory TagPack.of(
     List<double> widths, {
     required double room,

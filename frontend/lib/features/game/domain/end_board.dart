@@ -45,7 +45,8 @@ part 'end_board_pinned.dart';
 /// the foot's top). [measure] sets a text at this phone's size; [nameLine],
 /// [roleLine] and [wordLine] are how tall a line of a name, of a role and of
 /// a card's stamp are at it; [wordLeast], how much smaller a stamp may be set
-/// (the reading floor over this phone's text size).
+/// (the reading floor over this phone's text size); [nightMore], how much
+/// taller the window is at night on a board that scrolls.
 EndBoardPlan planEndBoard({
   required GameOutcome outcome,
   required int viewerId,
@@ -59,6 +60,7 @@ EndBoardPlan planEndBoard({
   double roleLine = 14.4,
   double wordLine = 14.4,
   double wordLeast = 1,
+  double nightMore = 0,
 }) {
   Size stampOf(String w) => Size(
     EndMetrics.stampAcross + measure(EndText.word, w),
@@ -370,50 +372,55 @@ EndBoardPlan planEndBoard({
       return place(fit, refused, cut: false);
     }
 
-    EndBoardPlan planOf(List<EndCard> laid, {EndBoardPlan? nightOnly}) =>
-        EndBoardPlan(
-          banner: banner,
-          cards: laid,
-          rows: [
-            for (final row in rows.rows)
-              if (row.any((i) => laid.any((c) => c.id == cards[i].id)))
-                [
-                  for (final i in row)
-                    if (laid.indexWhere((c) => c.id == cards[i].id)
-                        case final at when at >= 0)
-                      at,
-                ],
-          ],
-          picks: picks,
-          centre: outcome.result.centerCards,
-          foot: EndFoot(
-            host: isHost,
-            whatHappened: outcome.timeline != null,
-            hostName: hostName,
-          ),
-          screen: screen,
-          boardWidth: boardWidth,
-          boardTop: boardTop,
-          viewHeight: view,
-          boardHeight: boardHeight,
-          scrolls: scrolls,
-          growth: growths.fold(1.0, math.max),
-          lantern: lantern,
-          light: light,
-          nobodyHanged: nobody,
-          initialScroll: opening,
-          fit: fit,
-          refused: refused,
-          nightOnly: nightOnly,
-        );
-    if (!noOne) return planOf(cardsInOrder);
+    EndBoardPlan planOf(
+      List<EndCard> laid, {
+      EndBoardPlan? nightOnly,
+      double more = 0,
+    }) => EndBoardPlan(
+      banner: banner,
+      cards: laid,
+      rows: [
+        for (final row in rows.rows)
+          if (row.any((i) => laid.any((c) => c.id == cards[i].id)))
+            [
+              for (final i in row)
+                if (laid.indexWhere((c) => c.id == cards[i].id) case final at
+                    when at >= 0)
+                  at,
+            ],
+      ],
+      picks: picks,
+      centre: outcome.result.centerCards,
+      foot: EndFoot(
+        host: isHost,
+        whatHappened: outcome.timeline != null,
+        hostName: hostName,
+      ),
+      screen: screen,
+      boardWidth: boardWidth,
+      boardTop: boardTop,
+      viewHeight: view + more,
+      nightMore: more,
+      boardHeight: boardHeight,
+      scrolls: scrolls,
+      growth: growths.fold(1.0, math.max),
+      lantern: lantern,
+      light: light,
+      nobodyHanged: nobody,
+      initialScroll: opening,
+      fit: fit,
+      refused: refused,
+      nightOnly: nightOnly,
+    );
+    final more = scrolls ? nightMore : 0.0;
+    if (!noOne && more == 0) return planOf(cardsInOrder);
     // The night replays the players' cards only; No one's place stays empty.
     return planOf(
       cardsInOrder,
       nightOnly: planOf([
         for (final c in cardsInOrder)
           if (!c.noOne) c,
-      ]),
+      ], more: more),
     );
   }
 

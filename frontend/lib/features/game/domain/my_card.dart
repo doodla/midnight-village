@@ -10,7 +10,7 @@ import 'night_timeline.dart';
 // last role: a card can move away and come back. Pure.
 
 /// One step that moved the card: who did it and the two places that changed
-/// one over the other, in the order the step's line names them.
+/// cards, in the order the step's line names them.
 @immutable
 class MyMove {
   const MyMove({

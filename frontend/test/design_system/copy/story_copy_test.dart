@@ -100,7 +100,7 @@ void main() {
     );
     expect(line(StoryAct.passes, role: 'Robber'), 'Robber Ana: no swap.');
     expect(
-      line(StoryAct.inMiddle, role: 'Drunk'),
+      line(StoryAct.inMiddle, names: ['Drunk']),
       'Drunk in the middle: no swap.',
     );
   });
