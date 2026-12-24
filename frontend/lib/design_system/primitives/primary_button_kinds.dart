@@ -55,17 +55,17 @@ enum ButtonPhase {
   /// Done: its label is the state in one word ("Chosen", "Locked",
   /// "Ready ✓"). Settled: no fill and no outline, only a check and the word
   /// in quiet ink where the button was, so it reads neither as a [locked]
-  /// gate nor as something to tap. (08's "Ready ✓" is a toggle, [on]:
-  /// drawn the same, and still a button.)
+  /// gate nor as something to tap. (08's ready is a toggle, [on]: the same
+  /// check and words, on paper, still a button.)
   done,
 
   /// It acts, but is never amber: a button that must not be the loudest
   /// thing (a quiet action beside the screen's own).
   quiet,
 
-  /// It acts, and it is on: a toggle the player has pressed (08's "Ready ✓",
-  /// tapped again to take it back). Drawn as [done] is, the check and the
-  /// word where the amber was, no paper: done looks the same everywhere, and
-  /// the dark plate only ever means not yet.
+  /// It acts, and it is on: a toggle the player has pressed (08's ready,
+  /// tapped again to take it back). The check and the words as [done] has
+  /// them, on bone paper where the amber was, so it still reads as something to
+  /// tap; the dark plate only ever means not yet.
   on,
 }

@@ -33,7 +33,7 @@ void main() {
       'You became a Seer, then saw 2 center cards.',
     ],
     ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, NightCopy.seer],
-    ComponentPage.voteLocked: [VoteCopy.voted],
+    ComponentPage.voteLocked: ['1 of 5 voted'],
   };
   for (final MapEntry(key: page, value: words) in shows.entries) {
     testWidgets('${page.name} shows ${words.join(', ')}', (tester) async {
