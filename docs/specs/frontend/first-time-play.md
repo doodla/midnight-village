@@ -27,8 +27,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
    is still to go, the same on every phone (owner, 8 December 2026: wherever readying or voting is a thing, everyone
-   must see who is pending; spec #405; December 2026: he ranked five designs blind and put this one first, the row of
-   seals without names last). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
+   must see who is pending; spec #405; first of five designs he ranked blind). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
    (`WaitingMark`), whole on the paper at the end of the name's tag or row. Its shape says it, never colour alone;
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
@@ -36,28 +35,26 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; where it saves a line, a
      short name goes up into an earlier line's gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
-     names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px, so nobody still to go
-     has to be searched for.
+     names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
-     name is on no row, and the plaque asks for your vote. The rows never change places, since a given vote can still
-     be changed. Where they do not all fit, whoever is still to vote is on the screen without a scroll all the same:
+     name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
+     fit, whoever is still to vote is on the screen without a scroll all the same:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
      same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
-     words, no dots. When the server does not say who is pending, the tags are plain
-     and the count says it alone.
+     words. When the server does not say who is pending, the tags are plain and the count says it alone.
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
      moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
-     04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
+     04 and 09, on bone paper on 08, where a tap still takes it back.
    - **Done is what the server has** (04, 06, 08, 09): the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down under its own words, and takes no second tap; lost, it says
-     `BannerCopy.tryAgain` until it lands, tapped or not; under it what it sends ("Vote for Cleo") or the count.
+     gone. Until then the button stays down, its words the same, and takes no second tap; lost, it says
+     `BannerCopy.tryAgain` over what it sends ("Vote for Cleo") or the count, until it lands, tapped or not.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -288,7 +285,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-  A lost vote's name stays lifted; another can be given in its place. Only a lost pick is `BannerCopy.notSent`.
+  A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A row stays tappable whoever has voted, also of a player who left. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
