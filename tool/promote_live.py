@@ -298,10 +298,10 @@ def ask_github(path: str) -> tuple[int, object]:
     return status, body
 
 
-def suites_of_main(sha: str) -> set[int]:
-    """The check suites of main's own runs on the commit. A pull request from main into
-    another branch puts its checks on the same commit, but they ran on other code; a run by
-    hand can redraw the pictures it then compares."""
+def suites_of_main(sha: str) -> dict[int, str]:
+    """{check suite: workflow file} of main's own runs on the commit. A pull request from main
+    into another branch puts its checks on the same commit, but they ran on other code; a run
+    by hand can redraw the pictures it then compares."""
     status, body = ask_github(
         f"actions/runs?head_sha={sha}&event=push&branch=main&per_page=100"
     )
@@ -311,7 +311,7 @@ def suites_of_main(sha: str) -> set[int]:
             " needs `actions: read`. Nothing moved."
         )
     return {
-        r["check_suite_id"]
+        r["check_suite_id"]: (r.get("path") or "").split("@")[0]
         for r in body.get("workflow_runs") or []
         if (r.get("head_sha"), r.get("event"), r.get("head_branch"))
         == (sha, "push", MAIN.split("/", 1)[1])
@@ -319,7 +319,13 @@ def suites_of_main(sha: str) -> set[int]:
 
 
 def check_runs(sha: str) -> list[dict]:
-    """The checks main's own runs made on the commit."""
+    """The required checks main's own runs made on the commit, each from the workflow file
+    that holds it: a job of the same name in another file proves nothing."""
+    try:
+        files = Proof(git, ask_github, "", required_checks()).workflows(sha)
+    except Doubt as doubt:
+        raise Refused(f"which workflow makes each check? {doubt}: fix it.") from doubt
+    home = {name: path for path, names in files.items() for name in names}
     own = suites_of_main(sha)
     runs, page = [], 1
     while True:
@@ -330,7 +336,10 @@ def check_runs(sha: str) -> list[dict]:
                 " needs `checks: read`. Nothing moved."
             )
         got = body.get("check_runs") or []
-        runs += [r for r in got if (r.get("check_suite") or {}).get("id") in own]
+        for run in got:
+            suite = (run.get("check_suite") or {}).get("id")
+            if run.get("name") in home and own.get(suite) == home[run["name"]]:
+                runs.append(run)
         if len(got) < 100:
             return runs
         page += 1

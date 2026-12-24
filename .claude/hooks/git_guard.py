@@ -16,7 +16,8 @@ would skip them:
 - cherry-pick and revert only with `--no-commit` and no rebase or am: git runs
   no commit hooks for the commits they make (merge, or commit the result);
 - no push that writes `live-server` or `live-app`, however spelled (push_rules.py):
-  only the release job moves the branches Vercel deploys from.
+  only the release job moves the branches Vercel deploys from;
+- no merge into main by hand (merge_rules.py): `just release --merge` does it.
 
 WHAT IT IS NOT. It is not a wall. It reads one Bash command as text, and a
 reader of shell text can always be got round by someone who means to (a script
@@ -59,6 +60,7 @@ from pathlib import Path
 # The reading of shell text is in shell_text.py, beside this file (a hook is run
 # as a script, and the tests load it from here).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from merge_rules import CALLERS, merge_by_hand
 from push_rules import live_pushes
 from shell_text import (
     ASSIGNMENT,
@@ -473,6 +475,8 @@ def check_command(words, found, depth, whole):
             # the wrapper's own options and values are skipped by looking for what it runs
             for j in range(i + 1, len(words)):
                 inner = Path(words[j]).name
+                if inner in CALLERS and (why := merge_by_hand(inner, words[j + 1 :])):
+                    found.add(why)  # and read on: it may be only an option's value
                 if inner == "git" or inner in SHELLS or inner in ("eval", "trap"):
                     check_command(switches + words[j:], found, depth, whole)
                     return
@@ -480,6 +484,9 @@ def check_command(words, found, depth, whole):
         names = [s.split("=", 1)[0] for s in switches]
         if name == "git":
             check_git(words[i + 1 :], found, depth, names)
+        elif name in CALLERS:
+            if why := merge_by_hand(name, words[i + 1 :]):
+                found.add(why)
         elif w.startswith("$") and words[i + 1 : i + 2] and words[i + 1] in GIT_VERBS:
             check_git(words[i + 1 :], found, depth, names)  # `$GIT commit ...`
         elif name == "eval":
@@ -556,7 +563,7 @@ def main():
     data = json.load(sys.stdin)
     tool_input = data.get("tool_input") or {}
     command = tool_input.get("command") or ""
-    if "git" not in command and "GIT_" not in command:
+    if not any(word in command for word in ("git", "GIT_", "merge")):
         return 0
     cwd = data.get("cwd") or "."
     problems, commits = problems_with(command, cwd)
