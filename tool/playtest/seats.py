@@ -41,6 +41,8 @@ TEXT = (
     + WORDS
     + " return nodes.filter(words).map(e => words(e) + (off(e) ? ' [off]' : '')); }"
 )
+# The same, the last one: a sheet's button over the screen's own of that name.
+FIND_LAST = FIND.replace("of nodes)", "of nodes.reverse())")
 PLACEHOLDER = "() => !!document.querySelector('flt-semantics-placeholder')"
 
 
@@ -277,7 +279,13 @@ class Phone:
         return await self.text()
 
     async def leave(self):
+        await asyncio.sleep(2)  # the board before this one may still be going
         await self.tap("^Leave$")
+        await asyncio.sleep(1)
+        if await self.says("^Stay$"):  # a host at the table is asked first
+            await self.shot("asked")
+            box = await self.page.evaluate(FIND_LAST, "^Leave$")
+            await self.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         await asyncio.sleep(3)
         await self.shot("left")
         self.absent = True
@@ -406,7 +414,10 @@ class Table:
             for p in here:
                 await p.shot(f"{name} {act}s")
             table = await self.call(here[0], "GET", f"/lobbies/{code}/")
-            self.host = next(p for p in here if p.user == table["host"]["id"])
+            host = [p for p in here if p.user == table["host"]["id"]]
+            if not host:
+                raise Fault(f"the server's host is not at the table: {table['host']}")
+            self.host = host[0]
             self.host.code = code
             self.note(f"the host is {self.host.name}")
 

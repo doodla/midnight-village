@@ -283,3 +283,23 @@ EVENINGS["come_and_go"] = {
         ),
     ],
 }
+
+# The line lost for 5 s the moment before "Ready" on Your card (Bea) and before the vote
+# is given (Cal), by the same three ways of coming back.
+for word, how in (
+    ("told", ()),
+    ("kept", (False, True)),
+    ("moved", (True, False, True)),
+):
+    EVENINGS[f"given_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={
+                    ("Bea", "ready"): ("cut", (5,), *how),
+                    ("Cal", "vote"): ("cut", (5,), *how),
+                },
+            )
+        ],
+    }

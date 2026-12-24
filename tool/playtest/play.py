@@ -163,9 +163,12 @@ async def look(t, p):
             await p.tap("Your card, hidden")
     if not dealt:
         await asyncio.sleep(t.pace)
+    await just_before(t, p, "ready")
     await p.tap("^Ready$")
     await asyncio.sleep(2)
     await p.shot("waiting")
+    if (p.name, "ready") in t.plan:
+        await landed(t, p, "look")
     await t.at(p, "card seen")
 
 
@@ -181,25 +184,43 @@ async def talk(t, p):
     await p.tap("My night|^You ")
     await p.tap("^Ready to vote")
     await t.at(p, "ready to vote")
-    await landed(t, p)
+    await landed(t, p, "talk")
 
 
-async def landed(t, p):
-    """Whether "Ready to vote" reached the server; if not, what the player is shown, and
-    their second tap on whatever the screen offers then."""
+async def just_before(t, p, stage):
+    """A planned cut the moment before a tap, so the tap itself goes into the dead line."""
+    if act := t.plan.get((p.name, stage)):
+        await t.do(p, act)
+        t.note(f"{p.name}: {act} just before {stage}")
+
+
+def counted(me, stage):
+    """Whether the server has this phone's Ready, Ready to vote or vote, or is past it."""
+    if stage == "look":
+        return me["phase"] != "night" or me["current_wave"] or me["ready"]
+    if stage == "talk":
+        return me["phase"] != "discussion" or me["ready"]
+    return me["phase"] != "voting" or (me["my_vote"] or {}).get("locked")
+
+
+async def landed(t, p, stage):
+    """Whether the tap that ends `stage` reached the server; if not, what the player is
+    shown, and their second tap on whatever the screen offers then."""
     began, shown, tapped = time.time(), None, False
     while time.time() - began < 60:
-        me = await t.me(p)
-        if me["phase"] != "discussion" or me["ready"]:
+        if counted(await t.me(p), stage):
             if shown:
-                t.note(f"{p.name}: ready after {time.time() - began:.0f} s")
+                t.note(f"{p.name}: {stage} counted after {time.time() - began:.0f} s")
             return
         seen = await p.text()
-        words = next((w for r in ("again", "Ready") for w in seen if r in w), "?")
+        offers = ("again", "Ready", "Vote", "Voted", "Change")
+        words = next((w for r in offers for w in seen if r in w), "?")
         if words != shown:
-            t.note(f"{p.name}: {time.time() - began:.0f} s, not ready, sees {words!r}")
+            t.note(
+                f"{p.name}: {time.time() - began:.0f} s, not counted, sees {words!r}"
+            )
             shown = words
-            await p.shot("not ready")
+            await p.shot(f"{stage} not counted")
         if "✓" not in words and not re.search("off]$", words):
             await asyncio.sleep(2)
             if not tapped and await p.says(button := f"^{re.escape(words)}$"):
@@ -207,7 +228,7 @@ async def landed(t, p):
                 tapped = True
                 t.note(f"{p.name}: taps {words!r} at {time.time() - began:.0f} s")
         await asyncio.sleep(0.5)
-    t.fault(f"{p.name}: never ready in 60 s, sees {shown!r}")
+    t.fault(f"{p.name}: {stage} never counted in 60 s, sees {shown!r}")
 
 
 async def vote(t, p, target):
@@ -218,8 +239,11 @@ async def vote(t, p, target):
         await t.at(p, "name picked")
         if await p.says("^Pick a name"):  # the pick was not kept
             await p.tap(f"^{target or 'No one'}\\b")
+    await just_before(t, p, "vote")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
+    if (p.name, "vote") in t.plan:
+        await landed(t, p, "vote")
     await t.at(p, "voted")
 
 
