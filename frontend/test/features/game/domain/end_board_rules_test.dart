@@ -1,6 +1,11 @@
 import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/features/game/domain/end_board_cards.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
+import 'package:midnight_village/features/game/domain/end_board_open.dart';
 
 import '../../../helpers/end_board_plans.dart';
 import '../../../helpers/end_board_rules.dart';
@@ -11,12 +16,105 @@ import '../../../helpers/outcome_samples.dart';
 // board opens, the tags' columns and heights, a small group grown and centred,
 // a pick for every Hunter.
 
+/// A card as the opening rule reads one: upright, from [top] to [bottom], with
+/// [votes] tags in a strand under it. No recorded game stands so.
+EndCard _card(
+  int id,
+  double top,
+  double bottom, {
+  bool hanged = false,
+  bool pick = false,
+  int votes = 0,
+}) {
+  final rect = Rect.fromLTRB(0, top, 90, bottom);
+  return EndCard(
+    id: id,
+    name: 'Player $id',
+    token: null,
+    row: 0,
+    look: EndCardLook.values.first,
+    face: RoleId.villager,
+    strip: RoleId.villager,
+    dealt: null,
+    won: false,
+    hanged: hanged,
+    pickedByHunter: pick,
+    you: false,
+    lit: false,
+    rect: rect,
+    portraitWidth: 60,
+    nameWidth: 60,
+    angle: 0,
+    column: rect,
+    tags: [
+      for (var i = 0; i < votes; i++)
+        EndTag(
+          voterId: i,
+          name: 'Voter $i',
+          token: null,
+          rect: Rect.fromLTWH(0, bottom + 24.0 * i, 80, 24),
+        ),
+    ],
+    pin: null,
+    dealtRect: null,
+    ribbonRect: null,
+    sealRect: null,
+    header: 20,
+    stripHeight: 14,
+  );
+}
+
 void main() {
   group('the board opens on the hanged, and on you when both fit; opened '
       'down the board, the eave cuts a card', () {
     for (final (name, plan) in everyEndPlan()) {
       test(name, () => expectOpensByTheRule(plan, name: name));
     }
+  });
+
+  test('where the votes on the hanged do not fit, the foot cuts the first '
+      'tag: some of it shows', () {
+    expect({
+      for (final (name, plan) in everyEndPlan())
+        if (votesOutOfSight(plan) case final gone when gone.isNotEmpty)
+          name: gone,
+    }, isEmpty);
+  });
+
+  group('where no card can be cut at the eave', () {
+    // The window shows 146 over the foot's lip.
+    const view = 160.0;
+
+    test('every vote on the vote\'s dead comes before the Hunter\'s pick with '
+        'the votes cut', () {
+      final cards = [
+        _card(1, 0, 60),
+        _card(2, 100, 140, hanged: true, pick: true),
+        _card(3, 150, 200, hanged: true, votes: 2),
+      ];
+      // At 68 both cards would stand whole over a third of the first tag.
+      final at = openingOf(cards, null, view, 400);
+      expect(at, 248 + EndMetrics.clear - (view - EndMetrics.lip));
+    });
+
+    test('the pick\'s card stays whole where the votes cannot be', () {
+      final cards = [
+        _card(1, 0, 60),
+        _card(2, 100, 140, hanged: true, pick: true),
+        _card(3, 150, 200, hanged: true, votes: 5),
+      ];
+      final at = openingOf(cards, null, view, 500);
+      expect(at, closeTo(208 + EndMetrics.clear - 146, 0.001));
+    });
+
+    test('the hanged card is whole though not even a cut tag fits', () {
+      final cards = [
+        _card(1, 0, 60),
+        _card(2, 150, 280, hanged: true, votes: 2),
+      ];
+      final at = openingOf(cards, null, view, 500);
+      expect(at, 280 + EndMetrics.clear - 146);
+    });
   });
 
   // Six or fewer fit one screen as far as the hard rule lets them: a board

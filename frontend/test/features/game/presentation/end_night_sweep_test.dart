@@ -92,15 +92,6 @@ String? unseen(WidgetTester tester, EndNight night, CardPlace place) {
   return null;
 }
 
-/// The states the sweep does not hold yet, one line each: real faults in
-/// an extreme state (a short phone at the largest text with ten players),
-/// to be designed properly, not patched. A to-do that only shrinks.
-const _notYetSwept = <String, String>{
-  'ten at 360x640 text x1.6':
-      'ten long names on a 360x640 phone at text 1.6: the window cannot hold '
-      "a step's cards apart, so a thread runs over a card",
-};
-
 void main() {
   for (final (name, results) in _games) {
     for (final size in endScreens) {
@@ -178,7 +169,7 @@ void main() {
           night.next();
           await tester.pump();
           expect(night.on, isFalse, reason: 'a tap after the last: the result');
-        }, skip: _notYetSwept.containsKey(state));
+        });
       }
     }
   }

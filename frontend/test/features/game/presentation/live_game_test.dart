@@ -620,12 +620,12 @@ void main() {
       setup.failPost('/ready/');
       await setup.notifier.setReady(true);
       expect(setup.game.unsent, {OutboxLane.ready});
-      final sent = setup.posts('/ready/');
       setup.answerMe(recordedMe('me_choose_prompt_seer'));
       setup.ws.addServerEvent(event('night_window_2'));
       await setup.settle();
       expect(setup.game.unsent, isEmpty);
       expect(setup.game.me.ready, isNull);
+      final sent = setup.posts('/ready/');
       expect(await setup.notifier.retry(OutboxLane.ready), isA<Declined>());
       await setup.wait(testHealTiming.maxRetry * 3);
       expect(setup.posts('/ready/'), sent);

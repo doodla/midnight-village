@@ -92,6 +92,11 @@ def summary(seed: int = 7, **over: Any) -> dict[str, Any]:
             }
         ],
         "socket": {"events": 40, "opened": 2, "dropped": 0},
+        "failed": {
+            "POST /api/onuw/games/·/vote/": {"no_answer": 2, "server_error": 1},
+            "GET /api/onuw/games/·/me/": {"no_answer": 1},
+        },
+        "lost_taps": {"vote": {"lost": 2, "landed": 1}, "ready": {"lost": 1}},
         "stalls": {"tasks": 1, "frames": 2, "worst": 1350.0},
     }
     body.update(copy.deepcopy(over))

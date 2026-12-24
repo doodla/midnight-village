@@ -293,7 +293,7 @@ class TheFile(unittest.TestCase):
         )
         self.assertIn("FAILED test_vote", text.splitlines()[0])
         self.assertIn("`just handover --again <file>`", text.splitlines()[0])
-        self.assertIn("| **FAILED** | 12 s | test-harness (background) |", text)
+        self.assertIn("| **FAILED** | 12 s | here | test-harness (background) |", text)
         self.assertIn("`/l.log`", text)
 
     def test_running_and_not_started_can_never_be_read_as_ready(self):

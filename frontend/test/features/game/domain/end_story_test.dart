@@ -17,7 +17,8 @@ import '../../../helpers/outcome_samples.dart';
 // Werewolf's middle look, the Minion, the Masons, the Drunk and the Insomniac
 // (`results_doppelganger`), a Doppelganger who copied a Werewolf and a Drunk
 // the server moved (`results_tanner`), a dead card that moved
-// (`results_moved_dead_card`), and steps that did nothing (`results_tie`).
+// (`results_moved_dead_card`), and roles that move cards and moved none
+// (`results_tie`, `results_ten_none_moved`).
 
 EndStory storyOf(String sample) =>
     endStoryOf(outcomeOf(recordedResults(sample)))!;
@@ -80,9 +81,50 @@ void main() {
           for (final c in (raw['cards'] as List).cast<Map>())
             c['card_id'] as String: serverRole(c['role']),
         };
+        const movers = {'Robber', 'Troublemaker', 'Drunk'};
         final rawSteps = [
           for (final s in (raw['steps'] as List).cast<Map>())
-            if (s['action'] != 'skip') s,
+            if (s['action'] != 'skip' || movers.contains(s['role'])) s,
+        ];
+        // A role that moves cards, dealt to the middle, is told in a step
+        // the recording has not: nobody woke for it, nothing moved.
+        final inMiddle = {
+          for (final card in ((raw['dealt'] as Map)['center'] as List))
+            if (movers.contains(roleOf[card]!.displayName))
+              roleOf[card]!.displayName,
+        };
+        final asleep = [
+          for (final s in story.steps)
+            if (s.actors.isEmpty) s,
+        ];
+        const end = ' in the middle: no swap.';
+        final toldRoles = [
+          for (final s in asleep)
+            ...s.line
+                .substring(0, s.line.length - end.length)
+                .split(RegExp(', | and ')),
+        ];
+        expect(toldRoles, unorderedEquals(inMiddle));
+        for (final s in asleep) {
+          expect(s.line, endsWith(end));
+          expect(s.kind, StoryKind.still);
+          expect(s.after, same(story.before(s.number - 1)));
+          // Never two such steps in a row: they are told as one.
+          if (s.number > 1) {
+            expect(story.steps[s.number - 2].actors, isNotEmpty, reason: name);
+          }
+          // Its own middle cards are the ones raised in the foot.
+          for (final index in s.asleep) {
+            expect(
+              s.line,
+              contains(s.after.centre[index].strip.displayName),
+              reason: name,
+            );
+          }
+        }
+        final told = [
+          for (final s in story.steps)
+            if (s.actors.isNotEmpty) s,
         ];
         RoleId? copied;
         void matchesRecording(StoryFaces faces, Map at, String when) {
@@ -105,7 +147,7 @@ void main() {
         }
 
         matchesRecording(story.dealt, raw['dealt'] as Map, 'dealt');
-        for (final (i, step) in story.steps.indexed) {
+        for (final (i, step) in told.indexed) {
           if (rawSteps[i]['copied_role'] case final String role) {
             copied = serverRole(role);
           }
@@ -115,28 +157,27 @@ void main() {
             step.line,
           );
         }
-        // Numbered in order; a step that did nothing is not one.
-        final did = outcome.timeline!.steps.where(
-          (s) => s.action != TimelineAction.skip,
-        );
-        expect(story.steps, hasLength(did.length));
+        // Numbered in order; another role's step that did nothing is not one.
+        expect(told, hasLength(rawSteps.length));
         for (final (i, step) in story.steps.indexed) {
           expect(step.number, i + 1);
+          // The movers, whatever they did, in the order of the night.
+          if (step.kind == StoryKind.still) {
+            expect(step.threads, isEmpty);
+            expect(step.line, endsWith(': no swap.'));
+          }
           // The line leads with the role that acted, and never names a
           // middle card by a bare side.
           expect(step.line, matches(_leadsWithRole), reason: step.line);
           expect(step.line, isNot(matches(_bareSide)), reason: step.line);
           // Red only for the Werewolf team's own acts: read from the
           // recording's own words, not the app's team table.
-          final timeline =
-              ContractSamples.map('http/game/$name')['night_timeline'] as Map;
-          final acted = [
-            for (final raw in (timeline['steps'] as List).cast<Map>())
-              if (raw['action'] != 'skip') raw['role'] as String,
-          ];
+          final acted = step.actors.isEmpty
+              ? step.role.displayName
+              : rawSteps[told.indexOf(step)]['role'] as String;
           expect(
             step.werewolf,
-            const {'Werewolf', 'Minion'}.contains(acted[i]),
+            const {'Werewolf', 'Minion'}.contains(acted),
             reason: '$name ${step.line}',
           );
           // A step only moves what its threads join.
@@ -262,18 +303,62 @@ void main() {
   test('a dead card that moved: Ben robs the Werewolf he hangs with', () {
     final story = storyOf('results_moved_dead_card');
     final id = idsOf('results_moved_dead_card');
-    final robbery = story.steps.last;
+    expect(story.steps.last.line, 'Troublemaker in the middle: no swap.');
+    final robbery = story.steps[story.steps.length - 2];
     expect(robbery.line, "Robber Ben takes Cleo's card.");
     expect(robbery.after.players[id['Ben']]!.face, RoleId.werewolf);
     expect(robbery.after.players[id['Cleo']]!.face, RoleId.robber);
   });
 
-  test('steps that did nothing are left out', () {
-    final story = storyOf('results_tie');
+  test('a role that moves cards says so when it moved none, in its place', () {
+    List<String> lines(String sample) => [
+      for (final s in storyOf(sample).steps) s.line,
+    ];
+    expect(lines('results_tie'), [
+      'Werewolves Cleo and Esme meet.',
+      'Robber Ben: no swap.',
+      'Troublemaker in the middle: no swap.',
+    ], reason: "Ana's Seer did nothing and is left out");
+    expect(lines('results_ten_none_moved'), [
+      'Doppelganger Annabelle Whitlock copies Rosalind Fairweather: '
+          'now a Robber.',
+      'Doppelganger Annabelle Whitlock: no swap.',
+      'Werewolves Ida and Jo meet.',
+      'Minion Wolfgang sees the Werewolves.',
+      'Masons Bartholomew and Esmeralda meet.',
+      'Robber Rosalind Fairweather: no swap.',
+      'Troublemaker in the middle: no swap.',
+      'Insomniac Penelope wakes: still Insomniac.',
+    ]);
     expect(
-      [for (final s in story.steps) s.line],
-      ['Werewolves Cleo and Esme meet.'],
+      lines('results_doppelganger_troublemaker'),
+      containsAllInOrder([
+        startsWith('Doppelganger Ana swaps '),
+        'Troublemaker Ben: no swap.',
+      ]),
     );
+  });
+
+  test('movers in the middle, one after the other, are one step and point at '
+      'their own cards', () {
+    final step = storyOf(
+      'results_three_players',
+    ).steps.singleWhere((s) => s.actors.isEmpty);
+    expect(step.line, 'Robber and Troublemaker in the middle: no swap.');
+    expect(step.asleep, [0, 1]);
+  });
+
+  test('a step names the role its line leads with', () {
+    for (final name in samples) {
+      for (final s in storyOf(name).steps) {
+        if (s.kind == StoryKind.team) continue;
+        expect(
+          s.line.replaceFirst('Lone ', ''),
+          startsWith(s.role.displayName),
+          reason: name,
+        );
+      }
+    }
   });
 
   test('a lone Werewolf who woke alone: no thread, her own card', () {

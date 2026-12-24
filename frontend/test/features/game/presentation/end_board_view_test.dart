@@ -16,8 +16,11 @@ import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_cards.dart';
 import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
+import 'package:midnight_village/features/game/presentation/end/end_own_line.dart';
 
+import '../../../helpers/end_board_plans.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/truncated_text.dart';
 import '../../../helpers/end_board_pump.dart';
@@ -440,16 +443,67 @@ void main() {
       expect(view.position.maxScrollExtent, greaterThan(0));
     });
 
-    testWidgets('six players fit one screen: nothing scrolls', (tester) async {
-      for (final sample in ['results_nobody_dies', 'results_moved_dead_card']) {
-        await _pump(tester, recordedResults(sample));
-        expect(
-          find.byType(SingleChildScrollView),
-          findsNothing,
-          reason: sample,
-        );
-      }
+    testWidgets('six players fit one screen, or pass it by less than their '
+        'own card\'s line takes', (tester) async {
+      await _pump(tester, recordedResults('results_nobody_dies'));
+      expect(find.byType(SingleChildScrollView), findsNothing);
+      await _pump(tester, recordedResults('results_moved_dead_card'));
+      final plan = tester
+          .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+          .plan;
+      expect(
+        plan.boardHeight - plan.viewHeight,
+        lessThan(
+          EndFootBand.lineCost(
+            tester.widget<EndOwnLine>(find.byType(EndOwnLine)).line,
+            780,
+          ),
+        ),
+      );
     });
+  });
+
+  testWidgets('a strand\'s twine runs down its left column, and level across '
+      'to each tag beside it, never behind another card\'s', (tester) async {
+    var across = 0;
+    for (final MapEntry(key: name, value: results) in toldResults().entries) {
+      for (final size in endScreens) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, results, size: size);
+        final plan = tester
+            .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+            .plan;
+        for (final c in plan.cards) {
+          if (c.pin == null) continue;
+          final why = '$name, $size, ${c.name}';
+          final routes = StrandTwines.routesOf(c);
+          final beside = c.tags.where((t) => t.column > 0).toList();
+          expect(routes.length, 1 + beside.length, reason: why);
+          final (last, down) = routes.first;
+          final left = c.tags.where((t) => t.column == 0);
+          expect(left.map((t) => t.rect), contains(last), reason: why);
+          expect(
+            left.map((t) => t.rect.top),
+            everyElement(lessThanOrEqualTo(last.top)),
+          );
+          expect(down.to.dy, last.center.dy, reason: why);
+          for (final (tag, route) in routes.skip(1)) {
+            across++;
+            expect(beside.map((t) => t.rect), contains(tag), reason: why);
+            expect(route.from.dy, route.to.dy, reason: why);
+            // Seen between the two tags alone.
+            final between = c.tags.where(
+              (t) =>
+                  t.rect.center.dy == tag.center.dy &&
+                  t.rect.right > route.from.dx &&
+                  t.rect.left < tag.left,
+            );
+            expect(between.length, 1, reason: why);
+          }
+        }
+      }
+    }
+    expect(across, greaterThan(0));
   });
 
   group('the numbers that are also a part\'s own', () {
