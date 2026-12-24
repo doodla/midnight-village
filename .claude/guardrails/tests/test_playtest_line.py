@@ -51,6 +51,25 @@ class PlaytestLineTest(unittest.IsolatedAsyncioTestCase):
         phone.close()
         far.close()
 
+    async def test_a_socket_that_comes_late_holds_no_request_up(self):
+        far = await asyncio.start_server(echo, "127.0.0.1", 0)
+        port = far.sockets[0].getsockname()[1]
+        phone = await line.Line([port]).start()
+        phone.socket_wait = 0.5
+        hello = b"GET /ws/ HTTP/1.1\r\nUpgrade: websocket\r\n\r\n"
+        self.assertTrue(line.is_socket(hello))
+        sock_r, sock_w = await asyncio.open_connection("127.0.0.1", phone.near[port])
+        sock_w.write(hello)
+        ask_r, ask_w = await asyncio.open_connection("127.0.0.1", phone.near[port])
+        ask_w.write(b"GET / HTTP/1.1\r\n\r\n")
+        self.assertEqual(await said(ask_r, 0.3), b"GET / HTTP/1.1\r\n\r\n")
+        self.assertIsNone(await said(sock_r, 0.05))
+        self.assertEqual(await said(sock_r), hello)
+        for w in (sock_w, ask_w):
+            w.close()
+        phone.close()
+        far.close()
+
     async def test_a_kept_line_goes_on_where_it_was(self):
         far = await asyncio.start_server(echo, "127.0.0.1", 0)
         port = far.sockets[0].getsockname()[1]

@@ -52,5 +52,64 @@ class ReferenceGames(unittest.TestCase):
         self.assertGreaterEqual(played, 24)
 
 
+class OwnCardLine(unittest.TestCase):
+    """What the end board says of a player's own card, from the choices of the night."""
+
+    DEALT = {
+        "Ada": "Robber",
+        "Bea": "Seer",
+        "Cal": "Troublemaker",
+        "Dan": "Drunk",
+        "Eve": "Villager",
+    }
+
+    def says(self, name, acts, dealt=None):
+        dealt = dealt or self.DEALT
+        cards, _, copied = reckon.night(dealt, ["Werewolf", "Mason", "Tanner"], acts)
+        return reckon.own_line(name, dealt, cards, copied, acts)
+
+    def test_a_card_nobody_moved_stayed(self):
+        line = self.says("Cal", {"Cal": ("Ada", "Bea")})
+        self.assertRegex("Your card stayed: you are still the Troublemaker.", line)
+
+    def test_one_swap_names_who_did_it_and_the_other_side(self):
+        for name, acts, words in (
+            ("Ada", {"Ada": "Bea"}, "You swapped with Bea: you are now the Seer."),
+            (
+                "Bea",
+                {"Ada": "Bea"},
+                "Robber Ada swapped with you: you are now the Robber.",
+            ),
+            (
+                "Bea",
+                {"Cal": ("Eve", "Bea")},
+                "Troublemaker Cal swapped you and Eve: you are now the Villager.",
+            ),
+            (
+                "Dan",
+                {"Dan": 1},
+                "You swapped with a middle card: you are now the Mason.",
+            ),
+        ):
+            with self.subTest(words):
+                self.assertRegex(words, self.says(name, acts))
+
+    def test_a_card_that_came_back_is_two_swaps_not_stayed(self):
+        line = self.says("Ada", {"Ada": "Bea", "Cal": ("Ada", "Bea")})
+        self.assertRegex("You were Robber, now Robber: 2 swaps.", line)
+        self.assertNotRegex("Your card stayed: you are still the Robber.", line)
+
+    def test_a_doppelganger_who_copied_a_robber_swaps_first(self):
+        dealt = {"Ada": "Doppelganger", "Bea": "Robber", "Cal": "Seer"}
+        acts = {"Ada": {"copy": "Bea", "then": "Cal"}, "Bea": "Ada"}
+        self.assertRegex(
+            "You were Doppelganger, now Robber: 2 swaps.", self.says("Ada", acts, dealt)
+        )
+        self.assertRegex(
+            "Doppelganger Ada swapped with you: you are now the Doppelganger.",
+            self.says("Cal", acts, dealt),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

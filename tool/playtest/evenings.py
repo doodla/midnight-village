@@ -543,7 +543,6 @@ for word, names in (
         ],
     }
 
-EVENINGS["held_at_once"] = EVENINGS["held"] | {"at_once": True}
 
 # Leave, Play again and Start the game, each tapped on a line just gone for 5 s; with a
 # second tap, and (`_left`) without one for a minute.

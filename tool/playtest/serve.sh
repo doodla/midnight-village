@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # A playtest table's server and both web builds, kept up until killed: its own harness
 # backend and database, the app built as Vercel builds it (WebAssembly and JavaScript),
-# served twice: with Vercel's isolation headers (Chrome runs the WebAssembly build) and,
-# for the JavaScript build, with main.dart.mjs hidden (the loader falls back to it).
-# usage: tool/playtest/serve.sh   (ports: PLAYTEST_API 8011, PLAYTEST_WASM 8012, PLAYTEST_JS 8013)
+# served twice: with Vercel's isolation headers, and without them, where the WebAssembly
+# build draws on the page's own thread (play.py --app http://127.0.0.1:8013). For the
+# JavaScript build play.py --js hides main.dart.mjs: the loader falls back to it.
+# usage: tool/playtest/serve.sh   (ports: PLAYTEST_API 8011, PLAYTEST_WASM 8012, PLAYTEST_PLAIN 8013)
 # PLAYTEST_H2=8014: the app talks to the server through h2_front.mjs, over HTTP/2 as live;
 # the port after it is the same door over HTTP/1.1 (play.py --http1).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
-api=${PLAYTEST_API:-8011} wasm=${PLAYTEST_WASM:-8012} js=${PLAYTEST_JS:-8013}
+api=${PLAYTEST_API:-8011} wasm=${PLAYTEST_WASM:-8012} plain=${PLAYTEST_PLAIN:-8013}
 h2=${PLAYTEST_H2:-}
 origin="http://127.0.0.1:$api"
 if [ -n "$h2" ]; then origin="https://127.0.0.1:$h2"; fi
@@ -51,10 +52,12 @@ backend=$!
 set +m
 iso="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
 app_server="$root/tool/phone_frames/app_server.py"
-for port in "$wasm" "$js"; do
-  uv run --quiet --no-project python -I "$app_server" serve "$app" "$port" "$iso" &
+serve() {
+  uv run --quiet --no-project python -I "$app_server" serve "$app" "$1" "$2" &
   servers+=($!)
-done
+}
+serve "$wasm" "$iso"
+serve "$plain" "X-Playtest: without isolation"
 if [ -n "$h2" ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=127.0.0.1 \
     -keyout "$out/../playtest_h2.key" -out "$out/../playtest_h2.crt" 2>/dev/null

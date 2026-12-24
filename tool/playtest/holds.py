@@ -7,7 +7,10 @@ player's game opens in a second tab that never speaks, and a finger holds "You" 
 import asyncio
 import io
 import time
+from datetime import datetime
 
+from evenings import EVENINGS, FIVE
+from own_taps import ACTS, TURN, deck_for
 from PIL import Image, ImageChops
 from seats import WORDS
 
@@ -29,11 +32,16 @@ MINE = (
 
 # Every stretch the page's one thread was busy, as [from, to] in the bench's own clock:
 # meanwhile the phone draws nothing and hears no finger.
+DEAF = """for (const kind of ["pointerup", "pointercancel", "pointerout", "pointerleave",
+    "touchend", "touchcancel"])
+  addEventListener(kind, e => window.__deaf && e.stopImmediatePropagation(), {capture: true});
+"""  # while `__deaf`, the app is never told that a finger lifted
 BUSY = """window.__busy = []; new PerformanceObserver(l => l.getEntries().forEach(e => {
   const from = (performance.timeOrigin + e.startTime) / 1000;
   window.__busy.push([from, from + e.duration / 1000]);
 })).observe({type: "longtask", buffered: true});
-window.__touches = [];
+window.__touches = []; window.__first = null;
+addEventListener("flutter-first-frame", () => { window.__first = Date.now() / 1000; });
 for (const kind of ["pointerdown", "pointerup", "pointercancel"])
   addEventListener(kind, e => window.__touches.push(
     [kind, Date.now() / 1000, e.target.tagName]), {capture: true});"""
@@ -64,7 +72,10 @@ async def play(t, p, count):
     board = await look(p.page)
     if t.at_once:
         async with t.one_holds:
-            await at_once(t, p, board, x, y)
+            act = {"lost": lost_finger, "again": again_and_again}.get(
+                t.at_once, at_once
+            )
+            await act(t, p, board, x, y)
         await p.page.bring_to_front()
         return
     page = await p.ctx.new_page()
@@ -95,7 +106,7 @@ async def at_once(t, p, board, x, y):
     """A fresh tab each time, and a finger for 1 s so soon after its board is there: does
     the card open, and did the browser hand the touch over?"""
     for _ in range(2):
-        wait = WAITS[t.tries % len(WAITS)]
+        wait = WAITS[t.tries % len(WAITS)] if t.at_once == "spread" else 0
         t.tries += 1
         page = await p.ctx.new_page()
         await page.add_init_script(BUSY)
@@ -113,20 +124,125 @@ async def at_once(t, p, board, x, y):
         )
         await asyncio.sleep(1)
         held = await look(page)
+        opened = changed(rest, held) >= SHOWN
+        late = None
+        while (
+            not opened and late is None and time.time() - down < 4
+        ):  # does it come yet?
+            await asyncio.sleep(0.2)
+            if changed(rest, await look(page)) >= SHOWN:
+                late = round(time.time() - down, 1)
         await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        first = await page.evaluate("window.__first")
+        since = f"{down - first:.2f} s after the app's first frame" if first else "?"
         got = [
             (k, round(at - down, 2), e) for k, at, e in await page.evaluate("__touches")
         ]
         busy = [round(b - a, 2) for a, b in await page.evaluate("__busy") if b > there]
-        opened = changed(rest, held) >= SHOWN
         t.verdicts.append(
             f"{p.name}: touched {down - there:.1f} s after the board was there: "
-            f"{'opens' if opened else 'NOTHING'}; the browser: {got}; busy {busy}"
+            f"{'opens' if opened else f'NOTHING in 1 s, late: {late}'}; {since}; "
+            f"at {x:.0f}, {y:.0f}; the browser: {got}; busy {busy}"
         )
         if not opened:
-            held.save(f"{p.folder}/{p.name}-g{p.round}-at-once-{t.tries}.png")
+            name = f"{p.folder}/{p.name}-g{p.round}-at-once-{t.tries}"
+            rest.save(f"{name}-rest.png")
+            held.save(f"{name}.png")
             t.fault(f"{p.name}: a hold {down - there:.1f} s after the board: nothing")
         await page.close()
+
+
+async def lost_finger(t, p, board, x, y):
+    """The card is held as the page goes to the back, or loses its focus, and the app never
+    hears of the lift. Back again: is the card shut, and does the next hold open it?"""
+    ways = {
+        "put away": [(TURN, "hidden"), (TURN, "visible")],
+        "out of focus": [
+            ("k => dispatchEvent(new Event(k))", k) for k in ("blur", "focus")
+        ],
+    }
+    page = await p.ctx.new_page()
+    await page.add_init_script(DEAF + BUSY)
+    await page.goto(p.app, wait_until="commit")
+    end = time.time() + 60
+    while changed(board, await look(page)) >= SHOWN and time.time() < end:
+        await asyncio.sleep(0.1)
+    await asyncio.sleep(2)
+    touch = (await p.ctx.new_cdp_session(page)).send
+
+    def finger(kind):
+        at = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        points = at if kind == "touchStart" else []
+        return touch("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    for way, (away, back) in ways.items():
+        rest = await look(page)
+        await finger("touchStart")
+        await asyncio.sleep(0.8)
+        first = changed(rest, await look(page)) >= SHOWN
+        await page.evaluate(*away)
+        await page.evaluate("window.__deaf = true")
+        await finger("touchEnd")
+        await asyncio.sleep(2)
+        await page.evaluate("window.__deaf = false")
+        await page.evaluate(*back)
+        await asyncio.sleep(1.5)
+        after = await look(page)
+        shut = changed(rest, after) < PICKED
+        await finger("touchStart")
+        await asyncio.sleep(1)
+        again = await look(page)
+        await finger("touchEnd")
+        await asyncio.sleep(1)
+        opens = changed(rest, again) >= PICKED
+        t.verdicts.append(
+            f"{p.name}, the page {way} under the finger: the card opened first {first}, "
+            f"shut on coming back {shut}, opens on the next hold {opens}"
+        )
+        if not (first and shut and opens):
+            name = f"{p.folder}/{p.name}-g{p.round}-lost-{way.replace(' ', '-')}"
+            after.save(f"{name}-back.png")
+            again.save(f"{name}-again.png")
+            t.fault(
+                f"{p.name}, {way}: opened {first}, shut {shut}, opens again {opens}"
+            )
+    await page.close()
+
+
+async def again_and_again(t, p, board, x, y):
+    """How long until the held card is on the screen, four times in one fresh tab: is
+    the first drawing slower than the next ones?"""
+    page = await p.ctx.new_page()
+    await page.add_init_script(BUSY)
+    await page.goto(p.app, wait_until="commit")
+    end = time.time() + 60
+    while changed(board, await look(page)) >= SHOWN and time.time() < end:
+        await asyncio.sleep(0.1)
+    await asyncio.sleep(3)  # the page has settled: only the card is new
+    touch = (await p.ctx.new_cdp_session(page)).send
+    point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+    took, looks = [], []
+    for _ in range(4):
+        rest = await look(page)
+        down, shown = time.time(), None
+        await touch(
+            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+        )
+        while shown is None and time.time() - down < 5:
+            asked = time.time()
+            if changed(rest, await look(page)) >= PICKED:
+                shown = round(time.time() - down, 2)
+            looks.append(time.time() - asked)
+        await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        took.append(shown)
+        await asyncio.sleep(2)
+    t.verdicts.append(
+        f"{p.name}: the held card on the screen after {took} s, first to fourth hold; "
+        f"one look takes {sum(looks) / len(looks):.2f} s"
+    )
+    if None in took:
+        t.fault(f"{p.name}: a hold of 5 s showed no card: {took}")
+    await page.close()
 
 
 async def touches(t, p, count, page, touch, point, name):
@@ -171,3 +287,60 @@ async def touches(t, p, count, page, touch, point, name):
         f"{p.name}'s card: {count - missed} of {count} touches did right; stood still "
         f"{froze[0]:.2f} s in the first, at most {max(froze[1:]):.2f} s later"
     )
+
+
+async def into_the_night(t):
+    """Each player holds their card on 04 as the look runs out, and lets go only in the
+    night: does anything break, and does the night show?"""
+    await deck_for(t, len(t.phones))
+    await t.host.tap("^Start the game", 60)
+
+    async def one(p, after):
+        box = await p.wait("^Your card, hidden", 60)
+        page, broke = await p.ctx.new_page(), []
+        page.on("pageerror", lambda e: broke.append(f"{e.message} {e.stack}"[:600]))
+        await page.goto(p.app, wait_until="commit")
+        game = (await t.call(p, "GET", "/me/table/"))["table"]["game"]["game_id"]
+        me = await t.call(p, "GET", f"/onuw/games/{game}/me/")
+        ends = datetime.fromisoformat(me["deadline"]).timestamp()
+        touch = (await p.ctx.new_cdp_session(page)).send
+        at = {"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2}
+        point = [at | {"radiusX": 6, "radiusY": 6, "force": 1}]
+        await asyncio.sleep(max(0, ends - 2 - time.time()))
+        rest = await look(page)
+        await touch(
+            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+        )
+        await asyncio.sleep(1)
+        held = changed(rest, await look(page)) >= SHOWN
+        await asyncio.sleep(max(0, ends + after - time.time()))
+        await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        await asyncio.sleep(5)
+        name = f"{p.folder}/{p.name}-let-go-after-{after}"
+        (await look(page)).save(f"{name}.png")
+        t.verdicts.append(
+            f"{p.name}: the card was open {held}, let go {after} s into the night, "
+            f"errors {broke}; sees {(await p.text())[:4]}"
+        )
+        if broke:
+            t.fault(f"{p.name}, held into the night, let go after {after} s: {broke}")
+        await page.close()
+
+    after = (0.2, 1, 3, 5.5, 8, 12)
+    await asyncio.gather(*(one(p, after[i % 6]) for i, p in enumerate(t.phones)))
+
+
+ACTS["into_the_night"] = into_the_night
+EVENINGS["held_into_night"] = {
+    "players": FIVE,
+    "games": [],
+    "tables": ("into_the_night",),
+}
+ONCE = {
+    "held_at_once": "spread",
+    "held_at_zero": "zero",
+    "held_lost": "lost",
+    "held_again": "again",
+}
+for word, how in ONCE.items():
+    EVENINGS[word] = EVENINGS["held"] | {"at_once": how}

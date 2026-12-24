@@ -11,6 +11,7 @@ import copy
 import glob
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -24,6 +25,9 @@ from lost import all_gone, gone, just_before, landed, last, still_open, table_ta
 from playwright.async_api import async_playwright
 from seats import Fault, Phone, Table
 
+# The end board's line on a player's own card: only builds that have it are asked for it.
+OWN_LINE = "frontend/lib/features/game/presentation/end/end_own_line.dart"
+OWN_WORDS = r"^Your card stayed|: you are now the |^You were .*, now "
 READY = r"^Ready( \d+ of \d+ ready)?$"  # the count is read out with the button
 
 UA = (
@@ -302,6 +306,7 @@ async def ended(t, game):
             got = reckon.night(game["roles"], game["centre"], acts | {name: card})
             if got[0] == cards:
                 want, centre, copied = got
+                acts[name] = card
                 t.note(f"{name}: the server took center card {card} for them")
     if cards != want:
         t.fault(f"final cards {cards}, by the rules {want}")
@@ -330,6 +335,14 @@ async def ended(t, game):
                 f"{p.name}'s banner {banner!r}; by the rules dead {sorted(dead)}, "
                 f"teams {sorted(teams)}, won {p.name in won}"
             )
+
+        if not os.path.exists(OWN_LINE):
+            return
+        line = reckon.own_line(p.name, game["roles"], want, copied, acts)
+        ours = [x for x in await p.text() if re.search(OWN_WORDS, x)]
+        t.note(f"{p.name}'s own card: {ours}")
+        if len(ours) != 1 or not re.search(line, ours[0]):
+            t.fault(f"{p.name}'s own card: the board says {ours}, by the rules {line}")
 
     await t.every(see)
     for p in t.phones:

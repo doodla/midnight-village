@@ -14,9 +14,10 @@ from seats import Fault
 QUIET = 75  # s to watch that nothing goes by itself: the app sends for 60 s
 
 
-def gone(p):
-    """`p`'s line goes until `back`."""
-    p.line.lose()
+def gone(p, kept=False):
+    """`p`'s line goes until `back`; `kept`: the connections open then go on afterwards,
+    else they stay dead, and what is asked down them hangs."""
+    p.line.lose(kept)
     p.heard.append((time.time(), "bench", "network gone until told"))
     return p.ctx.set_offline(True)
 
@@ -134,6 +135,30 @@ async def stays(t, steps):
             await who.tap("^Done$|^Back$")
 
 
+async def stays_former(t):
+    """The host's line goes, the next player hosts and opens the deck, the host is back:
+    the former host's lost Leave must end at their tap to stay, as anyone's."""
+    host, former = t.host, t.phones[1]
+
+    async def hosts(p, most):
+        end = time.time() + most
+        while (await table_of(t, t.phones[2]))["host"]["id"] != p.user:
+            if time.time() > end:
+                raise Fault(f"BENCH: {p.name} does not host after {most} s")
+            await asyncio.sleep(1)
+
+    await gone(host)
+    await hosts(former, 120)
+    await former.tap("^Edit|^Talk 5 min", 60)
+    await asyncio.sleep(2)
+    await former.shot("the deck, as host")
+    await back(host)
+    await hosts(host, 60)
+    await former.wait("^Scan to join", 60)
+    t.note(f"{former.name}, no longer host, sees {(await former.text())[:8]}")
+    await stays(t, [(former.name, "^Share")])
+
+
 async def no_deal(t, tapped, why):
     """For a while nothing is dealt by itself; then what the host sees, and their own new
     tap deals."""
@@ -207,6 +232,7 @@ async def start_slept(t, seconds, seen):
     await host.cdp.send("Debugger.disable")
     if seen:
         await host.page.evaluate(TURN, "visible")
+    await asyncio.sleep(1)  # its timer runs once more: only then has it seen the gap
     slept = await host.page.evaluate("window.__slept") / 1000
     t.note(f"the host's phone stood still for {slept:.0f} s")
     if slept < seconds - 5:
@@ -214,7 +240,105 @@ async def start_slept(t, seconds, seen):
     await no_deal(t, tapped, f"The phone slept {seconds} s")
 
 
+async def leave_dealt(t, end_board, kept, socket_wait=0):
+    """A guest's Leave is not sent and their phone goes into a pocket; the host deals with
+    them in the game; the line is back. The old Leave must not take them out of it."""
+    host, guest = t.host, t.phones[-1]
+    await deck_for(t, len(t.phones))
+    await guest.wait("^Leave$", 60, on=True)
+    await gone(guest, kept)
+    guest.line.socket_wait = socket_wait
+    await guest.tap("^Leave$")
+    await confirm(guest)
+    await guest.wait("^Not sent|^Try again", 40)
+    await guest.shot("leave not sent")
+    await guest.page.evaluate(TURN, "hidden")
+    if end_board:
+        await host.tap("^Play again")
+    await host.wait("^Start the game", 60, on=True)
+    here = [m["user"]["id"] for m in (await table_of(t, host))["players"]]
+    if guest.user not in here:
+        raise Fault("BENCH: the guest was off the table before the deal")
+    began = time.time()
+    await host.tap("^Start the game")
+    for _ in range(40):
+        if (await table_of(t, host))["status"] == "in_game":
+            break
+        await asyncio.sleep(0.5)
+    else:
+        raise Fault("the host's Start did not deal in 20 s")
+    await asyncio.sleep(5)
+    await back(guest)
+    await guest.page.evaluate(TURN, "visible")
+    await asyncio.sleep(QUIET)
+    sent = asked(guest, "leave", began)
+    at_table = [
+        round(at - guest.back_at, 1)
+        for at, k, _ in guest.heard
+        if at > guest.back_at and re.match("(asked |gave up )?GET /me/table/", k)
+    ]
+    table = (await t.call(guest, "GET", "/me/table/"))["table"]
+    inside = bool(table and table.get("game"))
+    t.verdicts.append(
+        f"{guest.name}, Leave not sent, then dealt in: Leave sent {sent} s after the deal, "
+        f"{'in' if inside else 'OUT OF'} the game; sees {(await guest.text())[:5]}; "
+        f"asked where it sits {at_table} s after the line was back"
+    )
+    await t.every(lambda p: p.shot("line back"))
+    if sent or not inside:
+        t.fault(f"{guest.name} was dealt in, and the old Leave went out {sent}")
+
+
+async def still_watching(t):
+    """The host plays again while two guests watch What happened, one marked to go again
+    and one not. What are they offered, and does each tap on it do something?"""
+    host, (marked, plain) = t.host, t.phones[-2:]
+    await marked.tap("^Play again")
+    for p in (marked, plain):
+        await p.tap("^What happened")
+    await asyncio.sleep(1.5)
+    await host.tap("^Play again")
+    await asyncio.sleep(2)
+    for p in (marked, plain):
+        await p.shot("host went on")
+        for i in range(1, 4):
+            before, since = await p.text(), time.time()
+            box = await p.says("^Play again|^Go again")
+            if not box or box["off"]:
+                t.verdicts.append(
+                    f"{p.name}, tap {i}: no live Play again; {before[:6]}"
+                )
+                break
+            await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+            await asyncio.sleep(2)
+            answers = [
+                (k, words[:80])
+                for at, k, words in p.heard
+                if at > since and re.match("POST .*/again/", k)
+            ]
+            same = await p.text() == before
+            t.verdicts.append(
+                f"{p.name}, tap {i} on Play again: {answers}, "
+                f"{'nothing changes' if same else 'the screen changes'}"
+            )
+            if any(" 409" in k for k, _ in answers):
+                t.fault(f"{p.name}: Play again was offered and refused, {answers}")
+        await p.shot("after the taps")
+        t.note(f"{p.name} sees {await p.text()}")
+    for p in (marked, plain):
+        way = await p.says("^The result|^Go on")
+        if way:
+            await p.touch(way["x"] + way["w"] / 2, way["y"] + way["h"] / 2)
+    await asyncio.sleep(3)
+    for p in (marked, plain):
+        await p.shot("at the end")
+        t.note(f"{p.name} at the end sees {(await p.text())[:8]}")
+
+
 ACTS = {
+    "stays_former": stays_former,
+    "still_watching": still_watching,
+    "leave_dealt": leave_dealt,
     "land": land,
     "stays": stays,
     "start_changed": start_changed,
@@ -253,3 +377,31 @@ for word, seen in (("start_slept", False), ("start_slept_hidden", True)):
         "games": [],
         "tables": ("start_slept", 75, seen),
     }
+for word, kept in (("", False), ("_kept", True)):
+    EVENINGS[f"leave_dealt_table{word}"] = {
+        "players": FOUR,
+        "games": [],
+        "tables": ("leave_dealt", False, kept),
+    }
+    EVENINGS[f"leave_dealt_end{word}"] = {
+        "players": FOUR,
+        "games": [g(*small(FOUR, "Bea", "Cal"))],
+        "tables": ("leave_dealt", True, kept),
+    }
+EVENINGS["still_watching"] = {
+    "players": FIVE,
+    "games": [g(*small(FIVE, "Bea", "Cal"))],
+    "tables": ("still_watching",),
+}
+for word, end_board in (
+    ("table", False),
+    ("end", True),
+):  # reads hang, sockets come late
+    EVENINGS[f"leave_dealt_{word}_late"] = EVENINGS[f"leave_dealt_{word}"] | {
+        "tables": ("leave_dealt", end_board, False, 8)
+    }
+EVENINGS["leave_stays_former"] = {
+    "players": FOUR,
+    "games": [],
+    "tables": ("stays_former",),
+}

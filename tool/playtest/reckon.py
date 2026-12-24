@@ -36,6 +36,46 @@ def night(dealt, centre, acts):
     return cards, centre, copied
 
 
+def swaps(dealt, acts):
+    """Every swap of the night in order: (who did it, one place, the other); a place is a
+    player's name or a centre index."""
+    order = [
+        (dealt[acts[p]["copy"]], p, acts[p].get("then"))
+        for p, r in dealt.items()
+        if r == "Doppelganger"
+    ]
+    order += [(r, p, acts.get(p)) for r in ORDER for p in dealt if dealt[p] == r]
+    return [
+        (me, *act) if role == "Troublemaker" else (me, me, act)
+        for role, me, act in order
+        if role in ORDER and act is not None
+    ]
+
+
+def own_line(name, dealt, cards, copied, acts):
+    """What the end board says of `name`'s own card (end-board.md, 3a), as a pattern: a
+    Doppelganger card may be named by her own role or by the one she copied."""
+
+    def called(role):
+        return f"(?:Doppelganger|{copied})" if role == "Doppelganger" else role
+
+    held, was = called(cards[name]), called(dealt[name])
+    mine = [s for s in swaps(dealt, acts) if name in s[1:]]
+    if not mine:
+        return rf"^Your card stayed: you are still the {held}\.$"
+    if len(mine) > 1:
+        return rf"^You were {was}, now {held}: {len(mine)} swaps\.$"
+    doer, a, b = mine[0]
+    other = b if a == name else a
+    if doer == name:
+        how = f"You swapped with {'a middle card' if isinstance(other, int) else other}"
+    else:
+        by = f"{called(dealt[doer])} {doer}"  # who, by the role they were dealt
+        how = f"{by} swapped " + ("with you" if doer == other else f"you and {other}")
+    folded = f"You were {was}, now {held}: 1 swap"  # where no line takes the names
+    return rf"^(?:{how}: you are now the {held}|{folded})\.$"
+
+
 def deaths(votes, cards, copied):
     """Who dies: `votes` {player: a player, or None for no one}; absent is no vote."""
     tally = {}

@@ -27,6 +27,7 @@ class Line:
         self.up.set()
         self.asking = set()  # the phone's ends of its open request connections
         self.age = 0  # connections of an earlier age are dead
+        self.socket_wait = 0  # s a new WebSocket takes to come up
         self.open, self.held = set(), set()  # held: or a dead line would be tidied away
 
     async def start(self):
@@ -80,10 +81,11 @@ class Line:
         self.asking.add(w)
         first = await r.read(65536)
         await self.up.wait()
-        if age == self.age:
-            far_w.write(first)
         if is_socket(first):
             self.asking.discard(w)
+            await asyncio.sleep(self.socket_wait)
+        if age == self.age:
+            far_w.write(first)
         self.open |= {w, far_w}
         await asyncio.gather(self._pump(r, far_w, age), self._pump(far_r, w, age))
         self.open -= {w, far_w}

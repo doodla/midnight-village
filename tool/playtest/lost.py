@@ -302,13 +302,19 @@ async def table_tap(t, p, button, done, again, cut=5):
         offered = await p.says("^Try again$")
         offer = (offer or time.time()) if offered else None
         waited = offer is not None and time.time() - offer > 3
-        if (again or took > cut + 55) and (waited or (taps == 1 and took > 15)):
+        working = any("Working" in w for w in seen)  # nobody taps a button at work
+        if (again or took > cut + 55) and (
+            waited or (taps == 1 and took > 15 and not working)
+        ):
             if taps == 1 and not again:
                 t.verdicts.append(
                     f"{p.name}'s {name}: LOST, {took:.0f} s and nothing, {sends(p)}"
                 )
                 t.fault(f"{p.name}'s {name} was lost, and never sent again")
-            await p.tap("^Try again$" if offered else button)
+            box = await p.says("^Try again$" if offered else button)
+            if not box or box["off"]:
+                continue  # it went just now: the tap before may have landed
+            await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
             taps, offer = taps + 1, None
         await asyncio.sleep(0.3)
     raise Fault(f"{p.name}: {name} tapped {taps} times, not done after {cut + 95} s")
