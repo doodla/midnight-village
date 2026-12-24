@@ -61,6 +61,7 @@ class Phone:
         self.heard, self.shots, self.errors = [], 0, []
         self.round = 1
         self.patience, self.back, self.back_at = 0, None, 0.0
+        self.absent = False
         self._listen(page)
 
     def _listen(self, page):
@@ -155,6 +156,17 @@ class Phone:
         self.patience = sum(times) + 60
         await lose()
         self.back = asyncio.ensure_future(rest())
+
+    async def shut(self):
+        """The app closed in the lobby a while before the deal, and never opened again."""
+        self.absent = True
+        await self.page.close()
+        await asyncio.sleep(5)
+
+    async def go_dark(self):
+        """The phone dies in the lobby with its connection still standing."""
+        self.absent = True
+        self.line.lose()
 
     async def read_on(self):
         """The app's words on, as a screen reader's touch turns them on; the first touch
@@ -311,6 +323,19 @@ class Table:
     async def me(self, phone):
         return await self.call(phone, "GET", f"/onuw/games/{self.game}/me/")
 
+    async def watch(self):
+        """Says when each stage began, in seconds from the deal, and who was shown gone."""
+        began, was = time.time(), None
+        while True:
+            now = await self.me(self.host)
+            named = {p["player_id"]: p["display_name"] for p in now["players"]}
+            gone = [named[i] for i in (now.get("progress") or {}).get("gone", [])]
+            stage = (now["phase"], now["current_wave"], f"gone: {gone}")
+            if stage != was:
+                self.note(f"{time.time() - began:.0f} s: {stage}")
+                was = stage
+            await asyncio.sleep(0.5)
+
     async def oracle(self):
         return await self.call(
             self.host, "GET", f"/onuw/games/{self.game}/debug-state/"
@@ -328,7 +353,8 @@ class Table:
     async def every(self, act, phones=None):
         """`act(phone)` on every phone at once; each one's fault kept, the first raised."""
         done = await asyncio.gather(
-            *(act(p) for p in phones or self.phones), return_exceptions=True
+            *(act(p) for p in phones or self.phones if not p.absent),
+            return_exceptions=True,
         )
         bad = [d for d in done if isinstance(d, BaseException)]
         for b in bad[1:]:

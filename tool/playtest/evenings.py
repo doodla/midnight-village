@@ -184,6 +184,8 @@ CUTS |= {f"deal_kept_{n}": ("cut", (n,), False, True) for n in (5, 20, 40)}
 # `deal_moved_`: Wi-Fi to mobile data; the browser is told and drops its old requests.
 CUTS |= {f"deal_moved_{n}": ("cut", (n,), True, False, True) for n in (5, 20, 40)}
 CUTS["deal_flicker"] = ("cut", (4, 4, 4))
+# Someone who never opens the game: their phone gone before the deal, or as it is dealt.
+CUTS |= {"never_shut": ("shut",), "never_dark": ("go_dark",)}
 for word, cut in CUTS.items():
     EVENINGS[word] = {
         "players": FOUR,
@@ -192,7 +194,8 @@ for word, cut in CUTS.items():
                 *SAT,
                 plan={("Bea", "deal"): cut},
                 pace=10,
-                lengths={"disconnect_grace_seconds": 25},
+                watched=True,
+                lengths={"disconnect_grace_seconds": 25, "night_wave_seconds": 120},
             )
         ],
     }

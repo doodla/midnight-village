@@ -191,7 +191,9 @@ async def ended(t, game):
         t.fault(f"final cards {cards}, by the rules {want}")
     if truth["center_cards"] != centre:
         t.fault(f"center {truth['center_cards']}, by the rules {centre}")
-    dead = reckon.deaths(game["votes"], want, copied)
+    away = {p.name for p in t.phones if p.absent}
+    votes = {n: v for n, v in game["votes"].items() if n not in away}
+    dead = reckon.deaths(votes, want, copied)
     teams, won = reckon.winners(want, copied, dead)
 
     async def see(p):
@@ -228,6 +230,20 @@ async def game(t, g):
         if (p.name, "deal") in t.plan:
             await t.do(p, t.plan[p.name, "deal"])
     await t.deal(g["roles"], g["centre"], {**evenings.LENGTHS, **g.get("lengths", {})})
+    watching = asyncio.ensure_future(t.watch()) if g.get("watched") else None
+    try:
+        await stages(t, g)
+    finally:
+        if watching:
+            watching.cancel()
+
+
+async def stages(t, g):
+    for p in t.phones:
+        if p.absent:
+            t.missed.add(p.name)
+            for other in t.phones:
+                other.patience = 90
     await t.every(lambda p: look(t, p))
     await t.phase("night")
     await t.every(lambda p: night_of(t, p, g["roles"], g["acts"].get(p.name)))
