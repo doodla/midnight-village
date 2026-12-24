@@ -6,9 +6,15 @@ its own drawing thread. Every file the deployed page's `_flutter.buildConfig` na
 served and is what it claims: the WebAssembly build (main.dart.wasm, main.dart.mjs and
 its skwasm engine), and the JavaScript build a phone falls back to (main.dart.js and
 CanvasKit), never the app's page in their place.
+
+The copies the page asks for compressed (`MV_PACKED`, frontend/web/flutter_bootstrap.js)
+arrive as the build made them. Otherwise the app still opens, on the plain files, and a
+first visit downloads more than it did without them.
 """
 
+import hashlib
 import json
+import re
 
 ISOLATED = {
     "Cross-Origin-Embedder-Policy": "credentialless",
@@ -34,6 +40,41 @@ def build_config(raw: bytes) -> dict | None:
     except ValueError:
         return None
     return config if isinstance(config, dict) else None
+
+
+def packed(page: bytes) -> list[str]:
+    """The files the page asks for compressed: none on a deploy from before there were any."""
+    names = re.search(rb"var MV_PACKED = (\[.*?\]);", page, re.DOTALL)
+    return json.loads(names[1]) if names else []
+
+
+def check_packed(app, page, call, failed):
+    names = packed(page)
+    if not names:
+        return
+    _, _, worker = call("GET", f"{app}/flutter_service_worker.js")
+    for name in names:
+        url = f"{app}/{name}.br"
+        made = re.search(
+            rb'"' + re.escape(name).encode() + rb'\.br": "([0-9a-f]+)"', worker
+        )
+        status, got, raw = call(
+            "GET", url, headers={"Accept": "*/*", "Accept-Encoding": "br"}
+        )
+        said = (got.get("Content-Type"), got.get("Content-Encoding"))
+        if status != 200 or said != ("application/wasm", "br"):
+            raise failed(
+                f"the compressed WebAssembly: GET {url} answered {status} {said}, wanted"
+                " application/wasm, br (frontend/vercel.json)"
+            )
+        if (
+            not made
+            or hashlib.md5(raw, usedforsecurity=False).hexdigest() != made[1].decode()
+        ):
+            raise failed(
+                f"the compressed WebAssembly: GET {url} sent {len(raw)} bytes that are not the"
+                " build's file: the host compressed it again, or serves another build's"
+            )
 
 
 def files(app: str, config: dict, failed) -> list[tuple[str, str, bool]]:
@@ -99,3 +140,4 @@ def check(app, call, failed):
                 f"{who}: GET {url} answered {status} {kind or 'no content type'}"
                 f" {raw[:16]!r}, wanted its JavaScript, not the app's page"
             )
+    check_packed(app, page, call, failed)

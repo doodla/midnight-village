@@ -57,7 +57,12 @@ function pack(web, config, out) {
       etag: md5,
       plain: path.resolve(web, '.' + url),
     };
-    if (bytes.length >= SMALL && !PICTURE.test(url)) {
+    const said = (name) => (config.headers || []).filter(({ source }) => new RegExp(`^${source}$`).test(url))
+      .flatMap(({ headers }) => headers).filter(({ key }) => key.toLowerCase() === name).map(({ value }) => value).pop();
+    file.type = said('content-type') || file.type;
+    if (said('content-encoding') === 'br') {
+      file.br = file.plain; // compressed in the build already (frontend/web_worker/fill.cjs)
+    } else if (bytes.length >= SMALL && !PICTURE.test(url)) {
       file.br = path.resolve(out, `${md5}.br`);
       fs.writeFileSync(file.br, zlib.brotliCompressSync(bytes, {
         params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 3, [zlib.constants.BROTLI_PARAM_LGWIN]: 19 },

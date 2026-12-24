@@ -5,6 +5,7 @@ local server: a change to the guest, table, join or leave answers that would
 break the check after a merge fails here first, on the pull request.
 """
 
+import hashlib
 import http.server
 import importlib.util
 import json
@@ -148,11 +149,10 @@ class AppStub(http.server.BaseHTTPRequestHandler):
             return
         self.send_response(200)
         page = body is self.page
-        self.send_header("Content-Type", "text/html" if page else "text/plain")
         prefixes = [p for p in self.headers_for if self.path.startswith(p)]
-        for key, value in self.headers_for.get(
-            max(prefixes, key=len, default=""), {}
-        ).items():
+        given = self.headers_for.get(max(prefixes, key=len, default=""), {})
+        kind = {"Content-Type": "text/html" if page else "text/plain"}
+        for key, value in (kind | given).items():
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
@@ -346,6 +346,47 @@ def test_a_build_config_without_both_builds_fails(app_stub, target):
 def test_a_page_without_its_build_config_fails(app_stub):
     AppStub.page = b"<!DOCTYPE html><html><body>flutter</body></html>"
     with pytest.raises(deployed_check.Failed, match=r"no _flutter.buildConfig"):
+        check(app_stub)
+
+
+def compressed(served=b"small", kind="application/wasm", encoding="br"):
+    """A deploy whose page asks for main.dart.wasm compressed, and what the host sends."""
+    AppStub.page += b'<script>var MV_PACKED = ["main.dart.wasm"];</script>'
+    made = hashlib.md5(b"small", usedforsecurity=False).hexdigest()
+    AppStub.built |= {
+        "/main.dart.wasm.br": served,
+        "/flutter_service_worker.js": f'{{"main.dart.wasm.br": "{made}"}}'.encode(),
+    }
+    said = {"Content-Type": kind, "Content-Encoding": encoding}
+    AppStub.headers_for["/main.dart.wasm.br"] = {k: v for k, v in said.items() if v}
+
+
+def test_the_compressed_copy_as_the_build_made_it_passes(app_stub):
+    compressed()
+    check(app_stub)
+
+
+@pytest.mark.parametrize(
+    ("host", "why"),
+    [
+        (
+            {"kind": "application/octet-stream"},
+            r"answered 200 .*wanted application/wasm",
+        ),
+        ({"encoding": None}, r"answered 200 .*wanted application/wasm, br"),
+        ({"served": b"compressed again"}, "are not the build's file"),
+    ],
+)
+def test_a_host_that_spoils_the_compressed_copy_fails(app_stub, host, why):
+    compressed(**host)
+    with pytest.raises(deployed_check.Failed, match=why):
+        check(app_stub)
+
+
+def test_a_compressed_copy_that_is_missing_fails(app_stub):
+    compressed()
+    del AppStub.built["/main.dart.wasm.br"]
+    with pytest.raises(deployed_check.Failed, match="answered 404"):
         check(app_stub)
 
 

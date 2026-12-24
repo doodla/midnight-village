@@ -311,6 +311,7 @@ class AsTheLiveHost(unittest.TestCase):
         "main.dart.wasm": WORDS,
         "small.json": b"{}",
         "canvaskit/skwasm.js": WORDS,
+        "canvaskit/skwasm.wasm.br": WORDS,
         "assets/art.webp": WORDS,
         "assets/font.ttf": WORDS,
     }
@@ -366,6 +367,12 @@ class AsTheLiveHost(unittest.TestCase):
                     self.assertEqual(body, whole)
         _, said, body = self.ask(port, "/main.dart.wasm", Accept_Encoding="gzip")
         self.assertEqual((said["Content-Encoding"], body), (None, self.WORDS))
+
+    def test_a_file_compressed_in_the_build_is_sent_as_it_is(self):
+        status, said, body = self.ask(self.serve(), "/canvaskit/skwasm.wasm.br")
+        self.assertEqual((status, body), (200, self.WORDS))
+        self.assertEqual(said["Content-Type"], "application/wasm")
+        self.assertEqual(said["Content-Encoding"], "br")
 
     def test_what_a_browser_may_keep(self):
         port = self.serve()
