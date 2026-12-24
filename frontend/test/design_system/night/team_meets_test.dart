@@ -47,7 +47,7 @@ void main() {
       {'Fin': RoleId.mason},
       NightCopy.masons,
     ),
-    'a lone Mason': (_alone('me_choose_prompt_mason'), {}, NightCopy.onlyYou),
+    'a lone Mason': (_alone('me_choose_prompt_mason'), {}, NightCopy.onlyMason),
     'the Minion': (
       recordedMe('me_choose_prompt_minion'),
       {'Cleo': RoleId.werewolf, 'Ida': RoleId.werewolf},
@@ -113,7 +113,7 @@ void main() {
       expect(board.meets, isNull, reason: sample);
       await board.pump(tester);
       expect(_faces, findsNothing, reason: sample);
-      expect(find.text(NightCopy.onlyYou), findsNothing, reason: sample);
+      expect(find.text(NightCopy.onlyMason), findsNothing, reason: sample);
     }
   });
 

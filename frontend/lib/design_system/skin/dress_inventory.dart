@@ -555,6 +555,8 @@ const notAComponent = <String, String>{
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',
   'primitives/screen_frame.dart': 'the screen',
+  'primitives/sign_turn.dart':
+      'part of the FaceDownCard row: a player\'s sign turning over to a role',
   'primitives/tilted_paper.dart': 'turns paper a hair',
   'primitives/torn_paper.dart':
       'the decoration `deckledPaper` makes: a torn piece drawn once and kept',
