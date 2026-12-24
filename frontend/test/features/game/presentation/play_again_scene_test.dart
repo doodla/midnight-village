@@ -1,0 +1,249 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart' show serverMyTable;
+import '../../../helpers/finger.dart';
+import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/shell_setup.dart';
+
+// Play again: the end board to the table (`TableChanges.playAgain`). The
+// friends come home over the hill, and nobody waits for it.
+
+const _ms = Duration(milliseconds: 1);
+
+/// [viewer]'s settled end board (Ana hosts), or [settled] false: just begun.
+Future<ShellSetup> _atEnd(
+  WidgetTester tester, {
+  String viewer = 'Ana',
+  bool settled = true,
+  bool still = false,
+  Size size = const Size(390, 844),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final results = recordedResults('results');
+  final s = await ShellSetup.pump(
+    tester,
+    resultsMeFor(results, viewer: viewer, host: 'Ana'),
+    learned: Cue.values.toSet(),
+    disableAnimations: still,
+    before: (s) => s.answerResults(results),
+  );
+  await s.settle(tester);
+  if (settled) await tester.pump(const Duration(seconds: 14));
+  final code = s.me['lobby_code'] as String;
+  final again = s.playedAgain();
+  s.http
+    ..answer('POST', '/lobbies/$code/play-again/', again)
+    ..answer('GET', '/lobbies/$code/', {...again, 'code': code});
+  return s;
+}
+
+void _tableWaits(ShellSetup s, {required bool host}) => s.answerTable(
+  serverMyTable(
+    code: s.me['lobby_code'] as String,
+    isHost: host,
+    gameId: s.gameId,
+    phase: 'results',
+  ),
+);
+
+/// To the frame that starts the change.
+Future<void> _begun(WidgetTester tester) async {
+  for (
+    var i = 0;
+    i < 60 && find.byType(AtTableScreen).evaluate().isEmpty;
+    i++
+  ) {
+    await tester.pump(_ms * 5);
+  }
+  expect(find.byType(AtTableScreen), findsOneWidget);
+  await tester.pump();
+}
+
+Future<void> _hostPlaysAgain(WidgetTester tester, ShellSetup s) async {
+  await pressLikeAFinger(
+    tester,
+    find.text(EndCopy.playAgain).first,
+    beforeLift: () => _tableWaits(s, host: true),
+  );
+  await _begun(tester);
+}
+
+int _starts(ShellSetup s) => s.http.requests
+    .where((r) => r.method == 'POST' && r.path.endsWith('/start/'))
+    .length;
+
+SkyStage _sky(WidgetTester tester) =>
+    tester.widget<SkyStage>(find.byType(SkyStage));
+
+void main() {
+  testWidgets('the friends of the last game light their windows on the hill, '
+      'and the table is there in its time', (tester) async {
+    final s = await _atEnd(tester);
+    await _hostPlaysAgain(tester, s);
+    expect(_sky(tester).turn, SkyTurn.evening);
+    expect(_sky(tester).homes, List.filled(6, HouseLight.lit));
+    await tester.pump(Motion.playAgain + _ms);
+    await tester.pump();
+    expect(find.byType(SkyStage), findsNothing);
+    expect(find.byType(EndBoardView), findsNothing);
+    await s.close(tester);
+  });
+
+  for (final (name, find_, at, done) in [
+    for (final at in [0, 100, 300, 600])
+      (
+        TableCopy.editDeck,
+        () => find.text(TableCopy.editDeck),
+        at,
+        (ShellSetup s) => find.byType(DeckScreen).evaluate().isNotEmpty,
+      ),
+    // The foot's first 0.3 s are the second half of a double tap's.
+    for (final at in [350, 600])
+      (
+        CommonCopy.leave,
+        () => find.descendant(
+          of: find.byType(AtTableScreen),
+          matching: find.text(CommonCopy.leave),
+        ),
+        at,
+        (ShellSetup s) => find.text(TableCopy.stay).evaluate().isNotEmpty,
+      ),
+    for (final at in [350, 600])
+      (
+        TableCopy.start,
+        () => find.text(TableCopy.start),
+        at,
+        (ShellSetup s) => _starts(s) == 1,
+      ),
+  ]) {
+    testWidgets('a touch on $name $at ms in ends the change and is its press', (
+      tester,
+    ) async {
+      final s = await _atEnd(tester);
+      final code = s.me['lobby_code'] as String;
+      s.http.hold(method: 'POST', path: '/onuw/lobbies/$code/start/');
+      s.http.answer(
+        'POST',
+        '/onuw/lobbies/$code/start/',
+        ContractSamples.map('http/game/started_with_look'),
+        status: 201,
+      );
+      await _hostPlaysAgain(tester, s);
+      await tester.pump(_ms * at);
+      await pressAtLikeAFinger(tester, tester.getCenter(find_().first));
+      await tester.pump(_ms * 20);
+      expect(done(s), isTrue);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is SkyStage && w.turn == SkyTurn.evening,
+        ),
+        findsNothing,
+        reason: 'it ended',
+      );
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('a friend who leaves while it plays is gone from the table as '
+      'it ends, and no window on the hill jumps', (tester) async {
+    final s = await _atEnd(tester);
+    await _hostPlaysAgain(tester, s);
+    await tester.pump(_ms * 100);
+    final code = s.me['lobby_code'] as String;
+    final now = {...s.playedAgain(), 'code': code};
+    final players = (now['players'] as List).cast<Map<String, dynamic>>();
+    final gone = (players.last['user'] as Map)['display_name'] as String;
+    expect(find.text(gone), findsWidgets);
+    final without = {
+      ...now,
+      'rev': (now['rev'] as int) + 1,
+      'players': players.sublist(0, players.length - 1),
+    };
+    s.http.answer('GET', '/lobbies/$code/', without);
+    s.lobbyWs.addServerEvent(
+      jsonEncode({'type': 'lobby_update', 'data': without}),
+    );
+    await tester.pump(_ms * 100);
+    expect(_sky(tester).turn, SkyTurn.evening);
+    await tester.pump(Motion.playAgain);
+    await s.settle(tester);
+    expect(find.text(gone), findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('a guest is taken home with the host, in the middle of the '
+      'reveal too', (tester) async {
+    final s = await _atEnd(tester, viewer: 'Ben', settled: false);
+    await tester.pump(_ms * 300);
+    _tableWaits(s, host: false);
+    s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+    await _begun(tester);
+    expect(_sky(tester).turn, SkyTurn.evening);
+    await tester.pump(Motion.playAgain + _ms);
+    await tester.pump();
+    expect(find.byType(EndBoardView), findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('the end board\'s sunset goes with its ground', (tester) async {
+    final s = await _atEnd(tester);
+    double sunset() => tester
+        .widgetList<Opacity>(
+          find.ancestor(
+            of: find.byType(EndDawnSky),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .first
+        .opacity;
+    await _hostPlaysAgain(tester, s);
+    await tester.pump(Motion.groundFade ~/ 2);
+    expect(sunset(), inExclusiveRange(0.05, 0.95));
+    await tester.pump(Motion.groundFade ~/ 2);
+    expect(sunset(), closeTo(0, 0.001));
+    await s.close(tester);
+  });
+
+  testWidgets('with reduce motion it is a cut', (tester) async {
+    final s = await _atEnd(tester, still: true);
+    await _hostPlaysAgain(tester, s);
+    expect(find.byType(SkyStage), findsNothing);
+    expect(find.byType(EndBoardView), findsNothing);
+    await s.close(tester);
+  });
+
+  for (final name in [CommonCopy.leave, EndCopy.playAgain]) {
+    testWidgets('a guest whose finger is on $name as the host plays again, '
+        'or just after, presses nothing at the table', (tester) async {
+      final s = await _atEnd(tester, viewer: 'Ben');
+      final at = tester.getCenter(find.text(name).last);
+      final early = await tester.startGesture(at);
+      _tableWaits(s, host: false);
+      s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await _begun(tester);
+      final sent = s.http.requests.where((r) => r.method != 'GET').length;
+      await early.up();
+      await tester.pump(_ms * 100);
+      await pressAtLikeAFinger(tester, at);
+      await tester.pump(_ms * 20);
+      expect(s.http.requests.where((r) => r.method != 'GET').length, sent);
+      expect(find.text(TableCopy.stay), findsNothing);
+      await s.close(tester);
+    });
+  }
+}

@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -21,6 +22,8 @@ import 'package:midnight_village/features/game/presentation/shell/your_card_scre
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
 import '../test/helpers/contract/server_json.dart' show serverMyTable;
+import '../test/helpers/finger.dart';
+import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/shell_setup.dart';
 
@@ -157,6 +160,78 @@ void _writeStrip(List<img.Image> frames, String to) {
 }
 
 void main() {
+  for (final (name, open, rest) in [
+    ('again', false, 14),
+    ('again-story', true, 14),
+    ('again-reveal', false, 0),
+  ]) {
+    testWidgets('$name: the end board back to the table', (tester) async {
+      await _phone(tester);
+      final results = recordedResults('results');
+      late final ShellSetup s;
+      if (rest > 0) {
+        s = await ShellSetup.pump(
+          tester,
+          resultsMeFor(results, viewer: 'Ana', host: 'Ana'),
+          learned: Cue.values.toSet(),
+          before: (s) => s.answerResults(results),
+        );
+        await s.settle(tester);
+      } else {
+        s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_voting_locked'),
+          learned: Cue.values.toSet(),
+          before: (s) => s.answerResults(results),
+        );
+        await s.settle(tester);
+        await _loadPictures(tester);
+        s.answerMe(resultsMeFor(results, viewer: 'Ana', host: 'Ana'));
+        s.resume();
+        for (var i = 0; i < 36; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      await _loadPictures(tester);
+      await tester.pump(Duration(seconds: rest));
+      await _loadPictures(tester);
+      if (open) {
+        await pressLikeAFinger(
+          tester,
+          find.bySemanticsLabel(EndCopy.whatHappened).first,
+        );
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await _loadPictures(tester);
+      }
+      final code = s.me['lobby_code'] as String;
+      final again = s.playedAgain();
+      s.http.answer('POST', '/lobbies/$code/play-again/', again);
+      s.http.answer('GET', '/lobbies/$code/', {...again, 'code': code});
+      await pressLikeAFinger(
+        tester,
+        find.text(EndCopy.playAgain).first,
+        beforeLift: () => s.answerTable(
+          serverMyTable(
+            code: code,
+            isHost: true,
+            gameId: s.gameId,
+            phase: 'results',
+          ),
+        ),
+      );
+      await _film(
+        tester,
+        name,
+        arrived: find.byType(AtTableScreen),
+        over: Motion.playAgain + _lead,
+        frames: 12,
+      );
+      await s.close(tester);
+    });
+  }
+
   testWidgets('nightfall: the deal to the card', (tester) async {
     final s = await _atTable(tester);
     await _film(
@@ -187,6 +262,7 @@ void main() {
       frames: 5,
       midway: (_nightfall + _letGo, held.releaseAll),
       trigger: () {
+        s.hearsTheDeal(tester);
         s.answerMe(recordedMe('me_look_stage'));
         s.resume();
       },

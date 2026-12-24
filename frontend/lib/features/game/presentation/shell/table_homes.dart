@@ -42,9 +42,16 @@ class TableHomes {
       if (code == null) return _homes;
       final lobby = lobbyProvider(code);
       ref.listen(lobby, (_, now) => _homes = _seated(now.value) ?? _homes);
-      // Not read yet: what is kept from the lobby stays, a game's list goes.
-      _homes =
-          _seated(ref.read(lobby).value) ?? (_game == null ? _homes : const []);
+      final read = _seated(ref.read(lobby).value);
+      if (read == null && _game != null) {
+        // Not read yet: the last game's friends are the ones who come home
+        // ([Motion.playAgain]); the next nightfall has none of them.
+        final went = _homes;
+        _homes = const [];
+        _game = null;
+        return went;
+      }
+      _homes = read ?? _homes;
       _game = null;
     }
     return _homes;

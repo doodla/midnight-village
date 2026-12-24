@@ -12,6 +12,8 @@ import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
 
+part 'table_changes_home.dart';
+
 typedef ReadyArt =
     List<(ArtImage, Size)> Function(
       GameMe me,
@@ -296,6 +298,9 @@ abstract final class TableChanges {
     ],
   );
 
+  /// Play again (the end board to the table): everybody home ([_home]).
+  static const playAgain = _home;
+
   /// 09's or 10's data landing on its waiting frame once the frame is up:
   /// the wait folds flat, and from the frame the data lands on the board
   /// stands as one piece, as at the scene into it, then its other parts
@@ -467,6 +472,12 @@ abstract final class TableChanges {
       voteEnds,
       from: {AppScreen.vote},
       to: {AppScreen.end},
+      ready: _stage,
+    ),
+    TableChange(
+      playAgain,
+      from: {AppScreen.end},
+      to: {AppScreen.table},
       ready: _stage,
     ),
   ];

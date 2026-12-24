@@ -1,9 +1,9 @@
 part of 'sky_stage.dart';
 
 /// The friends' street on the hill behind the roofs, on the stage of the
-/// nightfall and the dawn: one house a friend, in seat order. At the
-/// nightfall their windows go dark one after another; at the dawn they light
-/// again. A friend whose phone has dropped has an ember, one who left a dark
+/// nightfall, the dawn and the evening: one house a friend, in seat order. At
+/// the nightfall their windows go dark one after another; at the dawn and in
+/// the evening they light again. A friend whose phone has dropped has an ember, one who left a dark
 /// window: what the table's own lists say, the same on every phone.
 ///
 /// Three layers: the houses, dark, and in front of their windows the hill
@@ -73,18 +73,26 @@ class _FarStreetState extends State<_FarStreet> {
 
   /// How much of [seat]'s light shows at [t].
   double _shown(int seat, double t) {
-    final lights = widget.turn == SkyTurn.dawn;
-    final all = lights ? Motion.windowsLight : Motion.windowsDark;
+    final (all, length) = switch (widget.turn) {
+      SkyTurn.dawn => (Motion.windowsLight, Motion.dawn),
+      SkyTurn.evening => (Motion.windowsHome, Motion.playAgain),
+      _ => (Motion.windowsDark, Motion.nightfall),
+    };
     final from =
         all.begin +
         (all.end - all.begin) *
             seat /
             math.min(_homes.length, _FarStreet._most);
-    final length = lights ? Motion.dawn : Motion.nightfall;
     final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
-    return lights ? passed : 1 - passed;
+    return widget.turn == SkyTurn.nightfall ? 1 - passed : passed * _there(t);
   }
+
+  /// How much of the houses shows at [t]: in the evening they go as the
+  /// table's own stand up, so there are never two villages.
+  double _there(double t) => widget.turn == SkyTurn.evening
+      ? 1 - Motion.homesGo.transform(t.clamp(0.0, 1.0))
+      : 1;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +133,9 @@ class _FarStreetState extends State<_FarStreet> {
             piece(
               art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
               box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+              opacity: widget.turn == SkyTurn.evening
+                  ? _Watch(widget.clock, _there)
+                  : null,
             ),
         ]),
         layer(

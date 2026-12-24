@@ -143,8 +143,8 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('play again on a slow line: the lobby not read yet brings '
-      'nobody of the last game to the hill', (tester) async {
+  testWidgets('play again on a slow line: the last game\'s friends come home, '
+      'and the next nightfall has nothing of them', (tester) async {
     final s = await ShellSetup.pump(
       tester,
       recordedMe('me_choose_prompt_seer'),
@@ -176,7 +176,16 @@ void main() {
     await s.settle(tester);
     await s.settle(tester);
     expect(find.byType(AtTableScreen), findsOneWidget);
-    expect(homes(), isEmpty);
+    expect(homes()[2], HouseLight.out);
+
+    final next = {...recordedMe('me_look_stage'), 'game_id': 'the-next-game'};
+    s.http.answer('GET', '/onuw/games/the-next-game/me/', next);
+    s
+      ..answerTable(tableOf(next))
+      ..resume();
+    await tester.pump();
+    await s.settle(tester);
+    expect(homes(), isNot(contains(HouseLight.out)));
     await s.close(tester);
   });
 }
