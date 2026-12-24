@@ -8,6 +8,7 @@ report.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -24,8 +25,51 @@ REVEAL = "g1 Drunk: 09 -> end board reveal"
 SEER = "guest Seer: night Seer"
 RULE = "The board shows every card face down in the seat it keeps"
 
+SHOWN = {
+    REVEAL: (
+        "One light: the lantern",
+        "One death mark: the black ribbon",
+        "The banner lies furled on the roof",
+        "The banner is taken up off the roof and unrolls down, once",
+        "the stamp lifts off and the ribbon is pinned on",
+        "Then the dealt cards and seals come out, the pool comes on",
+    ),
+    "guest Seer: 08 talk": (
+        "Deck: in columns, sized to the room under My night",
+        "Holding a deck portrait opens 03b",
+    ),
+    SEER: (
+        "A player's name is never truncated",
+        "A name is never cut, also in the middle of a motion",
+        "Reading floor: body and names 14 px",
+    ),
+}
+
+
+def plain(text):
+    """Words to compare: no Markdown marks, one space between words."""
+    return " ".join(re.sub(r"[*`]", "", text).split()).lower()
+
 
 class TheReport(unittest.TestCase):
+    def test_the_example_the_read_me_shows_has_every_field(self):
+        found = re.search(r"^```\n(.*?)^```", beside.REPORT, re.S | re.M)
+        assert found, "the report shows no example"
+        lines = found.group(1).splitlines()
+        self.assertEqual(lines[0], "FAULTS: 1")
+        self.assertIn("NOTES:", lines)
+        for field, value in (
+            (r"1\. moment", r"\S.*"),
+            ("change", r"#\d+.*"),
+            ("main", r"#\d+.*"),
+            ("sees", r"\S.*"),
+            ("main_later", r"#\d+.*"),
+            ("rule", r'".+"'),
+            ("certainty", "sure"),
+        ):
+            with self.subTest(field=field):
+                self.assertRegex(found.group(1), rf"(?m)^ *{field}: {value}$")
+
     def test_the_definition_ends_on_the_reports_shape_with_its_notes(self):
         text = AGENT.read_text().rstrip()
         self.assertTrue(text.endswith("```"))
@@ -66,6 +110,13 @@ class WhatItJudgesBy(unittest.TestCase):
         text = rules.text([REVEAL])
         self.assertIn(RULE, text)
         self.assertIn("**09 Vote**", text)
+
+    def test_a_moments_rules_hold_those_a_reader_may_quote(self):
+        for moment, quotes in SHOWN.items():
+            text = plain(rules.text([moment]))
+            for rule in quotes:
+                with self.subTest(moment=moment, rule=rule):
+                    self.assertIn(plain(rule), text)
 
     def test_a_rule_gone_from_its_source_stops_with_the_line_to_fix(self):
         added = (*rules.FRAME_RULES, "A rule nobody wrote")

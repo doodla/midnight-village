@@ -173,7 +173,7 @@ Only these may be spawned. Each lists its tools, never `mcp__` or `Skill`: all t
 owner's connectors (about 70k tokens), `Skill` the account's whole skill listing. None lists
 `Agent`: only the lead starts one. An agent names a skill's file in the step that uses it and reads it then.
 What each reviewer may block for: `docs/dev/running-the-work.md`, "What blocks a piece", and only there.
-The play-tester's report is advice: nothing checks it or waits for it.
+The play-tester's report is advice: whoever asked for it decides, and no check reads it.
 
 ## Skills (`.claude/skills/`)
 

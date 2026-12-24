@@ -216,23 +216,6 @@ class Pictures:
         return self.grey[k]
 
 
-def timed(judged, change, main):
-    """`judged` with each frame's time into its moment (`ms`, `main_ms`) read from the
-    two films: for facts judged before they carried it."""
-    when = [
-        {x["n"]: x.get("ms") for _, ls in film.read(str(f)) for x in ls}
-        for f in (change, main)
-    ]
-    return [
-        {
-            **f,
-            "ms": [when[0].get(n) for n in f["frames"]],
-            "main_ms": [when[1].get(n) for n in f["main_frames"]],
-        }
-        for f in judged
-    ]
-
-
 def blank(picture, boxes, pad=CLOCK_PAD):
     """`picture` with each box (CSS px, as the still is) painted out."""
     if not boxes:
