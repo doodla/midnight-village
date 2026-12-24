@@ -102,4 +102,111 @@ void main() {
       RoleCopy.robberMorning,
     ]);
   });
+
+  group('a card names another role only when it is in tonight\'s set', () {
+    final all = RoleId.values.toSet();
+    final texts = {
+      'dealt': RoleText.of,
+      'the sheet': RoleText.sheet,
+      'copied': RoleText.copied,
+    };
+
+    test('with the Tanner and without: the Werewolf, the Minion, the Robber '
+        'and the Drunk, dealt, copied and on the sheet', () {
+      final without = all.difference({RoleId.tanner});
+      const said = {
+        RoleId.werewolf: (
+          ['No Werewolf dies, and no Tanner dies.'],
+          ['No Werewolf dies.'],
+        ),
+        RoleId.minion: (
+          [
+            'If a player is a Werewolf: when no Werewolf and no Tanner dies. '
+                "Your own death doesn't matter.",
+            'If no player is a Werewolf: when someone else dies. '
+                "The Tanner doesn't count.",
+          ],
+          [
+            'If a player is a Werewolf: when no Werewolf dies. '
+                "Your own death doesn't matter.",
+            'If no player is a Werewolf: when someone else dies.',
+          ],
+        ),
+        RoleId.robber: (
+          [
+            'As the card you end with wins. '
+                'It may be Village, Werewolf or Tanner.',
+          ],
+          ['As the card you end with wins. It may be Village or Werewolf.'],
+        ),
+        RoleId.drunk: (
+          ['As your new card wins. It may be Village, Werewolf or Tanner.'],
+          ['As your new card wins. It may be Village or Werewolf.'],
+        ),
+      };
+      for (final MapEntry(key: how, value: text) in texts.entries) {
+        for (final MapEntry(key: role, value: (named, unnamed))
+            in said.entries) {
+          final reason = '${role.name}, $how';
+          expect(text(role).wins.lines, named, reason: reason);
+          expect(text(role, inGame: all).wins.lines, named, reason: reason);
+          expect(
+            text(role, inGame: without).wins.lines,
+            unnamed,
+            reason: reason,
+          );
+        }
+      }
+    });
+
+    test('with the Insomniac and without: the Doppelganger\'s morning', () {
+      const start =
+          'Someone may swap your card. '
+          'Then you are your new card, and win as it does. ';
+      const role = RoleId.doppelganger;
+      final without = all.difference({RoleId.insomniac});
+      for (final text in [RoleText.of, RoleText.sheet]) {
+        expect(text(role, inGame: all).morning.lines, [
+          '${start}Nobody tells you, unless you copied the Insomniac.',
+        ]);
+        expect(text(role, inGame: without).morning.lines, [
+          '${start}Nobody tells you.',
+        ]);
+      }
+    });
+
+    test('no role\'s card names a role that is not in the set; the Werewolf '
+        'team and the village\'s win keep their name', () {
+      for (final MapEntry(key: how, value: text) in texts.entries) {
+        for (final role in RoleId.values) {
+          for (final gone in RoleId.values) {
+            if (gone == role || gone == RoleId.werewolf) continue;
+            // A set the server allows, less this role.
+            final lines = text(role, inGame: all.difference({gone})).lines;
+            expect(
+              [
+                for (final line in lines)
+                  if (line != RoleCopy.village &&
+                      RegExp('\\b${gone.displayName}\\b').hasMatch(line))
+                    line,
+              ],
+              isEmpty,
+              reason: '${role.name}, $how, without ${gone.name}',
+            );
+          }
+        }
+        expect(
+          text(
+            RoleId.villager,
+            inGame: all.difference({RoleId.werewolf}),
+          ).wins.lines,
+          [RoleCopy.villageWins],
+        );
+        expect(
+          text(RoleId.minion, inGame: all.difference({RoleId.werewolf})).tag,
+          'Werewolf team',
+        );
+      }
+    });
+  });
 }

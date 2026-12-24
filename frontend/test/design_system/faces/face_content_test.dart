@@ -218,21 +218,19 @@ void main() {
         return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me)).pages.single;
       }
 
-      for (final (page, role, word) in [
-        (
-          _you('me_choose_prompt_werewolf_lone').pages.single,
-          RoleId.werewolf,
-          NightCopy.onlyYou,
-        ),
-        (alone('me_choose_prompt_mason'), RoleId.mason, NightCopy.onlyYou),
-        (
-          alone('me_choose_prompt_minion'),
-          RoleId.minion,
-          NightCopy.noWerewolves,
-        ),
+      for (final (prompt, role, word) in const [
+        ('me_choose_prompt_werewolf_lone', RoleId.werewolf, NightCopy.onlyYou),
+        ('me_choose_prompt_mason', RoleId.mason, NightCopy.onlyYou),
+        ('me_choose_prompt_minion', RoleId.minion, NightCopy.noWerewolves),
       ]) {
+        final page = alone(prompt);
+        final inGame = NightReport.fromMe(recordedMe(prompt)).inGame;
         _expectPartners(page, [], word);
-        expect(page.lines, RoleText.of(role).lines, reason: role.name);
+        expect(
+          page.lines,
+          RoleText.of(role, inGame: inGame).lines,
+          reason: role.name,
+        );
         expect(page.spoken, contains(word));
         expect(page.spoken, isNot(contains(' were')));
         expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
@@ -256,13 +254,15 @@ void main() {
 
     test('a Doppelganger who copied the Minion sees the same team on the card '
         'she has become', () {
-      final page = _you('me_choose_doppelganger_minion_followup').pages.single;
+      const prompt = 'me_choose_doppelganger_minion_followup';
+      final page = _you(prompt).pages.single;
+      final inGame = NightReport.fromMe(recordedMe(prompt)).inGame;
       _expectPartners(page, ['Cleo', 'Esme']);
       expect(page.name, 'Minion');
       expect(page.steps!.over, NightCopy.youAreNow);
       expect(page.steps!.text.wins.lines, [
-        RoleCopy.minionWins,
-        RoleCopy.minionNoWerewolf,
+        RoleCopy.minionWins.among(inGame),
+        RoleCopy.minionNoWerewolf.among(inGame),
       ]);
     });
 

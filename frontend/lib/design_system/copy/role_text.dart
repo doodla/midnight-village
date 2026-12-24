@@ -27,39 +27,43 @@ class RoleText {
     this.vote,
   });
 
-  /// The text for [role]: the one table every screen reads.
-  factory RoleText.of(RoleId role) => RoleText._(
+  /// The text for [role]: the one table every screen reads. [inGame]: the
+  /// roles in tonight's set, the whole deck every player sees, dealt or in the
+  /// center, never who was dealt what; a role that is not in it is not named.
+  /// Null where there is no game to go by: the whole text.
+  factory RoleText.of(RoleId role, {Set<RoleId>? inGame}) => RoleText._(
     role,
     night: RolePart(RoleCopy.tonight, _night(role)),
     vote: role == RoleId.hunter
         ? const RolePart(RoleCopy.vote, [RoleCopy.hunterVote])
         : null,
-    wins: _wins(role),
+    wins: _wins(role, inGame),
     morning: RolePart(RoleCopy.morning, [
       switch (role) {
         RoleId.robber => RoleCopy.robberMorning,
         RoleId.drunk => RoleCopy.drunkMorning,
         RoleId.insomniac => RoleCopy.insomniacMorning,
-        RoleId.doppelganger => RoleCopy.doppelgangerMorning,
+        RoleId.doppelganger => RoleCopy.doppelgangerMorning.among(inGame),
         _ => RoleCopy.maySwap,
       },
     ]),
   );
 
   /// [RoleText.of] where no night is being played (03b).
-  factory RoleText.sheet(RoleId role) => RoleText.of(role)._nightAs(
-    RolePart(
-      RoleCopy.atNight,
-      role == RoleId.doppelganger
-          ? const [RoleCopy.doppelgangerAtNight]
-          : _night(role),
-    ),
-  );
+  factory RoleText.sheet(RoleId role, {Set<RoleId>? inGame}) =>
+      RoleText.of(role, inGame: inGame)._nightAs(
+        RolePart(
+          RoleCopy.atNight,
+          role == RoleId.doppelganger
+              ? const [RoleCopy.doppelgangerAtNight]
+              : _night(role),
+        ),
+      );
 
   /// [RoleText.of] on the card a Doppelganger has become: the Drunk's and the
   /// Insomniac's mornings are her own, every other word the dealt role's.
-  factory RoleText.copied(RoleId role) {
-    final text = RoleText.of(role);
+  factory RoleText.copied(RoleId role, {Set<RoleId>? inGame}) {
+    final text = RoleText.of(role, inGame: inGame);
     final morning = switch (role) {
       RoleId.drunk => RoleCopy.copiedDrunkMorning,
       RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
@@ -97,15 +101,19 @@ class RoleText {
     RoleId.tanner => const [RoleCopy.sleep, RoleCopy.seeNothing],
   };
 
-  static RolePart _wins(RoleId role) => switch (role) {
-    RoleId.werewolf => const RolePart(RoleCopy.winsIf, [RoleCopy.werewolfWins]),
-    RoleId.tanner => const RolePart(RoleCopy.winsIf, [RoleCopy.tannerWins]),
-    RoleId.minion => const RolePart(RoleCopy.wins, [
-      RoleCopy.minionWins,
-      RoleCopy.minionNoWerewolf,
+  static RolePart _wins(RoleId role, Set<RoleId>? inGame) => switch (role) {
+    RoleId.werewolf => RolePart(RoleCopy.winsIf, [
+      RoleCopy.werewolfWins.among(inGame),
     ]),
-    RoleId.robber => const RolePart(RoleCopy.wins, [RoleCopy.robberWins]),
-    RoleId.drunk => const RolePart(RoleCopy.wins, [RoleCopy.drunkWins]),
+    RoleId.tanner => const RolePart(RoleCopy.winsIf, [RoleCopy.tannerWins]),
+    RoleId.minion => RolePart(RoleCopy.wins, [
+      RoleCopy.minionWins.among(inGame),
+      RoleCopy.minionNoWerewolf.among(inGame),
+    ]),
+    RoleId.robber => RolePart(RoleCopy.wins, [
+      RoleCopy.robberWins.among(inGame),
+    ]),
+    RoleId.drunk => RolePart(RoleCopy.wins, [RoleCopy.drunkWins.among(inGame)]),
     RoleId.doppelganger => const RolePart(RoleCopy.wins, [
       RoleCopy.doppelgangerWins,
     ]),

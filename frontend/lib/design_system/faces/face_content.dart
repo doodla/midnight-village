@@ -408,9 +408,10 @@ class FaceContent {
 
   final List<FacePage> pages;
 
-  /// 04: the whole role card on one page (the role sheet's words).
-  factory FaceContent.roleText(RoleId role) =>
-      FaceContent([FacePage.role(RoleSteps.of(role))]);
+  /// 04: the whole role card on one page (the role sheet's words), naming only
+  /// the roles [inGame] (null: any).
+  factory FaceContent.roleText(RoleId role, {Set<RoleId>? inGame}) =>
+      FaceContent([FacePage.role(RoleSteps.of(role, inGame: inGame))]);
 
   /// "You" on the night board: the dealt role's card, the same as on 04; the
   /// board says what to do. Another window is never told here: "You slept."
@@ -425,6 +426,7 @@ class FaceContent {
     required RoleId dealt,
     required NightPrompt prompt,
     NightResult? saw,
+    Set<RoleId>? inGame,
   }) {
     final told =
         saw?.told ??
@@ -432,9 +434,11 @@ class FaceContent {
             ? const FaceTeam.werewolves([])
             : null);
     if (told != null) {
-      return FaceContent([FacePage.role(told.steps(RoleText.of(dealt)))]);
+      return FaceContent([
+        FacePage.role(told.steps(RoleText.of(dealt, inGame: inGame))),
+      ]);
     }
-    if (saw == null) return FaceContent.roleText(dealt);
+    if (saw == null) return FaceContent.roleText(dealt, inGame: inGame);
     return FaceContent([
       saw.page,
       FacePage(
@@ -457,6 +461,7 @@ class FaceContent {
     CopiedResult look,
     NightPrompt prompt, {
     NightResult? saw,
+    Set<RoleId>? inGame,
   }) {
     final result = switch (saw ?? look.followUp) {
       // A copied Insomniac's own card, still hers: nothing has changed.
@@ -478,7 +483,7 @@ class FaceContent {
       ]);
     }
     final steps = _becameSteps(
-      RoleText.copied(look.role),
+      RoleText.copied(look.role, inGame: inGame),
       result ??
           (prompt == NightPrompt.loneWerewolf
               ? const LoneWerewolfResult._(null)

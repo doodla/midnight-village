@@ -100,13 +100,13 @@ final class CenterPiece extends StepPiece {
 class RoleSteps {
   const RoleSteps(this.text, {required this.act, this.over, this.told});
 
-  /// [role] as it was dealt.
-  factory RoleSteps.of(RoleId role) =>
-      RoleSteps(RoleText.of(role), act: actOf(role));
+  /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]).
+  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame}) =>
+      RoleSteps(RoleText.of(role, inGame: inGame), act: actOf(role));
 
   /// The same where no night is being played (03b).
-  factory RoleSteps.sheet(RoleId role) =>
-      RoleSteps(RoleText.sheet(role), act: actOf(role));
+  factory RoleSteps.sheet(RoleId role, {Set<RoleId>? inGame}) =>
+      RoleSteps(RoleText.sheet(role, inGame: inGame), act: actOf(role));
 
   final RoleText text;
 

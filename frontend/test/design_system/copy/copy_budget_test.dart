@@ -35,15 +35,28 @@ final _counted = [
 ];
 
 /// The lines of the role cards: their file holds nothing else.
-final _onRoleCards = stringsIn(
-  'lib/design_system/copy/role_copy.dart',
-).strings.toSet();
+final _onRoleCards = _read('lib/design_system/copy/role_copy.dart').$1.toSet();
+
+/// The strings of the file at [path], as a player may read them: a line that
+/// names a role only where it is in the game ([RoleLine]) with and without it.
+(List<String>, List<String>) _read(String path) {
+  final (:strings, :interpolated) = stringsIn(path);
+  return (
+    [
+      for (final line in strings) ...{
+        '${RoleLine(line).among(null)}',
+        '${RoleLine(line).among(const {})}',
+      },
+    ],
+    interpolated,
+  );
+}
 
 void main() {
-  final read = [for (final f in _copyFiles) stringsIn(f)];
+  final read = [for (final f in _copyFiles) _read(f)];
   final copy = (
-    strings: [for (final r in read) ...r.strings],
-    interpolated: [for (final r in read) ...r.interpolated],
+    strings: [for (final r in read) ...r.$1],
+    interpolated: [for (final r in read) ...r.$2],
   );
 
   group('rule 1: how words are counted', () {
@@ -98,8 +111,9 @@ void main() {
     test('says each thing once', () {
       final seen = <String>{};
       expect([
-        for (final s in copy.strings)
-          if (!seen.add(s)) s,
+        for (final file in _copyFiles)
+          for (final s in stringsIn(file).strings)
+            if (!seen.add(s)) s,
       ], isEmpty);
     });
 

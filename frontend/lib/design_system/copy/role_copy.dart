@@ -3,7 +3,8 @@ part of 'copy.dart';
 /// The role text (single source for the 04 face, "You" at night and 03b): a
 /// tag, then what the role does tonight, how it wins, and what is true of its
 /// card by morning. Whole sentences: the 8 words a sentence hold for every
-/// line but these (operator, 24 December 2026).
+/// line but these (operator, 24 December 2026). A line that names a role which
+/// may not be in the game says so in itself ([RoleLine]).
 abstract final class RoleCopy {
   // The headings, one over each step of the card.
   static const tonight = Words._('Tonight');
@@ -86,20 +87,24 @@ abstract final class RoleCopy {
   static const villageWins = Words._(
     'A Werewolf dies. Or nobody dies, if no player is a Werewolf.',
   );
-  static const werewolfWins = Words._('No Werewolf dies, and no Tanner dies.');
-  static const minionWins = Words._(
-    'If a player is a Werewolf: when no Werewolf and no Tanner dies. '
+  static const werewolfWins = RoleLine(
+    'No Werewolf dies[tanner:, and no Tanner dies].',
+  );
+  static const minionWins = RoleLine(
+    'If a player is a Werewolf: when no Werewolf[tanner: and no Tanner] dies. '
     "Your own death doesn't matter.",
   );
-  static const minionNoWerewolf = Words._(
-    'If no player is a Werewolf: when someone else dies. '
-    "The Tanner doesn't count.",
+  static const minionNoWerewolf = RoleLine(
+    'If no player is a Werewolf: when someone else dies.'
+    "[tanner: The Tanner doesn't count.]",
   );
-  static const robberWins = Words._(
-    'As the card you end with wins. It may be Village, Werewolf or Tanner.',
+  static const robberWins = RoleLine(
+    'As the card you end with wins. '
+    'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
   );
-  static const drunkWins = Words._(
-    'As your new card wins. It may be Village, Werewolf or Tanner.',
+  static const drunkWins = RoleLine(
+    'As your new card wins. '
+    'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
   );
   static const doppelgangerWins = Words._(
     'As that role wins. Your phone shows you its card, with all it does.',
@@ -113,10 +118,10 @@ abstract final class RoleCopy {
     'Someone may swap your card. '
     'Then you are your new card, and win as it does. Nobody tells you.',
   );
-  static const doppelgangerMorning = Words._(
+  static const doppelgangerMorning = RoleLine(
     'Someone may swap your card. '
     'Then you are your new card, and win as it does. '
-    'Nobody tells you, unless you copied the Insomniac.',
+    'Nobody tells you[insomniac:, unless you copied the Insomniac].',
   );
   static const robberMorning = Words._(
     'You are the card you took, if you took one. '

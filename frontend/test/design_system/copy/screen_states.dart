@@ -18,13 +18,20 @@ import 'copy_rules.dart';
 /// A screen's states, by name: the lines visible at once in each.
 typedef Screen = ({Map<String, List<Line>> states});
 
-/// Every role text, laid out as the 04 face shows it, or 03b ([sheet]).
-Iterable<(RoleId, List<Line>)> _roleTexts({bool sheet = false}) => [
+/// Every role text, laid out as the 04 face shows it, or 03b ([sheet]), in a
+/// game with the roles [inGame] (null: any).
+Iterable<(RoleId, List<Line>)> _roleTexts({
+  bool sheet = false,
+  Set<RoleId>? inGame,
+}) => [
   for (final role in RoleId.values)
     (
       role,
       [
-        for (final line in (sheet ? RoleText.sheet : RoleText.of)(role).lines)
+        for (final line in (sheet ? RoleText.sheet : RoleText.of)(
+          role,
+          inGame: inGame,
+        ).lines)
           face(line),
       ],
     ),
@@ -452,6 +459,15 @@ final screens = <String, Screen>{
       // As the spec counts it: the whole role text, with the cue's word.
       for (final (role, lines) in _roleTexts())
         'held, ${role.name}': [
+          headline(CardCopy.headline),
+          cue(CommonCopy.hold),
+          button(CardCopy.ready),
+          text(CommonCopy.progress),
+          ...lines,
+        ],
+      // With no other role in the game to name.
+      for (final (role, lines) in _roleTexts(inGame: const {}))
+        'held, ${role.name}, alone in its game': [
           headline(CardCopy.headline),
           cue(CommonCopy.hold),
           button(CardCopy.ready),

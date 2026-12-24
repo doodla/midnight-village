@@ -158,8 +158,8 @@ void main() {
         ?alone,
       ]);
       expect(steps.text.wins.lines, [
-        RoleCopy.minionWins,
-        RoleCopy.minionNoWerewolf,
+        RoleCopy.minionWins.among(null),
+        RoleCopy.minionNoWerewolf.among(null),
       ]);
     }
   });

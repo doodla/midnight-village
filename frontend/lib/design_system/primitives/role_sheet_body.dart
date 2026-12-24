@@ -9,13 +9,17 @@ import '../models/role.dart';
 /// card as picture steps, the one the 04 face shows (`RoleStepsCard`), on the
 /// sheet's own paper, saying "At night" where no night is being played.
 class RoleSheetBody extends StatelessWidget {
-  const RoleSheetBody(this.role, {super.key});
+  const RoleSheetBody(this.role, {super.key, this.inGame});
 
   final RoleId role;
 
+  /// The roles in the game the sheet is opened in, the only ones it names;
+  /// null while the deck is still being chosen: any role.
+  final Set<RoleId>? inGame;
+
   @override
   Widget build(BuildContext context) {
-    final steps = RoleSteps.sheet(role);
+    final steps = RoleSteps.sheet(role, inGame: inGame);
     return Semantics(
       container: true,
       label: spokenInTurn(steps.spoken),
