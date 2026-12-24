@@ -68,10 +68,11 @@
     document.getElementById('score').textContent = score();
     document.getElementById('facts').textContent = `${facts()}\n\n${meter.text()}`;
   }
-  moving.onStill = () => {
+  function atRest() {
     write();
     if (steps.at(-1)?.startsWith('over') && !meter.result().rate.sound) meter.finish().then(write);
-  };
+  }
+  moving.onStill = atRest;
 
   // The engine puts each finished picture on the visible canvas here, whichever thread drew it
   // (compositing/render_canvas.dart, `RenderCanvas.render`).
@@ -140,7 +141,7 @@
     moving.step(step);
     document.getElementById('line').textContent = SAYS[step];
     write();
-    if (step === 'over' && moving.still()) moving.onStill();
+    if (step === 'over' && moving.still()) atRest();
   };
   self.truthFailed = (error) => failed(told(error));
   self.truthFacts = facts;
