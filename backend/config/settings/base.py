@@ -38,6 +38,8 @@ MIDDLEWARE = [
     # What the answer cost the server, in its own header (apps/core/server_timing.py).
     # After CORS: a preflight is answered there and costs nothing to time.
     "apps.core.server_timing.ServerTimingMiddleware",
+    # A silent Redis holds a request for a bounded time (apps/core/channel_layer.py).
+    "apps.core.channel_layer.RequestAllowanceMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
