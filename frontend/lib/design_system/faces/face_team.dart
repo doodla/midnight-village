@@ -1,9 +1,8 @@
 part of 'face_content.dart';
 
 /// The team a role is told when it wakes (#341), as the held face draws it:
-/// the team's word over one card per other member, the end board's card with
-/// their name and the team's role; a word in their place when there is
-/// nobody to show.
+/// the team's word over one end-board card each, the viewer's own first where
+/// she is one of them; a word more when there is nobody else.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -36,6 +35,17 @@ class FaceTeam {
       : withYou
       ? NightCopy.onlyYou
       : NightCopy.noOne;
+
+  /// The page that tells it on "You", [dealt] the viewer's role: her own name
+  /// for it only where the team's word does not say it.
+  FacePage pageFor(RoleId dealt, NightPrompt prompt) => FacePage(
+    portrait: RoleFacePortrait(dealt),
+    told: this,
+    tag: withYou ? null : NightCopy.you,
+    name: withYou ? null : dealt.displayName,
+    now: prompt == NightPrompt.noChoice ? null : prompt.instruction,
+    lines: const [],
+  );
 
   /// What a screen reader says of it: "Werewolves: You, Ida."
   String get spoken => SpokenCopy.team.fill({

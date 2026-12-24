@@ -51,7 +51,9 @@ void main() {
           at.cardBack.path,
           at.skin.art.token(me.token!).path,
         }, reason: 'the back of 04 (`cardBack`) and the token, nothing else');
-        final name = harness.face.pages.first.name!;
+        // Among a team it was told, the team's word says the role.
+        final page = harness.face.pages.first;
+        final name = page.name ?? page.told!.label;
         expect(find.text(name), findsNothing);
 
         final finger = await holdDown(tester, _own);

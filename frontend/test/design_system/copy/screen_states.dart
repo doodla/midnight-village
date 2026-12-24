@@ -43,7 +43,7 @@ final _saw = <String, List<Object>>{
 };
 
 /// The team a role is told when it wakes, drawn as the end board's cards at
-/// night (#341): the team's word over a card per other member (gaps: the
+/// night (#341): the team's word over a card for each of them (gaps: the
 /// players' names), under the prompt the server sent that role.
 final _team = <String, (String, List<Object>)>{
   'Werewolves': ('werewolf_pack', [NightCopy.werewolves]),
@@ -134,7 +134,10 @@ final _you = <String, (NightPrompt, List<Object>)>{
       [line, NightCopy.copiedCard],
     ),
   for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
-    'team, $team': (_promptOf(role), [...told, ..._teamInstruction(role)]),
+    'team, $team': (
+      _promptOf(role),
+      [...told, NightCopy.you, ..._teamInstruction(role)],
+    ),
     'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
   },
 };

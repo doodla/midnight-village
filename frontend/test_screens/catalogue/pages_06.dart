@@ -125,6 +125,16 @@ final _pages06 = <ScreenEntry>[
         (tester) => pumpNightTeamHeld(tester, prompt, long: true),
         scale: 2.0,
       ),
+      '-$role-held-three-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true),
+        scale: 1.6,
+      ),
+      '-$role-held-three-10-long-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(tester, prompt, copied: true, long: true),
+        scale: 1.6,
+      ),
     },
     '-3': pumpNightThree,
     '-4': pumpNightFour,

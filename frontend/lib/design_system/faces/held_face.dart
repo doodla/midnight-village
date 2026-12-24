@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../copy/copy.dart';
@@ -35,8 +36,8 @@ part 'held_face_team.dart';
 /// and 08's My night.
 ///
 /// A page that carries a team its role was told ([FacePage.told]) has the
-/// team in the portrait's place, the role's portrait and name set small
-/// under it as a row: the team is the news, the role is known.
+/// team in the portrait's place, the viewer's own card first in it (a
+/// Minion's small under it), and is only as tall as that.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -230,6 +231,11 @@ class _ContentState extends State<_Content> {
     builder: (context, constraints) {
       final room = _room(constraints.maxWidth);
       final compact = _compactFor == room;
+      final width = constraints.maxWidth;
+      final steps = switch (widget.page.told) {
+        final team? => _TeamPicture.heights(context, widget.page, team, width),
+        null => null,
+      };
       return FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.topCenter,
@@ -238,19 +244,16 @@ class _ContentState extends State<_Content> {
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
-            least: widget.page.rows != null
-                ? HeldFace.minClockedPortraitShare
-                : widget.more.isEmpty
-                ? HeldFace.minPortraitShare
-                : HeldFace.minStackedPortraitShare,
-            leastHeight: switch (widget.page.told) {
-              final team? => _TeamPicture.leastHeight(
-                context,
-                team,
-                constraints.maxWidth,
-              ),
-              null => 0,
-            },
+            least:
+                steps?.last ??
+                width *
+                    (widget.page.rows != null
+                        ? HeldFace.minClockedPortraitShare
+                        : widget.more.isEmpty
+                        ? HeldFace.minPortraitShare
+                        : HeldFace.minStackedPortraitShare),
+            natural: steps?.first ?? width * HeldFace.portraitShape,
+            steps: steps,
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -258,7 +261,7 @@ class _ContentState extends State<_Content> {
                   }),
             children: [
               if (widget.page.told case final team?)
-                _TeamPicture(team)
+                _TeamPicture(widget.page, team)
               else
                 _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),
@@ -295,9 +298,21 @@ class _Words extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? Space.xs : Space.sm,
         children: [
-          if (page.told != null)
-            _PageRow(page, ruled: false)
-          else ...[
+          if (page.told case final team?) ...[
+            if (!team.withYou) _OwnCard(page, compact: compact),
+            if (page.now case final now?)
+              Center(
+                child: FitWords(
+                  now,
+                  style: (compact ? type.bodyStrong : type.title).copyWith(
+                    color: ink,
+                  ),
+                  textAlign: TextAlign.center,
+                  noWidow: true,
+                  floor: ReadingFloor.act,
+                ),
+              ),
+          ] else ...[
             if (page.name != null || page.tag != null)
               RoleHead(
                 name: page.name,
@@ -335,13 +350,11 @@ class _Words extends StatelessWidget {
 }
 
 /// Another page of the face, under the first: a hairline, then its small
-/// portrait beside its name and lines (at the reading floor). Not [ruled]:
-/// the role's own row on a page its team leads.
+/// portrait beside its name and lines (at the reading floor).
 class _PageRow extends StatelessWidget {
-  const _PageRow(this.page, {this.ruled = true});
+  const _PageRow(this.page);
 
   final FacePage page;
-  final bool ruled;
 
   /// The small portrait's width.
   static const portrait = 56.0;
@@ -352,9 +365,9 @@ class _PageRow extends StatelessWidget {
     final ground = context.ground;
     final type = skin.typography;
     return Container(
-      padding: EdgeInsets.only(top: ruled ? Space.sm : 0),
+      padding: const EdgeInsets.only(top: Space.sm),
       // Dressed up the paper has no rule: the room above the words is it.
-      decoration: context.dress.isPaper || !ruled
+      decoration: context.dress.isPaper
           ? null
           : BoxDecoration(
               border: Border(

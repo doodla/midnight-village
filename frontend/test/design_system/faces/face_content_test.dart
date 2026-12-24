@@ -136,7 +136,11 @@ void main() {
         final face = report.you(prompt);
         final first = face.pages.first;
         final every = [for (final page in face.pages) ...page.lines];
-        expect(first.name, isNotNull, reason: name);
+        expect(
+          first.name,
+          (first.told?.withYou ?? false) ? isNull : isNotNull,
+          reason: '$name: among the team, its word says the role',
+        );
         for (final team in _teams(me)) {
           final drawn = first.told ?? first.mates;
           expect(drawn, team.told, reason: name);
@@ -174,6 +178,7 @@ void main() {
       );
       expect(minion.told!.label, NightCopy.werewolves);
       expect(minion.portrait, const RoleFacePortrait(RoleId.minion));
+      expect((minion.tag, minion.name), (NightCopy.you, 'Minion'));
       expect(masons.label, NightCopy.masons);
       for (final team in [pack, masons, minion.told!]) {
         expect(team.alone, isNull);
@@ -189,7 +194,8 @@ void main() {
       expect(lone.told!.label, NightCopy.werewolves);
       expect(lone.told!.names, isEmpty);
       expect(lone.told!.alone, NightCopy.onlyYou);
-      expect(lone.lines, [NightCopy.loneWerewolf], reason: 'what it may do');
+      expect(lone.now, NightCopy.loneWerewolf, reason: 'what it may do');
+      expect(lone.lines, isEmpty, reason: 'said once');
 
       FacePage alone(String prompt) {
         final me = recordedMe(prompt);
@@ -252,9 +258,9 @@ void main() {
     expect(_lines(_you('me_choose_prompt_villager').pages.first), [
       NightCopy.noChoice,
     ]);
-    expect(_lines(_you('me_choose_prompt_werewolf_lone').pages.first), [
-      NightCopy.loneWerewolf,
-    ]);
+    final lone = _you('me_choose_prompt_werewolf_lone').pages.first;
+    expect(lone.now, NightCopy.loneWerewolf);
+    expect(_lines(lone), isEmpty, reason: 'said once');
     expect(_lines(_you('me_choose_prompt_doppelganger_look').pages.first), [
       NightCopy.doppelgangerLook,
     ]);

@@ -1,26 +1,43 @@
 part of 'held_face.dart';
 
-/// A team in the portrait's place: its word over one end-board card per
-/// other member ([BoardCard]: their name, the team's role on its strip, on
-/// the paper the end board's night gives it), all with one portrait as large
-/// as the room allows and never wider than two to a row, each card as wide
-/// as its name needs. With no room for portraits the cards are their words.
-/// Nobody to show: the word in their place ("Only you", "No one").
+/// A team in the portrait's place: its word over one end-board card each
+/// ([BoardCard]: a name over the team's portrait, on the paper the end
+/// board's night gives it), "You" first where the viewer is one of them, all
+/// with one portrait as large as the room allows and never wider than two to
+/// a row, each card as wide as its name needs. With no room for portraits the
+/// cards are their names. Nobody else: "Only you" under the viewer's own
+/// card, "No one" in the cards' place; small where the page says what to do
+/// [FacePage.now], which leads.
 class _TeamPicture extends StatelessWidget {
-  const _TeamPicture(this.team);
+  const _TeamPicture(this.page, this.team);
 
+  final FacePage page;
   final FaceTeam team;
 
-  /// The least height it is drawn in at [width]: the word over the cards
-  /// with no portraits.
-  static double leastHeight(BuildContext context, FaceTeam team, double width) {
+  static TextStyle _aloneStyle(BuildContext context, FacePage page) {
     final type = context.skin.typography;
-    final label = _measure(context, team.label, type.headline).height;
-    final below = switch (team.alone) {
-      final word? => _measure(context, word, type.display).height,
-      null => _TeamLayout.of(context, team, Size(width, 0)).height,
-    };
-    return label + Space.sm + below;
+    return page.now == null ? type.headline : type.name;
+  }
+
+  /// Every height it can have, [width] wide: with the largest cards first,
+  /// with the cards their names last.
+  static List<double> heights(
+    BuildContext context,
+    FacePage page,
+    FaceTeam team,
+    double width,
+  ) {
+    final type = context.skin.typography;
+    final alone = team.alone;
+    return [
+      for (final cards in _TeamLayout.all(context, team, width))
+        [
+          _measure(context, team.label, type.headline).height,
+          if (cards.rows.isNotEmpty) cards.height,
+          if (alone != null)
+            _measure(context, alone, _aloneStyle(context, page)).height,
+        ].reduce((sum, part) => sum + Space.sm + part),
+    ];
   }
 
   @override
@@ -28,18 +45,10 @@ class _TeamPicture extends StatelessWidget {
     final type = context.skin.typography;
     final ink = context.ground.text;
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       spacing: Space.sm,
       children: [
         FitLine(team.label, style: type.headline.copyWith(color: ink)),
-        if (team.alone case final word?)
-          FitWords(
-            word,
-            style: type.display.copyWith(color: ink),
-            textAlign: TextAlign.center,
-            floor: ReadingFloor.act,
-          )
-        else
+        if (team.withYou || team.alone == null)
           Flexible(
             child: LayoutBuilder(
               builder: (context, constraints) => _TeamCards(
@@ -47,7 +56,45 @@ class _TeamPicture extends StatelessWidget {
               ),
             ),
           ),
+        if (team.alone case final word?)
+          FitLine(word, style: _aloneStyle(context, page).copyWith(color: ink)),
       ],
+    );
+  }
+}
+
+/// The viewer's own card on a page whose team she is not in (a Minion's):
+/// small, "You" over it as on a team's own, her role on its strip. The strip
+/// stands under the portrait, not over its foot: so small, it would hide her
+/// face.
+class _OwnCard extends StatelessWidget {
+  const _OwnCard(this.page, {required this.compact});
+
+  final FacePage page;
+  final bool compact;
+
+  /// Where the small portrait is cut: on her face, not on the hood.
+  static const _focus = Alignment(0, 0.2);
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = context.skin.parts;
+    final role = (page.portrait as RoleFacePortrait).role;
+    return LayoutBuilder(
+      builder: (context, constraints) => _TeamCards(
+        _TeamLayout.own(
+          context,
+          role,
+          page,
+          constraints.maxWidth,
+          compact ? parts.squarePortraitLeast : parts.squarePortraitMany,
+        ),
+        picture: ArtPicture(
+          context.roleArt(role),
+          focus: _focus,
+          decodeAt: HeldFace.portraitBox,
+        ),
+      ),
     );
   }
 }
@@ -89,10 +136,14 @@ class _TeamRow extends StatelessWidget {
 /// The cards in their rows, centred (or from the [start]), as tall as they
 /// are.
 class _TeamCards extends StatelessWidget {
-  const _TeamCards(this.layout, {this.start = false});
+  const _TeamCards(this.layout, {this.start = false, this.picture});
 
   final _TeamLayout layout;
   final bool start;
+
+  /// In the portrait's window in place of the role's art, cut as the end
+  /// board cuts it.
+  final Widget? picture;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +168,7 @@ class _TeamCards extends StatelessWidget {
                   BoardCard(
                     name: name,
                     role: layout.role,
-                    strip: layout.role.displayName,
+                    strip: layout.tab,
                     paper: paper,
                     size: size,
                     portraitWidth: layout.portrait,
@@ -126,6 +177,7 @@ class _TeamCards extends StatelessWidget {
                     headerHeight: layout.header,
                     stripHeight: layout.strip,
                     decodeAt: HeldFace.portraitBox,
+                    picture: picture,
                   ),
               ],
             ),
@@ -141,63 +193,105 @@ class _TeamCards extends StatelessWidget {
 class _TeamLayout {
   const _TeamLayout._(
     this.role,
+    this.tab,
     this.portrait,
     this.header,
     this.strip,
     this.rows,
   );
 
-  /// The largest cards that fill [room].
+  /// The largest cards that fit in [room], one for everyone on [team]; the
+  /// team's word over them says the role.
   factory _TeamLayout.of(BuildContext context, FaceTeam team, Size room) {
-    final widest = (room.width - gap) / 2 - 2 * BoardCard.inset;
-    return _TeamLayout._largest(
-      context,
-      team,
-      room.width,
-      widest,
-      (layout) => layout.height <= room.height,
+    final all = _TeamLayout.all(context, team, room.width);
+    return all.firstWhere(
+      (layout) => layout.height <= room.height + precisionErrorTolerance,
+      orElse: () => all.last,
     );
   }
 
-  /// Small cards in one row as wide as [width].
-  factory _TeamLayout.row(BuildContext context, FaceTeam team, double width) =>
-      _TeamLayout._largest(
-        context,
-        team,
-        width,
-        context.skin.parts.squarePortraitMany,
-        (layout) => layout.rows.length == 1,
-      );
+  /// One card, the viewer's own as [page] names it, [portrait] wide.
+  factory _TeamLayout.own(
+    BuildContext context,
+    RoleId role,
+    FacePage page,
+    double width,
+    double portrait,
+  ) => _sizes(
+    context,
+    role,
+    page.name!,
+    [page.tag!],
+    width,
+    portrait,
+    stripOver: false,
+  ).first;
 
-  factory _TeamLayout._largest(
+  /// Small cards of the others in one row as wide as [width].
+  factory _TeamLayout.row(BuildContext context, FaceTeam team, double width) {
+    final all = _sizes(
+      context,
+      team.role,
+      team.role.displayName,
+      team.names,
+      width,
+      context.skin.parts.squarePortraitMany,
+    );
+    return all.firstWhere(
+      (layout) => layout.rows.length == 1,
+      orElse: () => all.last,
+    );
+  }
+
+  /// Every size [team]'s cards come in, [width] wide, the largest first.
+  static List<_TeamLayout> all(
     BuildContext context,
     FaceTeam team,
     double width,
-    double widest,
-    bool Function(_TeamLayout layout) fits,
-  ) {
+  ) => _sizes(
+    context,
+    team.role,
+    '',
+    [if (team.withYou) NightCopy.you, ...team.names],
+    width,
+    (width - gap) / 2 - 2 * BoardCard.inset,
+  );
+
+  static List<_TeamLayout> _sizes(
+    BuildContext context,
+    RoleId role,
+    String tab,
+    List<String> members,
+    double width,
+    double widest, {
+    bool stripOver = true,
+  }) {
     final type = context.skin.typography;
     final parts = context.skin.parts;
-    final role = team.role;
-    final stripLine = _measure(context, role.displayName, type.tag);
-    final strip = math.max(
-      BoardCard.defaultStripHeight,
-      stripLine.height + 2 * BoardCard.stripUp,
-    );
+    final stripLine = _measure(context, tab, type.tag);
+    final strip = tab.isEmpty
+        ? 0.0
+        : math.max(
+            BoardCard.defaultStripHeight,
+            stripLine.height + 2 * BoardCard.stripUp,
+          );
     final names = [
-      for (final name in team.names) (name, _measure(context, name, type.name)),
+      for (final name in members) (name, _measure(context, name, type.name)),
     ];
     final header = math.max(
       BoardCard.defaultHeaderHeight,
       names.fold(0.0, (most, n) => math.max(most, n.$2.height)) +
           BoardCard.inset,
     );
-    final stripWidth =
-        stripLine.width + 2 * (BoardCard.stripPad + BoardCard.inset);
+    final stripWidth = tab.isEmpty
+        ? 0.0
+        : stripLine.width + 2 * (BoardCard.stripPad + BoardCard.inset);
 
     _TeamLayout at(double portrait) {
       final height = portrait > 0
-          ? header + portrait * 3 / 4 + foot
+          ? header +
+                portrait * 3 / 4 +
+                (stripOver ? foot : strip + BoardCard.inset)
           : header + strip + BoardCard.inset;
       final rows = <List<(String, Size)>>[];
       var used = 0.0;
@@ -217,18 +311,18 @@ class _TeamLayout {
         rows.last.add((name, Size(wide, height)));
         used += gap + wide;
       }
-      return _TeamLayout._(role, portrait, header, strip, rows);
+      return _TeamLayout._(role, tab, portrait, header, strip, rows);
     }
 
-    for (
-      var portrait = widest;
-      portrait >= parts.squarePortraitLeast;
-      portrait -= parts.squarePortraitStep
-    ) {
-      final layout = at(portrait);
-      if (fits(layout)) return layout;
-    }
-    return at(0);
+    return [
+      for (
+        var portrait = widest;
+        portrait >= parts.squarePortraitLeast;
+        portrait -= parts.squarePortraitStep
+      )
+        at(portrait),
+      at(0),
+    ];
   }
 
   /// Between cards, side by side and row under row (the end board's).
@@ -238,6 +332,9 @@ class _TeamLayout {
   static const foot = Space.smPlus;
 
   final RoleId role;
+
+  /// The role on every card's strip; none when empty.
+  final String tab;
 
   /// Every card's portrait width; 0: the cards are their words.
   final double portrait;
