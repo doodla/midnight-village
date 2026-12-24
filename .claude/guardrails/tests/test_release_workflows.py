@@ -141,11 +141,15 @@ class TheWatch(unittest.TestCase):
     def setUp(self):
         self.code = code_of(WORKFLOWS / "live-watch.yml")
 
-    def test_it_runs_every_three_hours_and_by_hand_never_on_a_pull_request(self):
-        (cron,) = re.findall(r'cron:\s*"([^"]+)"', self.code)
-        minute, hour, *rest = cron.split()
-        self.assertEqual((hour, rest), ("*/3", ["*", "*", "*"]))
-        self.assertRegex(minute, r"^\d+$")
+    def test_no_workflow_asks_the_live_game_on_a_clock(self):
+        """It would wake a server and a database that sleep when nobody plays."""
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            code = code_of(path)
+            if "vercel.app" in code:
+                with self.subTest(workflow=path.name):
+                    self.assertNotIn("schedule:", code)
+
+    def test_it_runs_by_hand_never_on_a_pull_request(self):
         self.assertIn("workflow_dispatch:", self.code)
         self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
 
