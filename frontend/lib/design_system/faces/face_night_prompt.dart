@@ -110,3 +110,35 @@ enum NightPrompt {
     return generic;
   }
 }
+
+/// The night tells [role] who is with it: until it has, nothing is said.
+bool _isTold(RoleId role) => switch (role) {
+  RoleId.werewolf || RoleId.minion || RoleId.mason => true,
+  _ => false,
+};
+
+/// What [text]'s role still does after a night slept through, and how it
+/// wins.
+List<RolePart> _stillToCome(RoleText text) => [
+  for (final part in text.parts)
+    if (part != text.wins && !part.lines.contains(RoleCopy.sleep)) part,
+  text.wins,
+];
+
+/// A sleeper's own card with no team told: no one is with them, and what
+/// their role still does.
+FacePage _sleeperPage(RoleId dealt) {
+  final text = RoleText.of(dealt);
+  final rows = _stillToCome(text);
+  return FacePage(
+    portrait: RoleFacePortrait(dealt),
+    name: dealt.displayName,
+    team: text.team,
+    lines: [
+      for (final part in rows) ...[part.label, ...part.lines],
+    ],
+    rules: text,
+    rows: rows,
+    now: _isTold(dealt) ? null : NightCopy.noChoice,
+  );
+}

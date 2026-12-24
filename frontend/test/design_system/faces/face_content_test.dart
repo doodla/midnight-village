@@ -260,9 +260,9 @@ void main() {
 
   test('each prompt kind the server sends has its own instruction', () {
     expect(_lines(_you('me_choose_prompt_seer').pages.first), [NightCopy.seer]);
-    expect(_lines(_you('me_choose_prompt_villager').pages.first), [
-      NightCopy.noChoice,
-    ]);
+    final villager = _you('me_choose_prompt_villager').pages.first;
+    expect(villager.now, NightCopy.noChoice);
+    expect(villager.lines.first, RoleCopy.winsLabel);
     expect(
       ChoosePrompt.fromMe(
         recordedMe('me_choose_prompt_werewolf_lone'),

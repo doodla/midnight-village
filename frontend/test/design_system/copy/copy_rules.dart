@@ -123,8 +123,8 @@ const banned = [
 /// 09's change of a given vote (issue #339), not 02's removed "Change".
 const bannedKept = <String>{'Change to {name}'};
 
-/// Rule 9: the one question.
-const onlyQuestion = 'Who dies today?';
+/// Rule 9: the two questions, each answered at its own tap.
+const questions = ["Who's with you?", 'Who dies today?'];
 
 /// Rule 6: gestures are never explained in text. The cue's one word is an
 /// exception, and so are the lines in [gestureKept].
@@ -152,8 +152,8 @@ List<String> lineViolations(String line, {bool isCue = false}) => [
     if (wordCount(s) > sentenceMax)
       '"$s" is a sentence of ${wordCount(s)} words (at most $sentenceMax)',
   if (line.contains('!')) '"$line" has a "!"',
-  if (line.contains('?') && line != onlyQuestion)
-    '"$line" asks a question; the only one is "$onlyQuestion"',
+  if (line.contains('?') && !questions.contains(line))
+    '"$line" asks a question; the only ones are $questions',
   for (final phrase in banned)
     if (_contains(line, phrase) && !bannedKept.contains(line))
       '"$line" uses the banned "$phrase"',

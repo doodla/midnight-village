@@ -56,10 +56,10 @@ abstract final class NightCopy {
   /// A sleeper's button until they have looked, the same whoever sleeps. It
   /// names what is new: "Look at your card" was pressed by none of seven who
   /// had a partner to find (24 December 2026).
-  static const seeWhoIsAwake = Words._("See who's awake");
+  static const whoIsWithYou = Words._("Who's with you?");
 
   // The face of "You": what this prompt asks of the player.
-  static const noChoice = Words._('You see nobody.');
+  static const noChoice = Words._('No one.');
 
   /// Spec: "Look at 1 player's card, or 2 center cards." (cold read on the
   /// real screens: whose card?) The role text's own words.

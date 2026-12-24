@@ -404,7 +404,7 @@ void main() {
       final board = BoardHarness.of(Viewer.villager);
       expect(board.prompt.sleeps, isTrue);
       await board.pump(tester);
-      expect(button(tester), (NightCopy.seeWhoIsAwake, ButtonPhase.ready));
+      expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
 
       await tapCard(tester, ben.name);
       // The card lifts and settles: a fidget, never a pick.
@@ -591,7 +591,7 @@ void main() {
   testWidgets('a new stage starts a fresh board', (tester) async {
     final board = BoardHarness.of(Viewer.windowOneSleeper);
     await board.pump(tester);
-    expect(button(tester), (NightCopy.seeWhoIsAwake, ButtonPhase.ready));
+    expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
     board.show(recordedMe('me_choose_prompt_drunk'));
     await tester.pumpWidget(board.build());
     expect(lifted(tester), isEmpty);

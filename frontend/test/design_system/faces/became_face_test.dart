@@ -77,7 +77,14 @@ void main() {
         expect(page.tag, NightCopy.youAreNow);
         expect(page.lines, contains(RoleCopy.winsLabel));
         expect(page.mates?.names, shown?.told?.names);
-        expect(page.now, isNull, reason: 'her turn is over');
+        final told =
+            shown != null ||
+            const {RoleId.werewolf, RoleId.minion, RoleId.mason}.contains(role);
+        expect(
+          page.now,
+          told ? isNull : NightCopy.noChoice,
+          reason: 'her turn is over; whoever was told nothing has no one',
+        );
         final all = [
           for (final p in face.pages) ...[...p.lines, ...p.notes],
         ];

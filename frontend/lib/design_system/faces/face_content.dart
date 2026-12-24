@@ -479,6 +479,9 @@ class FaceContent {
             ? const FaceTeam.werewolves([])
             : null);
     if (told != null) return FaceContent([told.pageFor(dealt)]);
+    if (saw == null && prompt == NightPrompt.noChoice) {
+      return FaceContent([_sleeperPage(dealt)]);
+    }
     return FaceContent([
       ?saw?.page,
       FacePage(
@@ -533,20 +536,21 @@ class FaceContent {
       NightPrompt.noChoice || NightPrompt.doppelgangerLook => false,
       _ => true,
     };
-    final now = result == null && asks ? prompt.instruction : null;
+    final later = !asks && mates == null && result == null;
+    // A sleeper's is the answer to the board's button: no one is with her.
+    final now =
+        result == null &&
+            (asks ||
+                later && prompt == NightPrompt.noChoice && !_isTold(look.role))
+        ? prompt.instruction
+        : null;
     // Which of the Minion's two lines is hers: Werewolves to win with, or none.
     final wins = result is MinionResult
         ? RolePart(text.wins.label, [
             result.names.isEmpty ? text.wins.lines.last : text.wins.lines.first,
           ])
         : text.wins;
-    final later = now == null && mates == null && result == null;
-    final rows = [
-      if (later)
-        for (final part in text.parts)
-          if (part != text.wins && !part.lines.contains(RoleCopy.sleep)) part,
-      wins,
-    ];
+    final rows = later ? _stillToCome(text) : [wins];
     // A card she saw has its portrait; anything else is a line.
     final seen = result is SeerPlayerResult || result is SeerCenterResult;
     return FaceContent([

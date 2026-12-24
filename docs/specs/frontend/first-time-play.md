@@ -56,8 +56,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
-9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
-   today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
+9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only questions are "Who dies
+   today?" and `NightCopy.whoIsWithYou`. Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
@@ -373,7 +373,7 @@ the Doppelganger; no sound or vibration at night.
 - **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.seeWhoIsAwake`
+- **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.whoIsWithYou`
   (December 2026: Werewolves met their partner only in the morning). It names the news, never the card, which they have
   read; `NightCopy.noChoice` answers it where nobody is. The card lifts its lower
   edge once, once more if nobody looks, then never. A tap on the card or the button shows it: one height for every

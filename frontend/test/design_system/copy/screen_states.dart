@@ -148,7 +148,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    NightCopy.seeWhoIsAwake,
+    NightCopy.whoIsWithYou,
     NightCopy.nothingToDo,
   ] else ...[
     NightCopy.chooseNone,

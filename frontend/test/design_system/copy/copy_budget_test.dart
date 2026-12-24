@@ -101,7 +101,7 @@ void main() {
     });
 
     test('every line keeps rules 6 and 9: sentences of 8 words at most, no '
-        '"!", one question, nothing banned, no gesture explained', () {
+        '"!", two questions, nothing banned, no gesture explained', () {
       expect([
         for (final line in copy.strings)
           ...lineViolations(line, isCue: line == CommonCopy.hold),
@@ -116,8 +116,8 @@ void main() {
       ], isEmpty);
     });
 
-    test('the only question is "Who dies today?"', () {
-      expect(copy.strings.where((s) => s.contains('?')), [onlyQuestion]);
+    test('the only questions are the sleeper\'s and the vote\'s', () {
+      expect(copy.strings.where((s) => s.contains('?')), questions);
     });
   });
 
