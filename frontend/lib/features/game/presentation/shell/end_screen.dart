@@ -63,9 +63,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
 ///   the phone goes to 02. That tap sends no mark (there is none to set any
-///   more); it only reads where the phone sits. A guest marked since it was
-///   opened does not stay: they go to 02 with the host. A deal first takes
-///   the phone into the new game, as on any board.
+///   more); it only reads where the phone sits. A guest whose last tap there
+///   was "Play again" does not stay: they go to 02 with the host. One who
+///   took it back, or tapped Leave since, stays, also when that request was
+///   lost. A deal first takes the phone into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.

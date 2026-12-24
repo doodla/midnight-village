@@ -120,6 +120,22 @@ Future<void> _news(WidgetTester tester, ShellSetup s) async {
   await s.settle(tester);
 }
 
+/// The host deals, and this phone's next game is on 04.
+void _deals(ShellSetup s) {
+  final id = ContractSamples.map('ws/lobby/game_started')['game_id'] as String;
+  s.http.answer(
+    'GET',
+    '/onuw/games/$id/me/',
+    recordedMe('me_look_stage')
+      ..['game_id'] = id
+      ..['player_id'] = s.me['player_id']
+      ..['lobby_code'] = _code(s),
+  );
+  s
+    ..answerTable(serverMyTable(code: _code(s), status: 'in_game', gameId: id))
+    ..lobbyWs.addServerEvent(ContractSamples.map('ws/lobby/game_started'));
+}
+
 Future<void> _done(WidgetTester tester, ShellSetup s) async {
   await s.close(tester);
   await tester.pump(const Duration(seconds: 11));
@@ -189,6 +205,32 @@ void main() {
     expect(s.screenOn(tester), AppScreen.join);
     await _done(tester, s);
   });
+
+  for (final last in [_Tap.takeBack, _Tap.leave]) {
+    testWidgets('${last.name} lost, the news, then the deal: into the new '
+        'game, and the line back leaves them there', (tester) async {
+      final s = await _inStory(tester);
+      await _says(tester, s);
+      final path = last == _Tap.leave ? _leave(s) : _again(s);
+      s.http
+        ..answer('POST', _leave(s), ContractSamples.map('http/lobby/left'))
+        ..hold(method: 'POST', path: path)
+        ..hold(method: 'POST', path: path);
+      await _press(tester, last);
+      await _toldLost(tester);
+      await _news(tester, s);
+      expect(s.screenOn(tester), AppScreen.end);
+      _deals(s);
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.yourCard);
+      final sent = _leaves(s);
+      s.networkBack();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.yourCard);
+      expect(_leaves(s), sent);
+      await _done(tester, s);
+    });
+  }
 
   testWidgets('a Leave the server refused, then Play again: the news takes '
       'them to the table', (tester) async {
