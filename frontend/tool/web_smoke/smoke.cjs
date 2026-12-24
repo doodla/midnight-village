@@ -266,7 +266,8 @@ async function resume(page) {
 }
 
 // The names in the worker's cache once it holds [name] and has written nothing for a second,
-// each with whether it is, byte for byte, the file of the deploy [deployed].
+// each with whether it is, byte for byte, the file of the deploy [deployed] (a compressed one as
+// the browser unpacked it).
 async function kept(page, name, deployed) {
   let last = '';
   for (let i = 0; i < 60; i++) {
@@ -283,7 +284,8 @@ async function kept(page, name, deployed) {
     const now = Object.keys(files).sort().join();
     if (name in files && now === last) {
       return new Map(Object.entries(files).map(([file, sum]) => {
-        const bytes = fs.readFileSync(path.join(root, deployed, file === '/' ? 'index.html' : file));
+        const sent = fs.readFileSync(path.join(root, deployed, file === '/' ? 'index.html' : file));
+        const bytes = file.endsWith('.br') ? zlib.brotliDecompressSync(sent) : sent;
         return [file, sum === crypto.createHash('sha256').update(bytes).digest('hex')];
       }));
     }
