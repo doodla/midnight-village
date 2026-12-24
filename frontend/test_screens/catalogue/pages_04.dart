@@ -7,14 +7,19 @@ final _pages04 = <ScreenEntry>[
   // end_fixtures.dart).
   ..._rebuilt('04-your-card', '04-your-card.png', {
     '': pumpYourCard,
-    '-held': pumpYourCardHeld,
-    '-held-minion': pumpYourCardHeldMinion,
-    '-held-doppelganger': (tester) =>
-        pumpYourCardHeldAs(tester, 'Doppelganger'),
+    '-held': const _NoMain(_held, pumpYourCardHeld),
+    '-held-minion': const _NoMain(_held, pumpYourCardHeldMinion),
+    '-held-doppelganger': _NoMain(
+      _held,
+      (tester) => pumpYourCardHeldAs(tester, 'Doppelganger'),
+    ),
     // The Werewolf's three portraits, each held on the card.
     for (final wolf in WerewolfPortrait.values)
-      '-held-werewolf-${wolf.name}': (tester) =>
-          _withWerewolf(wolf, () => pumpYourCardHeldAs(tester, 'Werewolf')),
+      '-held-werewolf-${wolf.name}': _NoMain(
+        _held,
+        (tester) =>
+            _withWerewolf(wolf, () => pumpYourCardHeldAs(tester, 'Werewolf')),
+      ),
     '-ready': const _NoMain(_done, pumpYourCardReady),
     '-ready-one-left': const _NoMain(_done, pumpYourCardReadyOneLeft),
     '-ready-one-left-x1.3': const _NoMain(
@@ -28,7 +33,7 @@ final _pages04 = <ScreenEntry>[
       pumpYourCardTenOneLeft,
       scale: 1.6,
     ),
-    '-held-10-long': pumpYourCardHeldTenLong,
+    '-held-10-long': const _NoMain(_held, pumpYourCardHeldTenLong),
     '-ready-10-long': const _NoMain(_done, pumpYourCardTenLong),
     '-10-all-ready': const _NoMain(_done, pumpYourCardTenAllReady),
     '-ready-10-long-x1.6': const _NoMain(
@@ -37,7 +42,11 @@ final _pages04 = <ScreenEntry>[
       scale: 1.6,
     ),
     '-x1.3': const _AtText(1.3, pumpYourCard),
-    '-held-minion-x1.6': const _AtText(1.6, pumpYourCardHeldMinion),
+    '-held-minion-x1.6': const _NoMain(
+      _held,
+      pumpYourCardHeldMinion,
+      scale: 1.6,
+    ),
   }),
   ..._rebuilt('04-your-card', null, {
     '-waiting': const _NoMain(_waits, pumpYourCardWaiting),

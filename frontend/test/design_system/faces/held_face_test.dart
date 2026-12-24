@@ -17,6 +17,7 @@ import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
+import '../../helpers/component_sheet.dart' show holdDown;
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/screen_sweep.dart'
     show sizeLabel, sweepScales, sweepSizes;
@@ -24,8 +25,9 @@ import '../../helpers/sheet/sheet_data.dart';
 import '../../helpers/shell_setup.dart';
 import '../../helpers/truncated_text.dart';
 
-// A face is the role card (S04). On 04 it fills the face-down card's frame,
-// on every phone and text size the frame is measured on the real screen:
+// A face is the role card (S04). On 04 it fills the face-down card's frame, and
+// comes down over the button and the tags where they leave that frame low. On
+// every phone and text size it is measured held, on the real screen:
 // the portrait keeps at least [HeldFace.minPortraitShare] of the card's
 // width (a face, whole), the words step down to the compact type before the
 // card is set smaller, and nothing is cut. Drawn over a screen, a face is as
@@ -81,10 +83,10 @@ double _linesDrawnAt(WidgetTester tester) {
   return sizes.reduce((a, b) => a < b ? a : b) * _scale(tester);
 }
 
-/// 04's face-down card on a [size] phone at [textScale], as the real screen
-/// lays it out: the smaller of the look before Ready and after it with Esme
-/// ready too (the tags in the button's place); they are the same size, and
-/// the face is checked in the smaller should they part.
+/// 04's held face on a [size] phone at [textScale], as the real screen lays it
+/// out, whole on the phone: the smaller of the look before Ready and after it
+/// with Esme ready too (the tags in the button's place); they are the same
+/// size, and the face is checked in the smaller should they part.
 Future<Size> _frameOf(
   WidgetTester tester,
   Size size, {
@@ -99,7 +101,12 @@ Future<Size> _frameOf(
   ]) {
     final shell = await ShellSetup.pump(tester, me, textScale: textScale);
     await shell.settle(tester);
-    frames.add(tester.getSize(find.byType(FaceDownCard)));
+    final held = await holdDown(tester, find.byType(FaceDownCard));
+    final face = tester.getRect(find.byType(HeldFace));
+    expect((Offset.zero & size).intersect(face), face);
+    frames.add(face.size);
+    await held.up();
+    await shell.settle(tester);
     await shell.close(tester);
   }
   return frames.reduce((a, b) => a.height <= b.height ? a : b);

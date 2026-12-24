@@ -11,8 +11,8 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart';
 
-String _button(WidgetTester tester) =>
-    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).label;
+ButtonPhase _phase(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
 
 const _role = 'Seer';
 
@@ -31,7 +31,7 @@ Future<void> _holdShowsTheRole(WidgetTester tester, String why) async {
   await tester.pump(HoldToReveal.flip);
   await tester.pump(HoldToReveal.flip);
   expect(find.byType(HeldFace), findsNothing, reason: '$why: let go');
-  expect(_button(tester), CommonCopy.readyDone, reason: '$why: still Ready');
+  expect(_phase(tester), ButtonPhase.done, reason: '$why: still Ready');
 }
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
     testWidgets('a restart into the look stage already ready', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_ready'));
       await s.settle(tester);
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_phase(tester), ButtonPhase.done);
       await _holdShowsTheRole(tester, 'restarted ready');
       await s.close(tester);
     });
@@ -86,7 +86,7 @@ void main() {
       await tester.pump(HoldToReveal.flip);
       expect(find.byType(HeldFace), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(_role)), findsWidgets);
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_phase(tester), ButtonPhase.done);
       await s.close(tester);
       semantics.dispose();
     });

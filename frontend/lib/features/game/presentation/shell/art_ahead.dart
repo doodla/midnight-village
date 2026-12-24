@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
-import '../../../../design_system/primitives/player_seal.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/you_seal.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -41,8 +40,8 @@ abstract final class ArtAhead {
   ) => TableChanges.ready(screen, me, skin, wolf);
 
   /// The talk's square: this game's deck ([deckArt]), then each seated
-  /// player's sigil on their seal, on paper and on wax, and on the name a
-  /// tap shows, and your seal on "My night".
+  /// player's sigil on their name's tag, yours on your seal there and on "My
+  /// night".
   static List<(ArtImage, Size)> talk(
     GameMe me,
     Skin skin,
@@ -54,22 +53,18 @@ abstract final class ArtAhead {
       ...deckArt(skin, me.deck.keys, wolf),
       for (final seat in me.seats)
         if (seat.token case final token?) ...[
-          (
-            art.token(token),
-            Size.square(PlayerSeal.size * PlayerSeal.sigilShare),
-          ),
-          (art.token(token), Size.square(PlayerSeal.size * WaxSeal.sigilShare)),
-          (art.token(token), const Size.square(NameTag.sigil)),
-          if (seat.id == me.playerId)
-            (
-              art.token(token),
-              Size.square(SealedNote.seal * YouSeal.sigilShare),
-            ),
+          if (seat.id != me.playerId)
+            (art.token(token), const Size.square(NameTag.sigilArt))
+          else
+            for (final size in _seals)
+              (art.token(token), Size.square(size * YouSeal.sigilShare)),
         ],
-      for (final size in [PlayerSeal.size, SealedNote.seal])
-        (seal, Size.square(size)),
+      for (final size in _seals) (seal, Size.square(size)),
     ];
   }
+
+  /// Your seal on your tag and on "My night".
+  static const _seals = [NameTag.sigilArt, SealedNote.seal];
 
   /// The vote's slips: every other seated player's sigil at each size a
   /// slip may be given.

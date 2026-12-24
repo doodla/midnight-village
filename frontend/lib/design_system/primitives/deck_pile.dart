@@ -52,6 +52,12 @@ class DeckPile extends StatelessWidget {
   /// How far a copy behind is turned out from the card.
   static const fan = 12 * math.pi / 180;
 
+  /// The same on a name-only card: it is wide and low, so a small turn already
+  /// shows the copies' corners, and a pile is hardly taller than one card.
+  static const fanLow = 4 * math.pi / 180;
+
+  static double _fan(bool nameOnly) => nameOnly ? fanLow : fan;
+
   /// The card's paper round the portrait.
   static const inset = BoardCard.inset;
 
@@ -93,16 +99,16 @@ class DeckPile extends StatelessWidget {
 
   /// How far the copies behind reach past the card on each side
   /// (left, right).
-  static (double, double) reach(Size card, int count) {
-    final out = card.height * math.sin(fan) + inset;
+  static (double, double) reach(Size card, int count, {bool nameOnly = false}) {
+    final out = card.height * math.sin(_fan(nameOnly)) + inset;
     return (count >= 2 ? out : 0, count >= 3 ? out : 0);
   }
 
   /// The whole pile's size: the card, the copies' reach to the sides, and
   /// below it the corner a turned copy (or the card's own tilt) drops by.
   static Size sizeOf(Size card, int count, {bool nameOnly = false}) {
-    final (left, right) = reach(card, count);
-    final drop = count >= 2 ? card.width / 2 * math.sin(fan) : 0.0;
+    final (left, right) = reach(card, count, nameOnly: nameOnly);
+    final drop = count >= 2 ? card.width / 2 * math.sin(_fan(nameOnly)) : 0.0;
     return Size(
       card.width + left + right,
       card.height + drop + inset + rise(card, count, nameOnly: nameOnly),
@@ -118,7 +124,7 @@ class DeckPile extends StatelessWidget {
       ? 0.0
       : math.max(
           0.0,
-          card.width / 2 * math.sin(fan) -
+          card.width / 2 * math.sin(_fan(nameOnly)) -
               (nameOnly ? 0.0 : card.height * (1 - math.cos(fan))),
         );
 
@@ -128,7 +134,8 @@ class DeckPile extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelWidth = _measure(context, label);
     final card = cardSize(portraitWidth, labelWidth, stripHeight);
-    final (left, right) = reach(card, count);
+    final (left, right) = reach(card, count, nameOnly: nameOnly);
+    final turn = _fan(nameOnly);
     final paper = _red ? BoardPaper.werewolfDeck : BoardPaper.winner;
     final rect = Offset.zero & card;
     final tilt = context.skin.tilt.angle(Tilt.seededRow(role.name));
@@ -152,9 +159,9 @@ class DeckPile extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           if (context.dress.isPaper && count >= 2)
-            Positioned(left: left, top: lift, child: copy(tilt - fan)),
+            Positioned(left: left, top: lift, child: copy(tilt - turn)),
           if (context.dress.isPaper && count >= 3)
-            Positioned(left: left, top: lift, child: copy(tilt + fan)),
+            Positioned(left: left, top: lift, child: copy(tilt + turn)),
           Positioned(
             left: left,
             top: lift,
