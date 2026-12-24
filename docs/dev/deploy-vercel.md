@@ -39,7 +39,9 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
   - `just release 477 474` joins up to four green pull requests on a branch of their own, which GitHub
     checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
     change that lacks part of main is joined the same way;
-  - a migration, or a change to what checks or releases the game, is refused in a group and merges alone.
+  - tools go together, players' changes go together, never both in one group. A migration goes alone, and
+    so does what the required checks or the release really run (`ALONE` in `tool/train.py`);
+  - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
   the live check) has gone on for more than two minutes, and says who is first and how long is left. A

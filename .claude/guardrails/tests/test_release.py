@@ -102,7 +102,7 @@ class Groups(ReleaseRepo):
         self.github.check(self.github.pulls[0]["head"]["sha"], "pull_request", "b1")
         self.refuses("just release --merge 1", "1")
         release.finish(["1"], say=self.said.append)
-        self.assertIn("goes alone", " ".join(self.said))
+        self.assertIn("once main's own checks pass", " ".join(self.said))
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
     def test_joining_again_works_whenever_it_was_told_to(self):
@@ -243,12 +243,76 @@ class Groups(ReleaseRepo):
         self.assertEqual(pull["state"], "closed")
 
     def test_a_migration_or_what_checks_the_game_is_never_in_a_group(self):
-        self.pull(1, {"backend/apps/a.py": "2\n"})
+        self.pull(1, {"docs/a.md": "2\n"})
         self.pull(2, {"backend/apps/core/migrations/0099_x.py": "1\n"})
-        self.pull(3, {"tool/x.py": "1\n"})
+        self.pull(3, {"tool/heavy.py": "1\n"})
+        self.pull(4, {".github/workflows/x.yml": "1\n"})
+        self.pull(5, {"backend/tests/conftest.py": "1\n"})
         self.refuses("has a migration", "1", "2")
-        self.refuses("goes alone", "3", "1")
+        for number in ("3", "4", "5"):
+            self.refuses("goes alone", number, "1")
         self.assertEqual(self.branches(), {})
+
+    def test_a_tool_never_rides_with_what_players_get(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        self.pull(2, {"tool/x.py": "1\n"})
+        self.pull(3, {"docs/a.md": "1\n"})
+        self.refuses("never both in one group", "1", "2")
+        self.refuses("never both in one group", "2", "3", "1")
+        self.assertEqual(self.branches(), {})
+
+    def tools(self) -> str:
+        """Three changes that send players nothing, joined and green; the branch."""
+        base = self.main()
+        self.pull(1, {"tool/x.py": "1\n"}, on=base)
+        self.pull(2, {".claude/guardrails/tests/test_y.py": "import y\n"}, on=base)
+        self.pull(3, {"docs/a.md": "1\n"}, on=base)
+        release.start(["1", "2", "3"], say=self.said.append)
+        ((branch, tip),) = self.branches().items()
+        self.github.check(tip, "push", branch)
+        return branch
+
+    def test_tools_go_together_and_wait_for_mains_own_checks(self):
+        branch = self.tools()
+        tip = self.branches()[branch]
+        release.finish(["1", "2", "3"], say=self.said.append)
+        self.assertIn("once main's own checks pass", "\n".join(self.said))
+        self.checkout()
+        self.assertEqual(release.tree(self.main()), release.tree(tip))
+        with self.assertRaises(live_proof.Doubt) as raised:
+            release.proof().prove(self.main(), self.first, self.first, self.first)
+        self.assertIn("it changes what checks or releases it", str(raised.exception))
+
+    def red(self, branch: str, log: str) -> None:
+        """The joined checks ended red, and the red job's log says `log`."""
+        for run in self.github.runs:
+            if run["head_branch"] == branch and "backend" in run["path"]:
+                run["conclusion"] = "failure"
+                job = self.github.jobs[run["id"]][0]
+                job.update(conclusion="failure", id=7)
+        said = mock.patch.object(release, "log_of", lambda job: log if job == 7 else "")
+        said.start()
+        self.addCleanup(said.stop)
+
+    def test_a_red_group_merges_nothing_and_names_who_steps_out(self):
+        log = "FAILED .claude/guardrails/tests/test_y.py:\n"
+        self.red(self.tools(), log)
+        self.refuses("#2 steps out", "1", "2", "3", step=release.finish)
+        self.refuses("just release 1 3", "1", "2", "3", step=release.finish)
+        self.assertEqual({p["state"] for p in self.github.pulls}, {"open"})
+        release.start(["1", "3"], say=self.said.append)  # the rest is joined again
+
+    def test_a_red_group_that_names_nobody_lets_its_later_half_step_out(self):
+        self.red(self.tools(), "Process completed with exit code 1.\n")
+        self.refuses("#3 steps out", "1", "2", "3", step=release.finish)
+        self.refuses("just release 1 2", "1", "2", "3", step=release.finish)
+
+    def test_a_run_that_was_cut_off_blames_nobody(self):
+        branch = self.tools()
+        for run in self.github.runs:
+            if run["head_branch"] == branch:
+                run["conclusion"] = "cancelled"
+        self.refuses("No job of it failed", "1", "2", "3", step=release.finish)
 
     def test_what_is_not_ready_or_not_green_is_never_in_a_group(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
