@@ -61,7 +61,6 @@ class _Phone {
   /// When each Leave left the phone, in seconds.
   final leaves = <int>[];
 
-  /// What the line does with a sending.
   Future<void> Function() line = () => Future.error(_noLine);
 
   late final container = ProviderContainer(

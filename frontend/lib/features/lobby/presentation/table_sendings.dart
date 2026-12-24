@@ -472,7 +472,6 @@ class _Record extends Resending<_Reply, _Reply> {
   /// again.
   bool get toldLost => wasLost || _toldBefore;
 
-  /// How many wait for its outcome.
   int waiting = 0;
 
   /// The sending after which where this phone sits was last asked.

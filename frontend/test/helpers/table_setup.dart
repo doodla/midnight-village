@@ -132,7 +132,6 @@ class TableSetup {
   /// (the server listens to it) only from now on.
   void openLobbySocket() => _firstOpens?.complete();
 
-  /// The phone is on a network again (the browser says so).
   void networkBack() => _network.add(null);
   final _network = StreamController<void>.broadcast();
 

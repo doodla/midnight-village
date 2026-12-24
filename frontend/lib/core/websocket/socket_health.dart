@@ -31,7 +31,6 @@ class SocketHealth {
     }
   }
 
-  /// Something came in on one of the sockets.
   void spoke() => _signs.add(SocketSign.spoke);
 
   /// The signs that the line is up, for what is waiting to be sent again

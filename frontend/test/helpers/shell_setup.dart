@@ -410,7 +410,6 @@ class ShellSetup {
   /// The app comes back to the foreground.
   void resume() => _resumes.add(++_resumeCount);
 
-  /// The phone is on a network again (the browser says so).
   void networkBack() => _network.add(null);
 
   /// The game's socket drops ([connected] false) or is back.

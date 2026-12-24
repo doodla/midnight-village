@@ -18,7 +18,6 @@ List<LiveControl> liveControls(WidgetTester tester) {
   ];
 }
 
-/// Presses [control] as a finger does, scrolled into view.
 Future<void> pressControl(WidgetTester tester, LiveControl control) async {
   Element find() => [
     for (final (words, element) in _live(tester))
