@@ -18,6 +18,7 @@ import '../../helpers/drawn_straight.dart';
 import '../../helpers/lib_scan.dart';
 import '../../helpers/parts_catalogue.dart';
 import '../../helpers/pump_skinned.dart';
+import '../../helpers/screen_sweep.dart' show fadedOut;
 import 'paper_rules_test.dart' show paperScreens, paperSheets;
 
 // One language for paper, and the mechanism that keeps it: (a) no component
@@ -570,6 +571,8 @@ void main() {
         final centre = box.localToGlobal(box.size.center(Offset.zero));
         final result = tester.hitTestOnBinding(centre);
         final hit = result.path.any((h) => identical(h.target, box));
+        // Out of sight and out of reach (04's foot under a held card).
+        if (!hit && fadedOut(e)) continue;
         if (side < Sizes.touch - 0.5 || !hit) {
           faults.add(
             '${w.runtimeType} ${box.size.width.round()} x '

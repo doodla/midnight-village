@@ -444,7 +444,7 @@ async def play(args):
                 raise
             raise LookupError(f"{ran_out(looks[-1])}. {e}") from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-        await run.tap("ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True)
+        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])
@@ -545,6 +545,7 @@ def main():
     a.add_argument("--out", default="", help="every touch here (JSON)")
     args = a.parse_args()
     args.perf = ""
+    args.build, args.thread = "", "any"
     started = time.monotonic()
     try:
         results = asyncio.run(play(args))

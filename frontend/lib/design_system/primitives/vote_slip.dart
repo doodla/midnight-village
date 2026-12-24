@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
@@ -9,6 +11,7 @@ import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'coiled_rope.dart';
 import 'fit_line.dart';
+import 'name_tag.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'paper_seal.dart';
@@ -36,6 +39,11 @@ import 'you_tag.dart';
 /// - [dimmed]: lies down into the felt (the paper solid, its shadow gone)
 ///   and its sigil and name dim alike.
 /// - [practice]: "Practice" after the name, on its line.
+/// - [state]: a player still to vote has the hourglass ([WaitingMark]) at the
+///   row's end, one who left the game "Left"; one who has voted, nothing. The
+///   room for either is kept in every row ([signRoomOf]), so no name moves
+///   when one votes; No one and a practice player, whom the server plays, are
+///   never waited for and have none.
 ///
 /// [VoteSlip.noOne] is the board's last row: night-blue paper with bone
 /// words, "No one", and a [CoiledRope] where the sigil sits.
@@ -50,6 +58,7 @@ class VoteSlip extends StatefulWidget {
     this.sealed = false,
     this.dimmed = false,
     this.practice = false,
+    this.state = TagState.plain,
     this.onTap,
   }) : noOne = false;
 
@@ -64,6 +73,7 @@ class VoteSlip extends StatefulWidget {
   }) : token = null,
        name = VoteCopy.noOne,
        practice = false,
+       state = TagState.plain,
        noOne = true;
 
   final TokenId? token;
@@ -76,11 +86,41 @@ class VoteSlip extends StatefulWidget {
   final bool sealed;
   final bool dimmed;
   final bool practice;
+  final TagState state;
   final bool noOne;
   final VoidCallback? onTap;
 
   /// The seal's width as a share of the sigil's ([PlayerRow]'s).
   static const sealShare = 0.6;
+
+  /// The hourglass's width as a share of the sigil's, and its least.
+  static const _signShare = 0.6;
+  static const _signLeast = 24.0;
+
+  static double _signOf(PlayerRowSize size) =>
+      math.max(_signLeast, size.token.size * _signShare);
+
+  static TextStyle _leftStyle(BuildContext context) =>
+      context.skin.typography.tag;
+
+  /// The room kept at a row's end for the hourglass or "Left", with the gap
+  /// before it.
+  static double signRoomOf(
+    BuildContext context,
+    PlayerRowSize size, {
+    bool practice = false,
+  }) {
+    if (practice) return 0;
+    final left = TextPainter(
+      text: TextSpan(text: CommonCopy.left, style: _leftStyle(context)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = left.width.ceilToDouble();
+    left.dispose();
+    return size.gap + math.max(width, _signOf(size));
+  }
 
   /// How far No one's night-blue is lit from the board's panel toward the
   /// moon, so the slip stands off the board it lies on.
@@ -102,6 +142,44 @@ class _VoteSlipState extends State<VoteSlip> {
   }
 
   bool get _tappable => widget.onTap != null && !widget.dimmed;
+
+  /// The row's end: the hourglass, fading out as the vote is given, or
+  /// "Left".
+  Widget _sign(BuildContext context, Color ink) {
+    final size = widget.size;
+    return SizedBox(
+      width: VoteSlip.signRoomOf(context, size) - size.gap,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: switch (widget.state) {
+          TagState.plain => null,
+          TagState.gone => Text(
+            CommonCopy.left,
+            maxLines: 1,
+            softWrap: false,
+            style: VoteSlip._leftStyle(context).copyWith(color: ink),
+          ),
+          TagState.pending || TagState.done => AnimatedOpacity(
+            opacity: widget.state == TagState.pending ? 1 : 0,
+            duration: Motion.within(context, Motion.settle),
+            curve: Motion.curve,
+            child: WaitingMark(size: VoteSlip._signOf(size)),
+          ),
+        },
+      ),
+    );
+  }
+
+  /// What is said after the name: your vote is on it, and where its player
+  /// is.
+  String? get _spoken {
+    final said = [
+      if (widget.sealed) SpokenCopy.yourVote,
+      if (widget.state == TagState.pending) SpokenCopy.stillToGo,
+      if (widget.state == TagState.gone) CommonCopy.left,
+    ];
+    return said.isEmpty ? null : said.join(', ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +249,7 @@ class _VoteSlipState extends State<VoteSlip> {
                   )
                 : Align(alignment: Alignment.centerLeft, child: name),
           ),
+          if (!w.noOne && !w.practice) _sign(context, ink),
         ],
       ),
     );
@@ -212,7 +291,7 @@ class _VoteSlipState extends State<VoteSlip> {
     );
     return Semantics(
       label: w.name,
-      value: w.sealed ? VoteCopy.voted : null,
+      value: _spoken,
       button: _tappable ? true : null,
       selected: _tappable || w.sealed ? w.picked || w.sealed : null,
       enabled: w.dimmed ? false : null,

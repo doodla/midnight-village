@@ -181,7 +181,12 @@ class Phone {
       await tapButton(
         until: () =>
             button.label ==
-            (ready ? CommonCopy.readyDone : TalkCopy.readyToVote),
+            (ready
+                ? CommonCopy.progress.fill({
+                    'd': 1,
+                    'n': t.table.players.length,
+                  })
+                : TalkCopy.readyToVote),
       );
       await api(
         () => pollUntil(

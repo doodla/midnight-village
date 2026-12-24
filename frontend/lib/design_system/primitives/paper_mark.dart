@@ -13,6 +13,9 @@ import '../skin/skin.dart';
 /// wears it on its corner ([PaperMarkCorner]); a button that is done wears it
 /// before its word. It is a still picture: nothing animates, so reduced motion
 /// shows it as it is.
+///
+/// Its sibling is [WaitingMark], the one sign for "still to go": the same drop
+/// of wax with an hourglass on it.
 class PaperMark extends StatelessWidget {
   const PaperMark({super.key, required this.size, this.color, this.onColor});
 
@@ -31,8 +34,39 @@ class PaperMark extends StatelessWidget {
         child: CustomPaint(
           size: Size.square(size),
           painter: _MarkPainter(
+            glyph: _Glyph.tick,
             wax: color ?? ground.mark,
-            tick: onColor ?? ground.onMark,
+            ink: onColor ?? ground.onMark,
+            cast: ground.shadow,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one sign for "still to go" (04, 08, 09): a drop of navy wax with an
+/// hourglass cut from bone paper on it. Its shape says it, not its colour; it
+/// is never red. A player who is done wears none. It lies on the paper with
+/// the name, at its end: a tag's (`NameTag`) and a vote's row's (`VoteSlip`).
+/// A still picture, like [PaperMark]; it is read out by what wears it.
+class WaitingMark extends StatelessWidget {
+  const WaitingMark({super.key, required this.size});
+
+  /// Its width and height.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = context.ground;
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _MarkPainter(
+            glyph: _Glyph.hourglass,
+            wax: context.skin.night.panel,
+            ink: context.skin.night.text,
             cast: ground.shadow,
           ),
         ),
@@ -91,15 +125,20 @@ class PaperMarkCorner extends StatelessWidget {
   }
 }
 
+/// What is laid on the wax.
+enum _Glyph { tick, hourglass }
+
 class _MarkPainter extends CustomPainter {
   const _MarkPainter({
+    required this.glyph,
     required this.wax,
-    required this.tick,
+    required this.ink,
     required this.cast,
   });
 
+  final _Glyph glyph;
   final Color wax;
-  final Color tick;
+  final Color ink;
   final Color cast;
 
   /// The wax's edge: this many bumps, each up to this much of the radius.
@@ -131,18 +170,44 @@ class _MarkPainter extends CustomPainter {
       );
     }
     canvas.drawPath(_blob(centre, radius), Paint()..color = wax);
-    // The tick: a paper cut, a short stroke down and a long one up, heavier
-    // at the turn, with its own small shadow on the wax.
-    final cut = _tick(centre, unit);
+    // The glyph: a paper cut with its own small shadow on the wax.
+    final cut = switch (glyph) {
+      _Glyph.tick => _tick(centre, unit),
+      _Glyph.hourglass => _hourglass(centre, unit),
+    };
     canvas
       ..drawPath(
         cut.shift(Offset(0, unit * 0.035)),
         Paint()..color = cast.withValues(alpha: 0.4),
       )
-      ..drawPath(cut, Paint()..color = tick);
+      ..drawPath(cut, Paint()..color = ink);
   }
 
-  /// The tick as one filled shape: two tapering bars meeting at the turn.
+  /// The hourglass as one filled shape: a cap and a foot, and between them two
+  /// bulbs drawn in to a waist.
+  Path _hourglass(Offset centre, double unit) {
+    final cap = unit * 0.21;
+    final bulb = unit * 0.16;
+    final waist = unit * 0.028;
+    final top = unit * 0.27;
+    final bar = unit * 0.075;
+    final glass = top - bar;
+    final path = Path()
+      ..addRect(Rect.fromLTRB(-cap, -top, cap, -glass))
+      ..addRect(Rect.fromLTRB(-cap, glass, cap, top))
+      ..moveTo(-bulb, -glass)
+      ..lineTo(bulb, -glass)
+      ..cubicTo(bulb, -glass * 0.4, waist, -glass * 0.3, waist, 0)
+      ..cubicTo(waist, glass * 0.3, bulb, glass * 0.4, bulb, glass)
+      ..lineTo(-bulb, glass)
+      ..cubicTo(-bulb, glass * 0.4, -waist, glass * 0.3, -waist, 0)
+      ..cubicTo(-waist, -glass * 0.3, -bulb, -glass * 0.4, -bulb, -glass)
+      ..close();
+    return path.shift(centre);
+  }
+
+  /// The tick as one filled shape: two tapering bars meeting at the turn, a
+  /// short stroke down and a long one up, heavier at the turn.
   Path _tick(Offset centre, double unit) {
     final start = centre + Offset(-unit * 0.2, unit * 0.01);
     final turn = centre + Offset(-unit * 0.04, unit * 0.15);
@@ -170,5 +235,8 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MarkPainter old) =>
-      old.wax != wax || old.tick != tick || old.cast != cast;
+      old.glyph != glyph ||
+      old.wax != wax ||
+      old.ink != ink ||
+      old.cast != cast;
 }
