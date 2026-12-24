@@ -2,6 +2,7 @@
 // against the real notifier from recorded payloads. Each test states the
 // rule it holds the app to.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
@@ -85,6 +86,26 @@ void main() {
       await setup.wait(const Duration(milliseconds: 50));
       expect(setup.game.me.prompt!.turn, 1, reason: 'follow-up armed');
       expect(setup.posts('/action/'), 1);
+    });
+
+    test('the socket is back while failed results wait for their next try: '
+        'read now, once', () async {
+      final setup = LiveGameSetup.create(
+        recordedMe('me_results'),
+        timing: const HealTiming(firstRetry: Duration(minutes: 1)),
+      );
+      addTearDown(setup.dispose);
+      final results = '/onuw/games/${setup.gameId}/results/';
+      setup.failGet(results);
+      await setup.load();
+      await setup.settle();
+      expect(setup.game.outcomeFailing, isTrue);
+
+      setup.answerResults();
+      setup.reconnect();
+      await setup.settle();
+      expect(setup.game.outcome, isNotNull);
+      expect(setup.http.requests.where((r) => r.path == results), hasLength(2));
     });
 
     test('F5: at the results a failed GET results/ is fetched again, with no '

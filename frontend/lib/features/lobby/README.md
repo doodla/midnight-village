@@ -13,7 +13,7 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 | 02 Table | `frontend/lib/features/lobby/presentation/at_table_screen.dart` |
 | 03 Tonight's game | `frontend/lib/features/lobby/presentation/deck_screen.dart` |
 | The saved account | `frontend/lib/features/auth/` (`AuthNotifier`, `AuthRepository.tryRestoreSession`) |
-| The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`) |
+| The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`; its waiting read: `readOnReturn`) |
 | The lobby's state and the host's changes | `lobbyProvider(code)`; `LobbyNotifier` in `lobby_notifier.dart` (what comes in) and `lobby_taps.dart` (what goes out); the lane's rules in `frontend/lib/features/lobby/domain/settings_lane.dart` |
 
 ## Rules that bite here
