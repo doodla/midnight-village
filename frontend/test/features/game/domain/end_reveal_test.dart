@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board_cards.dart';
 import 'package:midnight_village/features/game/domain/end_reveal.dart';
 
@@ -19,6 +20,10 @@ int ms(Duration d) => d.inMilliseconds;
 
 EndReveal revealFor(String sample, {Size screen = endPhone}) =>
     revealOf(endPlan(endSamples[sample]!, screen: screen));
+
+/// When the last card is face up.
+Duration allUpOf(EndReveal r) =>
+    r.all(RevealBeat.turn).map((s) => s.end).reduce((a, b) => a > b ? a : b);
 
 void main() {
   group('on every board', () {
@@ -47,19 +52,24 @@ void main() {
         expect(r.spans.every((s) => s.start >= Duration.zero), isTrue);
         // A knock as each stamp lands (a thud), or one light one as the
         // banner unrolls when nobody hangs; all inside the reveal.
-        expect(r.knocks, hasLength(hanged.isEmpty ? 1 : hanged.length));
+        expect(
+          r.knocks,
+          hasLength(
+            hanged.isEmpty ? 1 : hanged.where((c) => !c.pickedByHunter).length,
+          ),
+        );
         for (final k in r.knocks) {
           expect(ms(k), inInclusiveRange(0, ms(r.total)));
         }
         expect(r.thud, hanged.isNotEmpty);
-        // Short: two and a half seconds for one death at any table, and
-        // under a second more for each death after it; nobody hanged is
-        // shorter than one.
+        // Short, from the first card's start: all up within two seconds
+        // however many the vote hanged, a second more for each Hunter's
+        // friend after it, a second and a half for nobody.
+        final taken = {for (final s in r.all(RevealBeat.aside)) s.start};
         expect(
-          ms(r.total),
-          lessThanOrEqualTo(2500 + 960 * math.max(0, hanged.length - 1)),
+          ms(allUpOf(r) - Motion.newsFrom),
+          lessThanOrEqualTo(hanged.isEmpty ? 1400 : 1860 + 1000 * taken.length),
         );
-        if (hanged.isEmpty) expect(ms(r.total), lessThan(2030));
         // The seats never move: from the first frame the board stands where
         // the settled board opens, and nothing scrolls.
         expect(r.scroll, plan.scrolls ? plan.initialScroll : 0);
@@ -82,8 +92,6 @@ void main() {
         expect(r.all(RevealBeat.banner), hasLength(1));
         if (hanged.isEmpty) return;
 
-        final lift = r.of(RevealBeat.lift)!;
-        final stamp = r.of(RevealBeat.stamp)!;
         final view = Rect.fromLTWH(
           0,
           r.scroll,
@@ -96,6 +104,8 @@ void main() {
         final bottom = hanged
             .map((c) => c.leaned.bottom)
             .reduce((a, b) => a > b ? a : b);
+        final voted = hanged.where((c) => !c.pickedByHunter).toList();
+        final home = r.of(RevealBeat.drop, card: hanged.first.id)!;
         for (final c in hanged) {
           expect(
             c.leaned.top,
@@ -109,158 +119,279 @@ void main() {
               reason: '${c.name} below the lip',
             );
           }
-          // Big, in the window, beside each other, and face up before the stamp.
-          final big = r.big[c.id]!;
-          expect(big.width, greaterThanOrEqualTo(c.rect.width - 0.01));
-          expect(
-            view.inflate(0.01).contains(big.topLeft),
-            isTrue,
-            reason: c.name,
-          );
-          expect(
-            view.inflate(0.01).contains(big.bottomRight),
-            isTrue,
-            reason: '${c.name} big at $big leaves the window $view',
-          );
-          // Its own beat: up, face up on the way, stamped, back down.
-          final mine = r.of(RevealBeat.stamp, card: c.id)!;
-          final up = r.of(RevealBeat.lift, card: c.id)!;
-          expect(r.turnOf(c.id).end, lessThanOrEqualTo(mine.start));
-          expect(r.turnOf(c.id).start, greaterThanOrEqualTo(up.start));
-          expect(
-            r.of(RevealBeat.drop, card: c.id)!.start,
-            greaterThanOrEqualTo(mine.end),
-          );
-          // The art fills its twin, and the twin is never smaller.
+          // Big and whole in the window wherever it stands while it is up,
+          // the art filling its twin, and never smaller than in its slot.
           expect(r.up[c.id]!.width, closeTo(c.rect.width, 0.01));
           expect(r.up[c.id]!.height, greaterThan(c.rect.height - 0.01));
-          expect(big.width, greaterThanOrEqualTo(r.up[c.id]!.width - 0.01));
-        }
-        // One beat after the other: a card is back in its slot before the
-        // next one lifts, so only one is ever up.
-        for (var i = 1; i < hanged.length; i++) {
           expect(
-            r.of(RevealBeat.lift, card: hanged[i].id)!.start,
-            greaterThanOrEqualTo(
-              r.of(RevealBeat.drop, card: hanged[i - 1].id)!.end,
-            ),
+            r.big[c.id],
+            hasLength(1 + r.all(RevealBeat.aside, card: c.id).length),
+          );
+          for (final big in r.big[c.id]!) {
+            expect(big.width, greaterThanOrEqualTo(r.up[c.id]!.width - 0.01));
+            if (big.width > r.up[c.id]!.width + 0.01) {
+              expect(
+                view.contains(big.topLeft) && view.contains(big.bottomRight),
+                isTrue,
+                reason: '${c.name} big at $big leaves the window $view',
+              );
+            }
+          }
+          // Up face down, then the turn, then the way home with the others.
+          final lift = r.of(RevealBeat.lift, card: c.id)!;
+          final turn = r.turnOf(c.id);
+          expect(turn.start, greaterThanOrEqualTo(lift.end));
+          expect(turn.end, lessThan(home.start));
+          expect(r.of(RevealBeat.drop, card: c.id)!.start, home.start);
+        }
+        // HANGED lands on the back of each card the vote hanged, with a
+        // knock, before any card turns; and lifts off before its card moves.
+        expect(
+          {for (final s in r.all(RevealBeat.stamp)) s.card},
+          {for (final c in voted) c.id},
+        );
+        expect(r.knocks, [for (final s in r.all(RevealBeat.stamp)) s.end]);
+        for (final c in voted) {
+          final stamp = r.of(RevealBeat.stamp, card: c.id)!;
+          expect(
+            stamp.start,
+            greaterThanOrEqualTo(r.of(RevealBeat.lift, card: c.id)!.end),
+          );
+          for (final c in plan.cards) {
+            expect(r.turnOf(c.id).start, greaterThanOrEqualTo(stamp.end));
+          }
+          final moves =
+              r.of(RevealBeat.aside, card: c.id) ??
+              r.of(RevealBeat.drop, card: c.id)!;
+          expect(r.of(RevealBeat.unstamp, card: c.id)!.start, moves.start);
+        }
+        // Whoever a Hunter took comes up once that Hunter is face up.
+        for (final p in plan.picks.where(
+          (p) => hanged.any((c) => c.id == p.pickId && c.pickedByHunter),
+        )) {
+          expect(
+            r.of(RevealBeat.lift, card: p.pickId)!.start,
+            greaterThan(r.turnOf(p.hunterId).end),
           );
         }
-        // A stamp and a knock for each; the banner with the first.
-        expect(r.all(RevealBeat.stamp), hasLength(hanged.length));
-        expect(r.knocks, [for (final s in r.all(RevealBeat.stamp)) s.end]);
-        expect(lift.card, hanged.first.id);
-        expect(r.of(RevealBeat.banner)!.start, stamp.start);
-        // The rest turn while the last of the dead goes back, never before.
-        final drop = r.of(RevealBeat.drop, card: hanged.last.id)!;
+        // The rest turn while the dead go home, never before.
         for (final c in plan.cards.where((c) => !hanged.contains(c))) {
-          expect(r.turnOf(c.id).start, greaterThanOrEqualTo(drop.start));
+          expect(r.turnOf(c.id).start, greaterThan(home.start));
         }
       });
     }
   });
 
-  test('one hanged: hold, lift and turn, stamp and banner, drop, rows, '
-      'then the board settles: 2.03 s at six', () {
+  group('what gives a role or a team away waits for the faces', () {
+    for (final (name, plan) in everyEndPlan()) {
+      test(name, () {
+        final r = revealOf(plan);
+        final faceUp = {for (final c in plan.cards) c.id: r.turnOf(c.id).end};
+        final all = faceUp.values.reduce((a, b) => a > b ? a : b);
+        final deaths = [for (final id in r.dead) faceUp[id]!];
+        // The winners' sizes, the lantern's pool on them, the dealt cards
+        // and the tags.
+        for (final kind in [
+          RevealBeat.grow,
+          RevealBeat.pool,
+          RevealBeat.tags,
+        ]) {
+          expect(
+            r.of(kind)!.start,
+            greaterThanOrEqualTo(all),
+            reason: kind.name,
+          );
+        }
+        // The banner says who won, which the dead decide.
+        for (final up in deaths) {
+          expect(r.of(RevealBeat.banner)!.start, greaterThanOrEqualTo(up));
+        }
+        // The ribbon and the Hunter's slip hang on a card that is face up.
+        for (final kind in [RevealBeat.ribbon, RevealBeat.pick]) {
+          for (final s in r.all(kind)) {
+            expect(s.start, greaterThanOrEqualTo(faceUp[s.card]!));
+          }
+        }
+        // Up and face down, one card is as another: which way it is turned
+        // and how wide it is say only its place.
+        final voted = [
+          for (final id in r.dead)
+            if (r.of(RevealBeat.stamp, card: id) != null &&
+                r.big[id]!.first.width > r.up[id]!.width + 0.01)
+              r.big[id]!.first.width.toStringAsFixed(2),
+        ];
+        expect(voted.toSet().length, lessThanOrEqualTo(1));
+        // The still pictures hold to it too.
+        for (final still in r.stills) {
+          expect(still.stands, lessThanOrEqualTo(r.total));
+          for (final c in plan.cards) {
+            final turn = r.turnOf(c.id);
+            if (turn.at(still.stands) > 0) {
+              expect(
+                still.from,
+                greaterThanOrEqualTo(turn.start),
+                reason: '${c.name} at ${ms(still.from)}',
+              );
+              expect(turn.at(still.stands), 1, reason: 'half turned');
+            }
+          }
+        }
+      });
+    }
+  });
+
+  test('one hanged: up face down, HANGED and the knock, the turn, the banner, '
+      'home, the rows', () {
     final r = revealFor('results_moved_dead_card');
     String beats(RevealBeat kind) => r.all(kind).join('; ');
-    expect(beats(RevealBeat.hold), 'hold 0+400');
-    expect(beats(RevealBeat.lift), matches(r'^lift #\d+ 400\+260$'));
-    expect(beats(RevealBeat.stamp), matches(r'^stamp #\d+ 820\+90$'));
-    expect(beats(RevealBeat.banner), 'banner 820+500');
-    expect(beats(RevealBeat.drop), matches(r'^drop #\d+ 1310\+260$'));
-    expect(r.knocks.map(ms), [910]);
+    expect(beats(RevealBeat.hold), 'hold 0+300');
+    expect(beats(RevealBeat.lift), matches(r'^lift #\d+ 300\+260$'));
+    expect(beats(RevealBeat.stamp), matches(r'^stamp #\d+ 610\+90$'));
+    expect(r.turnOf(r.dead.single).toString(), endsWith('700+260'));
+    expect(beats(RevealBeat.banner), 'banner 960+340');
+    expect(beats(RevealBeat.drop), matches(r'^drop #\d+ 1500\+260$'));
+    expect(r.knocks.map(ms), [700]);
     expect(r.thud, isTrue);
-    // The rows turn 150 ms apart, the middle cards with the last.
+    // The rows turn one after the other, the middle cards with the last.
     final rows = {
       for (final s in r.all(RevealBeat.turn))
         if (s.row != null) s.row!: ms(s.start),
     };
     final starts = rows.values.toList();
+    expect(starts.first, 1560);
     for (var i = 1; i < starts.length; i++) {
-      expect(starts[i] - starts[i - 1], ms(Motion.stagger));
+      expect(starts[i] - starts[i - 1], ms(Motion.othersRow));
     }
     expect(ms(r.of(RevealBeat.middle)!.start), starts.last);
-    expect(ms(r.of(RevealBeat.tags)!.start), starts.last + ms(Motion.quick));
-    expect(ms(r.total), 2030);
+    expect(ms(r.of(RevealBeat.tags)!.start), starts.last + ms(Motion.settle));
+    expect(r.stills.map((s) => (ms(s.from), ms(s.stands))), [
+      (0, 0),
+      (700, 700),
+      (960, 1300),
+      (ms(allUpOf(r)), ms(r.total)),
+    ]);
   });
 
-  test(
-    'nobody hanged: the winners rise together and turn, then the banner '
-    'unrolls with the light knock as they settle; shorter than a hanging',
-    () {
-      final plan = endPlan(endSamples['results_nobody_dies']!);
-      final r = revealOf(plan);
-      for (final kind in [
-        RevealBeat.dim,
-        RevealBeat.lift,
-        RevealBeat.stamp,
-        RevealBeat.drop,
-        RevealBeat.ribbon,
-      ]) {
-        expect(r.all(kind), isEmpty, reason: kind.name);
+  test('nobody hanged: the banner first with the light knock, then every card '
+      'turns, the Werewolves last', () {
+    final plan = endPlan(endSamples['results_nobody_dies']!);
+    final r = revealOf(plan);
+    for (final kind in [
+      RevealBeat.dim,
+      RevealBeat.lift,
+      RevealBeat.stamp,
+      RevealBeat.drop,
+      RevealBeat.ribbon,
+    ]) {
+      expect(r.all(kind), isEmpty, reason: kind.name);
+    }
+    expect(r.big, isEmpty);
+    expect(r.thud, isFalse);
+    final banner = r.of(RevealBeat.banner)!;
+    expect(banner.start, Motion.newsFrom);
+    expect(r.knocks, [banner.start]);
+    final wolves = [
+      for (final c in plan.cards)
+        if (c.face == RoleId.werewolf) c.id,
+    ];
+    expect(wolves, isNotEmpty);
+    for (final c in plan.cards) {
+      expect(r.turnOf(c.id).start, greaterThan(banner.end));
+      if (wolves.contains(c.id)) continue;
+      for (final wolf in wolves) {
+        expect(r.turnOf(c.id).start, lessThan(r.turnOf(wolf).start));
       }
-      expect(r.big, isEmpty);
-      expect(r.thud, isFalse);
-      final rise = r.of(RevealBeat.rise)!;
-      final banner = r.of(RevealBeat.banner)!;
-      expect(rise.start, Motion.reveal);
-      // Every winner turns as the rise begins; the pool comes on with them.
-      for (final c in plan.cards.where((c) => c.won)) {
-        expect(r.turnOf(c.id).start, rise.start, reason: c.name);
-      }
-      expect(r.of(RevealBeat.pool)!.start, rise.start);
-      // Then the banner, the light knock, the winners back down, the rest.
-      expect(banner.start, greaterThan(rise.end));
-      expect(r.of(RevealBeat.lower)!.start, banner.start);
-      expect(r.knocks, [banner.start]);
-      for (final c in plan.cards.where((c) => !c.won)) {
-        expect(r.turnOf(c.id).start, greaterThanOrEqualTo(banner.start));
-      }
-      expect(ms(r.total), 1390);
-    },
-  );
+    }
+    expect(r.stills, hasLength(3));
+  });
 
-  test('a tie: each hanged gets its own beat, one after the other, the same '
-      'size, a knock each', () {
+  test('two hanged: up together side by side, the second a short stagger '
+      'behind, home at the time one goes home', () {
     final plan = endPlan(endSamples['results_tie']!);
     final r = revealOf(plan);
-    final lifts = r.all(RevealBeat.lift).toList();
-    expect(lifts.length, greaterThanOrEqualTo(2));
-    expect(lifts.map((s) => s.start).toSet(), hasLength(lifts.length));
-    expect(r.all(RevealBeat.stamp), hasLength(lifts.length));
-    expect(r.knocks, hasLength(lifts.length));
-    final bigs = [for (final s in lifts) r.big[s.card]!];
-    expect(bigs.map((b) => b.center).toSet(), hasLength(1));
-    // Turned one way and then the other.
-    expect(r.bigTurn[lifts[0].card]! * r.bigTurn[lifts[1].card]!, lessThan(0));
-    expect(ms(r.total), 2880);
+    final [a, b] = r.dead;
+    RevealSpan of(RevealBeat kind, int id) => r.of(kind, card: id)!;
+    for (final kind in [RevealBeat.lift, RevealBeat.stamp]) {
+      expect(of(kind, b).start - of(kind, a).start, Motion.press);
+    }
+    expect(r.knocks, hasLength(2));
+    expect(r.big[a]!.single.overlaps(r.big[b]!.single), isFalse);
+    expect(r.big[a]!.single.width, closeTo(r.big[b]!.single.width, 0.01));
+    expect(r.bigTurn[a]! * r.bigTurn[b]!, lessThan(0));
+    final one = revealFor('results_moved_dead_card');
+    expect(
+      r.of(RevealBeat.drop)!.start,
+      one.of(RevealBeat.drop)!.start,
+      reason: 'the same total time as one',
+    );
   });
 
-  test('the Hunter: his pick gets a second, smaller land and stamp once he is '
-      'back in his slot, and the twine after it', () {
+  test('the Hunter: alone first, then he moves over and the friend he took '
+      'comes up beside him without HANGED, and the twine at home', () {
     final plan = endPlan(endSamples['results']!);
-    expect(plan.picks, hasLength(1));
     final p = plan.picks.single;
     final r = revealOf(plan);
     expect(r.dead, [p.hunterId, p.pickId]);
-    final hunterDrop = r.of(RevealBeat.drop, card: p.hunterId)!;
-    final pickLift = r.of(RevealBeat.lift, card: p.pickId)!;
-    expect(pickLift.start, hunterDrop.end);
-    expect(r.knocks, hasLength(2));
-    expect(r.big[p.pickId]!.width, lessThan(r.big[p.hunterId]!.width));
+    expect(r.knocks, hasLength(1));
+    expect(r.of(RevealBeat.stamp, card: p.pickId), isNull);
+    final aside = r.of(RevealBeat.aside, card: p.hunterId)!;
+    final lift = r.of(RevealBeat.lift, card: p.pickId)!;
+    expect(ms(aside.start), 1350);
+    expect(ms(lift.start), 1440);
+    expect(ms(lift.end - r.knocks.single), 1000);
+    expect(r.big[p.hunterId], hasLength(2));
+    expect(r.bigAt(p.hunterId, aside.start), r.big[p.hunterId]!.first);
+    expect(r.bigAt(p.hunterId, aside.end), r.big[p.hunterId]!.last);
+    expect(r.big[p.hunterId]!.last.overlaps(r.big[p.pickId]!.single), isFalse);
     final pick = r.of(RevealBeat.pick, card: p.pickId)!;
     expect(pick.start, r.of(RevealBeat.drop, card: p.pickId)!.end);
     expect(pick.end, lessThanOrEqualTo(r.total));
-    expect(ms(r.total), 2880);
   });
 
-  test('a chain of Hunters: each pick after the one before', () {
-    final r = revealFor('results_hunter_chain');
-    final picks = r.all(RevealBeat.pick).toList();
-    for (var i = 1; i < picks.length; i++) {
-      expect(picks[i].start, greaterThanOrEqualTo(picks[i - 1].end));
+  test('a chain of Hunters: each friend taken comes up after the Hunter who '
+      'took them is face up', () {
+    // No recorded game has it: the friend the Hunter took holds a Hunter too
+    // and took Dev.
+    final plan = endPlan(
+      offContractResults(
+        'results_hunter_chain',
+        offContract: true,
+        edit: (results) {
+          final players = (results['players'] as List)
+              .cast<Map<String, dynamic>>();
+          Map<String, dynamic> named(String n) =>
+              players.firstWhere((p) => p['display_name'] == n);
+          final dev = named('Dev')['player_id'];
+          named('Cleo')
+            ..['original_role'] = 'Hunter'
+            ..['final_role'] = 'Hunter'
+            ..['vote_target_id'] = dev;
+          named('Dev')
+            ..['is_eliminated'] = true
+            ..['elimination_reason'] = 'hunter_chain';
+          (results['eliminated_players'] as List).add({
+            'player_id': dev,
+            'display_name': 'Dev',
+            'role': 'Villager',
+            'elimination_reason': 'hunter_chain',
+          });
+        },
+      ),
+    );
+    final r = revealOf(plan);
+    expect(
+      [for (final id in r.dead) plan.card(id).name],
+      ['Fin', 'Cleo', 'Dev'],
+    );
+    expect(r.knocks, hasLength(1));
+    for (var i = 1; i < r.dead.length; i++) {
+      expect(
+        r.of(RevealBeat.lift, card: r.dead[i])!.start,
+        greaterThan(r.turnOf(r.dead[i - 1]).end),
+      );
     }
+    expect(r.big[r.dead.first], hasLength(3));
+    expect(r.of(RevealBeat.banner)!.start, r.turnOf(r.dead.last).end);
   });
 
   test('the Tanner hanged alone: one lift and the thud', () {
@@ -269,7 +400,7 @@ void main() {
     expect(r.thud, isTrue);
   });
 
-  test('three players: the backs have one portrait size, the hanged lands '
+  test('three players: the backs have one portrait size, the hanged comes up '
       'big', () {
     final plan = endPlan(endSamples['results_three_players']!);
     final r = revealOf(plan);
@@ -282,17 +413,16 @@ void main() {
     }
     for (final s in r.all(RevealBeat.lift)) {
       final c = plan.card(s.card!);
-      expect(r.big[c.id]!.width / c.rect.width, greaterThan(1.5));
+      expect(r.big[c.id]!.first.width / c.rect.width, greaterThan(1.5));
     }
   });
 
   test('ten players on a short phone: the board stands where it opens from '
-      'the first frame, and the reveal stays short', () {
+      'the first frame, and the rows close up', () {
     final plan = endPlan(endSamples['doppelganger_10_long']!, screen: endShort);
     expect(plan.scrolls, isTrue);
     final r = revealOf(plan);
     expect(r.scroll, plan.initialScroll);
-    expect(ms(r.total), lessThanOrEqualTo(2400));
     expect(
       r.all(RevealBeat.turn).map((s) => s.row).toSet().length,
       greaterThanOrEqualTo(4),

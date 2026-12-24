@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../../design_system/layout/space.dart' show Motion;
+import '../../../design_system/models/role.dart';
 import 'end_board_cards.dart';
 import 'end_board_metrics.dart';
 
@@ -14,9 +15,12 @@ import 'end_board_metrics.dart';
 // The cards never change places: from the first frame each card lies face
 // down in the slot the plan gives it (the board already scrolled where the
 // settled board opens), every back with one portrait size ([EndReveal.backs]),
-// and a card only ever moves out of its slot and back (the dead, one beat
-// each) or rises where it lies (the winners, when nobody is hanged). Nothing
-// is ever drawn smaller than it is: a back grows into its face as it turns.
+// and only the dead move, out of their slots and back. Nothing is ever drawn
+// smaller than it is: a back grows into its face.
+//
+// No friend's role or team is told before that friend's own card is face up:
+// the banner (it says who won), the lantern's pool, the winners' sizes and
+// the tags all wait for the faces they would give away.
 
 /// What moves in a beat.
 enum RevealBeat {
@@ -26,22 +30,28 @@ enum RevealBeat {
   /// The board dims while the dead are up ...
   dim,
 
-  /// ... and comes back as the last of them goes down.
+  /// ... and comes back as they go home.
   undim,
 
-  /// A hanged card leaves its slot for the middle of the window, big.
+  /// A dead card leaves its slot for the window, big and face down.
   lift,
 
-  /// A card turns face up where it is (a hanged card on its way).
+  /// HANGED slams onto its back; a knock as it lands.
+  stamp,
+
+  /// A card turns face up where it is.
   turn,
 
-  /// HANGED slams onto a dead card; a knock as it lands.
-  stamp,
+  /// The cards already up move over for the friend the Hunter took.
+  aside,
+
+  /// HANGED lifts off its card, which is about to move.
+  unstamp,
 
   /// The furled banner unrolls, once, its sentence whole.
   banner,
 
-  /// A dead card goes back to its slot; its stamp lifts off.
+  /// A dead card goes home to its slot.
   drop,
 
   /// The black ribbon is pinned on the hanged.
@@ -52,12 +62,6 @@ enum RevealBeat {
 
   /// The Hunter's twine and slip, once the one he took is back in its slot.
   pick,
-
-  /// Nobody hanged: the winners rise together where they lie, turning ...
-  rise,
-
-  /// ... and settle back as the banner unrolls.
-  lower,
 
   /// The winners grow to their size; the dealt cards come out behind.
   grow,
@@ -96,28 +100,31 @@ class RevealSpan {
       '${start.inMilliseconds}+${length.inMilliseconds}';
 }
 
-/// The sizes the reveal adds to the board's: how big a dead card is in the
-/// middle of the window, and how it is turned there.
+/// The sizes the reveal adds to the board's: how big a dead card is up in the
+/// window, and how it is turned there.
 abstract final class RevealMetrics {
-  /// A dead card up is this share of the board's width (the mock's) ...
+  /// A dead card up is at most this share of the board's width (the mock's) ...
   static const bigWidthShare = 0.58;
 
-  /// ... at most this share of the window's height ...
-  static const bigHeightShare = 0.7;
+  /// ... clear of the window's edges by this, and of the next card up ...
+  static const bigMargin = 12.0;
+  static const bigApart = 12.0;
 
-  /// ... and clear of the window's sides by this.
-  static const bigMargin = 24.0;
-
-  /// The Hunter's pick lands smaller than the first death: it is the second.
-  static const pickShare = 0.88;
+  /// ... with this much under it, for what of HANGED hangs below its edge.
+  static const stampRoom = 20.0;
 
   /// How far a dead card is turned at its biggest (the first one way, the
   /// next the other).
   static const bigTiltDegrees = 3.0;
+}
 
-  /// How far the winners rise when nobody is hanged, and how much larger.
-  static const rise = 8.0;
-  static const riseGrowth = 0.06;
+/// One still picture of the reveal, for a phone with motion switched off:
+/// from [from] the board is drawn as the timeline has it at [stands].
+class RevealStill {
+  const RevealStill(this.from, this.stands);
+
+  final Duration from;
+  final Duration stands;
 }
 
 /// The whole reveal of one board.
@@ -132,6 +139,7 @@ class EndReveal {
     required this.up,
     required this.big,
     required this.bigTurn,
+    required this.stills,
     required this.backs,
     required this.backPortrait,
   });
@@ -159,10 +167,15 @@ class EndReveal {
   /// on the card. Board coordinates, untilted. By player id.
   final Map<int, Rect> up;
 
-  /// Where each dead card's twin is at its biggest ([up] grown), and how far
+  /// Where each dead card's twin stands while it is up ([up] grown): where it
+  /// lifts to, then where each [RevealBeat.aside] of it takes it; and how far
   /// it is turned there (radians). By player id.
-  final Map<int, Rect> big;
+  final Map<int, List<Rect>> big;
   final Map<int, double> bigTurn;
+
+  /// The reveal in still pictures, in order, the first from the start: the
+  /// same news at the same moments with nothing moving.
+  final List<RevealStill> stills;
 
   /// Every card's back as it lies face down: one portrait size for all, as
   /// wide as its name needs, centred on the card. By player id.
@@ -191,6 +204,21 @@ class EndReveal {
 
   bool get anyHanged => dead.isNotEmpty;
 
+  /// Where the timeline stands at [t] when nothing may move: at the last of
+  /// [stills] begun.
+  Duration stillAt(Duration t) =>
+      stills.lastWhere((s) => s.from <= t, orElse: () => stills.first).stands;
+
+  /// Where the dead card [id] stands big at [t], between its places.
+  Rect bigAt(int id, Duration t) {
+    final places = big[id]!;
+    var at = places.first;
+    for (final (i, move) in all(RevealBeat.aside, card: id).indexed) {
+      at = Rect.lerp(at, places[i + 1], Motion.curve.transform(move.at(t)))!;
+    }
+    return at;
+  }
+
   /// Whether the dead card [id] is out of its slot at [t] (its twin is
   /// drawn): from its lift to the end of its drop.
   bool isUp(int id, Duration t) {
@@ -202,178 +230,246 @@ class EndReveal {
 
 /// The reveal of [plan].
 EndReveal revealOf(EndBoardPlan plan) {
-  final spans = <RevealSpan>[];
-  // Every death, a beat each: the vote's, then the Hunter's picks (the
-  // plan's order, which is the order they died).
-  final dead = [
-    for (final c in plan.cards)
-      if (c.hanged && !c.pickedByHunter) c,
-    for (final c in plan.cards)
-      if (c.hanged && c.pickedByHunter) c,
+  final spans = <RevealSpan>[
+    const RevealSpan(RevealBeat.hold, Duration.zero, Motion.newsFrom),
   ];
   final knocks = <Duration>[];
+  final stills = [const RevealStill(Duration.zero, Duration.zero)];
+  final waves = _wavesOf(plan);
+  final dead = [for (final wave in waves) ...wave];
 
-  // The held beat: the face-down board, read. Short: the vote has just been
-  // seen, and the stamp is the moment.
-  const hold = RevealSpan(RevealBeat.hold, Duration.zero, Motion.reveal);
-  spans.add(hold);
+  final (:othersFrom, :homeAt) = waves.isEmpty
+      ? _nobody(spans, knocks, stills)
+      : _deaths(waves, spans, knocks, stills);
+  final turned = _others(plan, spans, othersFrom, nobody: dead.isEmpty);
 
-  var turnsFrom = hold.end;
-  var settledFrom = hold.end;
-  var poolFrom = hold.end;
-  if (dead.isNotEmpty) {
-    spans.add(RevealSpan(RevealBeat.dim, hold.end, Motion.quick));
-    var from = hold.end;
-    late RevealSpan lastDrop;
-    for (final (i, c) in dead.indexed) {
-      final first = i == 0;
-      // Up out of its slot, big, turning face up on the way.
-      final lift = RevealSpan(RevealBeat.lift, from, Motion.settle, card: c.id);
-      spans
-        ..add(lift)
-        ..add(
-          RevealSpan(
-            RevealBeat.turn,
-            lift.end - Motion.quick,
-            Motion.quick,
-            card: c.id,
-          ),
-        );
-      // The face seen whole for a moment, then the stamp, and the knock as it
-      // lands; the banner unrolls with the first.
-      final stamp = RevealSpan(
-        RevealBeat.stamp,
-        lift.end + (first ? Motion.quick : Motion.press),
-        Motion.press,
-        card: c.id,
-      );
-      spans.add(stamp);
-      knocks.add(stamp.end);
-      if (first) {
-        spans.add(RevealSpan(RevealBeat.banner, stamp.start, Motion.scene));
-      }
-      // Held, then back down to its slot, where the ribbon is pinned on.
-      final drop = RevealSpan(
-        RevealBeat.drop,
-        stamp.end + (first ? Motion.reveal : Motion.settle),
-        Motion.settle,
-        card: c.id,
-      );
-      spans
-        ..add(drop)
-        ..add(
-          RevealSpan(RevealBeat.ribbon, drop.end, Motion.press, card: c.id),
-        );
-      if (c.pickedByHunter) {
-        spans.add(
-          RevealSpan(RevealBeat.pick, drop.end, Motion.settle, card: c.id),
-        );
-      }
-      lastDrop = drop;
-      // The next death once this one is back in its slot.
-      from = drop.end;
-    }
-    spans.add(RevealSpan(RevealBeat.undim, lastDrop.start, lastDrop.length));
-    turnsFrom = lastDrop.start;
-    settledFrom = lastDrop.end + Motion.press;
-    poolFrom = settledFrom;
+  // Only now does everything lie face up: what tells who won may come.
+  final allUp = homeAt > turned ? homeAt : turned;
+  for (final kind in [RevealBeat.grow, RevealBeat.pool, RevealBeat.tags]) {
+    spans.add(RevealSpan(kind, allUp, Motion.settle));
   }
-
-  // Nobody hanged: the winners rise together where they lie, turning face up
-  // in the lantern's light, then settle as the banner unrolls (a light knock).
-  final rising = {
-    if (dead.isEmpty)
-      for (final c in plan.cards)
-        if (c.won) c.id,
-  };
-  if (dead.isEmpty) {
-    final banner = RevealSpan(
-      RevealBeat.banner,
-      hold.end +
-          (rising.isEmpty ? Duration.zero : Motion.settle + Motion.quick),
-      Motion.scene,
-    );
-    if (rising.isNotEmpty) {
-      spans
-        ..add(RevealSpan(RevealBeat.rise, hold.end, Motion.settle))
-        ..add(RevealSpan(RevealBeat.lower, banner.start, Motion.settle));
-      for (final id in rising) {
-        spans.add(
-          RevealSpan(RevealBeat.turn, hold.end, Motion.quick, card: id),
-        );
-      }
-      settledFrom = banner.start + Motion.settle;
-    }
-    spans.add(banner);
-    knocks.add(banner.start);
-    turnsFrom = banner.start;
-  }
-
-  // Row by row, every card not yet face up turns where it lies; the middle
-  // cards with the last row.
-  final turned = {for (final c in dead) c.id, ...rising};
-  final turningRows = plan.rows
-      .where((row) => row.any((i) => !turned.contains(plan.cards[i].id)))
-      .length;
-  // A tall board (long names, a row each) closes its rows up: the cascade is
-  // never longer than five rows' worth.
-  final stagger = turningRows <= _cascadeRows
-      ? Motion.stagger
-      : Motion.stagger * ((_cascadeRows - 1) / (turningRows - 1));
-  var k = 0;
-  RevealSpan? lastTurn;
-  for (final (r, row) in plan.rows.indexed) {
-    final turning = [
-      for (final i in row)
-        if (!turned.contains(plan.cards[i].id)) plan.cards[i],
-    ];
-    if (turning.isEmpty) continue;
-    final start = turnsFrom + stagger * k++;
-    for (final c in turning) {
-      lastTurn = RevealSpan(
-        RevealBeat.turn,
-        start,
-        Motion.quick,
-        card: c.id,
-        row: r,
-      );
-      spans.add(lastTurn);
-    }
-  }
-  final middleAt = lastTurn?.start ?? turnsFrom;
-  spans.add(RevealSpan(RevealBeat.middle, middleAt, Motion.quick));
-  final turnsEnd = middleAt + Motion.quick;
-  if (turnsEnd > settledFrom) settledFrom = turnsEnd;
-
-  // The board settles: the dealt cards and seals come out, the pool comes on
-  // (with the winners' rise when nobody is hanged), the tags arrive.
-  spans
-    ..add(RevealSpan(RevealBeat.grow, settledFrom, Motion.settle))
-    ..add(RevealSpan(RevealBeat.pool, poolFrom, Motion.settle))
-    ..add(RevealSpan(RevealBeat.tags, settledFrom, Motion.settle));
+  final total = _latest([for (final s in spans) s.end]);
+  stills.add(RevealStill(allUp, total));
 
   final scroll = plan.scrolls ? plan.initialScroll : 0.0;
   final backPortrait = plan.cards
       .map((c) => c.portraitWidth)
       .fold(double.infinity, math.min);
   final up = {for (final c in dead) c.id: upOf(c)};
+  final turns = {
+    for (final (i, c) in dead.indexed)
+      c.id: (i.isEven ? -1 : 1) * RevealMetrics.bigTiltDegrees * math.pi / 180,
+  };
   return EndReveal(
     spans: spans,
-    total: _latest([for (final s in spans) s.end]),
+    total: total,
     knocks: knocks,
     thud: dead.isNotEmpty,
     scroll: scroll,
     dead: [for (final c in dead) c.id],
     up: up,
-    big: _bigOf(plan, dead, up, scroll),
-    bigTurn: {
-      for (final (i, c) in dead.indexed)
-        c.id:
-            (i.isEven ? -1 : 1) * RevealMetrics.bigTiltDegrees * math.pi / 180,
-    },
+    big: _bigOf(plan, waves, up, scroll),
+    bigTurn: turns,
+    stills: stills,
     backs: {for (final c in plan.cards) c.id: backOf(c, backPortrait)},
     backPortrait: backPortrait,
   );
+}
+
+/// The dead in the order their cards come up: those the vote hanged, together;
+/// then whoever the Hunters among them took, together; then whoever a Hunter
+/// among those took. A card never comes up before the Hunter who took it is
+/// face up.
+List<List<EndCard>> _wavesOf(EndBoardPlan plan) {
+  var wave = [
+    for (final c in plan.cards)
+      if (c.hanged && !c.pickedByHunter) c,
+  ];
+  final waves = <List<EndCard>>[];
+  final left = [
+    for (final c in plan.cards)
+      if (c.hanged && c.pickedByHunter) c,
+  ];
+  while (wave.isNotEmpty) {
+    waves.add(wave);
+    final hunters = {for (final c in wave) c.id};
+    final took = {
+      for (final p in plan.picks)
+        if (hunters.contains(p.hunterId)) p.pickId,
+    };
+    wave = [
+      for (final c in left)
+        if (took.contains(c.id)) c,
+    ];
+    left.removeWhere(wave.contains);
+  }
+  if (left.isNotEmpty) waves.add(left);
+  return waves;
+}
+
+typedef _Turning = ({Duration othersFrom, Duration homeAt});
+
+/// The deaths: up big and face down, HANGED on the back, the turn, and the
+/// banner once the last of them is face up; then all of them home together.
+_Turning _deaths(
+  List<List<EndCard>> waves,
+  List<RevealSpan> spans,
+  List<Duration> knocks,
+  List<RevealStill> stills,
+) {
+  const from = Motion.newsFrom;
+  spans.add(const RevealSpan(RevealBeat.dim, from, Motion.quick));
+  var start = from;
+  var faceUp = from;
+  for (final (w, wave) in waves.indexed) {
+    // One short stagger for the wave, however many it is.
+    final apart = Motion.press * (1 / math.max(1, wave.length - 1));
+    void each(RevealBeat kind, Duration at, Duration length) {
+      for (final (i, c) in wave.indexed) {
+        spans.add(RevealSpan(kind, at + apart * i, length, card: c.id));
+      }
+    }
+
+    final last = apart * (wave.length - 1);
+    final Duration turnFrom;
+    if (w == 0) {
+      each(RevealBeat.lift, start, Motion.settle);
+      const lands = Motion.hangedLands;
+      each(RevealBeat.stamp, start + lands - Motion.press, Motion.press);
+      knocks.addAll([
+        for (var i = 0; i < wave.length; i++) start + lands + apart * i,
+      ]);
+      turnFrom = start + lands + last;
+      stills.add(RevealStill(start + lands, turnFrom));
+    } else {
+      // Those already up move over, and the friend taken comes up beside.
+      for (final c in waves.take(w).expand((wave) => wave)) {
+        spans.add(
+          RevealSpan(RevealBeat.aside, start, Motion.settle, card: c.id),
+        );
+      }
+      each(RevealBeat.lift, start + Motion.press, Motion.settle);
+      turnFrom = start + Motion.press + Motion.settle + last;
+      stills.add(RevealStill(turnFrom, turnFrom));
+    }
+    each(RevealBeat.turn, turnFrom, Motion.settle);
+    faceUp = turnFrom + last + Motion.settle;
+    final next = start + (w == 0 ? Motion.hangedHeld : Motion.takenHeld);
+    if (w + 1 < waves.length) {
+      stills.add(RevealStill(faceUp, faceUp));
+      start = w == 0 ? start + Motion.takenFrom : next;
+    } else {
+      start = next;
+    }
+  }
+  final banner = RevealSpan(RevealBeat.banner, faceUp, Motion.bannerOpens);
+  spans.add(banner);
+  stills.add(RevealStill(banner.start, banner.end));
+  final home = start > banner.end ? start : banner.end;
+  for (final (w, wave) in waves.indexed) {
+    for (final c in wave) {
+      final drop = RevealSpan(RevealBeat.drop, home, Motion.settle, card: c.id);
+      spans
+        ..add(drop)
+        ..add(
+          RevealSpan(RevealBeat.ribbon, drop.end, Motion.press, card: c.id),
+        );
+      if (w == 0) {
+        final off = waves.length > 1
+            ? Motion.newsFrom + Motion.takenFrom
+            : drop.start;
+        spans.add(
+          RevealSpan(RevealBeat.unstamp, off, Motion.quick, card: c.id),
+        );
+      }
+      if (c.pickedByHunter) {
+        spans.add(
+          RevealSpan(RevealBeat.pick, drop.end, Motion.settle, card: c.id),
+        );
+      }
+    }
+  }
+  spans.add(RevealSpan(RevealBeat.undim, home, Motion.settle));
+  return (
+    othersFrom: home + Motion.othersAfter,
+    homeAt: home + Motion.settle + Motion.press,
+  );
+}
+
+/// Nobody hanged: the banner's news first, with the light knock.
+_Turning _nobody(
+  List<RevealSpan> spans,
+  List<Duration> knocks,
+  List<RevealStill> stills,
+) {
+  const banner = RevealSpan(
+    RevealBeat.banner,
+    Motion.newsFrom,
+    Motion.bannerOpens,
+  );
+  spans.add(banner);
+  knocks.add(banner.start);
+  stills.add(RevealStill(banner.start, banner.end));
+  return (othersFrom: banner.start + Motion.nobodyTurns, homeAt: Duration.zero);
+}
+
+/// Row by row from [from], every card still face down turns where it lies,
+/// the middle cards with the last row; with [nobody] hanged the Werewolves
+/// after all the others. Gives when the last of them is face up.
+Duration _others(
+  EndBoardPlan plan,
+  List<RevealSpan> spans,
+  Duration from, {
+  required bool nobody,
+}) {
+  final rows = [
+    for (final (r, row) in plan.rows.indexed)
+      (
+        r,
+        [
+          for (final i in row)
+            if (!plan.cards[i].hanged) plan.cards[i],
+        ],
+      ),
+  ];
+  bool waits(EndCard c) => nobody && !c.noOne && c.face == RoleId.werewolf;
+  final turning = [
+    for (final (r, row) in rows)
+      if (row.any((c) => !waits(c)))
+        (
+          r,
+          [
+            for (final c in row)
+              if (!waits(c)) c,
+          ],
+        ),
+  ];
+  // A tall board (long names, a row each) closes its rows up: the cascade is
+  // never longer than five rows' worth.
+  final apart = turning.length <= _cascadeRows
+      ? Motion.othersRow
+      : Motion.othersRow * ((_cascadeRows - 1) / (turning.length - 1));
+  void turn(EndCard c, int row, Duration at) => spans.add(
+    RevealSpan(RevealBeat.turn, at, Motion.settle, card: c.id, row: row),
+  );
+  var last = from;
+  for (final (k, (r, row)) in turning.indexed) {
+    last = from + apart * k;
+    for (final c in row) {
+      turn(c, r, last);
+    }
+  }
+  spans.add(RevealSpan(RevealBeat.middle, last, Motion.settle));
+  final wolves = [
+    for (final (r, row) in rows)
+      for (final c in row)
+        if (waits(c)) (r, c),
+  ];
+  if (wolves.isNotEmpty) last += Motion.quick;
+  for (final (r, c) in wolves) {
+    turn(c, r, last);
+  }
+  return last + Motion.settle;
 }
 
 /// The back of [c] face down, with a portrait [portrait] wide: as wide as the
@@ -402,18 +498,18 @@ Rect upOf(EndCard c) => Rect.fromCenter(
   ),
 );
 
-/// The most rows the cascade of turns gives a full [Motion.stagger] each.
+/// The most rows the cascade of turns gives a full [Motion.othersRow] each.
 const _cascadeRows = 5;
 
 Duration _latest(Iterable<Duration> times) =>
     times.fold(Duration.zero, (a, b) => b > a ? b : a);
 
-/// Each dead card alone in the middle of the window (as it stands scrolled
-/// to [scroll]), a set share of the board wide (the Hunter's pick a little
-/// smaller), no taller than a share of the window; never smaller than it is.
-Map<int, Rect> _bigOf(
+/// Where each dead card stands while it is up: all that are up in a wave
+/// share the window ([_share]), so a card has a place for each wave it is up
+/// in.
+Map<int, List<Rect>> _bigOf(
   EndBoardPlan plan,
-  List<EndCard> dead,
+  List<List<EndCard>> waves,
   Map<int, Rect> up,
   double scroll,
 ) {
@@ -423,25 +519,67 @@ Map<int, Rect> _bigOf(
     plan.boardWidth,
     plan.seenAtTop,
   ).deflate(RevealMetrics.bigMargin);
-  final wide = math.min(
-    RevealMetrics.bigWidthShare * plan.boardWidth,
-    room.width,
-  );
-  return {
-    for (final c in dead)
-      c.id: () {
-        final box = up[c.id]!;
-        final share = c.pickedByHunter ? RevealMetrics.pickShare : 1.0;
-        final fits = math.min(
-          wide / box.width,
-          RevealMetrics.bigHeightShare * room.height / box.height,
-        );
-        final scale = math.max(1.0, fits * share);
+  final widest = RevealMetrics.bigWidthShare * plan.boardWidth;
+  final places = <int, List<Rect>>{};
+  final standing = <int>[];
+  for (final wave in waves) {
+    standing.addAll([for (final c in wave) c.id]);
+    final at = _share(room, [for (final id in standing) up[id]!.size], widest);
+    for (final (i, id) in standing.indexed) {
+      places.putIfAbsent(id, () => []).add(at[i]);
+    }
+  }
+  return places;
+}
+
+/// [cards] (their sizes in their slots) sharing [room] as large as they go:
+/// side by side or stacked, whichever leaves them larger, all of one width,
+/// none wider than [widest] and none smaller than it is. Each is whole in its
+/// own share of the room, turned and with [RevealMetrics.stampRoom] under it.
+List<Rect> _share(Rect room, List<Size> cards, double widest) {
+  const turn = RevealMetrics.bigTiltDegrees * math.pi / 180;
+  const gap = RevealMetrics.bigApart;
+  final n = cards.length;
+  Size cellOf(int columns) {
+    final rows = (n / columns).ceil();
+    return Size(
+      (room.width - gap * (columns - 1)) / columns,
+      (room.height - gap * (rows - 1)) / rows,
+    );
+  }
+
+  double widthIn(Size cell) => cards.fold(widest, (least, c) {
+    final tall = c.height / c.width;
+    return [
+      least,
+      cell.width / (math.cos(turn) + tall * math.sin(turn)),
+      (cell.height - RevealMetrics.stampRoom) /
+          (math.sin(turn) + tall * math.cos(turn)),
+    ].reduce(math.min);
+  });
+  var columns = 1;
+  for (var k = 2; k <= n; k++) {
+    if (widthIn(cellOf(k)) > widthIn(cellOf(columns))) columns = k;
+  }
+  final cell = cellOf(columns);
+  final width = widthIn(cell);
+  return [
+    for (final (i, c) in cards.indexed)
+      () {
+        final row = i ~/ columns;
+        final inRow = math.min(columns, n - row * columns);
+        final along = i % columns - (inRow - 1) / 2;
+        final w = math.max(c.width, width);
         return Rect.fromCenter(
-          center: room.center,
-          width: box.width * scale,
-          height: box.height * scale,
+          center: Offset(
+            room.center.dx + along * (cell.width + gap),
+            room.top +
+                row * (cell.height + gap) +
+                (cell.height - RevealMetrics.stampRoom) / 2,
+          ),
+          width: w,
+          height: w * c.height / c.width,
         );
       }(),
-  };
+  ];
 }

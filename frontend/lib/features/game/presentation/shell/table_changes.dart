@@ -259,38 +259,45 @@ abstract final class TableChanges {
     ],
   );
 
-  /// The vote ending (the vote to the end board): dusk. The vote's parts tip
-  /// flat; the sun sets behind the roofs and the sky reddens (`SkyStage`). The
-  /// end board stands as one piece in front of the village, which goes as one
-  /// to the band over it; then the
-  /// board's header (its roof and furled banner); its ground comes in last,
-  /// as the village comes to rest. The board's reveal starts once the board
-  /// is up. The results late, the board's waiting frame stands instead and
-  /// the board stands on it when they come ([boardLands]).
+  /// The vote ending (the vote to the end board): the news holds for nothing.
+  /// The end board comes in face down over the vote, whole and where it
+  /// stands, and its reveal runs from the first frame; the vote's header
+  /// goes as it comes, and its board under it as the first card grows. Behind
+  /// them the sun sets and the sky reddens (`SkyStage`), and the village goes
+  /// as one to the band over the board.
+  /// The results late, the board's waiting frame comes in instead and the
+  /// board stands on it when they come ([boardLands]).
   static const voteEnds = PhaseChange(
     'vote_ends',
     lasts: Motion.voteEnds,
     sky: _duskSky,
     beats: [
-      ..._folds,
+      Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+      ..._footTurns,
+      Beat.leave(
+        at: Motion.endStand,
+        length: Motion.endStandFor,
+        parts: [ScreenPart.header],
+      ),
+      Beat.leave(
+        at: Motion.newsFrom,
+        length: Motion.groundFade,
+        parts: [Marked()],
+      ),
       Beat.land(
-        at: Motion.endGround,
-        length: Motion.endGroundFor,
+        at: Motion.endStand,
+        length: Motion.endStandFor,
         parts: [ScreenPart.ground],
       ),
       Beat.land(
         at: Motion.endStand,
-        length: Motion.boardStand,
+        length: Motion.endStandFor,
         parts: [ScreenPart.board],
-        move: PartMove.fold,
-        curve: Motion.climb,
       ),
       Beat.land(
-        at: Motion.endHeader,
-        length: Motion.cardStand,
+        at: Motion.endStand,
+        length: Motion.endStandFor,
         parts: [ScreenPart.header],
-        move: PartMove.fold,
-        curve: Motion.stand,
       ),
     ],
   );
@@ -351,6 +358,19 @@ abstract final class TableChanges {
   /// becomes the arriving screen's.
   static const _folds = [
     Beat.leave(length: Motion.groundFade, parts: [ScreenPart.ground]),
+    ..._footTurns,
+    Beat.leave(
+      length: Motion.fold,
+      parts: [Marked()],
+      stagger: Motion.foldStagger,
+      move: PartMove.fold,
+      curve: Motion.fall,
+    ),
+  ];
+
+  /// The foot, which both screens have: the leaving one becomes the arriving
+  /// one's, and its words turn.
+  static const _footTurns = [
     Beat.leave(
       length: Motion.fold,
       parts: [ScreenPart.foot],
@@ -359,13 +379,6 @@ abstract final class TableChanges {
       reshape: true,
     ),
     Beat.leave(length: Motion.wordsTurn, parts: [ScreenPart.words]),
-    Beat.leave(
-      length: Motion.fold,
-      parts: [Marked()],
-      stagger: Motion.foldStagger,
-      move: PartMove.fold,
-      curve: Motion.fall,
-    ),
     Beat.land(
       length: Motion.reshape,
       parts: [ScreenPart.foot],

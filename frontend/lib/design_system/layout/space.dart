@@ -233,48 +233,55 @@ abstract final class Motion {
   static const voteSunCovered = (_voteFrom + _boardFor) / _voteOpens;
   static const voteGround = Duration(milliseconds: 1830);
 
-  /// The vote ending (the vote to the end board): the sun sets behind the
-  /// roofs and the sky reddens to dusk; then the village draws back into the
-  /// band over the end board as it stands. A touch ends it.
+  /// The vote ending (the vote to the end board): short, and it holds nothing
+  /// up. The end board comes in over the vote and its reveal runs from the
+  /// first frame ([newsFrom]); the sun sets, the sky reddens to dusk and the
+  /// village draws back into the band behind them. A touch ends it.
   static const voteEnds = Duration(milliseconds: _voteEnds);
-  static const _voteEnds = 2000;
+  static const _voteEnds = 700;
 
   /// The vote's end, each a stretch of [voteEnds]: the sun sets ([sunSets]),
   /// the sky reddens ([duskComes]) and the birds come ([birdsCome]); the
   /// village goes to its place over the board ([duskHome]). Once it is home
   /// the end board's own band takes over, drawn the same, and the gallows,
   /// which only the band has, fade in on the skyline ([gallowsStand]). The
-  /// board stands from [endStand] over [boardStand], its header from
-  /// [endHeader] over [cardStand]; its ground comes in from [endGround] to
-  /// the end, slow enough that a waiting frame, all ground under the band,
-  /// darkens without a step.
-  static const sunSets = Interval(
-    250 / _voteEnds,
-    1100 / _voteEnds,
-    curve: Curves.easeInSine,
-  );
-  static const duskComes = Interval(
-    250 / _voteEnds,
-    1400 / _voteEnds,
-    curve: turnOfSky,
-  );
+  /// board, its header and its ground come in from [endStand] over
+  /// [endStandFor], face down before the first card leaves its place; the
+  /// vote goes from [newsFrom], as that card grows.
+  static const sunSets = Interval(0, 400 / _voteEnds, curve: Curves.easeInSine);
+  static const duskComes = Interval(0, 450 / _voteEnds, curve: turnOfSky);
   static const birdsCome = Interval(
-    600 / _voteEnds,
-    1300 / _voteEnds,
+    150 / _voteEnds,
+    450 / _voteEnds,
     curve: turnOfSky,
   );
   static const duskHome = Interval(
-    1200 / _voteEnds,
+    300 / _voteEnds,
     _homeAt / _voteEnds,
     curve: arc,
   );
-  static const _homeAt = 1800;
+  static const _homeAt = 600;
   static const gallowsStand = Interval(_homeAt / _voteEnds, 1);
-  static const endStand = Duration(milliseconds: 1250);
-  static const endHeader = Duration(milliseconds: 1650);
-  static const endGround = Duration(milliseconds: _endGround);
-  static const _endGround = 1600;
-  static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
+  static const endStand = Duration(milliseconds: 150);
+  static const endStandFor = Duration(milliseconds: 200);
+
+  /// The end board's reveal (`revealOf`), from the frame the result is there.
+  /// The news starts at [newsFrom]: the hanged friend's card leaves its place,
+  /// or the banner unrolls ([bannerOpens]) when nobody hangs. From there
+  /// HANGED has landed after [hangedLands], and the card goes home after
+  /// [hangedHeld]. The friend a Hunter took is made room for after
+  /// [takenFrom], and all go home [takenHeld] after that. The other cards
+  /// turn [othersAfter] the way home begins, [othersRow] apart; with nobody
+  /// hanged, [nobodyTurns] after the banner began.
+  static const newsFrom = Duration(milliseconds: 300);
+  static const hangedLands = Duration(milliseconds: 400);
+  static const hangedHeld = Duration(milliseconds: 1200);
+  static const takenFrom = Duration(milliseconds: 1050);
+  static const takenHeld = Duration(milliseconds: 1000);
+  static const othersAfter = Duration(milliseconds: 60);
+  static const othersRow = Duration(milliseconds: 85);
+  static const nobodyTurns = Duration(milliseconds: 640);
+  static const bannerOpens = Duration(milliseconds: 340);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will

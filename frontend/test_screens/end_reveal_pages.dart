@@ -10,8 +10,9 @@ import 'screen_catalogue.dart';
 
 // The end board's reveal stopped at fixed moments, for `just screens` (strict
 // at 360 and 390) and the pictures beside the mock's motion sheet: the start
-// (face down in place), the hanged big, the stamp landing (the knock), the
-// banner unrolling, the rows turning, and settled. Each moment is read off the
+// (face down in place), the hanged big and face down, HANGED landing on the
+// back (the knock), the face up, the friend the Hunter took beside, the banner
+// unrolling, the rows turning, and settled. Each moment is read off the
 // board's own timeline, so the pages follow it when a token changes.
 
 /// A moment of a reveal, from its timeline.
@@ -27,13 +28,14 @@ final revealMoments = <String, RevealMoment>{
     return lift.end + (stamp.start - lift.end) * 0.5;
   },
   'stamp': (r) => r.of(RevealBeat.stamp)?.end,
-  // The second death's stamp landing (the Hunter's pick, a tie's other).
-  'second': (r) {
-    final stamps = r.all(RevealBeat.stamp).toList();
-    return stamps.length < 2 ? null : stamps[1].end;
+  // Those the vote hanged, face up.
+  'face': (r) {
+    final stamps = r.all(RevealBeat.stamp);
+    return stamps.isEmpty ? null : r.turnOf(stamps.last.card!).end;
   },
-  // Nobody hanged: the winners risen together in the light.
-  'risen': (r) => r.of(RevealBeat.rise)?.end,
+  // The friend the Hunter took, up beside the Hunter and face up.
+  'taken': (r) =>
+      r.all(RevealBeat.aside).isEmpty ? null : r.turnOf(r.dead.last).end,
   'banner': (r) {
     final b = r.of(RevealBeat.banner)!;
     return b.start + b.length * 0.6;
@@ -83,17 +85,18 @@ final revealCases = <String, Map<String, dynamic> Function()>{
 
 /// Which moments each case has a page for.
 List<String> momentsOf(String reveal) => switch (reveal) {
-  'nobody-hanged' => const ['start', 'risen', 'turning', 'banner', 'settled'],
-  'hunter' || 'tie' => const [
+  'nobody-hanged' => const ['start', 'banner', 'turning', 'settled'],
+  'hunter' => const [
     'start',
     'big',
     'stamp',
+    'face',
+    'taken',
     'banner',
-    'second',
     'turning',
     'settled',
   ],
-  _ => const ['start', 'big', 'stamp', 'banner', 'turning', 'settled'],
+  _ => const ['start', 'big', 'stamp', 'face', 'banner', 'turning', 'settled'],
 };
 
 final endRevealEntries = <ScreenEntry>[

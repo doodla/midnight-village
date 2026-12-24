@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/end_lantern.dart';
@@ -23,15 +24,30 @@ import '../../../helpers/finger.dart';
 
 // The end board's reveal on a fake clock (docs/specs/frontend/end-board.md,
 // section 8; the timeline itself is end_reveal_test.dart in domain/): each
-// beat at its time, a real touch settles it and still reaches the control
-// under it, reduce motion and a late open get the settled board, a knock per
-// stamp (none for a card turning), nothing below the reading floor at any
-// frame, every back one size on screen at frame one, and the paper that holds
-// still is painted once while the reveal runs.
+// beat at its time; no role or team drawn before that friend's own face; a
+// real touch settles it at any time and still reaches the control under it;
+// with motion off the same news in still pictures; a screen reader and a late
+// open get the settled board; a knock per HANGED (none for a card turning);
+// nothing below the reading floor at any frame; every back one size on screen
+// at frame one; and a frame of it builds nothing, lays nothing out, and
+// paints the paper that holds still once.
 
 late List<String> _buzzes;
 
 const _thud = 'HapticFeedbackType.mediumImpact';
+const _light = 'HapticFeedbackType.lightImpact';
+const _frame = Duration(milliseconds: 17);
+
+/// Every ending: one hanged (a Werewolf, the Tanner), two, the Hunter and the
+/// friend taken, nobody, ten friends with long names.
+final _endings = <String, Map<String, dynamic> Function()>{
+  'one hanged': () => recordedResults('results_moved_dead_card'),
+  'the Tanner': () => recordedResults('results_tanner_alone'),
+  'the Hunter': () => recordedResults('results'),
+  'nobody': () => recordedResults('results_nobody_dies'),
+  'a tie': () => recordedResults('results_tie'),
+  'ten': endTen,
+};
 
 Future<EndRevealDriver?> _pump(
   WidgetTester tester,
@@ -98,7 +114,7 @@ int _seen(Finder f) => f.evaluate().where(_painted).length;
 
 /// Plays the clock on to [t] from where it stands.
 Future<void> _to(WidgetTester tester, Duration t) async {
-  final now = _driver(tester)!.now;
+  final now = _driver(tester)!.played;
   if (t > now) await tester.pump(t - now);
 }
 
@@ -112,6 +128,25 @@ Size _onScreen(Element e) {
     box.size.height * Offset(m[4], m[5]).distance,
   );
 }
+
+/// How much of the banner is open: 0 furled, 1 whole.
+double _bannerOpen(WidgetTester tester) {
+  final clip = tester.widget<ClipRect>(
+    find
+        .ancestor(of: find.byType(BannerSlice), matching: find.byType(ClipRect))
+        .first,
+  );
+  final size = tester.getSize(find.byType(BannerSlice));
+  return clip.clipper!.getClip(size).bottom / size.height;
+}
+
+/// Whose card [e], a piece of the board, is: a player's, in its slot or up
+/// big; null for a center card.
+int? _cardOf(Element e) =>
+    e.findAncestorWidgetOfExactType<EndCardView>()?.card.id ??
+    e.findAncestorWidgetOfExactType<RevealHanged>()?.card.id;
+
+final _roleNames = [for (final id in RoleId.values) id.displayName];
 
 /// The twin of the dead card [id].
 RevealHanged _twin(WidgetTester tester, int id) => tester
@@ -130,6 +165,16 @@ Size _twinOnScreen(WidgetTester tester, int id) => _onScreen(
       .first,
 );
 
+/// Where the twin of [id] is on the screen, turned as it is.
+Rect _twinRect(WidgetTester tester, int id) => tester.getRect(
+  find
+      .descendant(
+        of: find.byWidget(_twin(tester, id)),
+        matching: find.byType(RevealTurn),
+      )
+      .first,
+);
+
 /// A real finger: down, a frame (the touch settles the board, which builds
 /// again), then up.
 Future<void> _press(WidgetTester tester, Finder target) async {
@@ -141,8 +186,9 @@ Future<void> _press(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  testWidgets('one hanged: face down, then up big, stamped with the knock, '
-      'then every card turned and the board settled', (tester) async {
+  testWidgets('one hanged: up big face down, HANGED on its back with the '
+      'knock, then face up and the banner, then every card turned and the '
+      'board settled', (tester) async {
     final driver = (await _pump(tester, 'results_moved_dead_card'))!;
     final r = driver.reveal!;
     // Frame one: every card face down in place (and the three in the middle),
@@ -153,80 +199,169 @@ void main() {
     expect(_seen(_stamp), 0);
     expect(_buzzes, isEmpty);
 
-    // The hanged card up, big and face up; nothing stamped yet.
+    // The hanged card up and big, still face down; nothing stamped yet.
     await _to(tester, r.of(RevealBeat.lift)!.end);
     expect(find.byType(RevealHanged), findsOneWidget);
-    expect(_seen(_backs), cards + 3 - 1, reason: 'the hanged is face up');
+    expect(_seen(_backs), cards + 3, reason: 'nobody is face up yet');
     expect(_seen(_stamp), 0);
 
-    // The stamp lands: the knock, a thud.
+    // HANGED lands on its back: the knock, a thud.
     await _to(tester, r.knocks.single);
+    expect(_seen(_backs), cards + 3);
     expect(_seen(_stamp), 1);
     expect(_buzzes, [_thud]);
+
+    // Then it turns, and only then the banner opens.
+    await _to(tester, r.turnOf(r.dead.single).end);
+    expect(_seen(_backs), cards + 3 - 1, reason: 'the hanged is face up');
+    expect(_seen(_stamp), 1);
+    expect(_bannerOpen(tester), 0);
+    await _to(tester, r.of(RevealBeat.banner)!.end);
+    expect(_bannerOpen(tester), 1);
 
     // The rows turn while the hanged goes back; then all settles.
     await _to(tester, r.of(RevealBeat.drop)!.end);
     expect(_seen(_backs), lessThan(cards + 2));
     await _to(tester, r.total);
-    await tester.pump(const Duration(milliseconds: 17));
+    await tester.pump(_frame);
     expect(_driver(tester), isNull, reason: 'settled');
     expect(_backs, findsNothing);
     expect(_stamp, findsNothing);
     expect(_buzzes, hasLength(1), reason: 'no vibration on a card turning');
   });
 
-  testWidgets('the Hunter: two deaths, two beats, a knock as each stamp '
-      'lands, and the second is smaller on screen', (tester) async {
+  testWidgets('the Hunter: HANGED and the knock for the Hunter alone, then the '
+      'friend taken comes up beside, both up together', (tester) async {
     final r = (await _pump(tester, 'results'))!.reveal!;
-    expect(r.knocks, hasLength(2));
-    final sizes = <double>[];
-    for (final (i, k) in r.knocks.indexed) {
-      await _to(tester, k);
-      expect(_buzzes, List.filled(i + 1, _thud));
-      // Only this death is up, its stamp the one painted.
-      expect(_seen(_stamp), 1);
-      expect(_driver(tester)!.isUp(r.dead[i]), isTrue);
-      expect(_driver(tester)!.isUp(r.dead[1 - i]), isFalse);
-      sizes.add(_twinOnScreen(tester, r.dead[i]).width);
-    }
-    expect(sizes.last, lessThan(sizes.first));
+    final [hunter, taken] = r.dead;
+    await _to(tester, r.knocks.single);
+    expect(_buzzes, [_thud]);
+    expect(_seen(_stamp), 1);
+    expect(_driver(tester)!.isUp(hunter), isTrue);
+    expect(_driver(tester)!.isUp(taken), isFalse);
+    await _to(tester, r.turnOf(taken).end);
+    expect(_seen(_stamp), 0, reason: 'the friend taken was not hanged');
+    expect(_driver(tester)!.isUp(hunter), isTrue);
+    expect(_driver(tester)!.isUp(taken), isTrue);
+    expect(
+      _twinRect(tester, hunter).overlaps(_twinRect(tester, taken)),
+      isFalse,
+    );
     await _to(tester, r.total);
-    expect(_buzzes, hasLength(2));
+    await tester.pump(_frame);
+    expect(_buzzes, [_thud]);
   });
 
-  testWidgets('a touch anywhere settles the board in one frame, with the one '
-      'knock if it had not come', (tester) async {
-    await _pump(tester, 'results_moved_dead_card');
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(_seen(_backs), greaterThan(0));
-    await pressAtLikeAFinger(tester, const Offset(195, 400));
-    await tester.pump();
-    expect(_driver(tester), isNull);
-    expect(_backs, findsNothing);
-    expect(_buzzes, [_thud]);
-    await tester.pump(const Duration(seconds: 3));
-    expect(_buzzes, hasLength(1));
+  testWidgets('two hanged: both up big together, each with HANGED and its '
+      'knock', (tester) async {
+    for (final screen in const [Size(360, 560), Size(411, 915)]) {
+      final r = (await _pump(tester, 'results_tie', screen: screen))!.reveal!;
+      await _to(tester, r.knocks.last);
+      expect(_buzzes, [_thud, _thud]);
+      expect(_seen(_stamp), 2);
+      final [one, two] = [for (final id in r.dead) _twinRect(tester, id)];
+      expect(one.overlaps(two), isFalse, reason: '$screen');
+      expect(one.width, closeTo(two.width, 1));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
+
+  for (final still in [false, true]) {
+    for (final MapEntry(key: name, value: results) in _endings.entries) {
+      testWidgets('$name${still ? ', motion off' : ''}: no role and no team is '
+          'drawn before that friend\'s own card shows its face', (
+        tester,
+      ) async {
+        await _pump(tester, '', results: results(), reduceMotion: still);
+        final driver = _driver(tester)!;
+        final r = driver.reveal!;
+        final turned = <int>{};
+        var middle = false;
+        for (var t = Duration.zero; t < r.total; t += _frame) {
+          await _to(tester, t);
+          for (final span in r.all(RevealBeat.turn)) {
+            if (span.at(driver.now) > 0) turned.add(span.card!);
+          }
+          middle |= driver.at(RevealBeat.middle) > 0;
+          final allTurned =
+              turned.length == r.all(RevealBeat.turn).length && middle;
+          final at = '${t.inMilliseconds} ms';
+          // Whose face is drawn: that card has begun its turn.
+          for (final e in find.byType(BoardCard).evaluate().where(_painted)) {
+            final id = _cardOf(e);
+            expect(
+              id == null ? middle : turned.contains(id),
+              isTrue,
+              reason: '$at: the face of ${id ?? 'a center card'}',
+            );
+          }
+          // A role's name is drawn on a face, or once every face is up.
+          for (final e in find.byType(RichText).evaluate().where(_painted)) {
+            final words = (e.widget as RichText).text.toPlainText();
+            if (!_roleNames.any(words.contains)) continue;
+            if (e.findAncestorWidgetOfExactType<BoardCard>() != null) continue;
+            if (e.findAncestorWidgetOfExactType<BannerSlice>() != null) {
+              continue;
+            }
+            expect(allTurned, isTrue, reason: '$at: "$words"');
+          }
+          // The banner tells who won: every death shows its face first.
+          if (_bannerOpen(tester) > 0) {
+            expect(turned, containsAll(r.dead), reason: '$at: the banner');
+          }
+          // So do the lantern's pools and the winners' size.
+          for (final kind in [RevealBeat.pool, RevealBeat.grow]) {
+            if (driver.at(kind) > 0) {
+              expect(allTurned, isTrue, reason: '$at: ${kind.name}');
+            }
+          }
+        }
+        expect(turned, hasLength(r.all(RevealBeat.turn).length));
+      });
+    }
+  }
+
+  for (final still in [false, true]) {
+    for (final at in const [0, 60, 150, 299, 520, 710, 830, 1200, 1600, 1900]) {
+      testWidgets('a touch anywhere at $at ms${still ? ', motion off,' : ''} '
+          'settles the board in one frame, with the one knock if it had not '
+          'come', (tester) async {
+        await _pump(tester, 'results_moved_dead_card', reduceMotion: still);
+        await tester.pump(Duration(milliseconds: at));
+        expect(_driver(tester), isNotNull);
+        await pressAtLikeAFinger(tester, const Offset(195, 400));
+        await tester.pump();
+        expect(_driver(tester), isNull);
+        expect(_backs, findsNothing);
+        expect(_buzzes, [_thud]);
+        await tester.pump(const Duration(seconds: 3));
+        expect(_buzzes, hasLength(1));
+      });
+    }
+  }
 
   // A real finger: down, frames, up. The touch-down settles the board and it
   // builds again before the finger lifts; the control under it must still be
   // the one that was touched (`tester.tap` pumps no frame between down and
   // up, so it could not see a control rebuilt under the finger).
-  for (final at in const [Duration.zero, Duration(milliseconds: 900)]) {
-    testWidgets('Play again works with a real finger at '
-        '${at.inMilliseconds} ms of the reveal', (tester) async {
-      var played = 0;
-      await _pump(
-        tester,
-        'results_moved_dead_card',
-        onPlayAgain: () => played++,
-      );
-      if (at > Duration.zero) await tester.pump(at);
-      expect(_driver(tester), isNotNull);
-      await _press(tester, find.text(EndCopy.playAgain));
-      expect(played, 1);
-      expect(_driver(tester), isNull, reason: 'the touch settled it too');
-    });
+  for (final still in [false, true]) {
+    for (final at in const [0, 100, 280, 900, 1700]) {
+      testWidgets('Play again works with a real finger at $at ms of the '
+          'reveal${still ? ', motion off' : ''}', (tester) async {
+        var played = 0;
+        await _pump(
+          tester,
+          'results_moved_dead_card',
+          onPlayAgain: () => played++,
+          reduceMotion: still,
+        );
+        if (at > 0) await tester.pump(Duration(milliseconds: at));
+        expect(_driver(tester), isNotNull);
+        await _press(tester, find.text(EndCopy.playAgain));
+        expect(played, 1);
+        expect(_driver(tester), isNull, reason: 'the touch settled it too');
+      });
+    }
   }
 
   testWidgets('nothing on the board is drawn below the reading floor at any '
@@ -264,7 +399,7 @@ void main() {
     final id = r.dead.single;
     final drawn = _twinOnScreen(tester, id);
     // The twin is laid out at its slot and drawn big: what the screen shows.
-    expect(drawn.width, closeTo(r.big[id]!.width, 1));
+    expect(drawn.width, closeTo(r.big[id]!.first.width, 1));
   });
 
   testWidgets('frame one: every back has one portrait size on the screen, the '
@@ -296,28 +431,39 @@ void main() {
     }
   });
 
-  testWidgets('the stamp lands under the face and over no word, on every '
-      'death of every sample, at 360 and 390', (tester) async {
-    for (final screen in const [Size(360, 780), Size(390, 844)]) {
-      for (final sample in [
-        'results_moved_dead_card',
-        'results',
-        'results_tie',
-        'results_tanner_alone',
-      ]) {
-        final r = (await _pump(tester, sample, screen: screen))!.reveal!;
-        for (final id in r.dead) {
+  testWidgets('HANGED lands under the face and over no word, whole on the '
+      'glass from its landing until it lifts off, on every death of every '
+      'sample', (tester) async {
+    for (final screen in const [
+      Size(360, 560),
+      Size(375, 553),
+      Size(360, 780),
+      Size(390, 844),
+      Size(411, 915),
+    ]) {
+      for (final MapEntry(key: name, value: results) in _endings.entries) {
+        final r = (await _pump(
+          tester,
+          '',
+          results: results(),
+          screen: screen,
+        ))!.reveal!;
+        for (final RevealSpan(card: id!) in r.all(RevealBeat.stamp)) {
           await _to(tester, r.of(RevealBeat.stamp, card: id)!.end);
-          final stamp = _stamp.evaluate().where(_painted).single;
-          final plate = tester.getSize(
-            find
-                .descendant(
-                  of: find.byElementPredicate((e) => e == stamp),
-                  matching: find.byType(DecoratedBox),
-                )
-                .first,
-          );
-          final big = r.big[id]!, up = r.up[id]!;
+          final plateOf = find
+              .descendant(
+                of: find.descendant(
+                  of: find.byWidgetPredicate(
+                    (w) => w is RevealStamp && w.card.id == id,
+                  ),
+                  matching: _stamp,
+                ),
+                matching: find.byType(DecoratedBox),
+              )
+              .first;
+          expect(_painted(plateOf.evaluate().single), isTrue);
+          final plate = tester.getSize(plateOf);
+          final big = r.big[id]!.first, up = r.up[id]!;
           final s = big.width / up.width;
           final card = _twin(tester, id).card;
           final portrait = Rect.fromLTWH(
@@ -331,18 +477,93 @@ void main() {
             DeathMark.stampFits(big, portrait, plate, tabBottom: tabBottom),
             isTrue,
             reason:
-                '$sample at $screen: a plate of $plate on $big, face line '
+                '$name at $screen: a plate of $plate on $big, face line '
                 '${portrait.top + DeathMark.faceShare * portrait.height}, tab foot $tabBottom',
           );
+        }
+        // Landed or turning with its card, the plate is inside the board's
+        // window: under the eave, over the foot, clear of the phone's edges.
+        final window = tester.getRect(find.byType(EndBoardWindow));
+        final off = r.of(RevealBeat.unstamp);
+        if (off != null) {
+          for (var t = _driver(tester)!.now; t < off.start; t += _frame) {
+            await _to(tester, t);
+            for (final e in _stamp.evaluate().where(_painted)) {
+              final plate = find
+                  .descendant(
+                    of: find.byElementPredicate((x) => x == e),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first;
+              final at = tester.getRect(plate);
+              expect(
+                window.expandToInclude(at),
+                window,
+                reason: '$name at $screen, ${t.inMilliseconds} ms: $at',
+              );
+            }
+          }
         }
         await tester.pumpWidget(const SizedBox());
       }
     }
   });
 
-  testWidgets('reduce motion: the settled board at frame one, faded in, and '
-      'the one knock', (tester) async {
+  testWidgets('motion off: the same news at the same moments in still '
+      'pictures, nothing moving between them', (tester) async {
+    for (final MapEntry(key: name, value: results) in _endings.entries) {
+      await _pump(tester, '', results: results(), reduceMotion: true);
+      final driver = _driver(tester)!;
+      final r = driver.reveal!;
+      final seen = <Duration>{};
+      for (var t = Duration.zero; t < r.total; t += _frame) {
+        await _to(tester, t);
+        seen.add(driver.now);
+        // Nothing half way: whatever has begun is over, but for the rows
+        // still to turn.
+        for (final span in r.spans) {
+          expect(
+            span.at(driver.now),
+            anyOf(0, 1),
+            reason: '$name at ${t.inMilliseconds} ms: ${span.kind.name}',
+          );
+        }
+        expect(
+          _buzzes,
+          hasLength(r.knocks.where((k) => k <= driver.played).length),
+          reason: '$name at ${t.inMilliseconds} ms',
+        );
+      }
+      expect(seen, hasLength(r.stills.length), reason: name);
+      await tester.pump(_frame * 2);
+      expect(_driver(tester), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('motion switched off on the phone itself: the pictures keep '
+      'their time', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await _pump(tester, 'results_moved_dead_card', reduceMotion: true);
+    final r = _driver(tester)!.reveal!;
+    await tester.pump(r.knocks.single - _frame);
+    expect(_driver(tester)!.now, Duration.zero);
+    expect(_buzzes, isEmpty);
+    await tester.pump(_frame);
+    expect(_seen(_stamp), 1);
+    expect(_buzzes, [_thud]);
+    await tester.pump(r.total - r.knocks.single - _frame);
+    expect(_driver(tester), isNotNull);
+  });
+
+  testWidgets('a screen reader: the settled board at frame one, faded in, and '
+      'the one knock', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _pump(tester, 'results_moved_dead_card');
     expect(_driver(tester), isNull);
     expect(_backs, findsNothing);
     await tester.pump();
@@ -375,25 +596,18 @@ void main() {
       if (t < r.knocks.single) expect(_buzzes, isEmpty);
     }
     await _to(tester, r.total);
-    await tester.pump(const Duration(milliseconds: 17));
-    expect(_buzzes, ['HapticFeedbackType.lightImpact']);
+    await tester.pump(_frame);
+    expect(_buzzes, [_light]);
   });
 
   testWidgets('the banner is furled at the start and unrolls once: nothing of '
       'it at the start, all of it once its beat is over', (tester) async {
     final r = (await _pump(tester, 'results_moved_dead_card'))!.reveal!;
-    ClipRect clip() => tester.widget<ClipRect>(
-      find
-          .ancestor(
-            of: find.byType(BannerSlice),
-            matching: find.byType(ClipRect),
-          )
-          .first,
-    );
-    final size = tester.getSize(find.byType(BannerSlice));
-    expect(clip().clipper!.getClip(size).bottom, 0);
+    expect(_bannerOpen(tester), 0);
+    await _to(tester, r.of(RevealBeat.banner)!.start);
+    expect(_bannerOpen(tester), 0);
     await _to(tester, r.of(RevealBeat.banner)!.end);
-    expect(clip().clipper!.getClip(size).bottom, closeTo(size.height, 0.5));
+    expect(_bannerOpen(tester), closeTo(1, 0.01));
   });
 
   testWidgets('ten players on a short phone: the board stands where it opens '
@@ -524,6 +738,27 @@ void main() {
     debugOnProfilePaint = null;
     expect(frames, greaterThan(80));
     expect(again, isEmpty, reason: 'repainted during the reveal');
+  });
+
+  testWidgets('a frame of the reveal builds nothing and lays nothing out, from '
+      'its first to its last', (tester) async {
+    for (final MapEntry(key: name, value: results) in _endings.entries) {
+      final r = (await _pump(tester, '', results: results()))!.reveal!;
+      final work = <String>[];
+      debugOnRebuildDirtyWidget = (e, _) => work.add('built ${e.widget}');
+      debugPrintLayouts = true;
+      final print = debugPrint;
+      debugPrint = (line, {wrapWidth}) => work.add('$line');
+      for (var t = _frame; t < r.total; t += _frame) {
+        await _to(tester, t);
+        if (work.isNotEmpty) break;
+      }
+      debugOnRebuildDirtyWidget = null;
+      debugPrintLayouts = false;
+      debugPrint = print;
+      expect(work, isEmpty, reason: name);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('settled, the reveal is the static board, pixel for pixel', (

@@ -292,13 +292,13 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
                 plan.card(id),
                 plan,
                 up: reveal.up[id],
-                litAt: reveal.big[id],
+                litAt: reveal.big[id]!.first,
               ),
             ),
           ),
-        for (final id in reveal.dead)
+        for (final RevealSpan(card: id!) in reveal.all(RevealBeat.stamp))
           Positioned.fromRect(
-            rect: reveal.big[id]!.shift(origin),
+            rect: reveal.big[id]!.first.shift(origin),
             child: RevealStamp(driver: driver, card: plan.card(id)),
           ),
       ],

@@ -321,7 +321,6 @@ class EndCardView extends StatelessWidget {
       height: box.height,
       child: _grown(
         driver,
-        box,
         Stack(
           clipBehavior: Clip.none,
           children: [
@@ -419,8 +418,8 @@ class EndCardView extends StatelessWidget {
     );
   }
 
-  Widget _grown(EndRevealDriver? driver, Rect box, Widget card) =>
-      driver == null ? card : revealCardBox(driver, this.card, box, card);
+  Widget _grown(EndRevealDriver? driver, Widget card) =>
+      driver == null ? card : revealCardBox(driver, this.card, card);
 }
 
 /// The tags of a card's strand, one under the other.

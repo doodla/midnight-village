@@ -25,7 +25,7 @@ export 'end_reveal_moment.dart';
 // is a repaint boundary of its own, so the paper is painted once. (A widget
 // rebuilt on each tick would lay the board out again: the board is built
 // inside layout builders.) Nothing is drawn smaller than it is: a back grows
-// into its face as it turns, and the dead and the winners only ever grow.
+// into its face, and the dead only ever grow.
 
 /// The reveal's one clock: an [AnimationController] from 0 to 1 over the
 /// whole [reveal], which is known once the board is planned.
@@ -35,11 +35,18 @@ class EndRevealDriver {
   final AnimationController clock;
   EndReveal? reveal;
 
-  /// Where the reveal stands (the start until the board is planned).
-  Duration get now {
+  /// Motion is switched off on the phone: the reveal is a few still pictures
+  /// ([EndReveal.stills]), each cut to at its moment.
+  bool still = false;
+
+  /// How long the reveal has run (none until the board is planned).
+  Duration get played {
     final r = reveal;
     return r == null ? Duration.zero : r.total * clock.value;
   }
+
+  /// Where the board stands in the reveal now.
+  Duration get now => still ? reveal?.stillAt(played) ?? Duration.zero : played;
 
   /// How far [kind] is now (0 before the board is planned).
   double at(RevealBeat kind, {int? card, int? row}) =>
@@ -226,19 +233,20 @@ class RevealTurn extends StatelessWidget {
   final Rect backAt;
   final Widget face;
 
-  double _v() {
-    final t = value();
-    return t <= 0
-        ? 0.0
-        : t >= 1
-        ? 1.0
-        : PaperFlip.landing.transform(t);
-  }
+  double _v() => landed(value());
 
-  static Matrix4 _matrix(
+  /// How far a turn is over (0 face down, 1 face up) [t] of the way through.
+  static double landed(double t) => t <= 0
+      ? 0.0
+      : t >= 1
+      ? 1.0
+      : PaperFlip.landing.transform(t);
+
+  /// The turn at [v], about the middle of [size].
+  static Matrix4 turned(
     Size size,
     double v, {
-    required double growth,
+    double growth = 1,
     required bool face,
   }) {
     final angle = v * math.pi;
@@ -265,7 +273,7 @@ class RevealTurn extends StatelessWidget {
             // The back's height, to the face's by the time it is edge on.
             final to = math.max(1.0, _height / backAt.height);
             final growth = lerpDouble(1, to, math.min(1, v * 2))!;
-            return _matrix(size, v, growth: growth, face: false);
+            return turned(size, v, growth: growth, face: false);
           },
           child: back,
         ),
@@ -274,7 +282,7 @@ class RevealTurn extends StatelessWidget {
         child: revealPaint(
           driver,
           opacity: () => PaperFlip.isFaceUp(_v()) ? 1 : 0,
-          transform: (size) => _matrix(size, _v(), growth: 1, face: true),
+          transform: (size) => turned(size, _v(), face: true),
           child: face,
         ),
       ),
@@ -310,45 +318,19 @@ Widget revealCardTurn(EndRevealDriver driver, EndCard c, Widget face) {
 /// card's own tilt is larger, and would say who hangs).
 double backAngleOf(EndCard c) => EndMetrics.angleOf(c.id, hanged: false);
 
-/// The card's whole box ([box], in the board's content) in its slot: a dead
-/// card's is hidden while its twin is up ([RevealHanged]) and takes over as
-/// it lands; with nobody hanged the winners rise where they lie, and settle.
-Widget revealCardBox(
-  EndRevealDriver driver,
-  EndCard c,
-  Rect box,
-  Widget child,
-) {
-  final dead = driver.has(RevealBeat.lift, card: c.id);
-  final rises = c.won && driver.has(RevealBeat.rise);
-  if (!dead && !rises) return child;
-  return revealPaint(
-    driver,
-    opacity: dead ? () => driver.isUp(c.id) ? handOver(driver, c.id) : 1 : null,
-    transform: rises
-        ? (size) {
-            final h = risen(driver);
-            if (h == 0) return null;
-            return Matrix4.translationValues(0, -RevealMetrics.rise * h, 0)
-              ..multiply(
-                about(
-                  c.rect.center - box.topLeft,
-                  scaled(1 + RevealMetrics.riseGrowth * h),
-                ),
-              );
-          }
-        : null,
-    child: child,
-  );
-}
+/// The card's whole box in its slot: a dead card's is hidden while its twin is
+/// up ([RevealHanged]), and is there under it as it comes home and goes.
+Widget revealCardBox(EndRevealDriver driver, EndCard c, Widget child) =>
+    driver.has(RevealBeat.lift, card: c.id)
+    ? revealPaint(
+        driver,
+        opacity: () => driver.isUp(c.id) && handOver(driver, c.id) == 0 ? 0 : 1,
+        child: child,
+      )
+    : child;
 
-/// How far the winners stand risen when nobody is hanged: 0 to 1 and back.
-double risen(EndRevealDriver driver) =>
-    Motion.curve.transform(driver.at(RevealBeat.rise)) *
-    (1 - Motion.curve.transform(driver.at(RevealBeat.lower)));
-
-/// How far a dead card's slot has taken over from its twin: 0 while the twin
-/// is up, to 1 over the last of its drop, as it comes into the shadow.
+/// How far a dead card's twin has gone from over its slot: 0 while it is up,
+/// to 1 over the last of its drop, as it comes into the shadow.
 double handOver(EndRevealDriver driver, int card) =>
     ((driver.at(RevealBeat.drop, card: card) - _handOverFrom) /
             (1 - _handOverFrom))

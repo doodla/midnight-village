@@ -64,11 +64,12 @@ part 'end_board_sky.dart';
 ///
 /// With [reveal] (the results arrived while this phone was in the game) the
 /// board plays its reveal once (`revealOf`, section 8 of the spec): face down
-/// in place, the hanged up big and stamped with the one knock, then every card
-/// turned and the board settled. A touch anywhere settles it at once (the
-/// controls work from the first frame); reduce motion or a screen reader gets
-/// the settled board, faded in. Without [reveal] (opened late, a second view)
-/// it is the settled board and nothing moves or vibrates.
+/// in place, the hanged up big, stamped with a knock and turned, then every
+/// card turned and the board settled. A touch anywhere settles it at once (the
+/// controls work from the first frame). With motion switched off it is the
+/// same news at the same moments in still pictures; a screen reader gets the
+/// settled board, faded in. Without [reveal] (opened late, a second view) it
+/// is the settled board and nothing moves or vibrates.
 ///
 /// "What happened" replays the night on the board itself ([EndNight]): the
 /// sky turns to night, every card turns to the face it was dealt, and each
@@ -144,7 +145,12 @@ class EndBoardView extends StatefulWidget {
 
 class _EndBoardViewState extends State<EndBoardView>
     with TickerProviderStateMixin {
-  late final _clock = AnimationController(vsync: this);
+  /// Runs its whole length with motion switched off too: the still pictures
+  /// come at the reveal's own moments.
+  late final _clock = AnimationController(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  );
   late final _driver = EndRevealDriver(_clock);
   late final _night = EndNight(vsync: this)
     ..story = endStoryOf(widget.outcome)
@@ -189,28 +195,14 @@ class _EndBoardViewState extends State<EndBoardView>
     if (widget.newGame && !old.newGame && line != null) _night.say(line);
   }
 
-  /// The board is standing up in a change of screen: its reveal waits on
-  /// its first frame until the change is over.
-  var _arriving = false;
-
-  /// The board stood up in a change of screen, face down, and was read as it
-  /// stood: its reveal starts past its held beat, so nothing stands still
-  /// between the change and the first card turning.
-  var _stoodUp = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final scope = ChangeScope.maybeOf(context);
-    _arriving = (scope?.change?.parted ?? false) && !scope!.leaving;
-    _stoodUp |= _arriving;
-    if (!_arriving && _revealed != null && !_settled && !_clock.isAnimating) {
-      _play();
-    }
     final media = MediaQuery.of(context);
     _night.cut = media.disableAnimations || media.accessibleNavigation;
+    _driver.still = media.disableAnimations;
     if (_settled || _clock.isAnimating) return;
-    if (media.disableAnimations || media.accessibleNavigation) {
+    if (media.accessibleNavigation) {
       // The settled board, faded in (no motion of anything on it), and the
       // one knock as it shows.
       _fade ??= AnimationController(vsync: this, duration: Motion.quick)
@@ -234,7 +226,7 @@ class _EndBoardViewState extends State<EndBoardView>
   void _onTick() {
     final r = _driver.reveal;
     if (r == null) return;
-    while (_knocked < r.knocks.length && _driver.now >= r.knocks[_knocked]) {
+    while (_knocked < r.knocks.length && _driver.played >= r.knocks[_knocked]) {
       _knock();
     }
   }
@@ -259,7 +251,9 @@ class _EndBoardViewState extends State<EndBoardView>
   }
 
   /// The board is planned: the reveal's timeline is made once from it and the
-  /// clock starts. A board planned again (a turned phone) settles.
+  /// clock starts with it, in the frame the board first stands (the change of
+  /// screen that brings it goes on over the reveal's first stillness). A board
+  /// planned again (a turned phone) settles.
   void _planned(EndBoardPlan plan) {
     if (_settled) return;
     if (_revealed != null) {
@@ -274,17 +268,7 @@ class _EndBoardViewState extends State<EndBoardView>
     final reveal = revealOf(plan);
     _driver.reveal = reveal;
     _clock.duration = reveal.total;
-    if (!_arriving) _play();
-  }
-
-  void _play() {
-    final reveal = _driver.reveal!;
-    final held = _stoodUp
-        ? reveal.spans.firstWhere((s) => s.kind == RevealBeat.hold).end
-        : Duration.zero;
-    unawaited(
-      _clock.forward(from: held.inMicroseconds / reveal.total.inMicroseconds),
-    );
+    unawaited(_clock.forward(from: 0));
   }
 
   (Object, double, double)? _fit;
@@ -294,6 +278,12 @@ class _EndBoardViewState extends State<EndBoardView>
 
   @override
   Widget build(BuildContext context) {
+    // Made here, outside the scaffold's builder: the change of screen ends
+    // while the reveal plays, and only the scaffold's colour hears of it.
+    final body = GroundScope(
+      ground: GroundKind.night,
+      child: ScreenLantern(child: LayoutBuilder(builder: _page)),
+    );
     final page = DressScope(
       dress: Dress.paper,
       child: FrameMark(
@@ -302,10 +292,7 @@ class _EndBoardViewState extends State<EndBoardView>
             backgroundColor: ChangeScope.maybeOf(context)?.ground == null
                 ? context.skin.night.ground
                 : const Color(0x00000000),
-            body: GroundScope(
-              ground: GroundKind.night,
-              child: ScreenLantern(child: LayoutBuilder(builder: _page)),
-            ),
+            body: body,
           ),
         ),
       ),
