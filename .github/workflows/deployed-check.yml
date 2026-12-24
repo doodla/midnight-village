@@ -92,7 +92,7 @@ jobs:
           uv run tool/deployed_check.py
           --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
           --commit "${{ steps.live.outputs.server }}"
-          --app-commit "${{ steps.live.outputs.app }}" --wait 900 --sockets --deep
+          --app-commit "${{ steps.live.outputs.app }}" --wait 900 --sockets --deep --timers
           --timings deployed-timings.json
 
       # Which changes to look at first, and the one command that undoes them.

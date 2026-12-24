@@ -259,21 +259,16 @@ class TheAlarm(unittest.TestCase):
 
     def test_a_pass_with_nothing_open_says_nothing(self):
         self.say("ok")
-        self.tool.say_if_late(self.github, NOW - timedelta(hours=3), url=URL, now=NOW)
         self.assertEqual((self.github.issues, self.github.comments), ([], []))
 
-    def test_hiccups_and_late_watches_are_lines_on_one_closed_issue_told_to_nobody(
-        self,
-    ):
+    def test_hiccups_are_lines_on_one_closed_issue_told_to_nobody(self):
         self.say("hiccup", "the database")
         self.say("hiccup", "the app")
-        self.tool.say_if_late(self.github, NOW - timedelta(hours=29), url=URL, now=NOW)
         (issue,) = self.github.issues
         self.assertEqual((issue["state"], issue["assignees"]), ("closed", []))
         self.assertEqual(self.github.comments, [])
         lines = [x for x in issue["body"].splitlines() if x.startswith("- ")]
-        self.assertEqual(len(lines), 3)
-        self.assertIn("29 hours", lines[0])
+        self.assertEqual(len(lines), 2)
         self.assertIn("the database", lines[-1])
 
     def test_the_hiccups_issue_does_not_grow_without_end(self):
@@ -344,20 +339,6 @@ class GitHubItself(unittest.TestCase):
                 pass
         return asked, said.getvalue()
 
-    def test_the_issue_is_opened_though_the_earlier_runs_cannot_be_read(self):
-        asked, said = self.run_say(
-            lambda what: (
-                (1, "", "HTTP 502")
-                if "/runs" in what
-                else (0, "[]" if "creator=" in what else '{"number": 1}', "")
-            )
-        )
-        opened = [i for i, x in enumerate(asked) if x.endswith("/issues --input -")]
-        read = [i for i, x in enumerate(asked) if "/runs" in x]
-        self.assertEqual(len(opened), 1, asked)
-        self.assertLess(opened[0], read[0])
-        self.assertIn("HTTP 502", said)
-
     def test_a_call_that_fails_once_is_asked_again(self):
         failed = []
 
@@ -365,8 +346,6 @@ class GitHubItself(unittest.TestCase):
             if what not in failed:
                 failed.append(what)
                 return 1, "", "HTTP 502"
-            if "/runs" in what:
-                return 0, '{"workflow_runs": []}', ""
             return 0, "[]" if "creator=" in what else '{"number": 1}', ""
 
         asked, _ = self.run_say(answer)
@@ -403,22 +382,6 @@ class GitHubItself(unittest.TestCase):
         asked, _ = self.run_say(answer)
         self.assertTrue([x for x in asked if "/assignees" in x], asked)
 
-    def test_the_watch_before_is_a_scheduled_one_on_main_that_was_not_stopped(self):
-        tool = by_path.load(ROOT / "tool" / "live_watch.py")
-        github = tool.GitHub("o/r")
-        runs = [
-            {"id": 1, "created_at": "2026-12-24T09:17:00Z", "conclusion": None},
-            {"id": 2, "created_at": "2026-12-24T06:17:00Z", "conclusion": "cancelled"},
-            {"id": 3, "created_at": "2026-12-24T03:17:00Z", "conclusion": "failure"},
-        ]
-        with mock.patch.object(
-            github, "call", return_value={"workflow_runs": runs}
-        ) as c:
-            self.assertEqual(
-                github.last_watch("1"), datetime(2026, 12, 24, 3, 17, tzinfo=UTC)
-            )
-        self.assertIn("branch=main&event=schedule", c.call_args[0][0])
-
     def test_a_look_hands_on_its_first_parts_and_then_its_verdict(self):
         tool = by_path.load(ROOT / "tool" / "live_watch.py")
         with tempfile.TemporaryDirectory() as folder:
@@ -439,7 +402,6 @@ class GitHubItself(unittest.TestCase):
             mock.patch.dict("os.environ", self.ENV | {"VERDICT": ""}),
             mock.patch.object(tool, "GitHub"),
             mock.patch.object(tool, "say") as say,
-            mock.patch.object(tool, "say_if_late"),
             redirect_stdout(io.StringIO()),
         ):
             tool.main(["say"])
@@ -470,6 +432,55 @@ class TheWorkflow(unittest.TestCase):
             "    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}\n",
             self.code,
         )
+
+    def releases_passed(self, gh):
+        """What the workflow's own question hands on, with `gh` answering as this script."""
+        (script,) = re.findall(r"        run: \|\n((?: {10}.*\n|\n)+)", self.code)
+        with tempfile.TemporaryDirectory() as folder:
+            fake, out = Path(folder) / "gh", Path(folder) / "out"
+            fake.write_text(f'#!/bin/sh\necho "$@" > {folder}/asked\n{gh}\n')
+            fake.chmod(0o755)
+            subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", script],
+                env={
+                    "PATH": f"{folder}:/usr/bin:/bin",
+                    "GITHUB_OUTPUT": str(out),
+                    "GITHUB_REPOSITORY": "o/r",
+                },
+                capture_output=True,
+                check=True,
+            )
+            return out.read_text(), (Path(folder) / "asked").read_text()
+
+    def test_a_day_with_a_release_that_passed_is_not_looked_at_and_counts_as_ok(self):
+        said, asked = self.releases_passed("echo 2")
+        self.assertEqual(said, "passed=2\n")
+        self.assertIn("deployed-check.yml/runs?branch=main&status=success", asked)
+        (since,) = re.findall(r"created=%3E%3D(\S+?)&", asked)
+        age = datetime.now(UTC) - datetime.fromisoformat(since)
+        self.assertAlmostEqual(age / timedelta(hours=24), 1, delta=0.01)
+        self.assertIn("if: ${{ !(steps.release.outputs.passed > 0) }}", self.code)
+        self.assertIn(
+            "|| (steps.release.outputs.passed > 0 && 'ok' || '') }}", self.code
+        )
+        self.assertIn(
+            "if: github.event_name == 'schedule'", self.code
+        )  # by hand: looks
+
+    def test_no_release_or_no_answer_means_a_look(self):
+        for gh in ("echo 0", "echo 'HTTP 502' >&2; exit 1"):
+            with self.subTest(gh=gh):
+                self.assertEqual(self.releases_passed(gh)[0], "passed=0\n")
+
+    def test_the_release_check_is_asked_for_the_timers_too(self):
+        check = by_path.load(ROOT / "tool" / "deployed_check.py")
+        for args, timers in ((["--timers"], True), ([], False)):
+            with (
+                mock.patch.object(check, "run", return_value=[]) as run,
+                redirect_stdout(io.StringIO()),
+            ):
+                check.main(["--api", "https://api.test", "--sockets", *args])
+            self.assertIs(run.call_args.kwargs["timers"], timers)
 
     def test_a_look_past_its_limit_is_a_failed_step_not_a_cancelled_job(self):
         job, step = map(int, re.findall(r"timeout-minutes: (\d+)", self.code)[:2])

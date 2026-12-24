@@ -39,8 +39,8 @@ The "Web page smoke" check never makes a request through the deployed routing.
 
 usage: tool/deployed_check.py --api https://<server> [--app https://<app>]
                               [--commit <sha>] [--wait <seconds>] [--sockets]
-                              [--timings <file.json>] [--deep]
-With --deep (the watch between merges) it also asks /api/health/?deep=1
+                              [--timings <file.json>] [--deep] [--timers]
+With --deep it also asks /api/health/?deep=1
 (deployed_deep.py: asked twice before it is red).
 Without --app the app steps are skipped (a local server, the backend's test).
 Exit 0 when everything holds; 1 with one line per failed step. A step's line ends
@@ -567,6 +567,11 @@ def main(argv=None):
         action="store_true",
         help="also check the server reaches its database and Redis",
     )
+    p.add_argument(
+        "--timers",
+        action="store_true",
+        help="with --sockets: that game must end by the server's own timers",
+    )
     args = p.parse_args(argv)
     failures = run(
         args.api,
@@ -577,6 +582,7 @@ def main(argv=None):
         sockets=args.sockets,
         timings_to=args.timings,
         deep=args.deep,
+        timers=args.timers,
     )
     if failures:
         print(f"\nThe live game is NOT proven working: {len(failures)} step(s) failed.")

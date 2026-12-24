@@ -15,9 +15,9 @@ failed, in the words of PARTS only.
 - still down at the next watch, or a part only the owner can mend (OWNERS: a plan used
   up, a paused project): the owner is put on it, once;
 - the second look passed, or the first: closes it;
-- a hiccup, or more than LATE hours since the watch before: a line in the text of the
-  closed issue "live watch: hiccups" (a changed text notifies nobody). A hiccup can be
-  a real fault that comes and goes, so it is kept, not dropped.
+- a hiccup: a line in the text of the closed issue "live watch: hiccups" (a changed text
+  notifies nobody). It can be a real fault that comes and goes, so it is kept, not dropped.
+A day in which a release's own check passed is not looked at: the workflow says `ok`.
 The issues are public: they hold the parts' words, a time and the run's address, never
 what a server answered.
 
@@ -43,14 +43,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path
 
 PAUSE = 120  # seconds between the two looks: a sleeping database is awake by then
-LATE = 12  # hours without a watch worth a line
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
 KEPT = 100  # lines the hiccups' issue keeps
 DOWN = "the live game may be down"
 HICCUPS = "live watch: hiccups"
 HICCUPS_TEXT = (
-    "Failed once and passed two minutes later, or a watch that came late. Newest first."
+    "Failed once and passed two minutes later. Newest first."
     " Nothing to do here; the same part again and again is a real fault."
 )
 WATCH = "the watch itself"
@@ -114,7 +113,7 @@ class NoAnswer(Exception):
 
 
 class GitHub:
-    """This repository's issues and the watch's runs, through `gh api`."""
+    """This repository's issues, through `gh api`."""
 
     def __init__(self, repo: str):
         self.repo = repo
@@ -180,19 +179,6 @@ class GitHub:
             f"repos/{self.repo}/issues/{number}/assignees", body={"assignees": [who]}
         )
 
-    def last_watch(self, this_run: str) -> datetime | None:
-        """When the scheduled watch before this one started (never a rehearsal)."""
-        runs = self.call(
-            f"repos/{self.repo}/actions/workflows/live-watch.yml/runs"
-            "?branch=main&event=schedule&per_page=5"
-        )["workflow_runs"]
-        before = [
-            r["created_at"]
-            for r in runs
-            if str(r["id"]) != this_run and r["conclusion"] != "cancelled"
-        ]
-        return datetime.fromisoformat(max(before)) if before else None
-
 
 def keep_line(github, title: str, line: str) -> None:
     """`line` on top of the closed standing issue, made the first time."""
@@ -238,13 +224,6 @@ def say(github, verdict, parts, *, url, owner, now, rehearsal=False, cut=False):
         github.change(issue["number"], state="closed")
     if verdict == "hiccup":
         keep_line(github, mark + HICCUPS, f"{at}: {named}, once. {url}")
-
-
-def say_if_late(github, before: datetime | None, *, url, now) -> None:
-    """A line when the watch before this one was more than LATE hours ago."""
-    if before and (hours := (now - before).total_seconds() / 3600) > LATE:
-        line = f"{now:%d %b %Y %H:%M} UTC: no watch for {hours:.0f} hours. {url}"
-        keep_line(github, HICCUPS, line)
 
 
 def heard(result: str, verdict: str, parts: str) -> tuple[str, list[str]]:
@@ -312,8 +291,6 @@ def main(argv=None) -> int:
         cut=not env["VERDICT"],
     )
     print(f"said: {verdict} {', '.join(parts)}")
-    if not args.rehearse:  # after the alarm: a failure here can no longer stop it
-        say_if_late(github, github.last_watch(run), url=url, now=now)
     return 0
 
 

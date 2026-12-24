@@ -141,11 +141,9 @@ class TheWatch(unittest.TestCase):
     def setUp(self):
         self.code = code_of(WORKFLOWS / "live-watch.yml")
 
-    def test_it_runs_every_three_hours_and_by_hand_never_on_a_pull_request(self):
+    def test_it_runs_once_a_day_and_by_hand_never_on_a_pull_request(self):
         (cron,) = re.findall(r'cron:\s*"([^"]+)"', self.code)
-        minute, hour, *rest = cron.split()
-        self.assertEqual((hour, rest), ("*/3", ["*", "*", "*"]))
-        self.assertRegex(minute, r"^\d+$")
+        self.assertRegex(cron, r"^\d+ \d+ \* \* \*$")
         self.assertIn("workflow_dispatch:", self.code)
         self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
 
@@ -173,7 +171,7 @@ class TheWatch(unittest.TestCase):
         for name in ("API_ORIGIN", "PUBLIC_ORIGIN"):
             (line,) = re.findall(rf"(?m)^  {name}: \S+$", self.code)
             self.assertIn(line, release)
-        self.assertIn("--deep", release)  # after each merge too
+        self.assertIn("--sockets --deep --timers", release)  # after each merge too
 
     def test_it_is_not_a_required_check(self):
         wall = json.loads((ROOT / "docs" / "dev" / "main-ruleset.json").read_text())

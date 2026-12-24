@@ -1,11 +1,16 @@
 # The watch between merges: is the live game working right now?
 #
-# Every 3 hours (GitHub starts about half of them; and by hand: "Run workflow") it runs the
-# same live-game check as the release job, without moving anything: the server reaches its
-# database and Redis (`/api/health/?deep=1`), the app and its server, a real Start and Join,
-# a deal and a restart heard on the socket, and a game whose stages end by their timers. When it fails it looks once more two minutes
-# later. Failed twice: a red run, and the second job opens the one issue "the live game may
-# be down" (tool/live_watch.py says who is told when, and closes it).
+# Once a day at most, for a look wakes a database that sleeps when nobody plays: a day in
+# which a release's own check passed is not looked at again (that pass counts as this
+# one's), and a day GitHub leaves out is left out. Nothing else of ours may wake the live
+# server on a clock. By hand ("Run workflow") it always looks.
+#
+# A look is the same live-game check as the release job's, without moving anything: the
+# server reaches its database and Redis (`/api/health/?deep=1`), the app and its server, a
+# real Start and Join, a deal and a restart heard on the socket, and a game whose stages end
+# by their timers. When it fails it looks once more two minutes later. Failed twice: a red
+# run, and the second job opens the one issue "the live game may be down"
+# (tool/live_watch.py says who is told when, and closes it).
 #
 # Not a check of the merge wall: never on a pull request, never required, no secret. Only
 # the job that keeps the issues may write, and only issues. `rehearse` plays a verdict with
@@ -16,7 +21,7 @@ name: Live Watch
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 16 * * *"
   workflow_dispatch:
     inputs:
       rehearse:
@@ -44,8 +49,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     if: github.ref == 'refs/heads/main' || inputs.rehearse
+    permissions:
+      contents: read
+      actions: read  # whether a release's check passed today
     outputs:
-      verdict: ${{ steps.look.outputs.verdict }}
+      verdict: ${{ steps.look.outputs.verdict || (steps.release.outputs.passed > 0 && 'ok' || '') }}
       parts: ${{ steps.look.outputs.parts }}
 
     steps:
@@ -59,8 +67,21 @@ jobs:
         with:
           version: "0.13.12"
 
+      # No answer counts as none: then it looks.
+      - name: How many releases' own live checks passed in the last 24 hours?
+        id: release
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%FT%TZ)
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/deployed-check.yml/runs"
+          passed=$(gh api "$runs?branch=main&status=success&created=%3E%3D$since&per_page=1" --jq .total_count) || passed=0
+          echo "passed=$passed" | tee -a "$GITHUB_OUTPUT"
+
       - name: Its database and Redis, Start, Join and a deal heard on the live game
         id: look
+        if: ${{ !(steps.release.outputs.passed > 0) }}
         # Below the job's: a step past its limit is a failure and is told, a job past its
         # own is not. Two looks at a crawling server take up to 39 minutes.
         timeout-minutes: 41
@@ -80,7 +101,6 @@ jobs:
     timeout-minutes: 10  # GitHub may be slow: every call has 30 s, three times
     permissions:
       contents: read
-      actions: read  # when the watch before this one ran
       issues: write  # the watch's own two issues, nothing else
 
     steps:

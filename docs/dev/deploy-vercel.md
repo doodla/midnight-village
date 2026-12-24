@@ -190,7 +190,7 @@ Android browser only. It is not a required check; a failed build leaves the prev
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
 docstring lists the steps) moves the live branches, waits for both builds to serve the merged
 commit, then plays a real Start, Join, deal and restart against the live addresses with no
-account, and every guest leaves at the end.
+account (nobody plays that game: every stage must end by its timer), and every guest leaves at the end.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)
@@ -227,12 +227,13 @@ back (GitHub and the Bash guard refuse it).
 
 ## The watch between merges
 
-"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge every 3 hours, moving nothing
-(GitHub starts about half). It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part;
-still down at the next watch, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
-Failed once: a line on the closed issue "live watch: hiccups". Cost: five guest rows and Neon awake about 7 minutes
-a run (7 of its 100 free hours a month); if short, every 6. Nobody plays its game: every stage must end by its
-timer. It does not prove the phone's side of an event or a night action.
+"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing, once a day at
+most: not after a day in which that check passed itself. A look wakes the sleeping database for about 6 minutes (one
+of play, five until Neon sleeps): 3 hours a month at most. Nothing else of ours may wake the live server on a clock.
+It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part; still down at the next
+watch, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
+Failed once: a line on the closed issue "live watch: hiccups". It does not prove the phone's side of an event or a
+night action.
 
 ## Seeing the live app (observability)
 
