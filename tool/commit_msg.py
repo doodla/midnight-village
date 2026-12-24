@@ -3,7 +3,8 @@
 Usage: commit_msg.py <message file> (what git hands the commit-msg hook), or
        commit_msg.py --title        (GitHub: PR_TITLE, on a pull request's run).
 Exit 0 when the subject is fine; exit 1 and say why when it is not.
-Git's own subjects for merges and reverts, and fixup!/squash! subjects, pass.
+Git's own subjects for merges and reverts, and fixup!/squash! subjects, pass; of these a
+pull request's title may only be a revert.
 Tested by .claude/hooks/test_gate_routing.sh.
 """
 
@@ -14,7 +15,9 @@ from pathlib import Path
 
 TYPES = ("feat", "fix", "perf", "test", "refactor", "docs", "ci", "chore")
 SUBJECT = re.compile(r"^({})(\([^()\s][^()]*\))?: (\S+)".format("|".join(TYPES)))
-ALSO_OK = re.compile(r'^(Merge |Revert "|fixup! |squash! |amend! )')
+BACK = r'Revert "|Reapply "'  # git's own, and GitHub's "Revert" button's
+ALSO_OK = re.compile(rf"^(Merge |{BACK}|fixup! |squash! |amend! )")
+TITLE_OK = re.compile(rf"^({BACK})")
 # GitHub adds " (#1234)" to a squash commit; 65 keeps the whole line under 72.
 LONGEST = 65
 NUMBER = re.compile(r" \(#\d+\)$")
@@ -35,9 +38,9 @@ def subject_of(text):
     return ""
 
 
-def wrong_with(subject):
+def wrong_with(subject, also_ok=ALSO_OK):
     """What to change in `subject`, or an empty string."""
-    if ALSO_OK.match(subject):
+    if also_ok.match(subject):
         return ""
     found = SUBJECT.match(subject)
     if not found:
@@ -45,7 +48,7 @@ def wrong_with(subject):
     length = len(NUMBER.sub("", subject))
     if length > LONGEST:
         return f"is {length} characters long (at most {LONGEST})"
-    first = re.split("['\u2019]", found[3])[0].strip(",.:;").lower()
+    first = re.split("['\u2019]", found[3].strip("\"'`"))[0].strip(',.:;"`').lower()
     if first in NOT_A_VERB:
         return f'starts with "{found[3]}", not with what the change does'
     return ""
@@ -59,10 +62,11 @@ def main(argv):
         if os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
             return 0  # no pull request here, or its title was read there
         what, subject = "pull request title", os.environ.get("PR_TITLE", "")
+        wrong = wrong_with(subject, TITLE_OK)
     else:
         text = Path(argv[1]).read_text(errors="replace")
         what, subject = "commit subject", subject_of(text)
-    wrong = wrong_with(subject)
+        wrong = wrong_with(subject)
     if not wrong:
         return 0
     print(

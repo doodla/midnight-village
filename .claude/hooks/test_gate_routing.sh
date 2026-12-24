@@ -272,6 +272,8 @@ expect_msg 1 "${S65}y"
 expect_msg 0 "$S65 (#1234)"  # GitHub's number is not counted
 expect_msg 0 "Merge remote-tracking branch 'origin/claude/a-very-long-branch-name-indeed' into claude/another-one"
 expect_msg 0 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_msg 0 'Reapply "fix(x): add y"'
+expect_msg 1 'fix(x): "the" server answers'
 expect_msg 0 "fixup! fix(auth): the old title of a change that was far longer than sixty-five characters"
 expect_title() {  # expect_title <0|1> <event> [title]: the pull request's title, on GitHub
   (unset PR_TITLE; [ $# -lt 3 ] || export PR_TITLE="$3"
@@ -280,6 +282,10 @@ expect_title() {  # expect_title <0|1> <event> [title]: the pull request's title
 }
 expect_title 0 pull_request "fix(core): reject malformed requests instead of crashing"
 expect_title 1 pull_request "fix(core): an odd request gets a clear no, never a server error"
+expect_title 1 pull_request "Merge a story of the tab into another one"  # git's own subjects are no titles
+expect_title 1 pull_request "fixup! fix(x): add y"
+expect_title 0 pull_request 'Revert "fix(auth): the old title of a change that was far longer than sixty-five characters"'
+expect_title 0 pull_request 'Reapply "fix(x): add y"'
 expect_title 1 pull_request ""
 expect_title 1 pull_request  # a step that lost its env must not pass
 expect_title 0 push
