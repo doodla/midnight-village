@@ -13,7 +13,6 @@ import 'package:midnight_village/features/lobby/presentation/home_gate.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/name_field.dart';
 import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
-import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
 
 import '../../../../test_screens/table_fixtures.dart' show longNames;
 import '../../../helpers/contract/contract_samples.dart';
@@ -153,10 +152,12 @@ void main() {
       ContractSamples.map('http/lobby/left'),
     );
     s.offTheTableOnceLeft(s.code);
-    unawaited(
-      s.container(tester).read(tableSendingsProvider.notifier).leave(s.code),
-    );
-    await s.settle(tester);
+    for (var press = 0; press < 2; press++) {
+      await tester.ensureVisible(find.text(CommonCopy.leave).last);
+      await tester.pump();
+      await pressLikeAFinger(tester, find.text(CommonCopy.leave).last);
+      await s.settle(tester);
+    }
     await s.settle(tester);
     expect(find.byType(JoinScreen), findsOneWidget);
     expect(_typed(tester), 'Anna');
