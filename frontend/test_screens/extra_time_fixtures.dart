@@ -65,13 +65,14 @@ Future<void> pumpMomentLeftTenLong(WidgetTester tester) => _atZero(
   picks: [sheet.longNames[sheet.ana.name] ?? sheet.ana.name],
 );
 
-/// 03 alone at a new table of a server that has the length, scrolled so the
-/// row and the ones around it are in sight.
+/// 03 on the host's own deck, at a server that has the length, scrolled so
+/// the row and the ones around it are in sight.
 Future<void> pumpDeckExtraTime(WidgetTester tester) async {
   final setup = await TableSetup.pump(
     tester,
-    lobby: v2Lobby('created_with_defaults'),
+    lobby: v2Lobby('detail_custom_deck'),
     viewer: 'Ana',
+    timesOut: false,
   );
   await serveExtraTime(tester, setup);
   final edit = find.text(TableCopy.editDeck);
