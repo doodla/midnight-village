@@ -28,6 +28,7 @@ build's alone).
 | `seat_before` | before `ask-less` | holds | |
 | `seat_beat` | `ZOMBIE`, `FIX_BEAT` | holds | |
 | `seat_token` | `ZOMBIE`, `LOSE`, `FIX_BEAT`, `FIX_TOKEN` | holds | |
+| `seat_told` | `seat_token` with `FIX_TOLD` | holds | what a socket's opening missed comes on it, once or twice (`lobby_start_while_reading_test.dart`) |
 | `seat_drop` | `FIX_ASKLESS`, `SEED_OVER_READ` | breaks `Converges` | a seat put from `/me/` dropped a read that knew of play again (`live_game_test.dart`) |
 | `zombie` | `ZOMBIE` without `FIX_BEAT` | breaks `Converges` | a socket dead but open loses `game_started` (`socket_beat_test.dart`) |
 | `lost` | `LOSE` without `FIX_TOKEN` | breaks `Converges` | an event lost on a live socket (`resume_and_beat_test.dart`, `live_game_told_test.dart`) |

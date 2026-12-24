@@ -46,6 +46,9 @@ CONSTANTS
   FIX_TOKEN,   \* the beat carries the table's token (the lobby's rev; a game's
                \* stage and whether its table moved on): a phone showing less
                \* reads once (02 its lobby, judged; elsewhere where it sits)
+  FIX_TOLD,    \* a socket's opening says where its phone is (`at=`): the server
+               \* sends what it missed on it, before the first beat: game_started
+               \* at 02, its own view in a game (round 8)
   MaxDrops, MaxResumes, MaxFails
 
 NoTable == 50
@@ -224,8 +227,15 @@ Drop == /\ up /\ ~dead /\ drops < MaxDrops /\ drops' = drops + 1
 \* the socket is up (a game's only for a player of it). Back after a drop: 02
 \* reads its lobby (whose judged rule asks the table); a game or the end asks
 \* the table. Up for the first time: the same with FIX_UP; before it, nothing.
+\* (FIX_TOLD: what it missed comes on it too, once or, with the event itself
+\* sent as it opened, twice)
+Missed == IF ~FIX_TOLD \/ ~member THEN <<>>
+          ELSE IF Src(tab) = "lobby" /\ Kind(srv) = "game" THEN <<[src |-> "lobby", v |-> srv]>>
+          ELSE IF tab = 1 /\ srv >= 2 THEN <<[src |-> "game1", v |-> 2]>>
+          ELSE <<>>
 Back == /\ ~up /\ Src(tab) # "none" /\ (Src(tab) = "lobby" \/ member)
         /\ up' = TRUE /\ opening' = FALSE
+        /\ chan' \in {chan \o Missed, chan \o Missed \o Missed}
         /\ IF opening
            THEN IF ~FIX_UP THEN UNCHANGED <<reads, judge, lq, lwhy>>
                 ELSE IF Kind(tab) = "waiting"
@@ -236,7 +246,7 @@ Back == /\ ~up /\ Src(tab) # "none" /\ (Src(tab) = "lobby" \/ member)
                 \* FIX_HEAL that read was not judged at all (ApplyLobby)
                 THEN lq' = LSent /\ lwhy' = "again" /\ UNCHANGED <<reads, judge>>
                 ELSE Ask /\ UNCHANGED <<lq, lwhy>>
-        /\ UNCHANGED <<srv, member, left, chan, tab, lmem, mq, drops, resumes, fails>>
+        /\ UNCHANGED <<srv, member, left, tab, lmem, mq, drops, resumes, fails>>
 \* the app comes back: FIX_HEAL asks the table wherever it is and reads the
 \* lobby at 02; before, only a game did
 Woken == /\ resumes' = resumes + 1
