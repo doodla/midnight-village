@@ -53,7 +53,7 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 
 **Werewolves do NOT know** that there are now two Minion-like roles in play.
 
-**Win condition:** Same as Minion. Doppelganger-as-Minion wins with Werewolf team. If no Werewolves are among players, Doppelganger-as-Minion wins if a non-Minion/non-Doppelganger player dies.
+**Win condition:** Same as Minion. Doppelganger-as-Minion wins with Werewolf team. If no Werewolves are among players, she wins by the Minion's rule (`voting-and-resolution.md`, Minion Special Rules).
 
 ---
 
@@ -232,7 +232,7 @@ Wave 4. This is the only way the Doppelganger can learn she was swapped.
 - In Wave 1: Doppelganger peeks a player's card, sees "Tanner"
 - Doppelganger closes eyes. No further action during the night.
 
-**Win condition:** Doppelganger-as-Tanner wins **only** if the Doppelganger is eliminated. This is independent of other team wins.
+**Win condition:** whoever holds the Doppelganger card at the end wins **only** if eliminated. This is independent of other team wins.
 
 ---
 
@@ -248,11 +248,9 @@ Wave 4. This is the only way the Doppelganger can learn she was swapped.
 - In Wave 1: Doppelganger peeks a player's card, sees "Hunter"
 - Doppelganger closes eyes. No further action during the night.
 
-**Win condition:** Village team. Additionally, if the Doppelganger-as-Hunter is eliminated, the player the Doppelganger voted for is also eliminated (Hunter's passive ability).
+**Win condition:** Village team. Additionally, if the holder of the Doppelganger card is eliminated, the player they voted for is too (Hunter's passive ability).
 
-**Important:** The Hunter ability is tracked by the **copied role** for the Doppelganger, not by the physical card.
-Since the Doppelganger's physical card says "Doppelganger," the server must check `doppelganger_copied_role` to determine if the Doppelganger has the Hunter
-ability.
+**Important:** the ability follows the Doppelganger card (Team Resolution Rule).
 
 ---
 
