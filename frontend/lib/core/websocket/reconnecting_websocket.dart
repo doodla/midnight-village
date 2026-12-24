@@ -135,7 +135,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   bool _paused = false;
 
   /// How long a connection may be silent before it counts as dead: two beats
-  /// and a half (a line that stands still for 5 s and then lives stays under
+  /// and a half (a line that stands still for 4 s and then lives stays under
   /// it). Before any pace is known, the first beat is the end of the opening
   /// (the server sends it as it accepts), so it gets what an opening gets
   /// ([_openTimeout]). Null: this server sends none.
