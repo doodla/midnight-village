@@ -176,14 +176,17 @@ they are; a long name stands beside its art, on a line of its own. Nobody there:
 the first line under `RoleCopy.tonight` (`NightCopy.onlyYou`, a Minion's `NightCopy.noWerewolves`), then only what still applies,
 from the role's own words; a lone Werewolf keeps the three center cards. The Insomniac's own small card lies face down at night,
 where a face would read as what she saw. The face never covers the board's title or clock.
-On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name, and what she saw or did takes
-the place of tonight's words. A copied Drunk and a copied Insomniac have a morning of their own
+On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name while her night goes on.
+**Once the turn is over** the card leaves no order: it says what the turn did, with a picture of every card seen, and how the
+card now held wins. A later swap may still move that card, so the small line over the name says what happened, never who the
+player is: `SawCopy.youTook`, `SawCopy.cardNow`, and at the talk `SawCopy.youCopied`. A Drunk does not know his card: it lies face
+down, and `NightStoryCopy.drunk` stands where a name and a team would. A copied Drunk and a copied Insomniac have a morning of their own
 (`RoleCopy.copiedDrunkMorning`, `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
 The Minion is never among her Werewolves.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if she dies too.
-   Unsaid: a Doppelganger's second Minion does not count.
+   Her card says "a Minion" only with the Doppelganger in the set, who may be the second one; else it says "someone else".
 2. Hunter "voted for": an unlocked pick counts too.
 
 ### 07 faces (and the window pages in 08)
@@ -288,6 +291,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
+  Its slip says how you win now, by the card you know you have, and `RoleCopy.askAround` when another card in the set may
+  have moved it since (`NightReport.wins`): by the whole deck, never by who holds what.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
   that role, with "a", never "the": two may hold it.
 - **Night order** (#340): a rail of the roles that wake, in order; no words. Only with My night held is your own

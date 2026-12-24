@@ -436,9 +436,9 @@ talk-pictures folder="build/talk_pictures":
       --dart-define=ENV=dev \
       --dart-define=TALK_PICTURES_DIR={{folder}}
 
-# My night held, every night's picture story (each recorded or edited night of
-# test/helpers/sheet/story_samples.dart, then at 360 x 640 and text 1.6), into
-# <folder>. Usage: just story-pictures [folder]
+# My night held, and in cards/ the held "You" once the turn is over: each night of
+# test/helpers/sheet/story_samples.dart and the longest names, a folder for each
+# phone and text size, into <folder>. Usage: just story-pictures [folder]
 story-pictures folder="build/story_pictures":
     ../tool/heavy.py -- flutter test test_screens/story_pictures_test.dart --reporter expanded \
       --dart-define=ENV=dev \
