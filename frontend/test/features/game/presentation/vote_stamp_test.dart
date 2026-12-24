@@ -6,12 +6,14 @@ import 'package:midnight_village/design_system/primitives/paper_seal.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/sent_screens.dart';
 import '../../../helpers/shell_setup.dart';
 
@@ -132,23 +134,51 @@ void main() {
   });
 
   testWidgets('a change of vote: the one seal goes to the new name at the tap, '
-      'the old stays red without it; lost, it is back', (tester) async {
+      'and the red leaves the old one with it; lost, both are back', (
+    tester,
+  ) async {
     final s = await given(tester);
     final answers = holdAnswers(s, screen);
     s.failPost('/vote/');
     await pressLikeAFinger(tester, voteRow('Ben'));
     await tester.pump(Motion.settle);
     await pressLikeAFinger(tester, sentButton.last);
-    await tester.pump(Motion.press);
-    await tester.pump(Motion.press);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(fingerFrame);
+    }
     expect(_sealed(tester), ['Ben']);
-    expect(_red(tester), ['Cleo']);
+    expect(_red(tester), isEmpty, reason: 'two marks read as two votes');
     answers.releaseAll();
     stopHolding(s, screen);
     await s.settle(tester);
     expect(buttonSays(BannerCopy.tryAgain), isTrue);
     expect(_sealed(tester), ['Cleo']);
     expect(_red(tester), ['Cleo']);
+    await s.close(tester);
+  });
+
+  testWidgets('the last voter: the end comes while the seal is still landing, '
+      'the red holds nothing back', (tester) async {
+    final results = recordedResults('results');
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_voting_picked'),
+      learned: Cue.values.toSet(),
+      before: (s) => s.answerResults(results),
+    );
+    await s.settle(tester);
+    s.answerPost('/vote/', 'game/vote_locked');
+    await pressLikeAFinger(tester, sentButton.last);
+    s
+      ..answerMe(resultsMeFor(results, viewer: 'Ana', host: 'Ana'))
+      ..resume();
+    var frames = 0;
+    while (find.byType(EndBoardView).evaluate().isEmpty && frames < 60) {
+      await tester.pump(fingerFrame);
+      frames++;
+    }
+    expect(frames, lessThan(5));
+    expect(_down(tester), isFalse, reason: 'the seal had not landed yet');
     await s.close(tester);
   });
 

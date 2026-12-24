@@ -546,7 +546,7 @@ void main() {
   group('09, the names', () {
     final screen = sentScreens[3];
     VoteSlip row(WidgetTester tester, String name) =>
-        tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name));
+        tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name).first);
 
     testWidgets('the chosen name stays lifted and is no red target, sending '
         'and lost', (tester) async {

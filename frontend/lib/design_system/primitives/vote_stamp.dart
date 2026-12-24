@@ -8,7 +8,8 @@ import '../layout/space.dart';
 /// down the moment the vote is tapped, and the paper dips under it ([dip]).
 /// [red]: once the server has the vote the red runs from the seal over the
 /// slip, never before the seal is down; a quick answer makes the two one
-/// press. A vote that is lost or moved lifts the seal and draws the red back.
+/// press. The red leaves with the seal too: a vote on its way to another name
+/// leaves none behind (two marks read as two votes), and lost it comes back.
 /// Reduce motion, and a slip that opens given, is each end at once.
 class VoteStamp {
   VoteStamp({
@@ -16,7 +17,7 @@ class VoteStamp {
     required bool stamped,
     required bool given,
     required this.onChanged,
-  }) : _given = given,
+  }) : _given = given && stamped,
        seal = AnimationController(
          vsync: vsync,
          duration: Motion.press,
@@ -26,7 +27,7 @@ class VoteStamp {
        red = AnimationController(
          vsync: vsync,
          duration: Motion.quick,
-         value: given ? 1 : 0,
+         value: given && stamped ? 1 : 0,
        ) {
     seal.addStatusListener(_sealed);
     red.addStatusListener((_) => onChanged());
@@ -60,17 +61,17 @@ class VoteStamp {
     required bool given,
     required bool still,
   }) {
-    _given = given;
+    _given = given && stamped;
     if (still) {
       seal.value = stamped ? 1 : 0;
-      red.value = given ? 1 : 0;
+      red.value = _given ? 1 : 0;
       dip.value = 0;
       return;
     }
     stamped ? seal.forward() : seal.reverse();
-    if (!given) {
+    if (!_given) {
       red.reverse();
-    } else if (!stamped || seal.isCompleted) {
+    } else if (seal.isCompleted) {
       red.forward();
     }
   }
@@ -85,15 +86,20 @@ class VoteStamp {
 /// The part of a slip the red has reached: a rough-edged round that grows
 /// from [from], the seal's middle, until the whole paper is in it.
 class RedReach extends CustomClipper<Path> {
-  RedReach({required this.run, required this.from, this.least = 0})
-    : super(reclip: run);
+  RedReach({
+    required this.run,
+    required this.seal,
+    required this.from,
+    required this.round,
+  }) : super(reclip: Listenable.merge([run, seal]));
 
   final Animation<double> run;
+  final Animation<double> seal;
   final Offset Function(Size slip) from;
 
-  /// How far it has reached as it starts: the seal's own round, so the one
-  /// seal can lie on the red from its first frame.
-  final double least;
+  /// The seal's own round: how far it has reached as it starts, so the one
+  /// seal lies on the red from its first frame.
+  final double round;
 
   /// How far the torn edge strays, as a share of the round.
   static const rough = 0.012;
@@ -117,6 +123,7 @@ class RedReach extends CustomClipper<Path> {
         (corner - centre).distance,
     ].reduce(math.max);
     final whole = (far + _past) / (1 - 2 * rough);
+    final least = round * seal.value;
     final radius = least + (whole - least) * _pace.transform(run.value);
     final path = Path();
     const steps = 360;
@@ -131,5 +138,5 @@ class RedReach extends CustomClipper<Path> {
   }
 
   @override
-  bool shouldReclip(RedReach old) => run != old.run || least != old.least;
+  bool shouldReclip(RedReach old) => run != old.run || round != old.round;
 }

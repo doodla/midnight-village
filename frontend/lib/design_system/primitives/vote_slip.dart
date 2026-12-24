@@ -346,10 +346,9 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
               key: const ValueKey(VoteStamp),
               clipper: RedReach(
                 run: _stamp.red,
+                seal: _stamp.seal,
                 from: _sealMiddle,
-                least: _stamp.hasSeal
-                    ? w.size.token.size * VoteSlip.sealShare * 0.7
-                    : 0,
+                round: w.size.token.size * VoteSlip.sealShare * 0.7,
               ),
               clipBehavior: _stamp.allRed ? Clip.none : Clip.antiAlias,
               child: _paper(context, press, red: true),
