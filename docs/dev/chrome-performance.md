@@ -104,7 +104,8 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 - **Every screen rests.** 0 frames in 3 s on the table, set-up and end board; 2 to 6 on 01, join, card,
   night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
 - **The main thread does not wait on graphics in a game**: the drawing thread does (nine tenths of its time, the lab's software drawing).
-- **What a step costs the main thread** (traced, ms of work; paint = issuing the drawing, torn = torn paper's share of it).
+- **What a step costs the main thread** (traced, ms of work; paint = issuing the drawing, torn = torn paper's share of it),
+  measured before a torn piece at rest was kept as one drawing ("Ranked causes", 1).
   Build and layout overlap, since some of the screen is built inside layout:
 
 | step | all | build | layout | paint | torn |
@@ -130,7 +131,9 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 
 ## Ranked causes
 
-1. **The deal draws the same paper again on every frame**: 1.3 of its 3.2 s is paint.
+1. **The deal's paint**: 1.3 of its 3.2 s, half of it torn paper sent again, call by call, on every frame. Since then a torn
+   piece that holds still is kept as one drawing (`TornPaper`): the app's frame work in the deal went from
+   2419 ms (2184 to 2565) to 1052 ms (976 to 1185), 3 runs a side, 4x. The drawing thread's work and the time to a tap's first change did not move.
 2. **Opening**: on a first visit about 8 s of download in the bench (about 4 to 5 s for a player, by arithmetic: "Opening
    the app"), then about 2 s of processor work at 4x until the first screen is there.
 3. **A tap builds and draws its whole screen again**: set-up 0.7 to 0.9 s a tap, its worst frame 150 to 330 ms.
@@ -138,4 +141,4 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 5. **Text is measured again** on each rebuild: 75 to 200 ms of most steps (163 of the 922 on set-up).
 
 Of the causes ranked on 3 Dec (the JavaScript build), the clock no longer redraws its screen and the main thread
-no longer waits on graphics; torn edges are cached but still issued again on every repaint.
+no longer waits on graphics; a torn piece's edge is cut once, and the piece is sent call by call only while it moves or changes.

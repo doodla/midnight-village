@@ -6,6 +6,7 @@ import 'art_picture.dart';
 import 'cut_paper.dart';
 import 'deckle.dart';
 import 'paper_light.dart';
+import 'torn_paper.dart';
 import '../skin/dress.dart';
 
 /// The sizes a token is drawn at: the mocks', shrunk with the names (the
@@ -81,7 +82,7 @@ class PlayerToken extends StatelessWidget {
           child: Container(
             width: side,
             height: side,
-            decoration: ShapeDecoration(
+            decoration: TornPaper(
               shape: shape,
               color: skin.night.panel,
               shadows: ground.elevation.badge.litBy(context),
