@@ -19,6 +19,9 @@ class SilentBackend implements AudioBackend {
   AudioState get state => AudioState.running;
 
   @override
+  bool? get activated => null;
+
+  @override
   double get now => 0;
 
   @override
