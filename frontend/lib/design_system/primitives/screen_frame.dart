@@ -127,9 +127,10 @@ class ScreenFrame extends StatelessWidget {
     screen.height - standingFoot,
   );
 
-  /// The room a picture that [topStands] leaves at the screen's foot: a large
-  /// button and a row of name tags under it.
-  static const standingFoot = 168.0;
+  /// The room a picture that [topStands] leaves at the screen's foot. Less, and
+  /// ten players at 360 x 560 see the lit window cut off above 04's button;
+  /// more, and 04's wait there loses its village.
+  static const standingFoot = 220.0;
 
   /// A full-width part above the body (`ClockBanner`), under the status
   /// bar; it lays out its own safe-area inset. With a top picture, the

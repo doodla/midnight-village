@@ -125,7 +125,6 @@ void _expectSamePlace(
   expect(screen.village, wait.village);
 }
 
-/// The look's `/me/` at a table of [players].
 Map<String, dynamic> _lookOf(int players) {
   final me = recordedMe('me_look_stage');
   if (players >= 5) return sheet.tableOf(me, add: players - 5);
