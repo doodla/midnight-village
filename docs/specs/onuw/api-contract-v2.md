@@ -49,7 +49,7 @@ commit.
   are in the game is public. `deal.ok` is exactly whether the deal would be accepted now, so the phone holds no
   deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
-  leave a waiting table, so this never traps. A second `leave` answers `not_in_lobby`, which the app counts as left.
+  leave a waiting table, so this never traps.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends. An app that knows nothing of them shows ordinary players.
@@ -172,8 +172,10 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 A phone whose answer is lost sends the same request again; the game ends as if it was sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
 (`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after
-its first copy ended the stage it is `409 wrong_stage`. For `join`, `leave` and `start`, whose second answer
-differs, the app treats the answer to its own resend as success and reads the table again.
+its first copy ended the stage it is `409 wrong_stage`. A second `join`, `leave` or `start`, at the same moment or
+late, is `400` `already_in_lobby`, `not_in_lobby` (`404` once the table is gone) or `lobby_not_waiting`: the app counts
+its own resend as done and reads the table again. A second `play-again` changes nothing: 200 while the table waits,
+409 once a game runs.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
 made, by that phone's own clock, always rising on that phone. The server compares it only with the highest `asked`
