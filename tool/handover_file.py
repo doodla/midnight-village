@@ -34,6 +34,9 @@ PICTURES = (
 )
 
 
+# Who answered a step this machine did not run (tool/handover_github.py).
+GITHUB = "GitHub"
+
 # How a step was kept that `just piece-check` passed (tool/handover_run.py's steps_state).
 IN_PIECE_CHECK = "piece-check"
 
@@ -149,8 +152,8 @@ def first_line(state: dict) -> str:
     head = state["head"][:9]
     if said == "READY":
         return (
-            f"**{word}**: every step passed on {head} and every reached state was drawn."
-            " GitHub runs every test on the pull request."
+            f"**{word}**: every step passed on {head}, here or on GitHub, and every reached"
+            " state was drawn. GitHub runs every test on the pull request."
         )
     if said == "FAILED":
         bad = next((s for s in state["steps"] if s["status"] == FAILED), None)
@@ -162,6 +165,11 @@ def first_line(state: dict) -> str:
             if bad.get("part") == "slow"
             else ""
         )
+        if bad.get("by") == GITHUB:
+            again = (
+                " Once GitHub has run it again on this commit, `just handover --again"
+                " <file>` asks again."
+            )
         left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
         if left and not state.get("run", {}).get("stopped"):
             again += f" {len(left)} more steps still run; this file is rewritten as each ends."
@@ -187,7 +195,7 @@ def cell(text: str) -> str:
 
 
 def step_rows(state: dict) -> list[str]:
-    out = ["| Result | Time | Step |", "|---|---|---|"]
+    out = ["| Result | Time | Where | Step |", "|---|---|---|---|"]
     for s in state["steps"]:
         if s["status"] == RUNNING:
             took = f"{time.time() - s.get('since', time.time()):.0f} s so far"
@@ -201,8 +209,15 @@ def step_rows(state: dict) -> list[str]:
         note = " (passed earlier on this same commit)" if s.get("kept") else ""
         if s.get("kept") == IN_PIECE_CHECK:
             took, note = "-", " (passed in `just piece-check`; nothing it sees changed)"
-        where = " (background)" if s.get("part") == "slow" else ""
-        out.append(f"| {shown} | {took} | {cell(s['what'])}{where}{note} |")
+        if s.get("here"):
+            note += f" (run here: {cell(s['here'])})"
+        by = GITHUB if s.get("by") == GITHUB or s.get("github") else "here"
+        if s.get("github") and s["status"] == WAITING:
+            shown = f"waiting for {', '.join(s['github'])}"
+        where = " (background)" if s.get("part") == "slow" and by == "here" else ""
+        out.append(f"| {shown} | {took} | {by} | {cell(s['what'])}{where}{note} |")
+    if state.get("github"):
+        out.append(f"\n- {state['github']}.")
     for s in state["steps"]:
         if s["status"] == FAILED:
             out.append(
