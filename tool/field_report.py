@@ -248,10 +248,10 @@ def line_text(line: list[dict[str, Any]]) -> list[str]:
         return []
     return [
         "",
-        "The live connection was lost at least once (a bad line, a phone locked and opened "
-        "again, another network or a server restart: the report cannot tell which), "
-        "in summaries, of which one phone sends several:",
+        "Reports in which the live connection was lost (one phone sends several):",
         *(f"  {n['device'] or '?'}: {n['lost']} of {n['summaries']}" for n in line),
+        "  Why is not known: a bad line, a phone locked and opened again, another "
+        "network, a server restart, or our host ending a long connection.",
     ]
 
 
@@ -268,19 +268,27 @@ def heading(group: dict[str, Any]) -> str:
 OPENING = (
     ("main_bundle_ms", "the app's file"),
     ("engine_ms", "the drawing engine"),
-    ("first_frame_ms", "the first picture"),
+    ("first_frame_ms", "the first screen after the launch mark"),
 )
 
 
-# Fewer openings than this say nothing, so nothing is printed of them.
+# Fewer openings than this say nothing, so nothing is printed of them; below the second
+# number the 90th percentile is one phone (locked while it loaded: minutes).
 ENOUGH_OPENINGS = 5
+ENOUGH_FOR_THE_SLOW_END = 10
 
 
 def _opening(one: dict[str, Any]) -> str | None:
     if one.get("openings", 0) < ENOUGH_OPENINGS:
         return None
+
+    def came(leg: dict[str, Any]) -> str:
+        n = leg["values"]
+        ms = _spread(leg) if n >= ENOUGH_FOR_THE_SLOW_END else _ms(leg["p50"])
+        return f"{ms} (x{n})"
+
     legs = [
-        f"{what} {_spread(one[leg])} (x{one[leg]['values']})"
+        f"{what} {came(one[leg])}"
         for leg, what in OPENING
         if one.get(leg) and one[leg]["values"] >= ENOUGH_OPENINGS
     ]
@@ -296,9 +304,10 @@ def opening_text(phones: list[dict[str, Any]]) -> list[str]:
         return []
     return [
         "",
-        "Opening the game, ms median/90th until each had come (x openings, not phones; "
-        "first visits and returns together):",
+        "Opening the game, ms median (/90th from 10 openings on), x openings:",
         *(f"  {device}: {said}" for device, said in told),
+        "  First visits and returns together. One given up on is not counted; a tab in "
+        "the background counts until it is looked at.",
     ]
 
 

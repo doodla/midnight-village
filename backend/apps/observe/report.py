@@ -25,12 +25,15 @@ none measured). ``restarts``: how many summaries came after a page that died, wa
 reloaded or was discarded mid-game. Neither splits a group.
 
 ``line``: per phone, in how many summaries its live connection was ``lost`` at least
-once (not how often: each failed try to open it again is one more). An unbroken game
-has none; ``opened`` says nothing, since a guest's end board opens the table's again.
+once (not how often: each failed try to open it again is one more). A game on an
+unbroken line has none, unless the host ended a connection open for long; ``opened``
+says nothing, since a guest's end board opens the table's again.
 
-``opening``, per phone (all builds) and per group: ms from the page's opening until the app's main file and the
-drawing engine had come, and the first frame. Each opening counts once, though every
-summary of that page repeats its three times; a return and a first visit are not told apart.
+``opening``, per phone (all builds) and per group: ms from the page's opening until the
+app's main file and the drawing engine had come, and the app's own first frame, after
+the launch mark (a tab in the background waits for it). Each opening counts once, though
+every summary of that page repeats its three times; a return and a first visit are not
+told apart.
 """
 
 from __future__ import annotations

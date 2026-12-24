@@ -92,7 +92,7 @@ def test_the_29_nov_report_shows_no_minutes_long_change_and_no_timed_idle_tap() 
 def test_each_phones_lost_line_is_printed() -> None:
     line = {"device": "iphone safari", "summaries": 10, "lost": 4}
 
-    assert field_report.line_text([line])[-1] == "  iphone safari: 4 of 10"
+    assert field_report.line_text([line])[-2] == "  iphone safari: 4 of 10"
     assert field_report.line_text([]) == []
 
 
@@ -108,11 +108,18 @@ def test_opening_times_are_said_from_five_openings_on() -> None:
 
     printed = field_report.opening_text(phones)
 
-    assert printed[-1] == "  android chrome: the first picture 2100/5300 (x5)"
+    assert (
+        printed[-2]
+        == "  android chrome: the first screen after the launch mark 2100 (x5)"
+    )
+    ten = {"device": "iphone safari", "openings": 10, "first_frame_ms": leg(10)}
+    assert field_report.opening_text([ten])[-2] == (
+        "  iphone safari: the first screen after the launch mark 2100/5300 (x10)"
+    )
     assert field_report.opening_text(phones[1:]) == []
     sample = json.loads(SAMPLE.read_text())
     group = sample.get("body", sample)["by"][0]
-    assert "  Opening the game: the first picture 2100/5300 (x5)" in (
+    assert "  Opening the game: the first screen after the launch mark 2100 (x5)" in (
         field_report.group_text(group | {"opening": five})
     )
     assert field_report.opening_text([]) == []
