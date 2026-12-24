@@ -3,8 +3,8 @@ part of 'table_changes.dart';
 /// The end board to the table: the board's parts fall flat as at every
 /// change of the sky, its button the table's at once, over the table's own
 /// evening. The friends' windows on the hill, dark since the nightfall, light
-/// again; the table stands in front of them, bottom up, the hill's houses
-/// going as its own stand, and its ground comes in last.
+/// again; the table stands in front of them, bottom up, as its ground comes in
+/// over the hill: both rest together.
 const _home = PhaseChange(
   'play_again',
   lasts: Motion.playAgain,
@@ -16,11 +16,12 @@ const _home = PhaseChange(
       length: Motion.cardStand,
       parts: [Marked(upward: true, within: Motion.homeWithin)],
       move: PartMove.fold,
-      curve: Motion.stand,
+      // Never past its place: words stand near the edge.
+      curve: Motion.curve,
     ),
     Beat.land(
-      at: Motion.homeGround,
-      length: Motion.groundArrives,
+      at: Motion.homeStand,
+      length: Motion.homeGroundFor,
       parts: [ScreenPart.ground],
     ),
   ],

@@ -376,7 +376,7 @@ class SkyStage extends StatelessWidget {
           children: [
             ground,
             disc,
-            if (turn != SkyTurn.afternoon)
+            if (turn != SkyTurn.afternoon && turn != SkyTurn.dusk)
               Positioned.fill(
                 child: _FarStreet(
                   clock: clock,

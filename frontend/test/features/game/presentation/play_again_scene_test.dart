@@ -105,7 +105,7 @@ void main() {
   });
 
   for (final (name, find_, at, done) in [
-    for (final at in [0, 100, 300, 600])
+    for (final at in [0, 100, 300, 450])
       (
         TableCopy.editDeck,
         () => find.text(TableCopy.editDeck),
@@ -113,7 +113,7 @@ void main() {
         (ShellSetup s) => find.byType(DeckScreen).evaluate().isNotEmpty,
       ),
     // The foot's first 0.3 s are the second half of a double tap's.
-    for (final at in [350, 600])
+    for (final at in [350, 450])
       (
         CommonCopy.leave,
         () => find.descendant(
@@ -123,7 +123,7 @@ void main() {
         at,
         (ShellSetup s) => find.text(TableCopy.stay).evaluate().isNotEmpty,
       ),
-    for (final at in [350, 600])
+    for (final at in [350, 450])
       (
         TableCopy.start,
         () => find.text(TableCopy.start),

@@ -286,16 +286,17 @@ abstract final class Motion {
 
   /// Play again (the end board to the table): the friends' windows light on
   /// the hill in the table's evening, one after another ([windowsHome]), as
-  /// the board falls; the table stands in front of them from [homeStand]
-  /// over [cardStand], its code and names to be read early; the hill's houses
-  /// go behind it ([homesGo]), and its ground comes in last. A touch ends it.
+  /// the board falls; the table stands up in front of them ([homeStand]) as
+  /// its ground comes in, and both rest at the end; the hill's houses go
+  /// behind them ([homesGo]). A touch ends it.
   static const playAgain = Duration(milliseconds: _playAgain);
-  static const _playAgain = 800;
-  static const windowsHome = Interval(90 / _playAgain, 340 / _playAgain);
-  static const homesGo = Interval(390 / _playAgain, 470 / _playAgain);
-  static const homeStand = Duration(milliseconds: 300);
+  static const _playAgain = 600;
+  static const windowsHome = Interval(80 / _playAgain, 300 / _playAgain);
+  static const homesGo = Interval(330 / _playAgain, 430 / _playAgain);
+  static const _homeStand = 310;
+  static const homeStand = Duration(milliseconds: _homeStand);
   static const homeWithin = Duration(milliseconds: 40);
-  static const homeGround = Duration(milliseconds: 630);
+  static const homeGroundFor = Duration(milliseconds: _playAgain - _homeStand);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will
