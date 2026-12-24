@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../core/update/stale_smell.dart';
 import '../skin/art_set.dart';
 import '../skin/mood_palette.dart';
 import '../skin/skin.dart';
+import 'art_precache.dart';
 import 'layered_art.dart' show SceneGeometry;
 
 part 'mood_paint.dart';
@@ -89,6 +92,26 @@ class Mood extends StatefulWidget {
       image.dispose();
     }
     _cache.clear();
+  }
+
+  /// Decodes [kind]'s village at the size a whole screen draws it, one layer a
+  /// frame, while another screen is up, so the next one opens with it. No
+  /// screen waits for it: one opened sooner draws its ground and lights
+  /// meanwhile.
+  static Future<void> precache(BuildContext context, MoodKind kind) {
+    final spec = _Spec.of(
+      context,
+      kind: kind,
+      size: MediaQuery.sizeOf(context),
+      light: MoodLight.standard,
+      scene: true,
+    );
+    return precacheArt(
+      [for (final item in _layerPlan(spec)) (item.image, item.rect.size)],
+      devicePixelRatio: spec.ratio,
+      bundle: DefaultAssetBundle.of(context),
+      paced: true,
+    );
   }
 
   /// Which way paper's shadow leans on a screen of this light: away from it.
@@ -214,7 +237,8 @@ class _MoodState extends State<Mood> {
     if (_load?.spec == spec) return null;
     _load?.cancel();
     _load = null;
-    final load = _Load(spec, _layerPlan(spec), (load) {
+    final bundle = DefaultAssetBundle.of(context);
+    final load = _Load(spec, _layerPlan(spec), bundle, (load) {
       if (!mounted || _load != load) return;
       _load = null;
       final (image, cached) = _compose(spec, load);
@@ -228,11 +252,6 @@ class _MoodState extends State<Mood> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    final ratio = math.min(
-      MediaQuery.devicePixelRatioOf(context),
-      Mood.maxRatio,
-    );
     final screen = MediaQuery.sizeOf(context);
     return IgnorePointer(
       child: LayoutBuilder(
@@ -243,17 +262,12 @@ class _MoodState extends State<Mood> {
             box.maxWidth.isFinite ? box.maxWidth : screen.width,
             math.max(box.maxHeight.isFinite ? box.maxHeight : 0, screen.height),
           );
-          final spec = _Spec(
+          final spec = _Spec.of(
+            context,
             kind: widget.kind,
             size: size,
-            ratio: ratio,
-            lightAt: switch (widget.light) {
-              MoodLight.standard => skin.mood.lanternAt,
-              MoodLight.high => skin.mood.lanternHighAt,
-            },
+            light: widget.light,
             scene: widget.scene,
-            palette: skin.mood,
-            art: skin.art,
           );
           if (_shown != spec) {
             final got = _get(spec);
@@ -272,7 +286,7 @@ class _MoodState extends State<Mood> {
                       image: image,
                       width: size.width,
                       height: size.height,
-                      scale: ratio,
+                      scale: spec.ratio,
                       fit: BoxFit.fill,
                       opacity: widget.ink,
                     )
@@ -289,15 +303,20 @@ class _MoodState extends State<Mood> {
 /// What a picture is of; its key in the cache.
 @immutable
 class _Spec {
-  const _Spec({
+  /// The picture a screen of [size] asks for in this [context].
+  _Spec.of(
+    BuildContext context, {
     required this.kind,
     required this.size,
-    required this.ratio,
-    required this.lightAt,
+    required MoodLight light,
     required this.scene,
-    required this.palette,
-    required this.art,
-  });
+  }) : ratio = math.min(MediaQuery.devicePixelRatioOf(context), Mood.maxRatio),
+       lightAt = switch (light) {
+         MoodLight.standard => context.skin.mood.lanternAt,
+         MoodLight.high => context.skin.mood.lanternHighAt,
+       },
+       palette = context.skin.mood,
+       art = context.skin.art;
 
   final MoodKind kind;
   final Size size;
@@ -352,23 +371,27 @@ class _Loaded {
 }
 
 class _Plan {
-  const _Plan(this.layer, this.rect, this.provider);
+  const _Plan(this.layer, this.rect, this.image);
 
   final SceneLayer layer;
   final Rect rect;
-  final ImageProvider provider;
+  final ArtImage image;
 }
 
 /// The decoding of a picture's layers: it holds a copy of each image until the
 /// picture is composed ([release]) or it is given up ([cancel]), so nothing
 /// it copied is ever left undisposed.
 class _Load {
-  _Load(this.spec, this.plan, this._onDone)
+  _Load(this.spec, this.plan, this._bundle, this._onDone)
     : images = List<ui.Image?>.filled(plan.length, null),
       _pending = plan.length;
 
   final _Spec spec;
   final List<_Plan> plan;
+
+  /// The one the widget tree draws from: a picture is kept under its bundle,
+  /// so one decoded ahead ([Mood.precache]) is found here.
+  final AssetBundle _bundle;
   final List<ui.Image?> images;
   final void Function(_Load) _onDone;
   final _listening = <(ImageStream, ImageStreamListener)>[];
@@ -383,7 +406,9 @@ class _Load {
 
   void start() {
     for (final (i, item) in plan.indexed) {
-      final stream = item.provider.resolve(ImageConfiguration.empty);
+      final stream = item.image
+          .decodedFor(item.rect.size, spec.ratio)
+          .resolve(ImageConfiguration(bundle: _bundle));
       late ImageStreamListener listener;
       void settle() {
         stream.removeListener(listener);
@@ -402,6 +427,9 @@ class _Load {
         },
         onError: (_, _) {
           failed = true;
+          // Bytes that are not a picture are read again next time.
+          _bundle.evict(item.image.path);
+          StaleSmell.report();
           if (_cancelled) {
             stream.removeListener(listener);
             return;
@@ -445,11 +473,7 @@ List<_Plan> _layerPlan(_Spec spec) {
           final rect = geometry
               .rect(entry.anchor, entry.size)
               .shift(box.topLeft);
-          return _Plan(
-            entry,
-            rect,
-            spec.art.layer(id, entry).decodedFor(rect.size, spec.ratio),
-          );
+          return _Plan(entry, rect, spec.art.layer(id, entry));
         }(),
   ];
 }

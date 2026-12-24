@@ -2,6 +2,8 @@ import '../../../helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/mood.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
@@ -64,6 +66,30 @@ Future<TableSetup> _benAtTheDoor(
 }
 
 void main() {
+  testWidgets(
+    '01b stands in one village: the night\'s own, no picture over it',
+    (tester) async {
+      final setup = await _benAtTheDoor(tester);
+      await _tapScan(tester, setup);
+
+      final scan = find.byType(ScanView);
+      expect(scan, findsOneWidget);
+      expect(
+        tester
+            .widget<Mood>(
+              find.descendant(of: scan, matching: find.byType(Mood)),
+            )
+            .scene,
+        isTrue,
+      );
+      expect(
+        find.descendant(of: scan, matching: find.byType(ArtPicture)),
+        findsNothing,
+      );
+      await setup.close(tester);
+    },
+  );
+
   group('01 has a scan action, and uses no camera until it is tapped', () {
     testWidgets('a glyph beside "Join a table", with no word and a label for '
         'a screen reader', (tester) async {
