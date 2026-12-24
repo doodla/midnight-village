@@ -248,3 +248,38 @@ for word, how in (
             )
         ],
     }
+
+
+def small(names, wolf, robber):
+    """A plain game for whoever is there: `robber` robs `wolf`, who is hanged as a Robber."""
+    rest = [n for n in names if n not in (wolf, robber)]
+    roles = {wolf: "Werewolf", robber: "Robber", rest[0]: "Seer"}
+    roles |= dict.fromkeys(rest[1:], "Villager")
+    acts = {wolf: 1, robber: wolf, rest[0]: robber}
+    votes = dict.fromkeys(names, wolf) | {wolf: robber}
+    return roles, ["Werewolf", "Villager", "Drunk"], acts, votes
+
+
+# People come and go: Eve tries a table that is playing, then joins it; a guest leaves the
+# end board; the host leaves the end board; the next host leaves the table.
+EVENINGS["come_and_go"] = {
+    "players": [*FOUR, "Eve"],
+    "later": ["Eve"],
+    "games": [
+        g(*small(FOUR, "Bea", "Cal"), knocks=["Eve"]),
+        g(
+            *small(["Ada", "Bea", "Dan", "Eve"], "Eve", "Dan"),
+            at_end=[("Cal", "leave")],
+            at_table=[("Eve", "join")],
+        ),
+        g(
+            *small(["Bea", "Cal", "Dan", "Eve"], "Dan", "Eve"),
+            at_end=[("Ada", "leave")],
+            at_table=[("Cal", "join")],
+        ),
+        g(
+            *small(["Cal", "Dan", "Eve"], "Cal", "Dan"),
+            at_table=[("Bea", "leave")],
+        ),
+    ],
+}

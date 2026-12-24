@@ -295,12 +295,16 @@ async def stages(t, g):
     for p in t.phones:
         if p.absent:
             t.missed.add(p.name)
-            for other in t.phones:
-                other.patience = 90
+            if p.name in g["roles"]:  # dealt a card, and not there
+                for other in t.phones:
+                    other.patience = 90
     await t.every(lambda p: look(t, p))
     await t.phase("night")
     await t.every(lambda p: night_of(t, p, g["roles"], g["acts"].get(p.name)))
     await t.phase("discussion", 60)
+    for name in g.get("knocks", []):
+        told = await t.by[name].knock(t.host.code)
+        t.note(f"{name} tries the table mid-game, and sees {told[:8]}")
     await t.every(lambda p: talk(t, p))
     await t.phase("voting")
     await t.every(lambda p: vote(t, p, g["votes"][p.name]))
@@ -338,13 +342,16 @@ async def evening(chromium, name, n, args):
     shown: dict = e.get("shown", {})
     for p in phones:
         p.shown = shown.get(p.name, p.name)
+        p.absent = p.name in e.get("later", [])
     t, began = Table(args.api, phones), time.time()
     try:
         await t.sit()
         for i, g in enumerate(e["games"]):
             if i:
+                await t.come_and_go(g.get("at_end", []))
                 await t.host.tap("^Play again")
                 await t.every(lambda p: p.wait("^Leave$|^Start the game", 60))
+                await t.come_and_go(g.get("at_table", []))
             for p in phones:
                 p.round = i + 1
             await game(t, g)

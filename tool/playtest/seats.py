@@ -265,6 +265,23 @@ class Phone:
         await self.type_name()
         await self.tap("^Join$")
         await self.wait("^Leave$")
+        self.absent, self.code = False, code
+
+    async def knock(self, code):
+        """Tries a table by its link while its game is on; what they are told."""
+        await self.open(f"/join/{code}")
+        await self.type_name()
+        await self.tap("^Join$")
+        await asyncio.sleep(4)
+        await self.shot("knocked")
+        return await self.text()
+
+    async def leave(self):
+        await self.tap("^Leave$")
+        await asyncio.sleep(3)
+        await self.shot("left")
+        self.absent = True
+        return await self.text()
 
 
 class Table:
@@ -371,7 +388,27 @@ class Table:
                 break
             await asyncio.sleep(0.1)
         for p in self.phones[1:]:
-            await p.join(self.host.code)
+            if not p.absent:
+                await p.join(self.host.code)
+
+    async def come_and_go(self, steps):
+        """Each of `steps` [(player, "leave" or "join")]; the host is then whoever the
+        server says."""
+        code = self.host.code
+        for name, act in steps:
+            who = self.by[name]
+            if act == "leave":
+                self.note(f"{name} leaves, then sees {(await who.leave())[:5]}")
+            else:
+                await who.join(code)
+                self.note(f"{name} joins, then sees {(await who.text())[:8]}")
+            here = [p for p in self.phones if not p.absent]
+            for p in here:
+                await p.shot(f"{name} {act}s")
+            table = await self.call(here[0], "GET", f"/lobbies/{code}/")
+            self.host = next(p for p in here if p.user == table["host"]["id"])
+            self.host.code = code
+            self.note(f"the host is {self.host.name}")
 
     async def deal(self, roles, centre, lengths):
         """The host's own Start, the roles forced through a DEBUG server's `debug`."""
