@@ -158,10 +158,8 @@ of instances: good enough for its job, and no shared store is needed.
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
   build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
   the phone holds unchanged is not sent again, and it starts from an empty temporary cache. After a first visit it
-  keeps what that visit loaded (`keep`), from the browser's own copies, each only when its ETag is the MD5 in the worker's
-  list. Vercel's ETag is that MD5 (143 of the live build's 144 files, 24 Dec 2026; the other, `flutter.js.map`, answers 403 and
-  is never loaded); on a host where it is not, nothing is kept and
-  the second visit asks for each file again. An engine change can start one open with the new
+  keeps what that visit loaded (`keep`), each file only when its ETag is the MD5 in the worker's list, which Vercel's is
+  (143 of 144 live files, 24 Dec 2026); on another host nothing is kept and the second visit asks again. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`
@@ -203,6 +201,8 @@ then how long after the deal and play again were sent the other guests' sockets 
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
+The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
+says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 The run also says which changes the release carried, which went live before it without a passed
 check, and the one command that undoes it.
