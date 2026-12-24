@@ -25,7 +25,7 @@ FILES = [
 
 READ: dict[tuple[str, ...], subprocess.CompletedProcess] = {}
 ASKS = {"show", "ls-tree", "merge-base", "diff", "log", "rev-list", "rev-parse"}
-OF_COMMITS = re.compile(r"-.*|[0-9a-f]{40}(\^\{tree\}|\^|:.+|\.\.[0-9a-f]{40})?")
+OF_COMMITS = re.compile(r"[0-9a-f]{40}(\^\{tree\}|\^|:.+|\.\.[0-9a-f]{40})?")
 
 
 def heads(remote: Path, pattern: str) -> str:
@@ -48,7 +48,8 @@ def read_once(git, remote: Path):
         words = args[2:] if args[0] == "-c" else args
         # ls-tree's last word is the folder
         named = words[1:-1] if words[0] == "ls-tree" else words[1:]
-        fixed = words[0] in ASKS and all(OF_COMMITS.fullmatch(w) for w in named)
+        named = [w for w in named if not w.startswith("-")]
+        fixed = words[0] in ASKS and named and all(map(OF_COMMITS.fullmatch, named))
         if fixed and args in READ:
             return READ[args]
         done = git(*args, check=check)

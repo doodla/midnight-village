@@ -102,7 +102,9 @@ def git_config(file: Path) -> str:
     given = os.environ.get("GIT_CONFIG_GLOBAL")
     own = [given] if given else [Path.home() / ".config/git/config"]
     own += [] if given else [Path.home() / ".gitconfig"]
-    includes = "".join(f"[include]\n\tpath = {json.dumps(str(p))}\n" for p in own)
+    includes = "".join(
+        f"[include]\n\tpath = {json.dumps(str(p), ensure_ascii=False)}\n" for p in own
+    )
     file.write_text(
         f"{includes}[commit]\n\tgpgSign = false\n[tag]\n\tgpgSign = false\n"
         "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[push]\n\tnegotiate = false\n"

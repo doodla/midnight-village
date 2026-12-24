@@ -62,7 +62,7 @@ def alive(pid: int) -> bool:
 class GitForTheTests(unittest.TestCase):
     def test_a_commit_in_a_test_is_not_signed_and_the_persons_settings_stay(self):
         with tempfile.TemporaryDirectory() as folder:
-            own, home = Path(folder) / "own", Path(folder) / "repo"
+            own, home = Path(folder) / "zoë", Path(folder) / "repo"
             given = "[commit]\n\tgpgSign = true\n[gpg]\n\tprogram = false\n"
             own.write_text(given + "[user]\n\tname = Ada\n\temail = a@b\n")
             with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=str(own)):
