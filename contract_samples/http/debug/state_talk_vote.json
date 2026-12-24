@@ -185,6 +185,7 @@
   },
   "results": null,
   "pending_timers": [
+    "grace:deal",
     "voting"
   ]
 }
