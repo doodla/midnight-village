@@ -598,14 +598,18 @@ class WorkflowShape(unittest.TestCase):
                 line.split("#", 1)[0] for line in wf.read_text().splitlines()
             )
             if wf in WORKFLOWS:
-                for event in ("push", "pull_request"):
+                # a push to `release/**` too: tool/release_group.py's joined branches
+                joined = r'\["main", "spec/\*\*", "release/\*\*"\]'
+                alone = r'\["main", "spec/\*\*"\]'
+                for event, shape in (("push", joined), ("pull_request", alone)):
                     self.assertRegex(
                         code,
-                        rf'(?m)^  {event}:\s*\n    branches: \["main", "spec/\*\*"\]',
+                        rf"(?m)^  {event}:\s*\n\s*branches: {shape}",
                         f"{wf.name}: a {event} to a spec branch must run it",
                     )
-                code = re.sub(r'(?m)^    branches: \["main", "spec/\*\*"\]', "", code)
+                code = re.sub(rf"(?m)^    branches: ({joined}|{alone})", "", code)
             self.assertNotIn("spec/", code, f"{wf.name} runs for a spec branch")
+            self.assertNotIn("release/", code, f"{wf.name} runs for a joined branch")
 
 
 DESCRIPTION_ENV = "PR_BODY: ${{ github.event.pull_request.body }}"
@@ -882,7 +886,8 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
     def test_it_also_runs_on_main_so_the_required_check_exists_on_a_merged_commit(self):
         """tool/promote_live.py waits for every required check on the merge commit."""
         self.assertRegex(
-            self.code(), r'(?m)^  push:\s*\n    branches: \["main", "spec/\*\*"\]'
+            self.code(),
+            r'(?m)^  push:\s*\n\s*branches: \["main", "spec/\*\*", "release/\*\*"\]',
         )
 
     def test_the_heavy_workflows_hold_nothing_that_reads_the_description(self):
@@ -1219,7 +1224,9 @@ class WorkflowMainIsRed(unittest.TestCase):
             if wf.name in WATCHING or wf.name in PUBLISHING:
                 continue
             if re.search(
-                r'(?m)^  push:\s*\n    branches: \["main"(, "spec/\*\*")?\]', text
+                r"(?m)^  push:\s*\n(?:\s*#.*\n)*"
+                r'    branches: \["main"(, "spec/\*\*", "release/\*\*")?\]',
+                text,
             ) or (wf.name in WEEKLY):
                 name = re.search(r"(?m)^name:\s*(.+?)\s*$", text)
                 assert name, f"{wf}: no name"

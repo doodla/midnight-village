@@ -26,7 +26,8 @@ name: Backend Tests
 
 on:
   push:
-    branches: ["main", "spec/**"]
+    # release/<numbers>: approved changes joined and checked once (tool/release_group.py)
+    branches: ["main", "spec/**", "release/**"]
   pull_request:
     branches: ["main", "spec/**"]
     # No `edited`: editing the description reruns none of these (it is judged by "PR

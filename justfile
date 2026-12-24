@@ -114,9 +114,15 @@ replay *args:
 heavy *args:
     @tool/heavy.py {{args}}
 
+# Two to four approved changes, joined and checked once, then merged in a row and released as one
+# (tool/release_group.py). Refuses a migration, and anything that checks or releases the game.
+# Usage: just release-group <PR> <PR> ...  then, once that branch is green, the same with --merge
+release-group *args:
+    @tool/release_group.py {{args}}
+
 # The way back from a bad release: a branch from main that undoes one merge, and what happens
 # next (which side redeploys, its migrations, the floor). Pushes only with --push; never a live branch.
-# Usage: just revert-release <PR number or commit> [--push]
+# Usage: just revert-release <PR number or commit> [<another> ...] [--push]
 revert-release *args:
     @tool/revert_release.py {{args}}
 

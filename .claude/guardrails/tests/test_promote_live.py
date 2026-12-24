@@ -69,7 +69,9 @@ class FakeGitHubAndServer:
                 else self.test.promote.remote_head("live-server")
             )
             return 200, {"status": "ok", "commit": commit}
-        raise AssertionError(f"unexpected request {url}")
+        # the short way's questions (test_short_way.py): unanswered, so main is waited for
+        assert "/repos/o/r/" in url, f"unexpected request {url}"
+        return 404, None
 
 
 class PromoteLive(unittest.TestCase):
