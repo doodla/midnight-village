@@ -188,7 +188,15 @@ class _Phone {
     return games;
   }
 
-  Future<void> tick() => Future<void>.delayed(const Duration(milliseconds: 10));
+  /// Lets what was just heard run its course: a while, then a few turns of the
+  /// event loop, since on a busy machine the while can be over before the
+  /// providers have had theirs.
+  Future<void> tick() async {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    for (var turn = 0; turn < 5; turn++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
 
   int get tablesAsked => verify(service.fetchMyTable).callCount;
 }
