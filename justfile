@@ -179,7 +179,7 @@ test-integration:
 test-contract:
     {{backend_just}} test-contract
 
-# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. The build is the one players get; PHONE_FRAMES_BUILD=js: the JavaScript one. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list | --openings (opening the app instead: tool/chrome_bench/openings.py)
+# A whole game on a slowed phone (release web build, Chrome, CPU 4x): every screen, transition and tap, budgets reported; own backend; every slot of the heavy queue. About 4 minutes a game. Exit 0 measured, 3 a step lost (said), 2 not played. The build is the one players get; PHONE_FRAMES_BUILD=js: the JavaScript one. Usage: just phone-frames [--cpu 1|2|4] [--games 1-3] [--moments a,b] [--out f.json] | --list | --at-rest (what each screen costs left alone 30 s: tool/phone_frames/at_rest.py) | --openings (opening the app instead: tool/chrome_bench/openings.py)
 [positional-arguments]
 phone-frames *args:
     tool/jobs.py front phone-frames -- tool/heavy.py --alone --name phone-frames -- tool/phone_frames/run.sh "$@"

@@ -1,7 +1,7 @@
 """Chrome's own trace of a whole browser, kept to a file.
 
 `Capture(browser, path)`: `start()` before the pages open, `stop()` before the
-browser closes. Every process is traced (the page's, the graphics process), with
+browser closes (`categories`: others than CATEGORIES). Every process is traced (the page's, the graphics process), with
 V8's sampling profiler, so `chrome_trace.py` can say what each stretch was spent on and in
 which function. Tracing costs time itself: a traced run names causes, an untraced
 one gives the numbers.
@@ -27,8 +27,9 @@ CATEGORIES = [
 
 
 class Capture:
-    def __init__(self, browser, path):
+    def __init__(self, browser, path, categories=None):
         self.browser, self.path = browser, path
+        self.categories = categories or CATEGORIES
         self.cdp: Any = None
 
     async def start(self):
@@ -40,7 +41,7 @@ class Capture:
                 "traceConfig": {
                     "recordMode": "recordAsMuchAsPossible",
                     "traceBufferSizeInKb": 1500000,
-                    "includedCategories": CATEGORIES,
+                    "includedCategories": self.categories,
                 },
             },
         )

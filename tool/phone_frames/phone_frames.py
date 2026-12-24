@@ -37,6 +37,7 @@ import sys
 import httpx
 from playwright.async_api import async_playwright
 
+import at_rest
 import build_ran
 import script
 import stillness
@@ -44,7 +45,7 @@ import strip
 from app_server import PHONE as NET
 from capture import Capture
 from film import Film
-from moments import Enough, Lost, Plan, Run
+from moments import Enough, Lost, Plan
 from page_probe import (
     FILM_WIDTH,
     HEIGHT,
@@ -365,7 +366,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
         none = Table(bots, api, {}, {}, {}, args.seeded.forced)
         if "join" in legs:
             # Leg 1: a guest by the table's link.
-            run = Run(args, P, bots, boxes, measuring, plan)
+            run = args.kind(args, P, bots, boxes, measuring, plan)
             runs.append(run)
             more, lost = await leg(run, ctx, script.join_leg(run, none))
         else:
@@ -373,7 +374,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
         if "host" in legs and more:
             # Leg 2: the host.
             ctx, P = await phone(browser, args, measuring, film)
-            run = Run(args, P, bots, boxes, measuring, plan)
+            run = args.kind(args, P, bots, boxes, measuring, plan)
             runs.append(run)
             seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
@@ -386,7 +387,7 @@ async def play(args, measuring, boxes, plan, legs, games, film=None):
             for n in seats.bots(True):
                 await bots.guest(n)
             ctx, P = await phone(browser, args, measuring, film)
-            run = Run(args, P, bots, boxes, measuring, plan)
+            run = args.kind(args, P, bots, boxes, measuring, plan)
             runs.append(run)
             seen, me, tokens = {}, {}, {}
             watched(P.page, me, seen, tokens)
@@ -457,6 +458,11 @@ def options():
         " the trace slows the phone, so its run's times are not numbers)",
     )
     a.add_argument(
+        "--at-rest",
+        action="store_true",
+        help="one game, each screen then left alone: what looking costs (at_rest.py)",
+    )
+    a.add_argument(
         "--width",
         type=int,
         default=None,
@@ -471,17 +477,6 @@ def options():
     return a
 
 
-def film_it(film, lost):
-    """The film's last line, its strips and its index (moments.json)."""
-    film.close()
-    pages = strip.draw(film.folder)
-    index = film.index(lost, pages)
-    print(
-        f"[phone-frames] film: {index['frames']} frames, {len(index['moments'])}"
-        f" moments, {sum(len(v) for v in pages.values())} strip pages in {film.folder}"
-    )
-
-
 def planned(args):
     """(the plan, the legs to play, the games to play) for `--moments` and `--games`."""
     film = bool(args.film)
@@ -494,6 +489,7 @@ def planned(args):
 
 def main():
     args = options().parse_args()
+    args.kind = at_rest.kind(args)
     args.width = phone_width(args.width, args.film)
     if args.list:
         print(script.describe(args.table))
@@ -528,7 +524,9 @@ def main():
                 play(args, True, boxes, plan, legs, games, film)
             )
             if film:
-                film_it(film, lost)
+                strip.film_it(film, lost)
+            if args.at_rest:
+                sys.exit(at_rest.finish(args, runs, gpu, lost))
         except (LookupError, RuntimeError) as e:
             print(f"[phone-frames] the game could not be played: {e}", file=sys.stderr)
             sys.exit(2)
