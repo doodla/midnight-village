@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
@@ -321,7 +322,9 @@ class _EndBoardViewState extends State<EndBoardView>
             // A touch anywhere settles the reveal; it is no button of its own,
             // and the controls under it take the same touch.
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _settle(),
+            onPointerDown: (down) {
+              if (!FootGuard.dropped(down)) _settle();
+            },
             child: fade == null
                 ? page
                 : FadeTransition(opacity: fade, child: page),
