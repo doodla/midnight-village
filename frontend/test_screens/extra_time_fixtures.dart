@@ -3,7 +3,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
-import '../test/helpers/extra_time_lobby.dart';
+import '../test/helpers/extra_time.dart';
 import '../test/helpers/finger.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
@@ -23,6 +23,7 @@ Future<void> _atZero(
     me,
     learned: const {Cue.hold},
     clock: DateTime.parse(me['deadline'] as String),
+    before: (s) => answerExtraTime(s, withExtraTime(me)),
   );
   await setup.settle(tester);
   for (final name in picks) {

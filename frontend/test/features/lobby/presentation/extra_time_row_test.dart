@@ -5,7 +5,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/value_stepper.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
-import '../../../helpers/extra_time_lobby.dart';
+import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/table_setup.dart';
 
@@ -13,7 +13,6 @@ import '../../../helpers/table_setup.dart';
 // a choice. The server's lobby carries the length beside the others once it
 // knows it; the recorded lobbies are an older server's (`serveExtraTime`).
 
-const _key = 'night_extra_seconds';
 const _name = 'Extra time';
 const _caption = 'To finish choosing';
 
@@ -21,7 +20,7 @@ Future<TableSetup> _openDeck(WidgetTester tester, {int? extra}) async {
   // An older server's lobby, whatever the recorded one has.
   final lobby = v2Lobby('created_with_defaults');
   for (final part in ['lengths', 'length_ranges']) {
-    (lobby[part] as Map<String, dynamic>).remove(_key);
+    (lobby[part] as Map<String, dynamic>).remove(extraTimeKey);
   }
   final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Ana');
   if (extra != null) await serveExtraTime(tester, setup, seconds: extra);
@@ -77,7 +76,7 @@ void main() {
     await pressLikeAFinger(tester, more);
     await tester.pump(const Duration(milliseconds: 300));
     expect(setup.patches, [
-      {_key: 60},
+      {extraTimeKey: 60},
     ]);
     expect(_row(tester).stepper.onHigher, isNull, reason: '60 is the most');
     await setup.close(tester);
