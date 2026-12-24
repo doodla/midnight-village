@@ -314,8 +314,6 @@ def finish(numbers: list[str], say=print) -> None:
             )
         say(f"merged #{pull['number']}")
     say('On main. "Deployed Check" puts it live and says what the release carried.')
-    if git("ls-remote", "origin", f"refs/heads/{branch}").stdout:
-        say(f"Once it is green, delete the branch: git push origin --delete {branch}")
 
 
 def promote_live_branches() -> list[str]:

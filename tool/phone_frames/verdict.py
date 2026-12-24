@@ -17,6 +17,9 @@ a side a verdict called something in 87% of them, at 3 in 33%, at 4 (the default
 called every moment level. Plain non-overlap of ranges, simulated on the lab's own
 noise, called something in 93% at 3 runs a side.
 
+Those 13 runs were of the JavaScript build, the default until 24 Dec 2026. The rates are
+not measured again on the WebAssembly build, the default now, whose noise may differ.
+
 A small shift on every moment passes that rule every time (Flutter 3.50: head slower
 on 16 of 16, 15 called level), so `across` reads all moments together: a sign test on
 the paired medians, printed only, never a verdict.

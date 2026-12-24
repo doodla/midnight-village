@@ -258,24 +258,25 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   /// so (this game still its newest, at its results). That seat is put
   /// ([seatFromServer]: no read) and 02 follows from the event itself; its
   /// lobby is read as it opens. Only where play again comes from: the end
-  /// board of this game (`/me/table/` names it, finished). Anywhere else
-  /// this phone is behind (it missed the end: read, never guess), and while
-  /// its own play again is out its answer seats it, with the lobby: false,
-  /// and the table is read as for any event.
+  /// board of this game (`/me/table/` names it, finished), which stands
+  /// before the first `/me/` answers too, so nothing here reads the game.
+  /// Anywhere else this phone is behind (it missed the end: read, never
+  /// guess), and while its own play again is out its answer seats it, with
+  /// the lobby: false, and the table is read as for any event.
   /// A deal heard first on the table's lobby (a guest's end board holds it)
   /// makes this play again old news: the deal has seated the phone, and
   /// nothing moves it back.
   bool _seatBackAtTable() {
     if (_playingAgain || !_named) return false;
-    final code = _game.server.lobbyCode;
-    if (ref.read(lobbyProvider(code).exists)) {
-      final started = ref.read(lobbyProvider(code)).value?.startedGameId;
+    final table = ref.read(myTableProvider).value;
+    if (table == null) return false;
+    final lobby = lobbyProvider(table.lobbyCode);
+    if (ref.read(lobby.exists)) {
+      final started = ref.read(lobby).value?.startedGameId;
       if (started != null && started != gameId) return true;
     }
-    final table = ref.read(myTableProvider).value;
-    if (table?.status != TableStatus.finished) return false;
     final viewer = _viewer;
-    if (table == null || viewer == null) return false;
+    if (table.status != TableStatus.finished || viewer == null) return false;
     seatFromServer(ref, viewer, table.backToWaiting());
     return true;
   }
