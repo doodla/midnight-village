@@ -129,7 +129,11 @@ def test_the_owners_report_says_it_in_words_and_counts_only() -> None:
     assert spec and spec.loader
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
-    line = "  3 or more in one hour: it would have rung on 1 day (the server's own failures: 1 day;"
+    line = (
+        "  3 or more in one hour: it would have rung on 1 day (the server's own failures: "
+        "1 day; phones that got a server error: 0 days). Not in it, lost taps: 2 days"
+    )
+    got["at"]["3"]["lost_taps"] = 2
     rows = FieldSummary.objects.order_by("-id")
     for built in (report.build([]), report.build(rows)):
         assert line in tool.text({**built, "would_have_rung": got})

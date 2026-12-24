@@ -49,7 +49,7 @@ def add(word: str) -> None:
 
 def on_failure(*, word: str, error: BaseException | None, **_: Any) -> None:
     """Count one failure as it is handled. Never raises, and does not ask a database
-    that just could not be reached (the watch between merges sees that one)."""
+    that just could not be reached: such an outage is counted by nobody."""
     if _unreachable(error):
         return
     try:
@@ -101,8 +101,10 @@ def totals() -> dict[str, dict[str, int]]:
     day = timezone.now() - timedelta(hours=24)
     last_day: dict[str, int] = {}
     last_30_days: dict[str, int] = {}
-    for word, hour, n in ServerCount.objects.order_by("word").values_list(
-        "word", "hour", "n"
+    for word, hour, n in (
+        ServerCount.objects.filter(hour__gte=timezone.now() - timedelta(days=KEEP_DAYS))
+        .order_by("word")
+        .values_list("word", "hour", "n")
     ):
         last_30_days[word] = last_30_days.get(word, 0) + n
         if hour >= day:

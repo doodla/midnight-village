@@ -1,7 +1,7 @@
 # apps.observe: what the live app measures of itself
 
 The phones' own speed, kept for the owner (`docs/dev/deploy-vercel.md`, "Seeing the live app").
-No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
+No game logic; of the rest it imports `apps.core` only.
 
 - `POST /api/observe/summary/` (`views.SummaryView`): one summary from the app's field recorder
   (`frontend/lib/core/perf/field_summary.dart`), at each game's end or as a tab is hidden:

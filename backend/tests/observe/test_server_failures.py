@@ -240,7 +240,7 @@ class TestASocket:
 @pytest.mark.django_db
 def test_the_report_tells_the_last_day_from_the_month_in_plain_words() -> None:
     hour = timezone.now().replace(minute=0, second=0, microsecond=0)
-    for ago, n in ((1, 2), (50, 3)):
+    for ago, n in ((1, 2), (50, 3), (24 * 45, 7)):
         ServerCount.objects.create(
             word="timer_failed", hour=hour - timedelta(hours=ago), n=n
         )
