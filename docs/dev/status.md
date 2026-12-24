@@ -28,7 +28,7 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - #34 rename yourself while at a table.
 - #28 polish passes, screen by screen.
 - #12 rerun the cold-read playtest on the real screens.
-- Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`.
+- Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`; #33 small sounds.
 
 ## Follow-ups (found by builders and reviewers)
 
