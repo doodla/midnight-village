@@ -89,7 +89,7 @@ touch the thing its rule is about.
 ## The other rules
 
 - **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
-- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
+- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`; back online: `readOnReturn`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
 - **Taps change what others can see at once, never on the response, through the one `Outbox`;
