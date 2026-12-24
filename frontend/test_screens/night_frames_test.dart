@@ -233,7 +233,13 @@ void main() {
     await s.close(tester);
   });
 
-  for (final role in ['werewolf_pack', 'mason', 'villager', 'minion']) {
+  for (final role in [
+    'werewolf_pack',
+    'mason',
+    'villager',
+    'minion',
+    'insomniac',
+  ]) {
     testWidgets('asks $role: the own card lifts its edge, a tap shows it, it '
         'covers', (tester) async {
       await _phone(tester);
@@ -255,7 +261,7 @@ void main() {
         ) {
           await tester.pump(_step);
         }
-        await film.run(tester, const Duration(milliseconds: 3000), 'asks');
+        await film.run(tester, const Duration(milliseconds: 2400), 'asks');
       } else {
         for (var i = 0; i < 75; i++) {
           await tester.pump(_step);
@@ -277,7 +283,7 @@ void main() {
         await film.run(tester, const Duration(milliseconds: 85), 'down');
         await finger.up();
         await film.run(tester, const Duration(milliseconds: 340), 'shown');
-        await film.run(tester, const Duration(milliseconds: 4500), 'shown');
+        await film.run(tester, const Duration(milliseconds: 5300), 'shown');
         await film.run(tester, const Duration(milliseconds: 500), 'covered');
       }
       debugDisableShadows = true;

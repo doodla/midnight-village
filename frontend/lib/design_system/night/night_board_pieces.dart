@@ -12,6 +12,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   bool get _peeked;
   bool get _looked;
   void _looks();
+  void _shows(bool shown);
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
@@ -37,7 +38,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  onTapDown: (_) => _putAway(),
+                  // Looked at on a tap, a finger resting on it keeps it.
+                  onTapDown: (_) {
+                    if (_opened) _putAway();
+                  },
                 ),
               ),
             ),
@@ -312,9 +316,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       open: _opened || _peeked,
       onRevealed: _looks,
       faceKey: widget.link?.face,
-      onRevealChanged: (shown) {
-        if (!shown) _putAway();
-      },
+      sheet: widget.prompt.sleeps && !_opened ? NightBoard.sheet : null,
+      onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => Pressable(
         builder: (context, press, child) => GestureDetector(
@@ -344,7 +347,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 owner: seat.token,
                 selected: _picks.contains(const SelfPick()),
                 teaching: teaching,
-                asks: !_looked,
+                asks: widget.prompt.sleeps && !_looked,
                 onTap: pick,
               ),
             ),

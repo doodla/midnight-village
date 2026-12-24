@@ -1,29 +1,32 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
+import '../feel/phase_change.dart';
 import '../layout/space.dart';
 
-/// A card asking to be looked at: its lower edge lifts off the table, as a
-/// player's thumb lifts a card to peek at it, stays a breath and lies down
-/// again, now and then while [asks]. What is under it is never drawn. Every
-/// phone's card does the same at the same moments, whatever the role.
-/// Reduce motion: it lies still.
+/// A card asking to be looked at: its lower edge comes a little off the
+/// table, as a thumb lifts a card to peek at it, and lies down again. Once as
+/// the screen comes to rest, once more if it still [asks] after [again], and
+/// no more. What is under it is never drawn, only its shadow. Every phone's
+/// card does the same, whatever the role. Reduce motion: it lies still.
 class LiftedEdge extends StatefulWidget {
   const LiftedEdge({super.key, required this.asks, required this.child});
 
   final bool asks;
   final Widget child;
 
-  /// From one lift to the next, and the lift's own parts.
-  static const every = Duration(milliseconds: 3600);
-  static const first = Duration(milliseconds: 700);
-  static const up = Duration(milliseconds: 320);
-  static const stands = Duration(milliseconds: 420);
-  static const down = Duration(milliseconds: 260);
+  static const first = Duration(milliseconds: 400);
+  static const again = Duration(seconds: 9);
+  static const up = Duration(milliseconds: 380);
+  static const stands = Duration(milliseconds: 360);
+  static const down = Duration(milliseconds: 320);
+  static final lift = up + stands + down;
 
   /// How far the edge swings up round the card's top.
-  static const swing = 52 * math.pi / 180;
+  static const swing = 38 * math.pi / 180;
 
   @override
   State<LiftedEdge> createState() => _LiftedEdgeState();
@@ -33,83 +36,114 @@ class _LiftedEdgeState extends State<LiftedEdge>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(
     vsync: this,
-    duration: LiftedEdge.every,
+    duration: LiftedEdge.lift,
   );
+  Animation<double>? _change;
+  Timer? _next;
+  var _begun = false;
 
-  double _at(Duration d) => d.inMicroseconds / LiftedEdge.every.inMicroseconds;
-
-  double get _lift {
-    final t = _clock.value;
-    final a = _at(LiftedEdge.first);
-    final b = a + _at(LiftedEdge.up);
-    final c = b + _at(LiftedEdge.stands);
-    final d = c + _at(LiftedEdge.down);
-    if (t <= a || t >= d) return 0;
-    if (t < b) return Curves.easeOutBack.transform((t - a) / (b - a));
-    if (t < c) return 1;
-    return 1 - Motion.fall.transform((t - c) / (d - c));
-  }
-
-  void _run() {
-    final play = widget.asks && !MediaQuery.disableAnimationsOf(context);
-    if (play && !_clock.isAnimating) {
-      _clock.repeat();
-    } else if (!play && _clock.isAnimating) {
-      _clock
-        ..stop()
-        ..value = 0;
-    }
-  }
+  static final _height = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Motion.curve)),
+      weight: LiftedEdge.up.inMilliseconds.toDouble(),
+    ),
+    TweenSequenceItem(
+      tween: ConstantTween(1),
+      weight: LiftedEdge.stands.inMilliseconds.toDouble(),
+    ),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Motion.fall)),
+      weight: LiftedEdge.down.inMilliseconds.toDouble(),
+    ),
+  ]);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _run();
+    if (_begun) return;
+    final scope = ChangeScope.maybeOf(context);
+    _change?.removeStatusListener(_changed);
+    _change = scope?.change == null ? null : scope!.clock;
+    _change?.addStatusListener(_changed);
+    if (_change?.isCompleted ?? true) _begin();
+  }
+
+  void _changed(AnimationStatus status) {
+    if (status.isCompleted) _begin();
+  }
+
+  void _begin() {
+    if (_begun) return;
+    _begun = true;
+    _next = Timer(LiftedEdge.first, () {
+      _play();
+      _next = Timer(LiftedEdge.again, _play);
+    });
+  }
+
+  void _play() {
+    if (!mounted || !widget.asks || MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    _clock.forward(from: 0);
   }
 
   @override
   void didUpdateWidget(LiftedEdge old) {
     super.didUpdateWidget(old);
-    _run();
+    if (old.asks && !widget.asks) _clock.value = 1;
   }
 
   @override
   void dispose() {
+    _next?.cancel();
+    _change?.removeStatusListener(_changed);
     _clock.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _clock,
-    builder: (context, child) {
-      final lift = _lift;
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // The dark under the lifted card, on its own place.
-          if (lift > 0)
-            Positioned.fill(
-              bottom: Space.lg,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(
-                    0xFF05060F,
-                  ).withValues(alpha: 0.38 * lift.clamp(0, 1)),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          Transform(
-            alignment: Alignment.topCenter,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0022)
-              ..rotateX(-LiftedEdge.swing * lift),
-            child: child,
-          ),
-        ],
-      );
-    },
-    child: widget.child,
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _Shadow(_clock.drive(_height)),
+    child: AnimatedBuilder(
+      animation: _clock,
+      builder: (context, child) => Transform(
+        alignment: Alignment.topCenter,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0018)
+          ..rotateX(-LiftedEdge.swing * _height.evaluate(_clock)),
+        child: child,
+      ),
+      child: widget.child,
+    ),
   );
+}
+
+/// The lifted edge's shadow on the table: wider, softer and paler the higher
+/// it is, and with no edge of its own.
+class _Shadow extends CustomPainter {
+  _Shadow(this.height) : super(repaint: height);
+
+  final Animation<double> height;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final up = height.value;
+    if (up <= 0) return;
+    final spread = lerpDouble(0, Space.sm, up)!;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        Space.xs - spread / 2,
+        size.height * 0.5,
+        size.width - Space.xs + spread / 2,
+        size.height - Space.lg,
+      ),
+      Paint()
+        ..color = Color.fromRGBO(10, 12, 30, lerpDouble(0.5, 0.3, up)!)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 6 * up),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Shadow old) => old.height != height;
 }

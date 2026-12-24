@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +101,9 @@ class NightBoard extends ConsumerStatefulWidget {
 
   /// The dress the live screen has (`dress` null): the one source the test
   /// pages and their sweeps read, never a second constant.
+  /// A sleeper's own card, open: as tall whatever it is.
+  static const sheet = 0.8;
+
   static const defaultDress = Dress.paper;
 
   final List<NightSeat> seats;
@@ -203,11 +207,17 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
-  /// A tap on "You" shows it for its reading time, on a board that asks
-  /// nothing (on one that asks, a tap picks). It keeps no board up.
+  /// A sleeper looks at their own card after a tap on it or on the button:
+  /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
+  /// finger resting on it keeps it. It keeps no board up, and nobody waits
+  /// for it.
   @override
   var _peeked = false;
   Timer? _covers;
+  var _resting = false;
+
+  /// The card shows, in whatever way.
+  var _showing = false;
 
   /// The player looked at their card on this board: it asks no more.
   @override
@@ -218,13 +228,29 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (!_looked) setState(() => _looked = true);
   }
 
+  @override
+  void _shows(bool shown) {
+    if (!shown) _putAway();
+    void show() {
+      if (mounted && shown != _showing) setState(() => _showing = shown);
+    }
+
+    // The face hides in a build when the board takes it away.
+    SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks
+        ? SchedulerBinding.instance.addPostFrameCallback((_) => show())
+        : show();
+  }
+
   void _peek() {
     setState(() => _peeked = _looked = true);
     _covers?.cancel();
     if (MediaQuery.accessibleNavigationOf(context)) return;
     _covers = Timer(
       widget.face.readingTime(MediaQuery.textScalerOf(context)),
-      _putAway,
+      () {
+        if (!_resting) _putAway();
+      },
     );
   }
 
@@ -299,10 +325,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   void _fingerDown() {
     if (_opened) _lifting = true;
+    if (_peeked) _resting = true;
   }
 
   void _fingerUp() {
     if (_lifting) setState(() => _lifting = false);
+    if (_resting) {
+      _resting = false;
+      _putAway();
+    }
   }
 
   @override
@@ -356,7 +387,11 @@ class _NightBoardState extends ConsumerState<NightBoard>
       if (!_looked) {
         return PrimaryButton(label: NightCopy.lookAtCard, onPressed: _peek);
       }
-      return const PrimaryButton.done(label: NightCopy.nothingToDo);
+      // Nothing is said under the open card: it may say something to do.
+      return Visibility.maintain(
+        visible: !_showing && !_peeked,
+        child: const PrimaryButton.done(label: NightCopy.nothingToDo),
+      );
     }
     if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);
     if (!widget.prompt.rule.fits(_picks)) {

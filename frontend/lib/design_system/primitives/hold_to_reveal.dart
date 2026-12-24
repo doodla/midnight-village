@@ -10,6 +10,7 @@ import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../faces/face_content.dart';
 import '../faces/held_face.dart';
+import '../faces/held_face_place.dart';
 import '../layout/space.dart';
 import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
@@ -89,6 +90,7 @@ class HoldToReveal extends StatefulWidget {
     this.open = false,
     this.clearOf,
     this.faceKey,
+    this.sheet,
   });
 
   /// The face is up by itself, on its first page, while this is true (a
@@ -107,6 +109,9 @@ class HoldToReveal extends StatefulWidget {
   /// Where the face drawn over the screen is, for a screen that takes it over
   /// as this one goes.
   final GlobalKey? faceKey;
+
+  /// Its height over its width, whatever the secret ([HeldFace.within]).
+  final double? sheet;
 
   final Widget cover;
 
@@ -289,7 +294,6 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (mounted && !_visible && _portal.isShowing) _portal.hide();
   }
 
-  /// [touch], in the cover's own box, as a share of its size.
   /// Where [touch] is on the card, as a share of its size where it was last
   /// laid out (a hold is taken at the start of a frame, before its layout).
   Offset _shareOf(Offset touch) {
@@ -563,37 +567,23 @@ class _HoldToRevealState extends State<HoldToReveal>
             ).dy,
             math.max(aboveEnds, top + width * HeldFace.openShape),
           );
-    final roomAbove = reaches - top;
-    final roomBelow = bottom - belowStarts;
-    final double x = (touch.dx - width / 2).clamp(
-      Space.gutter,
-      math.max(Space.gutter, screen.width - Space.gutter - width),
-    );
-    final face = IgnorePointer(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
-        ),
-        child: HeldFace(
-          key: widget.faceKey,
-          content: widget.face,
-          page: math.max(0, _showings - 1),
-          announce: _shown == _Shown.activated,
-        ),
+    return HeldFacePlace(
+      left: (touch.dx - width / 2).clamp(
+        Space.gutter,
+        math.max(Space.gutter, screen.width - Space.gutter - width),
       ),
-    );
-    return Stack(
-      children: [
-        if (roomAbove >= roomBelow)
-          Positioned(
-            left: x,
-            width: width,
-            bottom: screen.height - reaches,
-            child: face,
-          )
-        else
-          Positioned(left: x, width: width, top: belowStarts, child: face),
-      ],
+      width: width,
+      above: (from: top, to: reaches),
+      below: (from: belowStarts, to: bottom),
+      screen: screen.height,
+      sheet: widget.sheet,
+      face: HeldFace(
+        key: widget.faceKey,
+        content: widget.face,
+        page: math.max(0, _showings - 1),
+        announce: _shown == _Shown.activated,
+        fill: widget.sheet != null,
+      ),
     );
   }
 }
