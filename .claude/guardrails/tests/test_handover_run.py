@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -23,6 +24,7 @@ import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_run  # noqa: E402
 import heavy  # noqa: E402
+import job_run  # noqa: E402
 from waits import BOUND, until  # noqa: E402
 
 PY = sys.executable
@@ -284,6 +286,32 @@ class Background(Tip):
         handover_run.start(path)
         self.finish(path)
         self.assertEqual(ran.read_text(), "x")
+
+    def test_a_run_seen_before_it_wrote_its_name_is_waited_for(self):
+        lock = Path(self.tmp.name) / "a.lock"
+        fd = heavy.open_lock(lock)
+        self.assertTrue(heavy.try_lock(fd))
+        named = {"pid": os.getpid(), "head": self.head}
+        late = threading.Timer(0.3, heavy.write_info, (fd, named))
+        late.start()
+        self.assertEqual(job_run.holder(lock), named)
+        late.join()
+        job_run.let_go(fd)
+        self.assertIsNone(job_run.holder(lock))
+
+        following = heavy.open_lock(lock)
+        self.addCleanup(os.close, following)
+        self.assertTrue(heavy.try_lock(following))
+        with unittest.mock.patch.object(job_run, "NAMING", 0.1):
+            self.assertEqual(
+                job_run.holder(lock), {"pid": 0}, "the ended run's name is still there"
+            )
+
+    def test_a_run_that_ended_leaves_no_name_behind(self):
+        _state, path = self.state([("quick", ".", [PY, "-c", "pass"])])
+        handover_run.start(path)
+        self.finish(path)
+        self.assertEqual(heavy.read_info(handover_run.lock_path()), {})
 
     def test_a_tip_that_moves_during_the_run_stops_it_and_never_says_ready(self):
         _state, path = self.state(

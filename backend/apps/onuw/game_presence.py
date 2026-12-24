@@ -14,6 +14,8 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db import transaction
+from django.db.models import F, JSONField, Value
+from django.db.models.expressions import CombinedExpression
 from django.db.models.functions import Now
 from django.utils import timezone
 
@@ -30,42 +32,55 @@ from .protocol import (
 logger = logging.getLogger(__name__)
 
 
-def _evaluate_presence(game: Game, *, announce: bool = True) -> None:
+def _evaluate_presence(
+    game: Game, *, announce: bool = True, then: Callable[[], None] | None = None
+) -> None:
     """Re-check whether the look stage / the night window / the talk / the vote can
     now proceed.
 
     The caller holds the Game row lock. Called when a grace period ends, and when
     a phone comes back. If the stage stays open, ``announce`` tells the table the
-    count again (``needed`` and who is pending may have changed).
+    count again (``needed`` and who is pending may have changed). ``then`` runs
+    after the commit, once whatever there was to tell is sent.
     """
+    count = None
     if game.phase == Phase.NIGHT and game.current_wave in NIGHT_WINDOWS:
         night_flow._advance_if_ready(game)
     elif in_look_stage(game) or game.phase == Phase.DISCUSSION:
         if not voting._advance_stage_if_ready(game) and announce:
-            count = (
-                readiness.talk_progress(game)
-                if game.phase == Phase.DISCUSSION
-                else readiness.look_progress(game)
-            )
-            basics._send_after_commit(
-                [(f"game_{game.id}", {"type": "progress", **count})]
-            )
+            count = readiness.stage_progress(game)
     elif game.phase == Phase.VOTING:
         if readiness._votes_ready(game):
             voting.reveal_votes(game)
         elif announce:
-            basics._send_after_commit(
-                [
-                    (
-                        f"game_{game.id}",
-                        {"type": "progress", **readiness.vote_progress(game)},
-                    )
-                ]
-            )
+            count = readiness.vote_progress(game)
+    basics._send_after_commit(
+        [(f"game_{game.id}", {"type": "progress", **count})] if count else [],
+        then=then,
+    )
+
+
+def _note_drop_told(pr: PlayerRole) -> None:
+    """Remember that this drop's grace period is dealt with, so ``ensure_timers``
+    does not plan its timer again. One statement on one row, no Game lock: it adds
+    its key and leaves the phone's taps in ``asked``, and writes nothing when the
+    player came back meanwhile."""
+    if pr.disconnected_at is None:
+        return
+    PlayerRole.objects.filter(pk=pr.pk, disconnected_at=pr.disconnected_at).update(
+        asked=CombinedExpression(
+            F("asked"),
+            "||",
+            Value(readiness.drop_mark(pr.disconnected_at), output_field=JSONField()),
+            output_field=JSONField(),
+        )
+    )
 
 
 def _grace_expired(game_id: Any, user_id: int) -> None:
-    """Timer callback: a dropped player's grace period has run out."""
+    """Timer callback: a dropped player's grace period has run out. The drop is
+    marked as told only after the count is sent: a firing that is lost, fails or
+    cannot send leaves no mark, and the next read or beat plans it again."""
     try:
         with transaction.atomic():
             try:
@@ -90,7 +105,12 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
                     {"game_id": str(game_id), "user_id": user_id},
                 )
                 return
-            _evaluate_presence(game)
+            told = readiness.drop_is_told(pr)
+            _evaluate_presence(
+                game,
+                announce=not told,
+                then=None if told else lambda: _note_drop_told(pr),
+            )
     except Exception:
         logger.exception(
             "Grace-period callback failed for game %s player %s", game_id, user_id

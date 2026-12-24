@@ -57,7 +57,7 @@ def table(db):
     )
     client = APIClient()
     client.force_authenticate(user=host)
-    with patch("apps.core.views.get_channel_layer", return_value=None):
+    with patch("apps.core.effects.get_channel_layer", return_value=None):
         yield lobby, host, client
 
 
@@ -217,7 +217,7 @@ class TestWhoAndWhen:
                     target=tap, args=({"voting_seconds": 50 + i}, barrier)
                 ),
             ]
-            with patch("apps.core.views.get_channel_layer", return_value=None):
+            with patch("apps.core.effects.get_channel_layer", return_value=None):
                 for t in threads:
                     t.start()
                 for t in threads:
