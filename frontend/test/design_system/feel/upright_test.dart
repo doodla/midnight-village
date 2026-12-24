@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,7 @@ double _ink(WidgetTester tester) => tester
 
 var _taps = 0;
 
-Widget _app() => MaterialApp(
+Widget _app({Widget? home}) => MaterialApp(
   theme: skinTheme(skinsUnderTest.values.first),
   builder: (context, child) => LostFingers(
     child: GroundScope(
@@ -57,27 +58,30 @@ Widget _app() => MaterialApp(
       child: Upright(child: child!),
     ),
   ),
-  home: Scaffold(
-    body: Builder(
-      builder: (context) => ListView(
-        children: [
-          const TextField(),
-          TextButton(
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (_) => const SizedBox(height: 200, child: Text('sheet')),
-            ),
-            child: const Text('open'),
+  home:
+      home ??
+      Scaffold(
+        body: Builder(
+          builder: (context) => ListView(
+            children: [
+              const TextField(),
+              TextButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (_) =>
+                      const SizedBox(height: 200, child: Text('sheet')),
+                ),
+                child: const Text('open'),
+              ),
+              GestureDetector(
+                onTap: () => _taps++,
+                child: const SizedBox(height: 300, child: Text('tap')),
+              ),
+              const SizedBox(height: 900),
+            ],
           ),
-          GestureDetector(
-            onTap: () => _taps++,
-            child: const SizedBox(height: 300, child: Text('tap')),
-          ),
-          const SizedBox(height: 900),
-        ],
+        ),
       ),
-    ),
-  ),
 );
 
 void main() {
@@ -87,6 +91,9 @@ void main() {
       Size(750, 331),
       Size(568, 232),
       Size(932, 353),
+      Size(932, 430),
+      Size(956, 440),
+      Size(998, 448),
     ]) {
       test('at $size', () => expect(heldSideways(size), isTrue));
     }
@@ -96,6 +103,8 @@ void main() {
       (Size(430, 300), 'a large phone, its keyboard open'),
       (Size(768, 954), 'a tablet'),
       (Size(1024, 690), 'a tablet on its side'),
+      (Size(960, 600), 'a small tablet on its side'),
+      (Size(960, 496), 'a small tablet on its side, under browser bars'),
       (Size(1280, 800), 'a desktop window'),
     ]) {
       test('not at $size: $what', () => expect(heldSideways(size), isFalse));
@@ -117,9 +126,26 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
   });
 
-  testWidgets('typed text, the cursor and the scroll are where they were', (
-    tester,
-  ) async {
+  testWidgets(
+    'a low window of a computer is never covered; a phone of that size is',
+    (tester) async {
+      for (final size in const [Size(910, 422), Size(853, 400)]) {
+        _hold(tester, size);
+        await tester.pumpWidget(const ProviderScope(child: App()));
+        await tester.pump();
+        expect(_sign, switch (defaultTargetPlatform) {
+          TargetPlatform.android || TargetPlatform.iOS => findsOneWidget,
+          _ => findsNothing,
+        }, reason: '$size');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 30));
+      }
+    },
+    variant: TargetPlatformVariant.all(),
+  );
+
+  testWidgets('typed text and the scroll are where they were; the keyboard '
+      'stays away until the field is tapped', (tester) async {
     _hold(tester, _upright);
     await tester.pumpWidget(_app());
     await tester.enterText(find.byType(TextField), 'Wilhelmina');
@@ -131,16 +157,80 @@ void main() {
     list.position.jumpTo(30);
     await tester.pump();
     final field = tester.state(find.byType(EditableText));
+    final focus = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode;
     await _turn(tester, _sideways);
     expect(tester.testTextInput.isVisible, isFalse, reason: 'no keyboard');
-    await _turn(tester, _upright);
+    for (final size in const [Size(360, 280), _upright]) {
+      await _turn(tester, size);
+      expect(focus.hasFocus, isFalse, reason: '$size');
+      expect(tester.testTextInput.isVisible, isFalse, reason: '$size');
+    }
     expect(tester.state(find.byType(EditableText)), same(field));
     expect(find.text('Wilhelmina'), findsOneWidget);
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
-      isTrue,
-    );
     expect(list.position.pixels, 30);
+    list.position.jumpTo(0);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.byType(TextField));
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  group('under the cover the app is laid out as when last upright', () {
+    late BoxConstraints room;
+    late MediaQueryData media;
+    Future<void> covered(WidgetTester tester) async {
+      _hold(tester, _upright);
+      tester.view.padding = const FakeViewPadding(top: 40);
+      tester.view.viewPadding = const FakeViewPadding(top: 40, bottom: 20);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpWidget(
+        _app(
+          home: LayoutBuilder(
+            builder: (context, constraints) {
+              room = constraints;
+              media = MediaQuery.of(context);
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      );
+      tester.view.padding = const FakeViewPadding(left: 50);
+      tester.view.viewPadding = const FakeViewPadding(left: 50);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await _turn(tester, _sideways);
+      expect(_sign, findsOneWidget);
+    }
+
+    testWidgets('its room', (tester) async {
+      await covered(tester);
+      expect(room.biggest, _upright);
+    });
+    testWidgets('the size it reads', (tester) async {
+      await covered(tester);
+      expect(media.size, _upright);
+    });
+    testWidgets('the keyboard it reads', (tester) async {
+      await covered(tester);
+      expect(media.viewInsets, const EdgeInsets.only(bottom: 250));
+    });
+    testWidgets('the notch it reads', (tester) async {
+      await covered(tester);
+      expect(media.padding, const EdgeInsets.only(top: 40));
+      expect(media.viewPadding, const EdgeInsets.only(top: 40, bottom: 20));
+    });
+    testWidgets('and by the phone as it is, once upright again', (
+      tester,
+    ) async {
+      await covered(tester);
+      tester.view.padding = FakeViewPadding.zero;
+      await _turn(tester, const Size(360, 700));
+      expect(room.biggest, const Size(360, 700));
+      expect(media.size, const Size(360, 700));
+      expect(media.viewInsets, EdgeInsets.zero);
+    });
   });
 
   testWidgets('an open sheet is covered, and still open after', (tester) async {
@@ -199,7 +289,7 @@ void main() {
     );
   });
 
-  for (final size in const [Size(568, 232), Size(640, 280), Size(932, 353)]) {
+  for (final size in const [Size(568, 232), Size(640, 280), Size(998, 448)]) {
     testWidgets('all the way round at $size the sheet is tall, whole on the '
         'screen and clear of the words', (tester) async {
       _hold(tester, size);
