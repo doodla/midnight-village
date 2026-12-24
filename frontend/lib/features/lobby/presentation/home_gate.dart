@@ -79,7 +79,11 @@ class HomeGate extends ConsumerWidget {
     // follows, must not be dropped between 01 and the table's shell (a second
     // read, and the opening shown for it, between 01 and 02).
     if (auth is AuthAuthenticated) {
-      ref.listen(myTableProvider, (_, _) {});
+      ref.listen(myTableProvider, (_, table) {
+        if (table.value != null) {
+          ref.read(joinFlowProvider.notifier).atTable();
+        }
+      });
       // 01's last failure ("Not sent.", a refusal) belongs to 01: once the
       // phone is anywhere else, it is gone, so it can never show up later,
       // after a Leave, as a failure of something that worked.

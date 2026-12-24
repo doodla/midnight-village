@@ -125,6 +125,7 @@ class DoorWatch extends Notifier<DoorAsking> {
         return false;
       }
       _over ??= _now;
+      if (_hidden) return false;
     }
     return flow.knock();
   }

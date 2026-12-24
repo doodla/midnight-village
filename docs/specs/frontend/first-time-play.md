@@ -189,7 +189,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
 - The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
-  Leave. Seated by itself at the next game; asks only while on screen.
+  Leave. Seated by itself at the next game; asks only while on screen. No answer: "Try again", no `LostSign`.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)

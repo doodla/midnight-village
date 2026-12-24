@@ -18,6 +18,10 @@ import '../../../helpers/table_setup.dart';
 const _code = 'V9YC2J';
 const _join = '/lobbies/$_code/join/';
 const _table = '/lobbies/$_code/';
+const _leave = '/lobbies/$_code/leave/';
+
+void _leaves(TableSetup s) =>
+    s.http.answer('POST', _leave, ContractSamples.map('http/lobby/left'));
 
 void _playing(TableSetup s, {String status = 'in_game'}) => s.http
   ..answer(
@@ -191,11 +195,7 @@ void main() {
     final s = await _ben(tester);
     _playing(s, status: 'waiting');
     s.http.answer('POST', _join, ContractSamples.map('http/lobby/joined'));
-    s.http.answer(
-      'POST',
-      '/lobbies/$_code/leave/',
-      ContractSamples.map('http/lobby/left'),
-    );
+    _leaves(s);
     final held = s.http.hold(method: 'POST', path: _join);
     await _wait(tester, const Duration(seconds: 6));
     expect(held.length, 1);
@@ -203,7 +203,7 @@ void main() {
     await s.settle(tester);
     held.releaseAll();
     await s.settle(tester);
-    expect(s.count('POST', '/lobbies/$_code/leave/'), 1);
+    expect(s.count('POST', _leave), 1);
     expect(find.byType(JoinView), findsOneWidget);
     await s.close(tester);
   });
@@ -249,6 +249,103 @@ void main() {
     await _wait(tester, const Duration(seconds: 6));
     expect(said(BannerCopy.offline), findsNothing);
     expect(find.byType(DoorScreen), findsOneWidget);
+    await s.close(tester);
+  });
+
+  // The seat is learned from /me/table/, before the knock's own answer or
+  // without it.
+  for (final late in [false, true]) {
+    testWidgets('seated while away, the answer ${late ? 'late' : 'lost'}: at '
+        'the table, and Leave there is a clean 01', (tester) async {
+      final s = await _ben(tester);
+      _playing(s, status: 'waiting');
+      _leaves(s);
+      s.http.answer('POST', _join, ContractSamples.map('http/lobby/joined'));
+      final held = s.http.hold(method: 'POST', path: _join);
+      await _wait(tester, const Duration(seconds: 6));
+      expect(held.length, 1);
+      _go(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+      await tester.pump();
+      _open(s);
+      _go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+      await s.settle(tester);
+      expect(_seated, findsOneWidget);
+      if (late) held.releaseAll();
+      await _wait(tester, const Duration(seconds: 12));
+      await s.settle(tester);
+      expect(_seated, findsOneWidget, reason: 'the seat is not given back');
+
+      s.offTheTableOnceLeft(_code);
+      final joins = _joins(s);
+      await pressLikeAFinger(tester, find.text(CommonCopy.leave).first);
+      await s.settle(tester);
+      await _wait(tester, const Duration(seconds: 12));
+      expect(find.byType(DoorScreen), findsNothing);
+      expect(find.byType(JoinView), findsOneWidget);
+      expect(_joins(s), joins);
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('Leave, and the seat on its way gets no answer: given back', (
+    tester,
+  ) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'waiting');
+    _leaves(s);
+    s.http.answer('POST', _join, 'Server Error', status: 503);
+    final held = s.http.hold(method: 'POST', path: _join);
+    await _wait(tester, const Duration(seconds: 6));
+    await pressLikeAFinger(tester, find.text(CommonCopy.leave));
+    await s.settle(tester);
+    held.releaseAll();
+    await s.settle(tester);
+    expect(s.count('POST', _leave), 1);
+    expect(find.byType(JoinView), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('Leave, then Join again: the old seat is not given back', (
+    tester,
+  ) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'waiting');
+    _leaves(s);
+    s.http.answer('POST', _join, ContractSamples.map('http/lobby/joined'));
+    final held = s.http.hold(method: 'POST', path: _join);
+    await _wait(tester, const Duration(seconds: 6));
+    await pressLikeAFinger(tester, find.text(CommonCopy.leave));
+    await s.settle(tester);
+    _open(s);
+    await pressLikeAFinger(tester, find.text(JoinCopy.joinTable));
+    await s.settle(tester);
+    await tester.enterText(find.byType(TextField).last, _code);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.text(JoinCopy.join));
+    await tester.pump(const Duration(milliseconds: 200));
+    held.releaseAll();
+    await _wait(tester, const Duration(seconds: 2));
+    await s.settle(tester);
+    expect(s.count('POST', _leave), 0);
+    expect(_seated, findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('closed in the minute after the game: 01 says it is closed', (
+    tester,
+  ) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(seconds: 6));
+    s.http.answer(
+      'POST',
+      _join,
+      ContractSamples.map('http/lobby/join_not_found'),
+      status: 404,
+    );
+    await _wait(tester, const Duration(seconds: 3));
+    await s.settle(tester);
+    expect(find.text(BannerCopy.tableClosed), findsOneWidget);
     await s.close(tester);
   });
 }

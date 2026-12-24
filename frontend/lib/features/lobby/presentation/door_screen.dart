@@ -187,6 +187,7 @@ class DoorView extends StatelessWidget {
                 maintainState: true,
                 child: Semantics(
                   container: true,
+                  liveRegion: asking == DoorAsking.stopped,
                   child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
                 ),
               ),

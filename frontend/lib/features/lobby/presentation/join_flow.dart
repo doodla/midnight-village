@@ -158,6 +158,9 @@ class JoinFlow extends _$JoinFlow {
 
   Future<bool> Function()? _again;
 
+  /// The table left at its door, until the next way in.
+  String? _left;
+
   /// Starts a table as [name]. True when the player is at it. The answer is
   /// the new table's lobby: 02 shows it without reading it again (nobody
   /// else knows the code yet, so nothing can have changed).
@@ -203,10 +206,7 @@ class JoinFlow extends _$JoinFlow {
         wanted: waiting,
       );
       if (!waiting()) {
-        // They tapped Leave while it was on its way: the seat is given back.
-        await playerRequest(
-          (door) => ref.read(lobbyServiceProvider).leaveLobby(door, code),
-        );
+        await _giveBack(code);
         return true;
       }
       await _seated(auth.user.id, lobby);
@@ -214,13 +214,43 @@ class JoinFlow extends _$JoinFlow {
     } on NoLongerWanted {
       return true;
     } catch (e) {
-      if (!waiting()) return true;
-      if (_codeOf(e) == 'lobby_closed') return false;
       final said = _bannerFor(e);
+      if (!waiting()) {
+        // No answer: the table may have seated them all the same.
+        if (said.retry) await _giveBack(code);
+        return true;
+      }
+      if (_codeOf(e) == 'lobby_closed') return false;
       if (said.retry) rethrow;
+      if (e is NotFoundException) {
+        doorGone();
+        return true;
+      }
       state = said;
       return true;
     }
+  }
+
+  /// The seat a knock took after they tapped Leave. Not one they have by
+  /// now (`/me/table/` said so first, or they joined again).
+  Future<void> _giveBack(String code) async {
+    if (!ref.mounted || _left != code) return;
+    ref.read(lobbySeedProvider).clear();
+    try {
+      await playerRequest(
+        (door) => ref.read(lobbyServiceProvider).leaveLobby(door, code),
+        wanted: () => ref.mounted && _left == code,
+      );
+    } catch (e) {
+      logger.d('The seat was not given back ($e)');
+      // Still seated? Then the app shows the table, whose Leave works.
+      if (ref.mounted && _left == code) ref.invalidate(myTableProvider);
+    }
+  }
+
+  /// This phone has a seat, however it learned so: it waits at no door.
+  void atTable() {
+    if (state.door != null) state = const JoinFlowState();
   }
 
   /// The table waited at is gone: 01 says so.
@@ -232,6 +262,7 @@ class JoinFlow extends _$JoinFlow {
 
   /// "Leave" while waiting: 01, clean.
   void leaveDoor() {
+    _left = state.door;
     if (state.door != null) state = const JoinFlowState();
   }
 
@@ -280,6 +311,7 @@ class JoinFlow extends _$JoinFlow {
   }) async {
     if (state.busy != null) return false;
     _again = () => _run(way, name, sit, code: code);
+    _left = null;
     state = JoinFlowState(busy: way);
     ref.read(tableSendingsProvider.notifier).dropAll();
     ref.read(lobbySeedProvider).clear();
