@@ -217,6 +217,30 @@ def server_text(server: dict[str, Any]) -> list[str]:
     return ["", "The server's own failures:", *(lines or ["  none in 30 days"])]
 
 
+def rung_text(rung: dict[str, Any]) -> list[str]:
+    """On how many days an alarm raised by play would have rung; it told nobody."""
+    if not rung:  # a server from before it
+        return []
+
+    def days(n: int) -> str:
+        return f"{n} day{'' if n == 1 else 's'}"
+
+    return [
+        "",
+        f"An alarm that is only tried out (it tells nobody), all builds and phones since "
+        f"{rung['since'][:10]} (UTC days). A game ended on {days(rung['days_played'])}, "
+        f"{rung['summaries_at_game_end']} summaries (about one per phone in each game).",
+        *(
+            f"  {n} or more in one hour: it would have rung on {days(at['days'])} "
+            f"(the server's own failures: {days(at['server'])}; phones that got a "
+            f"server error: {days(at['requests'])}). Not in it, lost taps: "
+            f"{days(at['lost_taps'])}"
+            for n, at in rung["at"].items()
+        ),
+        "  A lost tap may be one bad line, or a last vote that did arrive.",
+    ]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -278,7 +302,8 @@ def text(report: dict[str, Any]) -> str:
             else "no summaries yet (the live app sends one per game)."
         )
         server = server_text(report.get("server") or {})
-        return "\n".join([f"Field report: {why}", *server])
+        rung = rung_text(report.get("would_have_rung") or {})
+        return "\n".join([f"Field report: {why}", *server, *rung])
     out.append(
         f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
         f"rest the play before a tab was hidden), {report['first'][:13]}h to "
@@ -355,6 +380,7 @@ def text(report: dict[str, Any]) -> str:
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
     out.extend(server_text(report.get("server") or {}))
+    out.extend(rung_text(report.get("would_have_rung") or {}))
     out.extend(groups_text(report))
     return "\n".join(out)
 
