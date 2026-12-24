@@ -48,6 +48,7 @@ def test_the_recorded_report_prints_every_part() -> None:
     assert "412 s after the phone's last request" in printed
     assert "froze for a second or more: 1 phone of 1 measured, worst 1.4 s" in printed
     assert "  android chrome: 0 of 1" in printed
+    assert "Opening the game" not in printed, "one opening says nothing"
     assert "build faf62a1 · canvaskit · android chrome: 1 summary" in printed
 
 
@@ -93,6 +94,28 @@ def test_each_phones_lost_line_is_printed() -> None:
 
     assert field_report.line_text([line])[-1] == "  iphone safari: 4 of 10"
     assert field_report.line_text([]) == []
+
+
+def test_opening_times_are_said_from_five_openings_on() -> None:
+    def leg(values: int) -> dict:
+        return {"p50": 2100.4, "p90": 5300, "worst": 9000, "values": values}
+
+    five = {"openings": 5, "first_frame_ms": leg(5), "engine_ms": leg(4)}
+    phones = [
+        {"device": "android chrome", **five},
+        {"device": "iphone safari", "openings": 4, "first_frame_ms": leg(4)},
+    ]
+
+    printed = field_report.opening_text(phones)
+
+    assert printed[-1] == "  android chrome: the first picture 2100/5300 (x5)"
+    assert field_report.opening_text(phones[1:]) == []
+    sample = json.loads(SAMPLE.read_text())
+    group = sample.get("body", sample)["by"][0]
+    assert "  Opening the game: the first picture 2100/5300 (x5)" in (
+        field_report.group_text(group | {"opening": five})
+    )
+    assert field_report.opening_text([]) == []
 
 
 def test_no_summaries_says_so() -> None:

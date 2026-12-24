@@ -23,7 +23,8 @@ No game logic; of the rest it imports `apps.core` only.
   counts, `last_day` and `last_30_days`; `would_have_rung`: on how many days an alarm raised by
   play would have rung (`rehearsal.py`; nothing rings). A tap that ended its stage can read as
   lost though it landed. `by`: the same per (commit, renderer, device, `isolated`, `fallback`),
-  newest first, `groups=N` of them (6; at most 12), `groups_left_out` the rest. `commit` and
+  newest first, `groups=N` of them (6; at most 12), `groups_left_out` the rest. `opening`: per
+  phone and per group, how long the game took to open, each opening once. `commit` and
   `renderer` pick before `last`; a bad value is 400. 60 an hour (`field_report`). `just
   field-report [args]` prints it, with `FIELD_REPORT_KEY` set (`tool/field_report.py`).
 - `FieldSummary`: `received_at`, `commit`, `device`, `body` (JSON).

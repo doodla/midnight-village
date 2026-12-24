@@ -156,3 +156,39 @@ def test_a_lost_line_is_counted_once_per_summary_and_apart_per_phone() -> None:
         {"device": "iphone safari", "summaries": 4, "lost": 2},
         {"device": "android chrome", "summaries": 1, "lost": 1},
     ]
+
+
+def test_each_opening_counts_once_and_a_build_that_sent_no_times_none() -> None:
+    def opened(first: int | None, **env: object) -> SimpleNamespace:
+        body = summary()
+        body["env"] |= {"first_frame_ms": first, "main_bundle_ms": 900} | env
+        return row(body)
+
+    same_page = [opened(2000), opened(2000), opened(2000)]
+    no_picture = opened(0, engine_ms=None)
+    del no_picture.body["env"]["first_frame_ms"]
+    got = report.build([*same_page, opened(4000), no_picture])
+
+    opening = got["by"][0]["opening"]
+    assert opening["openings"] == 3
+    assert opening["first_frame_ms"] == {
+        "p50": 2000,
+        "p90": 4000,
+        "worst": 4000,
+        "values": 2,
+    }
+    assert opening["main_bundle_ms"]["values"] == 3
+    assert opening["engine_ms"]["values"] == 2
+
+    other = opened(2000)
+    other.commit = "0ther"
+    iphone = opened(2000)
+    iphone.device = "iphone safari"
+    phones = report.build([*same_page, other, iphone])["opening"]
+    assert [(p["device"], p["openings"]) for p in phones] == [
+        ("android chrome", 2),
+        ("iphone safari", 1),
+    ]
+
+    silent = row(summary(env={"renderer": "canvaskit"}))
+    assert report.build([silent])["by"][0]["opening"] == {"openings": 0}

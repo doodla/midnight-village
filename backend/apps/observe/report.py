@@ -27,6 +27,10 @@ reloaded or was discarded mid-game. Neither splits a group.
 ``line``: per phone, in how many summaries its live connection was ``lost`` at least
 once (not how often: each failed try to open it again is one more). An unbroken game
 has none; ``opened`` says nothing, since a guest's end board opens the table's again.
+
+``opening``, per phone (all builds) and per group: ms from the page's opening until the app's main file and the
+drawing engine had come, and the first frame. Each opening counts once, though every
+summary of that page repeats its three times; a return and a first visit are not told apart.
 """
 
 from __future__ import annotations
@@ -56,6 +60,7 @@ MOST_GROUPS = 6
 MOST_GROUP_ROWS = 10
 MOST_GROUP_COLD = 3
 UNKNOWN = "unknown"
+OPENING = ("main_bundle_ms", "engine_ms", "first_frame_ms")
 
 
 def percentile(values: list[float], p: float) -> float | None:
@@ -247,6 +252,20 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
     }
 
 
+def _opening(rows: list[Any]) -> dict[str, Any]:
+    """``rows``: one kind of phone's."""
+    pages = {
+        (row.commit, *((row.body.get("env") or {}).get(name) for name in OPENING))
+        for row in rows
+    }
+    measured = [ms for _, *ms in pages if any(one is not None for one in ms)]
+    legs = {
+        name: [ms for ms in values if ms is not None]
+        for name, *values in zip(OPENING, *measured, strict=True)
+    }
+    return {"openings": len(measured), **_legs(legs, OPENING)}
+
+
 def _line(rows: list[Any]) -> list[dict[str, Any]]:
     by: dict[str, dict[str, int]] = {}
     for row in rows:
@@ -277,6 +296,7 @@ def _group(key: tuple[Any, ...], rows: list[Any]) -> dict[str, Any]:
         "first": wire_time(rows[-1].received_at),
         "last": wire_time(rows[0].received_at),
         **_parts(rows, MOST_GROUP_ROWS, MOST_GROUP_COLD),
+        "opening": _opening(rows),
     }
 
 
@@ -302,6 +322,10 @@ def build(rows: Iterable[Any], groups: int = MOST_GROUPS) -> dict[str, Any]:
         "devices": dict(sorted(devices.items(), key=lambda kv: -kv[1])),
         **_parts(rows, MOST_ROWS, MOST_LATEST_COLD),
         "line": _line(rows),
+        "opening": [
+            {"device": device, **_opening([r for r in rows if r.device == device])}
+            for device in sorted(devices, key=lambda d: (-devices[d], d))
+        ],
         "groups": len(grouped),
         "groups_left_out": max(0, len(grouped) - groups),
         "by": [_group(k, g) for k, g in list(grouped.items())[:groups]],

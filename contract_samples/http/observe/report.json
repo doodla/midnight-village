@@ -270,6 +270,30 @@
       "lost": 0
     }
   ],
+  "opening": [
+    {
+      "device": "android chrome",
+      "openings": 1,
+      "main_bundle_ms": {
+        "p50": 1650.0,
+        "p90": 1650.0,
+        "worst": 1650.0,
+        "values": 1
+      },
+      "engine_ms": {
+        "p50": 1200.0,
+        "p90": 1200.0,
+        "worst": 1200.0,
+        "values": 1
+      },
+      "first_frame_ms": {
+        "p50": 2310.0,
+        "p90": 2310.0,
+        "worst": 2310.0,
+        "values": 1
+      }
+    }
+  ],
   "groups": 1,
   "groups_left_out": 0,
   "by": [
@@ -534,6 +558,27 @@
         "died": 0,
         "reloaded": 0,
         "discarded": 0
+      },
+      "opening": {
+        "openings": 1,
+        "main_bundle_ms": {
+          "p50": 1650.0,
+          "p90": 1650.0,
+          "worst": 1650.0,
+          "values": 1
+        },
+        "engine_ms": {
+          "p50": 1200.0,
+          "p90": 1200.0,
+          "worst": 1200.0,
+          "values": 1
+        },
+        "first_frame_ms": {
+          "p50": 2310.0,
+          "p90": 2310.0,
+          "worst": 2310.0,
+          "values": 1
+        }
       }
     }
   ],

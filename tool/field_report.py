@@ -39,7 +39,7 @@ that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
 taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
 more, with the newest release (tool/field_since_release.py). Further down, per phone, in how
-many summaries the live connection was lost.
+many summaries the live connection was lost, and how long the game took to open (from five openings on).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -265,8 +265,48 @@ def heading(group: dict[str, Any]) -> str:
     )
 
 
+OPENING = (
+    ("main_bundle_ms", "the app's file"),
+    ("engine_ms", "the drawing engine"),
+    ("first_frame_ms", "the first picture"),
+)
+
+
+# Fewer openings than this say nothing, so nothing is printed of them.
+ENOUGH_OPENINGS = 5
+
+
+def _opening(one: dict[str, Any]) -> str | None:
+    if one.get("openings", 0) < ENOUGH_OPENINGS:
+        return None
+    legs = [
+        f"{what} {_spread(one[leg])} (x{one[leg]['values']})"
+        for leg, what in OPENING
+        if one.get(leg) and one[leg]["values"] >= ENOUGH_OPENINGS
+    ]
+    return ", ".join(legs) or None
+
+
+def opening_text(phones: list[dict[str, Any]]) -> list[str]:
+    """How long the game took to open, per kind of phone, all builds together."""
+    told = [
+        (phone["device"] or "?", said) for phone in phones if (said := _opening(phone))
+    ]
+    if not told:
+        return []
+    return [
+        "",
+        "Opening the game, ms median/90th until each had come (x openings, not phones; "
+        "first visits and returns together):",
+        *(f"  {device}: {said}" for device, said in told),
+    ]
+
+
 def group_text(group: dict[str, Any]) -> list[str]:
-    out = [heading(group), *trouble(group), "  Taps, ms median/90th: " + " ".join(LEGS)]
+    out = [heading(group), *trouble(group)]
+    if came := _opening(group.get("opening") or {}):
+        out.append(f"  Opening the game: {came}")
+    out.append("  Taps, ms median/90th: " + " ".join(LEGS))
     for tap in group["taps"]:
         legs = " ".join(_spread(tap["legs"].get(leg)) for leg in LEGS)
         idle = f" ({tap['idle']} started nothing)" if tap.get("idle") else ""
@@ -393,6 +433,7 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(opening_text(report.get("opening") or []))
     out.extend(line_text(report.get("line") or []))
     out.extend(server_text(report.get("server") or {}))
     out.extend(rung_text(report.get("would_have_rung") or {}))
