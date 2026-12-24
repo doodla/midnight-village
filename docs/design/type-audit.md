@@ -42,12 +42,6 @@ are not buttons). The room the smaller type freed is **not** used yet: a design 
 - The night board's title is the role's 24 at any width and text size (never under 0.8 of it, on two
   lines at most), tested in `board_sweep_test.dart`; the old "no smaller than main drew it" table is gone.
 
-## Left on purpose
-
-Each named in `type_guard_test.dart`: the fits (a role made smaller to fit its room: `FitLine`/`FitWords`, the
-board's one name size, the table's two-up name size, the hold cue word, the timer's unit "s"). Debug only
-(`frontend/lib/features/debug`, not a player's screen) is exempt.
-
 ## The guard
 
 - `frontend/test/design_system/skin/skin_contract_test.dart`: every role has a cap (names at most 16, questions 24,
