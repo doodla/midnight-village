@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/design_system/village/friend_house.dart';
@@ -97,6 +98,7 @@ void main() {
     await _hostPlaysAgain(tester, s);
     expect(_sky(tester).turn, SkyTurn.evening);
     expect(_sky(tester).homes, List.filled(6, HouseLight.lit));
+    expect(find.text(s.me['lobby_code'] as String), findsOneWidget);
     await tester.pump(Motion.playAgain + _ms);
     await tester.pump();
     expect(find.byType(SkyStage), findsNothing);
@@ -159,32 +161,60 @@ void main() {
     });
   }
 
-  testWidgets('a friend who leaves while it plays is gone from the table as '
-      'it ends, and no window on the hill jumps', (tester) async {
-    final s = await _atEnd(tester);
-    await _hostPlaysAgain(tester, s);
-    await tester.pump(_ms * 100);
-    final code = s.me['lobby_code'] as String;
-    final now = {...s.playedAgain(), 'code': code};
-    final players = (now['players'] as List).cast<Map<String, dynamic>>();
-    final gone = (players.last['user'] as Map)['display_name'] as String;
-    expect(find.text(gone), findsWidgets);
-    final without = {
-      ...now,
-      'rev': (now['rev'] as int) + 1,
-      'players': players.sublist(0, players.length - 1),
-    };
-    s.http.answer('GET', '/lobbies/$code/', without);
-    s.lobbyWs.addServerEvent(
-      jsonEncode({'type': 'lobby_update', 'data': without}),
-    );
-    await tester.pump(_ms * 100);
-    expect(_sky(tester).turn, SkyTurn.evening);
-    await tester.pump(Motion.playAgain);
-    await s.settle(tester);
-    expect(find.text(gone), findsNothing);
-    await s.close(tester);
-  });
+  // What the server tells the table while it plays, and who sits there then.
+  for (final what in ['leaves', 'sits down', 'drops']) {
+    testWidgets('a friend $what while it plays: the table has it right as it '
+        'ends, and it plays on', (tester) async {
+      final s = await _atEnd(tester);
+      await _hostPlaysAgain(tester, s);
+      await tester.pump(_ms * 100);
+      final code = s.me['lobby_code'] as String;
+      final now = {...s.playedAgain(), 'code': code};
+      final players = (now['players'] as List).cast<Map<String, dynamic>>();
+      final others = players.sublist(0, players.length - 1);
+      final last = players.last;
+      final name = (last['user'] as Map)['display_name'] as String;
+      final then = {
+        ...now,
+        'rev': (now['rev'] as int) + 1,
+        'players': switch (what) {
+          'leaves' => others,
+          'drops' => [
+            ...others,
+            {...last, 'connected': false},
+          ],
+          _ => [
+            ...players,
+            {
+              ...last,
+              'user': {'id': 990, 'display_name': 'Gus'},
+              'token': 'bell',
+            },
+          ],
+        },
+      };
+      s.http.answer('GET', '/lobbies/$code/', then);
+      s.lobbyWs.addServerEvent(
+        jsonEncode({'type': 'lobby_update', 'data': then}),
+      );
+      await tester.pump(_ms * 100);
+      expect(_sky(tester).turn, SkyTurn.evening);
+      await tester.pump(Motion.playAgain);
+      await s.settle(tester);
+      final rows = {
+        for (final row in tester.widgetList<PlayerRow>(find.byType(PlayerRow)))
+          row.name: row.away,
+      };
+      expect(rows.length, switch (what) {
+        'leaves' => 5,
+        'drops' => 6,
+        _ => 7,
+      });
+      expect(rows[name], what == 'leaves' ? null : what == 'drops');
+      expect(rows.containsKey('Gus'), what == 'sits down');
+      await s.close(tester);
+    });
+  }
 
   testWidgets('a guest is taken home with the host, in the middle of the '
       'reveal too', (tester) async {
