@@ -127,7 +127,8 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   /// True while a lobby fetch (the first load or a refetch) is in flight.
   /// Socket events arriving meanwhile are held and replayed, in order, on top
   /// of the fetched snapshot, so none is lost (the first load has no state to
-  /// apply them to) or overwritten by an older snapshot.
+  /// apply them to) or overwritten by an older snapshot. A `game_started` moves
+  /// the phone at once as well ([_startWhileReading]).
   bool _buffering = false;
   final List<dynamic> _buffered = [];
 
@@ -222,6 +223,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     // reading the lobby and this phone hearing about it is lost.
     _buffering = true;
     _buffered.clear();
+    _startsHeld.clear();
     final seed = ref.read(lobbySeedProvider).take(code);
     _readWhenUp = seed?.settled != true;
     _connectWebSocket(code);
@@ -303,13 +305,16 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   }
 
   void _handleWebSocketEvent(dynamic rawMessage) {
-    if (_buffering) {
-      _buffered.add(rawMessage);
-      return;
-    }
+    if (_buffering) _buffered.add(rawMessage);
     try {
       final message = _decoded(rawMessage);
       if (message == null) return;
+      if (_buffering) {
+        if (message case {'type': 'game_started', 'game_id': final String id}) {
+          _startWhileReading(id);
+        }
+        return;
+      }
 
       final type = message['type'] as String?;
       if (type == null) {
@@ -371,6 +376,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     // on top of it.
     _buffering = true;
     _buffered.clear();
+    _startsHeld.clear();
     try {
       final newState = await ref.read(lobbyServiceProvider).fetchLobby(code);
       if (!ref.mounted) return;
@@ -521,7 +527,13 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   /// invalidated by navigation, triggering dispose and WS cleanup.
   void _onGameStarted(Map<String, dynamic> message) {
     final id = message['game_id'] as String?;
-    if (id != null) _applyStartedGame(id);
+    if (id == null) return;
+    if (_working case final read?) {
+      gameId = id;
+      _working = _startReplayed(read, id);
+    } else {
+      _applyStartedGame(id);
+    }
   }
 
   /// Records the started game, flips the table to in-game, and puts this

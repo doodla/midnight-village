@@ -10,6 +10,7 @@ mixin _LobbySeat on _$LobbyNotifier {
   Future<void> refreshLobby();
   WebSocketChannelInterface? get _webSocket;
   SettingsLane get _lane;
+  void _applyStartedGame(String id);
 
   /// The table status `/me/table/` was last asked again for, from a lobby
   /// that said the table had moved on ([_askWhereIfMoved]): once per change.
@@ -81,6 +82,32 @@ mixin _LobbySeat on _$LobbyNotifier {
       ref.read(myTableProvider.exists) &&
       ref.read(myTableProvider).value?.gameId == gameId;
 
+  /// The starts acted on while the lobby read now out was awaited (each once),
+  /// with the table this phone held as each came.
+  final _startsHeld = <String, MyTable?>{};
+
+  MyTable? get _tableHeld =>
+      ref.read(myTableProvider.exists) ? ref.read(myTableProvider).value : null;
+
+  /// `game_started` while a lobby read is out: this phone moves at once (the
+  /// read may hang on a dead connection). It is held as well, to be marked on
+  /// the lobby that read brings ([_startReplayed]).
+  void _startWhileReading(String gameId) {
+    if (_startsHeld.containsKey(gameId) || _alreadyIn(gameId)) return;
+    _startsHeld[gameId] = _tableHeld;
+    _applyStartedGame(gameId);
+  }
+
+  /// A held start on the lobby [read] brought: the table is in that game. The
+  /// phone has moved already, unless where it sits is still being asked (no
+  /// lobby was loaded as the start came): this lobby says it now. Never when
+  /// the phone went anywhere since: a late read does not pull it back.
+  LobbyState _startReplayed(LobbyState read, String gameId) {
+    if (!_startsHeld.containsKey(gameId)) return read;
+    if (_tableHeld == _startsHeld[gameId]) _seatIn(gameId, lobby: read);
+    return read.copyWith(status: 'in_game', startedGameId: gameId);
+  }
+
   /// Puts this phone in the game [gameId] just started: the deal's answer or
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
@@ -88,8 +115,8 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// event is built from this phone's own player list, which may be behind
   /// (it left): the game's socket opening reads `/me/table/` behind it, and
   /// a `/me/` refused (not a player) reads it too (`LiveGameNotifier`).
-  void _seatIn(String gameId) {
-    final lobby = _current;
+  void _seatIn(String gameId, {LobbyState? lobby}) {
+    lobby ??= _current;
     final viewer = switch (ref.read(authProvider)) {
       AuthAuthenticated(:final user) => user.id,
       _ => null,
