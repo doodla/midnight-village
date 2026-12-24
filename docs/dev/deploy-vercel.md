@@ -30,8 +30,9 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
 
 * **Main's own checks run again only when something is in doubt** (`tool/main_round.py`). They are skipped
   when every required check already passed on exactly the merged files. They run in full for anything else,
-  every 25 changes, for the first merge a day after the last full round, and after a change to what checks or
-  builds the game. So what is live is at most 25 changes or a day of merges ahead of main's last full round.
+  every 25 changes, for the first merge a day after the last full round, after a round that was cut off, and
+  after a change to what checks or builds the game. So what is live is at most 25 changes or a day of merges
+  ahead of main's last full round.
   A test that fails only sometimes can show after the change is live: "main is red" says so, nothing takes the
   short way until main is green, and every merge is checked in full until a person closes the second issue
   ("Every merge is checked in full until somebody looks").

@@ -96,8 +96,9 @@ branch's own run after a merge, skipped on main only when these exact files alre
 (`tool/main_round.py`), and said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
-repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
-checks, builds or releases the game always waits for main: it could vouch for itself.
+repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and for a check main skipped
+what proved it. A change to what checks, builds or releases the game always waits for main: it could
+vouch for itself.
 Tools may still be joined and checked once, but never what the required checks or the release
 run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).

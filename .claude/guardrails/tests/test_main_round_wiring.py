@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
-import main_round  # noqa: E402
+import live_proof  # noqa: E402
 
 FOLDER = ROOT / ".github" / "workflows"
 HEAVY = ("backend-tests.yml", "flutter-tests.yml")
@@ -148,7 +148,7 @@ class TheFirstJob(unittest.TestCase):
         for name in HEAVY:
             job = jobs_of(code_of(name))["proof"]
             self.assertIn(f"run: uv run tool/main_round.py {name}\n", job)
-            self.assertRegex(job, rf"(?m)^    name: \w+ {main_round.FIRST_JOB}$")
+            self.assertRegex(job, rf"(?m)^    name: \w+ {live_proof.FIRST_JOB}$")
             self.assertIn("proved: ${{ steps.ask.outputs.proved }}", job)
             self.assertRegex(job, r"(?m)^ +id: ask$")
             # its own trouble costs a full round, and is not "main is red"

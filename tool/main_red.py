@@ -5,8 +5,8 @@
 # ///
 """Says when main is red, in one place, and takes it back when main is green.
 
-Every merge is checked again on main itself (the checks, the deployed check), and
-the recorded breaks once a week.
+A merge is checked again on main itself unless its files already passed every check
+(tool/main_round.py), and the recorded breaks run once a week.
 Two pull requests that were each green can still break main between them, and
 until now nobody was told: the next builder met the failure as if it were theirs.
 
@@ -16,7 +16,7 @@ Run by .github/workflows/main-red.yml after each of main's own runs:
   run: a newer merge replaces an older one's run);
 - a run failed and the issue is open: add a line to it;
 - a run passed and the issue is open: when the newest run of every watched
-  workflow on main has passed, close it.
+  workflow on main that was not skipped has passed, close it.
 
 usage: tool/main_red.py     (reads the run from the workflow's environment; needs `gh`)
 """
@@ -25,6 +25,8 @@ import json
 import os
 import subprocess
 import sys
+
+from live_proof import FIRST_JOB
 
 TITLE = "main is red"
 WATCHED = (
@@ -36,6 +38,7 @@ WATCHED = (
 )
 WEEKLY = "Guards bite"
 LIVE = "Deployed Check"
+ROUNDS = ("Backend Tests", "Flutter Tests")  # may be skipped (tool/main_round.py)
 
 
 def decide(
@@ -91,6 +94,15 @@ def open_issue() -> int | None:
     return next((i["number"] for i in found if i["title"].startswith(TITLE)), None)
 
 
+def skipped(run: dict) -> bool:
+    """A round skipped because its files had passed before: GitHub calls it a success, and
+    it says nothing of the red one it came after."""
+    jobs = json.loads(gh("run", "view", str(run["databaseId"]), "--json", "jobs"))
+    ended = {j["name"]: j["conclusion"] for j in jobs["jobs"]}
+    rest = {end for name, end in ended.items() if not name.endswith(FIRST_JOB)}
+    return len(ended) > 1 and rest == {"skipped"}
+
+
 def newest_passed(workflow: str) -> bool:
     """Its newest run on main itself passed, or it never ran there. A pull request's branch
     in someone's copy can be called main too. A run by hand counts for the weekly breaks
@@ -107,27 +119,28 @@ def newest_passed(workflow: str) -> bool:
             "--workflow",
             workflow,
             "--limit",
-            "20",
+            "40",
             "--json",
-            "conclusion,status,event,attempt",
+            "conclusion,status,event,attempt,databaseId",
         )
     )
     # the next try of the live game may be ten changes away: one that failed by hand counts,
     # run again and cut off too (tool/live_proof.py `tries`)
-    own = next(
-        (
-            r
-            for r in runs
-            if r["event"] in started
-            or (
-                workflow == LIVE
-                and r["conclusion"] != "success"
-                and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
-            )
-        ),
-        None,
-    )
-    return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
+    own = [
+        r
+        for r in runs
+        if r["event"] in started
+        or (
+            workflow == LIVE
+            and r["conclusion"] != "success"
+            and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
+        )
+    ]
+    for run in own:
+        passed = (run["status"], run["conclusion"]) == ("completed", "success")
+        if not (passed and workflow in ROUNDS and skipped(run)):
+            return passed
+    return not own
 
 
 def main() -> int:

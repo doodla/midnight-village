@@ -51,6 +51,7 @@ from live_proof import AT_MOST, LIVE_CHECK, MOVE_STEP, RELEASE, Doubt, NotYet, P
 
 REPO = "doodla/midnight-village"
 MOST = 4
+SKIPPED = 90  # seconds: no round that ran is this short
 TRIES = 5  # GitHub needs a moment to see that main moved under the next pull request
 STARTING = 120  # seconds GitHub may need to begin main's checks after a merge
 WAY_BACK = "revert-"  # the branches tool/revert_release.py makes
@@ -237,6 +238,8 @@ def in_the_way(proved: Proof) -> list[str]:
             for r in runs
             if r["conclusion"] == "success"
         ]
+        # a skipped round is over at once and says nothing of one that runs
+        took = [t for t in took if t > SKIPPED] or took
         for run in runs:
             age = clock() - seconds(run["run_started_at"])
             # a pull request from main, or a copy's main, is not main's own run

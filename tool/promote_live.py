@@ -371,23 +371,23 @@ def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
         return False
     say(
         f"the short way: all {len(required_checks())} required checks already passed on"
-        f" exactly this tree ({how}). Main still runs its own; if one fails, 'main is red'"
-        " says so and the short way closes until main is green."
+        f" exactly this tree ({how}). Main repeats them only at a doubt; if one fails then,"
+        " 'main is red' says so and the short way closes until main is green."
     )
     return True
 
 
 def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
-    """Until main's checks passed on `sha`, or `proved()` says they need not be waited
-    for (True; None: ask again; False: never)."""
+    """Until main's checks passed on `sha`, or `proved()` is True (None: ask again)."""
     required = required_checks()
     deadline = clock() + seconds
     asks = 0
     while True:
         failed, waiting = check_state(check_runs(sha), required)
+        if any(name.endswith("(skipped)") for name in failed):
+            failed, waiting = proof().where_skipped(sha)
         if failed and remote_head(MAIN.split("/", 1)[1]) != sha:
-            # a newer merge cancels this one's checks, which reads as a failure here, and
-            # this run with them: that merge's own run releases both, or says main is red
+            # a newer merge cut these off (they read as failed): its own run releases both
             waiting = failed
         elif failed:
             raise Refused(

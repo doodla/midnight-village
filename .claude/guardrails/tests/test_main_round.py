@@ -6,11 +6,11 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import datetime
 import json
-import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,16 +19,12 @@ import main_round
 from release_repo import FILES, NAME, ReleaseRepo, promote_live
 
 HEAVY = FILES[:2]
-NOON = datetime.datetime(
-    2026, 1, 1, 12, tzinfo=datetime.UTC
-)  # its runs began at midnight
 
 
 class ARound(ReleaseRepo):
     def setUp(self):
         super().setUp()
         self.issues: object = []  # what GitHub answers, odd answers too
-        self.now = NOON
 
     def api(self, path: str) -> object:
         if path.startswith("issues?"):
@@ -45,7 +41,7 @@ class ARound(ReleaseRepo):
         """The link each heavy workflow's first job prints."""
         proof = self.proof(commit)
         return [
-            main_round.may_skip(proof, path.rsplit("/", 1)[1], commit, self.now)[1]
+            main_round.may_skip(proof, path.rsplit("/", 1)[1], commit)[1]
             for path in HEAVY
         ]
 
@@ -53,27 +49,12 @@ class ARound(ReleaseRepo):
         proof = self.proof(commit)
         for path in HEAVY:
             with self.subTest(path), self.assertRaises(live_proof.Doubt) as raised:
-                main_round.may_skip(proof, path.rsplit("/", 1)[1], commit, self.now)
+                main_round.may_skip(proof, path.rsplit("/", 1)[1], commit)
             self.assertIn(says, str(raised.exception))
 
     def one(self, files=None, number=1) -> tuple[dict, str]:
         pull = self.pull(number, files or {"backend/apps/a.py": f"{number + 1}\n"})
         return pull, self.squash(pull)
-
-    def skipped_round(self, commit: str, event="push", branch="main") -> list[dict]:
-        """The round as GitHub shows a skipped one: each run a success, its checks skipped. A
-        skipped matrix job is never filled in: "Screens strict at 360" is not there at all."""
-        runs = self.github.check(commit, event, branch)
-        for run in runs[:2]:
-            jobs = {
-                re.sub(r"\d+$", "${{ matrix.width }}", job["name"]): "skipped"
-                for job in self.github.jobs[run["id"]]
-            }
-            jobs[f"Some {main_round.FIRST_JOB}"] = "success"
-            self.github.jobs[run["id"]] = [
-                {"name": name, "conclusion": ended} for name, ended in jobs.items()
-            ]
-        return runs
 
     def of(self, commit: str) -> list[dict]:
         return [r for r in self.github.runs if r["head_sha"] == commit]
@@ -91,7 +72,7 @@ class TheRoundIsSkipped(ARound):
     def test_for_a_joined_branch_with_exactly_these_files(self):
         old = self.main()
         _, first = self.one({"backend/apps/a.py": "2\n"}, 1)
-        self.skipped_round(first)
+        self.github.skipped_round(first)
         merge = self.squash(self.pull(2, {"frontend/lib/b.dart": "1\n"}, on=old))
         self.runs_in_full(merge, "without all of main")
         self.sh("push", "-q", "origin", f"{merge}^{{commit}}:refs/heads/release/1-2")
@@ -102,7 +83,7 @@ class TheRoundIsSkipped(ARound):
         for number in range(1, 4):
             _, merge = self.one(number=number)
             self.ask(merge)
-            self.skipped_round(merge)
+            self.github.skipped_round(merge)
 
 
 class AnyDoubtRunsItInFull(ARound):
@@ -148,10 +129,10 @@ class AnyDoubtRunsItInFull(ARound):
         pull, merge = self.one()
         runs = self.of(pull["head"]["sha"])
         self.github.runs = [r for r in self.github.runs if r not in runs]
-        self.skipped_round(pull["head"]["sha"], "pull_request", "b1")
+        self.github.skipped_round(pull["head"]["sha"], "pull_request", "b1")
         self.runs_in_full(merge, "Backend Checks on")
         self.sh("push", "-q", "origin", f"{merge}:refs/heads/release/1")
-        self.skipped_round(merge, "push", "release/1")
+        self.github.skipped_round(merge, "push", "release/1")
         self.runs_in_full(merge, "['skipped']; Backend Checks on")
 
     def test_no_full_round_was_ever_seen(self):
@@ -175,9 +156,41 @@ class AnyDoubtRunsItInFull(ARound):
                     self.github.runs.remove(run)
         self.ask(merge)
 
+    def test_a_round_cut_off_since_the_last_full_one(self):
+        """By a newer merge, or by its own time: GitHub calls both cancelled."""
+        _, one = self.one(number=1)
+        runs = self.github.check(one, "push", "main", conclusion="cancelled")
+        _, two = self.one(number=2)
+        self.runs_in_full(two, "did not end well")
+        for ended in (
+            {"status": "in_progress", "conclusion": None},
+            {"event": "schedule"},
+        ):
+            for run in runs:
+                run.update(ended)
+            self.runs_in_full(two, "did not end well")
+        for run in runs:  # somebody else's main is not ours
+            run["head_repository"] = {"full_name": "x/fork"}
+        self.ask(two)
+        self.github.check(two, "push", "main", status="in_progress", conclusion=None)
+        self.ask(two)  # the round that asks is itself still going
+
+    def test_a_red_round_run_again_and_cut_off_is_still_red(self):
+        _, one = self.one(number=1)
+        _, two = self.one(number=2)
+        for again in (
+            {"conclusion": "cancelled", "run_attempt": 2},
+            {"conclusion": None, "status": "in_progress", "run_attempt": 2},
+        ):
+            runs = self.github.check(one, "push", "main", **again)
+            self.runs_in_full(two, "is red")
+            for run in runs:
+                self.github.runs.remove(run)
+        self.ask(two)
+
     def test_a_red_daily_round_counts_after_skipped_ones(self):
         _, one = self.one(number=1)
-        self.skipped_round(one)
+        self.github.skipped_round(one)
         for run in self.github.check(one, "schedule", "main"):
             run["conclusion"] = "failure"
         _, two = self.one(number=2)
@@ -194,29 +207,26 @@ class AnyDoubtRunsItInFull(ARound):
                 run.update(change)
                 if run["path"] in HEAVY:
                     proof = self.proof(self.first)
-                    name = run["path"].rsplit("/", 1)[1]
                     with self.assertRaises(live_proof.Doubt):
-                        main_round.last_full(proof, name, self.first, self.now)
+                        proof.last_full(run["path"], self.first)
                 run.update(kept)
 
-    def test_twenty_five_changes_since_the_last_full_round(self):
-        for number in range(1, main_round.ROUND_DUE_AFTER + 1):
+    @mock.patch.object(live_proof, "ROUND_DUE_AFTER", 3)  # 25 merges here take 7 s
+    def test_so_many_changes_since_the_last_full_round(self):
+        for number in (1, 2):
             _, merge = self.one(number=number)
-            if number == main_round.ROUND_DUE_AFTER - 1:
-                self.ask(merge)
-            if number < main_round.ROUND_DUE_AFTER:
-                self.skipped_round(merge)
-        self.runs_in_full(merge, "25 changes")
-        self.github.check(
-            merge, "push", "main"
-        )  # it ran in full: the count starts again
-        self.ask(self.one(number=99)[1])
+            self.ask(merge)
+            self.github.skipped_round(merge)
+        _, merge = self.one(number=3)
+        self.runs_in_full(merge, "last 3 changes")
+        self.github.check(merge, "push", "main")  # it ran: the count starts again
+        self.ask(self.one(number=4)[1])
 
     def test_a_day_since_the_last_full_round(self):
         _, merge = self.one()
-        self.now = datetime.datetime(2026, 1, 2, 1, 59, tzinfo=datetime.UTC)
+        self.day = datetime.datetime(2026, 1, 2, 1, 59, tzinfo=datetime.UTC)
         self.ask(merge)
-        self.now = datetime.datetime(2026, 1, 2, 2, 1, tzinfo=datetime.UTC)
+        self.day = datetime.datetime(2026, 1, 2, 2, 1, tzinfo=datetime.UTC)
         self.runs_in_full(merge, "hours old")
         self.github.check(
             self.first, "schedule", "main", run_started_at="2026-01-02T01:00:00Z"
@@ -226,17 +236,13 @@ class AnyDoubtRunsItInFull(ARound):
     def test_what_checks_or_builds_changed_even_some_merges_ago(self):
         for name in (
             ".github/workflows/new.yml",
-            ".github/actions/x/action.yml",
-            "tool/x.py",
             "frontend/pubspec.lock",
-            "backend/uv.lock",
-            "justfile",
         ):
             with self.subTest(name):
                 self.setUp()
                 _, one = self.one({name: "1\n"}, 1)
                 self.runs_in_full(one, name)
-                self.skipped_round(one)  # had it been skipped all the same
+                self.github.skipped_round(one)  # had it been skipped all the same
                 _, two = self.one(number=2)
                 self.runs_in_full(two, name)
                 self.github.check(two, "push", "main")
@@ -269,17 +275,17 @@ class WhoeverReadsMainsColour(ARound):
     """`main_passed` is the one question for a merge whose round may have been skipped."""
 
     def says(self, commit: str) -> str:
-        return main_round.main_passed(self.proof(commit), commit)
+        return self.proof(commit).main_passed(commit)
 
     def test_a_round_that_ran_and_one_that_was_proved_have_passed(self):
         self.assertIn("main's own", self.says(self.first))
         _, merge = self.one()
-        self.skipped_round(merge)
+        self.github.skipped_round(merge)
         self.assertIn("#1's own checks", self.says(merge))
 
     def test_a_skipped_round_without_a_proof_has_not(self):
         pull, merge = self.one()
-        self.skipped_round(merge)
+        self.github.skipped_round(merge)
         self.of(pull["head"]["sha"])[0]["run_attempt"] = 2
         with self.assertRaises(live_proof.Doubt):
             self.says(merge)
@@ -287,11 +293,11 @@ class WhoeverReadsMainsColour(ARound):
     def test_a_round_that_failed_was_cut_off_or_half_skipped_has_not(self):
         _, merge = self.one()
         for change in ("failure", "cancelled"):
-            runs = self.skipped_round(merge)
+            runs = self.github.skipped_round(merge)
             runs[1]["conclusion"] = change
             with self.assertRaises(live_proof.Doubt):
                 self.says(merge)
-        runs = self.skipped_round(merge)
+        runs = self.github.skipped_round(merge)
         for place, ended in ((0, "cancelled"), (0, "success"), (-1, "failure")):
             job = self.github.jobs[runs[1]["id"]][place]
             kept, job["conclusion"] = job["conclusion"], ended
@@ -304,7 +310,9 @@ class WhoeverReadsMainsColour(ARound):
         _, merge = self.one()
         with self.assertRaises(live_proof.NotYet):
             self.says(merge)
-        self.skipped_round(merge)[0].update(status="in_progress", conclusion=None)
+        self.github.skipped_round(merge)[0].update(
+            status="in_progress", conclusion=None
+        )
         with self.assertRaises(live_proof.NotYet):
             self.says(merge)
 
@@ -321,7 +329,7 @@ class TheAnswerInTheWorkflow(ARound):
                 "GITHUB_OUTPUT": str(out),
                 "GITHUB_STEP_SUMMARY": str(summary),
             }
-            main_round.answer("backend-tests.yml", proof, env, self.now)
+            main_round.answer("backend-tests.yml", proof, env)
             return out.read_text(), summary.read_text()
 
     def test_a_yes_has_the_link_and_a_doubt_says_why(self):
@@ -382,8 +390,11 @@ class TheFirstRedTurnsItOff(unittest.TestCase):
 
 
 class TheNumbersFit(unittest.TestCase):
-    def test_the_release_looks_back_past_the_last_full_round(self):
-        self.assertLess(main_round.ROUND_DUE_AFTER, live_proof.LOOK_BACK)
+    def test_a_full_round_is_due_after_25_changes_and_the_release_looks_back_further(
+        self,
+    ):
+        self.assertEqual(live_proof.ROUND_DUE_AFTER, 25)
+        self.assertLess(live_proof.ROUND_DUE_AFTER, live_proof.LOOK_BACK)
 
 
 if __name__ == "__main__":

@@ -8,11 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+import live_proof  # noqa: E402
 import promote_live  # noqa: E402
 
 NAME = "doodla/midnight-village"
@@ -102,6 +105,21 @@ class GitHub:
             made.append(run)
         return made
 
+    def skipped_round(self, commit: str, event="push", branch="main") -> list[dict]:
+        """The round as GitHub shows a skipped one: each run a success, its checks skipped. A
+        skipped matrix job is never filled in: "Screens strict at 360" is not there at all."""
+        runs = self.check(commit, event, branch)
+        for run in runs[:2]:
+            jobs = {
+                re.sub(r"\d+$", "${{ matrix.width }}", job["name"]): "skipped"
+                for job in self.jobs[run["id"]]
+            }
+            jobs[f"Some {live_proof.FIRST_JOB}"] = "success"
+            self.jobs[run["id"]] = [
+                {"name": name, "conclusion": ended} for name, ended in jobs.items()
+            ]
+        return runs
+
     def live_check(
         self, commit: str, conclusion: str = "success", tried: str = "success"
     ) -> dict:
@@ -187,6 +205,8 @@ class ReleaseRepo(unittest.TestCase):
         self.github = GitHub(self)
         self.github.check(self.first, "push", "main")
         self.github.live_check(self.first)
+        self.day = datetime(2026, 1, 1, 12, tzinfo=UTC)  # the runs began at midnight
+        self.enterContext(mock.patch.object(live_proof, "now", lambda: self.day))
         self.addCleanup(setattr, promote_live, "ROOT", promote_live.ROOT)
         promote_live.ROOT = self.seen
         self.addCleanup(setattr, promote_live, "git", promote_live.git)

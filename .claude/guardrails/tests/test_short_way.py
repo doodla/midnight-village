@@ -119,6 +119,29 @@ class Release(ReleaseRepo):
         self.assertIn("main is red", said)
         self.assertEqual(promote_live.remote_head("live-server"), self.first)
 
+    def test_the_slow_way_takes_a_skipped_round_by_its_proof_never_by_its_colour(self):
+        merge = self.merged()
+        self.github.skipped_round(merge)
+        ran = next(r for r in self.github.runs if r["head_branch"] == "b1")
+        ran["run_attempt"] = 2
+        code, said = self.release("--no-short-way")
+        self.assertEqual(code, 1)
+        self.assertIn("second attempt", said)
+        self.assertEqual(promote_live.remote_head("live-server"), self.first)
+        ran["run_attempt"] = 1
+        code, said = self.release("--no-short-way")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(promote_live.remote_head("live-server"), merge)
+
+    def test_one_round_skipped_and_the_other_still_going_is_waited_for(self):
+        merge = self.merged()
+        going = self.github.skipped_round(merge)[1]
+        going.update(status="in_progress", conclusion=None)
+        self.at[90] = lambda: going.update(status="completed", conclusion="success")
+        code, said = self.release("--no-short-way")
+        self.assertEqual(code, 0, said)
+        self.assertTrue(90 <= self.now < 300, self.now)
+
     def test_a_live_branch_that_moved_since_the_checkout_is_seen_where_it_is_now(self):
         merge = self.merged()
         self.checkout()
