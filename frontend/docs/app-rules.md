@@ -120,4 +120,5 @@ touch the thing its rule is about.
   The one other sheet is this phone's settings: a layer over every screen, not a route, so the screen under it goes on.
 - **The bottom left corner of every screen is the settings cog's: a foot is a `FootRow` (the big button over the middle 0.6 of the width, a quiet thing at its right)**
   (`frontend/lib/features/settings/README.md`).
-- **This phone's settings are decided in one place each: movement by `MediaQuery.disableAnimations` (set by `LessMovement`; Flutter's own animations get the same choice from the app's binding, `ChosenMovement`), vibration in `Haptics`**; never a second check beside it.
+- **This phone's settings are decided in one place each: movement by `MediaQuery.disableAnimations` (set by `LessMovement`), vibration in `Haptics`**; never a second check beside it.
+  Flutter's own animations get the same choice from the app's binding (`ChosenMovement`).
