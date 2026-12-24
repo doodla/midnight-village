@@ -428,6 +428,9 @@ async def play(args):
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]
         await run.tap("deal", "^Start the game", ["Look first"])
         game = seen["game"]
+        # Each bot opens the game: the table does not wait long for one who never did.
+        for n in names:
+            await bots.me(game, n)
         await run.quiet()
         try:
             if "04 your card" in by:
