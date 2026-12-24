@@ -1434,6 +1434,22 @@
       "description": "The Tanner is voted out: the Tanner wins."
     },
     {
+      "name": "http/game/results_ten_moved",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "Ten players: the Robber, the Troublemaker and the Drunk each move the Drunk's card; a Werewolf is voted out."
+    },
+    {
+      "name": "http/game/results_ten_none_moved",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/results/",
+      "status": 200,
+      "description": "Ten players: a Doppelganger who copied the Robber and the Robber take nothing, the Troublemaker is in the centre; nobody is hanged."
+    },
+    {
       "name": "http/game/results_three_players",
       "kind": "http",
       "method": "GET",
