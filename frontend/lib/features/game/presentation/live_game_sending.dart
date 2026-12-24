@@ -154,9 +154,16 @@ mixin _LiveGameSending on _$LiveGameNotifier {
         if (item.request case AckRequest(:final seen)) {
           _acked = math.max(_acked ?? 0, seen);
         }
-      case ChooseAnswer.stale:
+      case ChooseAnswer.already:
         // Shown until the fetch lands, so the tap does not flicker off first.
         _setOutbox(box.withCurrent(_confirming(item)));
+        unawaited(refresh());
+      case ChooseAnswer.stale:
+        _setOutbox(
+          box.withCurrent(
+            item.copyWith(leg: Leg.notStored, confirmAfter: _sentFetches + 1),
+          ),
+        );
         _settleHeard(item.lane);
         unawaited(refresh());
       case ChooseAnswer.refused:

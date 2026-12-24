@@ -92,10 +92,13 @@ touch the thing its rule is about.
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **Taps change what others can see at once, never on the response, through the one `Outbox`;
+- **A tap puts its button down at once; only what the server has says done:**
+  draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
+- **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
+  the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
-  A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
+  A taken choose's answer carries the results and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
   The library is `copy.dart`, one part file per screen's words (`vote_copy.dart`, `table_copy.dart`, ...);

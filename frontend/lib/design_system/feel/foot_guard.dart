@@ -91,6 +91,15 @@ class FootGuardScope extends InheritedWidget {
   static FootGuard? of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<FootGuardScope>()?.guard;
 
+  /// [tap], telling the guard that the player acted ([FootGuard.acted]).
+  static VoidCallback? telling(BuildContext context, VoidCallback? tap) =>
+      tap == null
+      ? null
+      : () {
+          of(context)?.acted();
+          tap();
+        };
+
   @override
   bool updateShouldNotify(FootGuardScope old) => false;
 }

@@ -530,6 +530,28 @@ void main() {
         expect(bundled, declared, reason: 'a piece nothing declares');
       });
 
+      test('every house, its light and every sign is in the bundle at its '
+          'declared size, and no other file is', () async {
+        final art = skin.art;
+        final declared = <String>{};
+        for (final picture in [
+          for (final piece in HousePiece.values) art.house(piece),
+          for (final token in TokenId.values) art.sign(token),
+        ]) {
+          declared.add(picture.path);
+          expect(assets, contains(picture.path));
+          expect(
+            await _pixels(picture.path),
+            picture.pixels,
+            reason: picture.path,
+          );
+        }
+        final bundled = assets
+            .where((path) => path.startsWith('${art.folder}/village/'))
+            .toSet();
+        expect(bundled, declared, reason: 'a piece nothing declares');
+      });
+
       test('every layer of a layered scene is in the bundle at the size its '
           'scene says, and no other file is', () async {
         final art = skin.art;
