@@ -27,7 +27,7 @@ def make_night(db, django_capture_on_commit_callbacks):
     recorder = _Recorder()
     scheduled: list[tuple[str, float, Any]] = []
 
-    def fake_schedule(key, delay, job, params=None):
+    def fake_schedule(key, delay, job, params=None, *, unless_sooner=False):
         # Record the timer; calling the callback runs the job as a firing would.
         scheduled.append(
             (key, delay, functools.partial(timers.run_job_quietly, job, params))

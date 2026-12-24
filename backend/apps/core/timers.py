@@ -53,7 +53,7 @@ import time
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from django.conf import settings
 from django.db import connections, transaction
@@ -249,12 +249,15 @@ def schedule(
     delay_seconds: float,
     job: str,
     params: dict[str, Any] | None = None,
+    *,
+    unless_sooner: bool = False,
 ) -> None:
     """Schedule (or replace) the timer under ``key``.
 
     Upserts the row with a fresh token (so any earlier thread / message for the
     key is now stale), then arms the backend. Callers run this after their
-    transaction commits.
+    transaction commits. With ``unless_sooner`` a timer already due by then stands
+    as it is: this one can bring a timer forward, never put it off.
     """
     from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
@@ -264,17 +267,18 @@ def schedule(
         raise ValueError(f"Unknown timer job: {job!r}")
     delay = max(0.0, float(delay_seconds))
     token = uuid.uuid4().hex
-    ScheduledTimer.objects.update_or_create(
-        key=key,
-        defaults={
-            "token": token,
-            "job": job,
-            "params": params or {},
-            "due_at": Now() + timedelta(seconds=delay),
-            "scheduled_at": Now(),
-            "published_at": None,
-        },
-    )
+    values = {
+        "token": token,
+        "job": job,
+        "params": params or {},
+        "due_at": Now() + timedelta(seconds=delay),
+        "scheduled_at": Now(),
+        "published_at": None,
+    }
+    if not unless_sooner:
+        ScheduledTimer.objects.update_or_create(key=key, defaults=values)
+    elif not _write_unless_sooner(key, delay, values):
+        return
     try:
         _arm(key, token, delay)
     except LoopEndedError:
@@ -282,9 +286,32 @@ def schedule(
     except Exception:
         # Nothing will ever fire this row (the message could not be sent): drop
         # it, so the lazy repair sees the timer as missing and schedules it again.
-        ScheduledTimer.objects.filter(key=key, token=token).delete()
+        # One that may have replaced a timer that would have fired stays: unpublished,
+        # it is the sweep's to send.
+        if not unless_sooner:
+            ScheduledTimer.objects.filter(key=key, token=token).delete()
         raise
     _mark_published(key, token)
+
+
+def _write_unless_sooner(key: str, delay: float, values: dict[str, Any]) -> bool:
+    """Write the row unless one is due within ``delay`` seconds. Returns whether it
+    wrote. The look locks the row, so it waits for a firing that is claiming it, and
+    of two calls at once the sooner stands whichever comes last."""
+    from apps.core.models import ScheduledTimer
+
+    with transaction.atomic():
+        row, created = (
+            ScheduledTimer.objects.select_for_update()
+            .annotate(remaining=F("due_at") - Now())
+            .get_or_create(key=key, defaults=values)
+        )
+        if created:
+            return True
+        if _seconds(cast(Any, row).remaining) <= delay:
+            return False
+        ScheduledTimer.objects.filter(pk=row.pk).update(**values)
+        return True
 
 
 def _mark_published(key: str, token: str) -> None:
