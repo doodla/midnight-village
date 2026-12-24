@@ -39,8 +39,9 @@ from typing import Any
 
 from django.conf import settings
 
-from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+
+from apps.core.loop_calls import async_to_sync
 
 from .vocabulary import DECK_WORDS, LENGTHS, ROLES
 
