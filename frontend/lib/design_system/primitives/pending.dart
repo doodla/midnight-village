@@ -81,6 +81,9 @@ class Pending extends ChangeNotifier {
   Future<bool> Function(bool again)? _lastSettle;
   bool _disposed = false;
 
+  /// Which request the look is of: one abandoned no longer changes it.
+  int _round = 0;
+
   PendingPhase get phase => _phase;
   bool get busy => _phase == PendingPhase.busy;
   bool get failed => _phase == PendingPhase.failed;
@@ -102,19 +105,20 @@ class Pending extends ChangeNotifier {
     if (busy || _disposed) return false;
     _last = send;
     _lastSettle = settle;
+    final round = ++_round;
     _set(PendingPhase.busy);
     try {
       await send();
     } catch (e) {
       logger.d('A request did not work ($e)');
-      if (_disposed) return false;
+      if (_disposed || round != _round) return false;
       _failure = e is RequestRefused
           ? RequestFailure(e.why, canRetry: e.canRetry)
           : RequestFailure.notSent;
       _set(PendingPhase.failed);
       return false;
     }
-    if (_disposed) return true;
+    if (_disposed || round != _round) return true;
     return _settle(settle, again: false);
   }
 
@@ -122,6 +126,7 @@ class Pending extends ChangeNotifier {
     Future<bool> Function(bool again)? settle, {
     required bool again,
   }) async {
+    final round = _round;
     var named = true;
     if (settle != null) {
       try {
@@ -131,7 +136,7 @@ class Pending extends ChangeNotifier {
         named = false;
       }
     }
-    if (_disposed) return true;
+    if (_disposed || round != _round) return true;
     if (named) {
       _set(PendingPhase.idle);
     } else {
@@ -151,6 +156,26 @@ class Pending extends ChangeNotifier {
       return _settle(_lastSettle, again: true);
     }
     return run(again, settle: _lastSettle);
+  }
+
+  /// Shows [send] as already told lost, sending nothing: it was tapped on
+  /// another screen. "Try again" sends it.
+  void lost(
+    Future<void> Function() send, {
+    Future<bool> Function(bool again)? settle,
+  }) {
+    if (busy || _disposed) return;
+    _last = send;
+    _lastSettle = settle;
+    _failure = RequestFailure.notSent;
+    _set(PendingPhase.failed);
+  }
+
+  /// Forgets the request, even one still out: the player took it back. The
+  /// control is free at once.
+  void abandon() {
+    _round++;
+    if (_phase != PendingPhase.idle) _set(PendingPhase.idle);
   }
 
   /// Forgets a failure (the player is doing something else).
