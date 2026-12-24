@@ -9,7 +9,7 @@ class SizedCard {
     required this.height,
     required this.nameWidth,
     required this.tagNames,
-    required this.tagWidth,
+    required this.strand,
     required this.dealt,
     required this.you,
     required this.hanged,
@@ -19,7 +19,6 @@ class SizedCard {
     required this.header,
     required this.lean,
     required this.tagHeight,
-    required this.tagColumns,
     required this.wideStrand,
   });
 
@@ -34,8 +33,8 @@ class SizedCard {
   final double nameWidth;
   final List<String> tagNames;
 
-  /// The widest tag of its strand (0 with none).
-  final double tagWidth;
+  /// How its tags stand, line by line.
+  final TagPack strand;
   final bool dealt;
   final bool you;
   final bool hanged;
@@ -55,9 +54,8 @@ class SizedCard {
   /// across and down (the same up).
   final Size lean;
 
-  /// How tall each of its tags is, and in how many columns they hang.
+  /// How tall each of its tags is.
   final double tagHeight;
-  final int tagColumns;
 
   /// Its strand hangs across the whole row (the other card in it has none),
   /// from under the lower of the two.
@@ -65,18 +63,15 @@ class SizedCard {
 
   bool get hasTags => tagNames.isNotEmpty;
 
-  /// The room it needs across the board: the card, or its strand of tags.
+  /// The room it needs across the board: the card, or its strand of tags
+  /// (a wide one has the row's, and needs its longest name's).
   double get need => math.max(
     width + 2 * lean.width,
-    wideStrand
-        ? tagWidth
-        : tagWidth * tagColumns + EndMetrics.tagGap * (tagColumns - 1),
+    wideStrand ? strand.widest : strand.width,
   );
 
   /// How far it reaches under its upright bottom: its lean, then its strand.
-  double get under =>
-      lean.height +
-      EndMetrics.strand(tagNames.length, tagHeight, columns: tagColumns);
+  double get under => lean.height + EndMetrics.strand(strand.lines, tagHeight);
 }
 
 /// A card sized: the width is the largest of the portrait plus 8, the name plus
@@ -139,22 +134,12 @@ SizedCard sizeCard({
     widest(marked) -
         (width - (EndMetrics.seal - EndMetrics.sealHang) - EndMetrics.wordIn),
   );
-  final tagWidth = tagNames
-      .map((n) => EndMetrics.tagApron + measure(EndText.tag, n))
-      .fold(0.0, math.max);
-  // More than three tags (more than [across]) hang in as many columns as fit
-  // the room (two in a card's own slot, up to three across a row), so a
-  // strand stays short.
-  var columns = 1;
-  if (tagNames.length > across) {
-    for (var k = mostColumns; k > 1; k--) {
-      if (k * tagWidth + (k - 1) * EndMetrics.tagGap <=
-          slot - 2 * EndMetrics.clear) {
-        columns = k;
-        break;
-      }
-    }
-  }
+  final strand = TagPack.of(
+    [for (final n in tagNames) EndMetrics.tagApron + measure(EndText.tag, n)],
+    room: slot - 2 * EndMetrics.clear,
+    across: across,
+    mostColumns: mostColumns,
+  );
   return SizedCard(
     id: id,
     pw: pw,
@@ -164,10 +149,9 @@ SizedCard sizeCard({
     header: header,
     lean: lean,
     tagHeight: tagHeight,
-    tagColumns: columns,
-    wideStrand: wideStrand && columns > 1,
+    wideStrand: wideStrand && strand.columns > 1,
     tagNames: tagNames,
-    tagWidth: tagWidth,
+    strand: strand,
     dealt: dealt,
     you: you,
     hanged: hanged,

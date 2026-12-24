@@ -138,13 +138,10 @@ abstract final class EndMetrics {
   /// sigil (`VoteTag.apron`).
   static const tagApron = 52.0;
 
-  /// How far a strand of [count] tags, [tag] tall, in [columns], hangs below
-  /// its card's bottom.
-  static double strand(int count, double tag, {int columns = 1}) {
-    if (count == 0) return 0;
-    final rows = (count / columns).ceil();
-    return tagFirst + rows * tag + (rows - 1) * tagGap;
-  }
+  /// How far a strand of [lines] lines of tags, [tag] tall, hangs below its
+  /// card's bottom.
+  static double strand(int lines, double tag) =>
+      lines == 0 ? 0 : tagFirst + lines * tag + (lines - 1) * tagGap;
 
   // ---- The Hunter's slip (a `PaperSlip`: 40 tall, its words and the pin).
   static const slipHeight = 40.0;

@@ -28,7 +28,7 @@ class EndTag {
   final TokenId? token;
   final Rect rect;
 
-  /// Which of the strand's columns it hangs in (more than three: two).
+  /// Which of the strand's columns it hangs in, from the left.
   final int column;
 }
 

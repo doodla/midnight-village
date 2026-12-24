@@ -128,10 +128,13 @@ class StrandTwines extends StatelessWidget {
     );
   }
 
-  /// The last tag of each of the strand's columns: a twine runs to each.
+  /// The lowest tag of each of the strand's columns: a twine runs to each.
   static List<Rect> _lastOfEachColumn(EndCard c) => [
     for (final column in {for (final t in c.tags) t.column})
-      c.tags.lastWhere((t) => t.column == column).rect,
+      c.tags
+          .where((t) => t.column == column)
+          .map((t) => t.rect)
+          .reduce((a, b) => b.top > a.top ? b : a),
   ];
 
   TwineRoute _route(EndCard c, Rect last) {
