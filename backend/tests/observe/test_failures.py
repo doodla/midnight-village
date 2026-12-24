@@ -45,6 +45,7 @@ def test_a_label_or_a_count_from_outside_the_lists_is_dropped() -> None:
         failed={
             VOTE: {"no_answer": 1, "target": 7, "server_error": "Ana"},
             "POST /api/lobbies/K7QX9P/join/": {"no_answer": 1},
+            f"{VOTE}\n": {"no_answer": 1},
         },
         lost_taps={
             "vote": {"lost": 1, "for": 7},

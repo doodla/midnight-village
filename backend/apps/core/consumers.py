@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -42,7 +43,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
     leaves, so ``__call__``, which every ending passes, sees to the others. One that
     ends by an error of ours is told to ``failures``; a phone that left as we wrote to
-    it is none.
+    it, or sent what is no JSON, is none.
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -68,7 +69,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         try:
             return await super().__call__(scope, receive, to_phone)
         except Exception as error:
-            if not phone_gone:
+            if not phone_gone and not isinstance(error, json.JSONDecodeError):
                 failures.tell_beside("socket_failed", error)
             raise
         finally:

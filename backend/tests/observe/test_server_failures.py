@@ -8,8 +8,9 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from django.db import OperationalError
+from django.db import InterfaceError, OperationalError, connections
 from django.test import Client
+from django.test.client import AsyncClient
 from django.utils import timezone
 
 import psycopg
@@ -18,7 +19,7 @@ from channels.testing import WebsocketCommunicator
 
 from apps.core import failures, queue_worker, timers
 from apps.core.consumers import TolerantJsonWebsocketConsumer
-from apps.observe import counts
+from apps.observe import counts, report
 from apps.observe.models import ServerCount
 from apps.observe.vocabulary import SERVER_COUNTS
 
@@ -36,16 +37,27 @@ def _ask(error: Exception, path: str = ONLINE) -> int:
         return Client(raise_request_exception=False).get(path).status_code
 
 
-def _unreachable() -> OperationalError:
-    error = OperationalError("connection failed")
-    error.__cause__ = psycopg.OperationalError("connection failed")
+def _database(kind: type[psycopg.Error]) -> Exception:
+    """psycopg's error as Django hands it on."""
+    django = InterfaceError if kind is psycopg.InterfaceError else OperationalError
+    error = django(kind.__name__)
+    error.__cause__ = kind(kind.__name__)
     return error
 
 
-def _deadlock() -> OperationalError:
-    error = OperationalError("deadlock detected")
-    error.__cause__ = psycopg.errors.DeadlockDetected("deadlock detected")
-    return error
+# a connection that failed (no code), one already closed, and every code of a database
+# that is down, full, or behind a pooler that gave up waiting for it
+GONE = [
+    psycopg.OperationalError,
+    psycopg.InterfaceError,
+    *(
+        kind
+        for kind in vars(psycopg.errors).values()
+        if isinstance(kind, type)
+        and issubclass(kind, psycopg.OperationalError)
+        and (kind.sqlstate or "").startswith(("08", "53", "57P"))
+    ),
+]
 
 
 @pytest.mark.django_db
@@ -53,8 +65,18 @@ class TestARequest:
     def test_a_server_error_is_counted_once_and_answered_as_before(self) -> None:
         assert _ask(RuntimeError("Ana is the Seer")) == 500
         assert _counted() == {"request_failed": 1}
-        assert _ask(_deadlock()) == 500
-        assert _counted() == {"request_failed": 2}
+
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            psycopg.errors.DeadlockDetected,
+            psycopg.errors.LockNotAvailable,
+            psycopg.errors.QueryCanceled,
+        ],
+    )
+    def test_an_error_of_a_database_that_answers_is_counted(self, kind) -> None:
+        assert _ask(_database(kind)) == 500
+        assert _counted() == {"request_failed": 1}
 
     def test_a_refusal_and_an_address_that_is_not_ours_count_nothing(self) -> None:
         client = Client()
@@ -62,14 +84,42 @@ class TestARequest:
         assert client.get("/api/me/table/").status_code == 401
         assert _counted() == {}
 
-    def test_a_database_that_cannot_be_reached_is_not_asked_again(self) -> None:
-        with patch.object(counts, "add") as add:
-            assert _ask(_unreachable()) == 500
-        add.assert_not_called()
+    def test_a_database_that_is_down_or_full_is_not_asked_again(self) -> None:
+        assert len(GONE) > 10
+        for kind in GONE:
+            with patch.object(counts, "add") as add:
+                assert _ask(_database(kind)) == 500
+            assert not add.called, f"asked again after {kind.__name__} {kind.sqlstate}"
 
     def test_a_count_that_fails_leaves_the_answer_as_it_was(self) -> None:
         with patch.object(counts, "add", side_effect=RuntimeError("no")):
             assert _ask(ValueError()) == 500
+
+
+@pytest.mark.django_db(transaction=True)
+def test_as_the_live_server_runs_one_row_and_no_connection_left_open() -> None:
+    """Django handles an async request's error on another thread, with a connection of
+    its own that nothing else closes."""
+    seen = []
+    add = counts.add
+
+    def watched(word: str) -> None:
+        add(word)
+        seen.append(connections["default"])
+
+    async def ask() -> int:
+        client = AsyncClient(raise_request_exception=False)
+        return (await client.get(ONLINE)).status_code
+
+    with (
+        patch("apps.core.views_home.OnlineStatsView.get", side_effect=KeyError("x")),
+        patch.object(counts, "add", watched),
+    ):
+        assert asyncio.run(ask()) == 500
+    assert _counted() == {"request_failed": 1}
+    (used,) = seen
+    assert used is not connections["default"], "another thread's"
+    assert used.connection is None, "left open"
 
 
 @pytest.mark.django_db
@@ -92,6 +142,8 @@ class _Socket(TolerantJsonWebsocketConsumer):
 
 class TestASocket:
     def _told(self, content: str, *, phone_left: bool = False) -> list[str]:
+        """What is told of a socket that dies of the frame ``content``."""
+
         async def play() -> list[str]:
             told: list[str] = []
             app = _Socket.as_asgi()
@@ -109,18 +161,21 @@ class TestASocket:
             ):
                 socket = WebsocketCommunicator(leaving, "/")
                 assert (await socket.connect())[0]
-                await socket.send_json_to(content)
-                with pytest.raises(RuntimeError):
+                await socket.send_to(text_data=content)
+                with pytest.raises((RuntimeError, ValueError)):
                     await socket.wait()
             return told
 
         return asyncio.run(play())
 
     def test_one_that_dies_of_our_error_is_told_once(self) -> None:
-        assert self._told("break") == ["socket_failed"]
+        assert self._told('"break"') == ["socket_failed"]
 
     def test_a_phone_that_left_as_we_wrote_to_it_is_no_failure(self) -> None:
-        assert self._told("write", phone_left=True) == []
+        assert self._told('"write"', phone_left=True) == []
+
+    def test_a_frame_that_is_no_json_is_the_phones_not_ours(self) -> None:
+        assert self._told("not json") == []
 
     def test_telling_waits_for_nobody_and_reaches_who_counts(self) -> None:
         heard = []
@@ -165,3 +220,7 @@ def test_the_report_tells_the_last_day_from_the_month_in_plain_words() -> None:
         in tool.server_text(counts.totals())
     )
     assert "  none in 30 days" in tool.server_text({})
+    # a server too broken to take a summary still tells its own
+    empty = {**report.build([]), "filter": {}, "server": counts.totals()}
+    assert "timers that failed" in tool.text(empty)
+    assert "timers that failed" in tool.text({**empty, "filter": {"commit": "abc"}})

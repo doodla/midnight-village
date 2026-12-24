@@ -267,9 +267,13 @@ def text(report: dict[str, Any]) -> str:
     out: list[str] = []
     rows = report.get("summaries", 0)
     if not rows:
-        if report.get("filter"):
-            return f"Field report: no summaries match{_filtered(report)}."
-        return "Field report: no summaries yet (the live app sends one per game)."
+        why = (
+            f"no summaries match{_filtered(report)}."
+            if report.get("filter")
+            else "no summaries yet (the live app sends one per game)."
+        )
+        server = server_text(report.get("server") or {})
+        return "\n".join([f"Field report: {why}", *server])
     out.append(
         f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
         f"rest the play before a tab was hidden), {report['first'][:13]}h to "

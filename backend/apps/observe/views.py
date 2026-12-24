@@ -48,7 +48,7 @@ DEFAULT_ROWS = 30
 MOST_ROWS = 60
 MOST_GROUPS = 12
 KEY_HEADER = "HTTP_X_FIELD_REPORT_KEY"
-COMMIT_PREFIX = re.compile(r"^[0-9a-f]{1,40}$")
+COMMIT_PREFIX = re.compile(r"[0-9a-f]{1,40}")
 
 
 class FieldSummaryThrottle(ClientAddressThrottle):
@@ -121,7 +121,7 @@ class ReportView(APIView):
         rows = FieldSummary.objects.all()
         only: dict[str, str] = {}
         if commit := params.get("commit", ""):
-            if not COMMIT_PREFIX.match(commit):
+            if not COMMIT_PREFIX.fullmatch(commit):
                 return Response(
                     {"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST
                 )

@@ -12,7 +12,7 @@ import sys
 from datetime import timedelta
 from typing import Any
 
-from django.db import OperationalError, connection
+from django.db import InterfaceError, OperationalError, connection
 from django.utils import timezone
 
 from apps.core.timers import release_connections
@@ -56,19 +56,18 @@ def on_failure(*, word: str, error: BaseException | None, **_: Any) -> None:
         release_connections()
 
 
-def on_request_exception(*, request: Any = None, **_: Any) -> None:
-    """A view raised (Django answers 500). Only a route of ours counts, not what a
-    robot asks for."""
-    if getattr(request, "resolver_match", None) is not None:
-        on_failure(word="request_failed", error=sys.exc_info()[1])
+def on_request_exception(**_: Any) -> None:
+    """Django answers 500. An address that is not ours is a 404, which it never tells."""
+    on_failure(word="request_failed", error=sys.exc_info()[1])
 
 
 def _unreachable(error: BaseException | None) -> bool:
-    """A connection that failed or broke has no SQLSTATE; a deadlock has one."""
-    return (
-        isinstance(error, OperationalError)
-        and getattr(error.__cause__, "sqlstate", None) is None
-    )
+    """The database is down, full or out of patience, unless its code is one of a
+    database that answers: a deadlock (40), a lock not had (55), a query cut short."""
+    if not isinstance(error, OperationalError | InterfaceError):
+        return False
+    code = getattr(error.__cause__, "sqlstate", None) or ""
+    return not (code[:2] in ("40", "55") or code == "57014")
 
 
 def totals() -> dict[str, dict[str, int]]:

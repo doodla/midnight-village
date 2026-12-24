@@ -255,6 +255,7 @@ def test_the_groups_asked_for_are_the_most_that_come_back(
         {"commit": "not-hex"},
         {"commit": "g" * 7},
         {"commit": "a" * 41},
+        {"commit": "faf62a1\n"},
         {"groups": "many"},
     ],
 )
