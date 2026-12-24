@@ -27,7 +27,7 @@ import 'you_seal.dart';
 /// (reduce motion: open, then shut, with nothing in between). The flap is a
 /// fold of the same paper (filled shapes, no line). Plain, it is its words.
 /// [low]: the same note where height is short: a shallow flap along the same
-/// top edge, the seal on it at the left and the words beside it.
+/// top edge, the seal on it at the left, the words in the middle.
 class SealedNote extends StatefulWidget {
   const SealedNote({
     super.key,
@@ -234,6 +234,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
     final flap = low
         ? SealedNote.lowFlap
         : SealedNote.size.height * SealedNote.flapShare;
+    final side = low ? SealedNote.seal + 2 * Space.md : Space.sm;
     const half = SealedNote.seal / 2;
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
     final fold = Color.lerp(fill, skin.paper.text, skin.parts.foldShade)!;
@@ -250,8 +251,8 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: low ? SealedNote.seal + 2 * Space.md : Space.sm,
-              right: Space.sm,
+              left: side,
+              right: side,
               top: low ? 0 : null,
               bottom: low ? 0 : Space.sm,
               child: Center(child: words),
