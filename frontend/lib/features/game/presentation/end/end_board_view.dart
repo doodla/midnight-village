@@ -38,6 +38,7 @@ import 'end_foot.dart';
 import 'end_words.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
+import 'end_own_line.dart';
 import 'end_reveal.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
@@ -48,12 +49,12 @@ part 'end_board_sky.dart';
 /// says who was hanged and what that means for this phone's player; every
 /// player's card is pinned on the board (winners larger and in the light, the
 /// hanged with a black ribbon, the votes as name tags under the card they
-/// chose); at the foot are the scraps and the one amber plaque. The board is
-/// the plan `planEndBoard` made: this measures the words, gives the plan the
-/// room there is, and draws it. When the board is taller than its window it
-/// scrolls between the fixed banner (the roof its eave) and the fixed foot,
-/// opening where the hanged are in view. No motion: the reveal and "What
-/// happened" are other pieces.
+/// chose); at the foot are the line about this player's own card, the scraps
+/// and the one amber plaque. The board is the plan `planEndBoard` made: this
+/// measures the words, gives the plan the room there is, and draws it. When
+/// the board is taller than its window it scrolls between the fixed banner
+/// (the roof its eave) and the fixed foot, opening where the hanged are in
+/// view. No motion: the reveal and "What happened" are other pieces.
 ///
 /// Built from the results alone (what this phone's player may see is exactly
 /// what the results body gives), who this phone's player is ([viewerId]), and
@@ -289,6 +290,7 @@ class _EndBoardViewState extends State<EndBoardView>
   (Object, double, double)? _fit;
   (Object, EndBoardPlan)? _plan;
   (Object, double)? _least;
+  final _own = OwnLinePlan();
 
   @override
   Widget build(BuildContext context) {
@@ -416,6 +418,14 @@ class _EndBoardViewState extends State<EndBoardView>
       least: least,
     );
     final windowTop = boardTop - EndMetrics.roof;
+    final own = _own.of(
+      context,
+      outcome: outcome,
+      story: _night.story,
+      viewerId: widget.viewerId,
+      width: screen.width,
+    );
+    final nightMore = EndFootBand.lineCost(own, screen.height);
     final page = Stack(
       children: [
         Positioned.fill(
@@ -433,7 +443,11 @@ class _EndBoardViewState extends State<EndBoardView>
                       context,
                       screen: screen,
                       boardTop: boardTop,
-                      view: window.maxHeight - EndMetrics.roof,
+                      view:
+                          window.maxHeight -
+                          EndMetrics.roof -
+                          (_night.tallWindow ? nightMore : 0),
+                      nightMore: nightMore,
                     ),
                   ),
                 ),
@@ -448,6 +462,7 @@ class _EndBoardViewState extends State<EndBoardView>
                   ),
                   centre: outcome.result.centerCards,
                   screenHeight: screen.height,
+                  own: own,
                   busy: widget.busy,
                   failure: widget.failure,
                   onTryAgain: widget.onTryAgain,
@@ -482,11 +497,13 @@ class _EndBoardViewState extends State<EndBoardView>
             child: LanternEdge(
               child: _unrolled(
                 context,
-                _NightBanner(
-                  day: BannerSlice.sentences(
-                    forms: banner.forms,
-                    minLines: 2,
-                    red: banner.red,
+                EndRead.banner.part(
+                  _NightBanner(
+                    day: BannerSlice.sentences(
+                      forms: banner.forms,
+                      minLines: 2,
+                      red: banner.red,
+                    ),
                   ),
                 ),
                 width: screen.width,
@@ -508,38 +525,13 @@ class _EndBoardViewState extends State<EndBoardView>
     );
   }
 
-  /// What holds still in the reveal is its own layer, painted once. Settled
-  /// it keeps the same layer: settling the board must not rebuild the foot's
-  /// controls under a touch, or the touch that settled it is lost.
-  Widget _still(BuildContext context, Widget piece) =>
-      RepaintBoundary(child: piece);
-
-  /// The banner; in the reveal furled on the roof until its beat.
-  Widget _unrolled(
-    BuildContext context,
-    Widget banner, {
-    required double width,
-    required double height,
-    required double restDrop,
-  }) {
-    final driver = EndRevealScope.maybeOf(context);
-    return driver == null
-        ? banner
-        : revealUnroll(
-            driver,
-            banner,
-            width: width,
-            height: height,
-            restDrop: restDrop,
-          );
-  }
-
   /// The board in its window, planned for the room the window has.
   Widget _window(
     BuildContext context, {
     required Size screen,
     required double boardTop,
     required double view,
+    required double nightMore,
   }) {
     final type = context.skin.typography;
     final words = EndWords.of(context);
@@ -554,6 +546,7 @@ class _EndBoardViewState extends State<EndBoardView>
       screen,
       boardTop,
       view,
+      nightMore,
       words,
     );
     final kept = _plan;
@@ -567,6 +560,7 @@ class _EndBoardViewState extends State<EndBoardView>
             screen: screen,
             boardTop: boardTop,
             viewHeight: view,
+            nightMore: nightMore,
             nameLine: words.line(type.name),
             roleLine: words.line(type.tag),
             wordLine: words.line(type.tag),
@@ -580,9 +574,12 @@ class _EndBoardViewState extends State<EndBoardView>
         if (mounted) _night.laidOut.value = plan.atNight;
       });
     }
-    return _still(
-      context,
-      EndBoardWindow(plan: plan, scrollController: widget.scrollController),
+    // What holds still in the reveal is its own layer, painted once, and
+    // settled it keeps it.
+    return RepaintBoundary(
+      child: EndRead.board.part(
+        EndBoardWindow(plan: plan, scrollController: widget.scrollController),
+      ),
     );
   }
 }
