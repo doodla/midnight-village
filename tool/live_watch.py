@@ -108,7 +108,7 @@ class NoAnswer(Exception):
 
 
 class GitHub:
-    """This repository's issues and the watch's runs, through `gh api`."""
+    """This repository's issues, through `gh api`."""
 
     def __init__(self, repo: str):
         self.repo = repo
@@ -184,7 +184,7 @@ def say(github, verdict, parts, *, url, owner, now, rehearsal=False, cut=False):
         if issue is None:
             number = github.open(
                 mark + DOWN,
-                f"{line}\n\nThis closes itself when a watch passes"
+                f"{line}\n\nRun Live Watch again: this closes when it passes"
                 ' (docs/dev/deploy-vercel.md, "The watch between merges").',
             )
         else:

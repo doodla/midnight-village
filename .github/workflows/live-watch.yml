@@ -3,9 +3,10 @@
 # By hand only ("Run workflow"), never on a clock: a look wakes a server and a database
 # that sleep when nobody plays. It runs the same live-game check as the release job,
 # without moving anything: the server reaches its database and Redis
-# (`/api/health/?deep=1`), the app and its server, a real Start and Join, and a deal and a restart heard on the socket. When it fails it looks once more two minutes
-# later. Failed twice: a red run, and the second job opens the one issue "the live game may
-# be down" (tool/live_watch.py says who is told when, and closes it).
+# (`/api/health/?deep=1`), the app and its server, a real Start and Join, and a deal and a
+# restart heard on the socket. When it fails it looks once more two minutes later. Failed
+# twice: a red run, and the second job opens the one issue "the live game may be down"
+# (tool/live_watch.py says who is told when, and closes it).
 #
 # Not a check of the merge wall: never on a pull request, never required, no secret. Only
 # the job that keeps the issues may write, and only issues. `rehearse` plays a verdict with

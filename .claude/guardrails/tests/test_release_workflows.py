@@ -136,18 +136,18 @@ class TheKey(unittest.TestCase):
 
 
 class TheWatch(unittest.TestCase):
-    """Between merges the same live-game check runs on a clock, and moves nothing."""
+    """The same live-game check by hand, between merges: it moves nothing."""
 
     def setUp(self):
         self.code = code_of(WORKFLOWS / "live-watch.yml")
 
     def test_no_workflow_asks_the_live_game_on_a_clock(self):
-        """It would wake a server and a database that sleep when nobody plays."""
-        for path in sorted(WORKFLOWS.glob("*.yml")):
-            code = code_of(path)
-            if "vercel.app" in code:
-                with self.subTest(workflow=path.name):
-                    self.assertNotIn("schedule:", code)
+        """It would wake a server and a database that sleep when nobody plays. One workflow
+        has a clock, and it stays off the live game; a new one is a question for the owner."""
+        clocks = [p.name for p in WORKFLOWS.glob("*.y*ml") if "schedule" in code_of(p)]
+        self.assertEqual(clocks, ["guards-weekly.yml"])
+        weekly = code_of(WORKFLOWS / "guards-weekly.yml")
+        self.assertNotRegex(weekly, r"vercel\.app|gh workflow|live_|deployed_")
 
     def test_it_runs_by_hand_never_on_a_pull_request(self):
         self.assertIn("workflow_dispatch:", self.code)
