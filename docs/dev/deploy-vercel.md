@@ -230,9 +230,8 @@ every 6 hours, moving nothing, so a suspended Neon, Upstash over its commands or
 is noticed. `--deep` asks `/api/health/?deep=1` (`backend/apps/core/health.py`) to open a fresh
 database connection and Redis client. A red line names the part (`database failed`: Neon;
 `redis failed`: Upstash; no answer: Vercel). Only the Actions tab shows it. Its cost on the free
-plans is small (Neon awake about 7 minutes a run; five guest rows a run). It makes real requests
-through Vercel's routing, which "Web page smoke" cannot (#66 broke the live app that way). It
-does not prove the phone's side of an event, the game socket, queue timers or a night action.
+plans is small (Neon awake about 7 minutes a run; five guest rows a run). It does not prove
+the phone's side of an event, the game socket, queue timers or a night action.
 
 ## Seeing the live app (observability)
 
