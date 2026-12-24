@@ -110,6 +110,10 @@ final _pages06 = <ScreenEntry>[
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
+    '-lone-werewolf-held-x1.6': _AtText(
+      1.6,
+      (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
+    ),
     for (final (role, prompt) in _alone)
       '-$role-held': _NoMain(
         _asleep,

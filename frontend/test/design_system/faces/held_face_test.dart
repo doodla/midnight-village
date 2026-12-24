@@ -466,29 +466,59 @@ void main() {
       }
     });
 
-    testWidgets('what a lone Werewolf may do now leads her words, larger than '
-        '"Only you"', (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
+    testWidgets('what a lone Werewolf may do now is first on the paper, whole '
+        'and inside it; then the team\'s word, her card, "Only you" as large as '
+        'the word, on every sweep phone and text size', (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final face = faceOf('me_choose_prompt_werewolf_lone');
-      await heightOf(tester, face);
-      double size(String words) => tester
-          .widget<RichText>(
-            find.descendant(of: inFace(words), matching: find.byType(RichText)),
-          )
-          .text
-          .style!
-          .fontSize!;
       expect(face.pages.single.now, NightCopy.loneWerewolf);
-      expect(
-        size(NightCopy.loneWerewolf),
-        greaterThan(size(NightCopy.onlyYou)),
+      Finder words(String text) => find.descendant(
+        of: find.byType(HeldFace),
+        matching: find.text(text, findRichText: true),
       );
+      double size(String text) =>
+          tester.widget<RichText>(words(text).last).text.style!.fontSize!;
+      for (final screen in sweepSizes) {
+        tester.view.physicalSize = screen;
+        for (final text in sweepScales) {
+          for (final room in [0.8, 0.6]) {
+            await heightOf(
+              tester,
+              face,
+              screen: screen,
+              text: text,
+              room: room,
+            );
+            final at = '${sizeLabel(screen)} x$text in $room';
+            final paper = tester.getRect(find.byType(HeldFace));
+            var end = paper.top;
+            for (final part in [
+              words(NightCopy.loneWerewolf).last,
+              words(NightCopy.werewolves).last,
+              cards(),
+              words(NightCopy.onlyYou).last,
+            ]) {
+              final drawn = tester.getRect(part);
+              expect(drawn.top, greaterThanOrEqualTo(end), reason: at);
+              expect(drawn.left, greaterThanOrEqualTo(paper.left), reason: at);
+              expect(drawn.right, lessThanOrEqualTo(paper.right), reason: at);
+              end = drawn.bottom;
+            }
+            expect(end, lessThanOrEqualTo(paper.bottom), reason: at);
+            expect(
+              size(NightCopy.onlyYou),
+              size(NightCopy.werewolves),
+              reason: at,
+            );
+            expect(truncatedText(tester), isEmpty, reason: at);
+          }
+        }
+      }
     });
 
-    testWidgets('a screen reader hears the team, who is in it and what to do '
-        'now, once each', (tester) async {
+    testWidgets('a screen reader hears what to do now, the team and who is '
+        'in it, once each', (tester) async {
       const heard = {
         'me_choose_prompt_werewolf_pack': 'Werewolves: You, Ida.',
         'me_choose_prompt_mason': 'Masons: You, Fin.',
@@ -496,7 +526,7 @@ void main() {
         'me_choose_prompt_minion': 'Werewolves: Cleo, Ida. You. Minion',
         'me_choose_prompt_minion, nobody': 'Werewolves: No one. You. Minion',
         'me_choose_prompt_werewolf_lone':
-            'Werewolves: Only you. You may see 1 center card.',
+            'You may see 1 center card. Werewolves: Only you.',
       };
       final faces = everyTeam();
       for (final MapEntry(key: name, value: words) in heard.entries) {

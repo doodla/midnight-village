@@ -1,22 +1,23 @@
 part of 'held_face.dart';
 
-/// A team in the portrait's place: its word over one end-board card each
+/// A team in the portrait's place: what to do now ([FacePage.now]) first
+/// where there is something, then the team's word over one end-board card each
 /// ([BoardCard]: a name over the team's portrait, on the paper the end
 /// board's night gives it), "You" first where the viewer is one of them, all
 /// with one portrait as large as the room allows and never wider than two to
 /// a row, each card as wide as its name needs. With no room for portraits the
 /// cards are their names. Nobody else: "Only you" under the viewer's own
-/// card, "No one" in the cards' place; small where the page says what to do
-/// [FacePage.now], which leads.
+/// card, "No one" in the cards' place.
 class _TeamPicture extends StatelessWidget {
-  const _TeamPicture(this.page, this.team);
+  const _TeamPicture(this.page, this.team, {required this.compact});
 
   final FacePage page;
   final FaceTeam team;
+  final bool compact;
 
-  static TextStyle _aloneStyle(BuildContext context, FacePage page) {
+  static TextStyle _nowStyle(BuildContext context, bool compact) {
     final type = context.skin.typography;
-    return page.now == null ? type.headline : type.name;
+    return compact ? type.bodyStrong : type.title;
   }
 
   /// Every height it can have, [width] wide: with the largest cards first,
@@ -25,17 +26,24 @@ class _TeamPicture extends StatelessWidget {
     BuildContext context,
     FacePage page,
     FaceTeam team,
-    double width,
-  ) {
+    double width, {
+    required bool compact,
+  }) {
     final type = context.skin.typography;
     final alone = team.alone;
     return [
       for (final cards in _TeamLayout.all(context, team, width))
         [
+          if (page.now case final now?)
+            _measure(
+              context,
+              now,
+              _nowStyle(context, compact),
+              width: width,
+            ).height,
           _measure(context, team.label, type.headline).height,
           if (cards.rows.isNotEmpty) cards.height,
-          if (alone != null)
-            _measure(context, alone, _aloneStyle(context, page)).height,
+          if (alone != null) _measure(context, alone, type.headline).height,
         ].reduce((sum, part) => sum + Space.sm + part),
     ];
   }
@@ -47,6 +55,12 @@ class _TeamPicture extends StatelessWidget {
     return Column(
       spacing: Space.sm,
       children: [
+        if (page.now case final now?)
+          BalancedText(
+            now,
+            style: _nowStyle(context, compact).copyWith(color: ink),
+            centered: true,
+          ),
         FitLine(team.label, style: type.headline.copyWith(color: ink)),
         if (team.withYou || team.alone == null)
           Flexible(
@@ -57,7 +71,7 @@ class _TeamPicture extends StatelessWidget {
             ),
           ),
         if (team.alone case final word?)
-          FitLine(word, style: _aloneStyle(context, page).copyWith(color: ink)),
+          FitLine(word, style: type.headline.copyWith(color: ink)),
       ],
     );
   }
@@ -347,13 +361,19 @@ class _TeamLayout {
       gap * math.max(0, rows.length - 1);
 }
 
-Size _measure(BuildContext context, String text, TextStyle style) {
+/// [text] as large as it is drawn: on one line, or wrapped in [width].
+Size _measure(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  double? width,
+}) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: style),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
+    maxLines: width == null ? 1 : null,
+  )..layout(maxWidth: width ?? double.infinity);
   final size = painter.size;
   painter.dispose();
   return Size(size.width.ceilToDouble(), size.height.ceilToDouble());

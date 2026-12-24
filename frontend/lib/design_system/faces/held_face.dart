@@ -21,6 +21,7 @@ import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
+import 'spoken_pieces.dart';
 
 part 'held_face_layout.dart';
 part 'held_face_team.dart';
@@ -36,8 +37,8 @@ part 'held_face_team.dart';
 /// and 08's My night.
 ///
 /// A page that carries a team its role was told ([FacePage.told]) has the
-/// team in the portrait's place, the viewer's own card first in it (a
-/// Minion's small under it), and is only as tall as that.
+/// team in the portrait's place, what to do now over it, the viewer's own
+/// card first in it (a Minion's small under it), and is only as tall as that.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -182,7 +183,7 @@ class HeldFace extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: [for (final p in content.pages) p.spoken].join('. '),
+      label: spokenInTurn([for (final p in content.pages) p.spoken]),
       child: ExcludeSemantics(child: card),
     );
   }
@@ -233,7 +234,13 @@ class _ContentState extends State<_Content> {
       final compact = _compactFor == room;
       final width = constraints.maxWidth;
       final steps = switch (widget.page.told) {
-        final team? => _TeamPicture.heights(context, widget.page, team, width),
+        final team? => _TeamPicture.heights(
+          context,
+          widget.page,
+          team,
+          width,
+          compact: compact,
+        ),
         null => null,
       };
       return FittedBox(
@@ -261,7 +268,7 @@ class _ContentState extends State<_Content> {
                   }),
             children: [
               if (widget.page.told case final team?)
-                _TeamPicture(widget.page, team)
+                _TeamPicture(widget.page, team, compact: compact)
               else
                 _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),
@@ -300,18 +307,6 @@ class _Words extends StatelessWidget {
         children: [
           if (page.told case final team?) ...[
             if (!team.withYou) _OwnCard(page, compact: compact),
-            if (page.now case final now?)
-              Center(
-                child: FitWords(
-                  now,
-                  style: (compact ? type.bodyStrong : type.title).copyWith(
-                    color: ink,
-                  ),
-                  textAlign: TextAlign.center,
-                  noWidow: true,
-                  floor: ReadingFloor.act,
-                ),
-              ),
           ] else ...[
             if (page.name != null || page.tag != null)
               RoleHead(

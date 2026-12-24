@@ -3,6 +3,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/faces/spoken_pieces.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
@@ -152,8 +153,8 @@ void main() {
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
           expect(
             first.spoken,
-            startsWith(first.told!.spoken),
-            reason: '$name: the team is said first, as it is seen',
+            startsWith(spokenInTurn([?first.now, first.told!.spoken])),
+            reason: '$name: what to do, then the team, as it is seen',
           );
         }
         expect(every, isNot(contains(NightCopy.noChoice)), reason: name);

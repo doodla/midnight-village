@@ -4,6 +4,7 @@ import '../../core/logging/app_logger.dart';
 import '../copy/copy.dart';
 import '../copy/role_text.dart';
 import '../models/role.dart';
+import 'spoken_pieces.dart';
 
 part 'face_night_prompt.dart';
 part 'face_team.dart';
@@ -91,15 +92,15 @@ class FacePage {
 
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
-  String get spoken => [
-    ?told?.spoken,
+  String get spoken => spokenInTurn([
+    if (told case final team?) ...[?now, team.spoken],
     ?tag,
     ?name,
-    ?now,
+    if (told == null) ?now,
     ...lines,
     ?mates?.spoken,
     ...notes,
-  ].join('. ').replaceAll('..', '.');
+  ]);
 }
 
 /// A center card by its index: "Left", "Middle", "Right".
@@ -462,7 +463,7 @@ class FaceContent {
   /// asks. Another window is never told here: "You slept." under the result of
   /// a turn just taken reads as wrong. A role told its team when it woke
   /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
-  /// page, in the portrait's place, then what to do [FacePage.now]; a
+  /// page, in the portrait's place, under what to do [FacePage.now]; a
   /// sleeper's card leaves its instruction to the foot, which says it. Once
   /// the choose's answer has brought a result already settled ([saw]: the
   /// Seer's look, the Robber's new card, the Troublemaker's swap, the Drunk's
