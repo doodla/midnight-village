@@ -182,8 +182,7 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
   }
 }
 
-/// The opening rule. A board that does not scroll opens at its top, and so does
-/// one whose head says how your card moved. Any other that
+/// The opening rule. A board that does not scroll opens at its top. One that
 /// scrolls and opens down the board at all has a card cut by the eave, at
 /// least [EndMetrics.cutLeast] of it showing (more above). And it shows whole,
 /// above the foot's lip, the most of this list that some such opening can:
@@ -227,10 +226,6 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       isTrue,
       reason: '$name: opened down the board with no card cut by the eave',
     );
-  }
-  if (plan.head?.moved ?? false) {
-    expect(top, 0, reason: '$name: opened past its head');
-    return;
   }
   final hanged = plan.cards.where((c) => c.hanged).toList();
   if (hanged.isEmpty) return;

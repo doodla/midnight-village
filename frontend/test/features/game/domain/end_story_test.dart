@@ -289,7 +289,8 @@ void main() {
   test('a dead card that moved: Ben robs the Werewolf he hangs with', () {
     final story = storyOf('results_moved_dead_card');
     final id = idsOf('results_moved_dead_card');
-    final robbery = story.steps.last;
+    expect(story.steps.last.line, 'Troublemaker in the middle: no swap.');
+    final robbery = story.steps[story.steps.length - 2];
     expect(robbery.line, "Robber Ben takes Cleo's card.");
     expect(robbery.after.players[id['Ben']]!.face, RoleId.werewolf);
     expect(robbery.after.players[id['Cleo']]!.face, RoleId.robber);

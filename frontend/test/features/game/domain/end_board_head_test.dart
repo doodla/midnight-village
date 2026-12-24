@@ -118,21 +118,20 @@ void main() {
     expect(card('Dev').dealt, isNotNull);
   });
 
-  test('a moved card opens the board on its head; a still one opens on the '
-      'hanged as before', () {
-    for (final scale in [1.0, 1.6]) {
-      final moved = planFor(
-        'results_ten_moved',
-        'Rosalind Fairweather',
-        scale: scale,
-        screen: endShort,
-      );
-      expect(moved.scrolls, isTrue);
-      expect(moved.initialScroll, 0);
+  test('moved or not, the board opens on the hanged: the reveal drops them in '
+      'view', () {
+    for (final name in ['Rosalind Fairweather', 'Jo']) {
+      for (final scale in [1.0, 1.6]) {
+        final plan = planFor(
+          'results_ten_moved',
+          name,
+          scale: scale,
+          screen: endShort,
+        );
+        expect(plan.scrolls, isTrue);
+        expect(plan.initialScroll, greaterThan(0), reason: name);
+      }
     }
-    final still = planFor('results_ten_moved', 'Jo', screen: endShort);
-    expect(still.head!.moved, isFalse);
-    expect(still.initialScroll, greaterThan(0));
   });
 
   test('results with no night, or a phone that holds no card: no head', () {
@@ -164,6 +163,7 @@ void main() {
             final where = '$name, ${seat.name}, $screen at $scale';
             expect(plan.head, isNotNull, reason: where);
             expect(coverFaults(plan), isEmpty, reason: where);
+            expectOpensByTheRule(plan, name: where);
             expectOpensByTheRule(plan, name: where);
           }
         }

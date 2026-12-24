@@ -158,8 +158,7 @@ EndBoardPlan planEndBoard({
         ],
       ],
       tagNames: tagged(s) ? [for (final v in votersOf(s)) v.seat.name] : [],
-      // Your own is in the head, with every card you held.
-      dealt: (s?.moved ?? false) && (head == null || s!.seat.id != viewerId),
+      dealt: s?.moved ?? false,
       you: s != null && s.seat.id == viewerId,
       hanged: s?.died ?? false,
       maxWidth: boardWidth - 2 * EndMetrics.insetX - 2 * EndMetrics.clear,
@@ -345,6 +344,9 @@ EndBoardPlan planEndBoard({
             rect,
             c.wideStrand ? spanOf(r, boardWidth) : xs.columns[i],
             tagList,
+            // Your own is in the head, with every card you held. Its room
+            // stays: the cards hang in the same places on every phone.
+            dealt: c.dealt && !(c.you && head != null),
             roleLine: roleLine,
             word: c.you ? again : word,
             wordLeast: wordLeast,
@@ -381,26 +383,38 @@ EndBoardPlan planEndBoard({
         ),
     ];
     // A board that scrolls is as long as its slip needs.
-    final boardHeight = scrolls
+    var boardHeight = scrolls
         ? picks
               .map((p) => p.slip.bottom + EndMetrics.lip)
               .fold(content, math.max)
         : view;
 
-    // A head that tells how the card moved opens with the board: the banner
-    // over it names the hanged whatever the scroll.
-    final onHead = head != null && head.moved;
-    final opening = scrolls && !onHead
+    var opening = scrolls
         ? openingOf(cardsInOrder, viewerId, view, boardHeight)
         : 0.0;
+    // A head that tells how the card moved pushes the cards down: the hanged
+    // may hang under the lip on a board too short to scroll to them.
+    final under =
+        scrolls &&
+        opening == 0 &&
+        (head?.moved ?? false) &&
+        cardsInOrder.any(
+          (c) =>
+              c.hanged &&
+              c.leaned.bottom > view - EndMetrics.lip - EndMetrics.clear,
+        );
+    if (under && added == 0) {
+      // As much longer as it takes to open on them.
+      opening = openingOf(cardsInOrder, viewerId, view, double.infinity);
+      boardHeight = math.max(boardHeight, opening + view);
+    }
     // The edge's cut is for a board that opens at its top. One that pushes
     // the hanged so low the board opens down it is not taken: opened down the
     // board, a card cut under the eave says there is more, and the air the
     // cut added would stand open between two rows. Where the hanged are is
     // the same on every phone, so no card moves with who is looking.
     if (added > 0 &&
-        !onHead &&
-        openingOf(cardsInOrder, null, view, boardHeight) > 0) {
+        (under || openingOf(cardsInOrder, null, view, boardHeight) > 0)) {
       return place(fit, refused, cut: false);
     }
 

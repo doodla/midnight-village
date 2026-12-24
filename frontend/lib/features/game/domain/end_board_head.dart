@@ -26,7 +26,8 @@ class EndHead {
   /// Null when the card stayed.
   final ({ChainFit fit, Rect rect})? chain;
 
-  /// Whether the night moved the card: then the board opens on the head.
+  /// Whether the night moved the card: then the board goes up to the head
+  /// once every card has turned.
   bool get moved => chain != null;
 
   double get bottom => slips.last.rect.bottom;

@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/primitives/card_chain.dart';
 import 'package:midnight_village/design_system/primitives/swap_slip.dart';
 import 'package:midnight_village/features/game/domain/end_reveal.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
+import 'package:midnight_village/features/game/presentation/end/end_board_window.dart';
 import 'package:midnight_village/features/game/presentation/end/end_head.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
@@ -23,6 +24,8 @@ Future<void> _pump(
   String sample,
   String name, {
   bool reveal = false,
+  bool reduceMotion = false,
+  ScrollController? controller,
   Size screen = const Size(390, 844),
 }) async {
   tester.view
@@ -37,8 +40,15 @@ Future<void> _pump(
       results,
     ).seats.indexWhere((s) => s.name == name),
     reveal: reveal,
+    reduceMotion: reduceMotion,
+    controller: controller,
   );
 }
+
+double _opening(WidgetTester tester) => tester
+    .widget<EndBoardWindow>(find.byType(EndBoardWindow))
+    .plan
+    .initialScroll;
 
 EndNight _night(WidgetTester tester) =>
     tester.widget<EndNightScope>(find.byType(EndNightScope)).notifier!;
@@ -59,6 +69,15 @@ List<String> _heard(WidgetTester tester) => [
   for (final node in tester.semantics.simulatedAccessibilityTraversal())
     node.label,
 ];
+
+/// Plays the reveal out, to the first frames of the glide up to the head.
+Future<void> _untilGliding(WidgetTester tester, ScrollController scroll) async {
+  final opening = _opening(tester);
+  for (var i = 0; i < 200 && scroll.offset == opening; i++) {
+    await tester.pump(Motion.press);
+  }
+  expect(scroll.offset, inExclusiveRange(0, opening));
+}
 
 void main() {
   testWidgets('a card that went and came back: the cards held, a slip for each '
@@ -137,10 +156,120 @@ void main() {
     _night(tester).open();
     await tester.pumpAndSettle();
     expect(said(line), findsNothing);
-    expect(find.byType(SwapSlip).hitTestable(), findsNothing);
     _night(tester).close();
     await tester.pumpAndSettle();
     expect(said(line), findsOneWidget);
     semantics.dispose();
+  });
+
+  group('a board that opens down it', () {
+    const short = Size(360, 640);
+    late ScrollController scroll;
+    setUp(() => scroll = ScrollController());
+    tearDown(() => scroll.dispose());
+
+    testWidgets('stands on the hanged through the reveal, then glides up to '
+        'the moves of your card', (tester) async {
+      await _pump(
+        tester,
+        'results_ten_moved',
+        'Rosalind Fairweather',
+        reveal: true,
+        controller: scroll,
+        screen: short,
+      );
+      final opening = _opening(tester);
+      expect(opening, greaterThan(0));
+      EndRevealDriver? driver() =>
+          tester.widget<EndRevealScope>(find.byType(EndRevealScope)).driver;
+      var played = 0;
+      while (driver() != null) {
+        expect(scroll.offset, opening);
+        played++;
+        await tester.pump(Motion.quick);
+      }
+      expect(played, greaterThan(3));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0);
+      final window = tester.getRect(find.byType(EndBoardWindow));
+      expect(
+        tester.getTopLeft(find.byType(CardChain)).dy,
+        greaterThan(window.top),
+      );
+      expect(
+        tester.getBottomLeft(find.byType(SwapSlip).last).dy,
+        lessThan(window.bottom),
+      );
+    });
+
+    testWidgets('opened late, or with reduced motion, it stands there from the '
+        'first frame', (tester) async {
+      for (final still in [false, true]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          'results_ten_moved',
+          'Rosalind Fairweather',
+          reveal: still,
+          reduceMotion: still,
+          controller: scroll,
+          screen: short,
+        );
+        expect(scroll.offset, 0, reason: 'still: $still');
+        expect(tester.hasRunningAnimations, still);
+        await tester.pumpAndSettle();
+        expect(scroll.offset, 0, reason: 'still: $still');
+      }
+    });
+
+    testWidgets('stays on the hanged for a card that never moved', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        'results_ten_moved',
+        'Jo',
+        controller: scroll,
+        screen: short,
+      );
+      expect(_opening(tester), greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, _opening(tester));
+    });
+
+    testWidgets('a finger on the board stops the glide', (tester) async {
+      await _pump(
+        tester,
+        'results_ten_moved',
+        'Rosalind Fairweather',
+        reveal: true,
+        controller: scroll,
+        screen: short,
+      );
+      await _untilGliding(tester, scroll);
+      await tester.drag(find.byType(EndBoardWindow), const Offset(0, -80));
+      final held = scroll.offset;
+      expect(held, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, closeTo(held, 1));
+    });
+
+    testWidgets('What happened opened during the glide comes back to the moves '
+        'of your card', (tester) async {
+      await _pump(
+        tester,
+        'results_ten_moved',
+        'Rosalind Fairweather',
+        reveal: true,
+        controller: scroll,
+        screen: short,
+      );
+      await _untilGliding(tester, scroll);
+      _night(tester).open();
+      await tester.pumpAndSettle();
+      _night(tester).close();
+      await tester.pumpAndSettle();
+      expect(scroll.offset, 0);
+    });
   });
 }

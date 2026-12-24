@@ -77,9 +77,11 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    owner found round three too busy and asked for calm; scrolling keeps every card, name and tag as at 6 players.
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
    (more below, without words), unless the air that adds would push the hanged down the board: opened down the
-   board, that air would only stand open between two rows. When the night moved your card it opens at its top
-   instead, on the rows that say so: the banner has already named the hanged. Such a board may scroll at six too;
-   a board whose head is the quiet slip still fits.
+   board, that air would only stand open between two rows. A head that tells how your card moved pushes the board
+   down: such a board may scroll at five or six, and is made long enough to open on the hanged. A board whose head
+   is the quiet slip fits as before.
+10. **The same places on every phone.** Phones whose heads are as tall hang every card alike. A taller head keeps the
+   rows and their order; it pushes them down, and may leave small tables less room to grow the cards.
 
 ## 3a. The head: what the night did to your card
 
@@ -97,7 +99,12 @@ Beside the lantern and over the cards, on every phone about its own player (`end
 - **Names are whole:** a slip grows taller, the name on two lines, before a name shrinks. Four cards held with long
   names name the first and last and show the others' faces; where even that does not fit (text 1.6), the first and
   last only. Every move keeps its slip.
+- **Your own small dealt card is not hung on your card:** the chain shows it. Everyone else keeps theirs.
 - **In the reveal** it comes in with the dealt cards, once every card has turned. In What happened it is away.
+- **The board goes up to it by itself:** it opens on the hanged (section 3, rule 9), and once the reveal is over a
+  board whose own card moved glides to its top (`Motion.settle`), where the head is. A phone that opens in the
+  results, and reduce motion, is there at once; a finger on the board stops the glide. A card that never moved:
+  the board stays where it opened.
 
 ## 4. Copy
 
@@ -120,7 +127,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   with a knock. The banner is taken up off the roof and unrolls down, once. It holds, then drops back to its seat; the
   stamp lifts off and the ribbon is pinned on. Each further death gets its own beat.
 - As the last death drops, every other card turns where it sits, row by row. Then the dealt cards and seals come out,
-  the pool comes on and the tags drop in on their twine.
+  the pool comes on and the tags drop in on their twine. If the night moved your card, the board then goes up to the
+  head (section 3a).
 - From the vote the board stands up in the dusk (`TableChanges.voteEnds`) face down, the banner furled; the reveal
   starts as the dusk ends. A touch in the dusk ends both.
 - Results late: the board's own picture with the lantern hung below it, no empty board. When they come the board

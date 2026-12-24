@@ -147,8 +147,7 @@ class EndReveal {
   final bool thud;
 
   /// Where the board stands scrolled from the first frame to the last: where
-  /// the settled board opens ([EndBoardPlan.initialScroll]). Each dead card
-  /// comes up in the middle of the window, wherever its place is.
+  /// the settled board opens ([EndBoardPlan.initialScroll]), the dead in view.
   final double scroll;
 
   /// The dead, in the order their beats come (the vote's, then the Hunter's
