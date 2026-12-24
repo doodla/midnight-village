@@ -16,9 +16,10 @@ import time
 import traceback
 
 import evenings
+import holds
 import reckon
 from line import Line
-from lost import all_gone, gone, just_before, landed, still_open
+from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
 from playwright.async_api import async_playwright
 from seats import Fault, Phone, Table
 
@@ -54,6 +55,9 @@ async def phone(chromium, name, args, folder):
         user_agent=UA,
         ignore_https_errors=bool(args.h2),
     )
+    if args.text != 1:  # large text, as the app reads it: the page's own font size
+        size = f"document.documentElement.style.fontSize = '{args.text * 100:.0f}%'"
+        await ctx.add_init_script(size)
     page = await ctx.new_page()
     if args.js:
         await page.route("**/main.dart.mjs", lambda r: r.abort())
@@ -140,8 +144,11 @@ async def night_of(t, p, dealt, act):
     await asyncio.sleep(1)
     await p.shot("night")
     await t.at(p, "night")
+    if count := t.plan.get((p.name, "hold my card")):
+        await holds.play(t, p, count)
     if (me["action_prompt"] or {}).get("chooses_left"):
         mine = act.get("then") if isinstance(act, dict) else act
+        await last(t, p, "night")
         await choose(t, p, mine)
         await asyncio.sleep(3)
         await p.shot("night result")
@@ -174,6 +181,7 @@ async def look(t, p):
             await p.tap("Your card, hidden")
     if not dealt:
         await asyncio.sleep(t.pace)
+    await last(t, p, "look")
     await just_before(t, p, "ready")
     await p.tap("^Ready$")
     await asyncio.sleep(2)
@@ -194,6 +202,7 @@ async def talk(t, p):
     await asyncio.sleep(1)
     await p.shot("my night")
     await p.tap("My night|^You ")
+    await last(t, p, "talk")
     await p.tap("^Ready to vote")
     await t.at(p, "ready to vote")
     await landed(t, p, "talk")
@@ -214,10 +223,11 @@ async def vote(t, p, target):
         )  # the pick is stored first: a vote waits behind a lost one
         if not (await t.me(p))["my_vote"]:
             raise Fault(f"{p.name}: the pick was not stored before the cut")
+    await last(t, p, "vote")
     await just_before(t, p, "vote")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
-    if {(p.name, "vote"), (p.name, "name picked")} & set(t.plan):
+    if p.back or {(p.name, "vote"), (p.name, "name picked")} & set(t.plan):
         await landed(t, p, "vote")
     await t.at(p, "voted")
     await gone(t, p, "vote over")
@@ -391,6 +401,8 @@ async def evening(chromium, name, n, args):
             for p in phones:
                 p.round = i + 1
             await game(t, g)
+        if (again := e.get("table_taps")) is not None:
+            await table_taps(t, again)
     except Fault as f:
         t.fault(str(f))
     except Exception:  # noqa: BLE001 (the bench's own, said as such)
@@ -419,6 +431,7 @@ async def main():
     a.add_argument("--js", action="store_true")
     a.add_argument("--width", type=int, default=411)
     a.add_argument("--height", type=int, default=915)
+    a.add_argument("--text", type=float, default=1, help="the phone's text size")
     a.add_argument("--api", default="http://127.0.0.1:8011")
     a.add_argument("--app", default="http://127.0.0.1:8012")
     a.add_argument("--h2", type=int, default=0, help="the port of h2_front.mjs")

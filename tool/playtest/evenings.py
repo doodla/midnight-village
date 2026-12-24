@@ -476,6 +476,60 @@ for word, first, second in (
         ],
     }
 
+# Everyone holds their own card at night: two Werewolves, two Masons and the Minion; one of
+# each; a Minion with no Werewolf. Then the same with names as long as a name may be.
+FIVE = [*FOUR, "Eve"]
+
+
+def held(roles, centre, acts, votes):
+    return g(
+        dict(zip(FIVE, roles, strict=True)),
+        centre,
+        acts,
+        votes,
+        plan={(n, "hold my card"): 12 for n in FIVE},
+        lengths={"night_wave_seconds": 150, "night_min_window_seconds": 120},
+    )
+
+
+for word, names in (
+    ("held", {}),
+    ("held_long", {n: f"{n} Maximiliana Wood"[:20] for n in FIVE}),
+):
+    EVENINGS[word] = {
+        "players": FIVE,
+        "shown": names,
+        "games": [
+            held(
+                ["Werewolf", "Werewolf", "Mason", "Mason", "Minion"],
+                ["Seer", "Villager", "Villager"],
+                {},
+                {"Ada": "Cal", "Bea": "Cal", "Cal": "Ada", "Dan": "Ada", "Eve": "Cal"},
+            ),
+            held(
+                ["Werewolf", "Villager", "Mason", "Seer", "Minion"],
+                ["Mason", "Werewolf", "Villager"],
+                {"Ada": 1, "Dan": "Ada"},
+                {"Ada": "Cal", "Bea": "Ada", "Cal": "Ada", "Dan": "Ada", "Eve": "Cal"},
+            ),
+            held(
+                ["Villager", "Villager", "Insomniac", "Seer", "Minion"],
+                ["Werewolf", "Werewolf", "Villager"],
+                {"Dan": "Eve"},
+                {"Ada": "Eve", "Bea": "Eve", "Cal": "Eve", "Dan": "Eve", "Eve": "Ada"},
+            ),
+        ],
+    }
+
+# Leave, Play again and Start the game, each tapped on a line just gone for 5 s; with a
+# second tap, and (`_left`) without one for a minute.
+for word, again in (("table_taps", True), ("table_taps_left", False)):
+    EVENINGS[word] = {
+        "players": FOUR,
+        "games": [g(*small(FOUR, "Bea", "Cal"))],
+        "table_taps": again,
+    }
+
 # Sets of evenings played by one name. lost_taps: every tap the table waits for goes into
 # a dead line and nobody taps again; each must land by itself. The same run before and
 # after a change: `tool/playtest/run.sh --h2 8014 lost_taps --times 2`.

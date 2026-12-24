@@ -452,15 +452,29 @@ class Table:
             self.note(f"the host is {self.host.name}")
 
     async def is_out(self, who, code):
-        """The server has let `who` go; how long it took."""
+        """The server has let `who` go: how long it took, what they were shown meanwhile;
+        still on the same screen after 20 s, they tap Leave again, as a player would."""
         began, other = time.time(), next(p for p in self.phones if not p.absent)
-        while time.time() - began < 30:
+        shown, again = None, False
+        while time.time() - began < 60:
+            took = time.time() - began
             table = await self.call(other, "GET", f"/lobbies/{code}/")
             if who.user not in [m["user"]["id"] for m in table["players"]]:
-                self.note(f"{who.name} is out after {time.time() - began:.0f} s more")
+                how = "a second Leave" if again else "one Leave"
+                self.verdicts.append(f"{who.name} is out {took:.0f} s on, {how}")
                 return
+            seen = [w for w in await who.text() if re.search("Not |Try|Leav|^Stay", w)]
+            if seen != shown:
+                self.note(
+                    f"{who.name}: still at the table {took:.0f} s on, sees {seen}"
+                )
+                await who.shot("not out yet")
+                shown = seen
+            if took > 20 and not again and await who.says("^Leave$"):
+                await who.tap("^Leave$")
+                again = True
             await asyncio.sleep(0.5)
-        raise Fault(f"{who.name} left, and is still at the table 30 s later")
+        raise Fault(f"{who.name} left twice, and is still at the table 60 s later")
 
     async def stays_out(self, who):
         """A phone that left shows the door, and nothing of the table's next game."""

@@ -18,7 +18,15 @@ RIGHT = {  # a word of each stage's own screen, by the server's phase
 
 async def right_screen(t, p, stage):
     """How long after its line is back a phone that missed a stage shows the table's own."""
+
+    async def where():
+        now = await t.me(p)
+        return now["phase"], now["current_wave"]
+
+    was = await where()
     await p.back
+    if await where() == was:
+        t.note(f"{p.name}: the table did not move on while the line was gone")
     while time.time() - p.back_at < 60:
         phase = (await t.me(p))["phase"]
         if phase == "night":
@@ -42,6 +50,19 @@ async def gone(t, p, stage):
         await t.do(p, act)
         t.note(f"{p.name}: {act} at {stage}")
         t.returning.append(asyncio.ensure_future(right_screen(t, p, stage)))
+
+
+# Between a phone's last tap of a stage and its line going there are its pictures: the
+# last of the others waits past that, and not past a 5 s cut.
+LATER = {"look": 9, "night": 11, "talk": 4, "vote": 4}
+
+
+async def last(t, p, stage):
+    """Someone's line goes once they are done with `stage`: the last of the others takes
+    longer, so the table moves on while it is gone and they do miss it."""
+    cut = [name for name, at in t.plan if at == f"{stage} over"]
+    if cut and p is [q for q in t.phones if q.name not in cut and not q.absent][-1]:
+        await asyncio.sleep(LATER[stage])
 
 
 async def just_before(t, p, stage):
@@ -82,14 +103,21 @@ def sends(p):
         if k == "bench" and "gone" in p.heard[i][2]
     )
     since = [k for _, k, _ in p.heard[gone:]]
-    asked = [k for k in since if re.match(r"asked (POST|PUT|PATCH) /onuw/", k)]
-    got = [k.split()[-1] for k in since if re.match(r"(POST|PUT|PATCH) /onuw/", k)]
+    asked = [
+        k for k in since if re.match(r"asked (POST|PUT|PATCH) /(onuw|lobbies)/", k)
+    ]
+    got = [
+        k.split()[-1]
+        for k in since
+        if re.match(r"(POST|PUT|PATCH) /(onuw|lobbies)/", k)
+    ]
     return f"sent {len(asked)} times, answers {got}"
 
 
 def verdict(t, p, stage, ends, tapped):
     """One line for the table at the end of a run: what became of a tap that was lost."""
-    if not {(p.name, cut) for cut in CUT_BEFORE[stage]} & set(t.plan):
+    acts = [t.plan.get((p.name, moment), "") for moment in CUT_BEFORE[stage]]
+    if not any(act and act[0] == "cut" for act in acts):
         return  # another tap than the one sent into a dead line
     now, how = time.time(), " after a second tap" if tapped else " by itself"
     if ends and now > datetime.fromisoformat(ends).timestamp() - 1:
@@ -235,3 +263,65 @@ async def still_open(t, dead, grace):
     )
     await t.every(lambda p: p.shot("talk still open"))
     t.fault(f"{dead} read the game and died, and the table waits for good")
+
+
+async def table_tap(t, p, button, done, again):
+    """`p`'s line goes for 5 s and they tap `button` at once. When has the server got it,
+    what does the phone say meanwhile, how long is the button busy? With `again` they tap
+    once more when they are offered to, or after 15 s; without, after 60 s."""
+    name, shown, tapped, began = button.strip("^$"), None, False, time.time()
+    await p.cut((5,))
+    await p.tap(button)
+    while time.time() - began < 90:
+        took = time.time() - began
+        if await done():
+            how = "after a second tap" if tapped else "by itself"
+            when = f"{time.time() - p.back_at:.1f} s after the line was back"
+            t.verdicts.append(f"{p.name}'s {name}: in {how}, {when}, {sends(p)}")
+            return
+        words = "Not |Try again|^Leav|^Stay|^Play again|^Start"
+        seen = [w for w in await p.text() if re.search(words, w)]
+        if seen != shown:
+            t.note(f"{p.name}: {name}, {took:.0f} s, sees {seen}")
+            await p.shot(f"{name} not done")
+            shown = seen
+        offered = await p.says("^Try again$")
+        if not tapped and took > (15 if again else 60) - (
+            8 if offered and again else 0
+        ):
+            if not again:
+                t.verdicts.append(
+                    f"{p.name}'s {name}: LOST, 60 s and nothing, {sends(p)}"
+                )
+                t.fault(f"{p.name}'s {name} was lost, and never sent again")
+            await p.tap("^Try again$" if offered else button)
+            tapped = True
+        await asyncio.sleep(0.3)
+    raise Fault(f"{p.name}: {name} tapped twice, and not done after 90 s")
+
+
+async def table_taps(t, again):
+    """The table's own taps, each on a line that has just gone: a guest leaves the end
+    board, the host plays again, the host starts the game."""
+    host, guest, other = t.host, t.phones[-1], t.phones[1]
+
+    async def table():
+        return await t.call(other, "GET", f"/lobbies/{host.code}/")
+
+    async def left():
+        return guest.user not in [m["user"]["id"] for m in (await table())["players"]]
+
+    async def reopened():
+        return (await table())["status"] == "waiting"
+
+    async def started():
+        return (await table())["status"] == "in_game"
+
+    await table_tap(t, guest, "^Leave$", left, again)
+    guest.absent = True
+    await table_tap(t, host, "^Play again", reopened, again)
+    await host.wait("^Start the game", 60, on=True)
+    await host.shot("the table again")
+    await table_tap(t, host, "^Start the game", started, again)
+    await asyncio.sleep(8)
+    await t.every(lambda p: p.shot("dealt"))
