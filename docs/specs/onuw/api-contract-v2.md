@@ -174,8 +174,9 @@ differs, the app treats the answer to its own resend as success and reads the ta
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
 made, by that phone's own clock, always rising on that phone. The server compares it only with the newest `asked`
 it applied for the same thing from the same player, never with its own clock and never between two people. An older
-one changes nothing: `409 stale_request` with `newest`, always the caller's own number. A phone whose NEWEST tap is
-answered stale may send it again above `newest`. The limit: `asked` is keyed by player, not phone, so a second
+one changes nothing: `409 stale_request` with `newest`, always the caller's own number. The app sends it with
+every `vote` and `ready`. A phone whose NEWEST tap is answered stale may send it again above `newest` (the app
+does, once). Known: a given vote that repeats the stored one does not have its `asked` noted. The limit: `asked` is keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
 ## 10. Accepted tells and limits
