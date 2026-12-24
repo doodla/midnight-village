@@ -14,6 +14,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 7 | Play again moves a phone whose game has not loaded (`_seatBackAtTable`) | 15.5 to 28.7 s | 0.4 to 0.5 s | The table's code comes from the seat, not the first `/me/`. An event that threw cost only itself. |
 | 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
 | 9 | A tap without an answer goes again by itself until the server has it or its stage or turn is over (`TapSending`), with no last try | After 40 s without network, never sent again (30 of 30): a table without a clock stood still | In 0.2 to 12.8 s after the network is back | A repeat over HTTP/2 shares the dead connection until Chrome gives it up (about 10 s), so after a 5 s cut a tap is no sooner in than before (5 to 22 s), only surely. The server must take copies as one: `chosen`, `asked`. Not tried on a real phone. |
+| 10 | The table's own taps, Leave, Play again and Start, go again by themselves too (`TableSendings`, on the engine of round 9, `Resending`) | 15 of 48 reached the server; after 40 s without network 0 of 24, and "Not sent." stood | 48 of 48; the screen moved 0.4 to 15.8 s after the network is back | A copy may meet another table than the one tapped on: a Start reads the lobby first and deals only the same players, host and settings. A refused repeat has no code: read the table, never the words. Chrome holds a repeat up to 10 s on the dead connection, as in round 9. Not tried on a real phone. |
 
 ## Candidates
 
@@ -58,8 +59,11 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    Seen in one such run.
 13. **A second, different choose can be shown as taken** (a reload while the first is still on its way): the server
    answers a repeat 200 without saying which picks it holds. Nothing acts twice. Seen in a random widget-test run.
-14. **Leave, then back from a second phone, while the first phone's Leave has no answer**: the first can stand on 02
-   until `/me/table/` answers. Read.
+14. **Leave, then back at the same table, while a copy of that Leave is still on its way**: it takes the player out
+   again. The phone that left stops sending when it sits down, but cannot call back a copy already out; a second
+   phone of the same player does not stop the first one at all. The server would have to know which sitting a Leave
+   is for. Read.
+15. **The settings the host changed on a line that dropped** wait for "Try again"; they do not go by themselves. Read.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms
