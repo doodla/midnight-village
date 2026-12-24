@@ -13,7 +13,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
   void _showServer(LobbyState fresh);
   LobbyState _adopt(LobbyState fresh);
   Future<T> _hostAction<T>(Future<T> Function() call);
-  void _applyStartedGame(String id);
+  void _applyStartedGame(String id, {required bool heard});
   Future<void> refreshLobby();
 
   /// The settings lane's requests, one after another: each change's send
@@ -312,7 +312,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
         () => playerRequest((door) => service.startGame(door, code)),
       );
       // The host does not have to wait for the lobby event to open the game.
-      if (ref.mounted) _applyStartedGame(id);
+      if (ref.mounted) _applyStartedGame(id, heard: true);
       return id;
     } catch (e, stack) {
       logger.e('Error starting game', error: e, stackTrace: stack);

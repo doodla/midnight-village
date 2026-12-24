@@ -116,6 +116,10 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   DateTime? _lastHeard;
   bool _heardBeat = false;
 
+  /// Whether the connection now up has heard its first beat. The server sends
+  /// it after what the phone missed: a frame from before it may be old news.
+  bool get heardBeat => _heardBeat;
+
   /// When the connection now opening was started, on the same clock (null:
   /// none is opening).
   DateTime? _openingSince;

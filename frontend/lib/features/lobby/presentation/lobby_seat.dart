@@ -10,7 +10,7 @@ mixin _LobbySeat on _$LobbyNotifier {
   Future<void> refreshLobby();
   WebSocketChannelInterface? get _webSocket;
   SettingsLane get _lane;
-  void _applyStartedGame(String id);
+  void _applyStartedGame(String id, {required bool heard});
 
   /// The table status `/me/table/` was last asked again for, from a lobby
   /// that said the table had moved on ([_askWhereIfMoved]): once per change.
@@ -95,8 +95,15 @@ mixin _LobbySeat on _$LobbyNotifier {
   void _startWhileReading(String gameId) {
     if (_startsHeld.containsKey(gameId) || _alreadyIn(gameId)) return;
     _startsHeld[gameId] = _tableHeld;
-    _applyStartedGame(gameId);
+    _applyStartedGame(gameId, heard: _inTouch);
   }
+
+  /// Whether what the socket says now is happening now, not what this phone
+  /// missed while it was down.
+  bool get _inTouch => switch (_webSocket) {
+    final ReconnectingWebSocket ws => ws.heardBeat,
+    _ => true,
+  };
 
   /// A held start on the lobby [read] brought: the table is in that game. The
   /// phone has moved already, unless where it sits is still being asked (no
@@ -111,7 +118,9 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// Puts this phone in the game [gameId] just started: the deal's answer or
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
-  /// nightfall starts at once; the game's `/me/` fills it in. A seat from an
+  /// nightfall starts at once; the game's `/me/` fills it in. Told late
+  /// ([DealHeard]), the game may be further on: the shell waits for its
+  /// `/me/`. A seat from an
   /// event is built from this phone's own player list, which may be behind
   /// (it left): the game's socket opening reads `/me/table/` behind it, and
   /// a `/me/` refused (not a player) reads it too (`LiveGameNotifier`).

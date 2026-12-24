@@ -21,6 +21,7 @@ import '../data/lobby_service.dart';
 import '../domain/lobby_state.dart';
 import '../domain/settings_lane.dart';
 import '../domain/where_am_i.dart';
+import 'deal_heard.dart';
 import 'deal_refusal.dart';
 import 'where_am_i_provider.dart';
 
@@ -532,15 +533,17 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
       gameId = id;
       _working = _startReplayed(read, id);
     } else {
-      _applyStartedGame(id);
+      _applyStartedGame(id, heard: _inTouch);
     }
   }
 
   /// Records the started game, flips the table to in-game, and puts this
   /// phone in it ([_seatIn]); a start it is already in changes nothing.
+  /// [heard]: this phone was there for the deal ([DealHeard]).
   @override
-  void _applyStartedGame(String id) {
+  void _applyStartedGame(String id, {required bool heard}) {
     if (_alreadyIn(id)) return;
+    if (heard) ref.read(dealHeardProvider).add(id);
     gameId = id;
     final current = _current;
     if (current != null) {
