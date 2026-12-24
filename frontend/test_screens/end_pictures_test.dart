@@ -157,6 +157,21 @@ void main() {
       await _save(tester, name);
     });
   }
+  // At night a board that scrolls shows down into the line's room (spec 3a).
+  for (final (name, screen) in [
+    ('own-23-night-short', _short),
+    ('own-24-night-ten', _phone),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view
+        ..devicePixelRatio = _ratio
+        ..physicalSize = screen * _ratio;
+      addTearDown(tester.view.reset);
+      final results = recordedResults(screen == _short ? 'results' : moved);
+      await pumpEndNight(tester, results, step: 4);
+      await _save(tester, name);
+    });
+  }
   // What happened, at each step of a role that moved no card.
   for (final (name, sample) in [
     ('own-21-night-passed', 'results_nobody_dies'),
