@@ -22,6 +22,7 @@ Nothing ships that nothing draws: a picture or layer no skin uses is removed, wi
 
 ## How the art was made
 
-Generated, then meant to be tidied by one illustrator later; the prompts are in the folders' `PROVENANCE.md`. Avoid emblems that read as religious or national symbols.
+Generated, then meant to be tidied by one illustrator later; the portraits' and tokens' prompts
+are in `docs/design/art/roles/` and `docs/design/art/tokens/` (`PROVENANCE.md`).
 All art is original to this app. Do not copy the published game's card art. Ask the owner before
 generating a large batch.

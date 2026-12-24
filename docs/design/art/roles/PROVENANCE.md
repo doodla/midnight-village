@@ -4,7 +4,7 @@ Twelve role masters, 576 x 768 JPEG (3:4); `just skin-art` (from `frontend/`) ma
 `frontend/assets/skins/shadow_paper/roles/<name>.webp` from each (same size, WebP quality 75, deterministic).
 The Werewolf has three masters, one drawn for a whole game (`frontend/lib/design_system/skin/werewolf_portrait.dart`:
 chosen from the game's id like the card back, with a different salt; the lunge outside a game):
-`werewolf_lunge.jpg`, `werewolf_stare.jpg`, `werewolf_snarl.jpg`. The other ten roles' history was not recorded.
+`werewolf_lunge.jpg`, `werewolf_stare.jpg`, `werewolf_snarl.jpg`. The other ten roles' history was not recorded, only the style prompt below.
 
 The night order's faces (08's rail) are cut from the same masters, no new art: `just skin-art` crops a square
 round each night role's face (`frontend/tool/skin_art.py`, FACES: centre and side by eye) to

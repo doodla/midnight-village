@@ -6,7 +6,7 @@ the code is described by a README where it lives. This folder holds the rest.
 | Where | What |
 |---|---|
 | `docs/specs/onuw/index.md` | Game rules and the server API: what the game must do. |
-| `docs/specs/frontend/first-time-play.md` | The screens' rules and copy rules (the end board: `end-board.md`). |
+| `docs/specs/frontend/first-time-play.md` | The screens' rules and copy rules (the end board: `end-board.md`). `design-brief.md` came first; where they differ, the screens' rules win. |
 | `docs/design/README.md` | The look: art, first mocks, feel. |
 | `docs/dev/status.md` | Where the work stands. |
 | `.claude/lead/owner-feedback.md` | The owner's play reports: a local, git-ignored copy of a private page (the repository is public). `just brief <screen>` prints a screen's lines from it. |
