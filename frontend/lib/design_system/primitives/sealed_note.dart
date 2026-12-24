@@ -26,6 +26,8 @@ import 'you_seal.dart';
 /// it is above 0): the gesture taught by doing it,
 /// never in words (none under reduce motion). The flap is a fold of the same
 /// paper (filled shapes, no line). Plain, it is its words.
+/// [low]: the same note where height is short: the flap folds in from its
+/// side, the seal on the flap's point and the words beside it.
 class SealedNote extends StatefulWidget {
   const SealedNote({
     super.key,
@@ -33,6 +35,7 @@ class SealedNote extends StatefulWidget {
     required this.token,
     this.pressed = false,
     this.stir = 0,
+    this.low = false,
   });
 
   final String label;
@@ -41,9 +44,14 @@ class SealedNote extends StatefulWidget {
   final TokenId? token;
   final bool pressed;
   final int stir;
+  final bool low;
 
   /// The note's size at text 1: it grows with its words.
   static const size = Size(200, 74);
+
+  /// The same, [low]: as low as a finger's target may be, and wider, since the
+  /// seal stands beside the words.
+  static const lowSize = Size(232, Sizes.finger);
 
   /// The flap's depth, of the note's height at rest.
   static const flapShare = 0.5;
@@ -58,8 +66,12 @@ class SealedNote extends StatefulWidget {
   /// The stir: up and back.
   static const stirTime = Duration(milliseconds: 900);
 
-  /// The note's height for its words at [scaler].
-  static double heightOf(BuildContext context, TextStyle style) {
+  /// The note's height for its words at the phone's text size.
+  static double heightOf(
+    BuildContext context,
+    TextStyle style, {
+    bool low = false,
+  }) {
     final painter = TextPainter(
       text: TextSpan(text: ' ', style: style),
       textDirection: TextDirection.ltr,
@@ -68,6 +80,7 @@ class SealedNote extends StatefulWidget {
     )..layout();
     final line = painter.height;
     painter.dispose();
+    if (low) return math.max(lowSize.height, line + 2 * Space.sm);
     return math.max(
       size.height,
       size.height * flapShare + seal / 2 + Space.xs + line + Space.sm,
@@ -155,13 +168,15 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
     if (!paper) {
       return PressFade(press: press, to: skin.dimmed, child: words);
     }
-    final height = SealedNote.heightOf(context, style);
+    final low = widget.low;
+    final height = SealedNote.heightOf(context, style, low: low);
     final flap = SealedNote.size.height * SealedNote.flapShare;
+    const half = SealedNote.seal / 2;
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
     final fold = Color.lerp(fill, skin.paper.text, skin.parts.foldShade)!;
     final face = Color.lerp(fill, context.ground.text, skin.parts.flapLight)!;
     return SizedBox(
-      width: SealedNote.size.width,
+      width: (low ? SealedNote.lowSize : SealedNote.size).width,
       height: height,
       child: PaperPiece(
         part: PaperPart.scrap,
@@ -172,23 +187,30 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
           children: [
             Positioned(
               left: 0,
-              right: 0,
+              right: low ? null : 0,
               top: 0,
-              height: flap,
-              child: CustomPaint(
-                painter: _FlapPainter(fold: fold, face: face),
+              bottom: low ? 0 : null,
+              width: low ? flap : null,
+              height: low ? null : flap,
+              child: RotatedBox(
+                quarterTurns: low ? 3 : 0,
+                child: CustomPaint(
+                  painter: _FlapPainter(fold: fold, face: face),
+                ),
               ),
             ),
             Positioned(
-              left: Space.sm,
+              left: low ? flap + half + Space.sm : Space.sm,
               right: Space.sm,
-              bottom: Space.sm,
+              top: low ? 0 : null,
+              bottom: low ? 0 : Space.sm,
               child: Center(child: words),
             ),
             Positioned(
-              left: 0,
-              right: 0,
-              top: flap - SealedNote.seal / 2,
+              left: low ? flap - half : 0,
+              right: low ? null : 0,
+              top: low ? 0 : flap - half,
+              bottom: low ? 0 : null,
               child: Center(
                 child: AnimatedBuilder(
                   animation: _stir,

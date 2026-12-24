@@ -169,6 +169,9 @@ const _elsewhere =
     "another table.\", which is also Back's";
 const _guest = 'a guest waits for the host to deal';
 const _sheet = 'a sheet the player opened: Close, the scrim or Back close it';
+const _held =
+    "the card is held: the screen's foot is its alone, and Ready is back as "
+    'it is let go (waiting_held_test.dart)';
 const _done =
     'done (ready, chosen or locked): it waits for the others; a send that '
     'failed is a quiet line with its own Try again';

@@ -1,7 +1,7 @@
 """The last day in a few words, and how full the database is, for the deep health answer (``apps.core.health``).
 
-The answer is public, so words only: ``game_ended`` is ``yes`` or ``no``; the others are
-``none``, ``some`` or ``many`` (``MANY`` and more). No number, no kind of tap (a night
+The answer is public, so words only: ``game_ended`` is ``yes`` or ``no``; ``storage`` is ``_room``'s; the
+others are ``none``, ``some`` or ``many`` (``MANY`` and more). No number, no kind of tap (a night
 action would say what somebody did), no build, no hour. It sets off nothing by itself,
 and what phones send is open to anyone, so it is a hint, never a proof.
 
@@ -15,7 +15,9 @@ from django.db import connection
 from .models import FieldSummary, ServerCount
 
 MANY = 10
-PLAN = 1024**3  # bytes the free database plan holds
+PLAN = (
+    1024**3
+)  # bytes the free plan holds, per branch; only our own database is counted
 
 _SQL = f"""
     WITH day AS (

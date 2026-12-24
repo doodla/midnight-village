@@ -3,12 +3,13 @@
 Reads the report's groups (`by`: a build on one kind of phone) and sets the newest build
 beside the one released before it, on the same kind of phone. A hint, never an alarm:
 
-* "look at": something is clearly slower. With ENOUGH_SENT summaries on both sides a tap
+* "look at": something is clearly slower, or failed clearly more. With ENOUGH_SENT summaries on both sides a tap
   or request is named when its median and its slowest tenth are both twice as slow, over
   ENOUGH_TIMED times. The report does not say which phone a time came from, so a few bad
   phones or a slow evening can do it too: the test holds that under 1 in 20 releases that
   changed nothing; with phones more unlike each other than it assumes, about 1 in 10.
-  Long frames have no such guard: one phone alone can fill them, and the line says so.
+  Long frames and failures have no such guard: one phone, or one evening, alone can
+  fill them, and the line says so.
 * "nothing stands out": of what it says was compared, and at least one tap or request was.
 * "too few to tell".
 
@@ -113,7 +114,7 @@ def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[str, list[str]]:
     if _many_more(a, was["summaries"], b, now["summaries"]):
         said = (
             f"a request failed: in {a} of {was['summaries']} summaries, "
-            f"now in {b} of {now['summaries']}"
+            f"now in {b} of {now['summaries']} (one evening's bad wifi can do this)"
         )
         # a build from before the app counted them sends none, as one without any does
         worse.append(

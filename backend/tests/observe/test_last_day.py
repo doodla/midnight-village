@@ -12,7 +12,7 @@ from django.utils import timezone
 import pytest
 
 from apps.observe import counts
-from apps.observe.last_day import MANY, last_day
+from apps.observe.last_day import MANY, _room, last_day
 from apps.observe.models import FieldSummary, ServerCount
 
 from .summaries import summary
@@ -103,3 +103,8 @@ def test_the_storage_word_comes_before_the_plan_is_full(full: float, word: str) 
         ((size,),) = cursor.fetchall()
     with patch("apps.observe.last_day.PLAN", size / (full + 0.001)):
         assert last_day()["storage"] == word
+
+
+def test_the_plan_is_one_gigabyte() -> None:
+    assert _room(100 * 1024**2) == "plenty"
+    assert _room(900 * 1024**2) == "nearly full"

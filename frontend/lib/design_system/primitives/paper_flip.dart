@@ -45,14 +45,20 @@ class PaperFlip extends StatefulWidget {
     this.press,
     this.onFaceUp,
     this.onLanded,
+    this.reach = 0,
   });
 
   final bool turned;
   final Animation<double>? press;
   final Widget back;
 
-  /// The face, at the back's size. Called from the moment the card is
-  /// [turned] (built offstage), and again each time the card is rebuilt.
+  /// How much further down than the back the face comes (it is painted there,
+  /// over what lies under the card; the layout stays the back's).
+  final double reach;
+
+  /// The face, at the back's width and height, and [reach] more. Called from
+  /// the moment the card is [turned] (built offstage), and again each time the
+  /// card is rebuilt.
   final WidgetBuilder face;
 
   /// Told in each frame of the turn to the face, and at rest there, that is
@@ -231,6 +237,7 @@ class _PaperFlipState extends State<PaperFlip> with TickerProviderStateMixin {
               // Its shadow on the table: it stays down while the card rises,
               // so the two part.
               Positioned.fill(
+                bottom: up ? -widget.reach : 0,
                 child: shadow == null || edgeOn == 0
                     ? const SizedBox.shrink()
                     : Transform(
@@ -265,6 +272,7 @@ class _PaperFlipState extends State<PaperFlip> with TickerProviderStateMixin {
                 ),
               ),
               Positioned.fill(
+                bottom: -widget.reach,
                 child: face == null
                     ? const SizedBox.shrink()
                     : Offstage(
