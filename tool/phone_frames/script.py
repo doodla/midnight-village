@@ -36,7 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
-from app_words import keys_only, say, starts, whole
+from app_words import keys_only, ready_shows, say, starts, whole
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -59,6 +59,8 @@ LENGTHS = {
     "night_doppelganger_window_seconds": 0,
     "discussion_seconds": 180,
     "voting_seconds": 120,
+    # The bots read and open no socket: silent while a film holds, not gone.
+    "disconnect_grace_seconds": 0,
 }
 
 
@@ -276,6 +278,7 @@ async def game(run, t, tag, mine, table, guest=False):
             [look_first],
             screen=True,
         )
+    await t.all_open()
     await run.rest(f"{tag}: 04 your card")
     if film:
         await run.watch(f"{tag}: 04 its clock", 3)
@@ -294,11 +297,8 @@ async def game(run, t, tag, mine, table, guest=False):
     )
     await run.tap(
         f"{tag}: 04 Ready",
-        whole("CardCopy.ready"),
-        [
-            say("CommonCopy.readyDone"),
-            say("CommonCopy.progress", d=1, n=table.seats),
-        ],
+        starts("CardCopy.ready"),
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(
@@ -366,7 +366,7 @@ async def game(run, t, tag, mine, table, guest=False):
     await run.tap(
         f"{tag}: 08 Ready to vote",
         starts("TalkCopy.readyToVote"),
-        [say("CommonCopy.readyDone")],
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(

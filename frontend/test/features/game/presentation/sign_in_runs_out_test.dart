@@ -96,6 +96,8 @@ void main() {
     );
     s.http.answer('POST', _refresh, 'Server Error', status: 503);
     await _lock(tester, s);
+    await tester.pump(testHealTiming.lostAfter);
+    await s.settle(tester);
     _expectNotSent(tester);
 
     _renews(s);
@@ -103,9 +105,13 @@ void main() {
     await s.settle(tester);
 
     expect(said(BannerCopy.notSent), findsNothing);
-    final votes = s.http.requests.where((r) => r.path.endsWith('/vote/'));
-    expect(votes, hasLength(3), reason: 'lost, refused as expired, taken');
-    expect({for (final vote in votes) '${vote.data}'}, hasLength(1));
+    int votes() =>
+        s.http.requests.where((r) => r.path.endsWith('/vote/')).length;
+    final sent = s.http.requests.where((r) => r.path.endsWith('/vote/'));
+    expect({for (final vote in sent) '${vote.data}'}, hasLength(1));
+    final before = votes();
+    await tester.pump(testHealTiming.maxRetry * 3);
+    expect(votes(), before, reason: 'taken: never sent again');
     await s.close(tester);
   });
 

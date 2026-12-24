@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import again, practice
+from . import again, practice, too_late
 from . import asked as ask
 from .effects import send_after_commit
 from .games import hooks_for, hooks_for_type
@@ -47,18 +47,17 @@ class LobbyCreateView(CreateAPIView):
     permission_classes = [IsAuthenticated]
 
     def perform_create(self, serializer, seed=None):
-        # The host takes the first seat (and token) in the same transaction. A
+        # The host takes the first seat (and token) in the caller's transaction. A
         # person has practice players at one table at a time: a new table clears
         # theirs from the others (``practice.clear_elsewhere``). A DEBUG server's
         # ``debug.seed`` names the code (``apps.core.seed``).
         user_id = cast(int, self.request.user.id)
-        with transaction.atomic():
-            cleared = practice.clear_elsewhere(user_id)
-            made = {} if seed is None else {"code": seeded_code(seed)}
-            lobby = serializer.save(host=self.request.user, **made)
-            add_member(lobby, user_id)
-            for other in cleared:
-                announce_lobby(other)
+        cleared = practice.clear_elsewhere(user_id)
+        made = {} if seed is None else {"code": seeded_code(seed)}
+        lobby = serializer.save(host=self.request.user, **made)
+        add_member(lobby, user_id)
+        for other in cleared:
+            announce_lobby(other)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -121,12 +120,12 @@ class LobbyCreateView(CreateAPIView):
                     {"detail": errors[0], "code": "bad_request"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        self.perform_create(serializer, seed)
-
-        # Return full lobby data
-        lobby = serializer.instance
-        output_serializer = LobbySerializer(lobby)
-        return Response(output_serializer.data, status=status.HTTP_201_CREATED)
+        with transaction.atomic():
+            self.perform_create(serializer, seed)
+            # The answer is read before the commit: slow here, it is too late as well.
+            data = LobbySerializer(serializer.instance).data
+            too_late.check()
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class LobbyDetailView(RetrieveAPIView):

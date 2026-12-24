@@ -77,8 +77,16 @@ class Plan:
         return self.names is None or name in self.names
 
 
+# What an option Run reads is worth to a caller whose own parser does not have it
+# (tool/tap_hold/check.py): nothing asked for. `app` has no such value: every caller says it.
+UNSAID = {"dump": "", "slow_at": "", "build": "", "thread": "any"}
+
+
 class Run:
     def __init__(self, args, phone, bots, boxes, measuring, plan=None):
+        for option, value in UNSAID.items():
+            if not hasattr(args, option):
+                setattr(args, option, value)
         self.args = args
         self.P = phone
         self.bots = bots
@@ -418,6 +426,8 @@ class Run:
                 raise LookupError(
                     f"{name}: none of {final} showed after the tap: {await P.text()}"
                 )
+            if hold >= checks.HOLD_CHECKED:
+                await P.put_down(pattern, box, at)
             await self.quiet(most=most, name=name)
             await self.record(name, wall, final, before)
             await self.note(name)

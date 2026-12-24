@@ -7,6 +7,7 @@ views are in ``views.py``, which also offers these names.
 import os
 import uuid
 
+from django.db import transaction
 from django.utils.cache import patch_cache_control
 
 from rest_framework import status
@@ -18,6 +19,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import too_late
 from .health import deep_health
 from .lobbies import (
     current_table,
@@ -44,7 +46,8 @@ def health_check(request: Request) -> Response:
 
         With ``?deep=1`` it also says whether this build reaches its database and its
         Redis (``apps/core/health.py``): ``"ok"`` or ``"failed"`` per part, 503 when one
-        failed. Without it the answer is as it always was (old callers read only these).
+        failed, with a word for why the database did. Without it the answer is as it
+        always was (old callers read only these).
     """
     commit = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")
     if not request.query_params.get("deep"):
@@ -75,16 +78,16 @@ class GuestCreateView(APIView):
         if not display_name:
             display_name = generate_display_name()
 
-        # Create guest user with UUID username
-        user = User.objects.create_user(
-            username=str(uuid.uuid4()),
-            password=None,  # Guest accounts have no password
-            display_name=display_name,
-            is_guest=True,
-        )
-
-        # Generate JWT tokens
-        refresh = RefreshToken.for_user(user)
+        # Both rows (the account, its refresh token) or neither.
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=str(uuid.uuid4()),
+                password=None,  # Guest accounts have no password
+                display_name=display_name,
+                is_guest=True,
+            )
+            refresh = RefreshToken.for_user(user)
+            too_late.check()
 
         return Response(
             {

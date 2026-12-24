@@ -5,6 +5,7 @@ Run with: uv run --no-project python .claude/guardrails/tests/test_live_watch.py
 
 import http.client
 import io
+import itertools
 import json
 import re
 import subprocess
@@ -164,12 +165,52 @@ class TheAlarm(unittest.TestCase):
             with (
                 self.subTest(code=code),
                 mock.patch.object(check.urllib.request, "urlopen", side_effect=paused),
+                mock.patch.object(check.beside("deployed_deep").time, "sleep"),
                 redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(
                     self.tool.parts_of(check.run("https://api.test", deep=True)),
                     [self.tool.VERCEL],
                 )
+
+    def test_a_failed_database_is_named_whatever_word_says_why(self):
+        check = by_path.load(ROOT / "tool" / "deployed_check.py")
+        for why in (None, "slow", "slow_query", "refused", "error", "a new word"):
+            body = {"status": "failed", "database": "failed", "redis": "ok"}
+            answer = json.dumps(body | ({"database_why": why} if why else {})).encode()
+            with (
+                self.subTest(why=why),
+                mock.patch.object(check, "call", return_value=(503, {}, answer)),
+                mock.patch.object(check, "check_health"),
+                mock.patch.object(check, "start_and_join"),
+                mock.patch.object(check.beside("deployed_deep").time, "sleep"),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    self.tool.parts_of(check.run("https://api.test", deep=True)),
+                    ["the database"],
+                )
+
+    def test_each_steps_line_ends_with_its_seconds_and_what_is_handed_on_does_not(self):
+        check = by_path.load(ROOT / "tool" / "deployed_check.py")
+        slow = check.Failed("the server answered 500")
+        ticks = itertools.count(0, 1.3)
+        with (
+            mock.patch.object(check, "check_health"),
+            mock.patch.object(check, "start_and_join", side_effect=slow),
+            mock.patch.object(check.time, "monotonic", side_effect=ticks),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            failures = check.run("https://api.test")
+        self.assertEqual(
+            out.getvalue().splitlines(),
+            [
+                "ok    the server's health (1.3 s)",
+                "FAIL  Start and Join: the server answered 500 (1.3 s)",
+            ],
+        )
+        self.assertEqual(failures, ["Start and Join: the server answered 500"])
+        self.assertEqual(self.tool.parts_of(failures), ["Start and Join"])
 
     def test_a_watch_cut_off_in_its_second_look_has_handed_on_the_first(self):
         told = []

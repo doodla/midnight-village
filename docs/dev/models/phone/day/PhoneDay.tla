@@ -11,8 +11,13 @@ EXTENDS Naturals, FiniteSets, TLC
 CONSTANTS MaxFaults, MaxTaps, FIX_HEAL,
           HOST_MOVES_ON, \* the host eventually plays again and deals (else the table may stay at the results)
           FIX_ASKED, \* a ready or a vote carries the time of its tap (`asked`) and the server answers
-                    \* 409 stale_request to one older than the newest it applied for that lane (#16,
-                    \* the server's half; the phone does not send it yet, so FALSE is today's phone)
+                    \* 409 stale_request to one older than the newest it applied for that lane (#16)
+          RESEND, \* a tap without an answer goes again by itself, while the older copy may still
+                  \* arrive; a queued tap takes the place of one that hangs; a read that shows the
+                  \* tap stored ends it (TapSending)
+          UNTIMED, \* no clock ends the talk or the vote: only this player's Ready and given vote
+          MOVES, \* a given vote is moved to the other name (without a pick before it)
+          FIX_NOTE, \* the server keeps the tap time of a given vote that repeats the stored one
           FIX_ASKLESS, \* branch ask-less: a stage change carries this phone's own view (`me`, sent
                     \* before the table's event, the results with it at the end): applied when its
                     \* stage is later, nothing read; the event reads /me/ only when the phone is
@@ -25,6 +30,8 @@ CONSTANTS MaxFaults, MaxTaps, FIX_HEAL,
                    \* for 2.5 beats is dropped by the phone (and opened again, as any drop)
           LOSE, \* a frame lost on a socket that stays alive (a full or expired channel queue):
                 \* the beat proves the link, not delivery
+          FIX_TOLD, \* a socket's opening says the stage its phone is at (`at=`): one behind is sent
+                   \* its own view on it, before the first beat; at the results without them
           FIX_TOKEN \* the beat carries the table's token (the game's stage, whether its table
                     \* moved on): a phone holding less reads once (/me/, the results, the table)
 
@@ -40,12 +47,13 @@ VARIABLES
   tq, tv, tab,                                         \* /me/table/: in flight, read value, held value
   oq, outcome,                                         \* GET results/
   ev, tev, taps, faults,
-  evView, sock                                         \* FIX_ASKLESS: the view with ev; the socket
+  evView, sock,                                        \* FIX_ASKLESS: the view with ev; the socket
+  old, sTop  \* an older tap of the lane never had an answer; the newest tap answered "taken"
 
 vars == <<sv, sReady, sVote, sLocked, sLast, badOrder, table, reqs, reps, snap, cur, que, conts,
-          fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults, evView, sock>>
-srvVars == <<sv, sReady, sVote, sLocked, sLast, badOrder, table>>
-phoneVars == <<snap, cur, que, conts, fq, fv, again, tq, tv, tab, oq, outcome>>
+          fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults, evView, sock, old, sTop>>
+srvVars == <<sv, sReady, sVote, sLocked, sLast, badOrder, table, sTop>>
+phoneVars == <<snap, cur, que, old, conts, fq, fv, again, tq, tv, tab, oq, outcome>>
 
 \* what /me/ says; what /me/table/ says
 MeView == [st |-> sv, ready |-> sReady, vote |-> sVote, locked |-> sLocked]
@@ -79,17 +87,17 @@ InvalidateTable == tq' = "sent"
 (* ---------------- server ---------------- *)
 \* the talk / vote ends on its timer (or everyone is ready / locked)
 SAdvance ==
-  /\ table.game = 1 /\ sv < 2 /\ sv' = sv + 1 /\ ev' = TRUE
+  /\ table.game = 1 /\ sv < 2 /\ (UNTIMED => IF sv = 0 THEN sReady ELSE sLocked) /\ sv' = sv + 1 /\ ev' = TRUE
   /\ table' = [table EXCEPT !.phase = sv + 1, !.status = IF sv + 1 = 2 THEN "finished" ELSE "game"]
   /\ IF sv = 0 THEN sVote' = "none" /\ sLocked' = FALSE ELSE UNCHANGED <<sVote, sLocked>>
-  /\ UNCHANGED <<sReady, sLast, badOrder, reqs, reps, phoneVars, tev, taps, faults>>
+  /\ UNCHANGED <<sReady, sLast, sTop, badOrder, reqs, reps, phoneVars, tev, taps, faults>>
 \* the host plays again (table waiting), then deals game 2
 SPlayAgain ==
   /\ sv = 2 /\ table.status = "finished" /\ table' = [table EXCEPT !.status = "waiting"] /\ tev' = TRUE
-  /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
+  /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, sTop, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
 SDeal ==
   /\ table.status = "waiting" /\ table' = [status |-> "game", game |-> 2, phase |-> 0] /\ tev' = TRUE
-  /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
+  /\ UNCHANGED <<sv, sReady, sVote, sLocked, sLast, sTop, badOrder, reqs, reps, phoneVars, ev, taps, faults>>
 
 SProcess(r) ==
   LET resent == r.lane = "vote" /\ sLocked /\ r.lock /\ r.val = sVote
@@ -101,23 +109,27 @@ SProcess(r) ==
   IN /\ reqs' = reqs \ {r}
      /\ IF store /\ r.lane = "ready" THEN sReady' = (r.val = "on") ELSE UNCHANGED sReady
      /\ IF store /\ r.lane = "vote" THEN sVote' = r.val /\ sLocked' = r.lock ELSE UNCHANGED <<sVote, sLocked>>
-     /\ IF store THEN /\ sLast' = [sLast EXCEPT ![r.lane] = IF r.tap > @ THEN r.tap ELSE @]
-                      /\ badOrder' = (badOrder \/ r.tap < sLast[r.lane])
-        ELSE UNCHANGED <<sLast, badOrder>>
+     /\ sLast' = [sLast EXCEPT ![r.lane] = IF (store \/ (FIX_NOTE /\ ok /\ resent)) /\ r.tap > @ THEN r.tap ELSE @]
+     /\ sTop' = [sTop EXCEPT ![r.lane] = IF ans = "taken" /\ r.tap > @ THEN r.tap ELSE @]
+     /\ badOrder' = (badOrder \/ (store /\ r.tap < sTop[r.lane]))
      /\ reps' = IF r.live THEN reps \cup {[lane |-> r.lane, tap |-> r.tap, ans |-> ans]} ELSE reps
      /\ UNCHANGED <<sv, table, phoneVars, ev, tev, taps, faults>>
 
 (* ---------------- phone: fetches ---------------- *)
 FetchServe == fq = "sent" /\ fq' = "served" /\ fv' = MeView
-              /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
+              /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
 \* _accept: drop an older stage; afterFetch drops taps of other stages and
 \* confirmed ones; the results load the outcome; queued taps go
+Stored(r, v) == IF r.lane = "ready" THEN v.ready = (r.val = "on") ELSE v.vote = r.val /\ v.locked = r.lock
+ShownStored(l, c, v) == RESEND /\ c.leg \in {"flight", "unsent"} /\ ~old[l] /\ Stored(c.req, v)
 AfterFetch(c, v) == IF c.req # NoReq /\ (c.req.st # v.st \/ c.leg = "conf") THEN [req |-> NoReq, leg |-> "none"] ELSE c
 FetchApply ==
   /\ fq = "served"
-  /\ IF fv.st < snap.st THEN UNCHANGED <<snap, cur, que, oq>>
+  /\ IF fv.st < snap.st THEN UNCHANGED <<snap, cur, que, old, oq>>
      ELSE /\ snap' = fv
-          /\ cur' = [l \in Lanes |-> AfterFetch(cur[l], fv)]
+          /\ cur' = [l \in Lanes |-> IF cur[l].req # NoReq /\ ShownStored(l, cur[l], fv)
+                                      THEN [req |-> NoReq, leg |-> "none"] ELSE AfterFetch(cur[l], fv)]
+          /\ old' = [l \in Lanes |-> old[l] /\ cur'[l].req # NoReq]
           /\ que' = [l \in Lanes |-> IF que[l] # NoReq /\ que[l].st # fv.st THEN NoReq ELSE que[l]]
           /\ oq' = IF fv.st = 2 /\ outcome = "none" /\ oq = "none" THEN "sent" ELSE oq
   /\ IF again THEN fq' = "sent" /\ again' = FALSE ELSE fq' = "none" /\ UNCHANGED again
@@ -125,48 +137,54 @@ FetchApply ==
 FetchFail ==
   /\ fq # "none" /\ faults < MaxFaults /\ faults' = faults + 1
   /\ IF again THEN fq' = "sent" /\ again' = FALSE ELSE fq' = "none" /\ UNCHANGED again
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tq, tv, tab, oq, outcome, ev, tev, taps>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tq, tv, tab, oq, outcome, ev, tev, taps>>
 \* _armHealing: after the stage's deadline (talk and vote have one; the results none)
 Heal ==
   /\ snap.st < 2 /\ snap.st < sv /\ fq = "none" /\ Refresh
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
 \* proposed: while at the results (no deadline), poll /me/table/ slowly
 PollTable ==
   /\ FIX_HEAL /\ tab # NoTab /\ (snap.st = 2 \/ tab.status = "waiting")
   /\ tq = "none" /\ tab # table /\ InvalidateTable
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fq, fv, again, tv, tab, oq, outcome, ev, tev, taps, faults>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fq, fv, again, tv, tab, oq, outcome, ev, tev, taps, faults>>
 EvDeliver ==   \* phase_change / progress etc. of game 1: fetch
   /\ ev /\ ev' = FALSE /\ Refresh
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tq, tv, tab, oq, outcome, tev, taps, faults>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tq, tv, tab, oq, outcome, tev, taps, faults>>
 TevDeliver ==  \* table_moved / play again: /me/table/ again (and /me/)
   /\ tev /\ tev' = FALSE /\ InvalidateTable /\ Refresh
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tv, tab, oq, outcome, ev, taps, faults>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tv, tab, oq, outcome, ev, taps, faults>>
 EvDrop == \/ ev /\ ev' = FALSE /\ UNCHANGED <<srvVars, reqs, reps, phoneVars, tev, taps, faults>>
           \/ tev /\ tev' = FALSE /\ UNCHANGED <<srvVars, reqs, reps, phoneVars, ev, taps, faults>>
 TableServe == tq = "sent" /\ tq' = "served" /\ tv' = TableView
-              /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fq, fv, again, tab, oq, outcome, ev, tev, taps, faults>>
+              /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fq, fv, again, tab, oq, outcome, ev, tev, taps, faults>>
 \* the held value is kept while it is fetched again (tableScreen)
 TableApply ==
   /\ tq = "served" /\ tq' = "none" /\ tab' = tv /\ tv' = NoTab
   \* _compareTable: the table is ahead of /me/: fetch /me/ once
   /\ IF tv.game = 1 /\ tv.phase > snap.st THEN Refresh ELSE UNCHANGED <<fq, again>>
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, oq, outcome, ev, tev, taps, faults>>
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, oq, outcome, ev, tev, taps, faults>>
 \* a failed /me/table/ read; with FIX_ASKLESS it is read again (myTable's retryForever, the
 \* app's own, whatever the socket: with no poll standing in for it, the model says so)
 TableFail == tq # "none" /\ faults < MaxFaults /\ faults' = faults + 1 /\ tv' = NoTab
              /\ tq' = (IF FIX_ASKLESS THEN "sent" ELSE "none")
-             /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fq, fv, again, tab, oq, outcome, ev, tev, taps>>
+             /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fq, fv, again, tab, oq, outcome, ev, tev, taps>>
 OutcomeOk == oq = "sent" /\ sv = 2 /\ oq' = "none" /\ outcome' = "loaded"
-             /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fq, fv, again, tq, tv, tab, ev, tev, taps, faults>>
+             /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fq, fv, again, tq, tv, tab, ev, tev, taps, faults>>
 OutcomeFail == oq = "sent" /\ faults < MaxFaults /\ faults' = faults + 1 /\ oq' = (IF FIX_HEAL THEN "sent" ELSE "none")
-               /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fq, fv, again, tq, tv, tab, outcome, ev, tev, taps>>
+               /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fq, fv, again, tq, tv, tab, outcome, ev, tev, taps>>
 
 (* ---------------- phone: taps through the outbox ---------------- *)
+\* a tap takes the place of one without an answer: that one may still arrive (a pick after a
+\* given vote is refused, so it cannot undo one)
+OldAfter(l, r) == \/ cur[l].leg \in {"flight", "unsent"} /\ ~(r.lock /\ ~cur[l].req.lock)
+                  \/ old[l] /\ cur[l].leg \in {"flight", "unsent"}
+Copy(r, n) == r @@ [live |-> TRUE, n |-> n]
 Send(l, r) == /\ cur' = [cur EXCEPT ![l] = [req |-> r, leg |-> "flight"]]
-              /\ reqs' = reqs \cup {[r EXCEPT !.lane = l] @@ [live |-> TRUE]}
+              /\ old' = [old EXCEPT ![l] = RESEND /\ OldAfter(l, r)]
+              /\ reqs' = reqs \cup {Copy(r, 1)}
 Submit(l, r) ==
   IF cur[l].leg = "flight"
-  THEN que' = [que EXCEPT ![l] = r] /\ UNCHANGED <<cur, reqs>>
+  THEN que' = [que EXCEPT ![l] = r] /\ UNCHANGED <<cur, old, reqs>>
   ELSE Send(l, r) /\ que' = [que EXCEPT ![l] = NoReq]
 
 TapReady ==   \* 08 "Ready to vote", a toggle
@@ -178,18 +196,25 @@ TapVote(val, lock) ==   \* 09: pick a row, or lock in the one shown
   /\ lock => Me.vote # "none"
   /\ Submit("vote", [lane |-> "vote", st |-> 1, val |-> IF lock THEN Me.vote ELSE val, lock |-> lock, tap |-> taps + 1])
   /\ UNCHANGED <<srvVars, reps, snap, conts, fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, faults>>
-TapVoteStep == \/ TapVote("A", FALSE) \/ TapVote("B", FALSE) \/ TapVote("-", TRUE)
+TapMove(val) ==   \* 09: "Change to {name}"
+  /\ MOVES /\ tab # NoTab /\ Screen = "09 vote" /\ snap.st = 1 /\ Me.vote # val /\ taps < MaxTaps /\ taps' = taps + 1
+  /\ Submit("vote", [lane |-> "vote", st |-> 1, val |-> val, lock |-> TRUE, tap |-> taps + 1])
+  /\ UNCHANGED <<srvVars, reps, snap, conts, fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, faults>>
+TapVoteStep == \/ TapMove("A") \/ TapMove("B")
+               \/ TapVote("A", FALSE) \/ TapVote("B", FALSE) \/ TapVote("-", TRUE)
 
 \* _send's answer; then _next sends the queued tap (unless it asks for what
 \* was just confirmed)
 Next1(l, c2) ==
   IF que[l] # NoReq /\ c2.leg # "flight"
-  THEN IF c2.leg = "conf" /\ c2.req = que[l] THEN que' = [que EXCEPT ![l] = NoReq] /\ cur' = [cur EXCEPT ![l] = c2] /\ UNCHANGED reqs
-       ELSE /\ cur' = [cur EXCEPT ![l] = [req |-> que[l], leg |-> "flight"]] /\ que' = [que EXCEPT ![l] = NoReq]
-            /\ reqs' = (reqs \ {}) \cup {que[l] @@ [live |-> TRUE]}
-  ELSE cur' = [cur EXCEPT ![l] = c2] /\ UNCHANGED <<que, reqs>>
+  THEN IF c2.leg = "conf" /\ c2.req = que[l]
+       THEN que' = [que EXCEPT ![l] = NoReq] /\ cur' = [cur EXCEPT ![l] = c2] /\ old' = [old EXCEPT ![l] = FALSE] /\ UNCHANGED reqs
+       ELSE /\ old' = [old EXCEPT ![l] = RESEND /\ c2.leg = "unsent" /\ OldAfter(l, que[l])]
+            /\ cur' = [cur EXCEPT ![l] = [req |-> que[l], leg |-> "flight"]] /\ que' = [que EXCEPT ![l] = NoReq]
+            /\ reqs' = reqs \cup {Copy(que[l], 1)}
+  ELSE cur' = [cur EXCEPT ![l] = c2] /\ old' = [old EXCEPT ![l] = @ /\ c2.leg # "conf"] /\ UNCHANGED <<que, reqs>>
 Answer(l, tap, ans) ==
-  LET match == cur[l].req # NoReq /\ cur[l].req.tap = tap /\ cur[l].leg = "flight"
+  LET match == cur[l].req # NoReq /\ cur[l].req.tap = tap /\ (cur[l].leg = "flight" \/ (RESEND /\ cur[l].leg = "unsent"))
       c2 == IF ~match THEN cur[l]
             ELSE CASE ans \in {"taken", "stale"} -> [cur[l] EXCEPT !.leg = "conf"]
                    [] OTHER -> [cur[l] EXCEPT !.leg = "unsent"]
@@ -211,6 +236,21 @@ Timeout ==
 \* (a timed-out request still in reqs keeps live = TRUE here; its answer
 \* matches no item in flight and changes nothing, as in _send)
 
+(* ---------------- RESEND (TapSending) ---------------- *)
+Again == \* the same tap goes again; its first copy may still be on its way
+  \E l \in Lanes :
+    /\ RESEND /\ cur[l].leg \in {"flight", "unsent"} /\ que[l] = NoReq
+    /\ Copy(cur[l].req, 2) \notin reqs /\ \A x \in reps : ~(x.lane = l /\ x.tap = cur[l].req.tap)
+    /\ cur' = [cur EXCEPT ![l].leg = "flight"] /\ reqs' = reqs \cup {Copy(cur[l].req, 2)}
+    /\ UNCHANGED <<srvVars, reps, snap, que, old, conts, fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
+TakesOver == \* the tap behind one that hangs goes in its place
+  \E l \in Lanes :
+    /\ RESEND /\ que[l] # NoReq /\ Send(l, que[l]) /\ que' = [que EXCEPT ![l] = NoReq]
+    /\ UNCHANGED <<srvVars, reps, snap, conts, fq, fv, again, tq, tv, tab, oq, outcome, ev, tev, taps, faults>>
+LoseTap == \* a request that never reaches the server
+  /\ (RESEND \/ UNTIMED) /\ faults < MaxFaults /\ faults' = faults + 1 /\ \E r \in reqs : reqs' = reqs \ {r}
+  /\ UNCHANGED <<srvVars, reps, phoneVars, ev, tev, taps>>
+
 (* ---------------- FIX_ASKLESS (branch ask-less) ---------------- *)
 \* the server's stage change carries this phone's own view (the state just after it)
 SAdvanceA == SAdvance /\ evView' = MeView' /\ UNCHANGED sock
@@ -219,14 +259,18 @@ SAdvanceA == SAdvance /\ evView' = MeView' /\ UNCHANGED sock
 \* results come in the same batch (on game_results); the event itself then reads
 \* nothing (the view is as new)
 AfterView(c, v) == IF c.req # NoReq /\ c.req.st # v.st THEN [req |-> NoReq, leg |-> "none"] ELSE c
+\* (FIX_TOLD's view, `bare`, has no results with it: a read or the beat brings them)
+Bare(v) == "bare" \in DOMAIN v
+Plain(v) == [st |-> v.st, ready |-> v.ready, vote |-> v.vote, locked |-> v.locked]
 EvDeliverA ==
   /\ ev /\ sock = "up" /\ ev' = FALSE
   /\ IF evView.st > snap.st
-     THEN /\ snap' = evView
+     THEN /\ snap' = Plain(evView)
           /\ cur' = [l \in Lanes |-> AfterView(cur[l], evView)]
           /\ que' = [l \in Lanes |-> IF que[l] # NoReq /\ que[l].st # evView.st THEN NoReq ELSE que[l]]
-          /\ outcome' = IF evView.st = 2 THEN "loaded" ELSE outcome
-     ELSE UNCHANGED <<snap, cur, que, outcome>>
+          /\ old' = [l \in Lanes |-> old[l] /\ cur'[l].req # NoReq]
+          /\ outcome' = IF evView.st = 2 /\ ~Bare(evView) THEN "loaded" ELSE outcome
+     ELSE UNCHANGED <<snap, cur, que, old, outcome>>
   /\ UNCHANGED <<srvVars, reqs, reps, conts, fq, fv, again, tq, tv, tab, oq, tev, taps, faults, evView, sock>>
 TevDeliverA == sock = "up" /\ TevDeliver /\ UNCHANGED <<evView, sock>>
 \* an event is lost only with its socket: down until it comes back
@@ -254,12 +298,14 @@ TokenBeat ==
         /\ UNCHANGED <<fq, again, tq>>
      \/ /\ tab # NoTab /\ tab # table /\ tq = "none" /\ InvalidateTable
         /\ UNCHANGED <<fq, again, oq>>
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tv, tab, outcome, ev, tev, taps,
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tv, tab, outcome, ev, tev, taps,
                  faults, evView, sock>>
 \* back: everything is read again (_healEverything: /me/table/ and /me/)
 Reconnect ==
-  /\ sock = "down" /\ sock' = "up" /\ ev' = FALSE /\ tev' = FALSE /\ InvalidateTable /\ Refresh
-  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, conts, fv, tv, tab, oq, outcome, taps, faults, evView>>
+  /\ sock = "down" /\ sock' = "up" /\ tev' = FALSE /\ InvalidateTable /\ Refresh
+  /\ IF FIX_TOLD /\ sv > snap.st THEN ev' = TRUE /\ evView' = MeView @@ [bare |-> TRUE]
+     ELSE ev' = FALSE /\ UNCHANGED evView
+  /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tv, tab, oq, outcome, taps, faults>>
 \* the slow table poll heals a socket that is down, never a healthy one
 PollTableA == sock = "down" /\ PollTable /\ UNCHANGED <<evView, sock>>
 \* a taken ready or lock's answer says what was stored: put on the held /me/
@@ -288,6 +334,7 @@ Init ==
   /\ tq = "none" /\ tv = NoTab /\ tab = table
   /\ oq = "none" /\ outcome = "none" /\ ev = FALSE /\ tev = FALSE /\ taps = 0 /\ faults = 0
   /\ evView = MeView /\ sock = "up"
+  /\ old = [l \in Lanes |-> FALSE] /\ sTop = [l \in Lanes |-> 0]
 
 SProcessStep == \E r \in reqs : SProcess(r)
 SPlayAgainF == SPlayAgain
@@ -297,6 +344,7 @@ Shared ==
   \/ FetchServe \/ FetchApply \/ FetchFail \/ Heal
   \/ TableServe \/ TableApply \/ TableFail \/ OutcomeOk \/ OutcomeFail
   \/ TapReady \/ TapVoteStep \/ Timeout \/ Done
+  \/ Again \/ TakesOver \/ LoseTap
 Next ==
   \/ Shared /\ UNCHANGED <<evView, sock>>
   \/ ~FIX_ASKLESS /\ (SAdvance \/ PollTable \/ EvDeliver \/ TevDeliver \/ EvDrop \/ Reply)
@@ -321,6 +369,7 @@ Spec == Init /\ [][Next]_vars
         /\ (FIX_ASKLESS => WF_vars(EvDeliverA) /\ WF_vars(TevDeliverA) /\ WF_vars(Reconnect))
         /\ (FIX_BEAT => WF_vars(Beat))
         /\ (FIX_TOKEN => WF_vars(TokenBeat))
+        /\ (RESEND => WF_vars(S(Again)) /\ WF_vars(S(TakesOver)))
 
 (* ---------------- rules ---------------- *)
 \* the server stores this phone's taps of a lane in tap order (a lock never overtakes its pick)
@@ -328,4 +377,14 @@ TapOrder == ~badOrder
 \* the screen ends where the server is, and the count has its results
 ScreenConverges == <>[](Screen = Truth)
 OutcomeLoads == (snap.st = 2 /\ table.game = 1 /\ table.status = "finished") ~> (outcome = "loaded" \/ table.status # "finished" \/ table.game # 1)
+\* a lane's taps are stored by then: a run that asks only for their order stops here
+BeforeResults == sv < 2
+\* one Ready, one pick, the vote given: the taps an evening without a clock needs (no tap is
+\* fair, so leaving the others out hides nothing of what must happen)
+OnePick == taps' # taps =>
+  /\ snap.st = 0 => ~Me.ready
+  /\ snap.st = 1 /\ Me.vote # "none" => \E r \in {cur'["vote"].req, que'["vote"]} : r # NoReq /\ r.lock
+\* no tap that a table without a clock waits for is lost: the game goes on by itself
+GivenVoteEnds == (snap.st = 1 /\ Me.locked) ~> (sv = 2)
+ReadyEnds == (snap.st = 0 /\ Me.ready) ~> (sv >= 1 \/ ~Me.ready)
 =============================================================================

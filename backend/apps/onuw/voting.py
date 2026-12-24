@@ -167,17 +167,19 @@ def submit_vote(
     it, does not vote for themselves, and the target plays in it.
 
     A pick sends nothing, and neither does moving a given vote (the count is the
-    same, and nobody learns who moved). A first given vote sends ``progress`` (the
-    count and who is still pending, never whom) after the commit and reveals the
+    same, and nobody learns who moved), unless its player was gone: the table is told
+    the count again, as when their phone reads the game. A first given vote sends
+    ``progress`` (the count and who is still pending, never whom) after the commit and reveals the
     vote when everyone being waited for has given one (``_votes_ready``). The
     request names its
     ``stage`` (compared under the Game lock: a vote for a stage that is over, a
     move after the reveal, raises ``WrongStageError`` and stores nothing), and a
-    given vote that repeats the stored one (a resend whose answer was lost)
-    succeeds again doing nothing. ``asked`` (the phone's tap time,
-    ``apps.core.asked``) is checked last, under the same locks: a vote tapped
-    before the newest one applied in this stage raises ``StaleRequestError`` and
-    stores nothing.
+    given vote that repeats the stored one succeeds again: with a newer ``asked`` it
+    is a tap like a moved vote (noted, a sign of life), else a copy that writes
+    nothing. ``asked`` (the phone's tap time,
+    ``apps.core.asked``) is checked after every other refusal, under the same locks:
+    a vote tapped before the newest one judged in this stage, a repeated one too,
+    raises ``StaleRequestError`` and stores nothing.
     """
     no_one = target_player_id is None
     with transaction.atomic():
@@ -195,30 +197,40 @@ def submit_vote(
         if given and not lock:
             raise basics.AlreadyActedError(VOTE_GIVEN)
         stored = (voter_pr.vote_target_id, voter_pr.votes_for_no_one)
-        if given and stored == (target_player_id, no_one):
-            if told is not None:  # the same answer: the vote and the count
-                told["progress"] = readiness.vote_progress(game)
-            return []
-
-        if voter_id == target_player_id:
-            return [VOTE_SELF]
-        game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
-        if not no_one and target_player_id not in game_player_ids:
-            return [VOTE_BAD_TARGET]
+        repeated = given and stored == (target_player_id, no_one)
+        if not repeated:
+            if voter_id == target_player_id:
+                return [VOTE_SELF]
+            game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
+            if not no_one and target_player_id not in game_player_ids:
+                return [VOTE_BAD_TARGET]
         newest = ask.newer(voter_pr.asked, "vote", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
+        entries = ask.noted(voter_pr.asked, ["vote"], stage, asked)
+        if repeated and entries == voter_pr.asked:
+            if told is not None:  # the same answer: the vote and the count
+                told["progress"] = readiness.vote_progress(game)
+            return []
         voter_pr.vote_target_id = target_player_id
         voter_pr.vote_no_one = no_one
-        voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
+        voter_pr.asked = entries
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
+        was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
+        heard = readiness.note_life(game, voter_pr)
+        noted += heard
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
-        if not lock:
-            return []
-        if given:
-            if told is not None:
+        if not lock or given:
+            # Nobody hears of a pick or a changed vote. That a player who was gone is
+            # back, the table is told, as when their phone reads.
+            if given and told is not None:
                 told["progress"] = readiness.vote_progress(game)
+            if was_gone and heard:
+                count = readiness.vote_progress(game)
+                basics._send_after_commit(
+                    [(f"game_{game.id}", {"type": "progress", **count})]
+                )
             return []
 
         # Every row once, after the write: the count, the reveal check and the
@@ -305,7 +317,7 @@ def set_ready(
     count. The request names its ``stage`` (compared under the lock: a tap for a
     stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
     time, ``apps.core.asked``) is checked last, under the same locks: a tap made
-    before the newest one applied in this stage raises ``StaleRequestError``.
+    before the newest one judged in this stage raises ``StaleRequestError``.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
@@ -330,7 +342,7 @@ def set_ready(
         if changed:
             pr.phase_ready = ready
             pr.asked = ask.noted(pr.asked, ["ready"], stage, asked)
-            pr.save(update_fields=changed)
+            pr.save(update_fields=[*changed, *readiness.note_life(game, pr)])
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:

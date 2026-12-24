@@ -40,6 +40,7 @@ Future<ShellSetup> _atTable(WidgetTester tester, Set<Cue> learned) async {
   await s.settle(tester);
   await s.settle(tester);
   expect(find.byType(AtTableScreen), findsOneWidget);
+  s.hearsTheDeal(tester);
   return s;
 }
 

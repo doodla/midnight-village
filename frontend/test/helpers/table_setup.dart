@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -143,6 +144,9 @@ class TableSetup {
   void answerGame(Map<String, dynamic> me) =>
       http.answer('GET', '/onuw/games/${me['game_id']}/me/', me);
 
+  /// What this device's secure storage holds (`realAuth`).
+  final saved = <String, String?>{};
+
   /// How long the phone has slept: its wall clock moved, no timer ran.
   Duration slept = Duration.zero;
 
@@ -261,9 +265,18 @@ class TableSetup {
       dio: http.dio,
       now: () => tester.binding.clock.now().add(setup.slept),
     );
-    // The real sign-in: this device's storage (empty: never signed in), the
-    // guest account made through the mock server.
-    final storage = _MemoryStorage();
+    // The real sign-in: this device's storage (empty: never signed in; with
+    // [signedInAs], that account saved), a guest account made through the
+    // mock server.
+    final storage = _MemoryStorage(setup.saved);
+    if (auth case AuthAuthenticated(:final user) when realAuth) {
+      setup.saved.addAll({
+        'access_token': 'saved-access',
+        'refresh_token': 'saved-refresh',
+        'user_id': '${user.id}',
+        'display_name': user.displayName,
+      });
+    }
     // One holder of the tokens for the app and its sockets, as in the app.
     final tokens = TokenStorage(storage: storage);
     setup._reconnecting = reconnectingSocket;
@@ -400,7 +413,9 @@ class TableSetup {
   void event(Map<String, dynamic> event) {
     if (!_reconnecting) return ws.addServerEvent(event);
     final live = lobbyConnections.lastOrNull;
-    if (live != null && _open.contains(live)) live.addServerEvent(event);
+    if (live != null && _open.contains(live)) {
+      live.addServerEvent(jsonEncode(event));
+    }
   }
 
   /// `PATCH /lobbies/<code>/` answers [body] (a recorded settings answer).
@@ -519,7 +534,7 @@ class TableSetup {
 
 /// This device's secure storage, in memory.
 class _MemoryStorage extends Mock implements FlutterSecureStorage {
-  _MemoryStorage() {
+  _MemoryStorage(this._values) {
     when(
       () => read(key: any(named: 'key')),
     ).thenAnswer((i) async => _values[i.namedArguments[#key]]);
@@ -537,7 +552,7 @@ class _MemoryStorage extends Mock implements FlutterSecureStorage {
     });
   }
 
-  final _values = <String, String?>{};
+  final Map<String, String?> _values;
 }
 
 /// A response the strict mock gives for [path] with no readable answer.

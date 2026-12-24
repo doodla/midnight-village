@@ -43,26 +43,19 @@ final _saw = <String, List<Object>>{
 };
 
 /// The team a role is told when it wakes, drawn as the end board's cards at
-/// night (#341): the team's word over a card per other member (gaps: the
+/// night (#341): the team's word over a card for each of them (gaps: the
 /// players' names), under the prompt the server sent that role.
 final _team = <String, (String, List<Object>)>{
   'Werewolves': ('werewolf_pack', [NightCopy.werewolves]),
   'Lone Werewolf': ('werewolf_lone', [NightCopy.werewolves, NightCopy.onlyYou]),
   'Minion': ('minion', [NightCopy.werewolves]),
-  'Minion, none': ('minion', [NightCopy.werewolves, NightCopy.noOne]),
+  'Minion, none': ('minion', [NightCopy.noWerewolves]),
   'Masons': ('mason', [NightCopy.masons]),
   'Mason alone': ('mason', [NightCopy.masons, NightCopy.onlyYou]),
 };
 
 NightPrompt _promptOf(String role) =>
     ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
-
-/// A team's card carries its prompt's instruction only when there is
-/// something to do: a sleeper's foot says "Nothing to do".
-List<Object> _teamInstruction(String role) => [
-  if (_promptOf(role).instruction != NightCopy.noChoice)
-    _promptOf(role).instruction,
-];
 
 /// The prompt a copy of [role] brings: the role's own, or nothing to choose.
 NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
@@ -134,8 +127,19 @@ final _you = <String, (NightPrompt, List<Object>)>{
       [line, NightCopy.copiedCard],
     ),
   for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
-    'team, $team': (_promptOf(role), [...told, ..._teamInstruction(role)]),
-    'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
+    'team, $team': (_promptOf(role), [...told, NightCopy.you]),
+    'copied, then team, $team': (
+      _promptOf(role),
+      [
+        NightCopy.copied,
+        // Under a copied Minion's text the word stands over "No one".
+        if (team == 'Minion, none') ...[
+          NightCopy.werewolves,
+          NightCopy.noOne,
+        ] else
+          ...told,
+      ],
+    ),
   },
 };
 
@@ -451,10 +455,10 @@ final screens = <String, Screen>{
         button(CardCopy.readyLocked),
         text(CommonCopy.progress),
       ],
-      'ready': [
+      'ready': [headline(CardCopy.headline), button(CommonCopy.progress)],
+      'ready, the count not known': [
         headline(CardCopy.headline),
         button(CommonCopy.readyDone),
-        text(CommonCopy.progress),
       ],
     },
   ),
@@ -501,16 +505,24 @@ final screens = <String, Screen>{
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
-      for (final ready in [TalkCopy.readyToVote, CommonCopy.readyDone])
+      for (final ready in [TalkCopy.readyToVote, null])
         for (final MapEntry(:key, :value) in _myNight.entries)
-          '$ready, $key': [
+          '${ready ?? 'ready'}, $key': [
             headline(TalkCopy.headline),
             text(TalkCopy.myNight),
             text(TalkCopy.deckCount),
-            text(CommonCopy.progress),
-            button(ready),
+            if (ready != null) text(CommonCopy.progress),
+            button(ready ?? CommonCopy.progress),
             ..._face(value),
           ],
+      'a player left': [
+        headline(TalkCopy.headline),
+        text(TalkCopy.myNight),
+        text(TalkCopy.deckCount),
+        text(CommonCopy.left),
+        text(CommonCopy.progress),
+        button(TalkCopy.readyToVote),
+      ],
     },
   ),
   '09 Vote': (
@@ -540,9 +552,16 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
-      'given, the tags as the count': [
+      'given, no count from the server': [
         headline(VoteCopy.headline),
         text(VoteCopy.voted),
+        text(VoteCopy.noOne),
+      ],
+      'a player left': [
+        headline(VoteCopy.headline),
+        button(VoteCopy.voteFor),
+        text(VoteCopy.progress),
+        text(CommonCopy.left),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
@@ -702,8 +721,10 @@ final spoken = [
   EndCopy.leftWord,
   EndCopy.votes,
   EndCopy.middle,
+  // A player the table still waits on (04, 08, 09).
+  SpokenCopy.stillToGo,
   // 09's given row, and its button's name when it is no one.
-  VoteCopy.voted,
+  SpokenCopy.yourVote,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

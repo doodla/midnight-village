@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../copy/copy.dart';
@@ -20,6 +21,7 @@ import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
 import '../skin/werewolf_portrait.dart';
 import 'face_content.dart';
+import 'spoken_pieces.dart';
 
 part 'held_face_layout.dart';
 part 'held_face_team.dart';
@@ -35,8 +37,8 @@ part 'held_face_team.dart';
 /// and 08's My night.
 ///
 /// A page that carries a team its role was told ([FacePage.told]) has the
-/// team in the portrait's place, the role's portrait and name set small
-/// under it as a row: the team is the news, the role is known.
+/// team in the portrait's place, the viewer's own card first in it (a
+/// Minion's small under it), and is only as tall as that.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -105,6 +107,16 @@ class HeldFace extends StatelessWidget {
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
 
+  /// The height at which the longest role's words are at the reading floor
+  /// under the least portrait, on the narrowest phone.
+  static const _readable = 388.0;
+
+  /// The least height a [fill]ed face should have to be read at this phone's
+  /// text size: a fixed one, whatever the role.
+  static double readable(BuildContext context) =>
+      _readable *
+      MediaQuery.textScalerOf(context).scale(1).clamp(1, maxTextScale);
+
   /// The paper around the card's content (S04: 12, 12 and 20 below).
   static const padding = EdgeInsets.fromLTRB(
     Space.md,
@@ -120,6 +132,9 @@ class HeldFace extends StatelessWidget {
   /// Between the portrait, the name and the lines (S04: 12).
   static const gap = Space.md;
 
+  /// Over a Minion's own card: clearly more than between her Werewolves'.
+  static const ownCardGap = Space.xl;
+
   /// A face drawn over a screen [screenWidth] wide: the gutters left out.
   static double widthFor(double screenWidth) =>
       math.min(maxWidth, screenWidth - 2 * Space.gutter);
@@ -131,7 +146,7 @@ class HeldFace extends StatelessWidget {
     final team = content.pages.first.told;
     if (team == null) return Space.sm;
     final words = ScreenLantern.wordsTop(
-      team.label,
+      team.heading,
       context.skin.typography.headline,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
     );
@@ -181,7 +196,7 @@ class HeldFace extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: [for (final p in content.pages) p.spoken].join('. '),
+      label: spokenInTurn([for (final p in content.pages) p.spoken]),
       child: ExcludeSemantics(child: card),
     );
   }
@@ -230,6 +245,16 @@ class _ContentState extends State<_Content> {
     builder: (context, constraints) {
       final room = _room(constraints.maxWidth);
       final compact = _compactFor == room;
+      final width = constraints.maxWidth;
+      final steps = switch (widget.page.told) {
+        final team? => _TeamPicture.heights(
+          context,
+          team,
+          width,
+          compact: compact,
+        ),
+        null => null,
+      };
       return FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.topCenter,
@@ -238,19 +263,19 @@ class _ContentState extends State<_Content> {
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
-            least: widget.page.rows != null
-                ? HeldFace.minClockedPortraitShare
-                : widget.more.isEmpty
-                ? HeldFace.minPortraitShare
-                : HeldFace.minStackedPortraitShare,
-            leastHeight: switch (widget.page.told) {
-              final team? => _TeamPicture.leastHeight(
-                context,
-                team,
-                constraints.maxWidth,
-              ),
-              null => 0,
-            },
+            least:
+                steps?.last ??
+                width *
+                    (widget.page.rows != null
+                        ? HeldFace.minClockedPortraitShare
+                        : widget.more.isEmpty
+                        ? HeldFace.minPortraitShare
+                        : HeldFace.minStackedPortraitShare),
+            natural: steps?.first ?? width * HeldFace.portraitShape,
+            steps: steps,
+            gap: widget.page.told?.withYou ?? true
+                ? HeldFace.gap
+                : HeldFace.ownCardGap,
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -295,9 +320,9 @@ class _Words extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: compact ? Space.xs : Space.sm,
         children: [
-          if (page.told != null)
-            _PageRow(page, ruled: false)
-          else ...[
+          if (page.told case final team?) ...[
+            if (!team.withYou) _OwnCard(page, compact: compact),
+          ] else ...[
             if (page.name != null || page.tag != null)
               RoleHead(
                 name: page.name,
@@ -335,13 +360,11 @@ class _Words extends StatelessWidget {
 }
 
 /// Another page of the face, under the first: a hairline, then its small
-/// portrait beside its name and lines (at the reading floor). Not [ruled]:
-/// the role's own row on a page its team leads.
+/// portrait beside its name and lines (at the reading floor).
 class _PageRow extends StatelessWidget {
-  const _PageRow(this.page, {this.ruled = true});
+  const _PageRow(this.page);
 
   final FacePage page;
-  final bool ruled;
 
   /// The small portrait's width.
   static const portrait = 56.0;
@@ -352,9 +375,9 @@ class _PageRow extends StatelessWidget {
     final ground = context.ground;
     final type = skin.typography;
     return Container(
-      padding: EdgeInsets.only(top: ruled ? Space.sm : 0),
+      padding: const EdgeInsets.only(top: Space.sm),
       // Dressed up the paper has no rule: the room above the words is it.
-      decoration: context.dress.isPaper || !ruled
+      decoration: context.dress.isPaper
           ? null
           : BoxDecoration(
               border: Border(
