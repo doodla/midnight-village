@@ -240,7 +240,8 @@ def checkout(name: str, commit: str) -> Path:
         shutil.rmtree(held, ignore_errors=True)
         git("worktree", "prune", check=False)
         held.parent.mkdir(parents=True, exist_ok=True)
-        git("worktree", "add", "-q", "--detach", str(held), commit)
+        # twice -f: also where a killed `add` left its lock
+        git("worktree", "add", "-q", "-f", "-f", "--detach", str(held), commit)
     return held
 
 

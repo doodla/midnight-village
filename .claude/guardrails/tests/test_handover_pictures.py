@@ -541,6 +541,13 @@ class DrawnFromTheCommit(unittest.TestCase):
         again = self.pictures.head_checkout(self.head)
         self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
 
+    def test_a_checkout_whose_making_was_killed_is_made_again(self):
+        held = self.pictures.head_checkout(self.head)
+        self.repo.git("worktree", "lock", "--reason", "initializing", str(held))
+        shutil.rmtree(held)
+        again = self.pictures.head_checkout(self.head)
+        self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+
     def test_the_estimate_stands_when_a_flutter_is_not_installed(self):
         def missing(*_):
             raise RuntimeError("no such Flutter here")
