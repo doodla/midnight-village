@@ -13,6 +13,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 6 | The network's return or change reopens the socket at once (`reopenOnNetworkReturn`); one still opening is really given up (`LiveWebSocketChannel`) | A deal seen after about 33 s | 0.2 to 1.1 s | A dead socket looks open. Chrome opens no second socket to an address while a first is opening, and the package closes one only once open (`hung_socket.test.cjs` holds it). Not tried on a real phone. |
 | 7 | Play again moves a phone whose game has not loaded (`_seatBackAtTable`) | 15.5 to 28.7 s | 0.4 to 0.5 s | The table's code comes from the seat, not the first `/me/`. An event that threw cost only itself. |
 | 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
+| 9 | A tap without an answer goes again by itself until the server has it or its stage or turn is over (`TapSending`), with no last try | After 40 s without network, never sent again (30 of 30): a table without a clock stood still | In 0.2 to 12.8 s after the network is back | A repeat over HTTP/2 shares the dead connection until Chrome gives it up (about 10 s), so after a 5 s cut a tap is no sooner in than before (5 to 22 s), only surely. The server must take copies as one: `chosen`, `asked`. Not tried on a real phone. |
 
 ## Candidates
 
@@ -35,8 +36,10 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
 4. **Back after about a minute with no network, the phone stays at the table though the game is on.** Tried: 7.4 s.
    The lobby read says so at once, but `askWhere` joins a `/me/table/` read that is waiting for its next try, up to
    10 s away. The same wait holds any read that has failed a few times: the network's return should end it.
-5. **Taps on connections the phone has left.** A tap still goes out on the dead one, and waits up to 10 s to be
-   told. Read. Asking reads again every 2 s was left out: over HTTP/2 the copies go the same dead way.
+5. **A repeat goes the same dead way.** Over HTTP/2 a tap sent again, and a read, share the dead connection for up to
+   10 s, and a vote after a pick can meet it twice (22 s). Round 8's saved runs: a request in the browser's other
+   credentials mode takes a new connection, but only one without an `Authorization` header is quick (0.09 s).
+   It would take a sign-in outside that header, server side too.
 6. **A reload with no network, the evening the app was first opened.** Tried: the browser's own error page. The worker
    keeps `index.html`, but the address `/` only from the second opening on (this last part read, not tried).
 7. **02 shows no sign of waiting** while only its reads tell of a deal it missed; **the end board** still needs a
@@ -67,7 +70,10 @@ Smaller, or not a player's:
 - "Play again" heard while `/me/table/` itself is out, asked before it and answered after it, still leaves the old end
   board until a beat (tried in a widget test in round 7's review; two answers must cross). And three conditions of
   `_seatBackAtTable` can be removed with no test failing: `_playingAgain`, `!_named`, and a deal heard first.
-- The phone does not yet send `asked`, which the server already takes (#16).
+- "Not sent." stays on the night board after its choice has landed by itself, until the turn or the night ends:
+  `night_board.dart` keeps its own `_failed`, and should ask `LiveGame.tapOf(OutboxLane.choose)`.
+- A vote given, moved and given back to the first name: the server does not note the last tap's `asked`, so the move,
+  held up on its way, can still land over it (`submit_vote`; `test_asked.py`, "known hole"; `day_moved`).
 - Start-up and dropped frames (#11, #271): they need numbers from real phones first. On a first visit the fonts, the
   font list and the opening picture are asked for one after another once the code is in (candidate 1).
   `Figtree-Regular.ttf` is asked for twice, the second time answered "unchanged" (the Roboto alias in `pubspec.yaml`);
