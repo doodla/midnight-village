@@ -10,9 +10,9 @@ of the game and every test about hidden information stay.
 
 ## Candidates, largest first
 
-1. Opening: 6 to 8 s of processor work at 4x on a first visit. Over half has no function name yet: find it. What is
-   downloaded belongs to the service-worker work (#471).
-2. The deal repaints the same content under a fade on every frame (1.3 s of paint).
+1. The deal repaints the same content under a fade on every frame (1.3 s of paint).
+2. Opening: about 2 s of the app's own work at 4x after the download, in blocks of up to 475 ms; a repeat visit is
+   that work alone, and is not measured yet. What is downloaded belongs to the service-worker work (#471).
 3. Set-up builds and draws the whole screen for one role added (0.7 to 0.9 s a tap).
 4. Screen changes: 1.0 to 1.7 s each; the parts not built, laid out or painted are not named yet.
 5. Text measured again on each rebuild (75 to 200 ms of most steps).
