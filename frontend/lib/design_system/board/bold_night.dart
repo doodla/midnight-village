@@ -365,9 +365,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
           setState(() => _grounded = true);
           unawaited(_warmed());
         },
-        onStill: () {
-          _still = true;
-          if (_up && _warm) widget.onStill?.call();
+        onStill: (hour) {
+          _still = hour == _hour;
+          if (_up && _warm && _still) widget.onStill?.call();
         },
       ),
       if (pictures != null) ...[

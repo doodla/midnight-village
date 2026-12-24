@@ -112,7 +112,7 @@ class BoardGround extends StatefulWidget {
 
   /// Told each time an hour has come, everything stands still and the next
   /// hour's pictures, if it has any, are in.
-  final VoidCallback? onStill;
+  final ValueChanged<BoardHour>? onStill;
 
   static const moonGoes = Duration(milliseconds: 900);
   static const lightTurns = Duration(milliseconds: 700);
@@ -236,7 +236,7 @@ class _BoardGroundState extends State<BoardGround>
       });
       await frameShown();
     }
-    if (mounted && turn == _turn) widget.onStill?.call();
+    if (mounted && turn == _turn) widget.onStill?.call(_shown);
   }
 
   Future<void> _begin() async {
