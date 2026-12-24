@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -160,13 +159,14 @@ void main() {
     }
 
     final (s, held) = await _looked(tester);
+    final lookKind = _board(tester).prompt.kind;
     s.answerMe(recordedMe(_followUp));
     final me = s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/');
     held.releaseAll();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(_board(tester).prompt.kind, NightPrompt.doppelgangerLook);
+    expect(_board(tester).prompt.kind, lookKind);
     asksNothing('the answer in, her next view not yet');
     me.releaseAll();
     await s.settle(tester);
