@@ -130,10 +130,6 @@ abstract final class Motion {
   /// count's votes, the night's lines on 11).
   static const stagger = Duration(milliseconds: 150);
 
-  /// A beat held before the moment a screen is about (the count's cards
-  /// turning). A tap skips it; nothing waits on it.
-  static const beat = Duration(milliseconds: 1200);
-
   /// A larger arrival on the end board: the night's story opening, and the
   /// reveal's banner coming down.
   static const scene = Duration(milliseconds: 500);

@@ -74,11 +74,6 @@ class HangingLantern extends StatefulWidget {
       ? (element.state as _HangingLanternState)._reach
       : 0;
 
-  /// How brightly it burns now, 0 to 1, for a test.
-  @visibleForTesting
-  static double litOf(Element element) =>
-      ((element as StatefulElement).widget as HangingLantern).lit ? 1 : 0;
-
   @override
   State<HangingLantern> createState() => _HangingLanternState();
 }

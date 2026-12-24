@@ -2,7 +2,8 @@
 
 The masters here (RGBA PNG) are what `just skin-art` (`frontend/tool/skin_art.py`, `END`) turns into
 `frontend/assets/skins/shadow_paper/end/<name>.webp`: lossless-alpha WebP, method 6, quality 80, the same
-pipeline and quality as the layered scenes. 462 KB (461,784 bytes) in all.
+pipeline and quality as the layered scenes. 375 KB (374,652 bytes) in all. The posts and the crows are not in
+the app (no screen draws them, taken out 24 Dec 2026); their masters stay here.
 
 **Accepted as final art by the owner on 23 Nov 2026** (the nine kinds of ornament below, shown on the end board's
 sheet-final.png). One new image was generated with the owner's yes the same day: the red banner.
@@ -35,8 +36,8 @@ iron grey. ... isolated on a perfectly flat, uniform, pure chroma-key green back
 | `marks-1.png` 430x430 | `seal.webp` 90x90 | 3x of 30 | round 3, one object of the sheet "marks": "a round blank wax seal of black-indigo wax with a raised rim and drips". The player's own sigil is pressed on it in code; no second master. |
 | `marks-4.png` 382x482 | `ribbon.webp` 153x193 | 4.5x of 34 | round 3, another object of "marks": "a short folded black mourning ribbon like a corner sash". The death mark. |
 | `frame4.png` 666x863 | `frame.webp` | same | round 4. "An empty rectangular notice-board frame seen straight on, built from four coarse planks of thick dark-brown paper, each plank a flat strip with torn fibrous edges, two or three long knife-cut grain lines, and a thin lighter-brown paper strip along its inner edge; small flat iron-grey paper plates on the four corners and a few small flat paper nail discs. The inside of the frame is completely empty and the same flat chroma-key green." Drawn as a nine-slice. |
-| `roof4.png` 629x140, `post4-l.png` 79x147, `post4-r.png` 81x148 | `roof.webp`, `post_l.webp`, `post_r.webp` | same | the same image as the frame: "a long low pitched roof strip of overlapping flat slate-blue paper shingles; and under it, two short square posts of the same dark-brown paper", cut out of it. The roof is a three-slice. |
-| `crow4-1.png` to `crow4-6.png` | `crow_1.webp` to `crow_6.webp` | 312 wide at most | round 4. "Six crows, each cut from a single layer of flat matte black paper: bold simple silhouettes with scissor-cut edges and a few sharp V-shaped notches for feathers; no painted feathers, no shading, no highlights. Each in a different pose (wings raised, wings down, gliding, landing, turning, perched), scattered well apart with space between them." Cut into six files. |
+| `roof4.png` 629x140, `post4-l.png` 79x147, `post4-r.png` 81x148 | `roof.webp`; the posts: none | same | the same image as the frame: "a long low pitched roof strip of overlapping flat slate-blue paper shingles; and under it, two short square posts of the same dark-brown paper", cut out of it. The roof is a three-slice. |
+| `crow4-1.png` to `crow4-6.png` | none | (was 312 wide at most) | round 4. "Six crows, each cut from a single layer of flat matte black paper: bold simple silhouettes with scissor-cut edges and a few sharp V-shaped notches for feathers; no painted feathers, no shading, no highlights. Each in a different pose (wings raised, wings down, gliding, landing, turning, perched), scattered well apart with space between them." Cut into six files. |
 
 Everything else on the board (felt, grain, pins, twine, tags, scraps, slips, the stamp and its ink burst, the glow,
 the pool and the vignette) is drawn in code.

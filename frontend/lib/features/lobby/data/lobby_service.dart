@@ -34,45 +34,23 @@ class LobbyService {
     }
   }
 
-  /// The host picks a deck chip: the deck goes back to automatic and the
+  /// The settings a deck chip writes: the deck goes back to automatic and the
   /// server builds it at the deal for the players then at the table.
-  ///
-  /// PATCH /lobbies/<code>/ with
-  /// `{"settings": {"deck": "auto", "deck_chip": <chip>}}` (merged into the
-  /// stored settings; refused 409 while a game runs).
-  Future<LobbyState> setDeckChip(Door door, String code, DeckChip chip) =>
-      _patchSettings(door, code, deckChip(chip));
-
-  /// The host edits the cards: the deck is custom from now on.
-  ///
-  /// PATCH /lobbies/<code>/ with `{"settings": {"deck": "custom", "roles"}}`.
-  Future<LobbyState> setCustomDeck(
-    Door door,
-    String code,
-    Map<String, int> roles,
-  ) => _patchSettings(door, code, customDeck(roles));
-
-  /// The settings a deck chip writes ([setDeckChip]).
   static Map<String, Object> deckChip(DeckChip chip) => {
     'deck': 'auto',
     'deck_chip': chip.server,
   };
 
-  /// The settings a custom deck writes ([setCustomDeck]).
+  /// The settings a custom deck writes: the deck is custom from now on.
   static Map<String, Object> customDeck(Map<String, int> roles) => {
     'deck': 'custom',
     'roles': roles,
   };
 
   /// PATCH /lobbies/<code>/ with `{"settings": settings}`: the server merges
-  /// them over the stored ones (shallow) and answers the whole lobby.
+  /// them over the stored ones (shallow) and answers the whole lobby (refused
+  /// 409 while a game runs).
   Future<LobbyState> patchSettings(
-    Door door,
-    String code,
-    Map<String, Object?> settings,
-  ) => _patchSettings(door, code, settings);
-
-  Future<LobbyState> _patchSettings(
     Door door,
     String code,
     Map<String, Object?> settings,
