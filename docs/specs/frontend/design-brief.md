@@ -55,7 +55,7 @@ one illustrator tidies the set so they look like one hand made them.
 ## 3. Rules every screen follows
 
 1. **A player sees only what their role allows.** The host sees nothing extra.
-2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) shows on a tap or a hold, then covers itself again.
+2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) is behind press-and-hold and hides on release.
 3. **Nobody stands out at night.** Every phone has the same board; only a phone with a choice sends a `choose`, and a
    sleeper is never waited for (`first-time-play.md`, section 8). No sound or vibration may play on only the acting
    player's phone.
@@ -69,7 +69,7 @@ one illustrator tidies the set so they look like one hand made them.
 - **"My night" box.** One identical press-and-hold box for every player during the talk.
   It shows your dealt card, what you saw, and who your teammates were.
   A player who had no action sees "You slept." Progress is a count and the names still to go (`first-time-play.md`, copy rule 8).
-- **Play again.** The host taps it and everyone who has not left returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
+- **Play again.** The host taps it and everyone still connected returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
 - **The Doppelganger is in version 1.** It needs its own versions of screen 6 and of the "My night" pages for each role it can copy, and its result must say what it became.
 - **Home screen extras.** Online count and recent games are in version 1. Photo avatars are last.
 
@@ -135,6 +135,7 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 
 - Trivia, quizzes, rumours and mini-games while waiting.
 - Tablet and landscape layouts.
+- A settings screen for the app (volume and the like).
 - Remote play as a designed mode. It may work, but nothing is built for it.
 
 ## 9. Decided

@@ -7,7 +7,7 @@ piece of work does that piece and reports; the rest of this page is not theirs t
 
 GitHub Issues is the tracker; a pull request's description says "Closes #N" when it finishes the
 issue. Issues, pull requests and commit messages are public: paraphrase the owner in them.
-`docs/dev/status.md` holds what is decided and what waits for the owner.
+`docs/dev/status.md` links to the issues and repeats nothing from them.
 
 - Anything visible goes to the owner as before and after pictures before it merges.
 - The builder fixes what its reviewer found that blocks (below); this session checks the fixes
@@ -54,8 +54,9 @@ Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the
   `gh api -X PUT repos/doodla/midnight-village/rulesets/<id> --input docs/dev/main-ruleset.json`.
   Until then the new check runs and shows on every pull request but does not block a merge.
 
-Many sessions work side by side, one area each, each on its own machine and branch,
-and talk through the remote `send_message` tool.
+Two sessions run the work: the coordinating one (design and the app) and the codebase health one
+(checks, hooks, setup, docs, the server queue), each on its own machine and branch, talking
+through the remote `send_message` tool. No other cloud sessions.
 
 ## Heavy work
 
