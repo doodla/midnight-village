@@ -40,7 +40,9 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   /// opens on a phone that is behind): the server's `/me/` itself, so it is
   /// applied as a read would be, when it is of a later stage than the one held
   /// (else the held one is as new or newer: a read in the same stage was made
-  /// after the stage opened). With nothing held it is the first load. It
+  /// after the stage opened). A read of the same stage already out as the view
+  /// came may be older: it gives way when another follows it
+  /// ([LiveGameNotifier._accept]). With nothing held it is the first load. It
   /// answers whatever a failed read was being tried again for. False: not this
   /// phone's (another game, another player), and nothing is taken.
   ///
@@ -132,8 +134,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
   void _compareTable(MyTable? table, {GameMe? me}) {
     final own = me ?? state.value?.server;
     if (table == null || own == null || table.gameId != gameId) return;
-    final phase = table.gamePhase;
-    if (phase == null) return;
+    final phase = table.gamePhase ?? GamePhase.night;
     final at = '${own.stage}|${phase.server}';
     if (phase.index > own.phase.index && _meAskedAt != at) {
       _meAskedAt = at;

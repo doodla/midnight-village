@@ -256,7 +256,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   }) async {
     try {
       final fetched = await read;
-      if (ref.mounted) _accept(seq, fetched);
+      if (ref.mounted) _accept(seq, fetched, crossed: answered());
     } on NotFoundException {
       if (ref.mounted) _tableGone();
     } catch (e, stack) {
@@ -281,13 +281,17 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// Applies the `/me/` of fetch number [seq], unless this phone was told a
   /// newer stage meanwhile (its own view on the socket, [_acceptView]): the
   /// newest wins ([GameMe.place]), so a read that crossed it changes nothing.
-  void _accept(int seq, FetchedMe fetched) {
+  /// One of the same stage that [crossed] a view may be the older of the two:
+  /// it changes nothing either when a read made after it follows (`_again`).
+  void _accept(int seq, FetchedMe fetched, {required bool crossed}) {
     final current = state.value;
     final me = fetched.me;
     _clockFrom(fetched);
     _failedFetches = 0;
     _retryTimer?.cancel();
-    if (current != null && me.place < current.server.place) {
+    if (current != null &&
+        (me.place < current.server.place ||
+            crossed && _again && me.place == current.server.place)) {
       if (current.fetchFailing) _update((s) => s.copyWith(fetchFailing: false));
       return;
     }

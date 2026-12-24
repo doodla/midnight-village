@@ -139,6 +139,43 @@ void main() {
         expect(setup.meFetches, 2);
       },
     );
+
+    _Me counted(int done) => withValues(vote, {
+      'progress': {
+        ...vote['progress'] as Map<String, dynamic>,
+        'done': done,
+        'pending': [27, 28, 29, 30, 31].sublist(done),
+      },
+    });
+
+    test('a read of the same stage, made before the view and landing after '
+        'it, takes no vote back: the read that follows decides', () async {
+      final (setup, reads) = await opening(counted(0));
+      setup.back();
+      await setup.settle();
+      tell(setup, counted(1));
+      await setup.settle();
+      expect(shown(setup)?.me.progress?.done, 1);
+      setup.answerMe(counted(2));
+      reads.release();
+      await setup.settle();
+      expect(shown(setup)?.me.progress?.done, 1);
+      expect(reads.length, 1);
+      reads.release();
+      await setup.settle();
+      expect(shown(setup)?.me.progress?.done, 2);
+      expect(setup.meFetches, 2);
+    });
+
+    test('a read of the same stage that nothing follows is taken', () async {
+      final (setup, reads) = await opening(counted(2));
+      tell(setup, counted(1));
+      await setup.settle();
+      reads.releaseAll();
+      await setup.settle();
+      expect(shown(setup)?.me.progress?.done, 2);
+      expect(setup.meFetches, 1);
+    });
   });
 
   group('nothing loaded, the first read failed', () {
