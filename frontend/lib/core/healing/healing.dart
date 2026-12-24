@@ -29,8 +29,10 @@ class HealTiming {
     this.doorSlowAfter = const Duration(minutes: 5),
     this.doorSlowPoll = const Duration(seconds: 10),
     this.doorOpening = const Duration(milliseconds: 1500),
-    this.doorOpeningFor = const Duration(minutes: 1),
+    this.doorOpeningFor = const Duration(minutes: 10),
+    this.doorLooks = const Duration(seconds: 30),
     this.doorStopsAfter = const Duration(hours: 1),
+    this.doorTableAsleep = const Duration(minutes: 1),
   });
 
   /// After a stage's deadline (by the server's clock), one fetch: a close
@@ -73,10 +75,16 @@ class HealTiming {
   final Duration doorSlowPoll;
   final Duration doorStopsAfter;
 
+  /// Nor once every phone at the table has been gone this long: a forgotten
+  /// page never keeps a sleeping server awake.
+  final Duration doorTableAsleep;
+
   /// From the game's end the seat is asked for this often, for
-  /// [doorOpeningFor]: the host may play again and deal at once.
+  /// [doorOpeningFor]: the host may play again and deal at once. Meanwhile
+  /// the table is read every [doorLooks]: it may play again without them.
   final Duration doorOpening;
   final Duration doorOpeningFor;
+  final Duration doorLooks;
 
   /// The backoff before retry number [attempt] (0: the first).
   Duration retryAfter(int attempt) => Duration(

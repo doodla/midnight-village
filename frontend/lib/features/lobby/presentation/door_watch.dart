@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
+import '../domain/lobby_state.dart';
 import 'join_flow.dart';
 import 'lobby_notifier.dart';
 
@@ -17,7 +18,8 @@ enum DoorAsking {
   /// So it is, but no answer came twice in a row.
   lost,
 
-  /// The page was left open too long: one tap asks again.
+  /// The page was left open too long, or every phone at the table has gone
+  /// ([HealTiming.doorTableAsleep]): one tap asks again.
   stopped,
 }
 
@@ -41,6 +43,12 @@ class DoorWatch extends Notifier<DoorAsking> {
   /// was first seen over.
   late Duration _since;
   Duration? _over;
+
+  /// When the table's status was last read.
+  Duration? _looked;
+
+  /// Since when no phone at the table was there.
+  Duration? _asleep;
 
   HealTiming get _timing => ref.read(healTimingProvider);
   Duration get _now => ref.read(phoneStopwatchProvider)();
@@ -67,6 +75,7 @@ class DoorWatch extends Notifier<DoorAsking> {
   void again() {
     _hidden = false;
     _since = _now;
+    _looked = _asleep = null;
     if (state == DoorAsking.stopped) state = DoorAsking.on;
     unawaited(_ask());
   }
@@ -92,7 +101,9 @@ class DoorWatch extends Notifier<DoorAsking> {
     }
     if (!ref.mounted) return;
     final waited = _now - _since;
-    if (waited >= _timing.doorStopsAfter) {
+    final asleep = _asleep;
+    if (waited >= _timing.doorStopsAfter ||
+        asleep != null && _now - asleep >= _timing.doorTableAsleep) {
       state = DoorAsking.stopped;
       return;
     }
@@ -113,16 +124,21 @@ class DoorWatch extends Notifier<DoorAsking> {
   /// One asking; true: nothing more to ask.
   Future<bool> _seatedOrGone() async {
     final flow = ref.read(joinFlowProvider.notifier);
-    if (!_opening) {
-      final String status;
+    final looked = _looked;
+    if (!_opening || looked == null || _now - looked >= _timing.doorLooks) {
+      final LobbyState table;
       try {
-        status = (await ref.read(lobbyServiceProvider).fetchLobby(code)).status;
+        table = await ref.read(lobbyServiceProvider).fetchLobby(code);
       } on NotFoundException {
         if (ref.mounted) flow.doorGone();
         return true;
       }
       if (!ref.mounted) return true;
-      if (status == 'in_game') {
+      _looked = _now;
+      _asleep = table.players.any((p) => p.connected && !p.practice)
+          ? null
+          : _asleep ?? _now;
+      if (table.status == 'in_game') {
         _over = null;
         return false;
       }

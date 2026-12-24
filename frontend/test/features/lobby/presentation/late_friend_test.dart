@@ -38,6 +38,17 @@ void _playing(TableSetup s, {String status = 'in_game'}) => s.http
       ..['status'] = status,
   );
 
+/// Its result up, and no phone there any more.
+Map<String, dynamic> _gone() {
+  final table = v2Lobby('detail_in_game')
+    ..['code'] = _code
+    ..['status'] = 'finished';
+  for (final player in (table['players'] as List).cast<Map>()) {
+    player['connected'] = false;
+  }
+  return table;
+}
+
 /// The host played again: the table seats Ben.
 void _open(TableSetup s) {
   s.http.answer('POST', _join, ContractSamples.map('http/lobby/joined'));
@@ -118,6 +129,36 @@ void main() {
       await s.close(tester);
     });
   }
+
+  testWidgets('a result talked over for minutes: the seat is still asked for '
+      'quickly', (tester) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(minutes: 6));
+    final before = _joins(s);
+    await _wait(tester, const Duration(seconds: 15));
+    expect(_joins(s) - before, inInclusiveRange(7, 10));
+    _open(s);
+    await _wait(tester, const Duration(seconds: 2));
+    await s.settle(tester);
+    expect(_seated, findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('every phone at the table has gone: the asking stops, and a tap '
+      'asks again', (tester) async {
+    final s = await _ben(tester);
+    s.http.answer('GET', _table, _gone());
+    await _wait(tester, const Duration(minutes: 2));
+    final asked = _joins(s) + _reads(s);
+    await _wait(tester, const Duration(minutes: 5));
+    expect(_joins(s) + _reads(s), asked);
+    _playing(s, status: 'finished');
+    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+    await _wait(tester, const Duration(seconds: 5));
+    expect(_joins(s) + _reads(s), greaterThan(asked + 1));
+    await s.close(tester);
+  });
 
   testWidgets('missed one: the next game is waited for, asked gently again', (
     tester,
