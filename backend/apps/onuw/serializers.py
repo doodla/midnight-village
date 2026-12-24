@@ -9,6 +9,7 @@ from rest_framework import serializers
 from apps.core.practice import is_practice
 from apps.core.wire import public_name, wire_time
 
+from .engine.validation import stored_counts
 from .models import Game, Phase, PlayerRole
 from .protocol import in_look_stage, stage_token
 
@@ -250,7 +251,7 @@ class GameMeSerializer(serializers.Serializer):
         Allows clients to display all roles that are in play during
         the discussion phase (RoleTokenList).
         """
-        roles: dict[str, int] = game.settings.get("roles", {})
+        roles = stored_counts(game.settings.get("roles"))
         return [{"role": role, "count": count} for role, count in roles.items()]
 
 
