@@ -27,6 +27,7 @@ from apps.core.presence import (  # noqa: F401  (re-exported)
     seconds_since_newest,
     stale_seconds,
 )
+from apps.core.presence import fresh_rows as lobby_rows
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,22 @@ def online_sockets():
 def connected_user_ids(*, game_id: Any) -> set[int]:
     """Users with at least one fresh socket on the game."""
     return set(fresh_rows(game_id=game_id).values_list("user_id", flat=True))
+
+
+def at_the_table(lobby_id: Any) -> set[int]:
+    """Users with a fresh socket on the lobby or on any game of it, in one query: a
+    phone still on the last game's end board has no lobby socket."""
+    from .models import SocketPresence
+
+    on_a_game = SocketPresence.objects.filter(
+        game__lobby_id=lobby_id, last_seen__gte=cutoff()
+    )
+    in_the_lobby = lobby_rows(lobby_id=lobby_id)
+    return set(
+        in_the_lobby.values_list("user_id", flat=True).union(
+            on_a_game.values_list("user_id", flat=True)
+        )
+    )
 
 
 def annotate(player_roles: list, game_id: Any) -> list:

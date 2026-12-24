@@ -9,11 +9,10 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.core import presence
 from apps.core.models import LobbyMember
 from apps.core.practice import is_practice
 
-from . import readiness
+from . import presence, readiness
 from .models import Game, PlayerRole
 from .protocol import (
     WRONG_STAGE_CODE,
@@ -65,7 +64,7 @@ def _snapshot_player_roles(
     went round; a practice player has no phone to wait for.
     """
     seats = {m.user_id: (seat, m.token) for seat, m in enumerate(members)}
-    here = presence.connected_user_ids(lobby_id=game.lobby_id)
+    here = presence.at_the_table(game.lobby_id)
     stamps = {
         m.user_id: None
         if is_practice(m.user)
