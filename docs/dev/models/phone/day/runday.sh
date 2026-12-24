@@ -8,11 +8,14 @@ J=${TLA2TOOLS:?set TLA2TOOLS to the path of tla2tools.jar}
 cd "$(dirname "$0")" || exit 1
 out=$(mktemp -d)
 # day_outcome: F5 (OutcomeLoads). day_screen: F6 (ScreenConverges). Both fixed in the app
-# (FIX_HEAL); the runs keep the finding. day_late: #16 until the phone sends `asked`.
+# (FIX_HEAL); the runs keep the finding. day_late: #16, the phone before it sent `asked`.
+# day_held: a lost vote holds a table without a clock, unless it is sent again (day_resend).
+# day_moved: the server before it noted the tap of a vote given back to the stored name: the lost
+# vote between them could still land over it (day_moved_noted: as it is now).
 # day_zombie: a socket that dies open strands the screen without the beat (day_beat: with it).
 # day_lost: a frame lost on a live socket strands it without the beat's token (day_token: with it).
-BREAKS="day_outcome day_screen day_late day_zombie day_lost"
-names=${*:-"day_fix day_asked day_askless day_askless_order day_beat day_token day_told day_zombie day_lost day_outcome day_screen day_late"}
+BREAKS="day_outcome day_screen day_late day_zombie day_lost day_held day_moved"
+names=${*:-"day_fix day_asked day_resend_order day_resend day_held day_moved_noted day_moved day_askless day_askless_order day_beat day_token day_told day_zombie day_lost day_outcome day_screen day_late"}
 bad=0
 for n in $names; do
   s=$(date +%s)
