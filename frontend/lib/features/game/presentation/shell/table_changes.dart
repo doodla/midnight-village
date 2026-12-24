@@ -540,8 +540,8 @@ abstract final class TableChanges {
 
   /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
   /// left by hand; the end of the night and of the vote is never the player's,
-  /// the last one to act and a phone that missed the vote included; for any other their tap may have brought
-  /// it (null).
+  /// the last one to act and a phone that missed the vote included; for any
+  /// other their tap may have brought it (null).
   static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
     (AppScreen.table, AppScreen.deck) ||
     (AppScreen.deck, AppScreen.table) => true,

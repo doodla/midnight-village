@@ -15,7 +15,7 @@ import '../layout/space.dart';
 /// it answers at once, but for the second half of a double tap. A press let
 /// go does nothing at all: it shows no press and does not settle the change.
 /// Everything else on the screen answers from the first frame, and so does
-/// the foot after a screen that had none.
+/// the foot after a screen that had none, once a half second begun is over.
 ///
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the

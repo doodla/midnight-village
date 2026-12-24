@@ -43,6 +43,18 @@ List<String> _red(WidgetTester tester) => _with(tester, (slip) {
   return _any(slip, (w) => w is PaperPiece && w.fill == danger);
 });
 
+/// The names a screen reader hears "your vote" on, and as chosen.
+List<String> _heard(WidgetTester tester) => _with(
+  tester,
+  (slip) => _any(
+    slip,
+    (w) =>
+        w is Semantics &&
+        (w.properties.value ?? '').contains(SpokenCopy.yourVote) &&
+        w.properties.selected == true,
+  ),
+);
+
 bool _down(WidgetTester tester) => tester
     .widgetList<PaperSeal>(find.byType(PaperSeal))
     .every((seal) => seal.landing!.value == 1);
@@ -148,12 +160,14 @@ void main() {
     }
     expect(_sealed(tester), ['Ben']);
     expect(_red(tester), isEmpty, reason: 'two marks read as two votes');
+    expect(_heard(tester), isEmpty, reason: 'heard as it is seen');
     answers.releaseAll();
     stopHolding(s, screen);
     await s.settle(tester);
     expect(buttonSays(BannerCopy.tryAgain), isTrue);
     expect(_sealed(tester), ['Cleo']);
     expect(_red(tester), ['Cleo']);
+    expect(_heard(tester), ['Cleo']);
     await s.close(tester);
   });
 

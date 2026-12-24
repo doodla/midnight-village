@@ -199,11 +199,15 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     );
   }
 
+  /// Your vote is on this row, as it is drawn: a change on its way has taken
+  /// it off.
+  bool get _yours => widget.sealed && widget.stamped;
+
   /// What is said after the name: your vote is on it, and where its player
   /// is.
   String? get _spoken {
     final said = [
-      if (widget.sealed) SpokenCopy.yourVote,
+      if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
       if (widget.state == TagState.gone) CommonCopy.left,
     ];
@@ -360,7 +364,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
       label: w.name,
       value: _spoken,
       button: _tappable ? true : null,
-      selected: _tappable || w.sealed ? w.picked || w.sealed : null,
+      selected: _tappable || _yours ? w.picked || _yours : null,
       enabled: w.dimmed ? false : null,
       excludeSemantics: true,
       onTap: _tappable ? w.onTap : null,
