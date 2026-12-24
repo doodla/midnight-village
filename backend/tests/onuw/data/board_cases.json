@@ -35,6 +35,120 @@
     "sees Ann werewolf, Ben werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Cat": [
+    "sees Dan mason"
+   ],
+   "Dan": [
+    "sees Cat mason"
+   ],
+   "Eve": [
+    "sees Ann werewolf, Ben werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "werewolf",
+   "Cat": "mason",
+   "Dan": "mason",
+   "Eve": "minion"
+  }
+ },
+ {
+  "case": "1b nobody opened it before the night closed: it is still there in the talk",
+  "dealt": {
+   "Ann": "werewolf",
+   "Ben": "werewolf",
+   "Cat": "mason",
+   "Dan": "mason",
+   "Eve": "minion"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "villager",
+   "Right": "seer"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {}
+  },
+  "asked to choose, in order": [],
+  "told": {
+   "Ann": [
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Cat": [
+    "sees Dan mason"
+   ],
+   "Dan": [
+    "sees Cat mason"
+   ],
+   "Eve": [
+    "sees Ann werewolf, Ben werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": false,
+  "still to be read all through the talk": {
+   "Ann": [
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Cat": [
+    "sees Dan mason"
+   ],
+   "Dan": [
+    "sees Cat mason"
+   ],
+   "Eve": [
+    "sees Ann werewolf, Ben werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "werewolf",
    "Ben": "werewolf",
@@ -63,6 +177,23 @@
   },
   "asked to choose, in order": [],
   "told": {
+   "Ann": [
+    "sees no other mason"
+   ],
+   "Ben": [
+    "sees no werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "sees no other mason"
    ],
@@ -111,6 +242,19 @@
     "saw Middle seer"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 2 opens",
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "sees no other werewolf",
+    "saw Middle seer"
+   ]
+  },
   "own card by day": {
    "Ann": "werewolf",
    "Ben": "villager",
@@ -143,6 +287,17 @@
    }
   ],
   "told": {
+   "Ann": [
+    "sees no other werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "sees no other werewolf"
    ]
@@ -187,6 +342,35 @@
    }
   ],
   "told": {
+   "Ann": [
+    "saw Dan: werewolf"
+   ],
+   "Ben": [
+    "took Dan's card: werewolf"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "saw Dan: werewolf"
    ],
@@ -256,6 +440,35 @@
     "saw Cat: werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: villager"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ],
+   "Eve": [
+    "saw Cat: werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "doppelganger, now villager",
    "Ben": "villager",
@@ -300,6 +513,31 @@
    }
   ],
   "told": {
+   "Ann": [
+    "copied Ben: werewolf",
+    "sees Ben werewolf"
+   ],
+   "Ben": [
+    "sees Ann werewolf"
+   ],
+   "Eve": [
+    "saw Left werewolf, Middle robber"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "copied Ben: werewolf",
     "sees Ben werewolf"
@@ -361,6 +599,37 @@
     "sees Dan werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: mason",
+    "sees Ben mason"
+   ],
+   "Ben": [
+    "sees Ann mason"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "doppelganger, now mason",
    "Ben": "mason",
@@ -397,6 +666,37 @@
    }
   ],
   "told": {
+   "Ann": [
+    "copied Ben: minion",
+    "sees Dan werewolf, Eve werewolf"
+   ],
+   "Ben": [
+    "sees Dan werewolf, Eve werewolf"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "with the copy, window 1"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "copied Ben: minion",
     "sees Dan werewolf, Eve werewolf"
@@ -469,6 +769,37 @@
     "sees no other werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "the night ends"
+   ],
+   "Ben": [
+    "the night ends"
+   ],
+   "Cat": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: insomniac",
+    "own card at the end: robber"
+   ],
+   "Ben": [
+    "own card at the end: insomniac"
+   ],
+   "Cat": [
+    "took Ann's card: doppelganger"
+   ],
+   "Dan": [
+    "sees no other werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "robber",
    "Ben": "insomniac",
@@ -508,6 +839,31 @@
    }
   ],
   "told": {
+   "Ann": [
+    "copied Ben: insomniac",
+    "own card at the end: doppelganger"
+   ],
+   "Ben": [
+    "own card at the end: insomniac"
+   ],
+   "Dan": [
+    "sees no other werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "the night ends"
+   ],
+   "Ben": [
+    "the night ends"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "copied Ben: insomniac",
     "own card at the end: doppelganger"
@@ -583,6 +939,37 @@
     "sees Dan werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 1, on the choice"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: seer",
+    "saw Left villager, Right troublemaker"
+   ],
+   "Ben": [
+    "saw Ann: doppelganger"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "doppelganger, now seer",
    "Ben": "seer",
@@ -632,6 +1019,37 @@
    }
   ],
   "told": {
+   "Ann": [
+    "copied Ben: robber",
+    "took Dan's card: werewolf"
+   ],
+   "Ben": [
+    "took Cat's card: villager"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 1, on the choice"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "copied Ben: robber",
     "took Dan's card: werewolf"
@@ -711,6 +1129,37 @@
     "sees Dan werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 1, on the choice"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: troublemaker",
+    "swapped Cat and Dan"
+   ],
+   "Ben": [
+    "swapped Ann and Eve"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "doppelganger, now troublemaker",
    "Ben": "troublemaker",
@@ -774,6 +1223,37 @@
     "sees Dan werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 1, on the choice",
+    "window 1, on the choice"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "copied Ben: drunk",
+    "took Middle, unseen"
+   ],
+   "Ben": [
+    "took Left, unseen"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "a back",
    "Ben": "a back",
@@ -810,6 +1290,35 @@
    }
   ],
   "told": {
+   "Ann": [
+    "own card at the end: robber"
+   ],
+   "Ben": [
+    "took Ann's card: insomniac"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "the night ends"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "own card at the end: robber"
    ],
@@ -872,6 +1381,35 @@
     "sees Cat werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "the night ends"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "own card at the end: insomniac"
+   ],
+   "Ben": [
+    "took Eve's card: villager"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "insomniac",
    "Ben": "villager",
@@ -918,6 +1456,29 @@
     "sees Cat werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "took Left, unseen"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "a back",
    "Ben": "villager",
@@ -950,6 +1511,29 @@
    }
   ],
   "told": {
+   "Ann": [
+    "took Left, unseen"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "took Left, unseen"
    ],
@@ -1006,6 +1590,29 @@
     "sees Ben werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "took Ben's card: werewolf"
+   ],
+   "Ben": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Ben werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "werewolf",
    "Ben": "werewolf",
@@ -1038,6 +1645,29 @@
    }
   ],
   "told": {
+   "Ann": [
+    "did nothing"
+   ],
+   "Ben": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Ben werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "did nothing"
    ],
@@ -1102,6 +1732,35 @@
     "sees Cat werewolf"
    ]
   },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "took Cat's card: werewolf"
+   ],
+   "Ben": [
+    "swapped Ann and Eve"
+   ],
+   "Cat": [
+    "sees Dan werewolf"
+   ],
+   "Dan": [
+    "sees Cat werewolf"
+   ]
+  },
   "own card by day": {
    "Ann": "werewolf",
    "Ben": "troublemaker",
@@ -1145,6 +1804,35 @@
    }
   ],
   "told": {
+   "Ann": [
+    "took Ben's card: doppelganger"
+   ],
+   "Ben": [
+    "copied Cat: villager"
+   ],
+   "Dan": [
+    "sees Eve werewolf"
+   ],
+   "Eve": [
+    "sees Dan werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 1, on the choice"
+   ],
+   "Dan": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
    "Ann": [
     "took Ben's card: doppelganger"
    ],
