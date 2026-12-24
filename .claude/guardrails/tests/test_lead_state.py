@@ -11,6 +11,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import json
 import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,7 @@ class Checkout:
         self.root = Path(tmp.name)
         self.lead = self.root / ".claude" / "lead"
         self.transcript = self.root / "transcript.jsonl"
+        self.hook = HOOK
 
     def switch_on(self, session: str = LEAD) -> None:
         self.lead.mkdir(parents=True, exist_ok=True)
@@ -66,7 +68,7 @@ class Checkout:
         text = hook if isinstance(hook, str) else json.dumps(hook)
         env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root)}
         return subprocess.run(
-            [sys.executable, str(HOOK), what],
+            [sys.executable, str(self.hook), what],
             input=text,
             capture_output=True,
             text=True,
@@ -614,12 +616,35 @@ class TheInbox(unittest.TestCase):
         self.assertEqual(self.kept(), [])
 
     def test_the_hook_is_cheap(self):
+        """It runs at every prompt. Its own work is counted, not the clock a busy machine
+        stretches: processor time, and nothing it would wait on."""
         self.co.write("state.md", "x")
+        waits = self.co.root / "waits"
+        waits.touch()
+        self.co.hook = self.co.root / "watched.py"
+        self.co.hook.write_text(
+            "import runpy, sys\n"
+            "WAITS = ('time.sleep', 'subprocess.Popen', 'os.system', 'os.fork',"
+            " 'os.posix_spawn', 'socket.connect', 'socket.getaddrinfo')\n"
+            "def heard(event, args):\n"
+            "    if event in WAITS:\n"
+            f"        with open({str(waits)!r}, 'a') as out: out.write(event + ' ')\n"
+            "sys.addaudithook(heard)\n"
+            f"sys.path[0], sys.argv[0] = {str(HOOK.parent)!r}, {str(HOOK)!r}\n"
+            "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+        )
         self.co.prompt(prompt="warm")
-        began = time.perf_counter()
+
+        def worked() -> float:
+            used = resource.getrusage(resource.RUSAGE_CHILDREN)
+            return used.ru_utime + used.ru_stime
+
+        began = worked()
         for _ in range(5):
             self.co.prompt(prompt="a prompt")
-        self.assertLess((time.perf_counter() - began) / 5, 0.5)
+        self.assertLess((worked() - began) / 5, 0.5)
+        self.assertEqual(waits.read_text(), "", "the hook waits: every prompt would")
+        self.assertEqual(len(self.kept()), 6, "it was the hook that ran")
 
 
 class NeverInTheWay(unittest.TestCase):
