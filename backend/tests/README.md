@@ -45,8 +45,8 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   `settle(key)`, `join(thread)`), never a sleep and never the job's side effect (the job runs
   inside the transaction that claims the row).
 - A timer the test must cancel or replace first is scheduled far off (an hour).
-- `backend/tests/onuw/test_lock_order.py` plays every `select_for_update` and fails on two
-  transactions that lock in opposite order (its limits: `lock_order.py`).
+- `backend/tests/onuw/test_lock_order.py` has every `select_for_update` hold a row and fails
+  on two transactions that lock in opposite order (its limits: `lock_order.py`).
 
 ## What a tap costs, and what a seat is told
 

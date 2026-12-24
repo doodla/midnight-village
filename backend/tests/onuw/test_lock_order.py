@@ -16,6 +16,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from django.db import connection, connections, transaction
 from django.db.models.functions import Now
@@ -118,6 +119,33 @@ def _to_the_last_person(t: Table, names: list[str]) -> None:
     assert not Lobby.objects.filter(code=t.code).exists()
 
 
+def _on_to_a_new_table(run: Recording, seed: int) -> None:
+    """A host plays a hand with practice players and opens another table, which takes
+    them off the finished one. Then the host closes both."""
+    with metered(run) as old:
+        old.guest("Dev")
+        old.call("POST", "Dev", "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
+        old.call("POST", "Dev", "/lobbies/{code}/practice/", {"count": 3})
+        old.start_random(seed)
+        old.connect("Dev")
+        old.call("POST", "Dev", READY, {"ready": True})
+        while Game.objects.get(id=old.game_id).phase == Phase.NIGHT:
+            old.call("POST", "Dev", ADVANCE)
+        old.call("POST", "Dev", END_TALK)
+        old.call("POST", "Dev", REVEAL)
+        assert Game.objects.get(id=old.game_id).phase == Phase.RESULTS
+        assert len(old.seat_practice()) == 3
+        with metered(run) as new:
+            new.players = old.players
+            new.call("POST", "Dev", "/lobbies/", {"game_type": "onuw"})
+            assert old.seat_practice() == []
+            new.call("POST", "Dev", LEAVE)
+        old.call("POST", "Dev", LEAVE)
+    assert not User.objects.filter(
+        username__startswith=core_practice.USERNAME_PREFIX
+    ).exists()
+
+
 def _a_tables_life(run: Recording, seed: int) -> None:
     names = ["Ana", "Ben", "Cleo"]
     with metered(run) as t:
@@ -128,6 +156,7 @@ def _a_tables_life(run: Recording, seed: int) -> None:
         t.call("POST", names[0], "/lobbies/{code}/play-again/")
         _a_hand(t, names, seed + 1)
         _to_the_last_person(t, names)
+    _on_to_a_new_table(run, seed)
 
 
 def _mended_in_526(circle: Circle) -> bool:
@@ -174,8 +203,8 @@ def test_no_two_things_at_a_table_lock_in_opposite_order(
 
     played = {name.replace(".<locals>", "") for name in seen.functions}
     unplayed = [
-        f"{place}: {name} locks a row and is not played here. Fix: play it in "
-        "_a_tables_life."
+        f"{place}: the lock of {name} never held a row here. Fix: play it in "
+        "_a_tables_life, on a table where it finds one."
         for name, place in _functions_that_lock().items()
         if name not in played
     ]
@@ -224,6 +253,23 @@ def test_it_finds_a_person_locked_before_the_table(no_key: bool) -> None:
             Lobby.objects.filter(pk=seated.game.lobby_id).update(host=ben)
     found = _tables(circles(seen.transactions))
     assert found == (set() if no_key else {frozenset(("core_user", "core_lobby"))})
+
+
+@pytest.mark.parametrize("goes", ["a practice player", "a person"])
+def test_a_practice_account_is_never_the_one_who_joins(goes: str) -> None:
+    """A join holds the joiner's User row, and nobody signs in as a practice player."""
+    seated = _over("ana", "ben")
+    prefix = core_practice.USERNAME_PREFIX if goes == "a practice player" else ""
+    gone = User.objects.create_user(username=f"{prefix}gone")
+    with recorded(BACKEND) as seen:
+        with transaction.atomic():
+            User.objects.select_for_update(no_key=True).get(pk=seated.users["ben"].pk)
+            host._lock(seated.game.lobby_id)
+        with transaction.atomic():
+            host._lock(seated.game.lobby_id)
+            gone.delete()
+    found = _tables(circles(seen.transactions))
+    assert found == ({frozenset(("core_user", "core_lobby"))} if not prefix else set())
 
 
 class _Sent(threading.Thread):
@@ -323,3 +369,12 @@ def test_closing_a_table_asks_no_more_for_locking_its_games(games: int) -> None:
     with transaction.atomic(), CaptureQueriesContext(connection) as asked:
         core_practice.close_table(lobby)
     assert len(asked) == 9, [query["sql"] for query in asked]
+
+
+def test_without_the_extension_it_says_what_to_install() -> None:
+    with (
+        patch("tests.lock_order.EXTENSION", "no_such_extension"),
+        pytest.raises(RuntimeError, match="Fix: install the contrib package"),
+        recorded(),
+    ):
+        pass

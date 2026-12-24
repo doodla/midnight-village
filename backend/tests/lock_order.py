@@ -9,11 +9,12 @@ run just before it, where they show. A write outside a transaction is run in one
 its own. ``circles`` then names every two transactions that could stop each other.
 
 It compares tables, not rows: it takes both transactions to be about one table of
-players and the same person. Two are kept apart, so what they lock next is no circle,
-when both first take one row (the Lobby's or the Game's), or when one holds a table
-that is playing and the other a table that is not. Not seen: three transactions in a
-ring, a row the transaction made itself, a stronger lock on a row it has already
-rewritten, and two rows of ONE table locked in opposite order.
+players and the same person (a practice player's account is not a person's). Two are
+kept apart, so what they lock next is no circle, when both first take one row (the
+Lobby's or the Game's), or when one holds a table that is playing and the other a table
+that is not. Not seen: three transactions in a ring, a row the transaction made itself,
+a stronger lock on a row it has already rewritten, and two rows of ONE table locked in
+opposite order.
 """
 
 from __future__ import annotations
@@ -27,10 +28,13 @@ from typing import Any, NamedTuple
 from unittest.mock import patch
 
 from django.apps import apps
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
+
+from apps.core.practice import USERNAME_PREFIX
 
 BACKEND = str(Path(__file__).resolve().parents[1]) + "/"
 WRITES = ("INSERT", "UPDATE", "DELETE")
+EXTENSION = "pgrowlocks"
 # What stands around every request, query or after-commit effect and locks nothing.
 AROUND = ("Middleware.__call__", "refuse_writes_from_frames")
 
@@ -51,6 +55,7 @@ WAITS_FOR = {
 STRENGTH = list(WAITS_FOR)
 
 LOBBY, GAME, GAME_OVER = "core_lobby", "onuw_game", "onuw_game (over)"
+USER = "core_user"
 # One row for the whole table of players: whoever locks it first keeps the rest out.
 ONE_ROW = {LOBBY, GAME, GAME_OVER}
 
@@ -127,9 +132,12 @@ class Recorder:
         self._root = root
         self._begin()
         # A game that is over is a row of its own kind: it never runs again. The table
-        # it was played at may be playing the next one.
+        # it was played at may be playing the next one. So is a practice player's
+        # account: nobody signs in as it, so it is never the person who taps.
         kind = {
-            GAME: f"CASE WHEN phase = 'results' THEN '{GAME_OVER}' ELSE '{GAME}' END"
+            GAME: f"CASE WHEN phase = 'results' THEN '{GAME_OVER}' ELSE '{GAME}' END",
+            USER: f"CASE WHEN starts_with(username, '{USERNAME_PREFIX}') "
+            f"THEN '{USER} (practice)' ELSE '{USER}' END",
         }
         playing = {
             GAME: "NULLIF(phase <> 'results', false)",
@@ -151,12 +159,14 @@ class Recorder:
         self._held: dict[str, str] = {}
         self._taken: list[Lock] = []
 
-    def look(self) -> None:
-        """Note the rows this transaction holds now and did not before."""
+    def look(self, rows: int = 0) -> None:
+        """Note the rows this transaction holds now and did not before. ``rows``: how
+        many the statement just run found; with none, its function locked nothing."""
         frames = _server_frames(self._root)
         if not frames:
             return
-        self.functions.update(name for name, _ in frames)
+        if rows > 0:
+            self.functions.add(frames[0][0])
         self._name = self._name or frames[-1][0]
         self._step += 1
         self._watcher.execute(self._question)
@@ -180,13 +190,13 @@ class Recorder:
         if connection.in_atomic_block:
             result = execute(sql, params, many, ctx)
             if " FOR " in sql or sql.lstrip().startswith(WRITES):
-                self.look()
+                self.look(ctx["cursor"].rowcount)
             return result
         if not sql.lstrip().startswith(WRITES):
             return execute(sql, params, many, ctx)
         with transaction.atomic():
             result = execute(sql, params, many, ctx)
-            self.look()
+            self.look(ctx["cursor"].rowcount)
         return result
 
     def commit(self, really: Callable[[], None]) -> None:
@@ -208,7 +218,14 @@ def recorded(root: str = f"{BACKEND}apps/") -> Generator[Recorder]:
     watcher = connection.copy()
     try:
         with watcher.cursor() as cursor:
-            cursor.execute("CREATE EXTENSION IF NOT EXISTS pgrowlocks")
+            try:
+                cursor.execute(f"CREATE EXTENSION IF NOT EXISTS {EXTENSION}")
+            except DatabaseError as error:
+                raise RuntimeError(
+                    f"This Postgres cannot add its {EXTENSION} extension, which shows "
+                    "the locked rows. Fix: install the contrib package of its version "
+                    "(postgresql-contrib) and run the tests as a superuser."
+                ) from error
             recorder = Recorder(cursor, root)
             commit, rollback = connection._commit, connection._rollback
             with (
