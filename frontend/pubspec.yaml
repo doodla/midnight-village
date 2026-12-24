@@ -26,6 +26,9 @@ dependencies:
   # Networking
   dio: ^5.11.1
 
+  # The time a frame took, which a test can fake
+  clock: ^1.1.3
+
   # Storage
   flutter_secure_storage: ^11.2.0
 

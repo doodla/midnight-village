@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -24,10 +26,12 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// change that names parts moves each part of a screen on its own and fades
 /// the rest (`PartedScreen`).
 ///
-/// Nothing in here waits or blocks. The arriving screen is in the tree from
-/// the first frame, where it will rest; the leaving screen is for the eyes
-/// only (no touch, no semantics), and everything that moves is a part on its
-/// hinge or one fade of a layer already painted.
+/// Nothing in here waits or blocks. A change's clock counts from when its
+/// first frame, which builds the whole arriving screen, was handed over, and
+/// goes on so after its data lands ([_FromHandOver]). The arriving screen is
+/// in the tree from that frame, where it will rest; the leaving screen is for
+/// the eyes only (no touch, no semantics), and everything that moves is a part
+/// on its hinge or one fade of a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its waiting frame
 ///   is what arrives, and the data swaps in place (no second fade), or, once
@@ -95,11 +99,47 @@ class SceneSwitcher<T> extends StatefulWidget {
   State<SceneSwitcher<T>> createState() => _SceneSwitcherState<T>();
 }
 
+/// The ticker of a change's clock. A frame that builds a whole screen (the
+/// change's first, or the one its data lands in) takes a phone long, and that
+/// time would be a stretch of the motion never seen: [arrives] in such a frame
+/// takes it off at the next tick. No later frame: nothing is taken off.
+class _FromHandOver implements TickerProvider {
+  _FromHandOver(this._vsync);
+
+  final TickerProvider _vsync;
+  Stopwatch? _since;
+  var _last = Duration.zero;
+  var _unseen = Duration.zero;
+
+  /// A screen comes in with the frame being built: the clock goes on from when
+  /// that frame is handed over.
+  void arrives() => SchedulerBinding.instance.addPostFrameCallback(
+    (_) => _since = clock.stopwatch()..start(),
+  );
+
+  /// The clock is set going again, from where it is.
+  void again() {
+    _since = null;
+    _last = _unseen = Duration.zero;
+  }
+
+  @override
+  Ticker createTicker(TickerCallback onTick) => _vsync.createTicker((elapsed) {
+    if (_since case final since?) {
+      _since = null;
+      final unseen = elapsed - _last - since.elapsed;
+      if (unseen > Duration.zero) _unseen += unseen;
+    }
+    _last = elapsed;
+    onTick(elapsed - _unseen);
+  });
+}
+
 /// One change in motion, in its forward form: [from]'s screen leaves, [to]'s
 /// arrives. [back]: it plays from its end, [from]'s screen the one shown.
 class _Run<T> {
   _Run(
-    TickerProvider vsync,
+    this._ticks,
     this.change, {
     required Duration length,
     required this.from,
@@ -107,13 +147,14 @@ class _Run<T> {
     required this.fromKey,
     required this.toKey,
     required this.back,
-  }) : controller = AnimationController(vsync: vsync, duration: length) {
+  }) : controller = AnimationController(vsync: _ticks, duration: length) {
     _motions();
   }
 
   /// The change played; a held frame's data landing may go on with another
   /// of the same name ([SceneSwitcher.landed]).
   PhaseChange change;
+  final _FromHandOver _ticks;
   final AnimationController controller;
   final T from;
   T to;
@@ -150,8 +191,21 @@ class _Run<T> {
     }
   }
 
+  /// Sets it going, in the frame that builds the arriving screen.
+  void start() {
+    _go();
+    _ticks.arrives();
+  }
+
+  /// Back the way it came, from where it is.
+  void turn() {
+    back = !back;
+    _ticks.again();
+    _go();
+  }
+
   /// To the end of the way it is going.
-  void go() => back ? controller.reverse() : controller.forward();
+  void _go() => back ? controller.reverse() : controller.forward();
 
   void dispose() {
     for (final curve in _curves) {
@@ -219,8 +273,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     if (run != null && old.stage == run.shown && widget.stage == run.other) {
       run
         ..kept = old.child
-        ..back = !run.back
-        ..go();
+        ..turn();
       return;
     }
     if (run != null &&
@@ -231,7 +284,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       run
         ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
-        ..toKey = GlobalKey();
+        ..toKey = GlobalKey()
+        .._ticks.arrives();
       return;
     }
     if (run == null && old.held && !widget.held) {
@@ -253,6 +307,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       if (run.back || old.stage != run.to) return false;
       final board = run.change.beat(BeatKind.land, ScreenPart.board);
       if (board == null || run.controller.value < run.change.endOf(board)) {
+        if (same) run._ticks.arrives();
         return same;
       }
     }
@@ -275,7 +330,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final forward = change.backwards ? change.reversed : change;
     final arriving = GlobalKey();
     final next = _Run<T>(
-      this,
+      _FromHandOver(this),
       forward,
       length: forward.length,
       from: change.backwards ? widget.stage : old.stage,
@@ -293,7 +348,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       next.controller.value =
           forward.landsAt.inMicroseconds / forward.length.inMicroseconds;
     }
-    next.go();
+    next.start();
   }
 
   @override
