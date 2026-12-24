@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
@@ -143,6 +144,54 @@ void main() {
           reason: '$name of ${(body['players'] as List).length}',
         );
       }
+      await setup.close(tester);
+    }
+  });
+
+  testWidgets('the smallest iPhone with its bars, 375 x 553: the host sees the '
+      'way to the deck without scrolling, alone, at five and at eight', (
+    tester,
+  ) async {
+    for (final (body, viewer) in [
+      ('created_with_defaults', 'Ana'),
+      ('detail_auto_deck_5', 'Ana'),
+      ('detail_seats_8_full', 'Tia'),
+    ]) {
+      final setup = await _pumpAt(
+        tester,
+        const Size(375, 553),
+        v2Lobby(body),
+        viewer,
+      );
+      final main = tester.getRect(find.byType(PrimaryButton).last);
+      expect(
+        tester.getRect(find.text(TableCopy.editDeck)).bottom,
+        lessThanOrEqualTo(main.top - _fade),
+        reason: body,
+      );
+      await setup.close(tester);
+    }
+  });
+
+  testWidgets('the talk\'s length stays on one line beside the chip, also at '
+      'large text', (tester) async {
+    for (final scale in [1.0, 1.15, 1.3, 1.37]) {
+      final setup = await _pumpAt(
+        tester,
+        const Size(360, 640),
+        v2Lobby('detail_auto_deck_5'),
+        'Ana',
+        textScale: scale,
+      );
+      final talk = find.textContaining(DeckCopy.talk);
+      final line = tester.renderObject<RenderParagraph>(
+        find.descendant(of: talk, matching: find.byType(RichText)).first,
+      );
+      expect(
+        line.size.height,
+        lessThan(1.5 * line.text.style!.fontSize! * scale),
+        reason: 'x$scale',
+      );
       await setup.close(tester);
     }
   });

@@ -10,6 +10,7 @@ import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
@@ -40,6 +41,7 @@ import 'friend_street.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
 import 'table_sendings.dart';
+import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';
@@ -73,8 +75,8 @@ part 'at_table_parts.dart';
 /// Everything shown is the lobby ([lobbyProvider]: its body, its socket,
 /// this phone's own changes merged over it), read until it answers ("One
 /// moment" meanwhile); which screen shows is `/me/table/`'s: the deal puts
-/// this phone in the game at once (the lobby's seat), a handover reads it
-/// again.
+/// this phone in the game at once (the lobby's seat), a handover that is this
+/// phone's reads it again (`LobbyNotifier`).
 class AtTableScreen extends ConsumerStatefulWidget {
   const AtTableScreen({super.key});
 
@@ -198,9 +200,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
   }
 
-  /// What the lobby's changes mean beyond what it shows: a handover moves
-  /// `/me/table/` on, so it is read again. A deal names its game (the deal's
-  /// answer, or `game_started`) and has already put this phone in it
+  /// What the lobby's changes mean beyond what it shows. A deal names its game
+  /// (the deal's answer, or `game_started`) and has already put this phone in it
   /// (`LobbyNotifier`: the seat, no read): that game's `/me/` is read from
   /// the same moment, and the game's screen finds it on its way.
   void _follow(AsyncValue<LobbyState>? before, AsyncValue<LobbyState> now) {
@@ -209,10 +210,6 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     final was = before?.value;
     final started = lobby.startedGameId;
     final moved = started != null && started != was?.startedGameId;
-    final hostMoved = was != null && was.hostId != lobby.hostId;
-    if (hostMoved) {
-      askWhereIn(ProviderScope.containerOf(context, listen: false));
-    }
     if (moved) {
       _dealt?.close();
       _dealt = ref.listenManual(liveGameProvider(started), (_, _) {});

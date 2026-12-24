@@ -43,7 +43,8 @@ class StreetPlan {
   /// stay on the screen.
   final double inwards;
 
-  /// From this many rows the houses are at most [low] wide.
+  /// From this many rows, and in one row on a short screen
+  /// ([Sizes.shortScreen]), the houses are at most [low] wide.
   static const lowRows = 3;
   static const low = 72.0;
 
@@ -114,7 +115,7 @@ class StreetPlan {
         return StreetPlan(
           across: across,
           place: width,
-          house: rows >= lowRows
+          house: rows >= lowRows || (rows == 1 && short)
               ? math.min(place, low)
               : rows == 2 && short
               ? place * lowShare

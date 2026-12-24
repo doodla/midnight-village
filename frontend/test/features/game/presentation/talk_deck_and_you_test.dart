@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/models/role.dart';
-import 'package:midnight_village/design_system/primitives/player_row.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
@@ -66,7 +66,7 @@ void main() {
     });
   });
 
-  testWidgets('02 says "You" on the viewer\'s own row, and only there', (
+  testWidgets('02 says "You" on the viewer\'s own name slip, and only there', (
     tester,
   ) async {
     final setup = await TableSetup.pump(
@@ -77,7 +77,7 @@ void main() {
     expect(find.byType(YouTag), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(PlayerRow, 'Ben'),
+        of: find.widgetWithText(PaperPiece, 'Ben'),
         matching: find.byType(YouTag),
       ),
       findsOneWidget,
