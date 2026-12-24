@@ -133,6 +133,22 @@ class Died(Tip):
         self.assertEqual(self.target.read_text(), ready)
         self.assertIn("stopped", handover_run.state_at(old)["run"])
 
+    def test_a_file_that_speaks_for_a_tip_of_another_worktree_is_left_alone(self):
+        path = self.begun()
+        self.power_cut(path)
+        state = handover_run.state_at(path)
+        state["head"] = "b" * 40
+        for step in state["steps"]:
+            step.update(status=handover_file.PASSED, seconds=1)
+        other = handover_file.render(state)
+        self.assertIn("**READY**", other)
+        self.target.write_text(other)
+        self.sweep()
+        self.assertEqual(self.target.read_text(), other)
+        self.assertEqual(
+            handover_run.state_at(path)["run"]["stopped"], handover_died.WHY
+        )
+
     def test_a_run_that_failed_a_step_and_then_died_is_marked(self):
         path = self.begun()
         self.power_cut(path)
@@ -166,7 +182,7 @@ class Died(Tip):
         path = self.begun()
         self.power_cut(path)
         ends = handover_run.state_at(path)
-        ends["steps"][1]["status"] = handover_file.PASSED
+        ends["steps"][1].update(status=handover_file.PASSED, seconds=1)
 
         def holder():
             job_run.save(ends, path)

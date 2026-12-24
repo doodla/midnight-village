@@ -52,6 +52,19 @@ def unfinished(state: dict | None) -> bool:
     return any(s["status"] in left for s in state["steps"])
 
 
+def keep_own(path: Path, head: str) -> None:
+    """Drops each file whose first line speaks of another commit: a hand-over in another
+    worktree, or by an older version of the tool, took it."""
+    own = []
+    for target in handover_run.targets(path):
+        lines = target.read_text().splitlines() if target.is_file() else []
+        if not lines or head[:9] in lines[0]:
+            own.append(target)
+    handover_run.job_run.whole(
+        path.parent / "targets.txt", "".join(f"{t}\n" for t in own)
+    )
+
+
 def died(path: Path) -> bool:
     """Marks the hand-over at `path` as stopped when it died. The order matters: once the
     command that starts the run is gone, a run that is not there will not come."""
@@ -70,6 +83,7 @@ def died(path: Path) -> bool:
     for step in state["steps"]:
         if step["status"] == handover_file.RUNNING:
             step["status"] = handover_file.WAITING
+    keep_own(path, state["head"])
     # the file before the state: cut off in between, the next look does it again
     handover_file.write(state, handover_run.targets(path))
     handover_run.publish(state, path)
