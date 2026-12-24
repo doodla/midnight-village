@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 DART_DIRECTIVE = re.compile(r"""^\s*(?:import|export|part)\s+['"]([^'"]+)['"]""", re.M)
 GENERATED_PART = re.compile(r"""^\s*part\s+['"][^'"]+\.(?:g|freezed)\.dart['"]""", re.M)
-# What makes a test a sweep (`sweeps`): its own name, the shared sweep or the catalogue of
+# What makes a test a sweep (`sweeps`): its own name (`PART` too), the shared sweep or the catalogue of
 # every screen among its imports, or this many different phones in its text. A phone is
 # told from a card or a canvas by its shape.
 SWEEP_IMPORT = re.compile(
@@ -21,6 +21,8 @@ SWEEP_IMPORT = re.compile(
 )
 SIZE = re.compile(r"\bSize\(\s*([\d.]+),\s*([\d.]+),?\s*\)")
 SWEPT_PHONES = 3
+# One part of a test cut into files because it is long (its cases are in `X_run.dart`).
+PART = re.compile(r"_\d+of\d+_test\.dart$")
 # How many names a line of `left_out` holds.
 SHOWN_LEFT = 6
 # The harness's own tests and runner: a change to them is proved by running them.
@@ -67,8 +69,8 @@ def is_phone(width: float, height: float) -> bool:
 
 
 def sweeps(test: Path) -> bool:
-    """A test that goes over the screens or several phones: 26 of the app's 246 test files
-    and 66% of their time (23 Dec 2026). GitHub runs them all."""
+    """A test that goes over the screens or several phones, or a part of one: 46 of the app's
+    291 test files, and most of their time (24 Dec 2026). GitHub runs them all."""
     try:
         text = test.read_text()
     except UnicodeDecodeError, OSError:
@@ -76,6 +78,7 @@ def sweeps(test: Path) -> bool:
     sizes = {(float(w), float(h)) for w, h in SIZE.findall(text)}
     return (
         test.name.endswith("_sweep_test.dart")
+        or bool(PART.search(test.name))
         or bool(SWEEP_IMPORT.search(text))
         or sum(is_phone(*size) for size in sizes) >= SWEPT_PHONES
     )

@@ -1,8 +1,9 @@
 """What a test socket hears, beside the socket's own beat.
 
 Every game and lobby socket sends its phone a ``beat`` as it opens and at each
-heartbeat (``apps.core.presence.beat_frame``); a test that waits for an event
-skips those.
+heartbeat (``apps.core.presence.beat_frame``), so on a slow machine one may come
+between any two frames. A test reads through the helpers here, which skip it; one that
+reads a socket itself says in ``test_sockets_are_read_past_the_beat.py`` why it may.
 """
 
 from __future__ import annotations
@@ -73,6 +74,15 @@ async def up_to_a_mark(
         if frame["type"] == "player_left":
             return frames
         frames.append(frame)
+
+
+async def news_so_far(
+    communicator: WebsocketCommunicator, group: str
+) -> list[dict[str, Any]]:
+    """What the table told this socket up to now (``up_to_a_mark``), beats left out: how
+    slow the machine is changes neither what is in it nor what is missing."""
+    frames = await up_to_a_mark(communicator, group)
+    return [frame for frame in frames if frame["type"] != "beat"]
 
 
 def opening_view(game_id: Any, user: Any, at: str = "none") -> dict[str, Any] | None:

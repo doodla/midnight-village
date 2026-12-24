@@ -58,6 +58,9 @@ enum Scene {
   const Scene(this.fileName);
 
   final String fileName;
+
+  /// Under the feet of the one before the door, as shares of [streetDoor].
+  static const doorstep = Offset(506 / 768, 846 / 1024);
 }
 
 /// The dawn's own pieces (`SkyStage`), each at its size in pixels; the rest of
@@ -96,6 +99,18 @@ enum HousePiece {
 
   /// The lit glasses.
   static const lights = [light1, light2, light3, light4, light5];
+}
+
+/// The far street of the sky's stage (`SkyStage`): the hill the friends'
+/// houses stand on, and the roofs it is seen over. Two pixels a point there.
+enum FarPiece {
+  hill('hill', Size(780, 240)),
+  roofs('roofs', Size(780, 812));
+
+  const FarPiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
 }
 
 /// The two header pictures that are drawn in layers, each cut of paper laid
@@ -287,6 +302,15 @@ class ArtImage {
   final Size pixels;
   final Alignment focus;
 
+  /// The focus that cuts a low [window] of this picture round [middle], a
+  /// share of its height; a window that shows its whole height has none.
+  Alignment focusRound(double middle, Size window) {
+    final seen = pixels.aspectRatio / window.aspectRatio;
+    if (!(seen < 1)) return Alignment.center;
+    final from = (middle - seen / 2).clamp(0.0, 1 - seen);
+    return Alignment(0, 2 * from / (1 - seen) - 1);
+  }
+
   /// How many halvings below the full size a picture may be decoded at.
   static const _steps = 2;
 
@@ -465,6 +489,10 @@ class ArtSet {
 
   /// A piece of the friends' street (`village/`).
   ArtImage house(HousePiece piece) =>
+      ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
+
+  /// A piece of the far street (`village/`).
+  ArtImage far(FarPiece piece) =>
       ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
 
   /// [token]'s emblem alone, one dark shape: the sign in a friend's window.

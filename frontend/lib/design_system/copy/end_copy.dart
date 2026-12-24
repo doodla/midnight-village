@@ -39,7 +39,7 @@ abstract final class EndCopy {
   /// On this phone's own line, over the foot: what the night did to your own
   /// card.
   static const cardStayed = Words._('Your card stayed');
-  static const middleCard = Words._('Middle card');
+  static const middleCard = Words._('Center card');
   static const oneSwap = Words._('1 swap');
   static const swapCount = Template('{n} swaps');
 
@@ -55,7 +55,7 @@ abstract final class EndCopy {
   static const spokenStayed = Template('{stayed}: you are still the {held}.');
   static const spokenSwap = Template('{swap}: you are now the {held}.');
   static const youSwapped = Template('You swapped with {other}');
-  static const youSwappedMiddle = Words._('You swapped with a middle card');
+  static const youSwappedMiddle = Words._('You swapped with a center card');
   static const swappedWithYou = Template('{who} swapped with you');
   static const swappedYouAnd = Template('{who} swapped you and {other}');
   static const spokenSwaps = Template('You were {dealt}, now {held}: {count}.');
@@ -101,7 +101,7 @@ abstract final class EndCopy {
   static const againWord = Words._('Wants to play again.');
   static const leftWord = Words._('Left the table.');
   static const votes = Template('Votes: {names}.');
-  static const middle = Template('Middle cards: {roles}.');
+  static const middle = Template('Center cards: {roles}.');
 }
 
 /// What a step of What happened did, as its line says it ([StoryCopy.line]).
@@ -173,21 +173,21 @@ abstract final class StoryCopy {
   static const werewolves = Template('Werewolves {names} meet.');
   static const masons = Template('Masons {names} meet.');
   static const alone = Template('{who} is alone.');
-  static const peeksMiddle = Template('{who} peeks at a middle card.');
+  static const peeksMiddle = Template('{who} peeks at a center card.');
   static const minion = Template('{who} sees the Werewolves.');
   static const minionNone = Template('{who} sees no Werewolves.');
   static const seesPlayer = Template('{who} sees {other}: {seen}.');
-  static const seesMiddle = Template('{who} peeks at two middle cards.');
+  static const seesMiddle = Template('{who} peeks at two center cards.');
   static const takes = Template("{who} takes {other}'s card.");
   static const swaps = Template('{who} swaps {other} and {third}.');
-  static const swapsMiddle = Template('{who} swaps with a middle card.');
+  static const swapsMiddle = Template('{who} swaps with a center card.');
   static const still = Template('{who} wakes: still {seen}.');
   static const now = Template('{who} wakes: now the {seen}.');
   static const copiesA = Template('{who} copies {other}: now a {seen}.');
   static const copiesAn = Template('{who} copies {other}: now an {seen}.');
 
   static const passes = Template('{who}: no swap.');
-  static const inMiddle = Template('{role} in the middle: no swap.');
+  static const inMiddle = Template('{role} in the center: no swap.');
 
   /// The line of [act]: [role] is the actor's role as it reads (a
   /// Doppelganger's follow-up says "Doppelganger"), [name] the actor's,

@@ -42,8 +42,12 @@ LOBBY_CODES = (
     # table (no_one_scenarios, after it) is given L8PX3V by the generator.
     "M9QZ4B",
     # The ten-player table's run.table() slot (never a lobby's code). The table
-    # whose cards move (moved_scenarios, last) is given M9QZ4B by the generator.
+    # whose cards move (moved_scenarios, after it) is given M9QZ4B by the generator.
     "N2RA5C",
+    # The renamed player's table's run.table() slot (never a lobby's code). That
+    # table (rename_scenarios, last) is given N2RA5C by the generator, and the
+    # second one of that story P3SB6D.
+    "P3SB6D",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

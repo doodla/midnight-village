@@ -12,7 +12,7 @@ from apps.core.games import EndBoard, GameHooks
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
-from .engine.validation import seats_of, validate_onuw_settings
+from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
 
 # What a lobby made with ``defaults: "v2"`` (the app's name for its starting set)
@@ -43,6 +43,9 @@ class OnuwHooks(GameHooks):
             allow_untimed=getattr(django_settings, "ONUW_ALLOW_UNTIMED_NIGHT", False),
             changed=None if changed is None else frozenset(changed),
         )
+
+    def known_settings(self) -> frozenset[str]:
+        return SETTING_KEYS
 
     def default_settings(self, name: str) -> dict[str, Any] | None:
         return dict(APP_DEFAULTS) if name == "v2" else None
@@ -138,3 +141,12 @@ class OnuwHooks(GameHooks):
             for seat in seats
             if seat.user.username.startswith(username_prefix)
         }
+
+    def in_running_game(self, user_id: int, since: datetime) -> bool:
+        return (
+            PlayerRole.objects.filter(
+                user_id=user_id, game__lobby__updated_at__gte=since
+            )
+            .exclude(game__phase=Phase.RESULTS)
+            .exists()
+        )

@@ -139,47 +139,63 @@ class DeckViewState extends State<DeckView> {
     final need = lobby.cardsNeeded;
     return ScreenFrame(
       ground: GroundKind.night,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.lg,
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Semantics(
-              header: true,
-              child: FitLine(DeckCopy.headline, style: type.headline),
+      // The count comes and goes with the first card changed: what is under it
+      // makes room, never jumps.
+      body: GlideGround(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Space.lg,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                header: true,
+                child: FitLine(DeckCopy.headline, style: type.headline),
+              ),
             ),
-          ),
-          _Players(
-            seats: seats,
-            present: _present,
-            range: _seatsRange,
-            // "Any" never quietly drops a deck of the host's own.
-            open: table.autoDeck,
-            onSeats: widget.onSeats,
-            practice: lobby.practiceOn
-                ? (count: lobby.practiceCount, most: lobby.practiceLimit)
-                : null,
-            onPracticeSwitch: widget.onPracticeSwitch,
-            onPractice: widget.onPractice,
-          ),
-          _Chips(
-            labels: DeckCopy.chips,
-            selected: table.autoDeck ? table.deckChip?.index : null,
-            onTap: (i) => widget.onChip(DeckChip.values[i]),
-          ),
-          if (need != null)
-            Nudge(
-              key: _nudge,
-              child: DeckCount(key: _count, picked: picked, need: need),
+            _Players(
+              seats: seats,
+              present: _present,
+              range: _seatsRange,
+              // "Any" never quietly drops a deck of the host's own.
+              open: table.autoDeck,
+              onSeats: widget.onSeats,
+              practice: lobby.practiceOn
+                  ? (count: lobby.practiceCount, most: lobby.practiceLimit)
+                  : null,
+              onPracticeSwitch: widget.onPracticeSwitch,
+              onPractice: widget.onPractice,
             ),
-          _Grid(
-            deck: lobby.tableCards,
-            onAdd: (role) => _change(role, RoleConfig.stepSize(role)),
-            onRemove: (role) => _change(role, -RoleConfig.stepSize(role)),
-          ),
-          _Lengths(lobby: lobby, onLength: widget.onLength),
-        ],
+            Glide(
+              id: 'chips',
+              child: _Chips(
+                labels: DeckCopy.chips,
+                selected: table.autoDeck ? table.deckChip?.index : null,
+                onTap: (i) => widget.onChip(DeckChip.values[i]),
+              ),
+            ),
+            if (need != null)
+              Glide(
+                id: 'count',
+                child: Nudge(
+                  key: _nudge,
+                  child: DeckCount(key: _count, picked: picked, need: need),
+                ),
+              ),
+            Glide(
+              id: 'cards',
+              child: _Grid(
+                deck: lobby.tableCards,
+                onAdd: (role) => _change(role, RoleConfig.stepSize(role)),
+                onRemove: (role) => _change(role, -RoleConfig.stepSize(role)),
+              ),
+            ),
+            Glide(
+              id: 'lengths',
+              child: _Lengths(lobby: lobby, onLength: widget.onLength),
+            ),
+          ],
+        ),
       ),
       actions: [
         if (lobby.changesNotSent)

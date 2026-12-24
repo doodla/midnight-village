@@ -536,6 +536,7 @@ void main() {
         final declared = <String>{};
         for (final picture in [
           for (final piece in HousePiece.values) art.house(piece),
+          for (final piece in FarPiece.values) art.far(piece),
           for (final token in TokenId.values) art.sign(token),
         ]) {
           declared.add(picture.path);

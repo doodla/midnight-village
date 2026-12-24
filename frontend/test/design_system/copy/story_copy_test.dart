@@ -42,7 +42,7 @@ void main() {
     expect(line(StoryAct.alone, role: 'Mason'), 'Mason Ana is alone.');
     expect(
       line(StoryAct.peeksMiddle, role: StoryCopy.loneWerewolf),
-      'Lone Werewolf Ana peeks at a middle card.',
+      'Lone Werewolf Ana peeks at a center card.',
     );
     expect(
       line(StoryAct.minion, role: 'Minion', names: ['Cleo']),
@@ -58,7 +58,7 @@ void main() {
     );
     expect(
       line(StoryAct.seesMiddle, role: 'Seer'),
-      'Seer Ana peeks at two middle cards.',
+      'Seer Ana peeks at two center cards.',
     );
     expect(
       line(StoryAct.takes, role: 'Robber', other: 'Dev'),
@@ -70,7 +70,7 @@ void main() {
     );
     expect(
       line(StoryAct.swapsMiddle, role: 'Drunk'),
-      'Drunk Ana swaps with a middle card.',
+      'Drunk Ana swaps with a center card.',
     );
     expect(
       line(StoryAct.wakes, role: 'Insomniac', seen: 'Insomniac', same: true),
@@ -96,12 +96,12 @@ void main() {
     // A Doppelganger's follow-up, in the same forms.
     expect(
       line(StoryAct.seesMiddle, role: 'Doppelganger'),
-      'Doppelganger Ana peeks at two middle cards.',
+      'Doppelganger Ana peeks at two center cards.',
     );
     expect(line(StoryAct.passes, role: 'Robber'), 'Robber Ana: no swap.');
     expect(
       line(StoryAct.inMiddle, names: ['Drunk']),
-      'Drunk in the middle: no swap.',
+      'Drunk in the center: no swap.',
     );
   });
 }

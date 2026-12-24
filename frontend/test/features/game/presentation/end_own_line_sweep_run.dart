@@ -19,6 +19,9 @@ import '../../../helpers/test_fonts.dart';
 // as a guest (whose foot also says who starts the next game): the one line over
 // the foot, and what the foot leaves of the hanged and their votes
 // (docs/specs/frontend/end-board.md, section 3, rule 9, and section 3a).
+//
+// Each text size is a part, one test file each
+// (`end_own_line_sweep_1of3_test.dart` ...), which run side by side.
 
 /// [plan] as it would be with no line in the foot, all its room the board's.
 EndBoardPlan _withoutLine(
@@ -84,11 +87,16 @@ Set<String> _hangedSeen(EndBoardPlan plan) {
   };
 }
 
-void main() {
+/// How many parts the text sizes are dealt over.
+const endOwnLineSweepParts = 3;
+
+/// The `main` of part [part] (1 to [endOwnLineSweepParts]).
+void runEndOwnLineSweep(int part) {
   setUpAll(loadAppFonts);
   final told = toldResults();
 
-  for (final scale in [1.0, 1.3, 1.6]) {
+  for (final (i, scale) in [1.0, 1.3, 1.6].indexed) {
+    if (i % endOwnLineSweepParts != part - 1) continue;
     for (final size in endScreens) {
       for (final host in [true, false]) {
         final who = host ? 'the host' : 'a guest';
@@ -182,7 +190,6 @@ final _lost = <(Size, double, bool), Set<String>>{
   },
   (const Size(360, 640), 1.3, false): {
     'results_doppelganger_troublemaker: the votes on Esme',
-    'results_five: the votes on Cleo',
     'results_minion_no_werewolves: the votes on Cleo',
     'results_practice: the votes on Scarecrow',
     'results_tanner_alone: the votes on Dev',
