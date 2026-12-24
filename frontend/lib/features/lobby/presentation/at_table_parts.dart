@@ -183,35 +183,87 @@ class _SetupPanel extends StatelessWidget {
     // One way in: while the button says what to fix, the button is it.
     final edit = host && DealState.of(lobby) is! DeckDoesNotFit ? onEdit : null;
     void read(RoleId role) => unawaited(showRoleSheet(context, role));
+    // The panel's own room above and below the first line is the line's: the
+    // sound switch's reach lies in it, so it makes the panel no taller.
+    const reach = EdgeInsets.symmetric(vertical: Space.smPlus);
     return OutlinePanel(
       onTap: edit,
       semanticLabel: edit == null ? null : TableCopy.editDeck,
+      padding: const EdgeInsets.symmetric(horizontal: Space.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.smPlus,
         children: [
-          Row(
-            spacing: Space.sm,
-            children: [
-              if (chip != null)
-                PresetChip(
-                  label: deckChipLabel(chip),
-                  selected: true,
-                  onTap: null,
-                ),
-              // The talk's length: the room left, wrapping between words.
-              Expanded(
-                child: talk == null
-                    ? const SizedBox.shrink()
-                    : FitWords(
+          LayoutBuilder(
+            builder: (context, room) {
+              final scaler = MediaQuery.textScalerOf(context);
+              final oneLine = room.maxWidth >= scaler.scale(Sizes.setupLine);
+              final words = talk == null
+                  ? null
+                  : Padding(
+                      padding: oneLine
+                          ? reach
+                          : const EdgeInsets.only(bottom: Space.smPlus),
+                      child: FitWords(
                         '${DeckCopy.talk} ${lengthText(talk, Length.talk)}',
                         style: type.action.copyWith(color: ink),
                       ),
-              ),
-              if (edit != null) const ScrapLabel(TableCopy.editDeck),
-            ],
+                    );
+              final deck = chip == null
+                  ? null
+                  : Padding(
+                      padding: reach,
+                      child: PresetChip(
+                        label: deckChipLabel(chip),
+                        selected: true,
+                        onTap: null,
+                      ),
+                    );
+              final ways = [
+                if (Sounds.available) const TableSoundSwitch(),
+                if (edit != null)
+                  const Padding(
+                    padding: reach,
+                    child: ScrapLabel(TableCopy.editDeck),
+                  ),
+              ];
+              if (oneLine) {
+                return Row(
+                  spacing: Space.sm,
+                  children: [
+                    ?deck,
+                    // The talk's length: the room left, wrapping between
+                    // words.
+                    Expanded(child: words ?? const SizedBox.shrink()),
+                    ...ways,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Space.sm,
+                    children: [
+                      ?deck,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: Space.sm,
+                        children: ways,
+                      ),
+                    ],
+                  ),
+                  ?words,
+                ],
+              );
+            },
           ),
-          if (cards.isNotEmpty) _DeckStrip(cards: cards, onRead: read),
+          if (cards.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.smPlus),
+              child: _DeckStrip(cards: cards, onRead: read),
+            ),
         ],
       ),
     );
