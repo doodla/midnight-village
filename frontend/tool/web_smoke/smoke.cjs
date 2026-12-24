@@ -116,9 +116,6 @@ const codeSent = () => sent.splice(0).sort();
 // the worker's script is asked for (step 6b).
 let asked = [];
 let lands = null;
-// The app's looks at which build is live (/commit.txt), and when the last one came.
-let looks = 0;
-let lookedAt = 0;
 // The network is gone: every request is dropped.
 let unreachable = false;
 // A file answered late: given a path, what its answer waits for (step 11).
@@ -157,7 +154,6 @@ const server = http.createServer(async (req, res) => {
     return undefined;
   }
   asked.push(url);
-  if (url === '/commit.txt') [looks, lookedAt] = [looks + 1, Date.now()];
   if (lands && url === '/flutter_service_worker.js') [current, lands] = [lands, null];
   const dir = path.join(root, current);
   const isFile = (p) => {
@@ -206,10 +202,14 @@ async function open(context, url, label) {
   page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
   const answered = new Set();
   page.on('response', (r) => answered.add(new URL(r.url()).pathname));
-  // Page loads of the tab itself: the page asked for anew (the app writing its own address into
-  // the tab is not one, nor is the worker's own fetch of the page).
-  const navigations = { count: 0 };
-  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) navigations.count++; });
+  // What the tab itself asks for, in its order. Loads: the page asked for anew (the app writing
+  // its own address into the tab is not one, nor is the worker's own fetch of the page). Looks:
+  // which build is live (/commit.txt), when the last one came, and how many the last load followed.
+  const tab = { loads: 0, looks: 0, lookedAt: 0, loadedAfter: 0 };
+  page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) [tab.loads, tab.loadedAfter] = [tab.loads + 1, tab.looks];
+    if (new URL(r.url()).pathname === '/commit.txt') [tab.looks, tab.lookedAt] = [tab.looks + 1, Date.now()];
+  });
   const started = Date.now();
   // Whether a worker held the page as it opened. Asked later, the answer depends on how
   // fast the worker a first visit registers installs: once active it claims the open page.
@@ -241,7 +241,7 @@ async function open(context, url, label) {
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
     `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
     `code [${code.join(', ')}]`);
-  return { page, painted, errors, navigations, code, answered, ...state };
+  return { page, painted, errors, tab, code, answered, ...state };
 }
 
 // The default app: WebAssembly drawing on its own thread, which needs the page
@@ -312,29 +312,44 @@ async function allOfB(page, what) {
 }
 
 // Only ends a run that hangs: the app takes as long as a slow line needs to bring its worker
-// up to date (lib/core/update/worker_renewal.dart), so no wait here is a guess of that.
-const BOUND = 300000;
+// up to date (lib/core/update/worker_renewal.dart), so no wait here is a guess of that. Once one
+// wait was in vain the run is red, and the others are short: it ends before GitHub ends the job.
+let bound = 300000;
 
-async function until(so, ms = BOUND) {
-  const end = Date.now() + ms;
-  while (!so() && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
-  return so();
+async function until(so) {
+  const end = Date.now() + bound;
+  const ask = async () => { try { return await so(); } catch { return false; } }; // asked as the page reloads
+  let is = await ask();
+  while (!is && Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 100));
+    is = await ask();
+  }
+  if (!is) bound = 15000;
+  return is;
 }
 
-async function liveBuild(page, want) {
-  return page.waitForFunction((b) => window.mvBuild === b, want, { timeout: BOUND }).then(
-    () => true,
-    () => false,
-  );
-}
+// Once the page's worker is installed: the address it holds, else null.
+const workerScope = (page) => until(() => page.evaluate(async () => {
+  const r = await navigator.serviceWorker.getRegistration();
+  return r?.active?.state === 'activated' ? r.scope : null;
+}));
 
 // The tab comes back once, when the app may look again: 10 s after its last look
-// (`NewBuild.gap`), which it took before the server heard of it. True once it has looked.
-async function comeBack(page) {
-  await until(() => Date.now() - lookedAt > 10500);
-  const before = looks;
+// (`NewBuild.gap`). True once it has looked.
+async function comeBack({ page, tab }) {
+  await until(() => Date.now() - tab.lookedAt > 10500);
+  const before = tab.looks;
   await resume(page);
-  return until(() => looks > before, 30000);
+  return until(() => tab.looks > before);
+}
+
+// The tab reloads for the look it just took. A second look first means that it gave up, and that
+// only its slow timer (`NewBuild.every`) would bring the new build.
+async function reloads({ tab }, loads, what) {
+  const looks = tab.looks;
+  await until(() => tab.loads > loads || tab.looks > looks);
+  check(tab.loads > loads && tab.loadedAfter === looks, `${what}, for that look and not a later one`);
+  check(await until(() => tab.looks > looks), '...and the page it gets looks too');
 }
 
 (async () => {
@@ -350,15 +365,7 @@ async function comeBack(page) {
     check(!first.controlled, 'a first visit is not held by a service worker');
     onItsThread(first, 'a first visit');
     // The worker is registered once the app's own start is in.
-    let registered = false;
-    for (let i = 0; i < 120 && !registered; i++) {
-      registered = await first.page.evaluate(async () => {
-        const r = await navigator.serviceWorker.getRegistration();
-        return r?.active?.state === 'activated';
-      });
-      if (!registered) await first.page.waitForTimeout(500);
-    }
-    check(registered, 'the first visit then registers the service worker');
+    check(await workerScope(first.page), 'the first visit then registers the service worker');
     const firstCode = codeSent();
     check(firstCode.join() === 'main.dart.mjs,main.dart.wasm',
       `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
@@ -451,48 +458,38 @@ async function comeBack(page) {
     // in flight, on 01), and the reload gets B, not the old worker's copy of A.
     const open1 = await browser.newContext();
     current = 'A';
-    let seen = looks;
-    const tab = await open(open1, url, 'a tab left open on A');
-    let held = false;
-    for (let i = 0; i < 120 && !held; i++) {
-      held = await tab.page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
-      if (!held) await tab.page.waitForTimeout(500);
-    }
-    check(held && tab.build === 'A', 'a tab on A, its worker registered');
-    check(await until(() => looks > seen), '...and it has looked which build is live');
-    const before = tab.navigations.count;
+    const left = await open(open1, url, 'a tab left open on A');
+    check(left.build === 'A' && await workerScope(left.page), 'a tab on A, its worker registered');
+    check(await until(() => left.tab.looks > 0), '...and it has looked which build is live');
+    const before = left.tab.loads;
     current = 'B';
     asked = [];
-    check(await comeBack(tab.page), 'an open tab looks again when resumed, once');
-    seen = looks;
-    check(await liveBuild(tab.page, 'B'), 'an open tab on the old build reloads itself for the new one when resumed ' +
-      `(the new worker asked for: ${asked.includes('/flutter_service_worker.js')})`);
-    await until(() => looks > seen); // the new page's own look, which could reload it again
-    await tab.page.waitForTimeout(1000);
-    check(tab.navigations.count - before === 1, `...with one reload (${tab.navigations.count - before} page loads)`);
-    // The worker was updated, never let go of (a dropped connection at that
-    // moment would otherwise leave the browser's offline page).
-    check(
-      await tab.page.evaluate(async () => (await navigator.serviceWorker.getRegistration()) != null),
-      'the reload kept the service worker registered',
-    );
+    check(await comeBack(left), 'an open tab looks again when resumed, once');
+    await reloads(left, before, 'an open tab on the old build reloads itself for the new one when resumed');
+    check(await until(() => left.page.evaluate(() => window.mvBuild === 'B')),
+      `...and runs it (the new worker asked for: ${asked.includes('/flutter_service_worker.js')})`);
+    await left.page.waitForTimeout(1000);
+    check(left.tab.loads - before === 1, `...with one reload (${left.tab.loads - before} page loads)`);
+    // The worker was updated, never let go of (a dropped connection at that moment would
+    // otherwise leave the browser's offline page): it held the new page as that opened. Being
+    // registered says nothing: a page without one registers its own.
+    check(await left.page.evaluate(() => window.mvHeldAtOpen === true).catch(() => false), 'the reload kept the service worker registered');
     await open1.close();
 
     // 7b. No loop: a deploy whose commit.txt names a new build but whose shell
     // is still the old build (C). The tab reloads once and then leaves it.
     const stale = await browser.newContext();
     current = 'A';
-    seen = looks;
     const old = await open(stale, url, 'open on A');
-    check(old.build === 'A' && await until(() => looks > seen), 'a fresh tab on A');
+    check(old.build === 'A' && await workerScope(old.page) && await until(() => old.tab.looks > 0),
+      'a fresh tab on A, its worker registered');
     current = 'C';
-    const mark = old.navigations.count;
-    check(await comeBack(old.page), 'it looks when resumed');
-    seen = looks;
-    check(await until(() => old.navigations.count > mark && looks > seen), '...reloads, and the page it gets looks too');
-    check(await comeBack(old.page), '...and looks when resumed again');
+    const mark = old.tab.loads;
+    check(await comeBack(old), 'it looks when resumed');
+    await reloads(old, mark, '...reloads');
+    check(await comeBack(old), '...and looks when resumed again');
     await old.page.waitForTimeout(3000);
-    const loads = old.navigations.count - mark;
+    const loads = old.tab.loads - mark;
     check(loads === 1, `a shell that stays old is reloaded for once, never in a loop (${loads} page loads)`);
     await stale.close();
     current = 'B';
@@ -504,14 +501,7 @@ async function comeBack(page) {
     check(linked.painted && linked.build === 'B', "a first visit by a table's link loads the app");
     check(!linked.controlled, "a first visit by a table's link is not held by a service worker");
     onItsThread(linked, "a first visit by a table's link");
-    let scope = null;
-    for (let i = 0; i < 120 && scope == null; i++) {
-      scope = await linked.page.evaluate(async () => {
-        const r = await navigator.serviceWorker.getRegistration();
-        return r?.active?.state === 'activated' ? r.scope : null;
-      });
-      if (scope == null) await linked.page.waitForTimeout(500);
-    }
+    const scope = await workerScope(linked.page);
     check(scope === url, `that visit registers the site's service worker (scope ${scope})`);
     check(linked.errors.length === 0, `no page errors on that visit ${linked.errors.join(' | ')}`);
     await fresh.close();
@@ -596,7 +586,7 @@ async function comeBack(page) {
     slowly.on('request', (r) => { if (new URL(r.url()).pathname === LATE) wanted(); });
     slow = (file) => (file === LATE ? mayArrive : file === '/flutter_service_worker.js' ? isWanted : undefined);
     const waiting = await open(slowly, url, 'a first visit, one picture slow');
-    const taken = await waiting.page.waitForFunction(() => window.mvTaken, null, { timeout: 30000 }).then(() => true, () => false);
+    const taken = await until(() => waiting.page.evaluate(() => window.mvTaken === true));
     arrive();
     slow = null;
     check(taken && (await kept(waiting.page, () => [LATE], 'A')).get(LATE) === true,
