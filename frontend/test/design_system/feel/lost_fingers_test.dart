@@ -107,14 +107,20 @@ void main() {
       });
     }
 
-    testWidgets('a finger lost $way before it was a hold', (tester) async {
+    testWidgets('a finger lost $way before it was a hold opens nothing by '
+        'itself, and the next hold does', (tester) async {
       await tester.pumpWidget(_app(inPlace: true));
       final card = find.byType(HoldToReveal);
       await tester.startGesture(tester.getCenter(card));
       await _awayAndBack(tester, way);
+      await tester.pump(_long);
+      await tester.pump(_long);
       expect(_shown(tester), isFalse);
-      await _hold(tester, card);
+      final next = await _hold(tester, card);
       expect(_shown(tester), isTrue);
+      await next.up();
+      await tester.pumpAndSettle();
+      expect(_shown(tester), isFalse);
     });
 
     testWidgets('a role card held as the page went $way takes the next hold', (
@@ -145,6 +151,26 @@ void main() {
       expect(_shown(tester), isFalse);
     });
   }
+
+  testWidgets('a finger that lands out of focus, lost as the page then goes '
+      'to the back', (tester) async {
+    await tester.pumpWidget(_app(inPlace: true));
+    final card = find.byType(HoldToReveal);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    await _hold(tester, card);
+    for (final state in _ways['to the back']!.skip(1)) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(_shown(tester), isFalse);
+    final next = await _hold(tester, card);
+    expect(_shown(tester), isTrue);
+    await next.up();
+    await tester.pumpAndSettle();
+    expect(_shown(tester), isFalse);
+  });
 
   testWidgets('the tap that brings the focus back is a tap', (tester) async {
     _tapped = 0;
