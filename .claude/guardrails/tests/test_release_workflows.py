@@ -153,7 +153,7 @@ class TheWatch(unittest.TestCase):
         self.assertIn("tool/live_watch.py look", self.code)
         tool = (ROOT / "tool" / "live_watch.py").read_text()
         self.assertIn("check.run(args.api, args.app, sockets=True, deep=True)", tool)
-        self.assertNotIn("promote_live", self.code)
+        self.assertNotIn("promote_live", self.code + tool)
         self.assertNotIn(
             "--commit", self.code
         )  # it waits for no build: it checks what serves

@@ -30,7 +30,7 @@ permissions:
 
 # One at a time; a run by hand while one is going waits for it.
 concurrency:
-  group: live-watch
+  group: live-watch${{ inputs.rehearse && '-rehearsal' }}
   cancel-in-progress: false
 
 env:
@@ -42,7 +42,7 @@ jobs:
   watch:
     name: Live game works right now
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     if: github.ref == 'refs/heads/main' || inputs.rehearse
     outputs:
       verdict: ${{ steps.look.outputs.verdict }}
@@ -61,6 +61,9 @@ jobs:
 
       - name: Its database and Redis, Start, Join and a deal heard on the live game
         id: look
+        # Below the job's: a step past its limit is a failure and is told, a job past its
+        # own is not. Two looks at a crawling server take up to 34 minutes.
+        timeout-minutes: 36
         env:
           PYTHONUNBUFFERED: "1"
           REHEARSE: ${{ inputs.rehearse }}
@@ -71,7 +74,8 @@ jobs:
   say:
     name: Say so in one issue, or take it back
     needs: watch
-    if: ${{ !cancelled() && needs.watch.result != 'skipped' && needs.watch.result != 'cancelled' }}
+    # 'cancelled' alone is a job past its limit; a run stopped by hand is cancelled()
+    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

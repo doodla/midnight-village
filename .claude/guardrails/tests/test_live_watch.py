@@ -3,11 +3,18 @@
 Run with: uv run --no-project python .claude/guardrails/tests/test_live_watch.py
 """
 
+import http.client
+import io
 import re
+import subprocess
 import sys
 import unittest
+import urllib.error
+from contextlib import redirect_stdout
 from datetime import UTC, datetime, timedelta
+from email.message import Message
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
@@ -112,14 +119,61 @@ class TheAlarm(unittest.TestCase):
                     self.tool.parts_of([f"{step}: x"]), [self.tool.WATCH]
                 )
 
-    def test_a_paused_vercel_is_the_owners(self):
-        self.assertEqual(
-            self.tool.parts_of(
-                ["the server's health: GET x answered 503 text/plain, wanted 200 JSON."
-                 " It began: 'DEPLOYMENT_PAUSED'"]
-            ),
-            [self.tool.VERCEL],
-        )  # fmt: skip
+    def test_however_a_step_breaks_it_is_that_steps_failure_and_gets_a_second_look(
+        self,
+    ):
+        check = by_path.load(ROOT / "tool" / "deployed_check.py")
+        for error in (
+            TimeoutError("timed out"),
+            ConnectionResetError(),
+            http.client.IncompleteRead(b""),
+            KeyError("table"),
+        ):
+            with (
+                self.subTest(error=error),
+                mock.patch.object(check, "check_health"),
+                mock.patch.object(check, "start_and_join"),
+                mock.patch.object(check, "deal_is_heard", side_effect=[error, None]),
+                redirect_stdout(io.StringIO()),
+            ):
+                verdict = self.tool.look(
+                    lambda: check.run("https://api.test", sockets=True),
+                    sleep=lambda _s: None,
+                )
+                self.assertEqual(verdict, ("hiccup", ["a deal heard on the socket"]))
+
+    def test_a_paused_vercel_named_only_in_its_header_is_the_owners(self):
+        check = by_path.load(ROOT / "tool" / "deployed_check.py")
+        for code in ("DEPLOYMENT_PAUSED", "DEPLOYMENT_DISABLED"):
+            headers = Message()
+            headers["x-vercel-error"] = code
+            headers["Content-Type"] = "application/json"
+            paused = urllib.error.HTTPError(
+                "https://api.test", 503, "", headers, io.BytesIO(b'{"error": {}}')
+            )
+            with (
+                self.subTest(code=code),
+                mock.patch.object(check.urllib.request, "urlopen", side_effect=paused),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    self.tool.parts_of(check.run("https://api.test", deep=True)),
+                    [self.tool.VERCEL],
+                )
+
+    def test_a_watch_cut_off_in_its_second_look_has_handed_on_the_first(self):
+        told = []
+
+        def cut_off(_seconds):
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt), redirect_stdout(io.StringIO()):
+            self.tool.look(lambda: [SOCKET], sleep=cut_off, hand_on=told.append)
+        self.assertEqual(told, [["a deal heard on the socket"]])
+        self.assertEqual(self.tool.heard("failure", "", told[0][0]), ("down", told[0]))
+        self.say("down", *told[0], cut=True)
+        self.assertIn("could not finish", self.github.issues[0]["body"])
+        self.assertNotIn("twice", self.github.issues[0]["body"])
 
     def test_the_first_red_watch_opens_an_issue_with_nobody_on_it(self):
         self.say("down", "Start and Join")
@@ -153,14 +207,16 @@ class TheAlarm(unittest.TestCase):
                 self.assertEqual(self.github.issues[-1]["state"], "open")
 
     def test_a_pass_with_nothing_open_says_nothing(self):
-        self.say("ok", before=NOW - timedelta(hours=3))
+        self.say("ok")
+        self.tool.say_if_late(self.github, NOW - timedelta(hours=3), url=URL, now=NOW)
         self.assertEqual((self.github.issues, self.github.comments), ([], []))
 
     def test_hiccups_and_late_watches_are_lines_on_one_closed_issue_told_to_nobody(
         self,
     ):
         self.say("hiccup", "the database")
-        self.say("hiccup", "the app", before=NOW - timedelta(hours=29))
+        self.say("hiccup", "the app")
+        self.tool.say_if_late(self.github, NOW - timedelta(hours=29), url=URL, now=NOW)
         (issue,) = self.github.issues
         self.assertEqual((issue["state"], issue["assignees"]), ("closed", []))
         self.assertEqual(self.github.comments, [])
@@ -200,6 +256,68 @@ class TheAlarm(unittest.TestCase):
             self.assertEqual(issue["assignees"], [])
 
 
+class GitHubItself(unittest.TestCase):
+    """The alarm rings although GitHub answers badly now and then."""
+
+    ENV = {
+        "GITHUB_REPOSITORY": "o/r",
+        "GITHUB_REPOSITORY_OWNER": "o",
+        "GITHUB_SERVER_URL": "https://example.test",
+        "GITHUB_RUN_ID": "1",
+        "RESULT": "failure",
+        "VERDICT": "down",
+        "PARTS": "the app",
+    }
+
+    def run_say(self, answer):
+        tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        asked = []
+
+        def gh(command, **_):
+            asked.append(" ".join(command))
+            return subprocess.CompletedProcess(command, *answer(asked[-1]))
+
+        with (
+            mock.patch.dict("os.environ", self.ENV),
+            mock.patch.object(tool.subprocess, "run", gh),
+            mock.patch.object(tool.time, "sleep"),
+            redirect_stdout(io.StringIO()) as said,
+        ):
+            try:
+                tool.main(["say"])
+            except tool.NoAnswer:
+                pass
+        return asked, said.getvalue()
+
+    def test_the_issue_is_opened_though_the_earlier_runs_cannot_be_read(self):
+        asked, said = self.run_say(
+            lambda what: (
+                (1, "", "HTTP 502")
+                if "/runs" in what
+                else (0, "[]" if "creator=" in what else '{"number": 1}', "")
+            )
+        )
+        opened = [i for i, x in enumerate(asked) if x.endswith("/issues --input -")]
+        read = [i for i, x in enumerate(asked) if "/runs" in x]
+        self.assertEqual(len(opened), 1, asked)
+        self.assertLess(opened[0], read[0])
+        self.assertIn("HTTP 502", said)
+
+    def test_a_call_that_fails_once_is_asked_again(self):
+        failed = []
+
+        def answer(what):
+            if what not in failed:
+                failed.append(what)
+                return 1, "", "HTTP 502"
+            if "/runs" in what:
+                return 0, '{"workflow_runs": []}', ""
+            return 0, "[]" if "creator=" in what else '{"number": 1}', ""
+
+        asked, _ = self.run_say(answer)
+        self.assertEqual(sum(x.endswith("/issues --input -") for x in asked), 2)
+
+
 class TheWorkflow(unittest.TestCase):
     def setUp(self):
         path = ROOT / ".github" / "workflows" / "live-watch.yml"
@@ -213,11 +331,21 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual(re.findall(r"(\w+): write\b", say), ["issues"])
 
     def test_off_main_it_can_only_rehearse(self):
-        self.assertIn("github.ref == 'refs/heads/main' || inputs.rehearse", self.code)
+        self.assertRegex(
+            self.code,
+            r"(?m)^    if: github\.ref == 'refs/heads/main' \|\| inputs\.rehearse$",
+        )
 
     def test_a_red_look_still_reaches_the_job_that_says_so(self):
         self.assertIn("needs: watch", self.code)
-        self.assertIn("!cancelled()", self.code)
+        self.assertIn(
+            "    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}\n",
+            self.code,
+        )
+
+    def test_a_look_past_its_limit_is_a_failed_step_not_a_cancelled_job(self):
+        job, step = map(int, re.findall(r"timeout-minutes: (\d+)", self.code)[:2])
+        self.assertLess(step, job)
 
 
 if __name__ == "__main__":

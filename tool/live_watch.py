@@ -44,6 +44,7 @@ import by_path
 
 PAUSE = 120  # seconds between the two looks: a sleeping database is awake by then
 LATE = 12  # hours without a watch worth a line
+TRIES = 3  # of each call to GitHub, ten seconds apart
 KEPT = 100  # lines the hiccups' issue keeps
 DOWN = "the live game may be down"
 HICCUPS = "live watch: hiccups"
@@ -74,7 +75,7 @@ def parts_of(failures: list[str]) -> list[str]:
     words = []
     for failure in failures:
         step, _, said = failure.partition(": ")
-        if re.search(r"DEPLOYMENT_PAUSED|answered 402", said):
+        if re.search(r"DEPLOYMENT_(PAUSED|DISABLED)|answered 402", said):
             words.append(VERCEL)
         elif step == DEEP:
             broken = [
@@ -91,15 +92,21 @@ def parts_of(failures: list[str]) -> list[str]:
     return list(dict.fromkeys(words))
 
 
-def look(check, sleep=time.sleep) -> tuple[str, list[str]]:
-    """(verdict, parts) of one watch. `check()` returns the check's failures."""
+def look(check, sleep=time.sleep, hand_on=lambda _p: None) -> tuple[str, list[str]]:
+    """(verdict, parts) of one watch. `check()` returns the check's failures.
+    `hand_on` gets the first look's parts at once: a watch cut off later still names them."""
     first = parts_of(check())
     if not first:
         return "ok", []
+    hand_on(first)
     print(f"\nFailed. Looking once more in {PAUSE} s.\n", flush=True)
     sleep(PAUSE)
     second = parts_of(check())
     return ("down", second) if second else ("hiccup", first)
+
+
+class NoAnswer(Exception):
+    """GitHub did not do what was asked, TRIES times."""
 
 
 class GitHub:
@@ -109,15 +116,22 @@ class GitHub:
         self.repo = repo
 
     def call(self, *args: str, body: dict | None = None):
+        """GitHub's answer; asked up to TRIES times. (An issue opened twice that way
+        is closed by the next two passes, one each.)"""
         sent = ["--input", "-"] if body is not None else []
-        out = subprocess.run(
-            ["gh", "api", *args, *sent],
-            input=json.dumps(body) if body is not None else None,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-        return json.loads(out) if out.strip() else None
+        for left in reversed(range(TRIES)):
+            done = subprocess.run(
+                ["gh", "api", *args, *sent],
+                input=json.dumps(body) if body is not None else None,
+                capture_output=True,
+                text=True,
+            )
+            if done.returncode == 0:
+                return json.loads(done.stdout) if done.stdout.strip() else None
+            print(f"gh api {args[-1]}: {done.stderr.strip()}", flush=True)
+            if left:
+                time.sleep(10)
+        raise NoAnswer(args[-1])
 
     def find(self, title: str, state: str) -> dict | None:
         """The newest issue of ours called `title`: nobody else's counts."""
@@ -145,12 +159,16 @@ class GitHub:
         )
 
     def last_watch(self, this_run: str) -> datetime | None:
-        """When the watch before this one started."""
+        """When the scheduled watch before this one started (never a rehearsal)."""
         runs = self.call(
             f"repos/{self.repo}/actions/workflows/live-watch.yml/runs"
-            "?branch=main&per_page=5"
+            "?branch=main&event=schedule&per_page=5"
         )["workflow_runs"]
-        before = [r["created_at"] for r in runs if str(r["id"]) != this_run]
+        before = [
+            r["created_at"]
+            for r in runs
+            if str(r["id"]) != this_run and r["conclusion"] != "cancelled"
+        ]
         return datetime.fromisoformat(max(before)) if before else None
 
 
@@ -166,7 +184,7 @@ def keep_line(github, title: str, line: str) -> None:
     github.change(number, body=text, state="closed")
 
 
-def say(github, verdict, parts, *, url, owner, now, before=None, rehearsal=False):
+def say(github, verdict, parts, *, url, owner, now, rehearsal=False, cut=False):
     """What one finished watch does to the issues."""
     mark = "rehearsal: " if rehearsal else ""
     at = f"{now:%d %b %Y %H:%M} UTC"
@@ -174,7 +192,8 @@ def say(github, verdict, parts, *, url, owner, now, before=None, rehearsal=False
     issue = github.find(mark + DOWN, "open")
     if verdict == "down":
         theirs = [OWNERS[p] for p in parts if p in OWNERS]
-        line = f"{at}, failed twice, two minutes apart: **{named}**. {url}"
+        how = "the watch could not finish" if cut else "failed twice, two minutes apart"
+        line = f"{at}, {how}: **{named}**. {url}"
         if theirs:
             line += "\n\nLook here first: " + " ".join(theirs)
         if issue is None:
@@ -196,19 +215,23 @@ def say(github, verdict, parts, *, url, owner, now, before=None, rehearsal=False
         github.change(issue["number"], state="closed")
     if verdict == "hiccup":
         keep_line(github, mark + HICCUPS, f"{at}: {named}, once. {url}")
+
+
+def say_if_late(github, before: datetime | None, *, url, now) -> None:
+    """A line when the watch before this one was more than LATE hours ago."""
     if before and (hours := (now - before).total_seconds() / 3600) > LATE:
-        keep_line(
-            github, mark + HICCUPS, f"{at}: no watch for {hours:.0f} hours. {url}"
-        )
+        line = f"{now:%d %b %Y %H:%M} UTC: no watch for {hours:.0f} hours. {url}"
+        keep_line(github, HICCUPS, line)
 
 
 def heard(result: str, verdict: str, parts: str) -> tuple[str, list[str]]:
-    """What the looking job handed on; with no verdict, the watch itself broke."""
+    """What the looking job handed on; with no verdict it broke or was cut off, and
+    the parts are its first look's, if it got that far."""
     words = [p for p in parts.split("|") if p in WORDS]
     if verdict in ("ok", "hiccup", "down"):
         return verdict, words
     print(f"the looking job ended as {result} with no verdict")
-    return "down", [WATCH]
+    return "down", words or [WATCH]
 
 
 REHEARSED = {
@@ -226,34 +249,46 @@ def main(argv=None) -> int:
     p.add_argument("--rehearse", choices=("", *REHEARSED), default="")
     args = p.parse_args(argv)
     if args.what == "look":
+
+        def hand_on(parts, verdict=""):
+            if out := os.environ.get("GITHUB_OUTPUT"):
+                with open(out, "a") as f:
+                    f.write(f"verdict={verdict}\nparts={'|'.join(parts)}\n")
+
         if args.rehearse:
             answers = iter(REHEARSED[args.rehearse])
-            verdict, parts = look(lambda: next(answers), sleep=lambda _s: None)
+            verdict, parts = look(
+                lambda: next(answers), sleep=lambda _s: None, hand_on=hand_on
+            )
         else:
             check = by_path.load(Path(__file__).resolve().parent / "deployed_check.py")
             signal.signal(signal.SIGTERM, check.stop_like_ctrl_c)
             verdict, parts = look(
-                lambda: check.run(args.api, args.app, sockets=True, deep=True)
+                lambda: check.run(args.api, args.app, sockets=True, deep=True),
+                hand_on=hand_on,
             )
         print(f"\nverdict: {verdict}{': ' if parts else ''}{', '.join(parts)}")
-        if out := os.environ.get("GITHUB_OUTPUT"):
-            with open(out, "a") as f:
-                f.write(f"verdict={verdict}\nparts={'|'.join(parts)}\n")
+        hand_on(parts, verdict)
         return 1 if verdict == "down" else 0
     env = os.environ
     github = GitHub(env["GITHUB_REPOSITORY"])
     verdict, parts = heard(env["RESULT"], env["VERDICT"], env["PARTS"])
+    repo, run = env["GITHUB_REPOSITORY"], env["GITHUB_RUN_ID"]
+    url = f"{env['GITHUB_SERVER_URL']}/{repo}/actions/runs/{run}"
+    now = datetime.now(UTC)
     say(
         github,
         verdict,
         parts,
-        url=f"{env['GITHUB_SERVER_URL']}/{env['GITHUB_REPOSITORY']}/actions/runs/{env['GITHUB_RUN_ID']}",
+        url=url,
         owner=env["GITHUB_REPOSITORY_OWNER"],
-        now=datetime.now(UTC),
-        before=None if args.rehearse else github.last_watch(env["GITHUB_RUN_ID"]),
+        now=now,
         rehearsal=bool(args.rehearse),
+        cut=not env["VERDICT"],
     )
     print(f"said: {verdict} {', '.join(parts)}")
+    if not args.rehearse:  # after the alarm: a failure here can no longer stop it
+        say_if_late(github, github.last_watch(run), url=url, now=now)
     return 0
 
 
