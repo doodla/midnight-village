@@ -32,7 +32,8 @@ class TableSound extends ConsumerStatefulWidget {
   ConsumerState<TableSound> createState() => _TableSoundState();
 }
 
-class _TableSoundState extends ConsumerState<TableSound> {
+class _TableSoundState extends ConsumerState<TableSound>
+    with WidgetsBindingObserver {
   final _theme = Sounds.claimTheme();
 
   /// Armed while the tune waits for its quiet moment.
@@ -42,15 +43,11 @@ class _TableSoundState extends ConsumerState<TableSound> {
   final _down = <int>{};
 
   bool _away = false;
-  late final AppLifecycleListener _life;
 
   @override
   void initState() {
     super.initState();
-    _life = AppLifecycleListener(
-      onHide: () => _put(away: true),
-      onShow: () => _put(away: false),
-    );
+    WidgetsBinding.instance.addObserver(this);
     ref
       ..listenManual(
         myTableProvider.select((table) => table.value?.lobbyCode),
@@ -68,8 +65,12 @@ class _TableSoundState extends ConsumerState<TableSound> {
   static bool _atTable(AppScreen? screen) =>
       screen == AppScreen.table || screen == AppScreen.deck;
 
-  void _put({required bool away}) {
-    _away = away;
+  /// Only [AppLifecycleState.resumed] is back: the browser may say `inactive`
+  /// (the focus went) of a page already hidden.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive) return;
+    _away = state != AppLifecycleState.resumed;
     _stage(ref.read(tableScreenProvider).value?.screen);
   }
 
@@ -119,7 +120,7 @@ class _TableSoundState extends ConsumerState<TableSound> {
 
   @override
   void dispose() {
-    _life.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     _rest();
     _theme.release();
     super.dispose();

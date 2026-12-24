@@ -57,12 +57,12 @@ final _stage = NotifierProvider<_Stage, AppScreen?>(_Stage.new);
 /// [TableSound] alone, on a phone the server puts at [_stage].
 Future<_Stage> _pumpStage(
   WidgetTester tester, {
-  Future<MyTable?>? table,
+  Future<MyTable?> Function()? table,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        myTableProvider.overrideWith((ref) => table),
+        myTableProvider.overrideWith((ref) => table?.call()),
         tableScreenProvider.overrideWith(
           (ref) => switch (ref.watch(_stage)) {
             final screen? => AsyncData(TableScreen(screen)),
@@ -185,8 +185,8 @@ void main() {
   testWidgets('a phone put away gives the tune up, and has it back only once '
       'the server has said where the table is', (tester) async {
     await _sound(tester);
-    final table = Completer<MyTable?>();
-    await _pumpStage(tester, table: table.future);
+    var table = Completer<MyTable?>();
+    await _pumpStage(tester, table: () => table.future);
     await tester.pump(TableSound.quiet);
     expect(Sounds.wanted, isNull, reason: 'the server has not answered');
     table.complete(null);
@@ -203,15 +203,41 @@ void main() {
     expect(Sounds.wanted, isNull);
     await tester.pump(TableSound.quiet);
     expect(Sounds.wanted, isNull, reason: 'still away');
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
-    expect(Sounds.wanted, isNull);
+    // The focus goes only after the page was hidden: still away.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, isNull, reason: 'hidden, then out of focus');
+    table = Completer();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    ProviderScope.containerOf(
+      tester.element(find.byType(SizedBox)),
+    ).invalidate(myTableProvider);
+    await tester.pump(TableSound.quiet * 3);
+    expect(Sounds.wanted, isNull, reason: 'asked again, not answered');
+    table.complete(null);
+    await tester.pump();
     await tester.pump(TableSound.quiet);
     expect(Sounds.wanted, ThemeVariant.table);
+  });
+
+  testWidgets('02 has the switch only where the platform can sound', (
+    tester,
+  ) async {
+    addTearDown(() => Sounds.available = true);
+    await _sound(tester);
+    for (final can in [true, false]) {
+      Sounds.available = can;
+      final setup = await TableSetup.pump(
+        tester,
+        lobby: v2Lobby('detail_auto_deck_5'),
+        viewer: 'Ben',
+      );
+      expect(
+        find.byType(TableSoundSwitch),
+        can ? findsOneWidget : findsNothing,
+      );
+      await setup.close(tester);
+    }
   });
 
   testWidgets('the switch shows whether this phone sounds, and a tap turns '

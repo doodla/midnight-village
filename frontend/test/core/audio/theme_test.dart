@@ -69,8 +69,12 @@ void main() {
               engine.theme(null);
               if (what == 'hidden') backend.visible!(true);
               async.flushMicrotasks();
+              final woken = backend.resumes;
               backend.touch();
               async.flushMicrotasks();
+              if (sounds.cues.isEmpty) {
+                expect(backend.resumes, woken, reason: 'woken for nothing');
+              }
               expect(
                 backend.current == AudioState.running
                     ? backend.soundingLoops()

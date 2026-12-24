@@ -121,13 +121,13 @@ class SoundEngine {
     _guard('gesture', () {
       _dropIfClosed();
       if (_hidden || _muted) return;
+      final any = _theme.wanted != null || _set.cues.isNotEmpty;
       if (!_backend.isOpen) {
         if (!activates) return;
-        if (_backend.activated != null && !_closedLogged) return;
+        if (_backend.activated != null && !(_closedLogged && any)) return;
         _backend.open(_volume);
         _opened();
       }
-      final any = _theme.wanted != null || _set.cues.isNotEmpty;
       if (any && _backend.state != AudioState.running) {
         _resume(activated: activates);
       }
