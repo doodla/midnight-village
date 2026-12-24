@@ -175,10 +175,12 @@ void main() {
         until: () =>
             r.board.prompt.turn == 1 && r.button.phase != ButtonPhase.done,
       );
+      await r.becomes('Seer');
       expect(r.button.label, NightCopy.chooseNone);
       await r.shoot('follow-up');
       await r.holdThen(r.you, () async {
-        expect(r.text('You copied Bob.'), isTrue);
+        expect(r.text(NightCopy.youAreNow), isTrue);
+        expect(r.text(NightCopy.seer), isTrue);
         await r.shoot('follow-up-you-held');
       });
 

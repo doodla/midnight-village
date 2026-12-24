@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -236,25 +235,6 @@ Future<void> pumpNightChosenSeen(
   await pumpNightChosen(tester, robber: robber);
   await pressAtLikeAFinger(tester, const Offset(8, 300));
   await tester.pump();
-  await _holdYou(tester);
-}
-
-/// 06, the Doppelganger's follow-up: her look is back with `/me/`, the board
-/// has armed again, and she holds "You" for what her copy may do.
-Future<void> pumpNightFollowUp(WidgetTester tester) async {
-  final look = sheet.recordedMe('me_choose_prompt_doppelganger_look');
-  final setup = await _shell(tester, look);
-  final board = tester.widget<NightBoard>(find.byType(NightBoard));
-  final other = board.seats.firstWhere((s) => s.id != board.selfId);
-  setup
-    ..answerPost('/action/', 'game/choose_submitted_doppelganger_look')
-    ..answerMe(sheet.recordedMe('me_choose_doppelganger_followup'));
-  // The board arming again is pictured at its moment, timed from the taps.
-  const timed = 'the board arming again is pictured at its moment';
-  await plainTap(tester, find.text(other.name).last, why: timed);
-  await tester.pump();
-  await plainTap(tester, find.byType(PrimaryButton).last, why: timed);
-  await setup.settle(tester);
   await _holdYou(tester);
 }
 

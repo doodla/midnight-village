@@ -30,9 +30,9 @@ void main() {
     ComponentPage.talkLoneWerewolf: ['You are the only Werewolf.'],
     ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
     ComponentPage.talkDoppelganger: [
-      'You copied Ben, then saw 2 center cards.',
+      'You became a Seer, then saw 2 center cards.',
     ],
-    ComponentPage.actionFollowUpHeld: ['You copied Ben.', NightCopy.seer],
+    ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, NightCopy.seer],
     ComponentPage.voteLocked: ['1 of 5 voted'],
   };
   for (final MapEntry(key: page, value: words) in shows.entries) {
