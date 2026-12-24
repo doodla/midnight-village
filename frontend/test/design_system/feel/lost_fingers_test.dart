@@ -18,6 +18,7 @@ import '../../helpers/pump_skinned.dart';
 // the lost finger's lift (`TestGesture` simply left).
 
 final _held = <RoleId>[];
+var _tapped = 0;
 
 Widget _app({required bool inPlace}) => MaterialApp(
   theme: skinTheme(skinsUnderTest.values.first),
@@ -33,7 +34,7 @@ Widget _app({required bool inPlace}) => MaterialApp(
           child: RoleCard(
             role: RoleId.seer,
             size: RoleCardSize.small,
-            onTap: () {},
+            onTap: () => _tapped++,
             onLongPress: () => _held.add(RoleId.seer),
           ),
         ),
@@ -60,16 +61,22 @@ Future<TestGesture> _hold(WidgetTester tester, Finder on) async {
   return finger;
 }
 
-/// The page to the back and to the front again, no pointer event on the way.
-Future<void> _awayAndBack(WidgetTester tester) async {
-  for (final state in [
+/// The page away and in front again, no pointer event on the way: put to the
+/// back, or only out of focus.
+const _ways = {
+  'to the back': [
     AppLifecycleState.inactive,
     AppLifecycleState.hidden,
     AppLifecycleState.paused,
     AppLifecycleState.hidden,
     AppLifecycleState.inactive,
     AppLifecycleState.resumed,
-  ]) {
+  ],
+  'out of focus': [AppLifecycleState.inactive, AppLifecycleState.resumed],
+};
+
+Future<void> _awayAndBack(WidgetTester tester, String way) async {
+  for (final state in _ways[way]!) {
     tester.binding.handleAppLifecycleStateChanged(state);
     await tester.pump();
   }
@@ -80,68 +87,76 @@ bool _shown(WidgetTester tester) =>
     tester.widgetList(find.byType(HeldFace)).isNotEmpty;
 
 void main() {
-  for (final inPlace in [true, false]) {
-    testWidgets('a card held as the page went away opens to the next finger '
-        '(${inPlace ? 'in place' : 'over it'})', (tester) async {
-      await tester.pumpWidget(_app(inPlace: inPlace));
+  for (final way in _ways.keys) {
+    for (final inPlace in [true, false]) {
+      testWidgets('a card held as the page went $way opens to the next '
+          'fingers (${inPlace ? 'in place' : 'over it'})', (tester) async {
+        await tester.pumpWidget(_app(inPlace: inPlace));
+        final card = find.byType(HoldToReveal);
+        await _hold(tester, card);
+        expect(_shown(tester), isTrue);
+        await _awayAndBack(tester, way);
+        expect(_shown(tester), isFalse);
+        for (var i = 1; i <= 3; i++) {
+          final finger = await _hold(tester, card);
+          expect(_shown(tester), isTrue, reason: 'hold $i after it');
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(_shown(tester), isFalse);
+        }
+      });
+    }
+
+    testWidgets('a finger lost $way before it was a hold', (tester) async {
+      await tester.pumpWidget(_app(inPlace: true));
       final card = find.byType(HoldToReveal);
+      await tester.startGesture(tester.getCenter(card));
+      await _awayAndBack(tester, way);
+      expect(_shown(tester), isFalse);
       await _hold(tester, card);
       expect(_shown(tester), isTrue);
-      await _awayAndBack(tester);
+    });
+
+    testWidgets('a role card held as the page went $way takes the next hold', (
+      tester,
+    ) async {
+      _held.clear();
+      await tester.pumpWidget(_app(inPlace: true));
+      final card = find.byType(RoleCard);
+      await _hold(tester, card);
+      await _awayAndBack(tester, way);
+      await _hold(tester, card);
+      expect(_held, hasLength(2));
+    });
+
+    testWidgets('$way: a lift that comes after all finds nothing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(inPlace: true));
+      final card = find.byType(HoldToReveal);
+      final late = await _hold(tester, card);
+      await _awayAndBack(tester, way);
+      final next = await _hold(tester, card);
+      await late.up();
+      await tester.pumpAndSettle();
+      expect(_shown(tester), isTrue, reason: 'the finger on it still holds');
+      await next.up();
+      await tester.pumpAndSettle();
       expect(_shown(tester), isFalse);
-      for (var i = 0; i < 2; i++) {
-        final finger = await _hold(tester, card);
-        expect(_shown(tester), isTrue, reason: 'hold ${i + 1} after it');
-        await finger.up();
-        await tester.pumpAndSettle();
-        expect(_shown(tester), isFalse);
-      }
     });
   }
 
-  testWidgets('a finger lost before it was a hold does not count either', (
-    tester,
-  ) async {
+  testWidgets('the tap that brings the focus back is a tap', (tester) async {
+    _tapped = 0;
     await tester.pumpWidget(_app(inPlace: true));
-    final card = find.byType(HoldToReveal);
-    await tester.startGesture(tester.getCenter(card));
-    await _awayAndBack(tester);
-    expect(_shown(tester), isFalse);
-    await _hold(tester, card);
-    expect(_shown(tester), isTrue);
-  });
-
-  testWidgets('a role card held as the page went away takes the next hold', (
-    tester,
-  ) async {
-    _held.clear();
-    await tester.pumpWidget(_app(inPlace: true));
-    final card = find.byType(RoleCard);
-    await _hold(tester, card);
-    await _awayAndBack(tester);
-    await _hold(tester, card);
-    expect(_held, hasLength(2));
-  });
-
-  testWidgets('a lift that comes after all finds nothing, and a page only '
-      'out of focus keeps its finger', (tester) async {
-    await tester.pumpWidget(_app(inPlace: true));
-    final card = find.byType(HoldToReveal);
-    final late = await _hold(tester, card);
-    await _awayAndBack(tester);
-    await late.up();
-    expect(tester.takeException(), isNull);
-
-    // A notification over the page: the same finger still lifts by itself.
-    final finger = await tester.startGesture(tester.getCenter(card));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(RoleCard)),
+    );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(_long);
     await tester.pump();
-    await tester.pump(_long);
-    expect(_shown(tester), isTrue);
     await finger.up();
     await tester.pumpAndSettle();
-    expect(_shown(tester), isFalse);
+    expect(_tapped, 1);
   });
 }

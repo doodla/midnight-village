@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
-/// Lets go of every finger still down when the page goes to the back.
+/// Lets go of every finger the page may have lost: those still down when it
+/// goes to the back, and those down before it lost its focus once it has it
+/// again.
 ///
 /// A phone whose page is put away under a finger may never hand over the
 /// lift. Whatever that finger was on then waits for it for good: a held card
@@ -19,6 +21,10 @@ class LostFingers extends StatefulWidget {
 
 class _LostFingersState extends State<LostFingers> with WidgetsBindingObserver {
   final _down = <int>{};
+
+  /// Those down as the page lost its focus. A finger that lands after it is
+  /// the tap that brings the focus back: it is kept.
+  var _before = const <int>{};
 
   @override
   void initState() {
@@ -45,15 +51,21 @@ class _LostFingersState extends State<LostFingers> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
+      case AppLifecycleState.inactive:
+        _before = {..._before, ..._down};
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
-        _down.toList().forEach(GestureBinding.instance.cancelPointer);
-      // A page only out of focus (a notification over it) still gets its lift.
-      case AppLifecycleState.inactive:
+        _letGo(_down);
       case AppLifecycleState.resumed:
+        _letGo(_before);
+        _before = const {};
     }
   }
+
+  void _letGo(Set<int> fingers) => fingers
+      .intersection(_down)
+      .forEach(GestureBinding.instance.cancelPointer);
 
   @override
   Widget build(BuildContext context) => widget.child;
