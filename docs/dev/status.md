@@ -14,12 +14,13 @@ Only what the code and GitHub cannot tell you, as of 24 December 2026. A line go
 - Then: **a card tapped at night but not confirmed counts** when the time ends, as a tapped name does in the vote. Today it is lost.
 - Then: **the host moves the game on by hand**, a table setting, off by default: a clock at zero ends nothing;
   when everyone is done the game still goes on by itself.
-- **A late friend waits at the door** while a game runs and sits down when the table opens (#567). After that, Play again seats them.
+- **A late friend waits at the door** while a game runs and sits down when the table opens (#567). Then Play again seats them itself,
+  so a quick Start cannot leave them out.
 - **The host takes a friend off the table**, in the waiting list and on the end board, never during a game; they can sit down again.
 - **A new name at the table** (#34): the server's half is on main. **Play again as one deliberate move** (#531).
 - **One settings page**, reached from every screen, with the sound switch. Then "Show the code" as a full page, also during a game.
 - **Short sounds in the talk**: anyone taps, only that phone plays.
-- **Twelve new role cards**. **The vote slips fall at the reveal.** **The village on the table screen** (#41).
+- **A new card for each of the twelve roles.** **The vote slips fall at the reveal.** **The village on the table screen** (#41).
 - The plain look (`Dress.plain`) goes.
 
 For every screen: what tells a role or a team shows only while held, except a result right after your own night action;
@@ -36,7 +37,8 @@ another look before Shadow paper is good; another app engine while the speed tri
 - How much character the board gets, and the mark of a vote. One buzz halfway through the night.
 - Which short sounds go in; a knock and sheep while waiting (#33); three tries of the tune on a real phone.
 - The changes since 29 November on real phones, scanning a code and opening a table link most of all.
-- On GitHub: "Android build" and "PR description" are missing from the live rules (`docs/dev/main-ruleset.json`),
-  and the live branches have no rules (`docs/dev/rulesets/`).
+- On GitHub: main's ruleset lacks the checks "Android build" and "PR description" (`docs/dev/main-ruleset.json`),
+  and `live-server` and `live-app` have no ruleset (`docs/dev/rulesets/`).
+- Real-phone numbers, before the branches `perf-server-2` and `cheap-frames` are used or dropped.
 
-Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's tunes.
+Never delete a branch without a yes for its name; `sound-archive` is the ONLY copy of the owner's other tunes and sounds.
