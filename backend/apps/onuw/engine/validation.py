@@ -296,6 +296,28 @@ def running_lengths(settings: object) -> dict[str, int]:
     return now
 
 
+def is_card_count(value: object) -> TypeGuard[int]:
+    """What a card count is: a whole number from 0, and ``true`` is none."""
+    return type(value) is int and value >= 0
+
+
+def stored_counts(roles: object) -> dict:
+    """A stored card list as it is read: ``true``, which an older check let in, is the
+    one card it was dealt as (``false`` none). Any other value stays, for the check."""
+    if not isinstance(roles, dict):
+        return {}
+    return {r: int(c) if isinstance(c, bool) else c for r, c in roles.items()}
+
+
+def cards_in(roles: object) -> dict[str, int]:
+    """The cards of a stored card list: ``{role: count}``, counts above 0."""
+    return {
+        role: count
+        for role, count in stored_counts(roles).items()
+        if is_card_count(count) and count > 0
+    }
+
+
 def _changed_keys(settings: dict, changed: set[str] | frozenset[str]) -> dict:
     """The part of ``settings`` a change touched."""
     return {key: settings[key] for key in changed if key in settings}
@@ -381,7 +403,7 @@ def validate_onuw_settings(
 
     total_roles = 0
     for role_name, count in roles.items():
-        if not isinstance(count, int) or count < 0:
+        if not is_card_count(count):
             errors.append(f"Count for {role_name!r} must be a non-negative integer.")
             continue
 
