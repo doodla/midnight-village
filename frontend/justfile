@@ -299,6 +299,11 @@ record-assets:
 skin-art:
     uv run --quiet tool/skin_art.py
 
+# Deterministic, needs uv; `just skin-art` after.
+# Cut the friends' houses and their light (docs/design/art/village/) from the raw picture.
+village-art:
+    uv run --quiet tool/village_art.py
+
 # Make the five card back masters (docs/design/art/card-backs/*.jpg) from the
 # raw generated pictures in card-backs/raw/ (grade, mirror, grain, lip shadow;
 # PROVENANCE.md there). Deterministic. Run `just skin-art` after. Needs uv.

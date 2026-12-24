@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../requests/player_request.dart';
 import '../storage/token_claims.dart';
 import '../storage/token_storage.dart';
 import 'api_client.dart';
@@ -40,6 +41,10 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   /// it waiting.
   static const noRenewal = 'noRenewal';
 
+  /// The [RequestOptions.extra] key of a write's [Door]: asked before the
+  /// write goes on from a wait here (the sign-in read, or renewed).
+  static const door = 'door';
+
   final TokenStorage _tokenStorage;
   final SignInRenewal _renewal;
 
@@ -66,6 +71,7 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     options.extra[_sentAfter] = _begun;
     void sign(String? accessToken) {
+      if (_takenBack(options)) return handler.reject(_notWanted(options));
       if (accessToken != null) {
         options.headers['Authorization'] = 'Bearer $accessToken';
         _watched?.watch(accessToken);
@@ -112,7 +118,7 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
       err.requestOptions.headers['Authorization'] =
           'Bearer $currentAccessToken';
       try {
-        final response = await _retryFetch(err.requestOptions);
+        final response = await _again(err.requestOptions);
         return handler.resolve(response);
       } on DioException catch (retryErr) {
         return handler.next(retryErr);
@@ -145,7 +151,7 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
 
     err.requestOptions.headers['Authorization'] = 'Bearer ${renewed.access}';
     try {
-      return handler.resolve(await _retryFetch(err.requestOptions));
+      return handler.resolve(await _again(err.requestOptions));
     } on DioException catch (retryErr) {
       if (retryErr.response?.statusCode == 401) {
         return _refused(err, handler, renewed.refresh!);
@@ -155,6 +161,24 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
       return handler.next(_unanswered(err, unreadable));
     }
   }
+
+  /// [_retryFetch], unless the player took the write back meanwhile.
+  Future<Response<dynamic>> _again(RequestOptions options) =>
+      _takenBack(options)
+      ? Future.error(_notWanted(options))
+      : _retryFetch(options);
+
+  static bool _takenBack(RequestOptions options) =>
+      switch (options.extra[door]) {
+        final Door door => !door.wanted,
+        _ => false,
+      };
+
+  static DioException _notWanted(RequestOptions options) => DioException(
+    requestOptions: options,
+    error: const NoLongerWanted(),
+    message: 'Not sent: the player took it back',
+  );
 
   /// Whether the two tokens are known to be two players'.
   static bool _isAnothers(String token, String other) {

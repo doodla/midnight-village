@@ -210,6 +210,8 @@ void main() {
       final was = setup.game.server.stage;
       await setup.notifier.refresh();
       expect(setup.game.server.stage, isNot(was));
+      // A copy that left just before the stage was read is on its way still.
+      await setup.settle();
       final sent = setup.posts('/${t.endpoint}/');
       setup.networkBack();
       await setup.wait(testHealTiming.maxRetry * 3);
@@ -258,6 +260,7 @@ void main() {
         }),
       );
       await setup.notifier.refresh();
+      await setup.settle();
       final sent = setup.posts('/vote/');
       await setup.wait(testHealTiming.maxRetry * 2);
       expect(setup.posts('/vote/'), sent);
@@ -632,6 +635,7 @@ void main() {
       status: 404,
     );
     await setup.notifier.refresh();
+    await setup.settle();
     final sent = setup.posts('/ready/');
     setup.networkBack();
     await setup.wait(testHealTiming.maxRetry * 3);
