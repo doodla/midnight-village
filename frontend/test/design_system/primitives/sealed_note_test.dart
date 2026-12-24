@@ -34,7 +34,7 @@ void main() {
 
       await stirred(1);
       await tester.pump();
-      await tester.pump(SealedNote.stirTime ~/ 2);
+      await tester.pump(SealedNote.opens + SealedNote.stands ~/ 2);
       expect(find.byType(YouSeal), findsNothing, reason: 'open, seen inside');
       expect(tester.getRect(find.byType(SealedNote)), note);
 
@@ -43,4 +43,29 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     });
   }
+
+  testWidgets('a tap while the flap falls opens it from where it is', (
+    tester,
+  ) async {
+    Future<void> stirred(int stir) => pumpSkinned(
+      tester,
+      DressScope(
+        dress: Dress.paper,
+        child: SealedNote(label: 'My night', token: null, stir: stir),
+      ),
+    );
+    double seal() => tester.getCenter(find.byType(YouSeal)).dy;
+    await stirred(0);
+    final shut = seal();
+    await stirred(1);
+    await tester.pump();
+    await tester.pump(SealedNote.stirTime - const Duration(milliseconds: 60));
+    final falling = seal();
+    expect(falling, lessThan(shut));
+    await stirred(2);
+    await tester.pump();
+    expect(seal(), moreOrLessEquals(falling, epsilon: 0.5));
+    await tester.pumpAndSettle();
+    expect(seal(), shut);
+  });
 }

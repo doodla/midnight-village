@@ -63,8 +63,11 @@ class SealedNote extends StatefulWidget {
   /// inside shows and the seal is behind it).
   static const swing = 125 * math.pi / 180;
 
-  /// The stir: open and shut.
-  static const stirTime = Duration(milliseconds: 900);
+  /// The stir: open, a breath to see it open, and shut.
+  static const opens = Duration(milliseconds: 220);
+  static const stands = Duration(milliseconds: 170);
+  static const shuts = Duration(milliseconds: 260);
+  static final stirTime = opens + stands + shuts;
 
   /// The note's height for its words at the phone's text size.
   static double heightOf(
@@ -99,18 +102,26 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
     animationBehavior: AnimationBehavior.preserve,
   );
 
-  /// How far round the flap is now, in radians.
-  double get _swung {
+  /// How far open the flap was, of its swing, as the stir began: a tap while
+  /// it falls shut opens it from there.
+  var _from = 0.0;
+
+  /// Where in the stir the flap is open, and where it begins to fall.
+  static final double _opened =
+      SealedNote.opens.inMicroseconds / SealedNote.stirTime.inMicroseconds;
+  static final double _falls =
+      1 - SealedNote.shuts.inMicroseconds / SealedNote.stirTime.inMicroseconds;
+
+  /// How far open the flap is now, of its swing.
+  double get _open {
     if (!_stir.isAnimating) return 0;
-    if (MediaQuery.disableAnimationsOf(context)) return SealedNote.swing;
+    if (MediaQuery.disableAnimationsOf(context)) return 1;
     final t = _stir.value;
-    // Open in the first third, a breath open, then shut faster and faster.
-    final open = t < 0.35
-        ? Motion.land.transform(t / 0.35)
-        : t < 0.6
-        ? 1.0
-        : 1 - Curves.easeInCubic.transform((t - 0.6) / 0.4);
-    return SealedNote.swing * open;
+    return t < _opened
+        ? _from + (1 - _from) * Motion.curve.transform(t / _opened)
+        : t < _falls
+        ? 1
+        : 1 - Motion.fall.transform((t - _falls) / (1 - _falls));
   }
 
   // Unbounded: the spring back dips just under rest.
@@ -150,7 +161,9 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
   }
 
   void _play() {
-    if (mounted) _stir.forward(from: 0);
+    if (!mounted) return;
+    _from = _open;
+    _stir.forward(from: 0);
   }
 
   @override
@@ -219,7 +232,7 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
                 animation: _stir,
                 builder: (context, seal) {
                   // Seen from the front, the flap's depth is its cosine.
-                  final depth = math.cos(_swung);
+                  final depth = math.cos(SealedNote.swing * _open);
                   return Stack(
                     fit: StackFit.expand,
                     clipBehavior: Clip.none,
