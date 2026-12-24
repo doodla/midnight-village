@@ -23,7 +23,7 @@ enum Cue {
   voteLock('vote_lock'),
 
   /// 08's sealed "My night": until it has been held once (a reveal that
-  /// counts), its seal lifts and settles as the talk opens and after a tap
+  /// counts), its flap swings open and shut as the talk opens and after a tap
   /// too short to open it. Taught by doing it, never in words; the same for
   /// every role, whatever its night.
   myNight('my_night'),

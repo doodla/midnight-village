@@ -130,7 +130,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
-  /// How many times the seal has stirred: once as the talk opens while the
+  /// How many times the flap has stirred: once as the talk opens while the
   /// hold is not learned, then (until learned) on each tap too short to open
   /// it. Never the night: a role that woke and one that slept open alike.
   late var _stirs = _learned ? 0 : 1;
@@ -410,7 +410,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       onRevealed: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight)),
       cover: GestureDetector(
-        // A tap too short to open it: until it is learned, the seal stirs.
+        // A tap too short to open it: until it is learned, the flap stirs.
         // Not a semantic tap: a screen reader shows the night through
         // HoldToReveal's own action, with no second, unnamed target here.
         excludeFromSemantics: true,

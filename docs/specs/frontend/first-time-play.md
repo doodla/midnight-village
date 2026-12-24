@@ -265,7 +265,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
-  every role alike; the seal stirs until the first hold (taught once by doing it; no words).
+  every role alike; until the first hold its flap swings open and shut, as 08 opens and at a tap (no words).
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. One torn sheet, as tall as what is on it: the cards as this
