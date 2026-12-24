@@ -15,8 +15,9 @@ main has exactly the tree that was checked, so the release job need not check it
 
 **Turns.** A newer merge replaces main's running checks, so merges in a steady stream would
 leave main never checked and nothing would go live. Merging refuses while one of main's own
-runs (its checks, the live check) is going or about to begin, and says whose it is and
-about how long is left. A way back (`just revert-release`) after a failed live
+check runs is going or about to begin, or while the release job still moves the live branches,
+and says whose it is and about how long is left. It waits for the try of the live game only
+when the last one failed, or 20 changes went in without one. A way back (`just revert-release`) after a failed live
 check does not wait.
 
 Joining refuses: more than four changes; one that is not open, ready, aimed at main and
@@ -46,7 +47,7 @@ from datetime import datetime
 import promote_live
 import train
 from change_base import MAIN
-from live_proof import LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
+from live_proof import AT_MOST, LIVE_CHECK, MOVE_STEP, RELEASE, Doubt, NotYet, Proof
 
 REPO = "doodla/midnight-village"
 MOST = 4
@@ -204,10 +205,27 @@ def seconds(at: str) -> float:
     return datetime.fromisoformat(at).timestamp()
 
 
+def overdue(proved: Proof) -> bool:
+    """The next try of the live game may not be cut off: the last one failed, or was too
+    many changes ago."""
+    try:
+        run, passed = next(proved.tries())
+        return not passed or proved.since(run["head_sha"], MAIN) >= AT_MOST
+    except Doubt, StopIteration:
+        return True
+
+
+def moved(proved: Proof, run: dict) -> bool:
+    """Whether this release job is done moving the live branches: the rest of it reads."""
+    steps = [s for job in proved.jobs_of(run) for s in job.get("steps") or []]
+    return any(s["name"] == MOVE_STEP and s["status"] == "completed" for s in steps)
+
+
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
     tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
+    must_try = overdue(proved)
     for path in (*proved.workflows(MAIN), LIVE_CHECK):
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
@@ -228,6 +246,8 @@ def in_the_way(proved: Proof) -> list[str]:
                 or run["head_repository"]["full_name"] != REPO
             ):
                 continue
+            if path == LIVE_CHECK and not must_try and moved(proved, run):
+                continue
             left = (statistics.median(took) if took else 600) - age
             found.append(
                 f"{run['name']} of {run['head_sha'][:10]} ({run['display_title']}):"
@@ -244,7 +264,7 @@ def is_way_back(proved: Proof, pulls: list[dict]) -> bool:
     """A revert, while the newest live check on main failed."""
     return (
         all(p["head"]["ref"].startswith(WAY_BACK) for p in pulls)
-        and proved.ended_on_main(LIVE_CHECK)[0]["conclusion"] != "success"
+        and next(proved.tries(), (None, True))[1] is False
     )
 
 
