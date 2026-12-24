@@ -549,8 +549,8 @@ void main() {
       },
     );
 
-    testWidgets('What happened: the night on the board, "Go on" the first '
-        'time, learned on this device by the first step', (tester) async {
+    testWidgets('What happened: the night on the board, "Go on" at every '
+        'step, learned on this device by the story\'s end', (tester) async {
       final s = await _late(
         tester,
         recordedResults('results'),
@@ -561,10 +561,22 @@ void main() {
       expect(find.text(StoryCopy.dealt), findsOneWidget);
       expect(find.text(StoryCopy.goOn), findsOneWidget);
       final learned = _container(tester).read(learnedCuesProvider.notifier);
+      final night = tester
+          .widget<EndNightScope>(find.byType(EndNightScope))
+          .notifier!;
+      for (final _ in night.story!.steps) {
+        await pressAtLikeAFinger(tester, const Offset(180, 300));
+        await s.settle(tester);
+        expect(find.text(StoryCopy.goOn), findsOneWidget);
+        expect(learned.state, isNot(contains(Cue.endStory)));
+      }
       await pressAtLikeAFinger(tester, const Offset(180, 300));
       await s.settle(tester);
+      expect(learned.state, contains(Cue.endStory));
+      expect(find.bySemanticsLabel(EndCopy.whatHappened), findsOneWidget);
+      await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
+      await s.settle(tester);
       expect(find.text(StoryCopy.goOn), findsNothing);
-      expect(learned.state, contains(Cue.endStep));
       await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
       await s.settle(tester);
       expect(find.bySemanticsLabel(EndCopy.whatHappened), findsOneWidget);

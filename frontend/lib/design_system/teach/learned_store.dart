@@ -28,9 +28,10 @@ enum Cue {
   /// every role, whatever its night.
   myNight('my_night'),
 
-  /// "Go on" on the end board's lower edge as What happened begins; learned
-  /// by the first step played (`EndBoardView.stepTaught`, `onStepTaught`).
-  endStep('end_step');
+  /// "Go on" at every step of What happened on the end board; learned by the
+  /// first story closed from its last step (`EndBoardView.storyTaught`,
+  /// `onStoryTaught`).
+  endStory('end_story');
 
   const Cue(this.id);
 

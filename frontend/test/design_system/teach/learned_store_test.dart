@@ -42,6 +42,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'mv.learned.v1.hold': '1',
       'mv.learned.v1.retired_cue': '1',
+      // "Go on" as it was learned by one step: taught again.
+      'mv.learned.v1.end_step': '1',
       'mv.learned.v1.vote_lock': '0',
       'skin': 'shadowPaper',
     });

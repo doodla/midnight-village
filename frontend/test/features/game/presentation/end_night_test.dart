@@ -14,6 +14,7 @@ import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/features/game/domain/end_story.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
 import '../../../helpers/end_board_pump.dart';
@@ -27,8 +28,8 @@ import '../../../helpers/finger.dart';
 // step is in the banner and read out; the settled board comes back pixel for
 // pixel; nothing vibrates; the paper that holds still is not painted again;
 // the same results fetched again change nothing; the foot's controls work
-// at night; the first time, a cue that the board goes on. Every card of
-// every step in view: end_night_sweep_test.dart.
+// at night; a cue that the board goes on, until a story's end. Every card of
+// every step in view, the cue on none: end_night_sweep_test.dart.
 
 late List<String> _buzzes;
 
@@ -464,36 +465,160 @@ void main() {
     expect(turned, closeTo(there, 0.5));
   });
 
-  testWidgets('the first time, "Go on" until the first tap, and never again '
-      'once taught', (tester) async {
-    var taught = 0;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await pumpEndBoardOn(
+  group('"Go on"', () {
+    final cue = find.text(StoryCopy.goOn);
+
+    /// The board on a phone [learned] knows or not, What happened open.
+    Future<(EndNight, List<int>)> story(
+      WidgetTester tester, {
+      bool learned = false,
+      Size screen = const Size(390, 844),
+    }) async {
+      final told = <int>[];
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results'),
+        storyTaught: learned,
+        onStoryTaught: () => told.add(1),
+      );
+      expect(cue, findsNothing, reason: 'not by day');
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      return (_night(tester), told);
+    }
+
+    testWidgets('at every step, in one place, until the story\'s end; then '
+        'never again', (tester) async {
+      final (night, told) = await story(tester);
+      final steps = night.story!.steps.length;
+      expect(steps, greaterThan(2));
+      final place = tester.getRect(cue);
+      for (var i = 1; i <= steps; i++) {
+        await _tapBoard(tester);
+        await _done(tester);
+        expect(night.step, i);
+        expect(cue, findsOneWidget, reason: 'step $i');
+        expect(tester.getRect(cue), place, reason: 'step $i');
+        expect(told, isEmpty, reason: 'step $i');
+      }
+      await _tapBoard(tester);
+      await _done(tester);
+      expect(night.on, isFalse);
+      expect(told, hasLength(1));
+      // Opened again on the same board, and on the next one.
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      expect(cue, findsNothing);
+      await story(tester, learned: true);
+      expect(cue, findsNothing);
+    });
+
+    testWidgets('still there after a story left half way or stepped back '
+        'out of', (tester) async {
+      final (night, told) = await story(tester);
+      await _tapBoard(tester);
+      await _done(tester);
+      await _tapScrap(tester, EndCopy.backToResult);
+      await _done(tester);
+      expect(night.on, isFalse);
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      expect(cue, findsOneWidget);
+      night.back();
+      await _done(tester);
+      expect(night.on, isFalse);
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      expect(cue, findsOneWidget);
+      expect(told, isEmpty);
+    });
+
+    testWidgets('the way back tapped at the last step is the end too', (
       tester,
-      recordedResults('results'),
-      onStepTaught: () => taught++,
-    );
-    expect(find.text(StoryCopy.goOn), findsNothing, reason: 'not by day');
-    await _tapScrap(tester, EndCopy.whatHappened);
-    await _done(tester);
-    expect(find.text(StoryCopy.goOn), findsOneWidget);
-    await _tapBoard(tester);
-    expect(find.text(StoryCopy.goOn), findsNothing);
-    await _tapBoard(tester);
-    await _tapBoard(tester);
-    expect(taught, 1);
-    // Taught on this device: never shown.
-    await tester.pumpWidget(const SizedBox());
-    await pumpEndBoardOn(
-      tester,
-      recordedResults('results_five'),
-      stepTaught: true,
-    );
-    await _tapScrap(tester, EndCopy.whatHappened);
-    await _done(tester);
-    expect(find.text(StoryCopy.goOn), findsNothing);
+    ) async {
+      final (night, told) = await story(tester);
+      for (final _ in night.story!.steps) {
+        await _tapBoard(tester);
+        await _done(tester);
+      }
+      await _tapScrap(tester, EndCopy.backToResult);
+      expect(told, hasLength(1));
+    });
+
+    testWidgets('a tap on it goes on', (tester) async {
+      final (night, _) = await story(tester);
+      await pressLikeAFinger(tester, cue);
+      await tester.pump();
+      expect(night.step, 1);
+    });
+
+    testWidgets('it moves nothing: the result comes back where it stood, as '
+        'the cue goes too', (tester) async {
+      const short = Size(360, 640);
+      final (night, told) = await story(tester, screen: short);
+      night.close();
+      await _done(tester);
+      List<Rect> stood() => [
+        for (final e in find.byType(BoardCard).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+        tester.getRect(find.byType(EndFootBand)),
+      ];
+      final before = stood();
+      await _tapScrap(tester, EndCopy.whatHappened);
+      for (var i = 0; i <= night.story!.steps.length; i++) {
+        await _done(tester);
+        expect(tester.getRect(find.byType(EndFootBand)), before.last);
+        night.next();
+        await tester.pump();
+      }
+      await _done(tester);
+      expect(told, hasLength(1));
+      expect(stood(), before);
+    });
+
+    testWidgets('beside the way back it makes the foot no taller; a '
+        'guest\'s slip gives way to it', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final host in [true, false]) {
+        final feet = <double>[];
+        for (final learned in [true, false]) {
+          await tester.pumpWidget(const SizedBox());
+          await pumpEndBoardOn(
+            tester,
+            recordedResults('results'),
+            viewer: host ? 0 : 1,
+            host: host,
+            scale: 1.6,
+            storyTaught: learned,
+          );
+          await pressLikeAFinger(tester, find.textContaining('happened').first);
+          await _done(tester);
+          expect(_night(tester).keepsLine, isFalse);
+          expect(cue, learned ? findsNothing : findsOneWidget);
+          feet.add(tester.getSize(find.byType(EndFootBand)).height);
+        }
+        expect(feet.last, feet.first, reason: 'host: $host');
+      }
+    });
+
+    testWidgets('a screen reader hears the step and goes on by it: no second, '
+        'dead "Go on"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await story(tester);
+      expect(cue, findsOneWidget);
+      expect(find.bySemanticsLabel(StoryCopy.goOn), findsNothing);
+      final line = tester.getSemantics(
+        find.bySemanticsLabel(StoryCopy.dealt).last,
+      );
+      expect(line.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
   });
 
   testWidgets('the moon rises between the sky plate and the roofs', (

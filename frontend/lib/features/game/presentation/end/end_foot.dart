@@ -11,8 +11,6 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -20,6 +18,7 @@ import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import '../../domain/own_line.dart';
 
+import 'end_marked_again.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
@@ -174,16 +173,66 @@ class EndFootBand extends StatelessWidget {
             ],
           ),
         ),
-        // The first time the night plays, the cue that it goes on: on the
-        // board's lower edge, over the lip.
-        const Positioned(
-          left: 0,
-          right: 0,
-          top: -EndMetrics.lip / 2,
-          child: Center(child: NightCue()),
-        ),
+        // The night's cue that it goes on: in the own line's place, where it
+        // has none beside the way back.
+        if (EndNightScope.read(context)?.keepsLine ?? false)
+          Positioned(
+            left: Space.sm,
+            top: ((own?.height ?? -Space.xxs) - EndMetrics.lip) / 2 + Space.xxs,
+            child: const FractionalTranslation(
+              translation: Offset(0, -0.5),
+              child: NightCue(),
+            ),
+          ),
       ],
     );
+  }
+
+  /// While the night plays the same scrap leads back to the result: as wide
+  /// as the wider of its two labels, so nothing beside it moves.
+  static double _wide(BuildContext context, Words day) => math.max(
+    _scrapWidth(context, day),
+    _scrapWidth(context, nightBackOf(day)),
+  );
+
+  /// "What happened" as it stands at the left of the middle cards, in [width];
+  /// null: not there, but under them if at all.
+  Words? _beside(BuildContext context, double width) {
+    final room =
+        width - Space.xs - _MiddleCards(roles: centre).widthIn(context);
+    return [
+      if (foot.whatHappened) ...[
+        EndCopy.whatHappened,
+        EndCopy.whatHappenedTwoLines,
+      ],
+    ].where((label) => _wide(context, label) <= room).firstOrNull;
+  }
+
+  /// Under the cards on a low phone, the slip stands beside it.
+  bool _paired(BuildContext context) =>
+      _slip() != null &&
+      EndMetrics.lowPhone(
+        screenHeight,
+        MediaQuery.textScalerOf(context).scale(1),
+      );
+
+  Words _under(BuildContext context) =>
+      _paired(context) ? EndCopy.whatHappenedTwoLines : EndCopy.whatHappened;
+
+  /// On a page [page] across, "Go on" stands beside the way back: that scrap
+  /// is under the middle cards, with room at its right. Elsewhere the foot
+  /// keeps the room of the player's own line for it ([EndNight.keepsLine]).
+  bool cueBeside(BuildContext context, double page) {
+    final width = page - 2 * Space.sm;
+    return foot.whatHappened &&
+        _beside(context, width) == null &&
+        _wide(context, _under(context)) +
+                Space.sm +
+                2 * Space.sm +
+                EndWords.of(
+                  context,
+                ).width(context.skin.typography.name, StoryCopy.goOn) <=
+            width;
   }
 
   /// "What happened" and the middle cards, who starts the next game on its
@@ -192,30 +241,20 @@ class EndFootBand extends StatelessWidget {
   /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
   Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
-    // While the night plays the same scrap leads back to the result: as wide
-    // as the wider of its two labels, so nothing beside it moves.
-    double wide(String day) => math.max(
-      _scrapWidth(context, day),
-      _scrapWidth(context, nightBackOf(day)),
-    );
     Widget scrap(Words label) => Transform.rotate(
       angle: _whatHappenedTurn,
-      child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
+      child: NightScrap(
+        day: label,
+        width: _wide(context, label),
+        onTap: onWhatHappened,
+      ),
     );
-    const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
-    final room = width - Space.xs - cards.widthIn(context);
-    final beside = [
-      if (foot.whatHappened) ...[one, two],
-    ].where((label) => wide(label) <= room).firstOrNull;
+    final beside = _beside(context, width);
     final under = foot.whatHappened && beside == null;
     final slip = _slip();
-    final paired =
-        under &&
-        slip != null &&
-        EndMetrics.lowPhone(
-          screenHeight,
-          MediaQuery.textScalerOf(context).scale(1),
-        );
+    final paired = under && _paired(context);
+    final night = EndNightScope.maybeOf(context);
+    final cue = night != null && night.on && night.cue && !night.keepsLine;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,10 +274,22 @@ class EndFootBand extends StatelessWidget {
           EndRead.foot.part(
             Row(
               children: [
-                scrap(paired ? two : one),
+                scrap(_under(context)),
                 if (paired) ...[
                   const SizedBox(width: Space.xs),
-                  Expanded(child: slip),
+                  Expanded(
+                    child: Stack(
+                      alignment: Alignment.centerRight,
+                      children: [
+                        // The slip gives its place, not its room, to "Go on".
+                        Visibility.maintain(visible: !cue, child: slip!),
+                        if (cue) const NightCue(),
+                      ],
+                    ),
+                  ),
+                ] else if (cue) ...[
+                  const SizedBox(width: Space.sm),
+                  const NightCue(),
                 ],
               ],
             ),
@@ -289,7 +340,7 @@ class EndFootBand extends StatelessWidget {
     final mark = onMark ?? () {};
     return _row(
       marked
-          ? _MarkedAgain(onTap: mark)
+          ? MarkedAgain(onTap: mark)
           : PrimaryButton(
               label: EndCopy.playAgain,
               onPressed: mark,
@@ -327,68 +378,13 @@ class EndFootBand extends StatelessWidget {
     final skin = context.skin;
     return label
             .split('\n')
-            .map((line) => _textWidth(context, line, skin.typography.name))
+            .map(
+              (line) => EndWords.of(context).width(skin.typography.name, line),
+            )
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
   }
-}
-
-/// A guest's "Play again" once they have marked it: no longer the amber, the
-/// "Go again" stamp their card now wears, as wide and tall as the button. A
-/// tap clears the mark.
-class _MarkedAgain extends StatelessWidget {
-  const _MarkedAgain({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final type = ButtonSize.large.label(skin.typography);
-    return Semantics(
-      button: true,
-      toggled: true,
-      label: EndCopy.playAgain,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) => PressSink(
-          press: press,
-          by: PressSink.dip,
-          child: PressFade(press: press, to: skin.dimmed, child: child),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            height: ButtonSize.large.primaryHeight,
-            child: InkStamp(
-              label: EndCopy.againTag,
-              burst: false,
-              turn: 0,
-              plate: skin.parts.againStamp,
-              style: type,
-              inner: false,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-double _textWidth(BuildContext context, String text, TextStyle style) {
-  final p = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final w = p.width;
-  p.dispose();
-  return w;
 }
 
 /// The three cards nobody held, face up, side by side and level; past the
@@ -424,7 +420,9 @@ class _MiddleCards extends StatelessWidget {
       for (var i = 0; i < roles.length; i++)
         Size(
           held(i)
-                  .map((r) => _textWidth(context, r.displayName, type.tag))
+                  .map(
+                    (r) => EndWords.of(context).width(type.tag, r.displayName),
+                  )
                   .fold(_middleLeast - _middleRoom, math.max) +
               _middleRoom,
           height,

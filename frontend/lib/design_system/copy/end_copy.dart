@@ -158,8 +158,8 @@ enum StoryAct {
 abstract final class StoryCopy {
   static const dealt = Words._('The cards at the start.');
 
-  /// The first time only, on the board's lower edge: the board goes on
-  /// (a cue, gone at the first step and never shown again on the device).
+  /// In the foot at every step: the board goes on (a cue, until the device
+  /// has once reached a story's end, and never shown again on it).
   static const goOn = Words._('Go on');
 
   /// In the banner, in place of the step's line until the next step: the

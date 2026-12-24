@@ -130,14 +130,21 @@ void main() {
 
   testWidgets('a tap on the folded line plays What happened; the line is put '
       'away, and comes back with the result', (tester) async {
-    for (final (size, scrolls) in [
-      (const Size(412, 915), false),
-      (endPhone, true),
+    for (final (size, scrolls, taught) in [
+      (const Size(412, 915), false, false),
+      (const Size(412, 915), false, true),
+      (endPhone, true, true),
+      // Until a story's end was reached its room is kept, for "Go on".
+      (endPhone, true, false),
     ]) {
-      final why = '$size';
+      final why = '$size, taught $taught';
       onPhone(tester, size);
       await tester.pumpWidget(const SizedBox());
-      await pumpEndBoardOn(tester, recordedResults('results_five'));
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results_five'),
+        storyTaught: taught,
+      );
       final night = tester
           .widget<EndNightScope>(find.byType(EndNightScope))
           .notifier!;
@@ -153,7 +160,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(night.on, isTrue, reason: why);
       expect(leave(), foot, reason: why);
-      if (scrolls) {
+      if (scrolls && taught) {
         // The board shows down into its room.
         expect(find.byType(EndOwnLine), findsNothing);
         expect(window().topLeft, day.topLeft);

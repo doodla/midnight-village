@@ -102,7 +102,7 @@ this foot a strip of paper is a button.
 ## 4. Copy
 
 Two lines at most at 24, never smaller; every phone builds its own second line. With two winning teams, name the
-one you are with; with neither, the first in `winning_teams`. The first time only, the cue "Go on".
+one you are with; with neither, the first in `winning_teams`. The cue "Go on": section 8, What happened.
 
 ## 8. Motion
 
@@ -131,6 +131,11 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 - Calm, one thing at a time: **no auto-advance**; a tap (or a swipe) plays one step; the first step is the deal.
   The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
+- **"Go on"** (`StoryCopy.goOn`) shows at every step until this phone has once closed a story from its last step, then
+  never again (24 December 2026: gone after one step, it left players two steps in with nothing to say how to go on).
+  One place in the foot at every step: beside the way back where that stands under the middle cards (on a low phone a
+  guest's slip gives way to it), else where your own card's line lies by day, whose room the foot then keeps. It covers
+  no card, name, link or control (a thread to a middle card goes round it), moves nothing, and a tap on it goes on.
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
@@ -161,4 +166,4 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 The banner first; then your own card's line as one plain sentence, though it lies under the board (`EndRead`); then
 the board row by row, each card one node of 8 words or fewer; then the center cards and the controls. A card also
 says when its player wants to play again or has left; a guest's Play again is a toggle. The decoration is out of
-semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
+semantics, and so is "Go on": a reader's way on is the banner, a button at every step. Text scales until a name would no longer fit a slot; past it, rows of one card.

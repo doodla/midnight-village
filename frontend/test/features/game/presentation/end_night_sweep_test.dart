@@ -15,6 +15,7 @@ import '../../../../test_screens/reading_floor.dart';
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/end_board_plans.dart' show endScreens;
 import '../../../helpers/end_board_pump.dart';
+import '../../../helpers/end_cue.dart';
 import '../../../helpers/end_links.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/truncated_text.dart';
@@ -28,7 +29,8 @@ import '../../../helpers/finger.dart';
 // another card, or nothing because it is clipped off). The deal brings
 // "you" into view. Every link keeps the links' rules (on the cards' edges,
 // in the window, crossing no other card or seal, its ends saying what
-// happened). The banner's words are whole on the screen, no word is
+// happened). "Go on" shows at every step, in one place, on no card, link or control
+// (test/helpers/end_cue.dart). The banner's words are whole on the screen, no word is
 // cut and nothing is under the reading floor.
 
 /// Every recorded results body with a night, ten players, and a night
@@ -117,6 +119,7 @@ void main() {
             for (final MapEntry(:key) in story.dealt.players.entries)
               if (key == outcomeOf(results()).seats.first.id) PlayerPlace(key),
           ];
+          Rect? cueAt;
           for (var i = 0; i <= story.steps.length; i++) {
             if (i > 0) night.next();
             await tester.pump();
@@ -140,6 +143,11 @@ void main() {
             }
             // Its links keep the links' rules (test/helpers/end_links.dart).
             expect(nightLinkFaults(tester), isEmpty, reason: why);
+            // "Go on" is there at every step, on no card, link or control.
+            expect(find.text(StoryCopy.goOn), findsOneWidget, reason: why);
+            expect(cueFaults(tester), isEmpty, reason: why);
+            final at = tester.getRect(find.text(StoryCopy.goOn));
+            expect(at, cueAt ??= at, reason: '$why: it moved');
             expect(tester.takeException(), isNull, reason: why);
             expect(truncatedText(tester), isEmpty, reason: why);
             expect(readingFloorBreaches(tester), isEmpty, reason: why);

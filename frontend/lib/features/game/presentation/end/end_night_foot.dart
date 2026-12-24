@@ -95,7 +95,10 @@ class NightFootLinks extends StatelessWidget {
       kept.reduce(math.max),
     );
 
+    final cue = night.cueKey.currentContext?.findRenderObject() as RenderBox?;
     final avoid = [
+      if (cue != null && cue.hasSize)
+        cue.localToGlobal(Offset.zero, ancestor: page) & cue.size,
       for (final place in night.placed)
         if (!step.places.contains(place))
           if (laid(place) case final card?)

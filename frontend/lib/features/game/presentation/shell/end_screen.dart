@@ -58,7 +58,7 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   again lands on 02 drawn from it, with no read after the event, and a
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
-/// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
+/// - "What happened"'s first-time cue is the learned cue [Cue.endStory].
 /// - Play again while What happened is open: the phone stays in it
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, or stepped back from, the phone goes to 02. A
@@ -174,9 +174,9 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       // nothing is said about who deals).
       hostName: me.seats.where((s) => s.id == me.hostId).firstOrNull?.name,
       reveal: reveal,
-      stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
-      onStepTaught: () =>
-          unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
+      storyTaught: ref.watch(learnedCuesProvider).contains(Cue.endStory),
+      onStoryTaught: () =>
+          unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStory)),
       newGame:
           table?.status == TableStatus.waiting &&
           table?.gameId == widget.gameId,

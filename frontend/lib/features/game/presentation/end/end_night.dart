@@ -32,8 +32,9 @@ export 'end_night_board.dart';
 /// back to the result; [back] shows the step before. Nothing advances by
 /// itself.
 class EndNight extends ChangeNotifier {
-  EndNight({required TickerProvider vsync})
-    : clock = AnimationController(vsync: vsync);
+  EndNight({required TickerProvider vsync, this.cue = false})
+    : firstTime = cue,
+      clock = AnimationController(vsync: vsync);
 
   /// The motion of the step shown: 0 as it starts, 1 when it is done.
   final AnimationController clock;
@@ -46,15 +47,27 @@ class EndNight extends ChangeNotifier {
   /// Every change is a cut (reduce motion, a screen reader).
   bool cut = false;
 
-  /// The first time only: the cue on the board's lower edge that the board
-  /// goes on, until the first tap ([taught] is then told, once).
-  bool cue = false;
+  /// The cue that the board goes on ([NightCue]), at every step until this
+  /// phone has once closed the story from its last step ([taught] is then
+  /// told, once).
+  bool cue;
   VoidCallback? taught;
+
+  /// This phone had never reached a story's end as the board opened. Fixed for
+  /// the board's life, so learning the cue moves nothing.
+  final bool firstTime;
+
+  /// The foot keeps the room of the player's own line at night: the cue lies
+  /// in it. Set as the board is laid out (`EndFootBand.cueBeside`).
+  bool keepsLine = false;
+
+  /// Where the cue is drawn: the threads down to the foot go round it.
+  final cueKey = GlobalKey();
 
   void _learned() {
     if (!cue) return;
     cue = false;
-    taught?.call();
+    if (taught case final taught?) _tell(taught);
   }
 
   int? _step;
@@ -65,12 +78,15 @@ class EndNight extends ChangeNotifier {
 
   void _turned() {
     final tell = turned, now = on;
-    if (tell == null) return;
+    if (tell != null) _tell(() => tell(now));
+  }
+
+  void _tell(VoidCallback tell) {
     final binding = SchedulerBinding.instance;
     if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      binding.addPostFrameCallback((_) => tell(now));
+      binding.addPostFrameCallback((_) => tell());
     } else {
-      tell(now);
+      tell();
     }
   }
 
@@ -126,8 +142,8 @@ class EndNight extends ChangeNotifier {
   final laidOut = ValueNotifier<EndBoardPlan?>(null);
 
   /// The night plays on a board that scrolls: its window has the room of the
-  /// line in the foot too ([EndBoardPlan.nightMore]).
-  bool get tallWindow => on && (laidOut.value?.scrolls ?? false);
+  /// line in the foot too ([EndBoardPlan.nightMore]), unless [keepsLine].
+  bool get tallWindow => on && !keepsLine && (laidOut.value?.scrolls ?? false);
 
   /// How far the board's window has scrolled: a thread down to the foot
   /// follows the board.
@@ -145,7 +161,6 @@ class EndNight extends ChangeNotifier {
 
   void next() {
     if (!on) return;
-    _learned();
     if (clock.isAnimating) {
       clock.value = 1;
       return;
@@ -160,7 +175,6 @@ class EndNight extends ChangeNotifier {
   /// The step before, shown done; before the deal, the result.
   void back() {
     if (!on) return;
-    _learned();
     if (_step == 0) return close();
     _step = _step! - 1;
     _said = null;
@@ -171,6 +185,7 @@ class EndNight extends ChangeNotifier {
   /// Back to the result: the settled board, exactly as it was.
   void close() {
     if (!on) return;
+    if (_step! >= story!.steps.length) _learned();
     _step = null;
     _said = null;
     clock.value = 0;
@@ -322,9 +337,12 @@ class NightMoon extends StatelessWidget {
   }
 }
 
-/// The first time only, while the night plays: "Go on" on a small scrap of
-/// bone paper on the board's lower edge (the foot's lip), until the first
-/// tap. Its middle is where it is put.
+/// While the night plays, until this phone has once reached a story's end:
+/// "Go on" on a small scrap of bone paper, at every step in the one place in
+/// the foot: beside the way back where there is room (`EndFootBand.cueBeside`),
+/// else where the player's own line lies by day (that line is away then). A
+/// tap on it goes on, as one on the board does; a screen reader's way on is
+/// the banner.
 class NightCue extends StatelessWidget {
   const NightCue({super.key});
 
@@ -334,25 +352,31 @@ class NightCue extends StatelessWidget {
     if (night == null || !night.on || !night.cue) {
       return const SizedBox.shrink();
     }
-    return IgnorePointer(
-      child: FractionalTranslation(
-        translation: const Offset(0, -0.5),
-        child: PaperPiece(
-          part: PaperPart.scrap,
-          id: StoryCopy.goOn,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.sm,
-              vertical: Space.xxs,
-            ),
-            child: Text(
-              StoryCopy.goOn,
-              maxLines: 1,
-              style: context.skin.typography.name.copyWith(
-                color: PaperPiece.inkOf(context, PaperPart.scrap),
-              ),
-            ),
+    final scrap = PaperPiece(
+      key: night.cueKey,
+      part: PaperPart.scrap,
+      id: StoryCopy.goOn,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.sm,
+          vertical: Space.xxs,
+        ),
+        child: Text(
+          StoryCopy.goOn,
+          maxLines: 1,
+          style: context.skin.typography.name.copyWith(
+            color: PaperPiece.inkOf(context, PaperPart.scrap),
           ),
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: night.next,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.xs),
+          child: scrap,
         ),
       ),
     );

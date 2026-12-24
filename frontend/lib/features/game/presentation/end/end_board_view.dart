@@ -93,8 +93,8 @@ class EndBoardView extends StatefulWidget {
     this.onTryAgain,
     this.scrollController,
     this.reveal = false,
-    this.stepTaught = false,
-    this.onStepTaught,
+    this.storyTaught = false,
+    this.onStoryTaught,
     this.newGame = false,
     this.onStory,
   });
@@ -127,10 +127,10 @@ class EndBoardView extends StatefulWidget {
   final ScrollController? scrollController;
   final bool reveal;
 
-  /// This device has stepped through What happened before: no cue that the
-  /// board goes on ([onStepTaught] is told the first time, to keep it).
-  final bool stepTaught;
-  final VoidCallback? onStepTaught;
+  /// This device has reached What happened's end before: no cue that the
+  /// board goes on ([onStoryTaught] is told the first time, to keep it).
+  final bool storyTaught;
+  final VoidCallback? onStoryTaught;
 
   /// The host has played again: in What happened the banner says so
   /// ([StoryCopy.newGame]) until the next step. [onStory] is told as What
@@ -146,11 +146,10 @@ class _EndBoardViewState extends State<EndBoardView>
     with TickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this);
   late final _driver = EndRevealDriver(_clock);
-  late final _night = EndNight(vsync: this)
+  late final _night = EndNight(vsync: this, cue: !widget.storyTaught)
     ..story = endStoryOf(widget.outcome)
-    ..cue = !widget.stepTaught
     ..turned = ((on) => widget.onStory?.call(on))
-    ..taught = () => widget.onStepTaught?.call();
+    ..taught = () => widget.onStoryTaught?.call();
 
   String? get _newGameLine => switch (widget.hostName) {
     final host? => StoryCopy.newGame.fillIn([host]),
@@ -425,7 +424,30 @@ class _EndBoardViewState extends State<EndBoardView>
       viewerId: widget.viewerId,
       width: screen.width,
     );
-    final nightMore = EndFootBand.lineCost(own, screen.height);
+    final foot = EndFootBand(
+      foot: EndFoot(
+        host: widget.isHost,
+        whatHappened: outcome.timeline != null,
+        hostName: widget.hostName,
+      ),
+      centre: outcome.result.centerCards,
+      screenHeight: screen.height,
+      own: own,
+      busy: widget.busy,
+      failure: widget.failure,
+      onTryAgain: widget.onTryAgain,
+      onWhatHappened: _whatHappened,
+      onPlayAgain: widget.onPlayAgain,
+      onLeave: widget.onLeave,
+      marked: widget.marks.marked(widget.viewerId),
+      onMark: widget.onMark,
+      newGame: widget.newGame,
+    );
+    _night.keepsLine =
+        _night.firstTime && !foot.cueBeside(context, screen.width);
+    final nightMore = _night.keepsLine
+        ? 0.0
+        : EndFootBand.lineCost(own, screen.height);
     final page = Stack(
       children: [
         Positioned.fill(
@@ -452,28 +474,7 @@ class _EndBoardViewState extends State<EndBoardView>
                   ),
                 ),
               ),
-              ChangePart(
-                name: ScreenPart.foot,
-                child: EndFootBand(
-                  foot: EndFoot(
-                    host: widget.isHost,
-                    whatHappened: outcome.timeline != null,
-                    hostName: widget.hostName,
-                  ),
-                  centre: outcome.result.centerCards,
-                  screenHeight: screen.height,
-                  own: own,
-                  busy: widget.busy,
-                  failure: widget.failure,
-                  onTryAgain: widget.onTryAgain,
-                  onWhatHappened: _whatHappened,
-                  onPlayAgain: widget.onPlayAgain,
-                  onLeave: widget.onLeave,
-                  marked: widget.marks.marked(widget.viewerId),
-                  onMark: widget.onMark,
-                  newGame: widget.newGame,
-                ),
-              ),
+              ChangePart(name: ScreenPart.foot, child: foot),
             ],
           ),
         ),

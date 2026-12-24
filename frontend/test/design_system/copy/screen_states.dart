@@ -648,8 +648,8 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
-      // What happened: the step's line in the banner, the cue the first
-      // time, the scrap that leads back.
+      // What happened: the step's line in the banner, the cue at every step
+      // until a story's end was reached, the scrap that leads back.
       'what happened, the deal': [
         headline(StoryCopy.dealt),
         text(StoryCopy.goOn),
@@ -660,6 +660,7 @@ final screens = <String, Screen>{
       for (final line in _storyLines)
         'what happened, $line': [
           headline(line),
+          text(StoryCopy.goOn),
           text(StoryCopy.who),
           text(StoryCopy.loneWerewolf),
           button(EndCopy.backToResult),
