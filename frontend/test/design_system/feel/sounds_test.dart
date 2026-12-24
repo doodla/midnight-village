@@ -234,6 +234,35 @@ void main() {
       });
     });
 
+    test('one setting made while the device is still being read leaves the '
+        'others as they were left', () {
+      for (final (key, set) in [
+        (SoundSettings.mutedKey, (SoundSettings s) => s.setMuted(false)),
+        (SoundSettings.volumeKey, (SoundSettings s) => s.setVolume(0.9)),
+        (SoundSettings.playsAtKey, (SoundSettings s) => s.setPlaysAt('BBBBBB')),
+      ]) {
+        fakeAsync((async) {
+          SharedPreferences.setMockInitialValues({
+            SoundSettings.mutedKey: '1',
+            SoundSettings.volumeKey: '0.3',
+            SoundSettings.playsAtKey: 'AAAAAA',
+          });
+          final settings = SoundSettings()..restore();
+          set(settings);
+          async.flushMicrotasks();
+          expect(
+            settings.value,
+            SoundLevel(
+              muted: key != SoundSettings.mutedKey,
+              volume: key == SoundSettings.volumeKey ? 0.9 : 0.3,
+              playsAt: key == SoundSettings.playsAtKey ? 'BBBBBB' : 'AAAAAA',
+            ),
+            reason: key,
+          );
+        });
+      }
+    });
+
     test('a table opened while the device is still being read is not '
         'forgotten', () {
       fakeAsync((async) {

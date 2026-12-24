@@ -372,6 +372,25 @@ void main() {
       });
     });
 
+    test('an output that closed is opened again on the next touch, on a '
+        'browser that says the page has been touched', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend()..activated = true;
+        final (engine, _) = started(backend);
+        engine.theme(ThemeVariant.night);
+        async.flushMicrotasks();
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.opens, 1);
+        backend.close();
+        async.flushMicrotasks();
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.opens, 2);
+        expect(engine.playing, ThemeVariant.night);
+      });
+    });
+
     test('unmuting an open output ramps the master back', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();

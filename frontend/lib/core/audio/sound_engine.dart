@@ -29,6 +29,7 @@ class SoundEngine {
       _pathOf,
       _log,
       failed: _failed,
+      audible: () => !_hidden && _backend.state == AudioState.running,
       changed: () => _guard('theme', _reconcile),
     );
   }
@@ -113,18 +114,23 @@ class SoundEngine {
   /// stopped output to run again (Chrome on Android suspends it on its own):
   /// `resume()` is cheap and idempotent, and one asked on a pointerdown may
   /// stay pending, so nothing waits on an earlier one. Muted, nothing is
-  /// opened or woken. Never throws.
+  /// opened or woken, nor is the output woken for nothing (no theme wanted
+  /// and no cue in the set). Never throws.
   void gesture({required bool activates}) {
     if (!_started) return;
     _guard('gesture', () {
       _dropIfClosed();
       if (_hidden || _muted) return;
       if (!_backend.isOpen) {
-        if (!activates || _backend.activated != null) return;
+        if (!activates) return;
+        if (_backend.activated != null && !_closedLogged) return;
         _backend.open(_volume);
         _opened();
       }
-      if (_backend.state != AudioState.running) _resume(activated: activates);
+      final any = _theme.wanted != null || _set.cues.isNotEmpty;
+      if (any && _backend.state != AudioState.running) {
+        _resume(activated: activates);
+      }
       _settle();
     });
   }
@@ -140,6 +146,7 @@ class SoundEngine {
       if (!_backend.isOpen) return;
       if (!shown) {
         _idle?.cancel();
+        _theme.cutFades();
         _quiet('suspend', _backend.suspend());
         return;
       }
@@ -311,6 +318,7 @@ class SoundEngine {
     if (_hidden) return;
     final Future<void> resumed;
     try {
+      if (_theme.wanted == null) _theme.cutFades();
       resumed = _backend.resume();
     } on Object catch (e) {
       _log('SoundEngine: resume failed: $e');

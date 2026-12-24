@@ -219,7 +219,7 @@ class _SetupPanel extends StatelessWidget {
                       ),
                     );
               final ways = [
-                const TableSoundSwitch(),
+                if (Sounds.available) const TableSoundSwitch(),
                 if (edit != null)
                   const Padding(
                     padding: reach,

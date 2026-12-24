@@ -90,5 +90,5 @@ the rest.
 
 One tune, the owner's choice by ear, at the table only today; every cue is still to choose. **One phone plays it**,
 softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
-and decoded at a quiet moment (`TableSound`), and follows the stage the server names, never the screen drawn: a night
+and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.

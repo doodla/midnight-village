@@ -18,6 +18,9 @@ import '../table_screen.dart';
 /// asked for at a quiet moment there: no picture on its way and nothing
 /// touched for [quiet], so it is never opened, fetched or decoded beside a tap
 /// or a change of screen. Nothing waits for it.
+///
+/// A phone put away gives the tune up, and asks for it again once the server
+/// has said that the table is still waiting: the deal may have come meanwhile.
 class TableSound extends ConsumerStatefulWidget {
   const TableSound({super.key, required this.child});
 
@@ -35,9 +38,19 @@ class _TableSoundState extends ConsumerState<TableSound> {
   /// Armed while the tune waits for its quiet moment.
   Timer? _quiet;
 
+  /// The fingers down now (seen while [_quiet] is armed).
+  final _down = <int>{};
+
+  bool _away = false;
+  late final AppLifecycleListener _life;
+
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(
+      onHide: () => _put(away: true),
+      onShow: () => _put(away: false),
+    );
     ref
       ..listenManual(
         myTableProvider.select((table) => table.value?.lobbyCode),
@@ -55,8 +68,19 @@ class _TableSoundState extends ConsumerState<TableSound> {
   static bool _atTable(AppScreen? screen) =>
       screen == AppScreen.table || screen == AppScreen.deck;
 
+  void _put({required bool away}) {
+    _away = away;
+    _stage(ref.read(tableScreenProvider).value?.screen);
+  }
+
+  /// Whether the server is being asked where this phone is, or did not say.
+  bool get _unsure {
+    final table = ref.read(myTableProvider);
+    return table.isLoading || table.hasError;
+  }
+
   void _stage(AppScreen? screen) {
-    if (!_atTable(screen)) {
+    if (_away || !_atTable(screen)) {
       _rest();
       _theme.set(null);
     } else if (_quiet == null) {
@@ -65,14 +89,20 @@ class _TableSoundState extends ConsumerState<TableSound> {
     }
   }
 
-  void _touched(PointerEvent event) => _arm();
+  void _touched(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _down.add(event.pointer);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _down.remove(event.pointer);
+    }
+    _arm();
+  }
 
   void _arm() {
     _quiet?.cancel();
     _quiet = Timer(TableSound.quiet, () {
-      if (PaintingBinding.instance.imageCache.pendingImageCount > 0) {
-        return _arm();
-      }
+      final drawing = PaintingBinding.instance.imageCache.pendingImageCount > 0;
+      if (drawing || _down.isNotEmpty || _unsure) return _arm();
       _theme.set(ThemeVariant.table);
       // Not touched since the page was opened: the quiet after a touch.
       if (_theme.quiet()) _rest();
@@ -83,11 +113,13 @@ class _TableSoundState extends ConsumerState<TableSound> {
     if (_quiet == null) return;
     _quiet!.cancel();
     _quiet = null;
+    _down.clear();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
   }
 
   @override
   void dispose() {
+    _life.dispose();
     _rest();
     _theme.release();
     super.dispose();

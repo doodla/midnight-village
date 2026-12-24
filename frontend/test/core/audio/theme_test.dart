@@ -39,6 +39,51 @@ void main() {
     });
   });
 
+  group('a deal while the output stands still is not heard later:', () {
+    const tune = SoundSet(
+      theme: {
+        ThemeVariant.table: SoundFile([tableFile]),
+      },
+    );
+    for (final (what, still) in [
+      ('hidden', (FakeAudioBackend b) => b.visible!(false)),
+      ('interrupted', (FakeAudioBackend b) => b.interrupt()),
+      ('suspended', (FakeAudioBackend b) => b.current = AudioState.suspended),
+    ]) {
+      for (final sounds in [tune, set]) {
+        for (final late in [false, true]) {
+          final cues = sounds.cues.isEmpty ? 'no cues' : 'cues';
+          final when = late ? 'just after the deal' : 'before it';
+          test('$what $when, $cues', () {
+            fakeAsync((async) {
+              final backend = FakeAudioBackend();
+              final (engine, _) = started(backend, sounds: sounds);
+              backend.tap();
+              engine.theme(ThemeVariant.table);
+              async.flushMicrotasks();
+              backend.advance(3);
+              expect(backend.soundingLoops(), hasLength(1));
+              if (late) engine.theme(null);
+              still(backend);
+              async.flushMicrotasks();
+              engine.theme(null);
+              if (what == 'hidden') backend.visible!(true);
+              async.flushMicrotasks();
+              backend.touch();
+              async.flushMicrotasks();
+              expect(
+                backend.current == AudioState.running
+                    ? backend.soundingLoops()
+                    : const <FakeLoop>[],
+                isEmpty,
+              );
+            });
+          });
+        }
+      }
+    }
+  });
+
   test('asking for the variant already playing does nothing', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
@@ -164,7 +209,6 @@ void main() {
       async.flushMicrotasks();
       backend.advance(3);
       engine.theme(null);
-      backend.current = AudioState.suspended;
       backend.tap();
       engine
         ..setMuted(true)

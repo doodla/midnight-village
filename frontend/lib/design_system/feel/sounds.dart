@@ -47,6 +47,10 @@ abstract final class Sounds {
   static ValueListenable<bool> get on => _on;
   static final _on = ValueNotifier(false);
 
+  /// Whether this platform can sound: where not, no switch is drawn. The
+  /// tests draw what the web does.
+  static bool available = platformSounds;
+
   static String? _table;
 
   static SoundEngine? _engine;

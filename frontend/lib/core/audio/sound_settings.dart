@@ -56,8 +56,8 @@ class SoundSettings extends ValueNotifier<SoundLevel> {
   static const volumeKey = 'sound.volume';
   static const playsAtKey = 'sound.playsAt';
 
-  /// Something was set this visit: it is newer than what the device held.
-  bool _set = false;
+  /// The keys set this visit: each is newer than what the device held.
+  final _set = <String>{};
 
   /// Reads what this device remembered (fast; never throws).
   Future<void> restore() async {
@@ -66,40 +66,39 @@ class SoundSettings extends ValueNotifier<SoundLevel> {
       await _preferences.readString(volumeKey) ?? '',
     );
     final playsAt = await _preferences.readString(playsAtKey);
-    if (_set) return;
     value = SoundLevel(
-      muted: muted == '1',
-      playsAt: playsAt,
-      volume: volume == null || volume.isNaN
-          ? SoundLevel.standard.volume
+      muted: _set.contains(mutedKey) ? value.muted : muted == '1',
+      playsAt: _set.contains(playsAtKey) ? value.playsAt : playsAt,
+      volume: _set.contains(volumeKey) || volume == null || volume.isNaN
+          ? value.volume
           : volume.clamp(0, 1).toDouble(),
     );
   }
 
   Future<void> setMuted(bool muted) async {
-    _change(value._with(muted: muted));
+    _change(mutedKey, value._with(muted: muted));
     await _preferences.writeString(mutedKey, muted ? '1' : '0');
   }
 
   Future<void> setVolume(double volume) async {
     final v = volume.isNaN ? value.volume : volume.clamp(0, 1).toDouble();
-    _change(value._with(volume: v));
+    _change(volumeKey, value._with(volume: v));
     await _preferences.writeString(volumeKey, '$v');
   }
 
   Future<void> setPlaysAt(String table) async {
-    _change(value._with(playsAt: table));
+    _change(playsAtKey, value._with(playsAt: table));
     await _preferences.writeString(playsAtKey, table);
   }
 
-  void _change(SoundLevel level) {
-    _set = true;
+  void _change(String key, SoundLevel level) {
+    _set.add(key);
     value = level;
   }
 
   /// As a device that has never set anything (`Sounds.reset`, the tests).
   void forget() {
-    _set = false;
+    _set.clear();
     value = SoundLevel.standard;
   }
 }

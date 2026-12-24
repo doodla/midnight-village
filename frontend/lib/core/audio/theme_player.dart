@@ -23,8 +23,10 @@ class ThemePlayer {
     this._pathOf,
     this._log, {
     required Set<String> failed,
+    required bool Function() audible,
     required void Function() changed,
   }) : _failed = failed,
+       _audible = audible,
        _changed = changed;
 
   final AudioBackend _backend;
@@ -34,6 +36,10 @@ class ThemePlayer {
 
   /// The engine's files given up on for this visit (one failure each).
   final Set<String> _failed;
+
+  /// Whether the output runs now. A fade asked of one that stands still would
+  /// be heard when it runs again, perhaps in the night: the voice is cut.
+  final bool Function() _audible;
 
   /// Something ended or arrived: the engine brings things in line again.
   final void Function() _changed;
@@ -150,7 +156,15 @@ class ThemePlayer {
     if (old == null) return;
     _cutOutgoing();
     _current = null;
-    _fadeOut(old, fade);
+    if (_audible()) return _fadeOut(old, fade);
+    _backend.fadeOut(old, 0);
+    _evict();
+  }
+
+  /// The output is about to stand still: what is fading out is cut now.
+  void cutFades() {
+    _cutOutgoing(over: 0);
+    _evict();
   }
 
   /// The output is gone: every voice and decoded variant with it.
@@ -176,9 +190,9 @@ class ThemePlayer {
   /// asked for is cut (with a ramp too short to click, and shorter than the
   /// lead, so it is silent before the new one starts). A cut voice no longer
   /// holds its variant decoded: the platform keeps its buffer until it stops.
-  void _cutOutgoing() {
+  void _cutOutgoing({double? over}) {
     for (final (voice, _) in _outgoing) {
-      _backend.fadeOut(voice, SoundTiming.seconds(SoundTiming.declick));
+      _backend.fadeOut(voice, over ?? SoundTiming.seconds(SoundTiming.declick));
     }
     _outgoing.clear();
   }

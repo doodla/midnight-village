@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_sound.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
+import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/table_sound_switch.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,11 +55,14 @@ class _Stage extends Notifier<AppScreen?> {
 final _stage = NotifierProvider<_Stage, AppScreen?>(_Stage.new);
 
 /// [TableSound] alone, on a phone the server puts at [_stage].
-Future<_Stage> _pumpStage(WidgetTester tester) async {
+Future<_Stage> _pumpStage(
+  WidgetTester tester, {
+  Future<MyTable?>? table,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        myTableProvider.overrideWith((ref) => null),
+        myTableProvider.overrideWith((ref) => table),
         tableScreenProvider.overrideWith(
           (ref) => switch (ref.watch(_stage)) {
             final screen? => AsyncData(TableScreen(screen)),
@@ -76,7 +82,7 @@ Future<_Stage> _pumpStage(WidgetTester tester) async {
 
 void main() {
   testWidgets('the phone that opens a table plays its tune, once the screen '
-      'has been at rest; the deal ends it', (tester) async {
+      'has been at rest; leaving the table ends it', (tester) async {
     final backend = await _sound(tester);
     final setup = await TableSetup.pump(tester, realAuth: true);
     final table = v2Lobby('created_with_defaults', rename: {'Ana': 'Bob'});
@@ -127,8 +133,10 @@ void main() {
       lobby: v2Lobby('detail_auto_deck_5'),
       viewer: 'Ben',
     );
+    imageCache.clear();
     await tester.pump(TableSound.quiet);
     await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, ThemeVariant.table, reason: 'the moment came');
     expect(Sounds.on.value, isFalse);
     expect(backend.fetches, isEmpty);
     await setup.close(tester);
@@ -161,6 +169,49 @@ void main() {
       );
     }
     expect(backend.opens, 0);
+  });
+
+  testWidgets('a finger held still is no quiet moment', (tester) async {
+    await _sound(tester);
+    await _pumpStage(tester);
+    final finger = await tester.startGesture(const Offset(50, 50));
+    await tester.pump(TableSound.quiet * 3);
+    expect(Sounds.wanted, isNull);
+    await finger.up();
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, ThemeVariant.table);
+  });
+
+  testWidgets('a phone put away gives the tune up, and has it back only once '
+      'the server has said where the table is', (tester) async {
+    await _sound(tester);
+    final table = Completer<MyTable?>();
+    await _pumpStage(tester, table: table.future);
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, isNull, reason: 'the server has not answered');
+    table.complete(null);
+    await tester.pump();
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, ThemeVariant.table);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(Sounds.wanted, isNull);
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, isNull, reason: 'still away');
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(Sounds.wanted, isNull);
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, ThemeVariant.table);
   });
 
   testWidgets('the switch shows whether this phone sounds, and a tap turns '
