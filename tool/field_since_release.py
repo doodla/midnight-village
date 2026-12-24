@@ -8,12 +8,13 @@ beside the one released before it, on the same kind of phone. A hint, never an a
   ENOUGH_TIMED times. The report does not say which phone a time came from, so a few bad
   phones or a slow evening can do it too: the test holds that under 1 in 20 releases that
   changed nothing; with phones more unlike each other than it assumes, about 1 in 10.
+  Long frames have no such guard: one phone alone can fill them, and the line says so.
 * "nothing stands out": of what it says was compared, and at least one tap or request was.
 * "too few to tell".
 
 A summary is not a phone: five friends over two games send ten or more.
-Which build is newer is asked of git, never of when phones were heard: a tab left open
-sends an old build's numbers last.
+Which build is newer is asked of git's main, never of when phones were heard: a tab left
+open sends an old build's numbers last.
 """
 
 from __future__ import annotations
@@ -23,6 +24,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from change_base import MAIN
+
+HERE = Path(__file__).resolve().parent
 ENOUGH_SENT = 10
 ENOUGH_TIMED = 40
 ENOUGH_FRAMES = 1000
@@ -32,15 +36,15 @@ LONG_SHARE = 0.005  # of the frames: half of one in a hundred more over 100 ms
 FROZE_TENTHS = 4  # of ten phones: four more that froze for a second
 
 
-def place(commit: str) -> int | None:
-    """How many commits lead to `commit` here; None when this clone does not know it."""
-    done = subprocess.run(
-        ["git", "rev-list", "--count", "--end-of-options", commit],
-        cwd=Path(__file__).resolve().parent,
-        capture_output=True,
-        text=True,
-    )
-    return int(done.stdout) if done.returncode == 0 else None
+def released(repo: Path = HERE) -> list[str]:
+    """Main's commits as this clone knows them, newest first; none without git."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-list", MAIN], cwd=repo, capture_output=True, text=True
+        )
+    except OSError:
+        return []
+    return done.stdout.split() if done.returncode == 0 else []
 
 
 def _kind(group: dict[str, Any]) -> tuple[Any, ...]:
@@ -113,24 +117,29 @@ def compare(was: dict[str, Any], now: dict[str, Any]) -> tuple[str, list[str]]:
 
 
 def lines(
-    report: dict[str, Any], place: Callable[[str], int | None] = place
+    report: dict[str, Any], released: Callable[[], list[str]] = released
 ) -> list[str]:
     groups = report.get("by") or []
-    order = {g["commit"]: place(g["commit"]) for g in groups}
-    if len(order) < 2:
+    builds = {*report.get("commits", {}), *(g["commit"] for g in groups)}
+    if len(builds) < 2:
         return []
-    unknown = sorted(c for c, at in order.items() if at is None)
-    if unknown:
+    main = released()
+    back = {
+        b: next((n for n, c in enumerate(main) if c.startswith(b)), -1) for b in builds
+    }
+    if unknown := sorted(b for b, n in back.items() if n < 0):
         return [
             "",
-            "Since the newest release: cannot say, git here does not know "
-            f"{', '.join(unknown)} (git fetch origin main).",
+            "Since the newest release: cannot say, git's main here does not hold "
+            f"{', '.join(unknown)} (git fetch may help).",
         ]
-    build = max(order, key=lambda c: order[c] or 0)
+    build = min(back, key=lambda b: back[b])
     out = ["", f"Since the newest release (build {build}), on the same kind of phone:"]
+    if all(g["commit"] != build for g in groups):
+        return [*out, "  its phones are not among the groups read (--groups 12)"]
     for now in (g for g in groups if g["commit"] == build):
         older = [g for g in groups if g["commit"] != build and _kind(g) == _kind(now)]
-        was = max(older, key=lambda g: order[g["commit"]] or 0, default=None)
+        was = min(older, key=lambda g: back[g["commit"]], default=None)
         if was is None:
             left = " shown (--groups 12)" if report.get("groups_left_out") else ""
             out.append(f"  {_name(now)}: no build before it{left}")

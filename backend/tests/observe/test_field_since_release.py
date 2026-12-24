@@ -32,7 +32,7 @@ HOUR = datetime(2026, 12, 20, 12, tzinfo=UTC)
 READY = "POST /api/onuw/games/·/ready/"
 TAP = "talk tap main_button"
 KIND = "android chrome, skwasm (own thread)"
-RELEASED = {"aaa": 1, "bbb": 2, "ccc": 3}
+RELEASED = ["ccc", "bbb", "aaa"]
 since = field_report.field_since_release
 
 
@@ -56,7 +56,7 @@ def phones(build: str, n: int = 10, slow: float = 1, **over: Any) -> list[Any]:
 
 def said(*rows: list[Any], groups: int = 12) -> str:
     merged = report.build(itertools.chain(*rows), groups=groups)
-    return "\n".join(since.lines(merged, place=RELEASED.get))
+    return "\n".join(since.lines(merged, released=lambda: RELEASED))
 
 
 def test_a_release_that_changed_nothing_has_nothing_that_stands_out() -> None:
@@ -177,16 +177,40 @@ def test_which_build_is_newer_is_never_told_by_which_was_heard_last() -> None:
 
 def test_a_build_git_does_not_know_is_not_guessed_about() -> None:
     printed = said(phones("bbb"), phones("fff"))
-    assert "cannot say, git here does not know fff" in printed
+    assert "cannot say, git's main here does not hold fff" in printed
 
 
-def test_git_knows_an_older_commit_from_a_newer_one() -> None:
-    log = ["git", "-C", str(TOOL), "rev-list", "--max-count=2", "HEAD"]
-    shas = subprocess.run(log, capture_output=True, text=True, check=True)  # noqa: S603
-    places = [since.place(sha[:7]) for sha in shas.stdout.split()]
-    assert places == sorted(places, reverse=True)
-    assert since.place("0000000") is None
-    assert since.place("--all") is None
+def test_the_order_is_mains_own_and_a_clone_without_it_says_so(tmp_path: Path) -> None:
+    def git(*args: str, at: Path = tmp_path / "far") -> str:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.test"]
+        done = subprocess.run(  # noqa: S603
+            ["git", *who, *args],  # noqa: S607
+            cwd=at,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout.strip()
+
+    (tmp_path / "far").mkdir()
+    git("init", "-q", "-b", "main")
+    shas = []
+    for n in range(3):
+        git("commit", "-q", "--allow-empty", "-m", str(n))
+        shas.append(git("rev-parse", "HEAD"))
+    far = f"file://{tmp_path / 'far'}"
+    git("clone", "-q", far, "whole", at=tmp_path)
+    git("clone", "-q", "--depth=1", far, "cut", at=tmp_path)
+    assert since.released(tmp_path / "whole") == shas[::-1]
+    assert since.released(tmp_path / "cut") == shas[-1:], "older ones: cannot say"
+    with patch.dict("os.environ", {"PATH": ""}):
+        assert since.released(tmp_path / "whole") == []
+
+
+def test_a_newest_build_whose_group_is_left_out_is_still_the_newest() -> None:
+    printed = said(phones("bbb"), phones("aaa"), phones("ccc"), groups=2)
+    assert "release (build ccc)" in printed
+    assert "not among the groups read (--groups 12)" in printed
 
 
 def test_groups_left_out_are_not_called_missing() -> None:
