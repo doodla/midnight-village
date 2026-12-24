@@ -102,7 +102,8 @@ this foot a strip of paper is a button.
 ## 4. Copy
 
 Two lines at most at 24, never smaller; every phone builds its own second line. With two winning teams, name the
-one you are with; with neither, the first in `winning_teams`. The cue "Go on": section 8, What happened.
+one you are with; with neither, the first in `winning_teams`. A winning Tanner who is not the only winner reads
+`EndCopy.youWinShort`, not `EndCopy.youWinAlone`. The cue "Go on": section 8, What happened.
 
 ## 8. Motion
 

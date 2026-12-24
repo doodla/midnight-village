@@ -26,16 +26,16 @@ durable timers: the parts any game uses. What each request and event carries:
 ## Rules that bite here
 
 - **Core imports no game app** (`backend/tests/core/test_core_stays_game_agnostic.py`).
-- **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join locks the User row before the
+- **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join takes the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
-  them, and runs after the game's presence transaction commits.
+  them, and runs after the game's presence transaction commits. Only a table that
+  closes locks its games after the Lobby: they are all over.
 - **Every host-only check calls `Lobby.is_host(user_id)`** (the effective host: `acting_host`,
   else the owner `host`, who never changes).
 - **Telling is the bump**: a lobby body told to anyone because of a change is built by
   `lobbies.told_body` (raises `rev`, then re-reads the row under its lock); a change told without
   a body bumps alone. A refused request bumps nothing.
 - **A job that fails raises**, so `timers.fire` rolls back and the row survives for a retry.
-  Schedule after commit. Every due and freshness comparison uses the database clock (`Now()`).
 - **Under the memory timer backend run one process** (dev, tests, harness): its timers are
   threads.
 - **What a socket leaves while open is undone in `tidy_steps`**, never in `disconnect`, which only

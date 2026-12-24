@@ -150,6 +150,15 @@ class TestWhereAmI:
 
         assert where(table.clients[1])["status"] == "finished"
 
+    def test_a_deal_is_activity(self, table) -> None:
+        """A table that sat for most of a day and is dealt now is where they are."""
+        make_stale(table.code, hours=30)
+        assert table.clients[1].get(reverse("core:my-table")).data == {"table": None}
+
+        table.start()
+
+        assert where(table.clients[1])["status"] == "in_game"
+
     def test_a_join_or_a_leave_is_activity(self, table) -> None:
         make_stale(table.code, hours=30)
         assert table.host.get(reverse("core:my-table")).data == {"table": None}

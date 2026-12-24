@@ -2,8 +2,7 @@
 
 `just test` runs pytest (built from the models, `--nomigrations`) and then the migration tests
 in a second pass (`just test-migrations`). `just test tests/path/test_x.py` runs one file (first
-pass only). Descriptive names, every random choice seeded, several players. Coverage minimum 80%
-(`pyproject.toml`). What each suite plays is in its module's docstring.
+pass only). What each suite plays is in its module's docstring.
 
 - **Tiers**: a run that names nothing (`just test`, `just test-fast`) leaves out the tests of a
   tier marker (`backend/tests/tiers.py`); naming a file, a test, `-k` or `-m` runs them. Today one:
@@ -45,8 +44,9 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
 - A test with real threads waits on the thread itself (`backend/tests/timer_threads.py`:
   `settle(key)`, `join(thread)`), never a sleep and never the job's side effect (the job runs
   inside the transaction that claims the row).
-- A timer the test must cancel or replace first is scheduled far off (an hour). Due times use
-  the database clock (`Now()`).
+- A timer the test must cancel or replace first is scheduled far off (an hour).
+- `backend/tests/onuw/test_lock_order.py` has every `select_for_update` hold a row and fails
+  on two transactions that lock in opposite order (its limits: `lock_order.py`).
 
 ## What a tap costs, and what a seat is told
 
