@@ -110,6 +110,11 @@ void main() {
             '01\'s Join beside a code not yet whole says "Code": a tap takes '
             'the cursor to the field that lacks its word, the name first',
       ),
+      'features/lobby/presentation/rename_sheet.dart': (
+        says: JoinCopy.nameHint,
+        unlocked: DeckCopy.done,
+        why: 'the name the field lacks; a tap nudges the field',
+      ),
     };
 
     test('every locked main button in lib/ is listed and says something', () {

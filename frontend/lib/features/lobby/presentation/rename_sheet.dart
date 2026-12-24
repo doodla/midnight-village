@@ -13,12 +13,14 @@ import 'name_field.dart';
 import 'rename_sending.dart';
 
 /// The sheet a player changes their own name on, at waiting table [code]:
-/// 01's name field with the name they have, the keyboard up, and "Done".
+/// 01's name field with the name they have, the cursor at its end and the
+/// keyboard up, and "Done".
 ///
 /// - "Done" or Enter asks for the name, and the sheet closes when the table
 ///   has it. A name with no answer yet stays in the field and is sent again
 ///   by itself; the button says "Try again" until something else is typed.
-/// - The name they have already closes it; no name nudges the field.
+/// - The name they have already closes it. With no name the button is locked
+///   and says what it needs; a tap nudges the field.
 /// - A refusal closes it with no words, and the table is read again; a deal
 ///   closes it as it does every sheet over 02 (`BackPolicy`).
 ///
@@ -36,7 +38,14 @@ class _RenameSheet extends ConsumerStatefulWidget {
 }
 
 class _RenameSheetState extends ConsumerState<_RenameSheet> {
-  late final _name = TextEditingController(text: _mine);
+  // The cursor set, not left to the focus: Flutter hangs its handle under a
+  // cursor the focus had to place.
+  late final _name = TextEditingController.fromValue(
+    TextEditingValue(
+      text: _mine ?? '',
+      selection: TextSelection.collapsed(offset: _mine?.length ?? 0),
+    ),
+  );
   final _focus = FocusNode();
   final _field = GlobalKey<NameFieldState>();
 
@@ -83,6 +92,7 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
     });
     final sending = ref.watch(renameSendingProvider(widget.code));
     return SheetScaffold(
+      navy: true,
       actions: [
         Expanded(
           child: ListenableBuilder(
@@ -112,7 +122,7 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       liveRegion: lost,
       label: lost ? BannerCopy.notSent : null,
       child: typed.isEmpty
-          ? PrimaryButton.locked(label: DeckCopy.done, onLockedTap: _done)
+          ? PrimaryButton.locked(label: JoinCopy.nameHint, onLockedTap: _done)
           : PrimaryButton(
               label: lost ? BannerCopy.tryAgain : DeckCopy.done,
               onPressed: _done,

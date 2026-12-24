@@ -406,6 +406,9 @@ Future<void> pumpTableRenameNotSent(WidgetTester tester) async {
 }
 
 Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
+  // A picture has the cursor in it, not the dark half of its blink.
+  EditableText.debugDeterministicCursor = true;
+  addTearDown(() => EditableText.debugDeterministicCursor = false);
   final setup = await TableSetup.pump(
     tester,
     lobby: v2Lobby('detail_auto_deck_5', rename: {'Ana': name}),

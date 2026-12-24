@@ -18,6 +18,7 @@ import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
 import '../../../../test_screens/table_fixtures.dart' show longNames;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/cursor_handle.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
 import '../../../helpers/mock_http_client.dart';
@@ -96,26 +97,47 @@ List<Object?> _asked(TableSetup s) => [
 ];
 
 void main() {
-  testWidgets('it opens on the name the player has, the cursor in it, with '
-      'Done and nothing else', (tester) async {
-    final s = await _open(tester);
+  testWidgets(
+    'it opens on the name the player has, the keyboard up and the '
+    'cursor at its end, with Done and nothing else',
+    (tester) async {
+      final s = await _open(tester);
 
-    expect(_typed(tester), 'Ana');
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
-      isTrue,
-    );
-    expect(
-      tester
-          .widgetList<Text>(
-            find.descendant(of: _sheet, matching: find.byType(Text)),
-          )
-          .map((t) => t.data)
-          .where((t) => t != JoinCopy.nameHint),
-      [DeckCopy.done],
-    );
-    await s.close(tester);
-  });
+      expect(_typed(tester), 'Ana');
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(handleUnderCursor(tester), isNull);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .controller
+            .selection,
+        const TextSelection.collapsed(offset: 3),
+      );
+      expect(
+        tester
+            .widgetList<Text>(
+              find.descendant(of: _sheet, matching: find.byType(Text)),
+            )
+            .map((t) => t.data)
+            .where((t) => t != JoinCopy.nameHint),
+        [DeckCopy.done],
+      );
+      await s.close(tester);
+      // The web selects the whole name on focus, as a desktop does; a phone's
+      // app does not.
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
 
   for (final (how, send) in <(String, Future<void> Function(WidgetTester))>[
     ('Done', (t) => pressLikeAFinger(t, find.text(DeckCopy.done))),
@@ -228,21 +250,28 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('no name: Done is not amber, a tap on it leaves the sheet and '
-      'the cursor in the field', (tester) async {
-    final s = await _open(tester);
-    expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
-    await _type(tester, '');
-    expect(_says(tester), (DeckCopy.done, ButtonPhase.locked));
-    await _done(tester, s);
-    expect(_sheet, findsOneWidget);
-    expect(
-      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
-      isTrue,
-    );
-    expect(_asked(s), isEmpty);
-    await s.close(tester);
-  });
+  testWidgets(
+    'no name: the button is locked and asks for one, a tap on it leaves the sheet and '
+    'the cursor in the field',
+    (tester) async {
+      final s = await _open(tester);
+      expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+      await _type(tester, '');
+      expect(_says(tester), (JoinCopy.nameHint, ButtonPhase.locked));
+      await pressLikeAFinger(tester, _button);
+      await s.settle(tester);
+      expect(_sheet, findsOneWidget);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      expect(_asked(s), isEmpty);
+      await s.close(tester);
+    },
+  );
 
   testWidgets('no answer: the name stays in the field, the one button says '
       '"Try again", and it lands by itself once the line is back', (
@@ -292,7 +321,7 @@ void main() {
     expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
     expect(said(BannerCopy.notSent), findsNothing);
     await _type(tester, '');
-    expect(_says(tester), (DeckCopy.done, ButtonPhase.locked));
+    expect(_says(tester), (JoinCopy.nameHint, ButtonPhase.locked));
     await _type(tester, 'Anna');
     expect(_says(tester), (BannerCopy.tryAgain, ButtonPhase.ready));
 

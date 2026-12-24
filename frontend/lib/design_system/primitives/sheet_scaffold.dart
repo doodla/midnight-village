@@ -11,6 +11,7 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'paper_grain.dart';
+import 'paper_piece.dart';
 import 'primary_button.dart';
 import 'text_action.dart';
 import 'screen_frame.dart';
@@ -89,15 +90,20 @@ class SheetClose extends StatelessWidget {
 /// A sheet of paper slid up from the bottom, its top edge lit by the
 /// selection colour of the ground it covers: the body, then [actions] in a
 /// row (the mocks use `ButtonSize.compact` buttons here). Its content is on
-/// paper.
+/// paper, or on the night's panel ([navy]).
 class SheetScaffold extends StatelessWidget {
   const SheetScaffold({
     super.key,
     required this.child,
     this.actions = const [],
+    this.navy = false,
   });
 
   final Widget child;
+
+  /// The set-up panel's navy paper instead of bone: for a sheet with a field
+  /// to write in, itself bone, which would not show on bone.
+  final bool navy;
 
   /// Buttons along the bottom; each takes its own width unless wrapped in
   /// [Expanded].
@@ -110,12 +116,15 @@ class SheetScaffold extends StatelessWidget {
       top: Radius.circular(skin.shape.sheetRadius),
     );
     final media = MediaQuery.of(context);
+    final sheet = _sheet(context, top, media);
     // The navigation bar's icons are over the paper here.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBarsOver(skin.ground(GroundKind.paper)),
-      child: _sheet(context, top, media),
+      value: systemBarsOver(skin.ground(_ground)),
+      child: navy ? OnPanel(child: sheet) : sheet,
     );
   }
+
+  GroundKind get _ground => navy ? GroundKind.night : GroundKind.paper;
 
   Widget _sheet(BuildContext context, BorderRadius top, MediaQueryData media) {
     final dressed = context.dress.isPaper;
@@ -128,7 +137,7 @@ class SheetScaffold extends StatelessWidget {
           : BoxDecoration(color: context.ground.selection, borderRadius: top),
       child: Container(
         decoration: BoxDecoration(
-          color: context.ground.paper,
+          color: navy ? context.skin.night.panel : context.ground.paper,
           image: dressed ? PaperGrain.image : null,
           borderRadius: top,
         ),
@@ -141,7 +150,7 @@ class SheetScaffold extends StatelessWidget {
               media.viewInsets.bottom,
         ),
         child: GroundScope(
-          ground: GroundKind.paper,
+          ground: _ground,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

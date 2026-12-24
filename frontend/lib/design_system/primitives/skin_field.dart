@@ -62,6 +62,12 @@ class SkinField extends StatelessWidget {
   static const paperHeight = 48.0;
   static const codeHeight = 48.0;
 
+  /// The drop under the cursor after a tap: it hangs over the edge of a
+  /// [SkinField.paper], so it is halfway between the paper and its ink, which
+  /// reads on the field and on the night alike.
+  static Color handleOn(Skin skin) =>
+      Color.lerp(skin.paper.ground, skin.paper.text, 0.5)!;
+
   /// The height a [SkinField.paper] takes at the phone's text size, as its
   /// build lays it out: the line as the text sets it, padded out to the
   /// paper's height (large text grows it).
@@ -147,7 +153,7 @@ class SkinField extends StatelessWidget {
     // that lands anywhere else, and the field must not drop as that part
     // sinks (the owner, 28 November 2026).
     final dressed = context.dress.isPaper;
-    return Semantics(
+    final body = Semantics(
       textField: true,
       label: semanticLabel,
       child: dressed
@@ -178,6 +184,13 @@ class SkinField extends StatelessWidget {
                     ),
               child: field,
             ),
+    );
+    if (!_paper) return body;
+    return TextSelectionTheme(
+      data: TextSelectionTheme.of(
+        context,
+      ).copyWith(selectionHandleColor: handleOn(skin)),
+      child: body,
     );
   }
 }
