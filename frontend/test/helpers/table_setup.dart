@@ -47,7 +47,7 @@ import 'fake_code_scanner.dart';
 import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
-import 'live_game_setup.dart' show testHealTiming;
+import 'live_game_setup.dart' show stopwatchOf, testHealTiming;
 import 'text_scale.dart';
 
 // 01 Join, 02 Table and 03 Deck through the app's real routes and providers
@@ -369,6 +369,7 @@ class TableSetup {
           networkReturnsProvider.overrideWithValue(setup._network.stream),
           noNetworkProvider.overrideWithValue(() => setup.noNetwork),
           clockProvider.overrideWithValue(phoneNow),
+          phoneStopwatchProvider.overrideWithValue(stopwatchOf(phoneNow)),
           wakelockServiceProvider.overrideWithValue(
             wakelock ?? FakeWakelockService(),
           ),
