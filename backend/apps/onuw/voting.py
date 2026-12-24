@@ -167,8 +167,9 @@ def submit_vote(
     it, does not vote for themselves, and the target plays in it.
 
     A pick sends nothing, and neither does moving a given vote (the count is the
-    same, and nobody learns who moved). A first given vote sends ``progress`` (the
-    count and who is still pending, never whom) after the commit and reveals the
+    same, and nobody learns who moved), unless its player was gone: the table is told
+    the count again, as when their phone reads the game. A first given vote sends
+    ``progress`` (the count and who is still pending, never whom) after the commit and reveals the
     vote when everyone being waited for has given one (``_votes_ready``). The
     request names its
     ``stage`` (compared under the Game lock: a vote for a stage that is over, a
@@ -213,12 +214,20 @@ def submit_vote(
         voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
+        was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
+        heard = readiness.note_life(game, voter_pr)
+        noted += heard
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
-        if not lock:
-            return []
-        if given:
-            if told is not None:
+        if not lock or given:
+            # Nobody hears of a pick or a changed vote. That a player who was gone is
+            # back, the table is told, as when their phone reads.
+            if given and told is not None:
                 told["progress"] = readiness.vote_progress(game)
+            if was_gone and heard:
+                count = readiness.vote_progress(game)
+                basics._send_after_commit(
+                    [(f"game_{game.id}", {"type": "progress", **count})]
+                )
             return []
 
         # Every row once, after the write: the count, the reveal check and the
@@ -330,7 +339,7 @@ def set_ready(
         if changed:
             pr.phase_ready = ready
             pr.asked = ask.noted(pr.asked, ["ready"], stage, asked)
-            pr.save(update_fields=changed)
+            pr.save(update_fields=[*changed, *readiness.note_life(game, pr)])
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:

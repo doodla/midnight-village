@@ -177,6 +177,8 @@ def _stage_can_end(game: Game, prs: list[PlayerRole]) -> bool:
         return readiness._votes_ready(game, prs)
     if in_look_stage(game):
         return voting._counted_ready(readiness.look_progress(game, prs))
+    if game.phase == Phase.DISCUSSION:
+        return voting._counted_ready(readiness.talk_progress(game, prs))
     return (
         night_window._fixed_window_seconds(game, game.current_wave) == 0
         and night_window._min_close_delay(game) == 0
@@ -190,10 +192,15 @@ def _drops_to_time(game: Game, prs: list[PlayerRole]) -> list[PlayerRole]:
     A drop already evaluated and told (``readiness.drop_is_told``) has none: while
     nothing changes it is not timed again. The exception is a stage that should
     have ended and has not: the firing ends it, whoever else has just dropped.
-    Asks the database nothing unless a timer is due: a player with a stamp has no
-    socket.
+    A phone heard lately without a socket has none yet. Asks the database nothing
+    unless a timer is due: a player with a stamp has no socket.
     """
-    dropped = [pr for pr in prs if pr.disconnected_at is not None]
+    now = timezone.now()
+    dropped = [
+        pr
+        for pr in prs
+        if pr.disconnected_at is not None and not readiness.heard_lately(pr, now)
+    ]
     if not dropped or readiness._grace_seconds(game) <= 0:
         return []
     due = [pr for pr in dropped if not readiness.drop_is_told(pr)]
@@ -248,7 +255,7 @@ def ensure_timers(game: Game, player_roles: list[PlayerRole] | None = None) -> N
             key, delay, job, params = plan
             timers.schedule(key, delay, job, params)
 
-    if game.phase in (Phase.NIGHT, Phase.VOTING):
+    if game.phase in readiness.GRACE_PHASES:
         prs = (
             player_roles if player_roles is not None else readiness._player_roles(game)
         )
