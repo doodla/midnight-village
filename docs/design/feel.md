@@ -59,8 +59,12 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
   (`TableChanges.boardLands`), never a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
-- **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.
-- **Vote (09):** a pick lifts its row; a given vote is stamped; others giving theirs move the count, and the hourglass leaves their row.
+- **Night (06):** every card, any role, dips under a finger alike; Choose goes down in the
+  tap's frame, alike for every role, and stays down until the answer makes it "Chosen".
+- **Vote (09):** a pick lifts its row; a given vote is stamped once the server has it; others giving theirs move the
+  count, and the hourglass leaves their row.
+- **A tap on its way (04, 06, 08, 09):** the button stays down as the finger left it, still, with the same words and
+  colour: no spinner, no fade, no least time. It turns into the check in one frame, or comes up as "Try again".
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
