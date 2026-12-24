@@ -28,7 +28,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - A game screen is built only from a `/me/` of its own phase; until it lands, its own frame
   with the wait. A guest's end board holds the lobby: play again and a deal after it land with
   no read (`play_again_guest_test.dart`). A guest in What happened stays in it after play
-  again (`LocalSteps.finishingStory`) until it ends, or the deal comes.
+  again (`LocalSteps.finishingStory`) until it ends, they tap "Play again", or the deal comes.
 - The phone's own view on its socket is a read's equal, the first load too; an older one never
   replaces a newer (`live_game_first_view_test.dart`).
 - The night falls only for a deal this phone was there for (`DealHeard`); told late, its seat names
@@ -36,7 +36,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - The end board's marks (who wants another game, who has left) live on the held results
   (`EndMarks` on `GameOutcome`), outside its equality: a mark never lays the board again. A
   guest's own mark (`setAgain`) is a lobby request, not an `Outbox` lane: shown on the tap, one
-  in flight, the latest tap last.
+  in flight, the latest tap last. Once the table has moved on there is no mark to set: the tap leads
+  to 02, unsent, or on its `wrong_stage` (`end_board_moved_on_test.dart`).
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.
 - Each stage asks ahead for the addresses of its taps and the next stage's (`GameService.askAhead`): a
