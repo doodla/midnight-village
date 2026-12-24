@@ -430,11 +430,16 @@ class AsTheLiveHost(unittest.TestCase):
         port = self.serve()
         here = f"http://127.0.0.1:{port}"
         page, worker = f"{here}/", f"{here}/small.json"
-        self.ask(port, "/main.dart.wasm", Referer=page)
-        self.ask(port, "/small.json", Referer=page, Service_Worker="script")
-        self.ask(port, "/main.dart.wasm", Referer=worker)
-        self.ask(port, "/assets/art.webp", Referer=page)
-        self.assertEqual([x[5] for x in self.logged(4)], [False, True, True, False])
+        asks = [
+            ("/main.dart.wasm", {"Referer": page}),
+            ("/small.json", {"Referer": page, "Service_Worker": "script"}),
+            ("/main.dart.wasm", {"Referer": worker}),
+            ("/assets/art.webp", {"Referer": page}),
+        ]
+        for count, (path, headers) in enumerate(asks, 1):
+            self.ask(port, path, **headers)
+            lines = self.logged(count)  # written after the answer, on its own thread
+        self.assertEqual([x[5] for x in lines], [False, True, True, False])
 
     def test_an_answer_the_browser_drops_is_written_down_as_dropped(self):
         port = self.serve(net={"latency": 0, "down": 40_000})

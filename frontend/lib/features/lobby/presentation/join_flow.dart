@@ -12,11 +12,13 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/storage/tab_storage_provider.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
 import '../domain/where_am_i.dart';
 import 'lobby_notifier.dart';
+import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 
 part 'join_flow.g.dart';
@@ -145,6 +147,7 @@ class JoinFlow extends _$JoinFlow {
   Future<bool> start(String name) => _run(JoinWay.start, name, (door) async {
     final lobby = await ref.read(lobbyServiceProvider).createTable(door);
     ref.read(lobbySeedProvider).put(lobby, settled: true);
+    Sounds.opened(lobby.code);
     return lobby;
   });
 
@@ -211,6 +214,7 @@ class JoinFlow extends _$JoinFlow {
     if (state.busy != null) return false;
     _again = () => _run(way, name, sit);
     state = JoinFlowState(busy: way);
+    ref.read(tableSendingsProvider.notifier).dropAll();
     ref.read(lobbySeedProvider).clear();
     ref.read(seatSeedProvider).clear();
     try {

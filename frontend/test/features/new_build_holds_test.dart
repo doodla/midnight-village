@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/storage/tab_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage_provider.dart';
@@ -8,6 +11,7 @@ import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/new_build_provider.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/scan_session.dart';
+import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
 
 /// What the app will not reload away on the first screen, and what survives
 /// the reload when it does, with the app's own providers: the clock is the
@@ -101,6 +105,34 @@ void main() {
         });
       });
     }
+
+    test('a Leave with no answer yet, between two sendings: no reload until '
+        'it is over', () {
+      fakeAsync((async) {
+        final tab = _Tab();
+        final container = tab.open(async);
+        final sendings = container.read(tableSendingsProvider.notifier);
+        unawaited(
+          sendings
+              .send<bool>(
+                TableTap.leave,
+                'K7QX4M',
+                (_) => throw const NetworkException('no line'),
+              )
+              .then((_) {}, onError: (_) {}),
+        );
+        tab.settle(async);
+        final watch = container.read(newBuildProvider)!..seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
+        sendings.dropAll();
+        watch
+          ..seen(AppScreen.table)
+          ..seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, ['new']);
+      });
+    });
 
     test('the camera scanner open is not closed by a reload', () {
       fakeAsync((async) {

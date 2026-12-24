@@ -329,6 +329,7 @@ const apiWords = {
   'ready',
   'recent-games',
   'refresh',
+  'rename',
   'report',
   'results',
   'reveal-votes',
