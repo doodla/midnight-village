@@ -45,8 +45,8 @@ env:
   # The two addresses the app is built with (docs/dev/deploy-vercel.md).
   API_ORIGIN: https://midnight-village-anthelion.vercel.app
   PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
-  # GitHub's store of saved files, when busy, can leave a download hanging: 10 minutes
-  # unless told otherwise (#505).
+  # When GitHub's store of saved files refuses a download, the step waits this long before
+  # it goes on: 10 minutes unless told otherwise (#505).
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:

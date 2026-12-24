@@ -39,6 +39,16 @@ runs:
         echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
 
     - name: The NDK and CMake
+      id: ndk
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ${{ steps.sdk.outputs.home }}/ndk
+          ${{ steps.sdk.outputs.home }}/cmake
+        key: android-ndk-ours-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+
+    - name: The NDK and CMake, asked again
+      if: steps.ndk.outputs.cache-hit != 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: |

@@ -51,8 +51,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 env:
-  # GitHub's store of saved files, when busy, can leave a download hanging: 10 minutes
-  # unless told otherwise (#505).
+  # When GitHub's store of saved files refuses a download, the step waits this long before
+  # it goes on: 10 minutes unless told otherwise (#505).
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
