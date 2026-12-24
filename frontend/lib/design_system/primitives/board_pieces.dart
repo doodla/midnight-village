@@ -13,6 +13,7 @@ import 'fit_line.dart';
 import 'hanging_lantern.dart';
 import 'one_light.dart';
 import 'paper_light.dart';
+import 'torn_paper.dart';
 
 export 'board_card_back.dart';
 
@@ -513,7 +514,7 @@ class BoardFoot extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 DecoratedBox(
-                  decoration: ShapeDecoration(
+                  decoration: TornPaper(
                     shape: shape,
                     color: context.ground.ground,
                     shadows: [
