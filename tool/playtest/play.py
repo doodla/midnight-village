@@ -7,6 +7,7 @@ Exit 0 played with nothing wrong, 1 something was wrong, 2 not played.
 
 import argparse
 import asyncio
+import glob
 import json
 import os
 import sys
@@ -22,10 +23,22 @@ UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
 )
+ROW = 4  # screens to a row of a sheet
 CENTRE = ["Left", "Middle", "Right"]
 
 
-async def phone(browser, name, args, folder):
+async def phone(chromium, name, args, folder):
+    """A browser of its own: phones sharing one were photographed seconds behind."""
+    browser = await chromium.launch(
+        executable_path=args.chrome or None,
+        args=[
+            "--no-sandbox",
+            "--enable-unsafe-swiftshader",
+            "--ignore-gpu-blocklist",
+            "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows",
+        ],
+    )
     ctx = await browser.new_context(
         viewport={"width": args.width, "height": args.height},
         device_scale_factor=1,
@@ -51,16 +64,26 @@ def picks(act):
 
 
 async def choose(t, p, act):
+    if act is not None and (p.name, "half picked") in t.plan:
+        await p.pick(picks(act)[0])
+        await t.at(p, "half picked")
     """The picks of one turn, then the board's own button, then its result put away."""
     for word in picks(act):
-        await p.tap(f"^{word}\\b")
+        for _ in range(3):
+            if await p.pick(word):
+                break
+            t.note(f"{p.name}: a tap on {word} did nothing in 4 s")
     await p.shot("night picked")
-    await p.tap("^(See|Swap|Copy|Skip|Keep my card|Choose)\\b(?! a card| 1 more)")
+    named = ", ".join(picks(act))
+    button = "Skip|Keep my card|Choose for me" if act is None else f"\\w[\\w ]* {named}"
+    await p.tap(f"^({button})$")
 
 
 async def night_of(t, p, dealt, act):
     """One phone's night, as its own screen allows it."""
-    me = await t.me(p)
+    # The look stage is "night" to the server too, at window 0.
+    while not (me := await t.me(p))["current_wave"] and me["phase"] == "night":
+        await asyncio.sleep(0.2)
     if dealt[p.name] == "Doppelganger" and me["current_wave"] == 1:
         await choose(t, p, act["copy"])
         await p.wait("You copied|^Close$|Choose|Swap|See|sleeps", 20)
@@ -79,40 +102,55 @@ async def night_of(t, p, dealt, act):
         return
     await asyncio.sleep(1)
     await p.shot("night")
+    await t.at(p, "night")
     if (me["action_prompt"] or {}).get("chooses_left"):
         mine = act.get("then") if isinstance(act, dict) else act
         await choose(t, p, mine)
-        await asyncio.sleep(1)
+        await asyncio.sleep(3)
         await p.shot("night result")
+        await t.at(p, "chosen")
 
 
-async def look(p):
+async def look(t, p):
     await p.wait("Your card, hidden", 60)
+    await t.at(p, "card down")
     await p.shot("card down")
     await p.tap("Your card, hidden")
     await p.wait("^Ready$", 20, on=True)
     await p.shot("card up")
+    if (p.name, "card up") in t.plan:
+        await t.at(p, "card up")
+        if await p.says("Your card, hidden"):
+            await p.tap("Your card, hidden")
     await p.tap("^Ready$")
+    await t.at(p, "card seen")
 
 
-async def talk(p):
+async def talk(t, p):
     if await p.says("^Close$"):
         await p.tap("^Close$")
     await p.wait("^Ready to vote", 40)
     await p.shot("talk")
+    await t.at(p, "talk")
     await p.tap("^My night")
     await asyncio.sleep(1)
     await p.shot("my night")
     await p.tap("My night|^You ")
     await p.tap("^Ready to vote")
+    await t.at(p, "ready to vote")
 
 
-async def vote(p, target):
-    await p.wait("Who dies today", 40)
+async def vote(t, p, target):
+    await p.wait("^Pick a name", 40)
     await p.shot("vote")
     await p.tap(f"^{target or 'No one'}\\b")
+    if (p.name, "name picked") in t.plan:
+        await t.at(p, "name picked")
+        await p.wait("^Pick a name", 40)
+        await p.tap(f"^{target or 'No one'}\\b")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
+    await t.at(p, "voted")
 
 
 async def ended(t, game):
@@ -129,7 +167,7 @@ async def ended(t, game):
 
     async def see(p):
         await p.wait("^What happened", 60)
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(5)  # the dawn plays first
         await p.shot("end")
         banner = " / ".join(
             x for x in await p.text() if "hanged" in x or "win" in x or "lose" in x
@@ -142,6 +180,10 @@ async def ended(t, game):
             )
 
     await t.every(see)
+    for p in t.phones:
+        if (p.name, "end") in t.plan:
+            await t.at(p, "end")
+            await see(p)
     results = await t.call(t.host, "GET", f"/onuw/games/{t.game}/results/")
     if set(results["winning_teams"]) != teams:
         t.fault(
@@ -151,23 +193,48 @@ async def ended(t, game):
 
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
+    t.plan = g.get("plan", {})
+    for p in t.phones:
+        await t.at(p, "lobby")
     await t.deal(g["roles"], g["centre"], {**evenings.LENGTHS, **g.get("lengths", {})})
-    await t.every(look)
+    await t.every(lambda p: look(t, p))
     await t.phase("night")
     await t.every(lambda p: night_of(t, p, g["roles"], g["acts"].get(p.name)))
     await t.phase("discussion", 60)
-    await t.every(talk)
+    await t.every(lambda p: talk(t, p))
     await t.phase("voting")
-    await t.every(lambda p: vote(p, g["votes"][p.name]))
+    await t.every(lambda p: vote(t, p, g["votes"][p.name]))
     await t.phase("results")
     await ended(t, g)
 
 
-async def evening(browser, name, n, args):
+def sheets(folder, phones):
+    """Each phone's game on one sheet, its screens in order, for someone to look at."""
+    from PIL import Image
+
+    for p in phones:
+        for g in range(1, p.round + 1):
+            shots = [
+                Image.open(f)
+                for f in sorted(glob.glob(f"{folder}/{p.name}-g{g}-*.png"))
+            ]
+            if not shots:
+                continue
+            w, h = shots[0].size
+            rows = -(-len(shots) // ROW)
+            sheet = Image.new("RGB", (ROW * (w + 8), rows * (h + 8)), "white")
+            for i, shot in enumerate(shots):
+                sheet.paste(shot, (i % ROW * (w + 8), i // ROW * (h + 8)))
+            sheet.save(f"{folder}/sheet-{p.name}-g{g}.png")
+
+
+async def evening(chromium, name, n, args):
     e = evenings.EVENINGS[name]
     folder = f"{args.out}/{name}/{n}"
     os.makedirs(folder, exist_ok=True)
-    phones = [await phone(browser, who, args, folder) for who in e["players"]]
+    for old in glob.glob(f"{folder}/*.png") + glob.glob(f"{folder}/*.txt"):
+        os.remove(old)  # an earlier run's, or its screens would mix with these
+    phones = [await phone(chromium, who, args, folder) for who in e["players"]]
     t, began = Table(args.api, phones), time.time()
     try:
         await t.sit()
@@ -175,6 +242,8 @@ async def evening(browser, name, n, args):
             if i:
                 await t.host.tap("^Play again")
                 await t.every(lambda p: p.wait("^Leave$|^Start the game", 60))
+            for p in phones:
+                p.round = i + 1
             await game(t, g)
     except Fault as f:
         t.fault(str(f))
@@ -185,7 +254,8 @@ async def evening(browser, name, n, args):
             f.writelines(json.dumps(h) + "\n" for h in p.heard)
         for x in dict.fromkeys(p.errors):
             print(f"  {p.name} console: {x}")
-        await p.ctx.close()
+        await p.ctx.browser.close()
+    sheets(folder, phones)
     print(
         f"{name} #{n}: {'FAULTS ' + str(len(t.faults)) if t.faults else 'ok'}, "
         f"{time.time() - began:.0f} s, screens in {folder}",
@@ -204,6 +274,7 @@ async def main():
     a.add_argument("--height", type=int, default=915)
     a.add_argument("--api", default="http://127.0.0.1:8011")
     a.add_argument("--app", default="http://127.0.0.1:8012")
+    a.add_argument("--chrome", default="", help="the browser (Playwright's own)")
     a.add_argument("--out", default="frontend/build/playtest_table")
     args = a.parse_args()
     names = (
@@ -211,17 +282,9 @@ async def main():
     )
     bad = 0
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            args=[
-                "--no-sandbox",
-                "--enable-unsafe-swiftshader",
-                "--ignore-gpu-blocklist",
-            ]
-        )
         for name in names:
             for n in range(1, args.times + 1):
-                bad += bool(await evening(browser, name, n, args))
-        await browser.close()
+                bad += bool(await evening(p.chromium, name, n, args))
     return 1 if bad else 0
 
 

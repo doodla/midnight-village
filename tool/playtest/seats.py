@@ -15,27 +15,42 @@ import time
 
 import httpx
 
-FIND = r"""([re, any]) => {
+# A node's own words: its label, or its text when no other node is inside it.
+WORDS = r"""
+  const parts = ':is(flt-semantics, input, h1, h2, h3, h4)';
+  const nodes = Array.from(document.querySelectorAll('flt-semantics-host ' + parts));
+  const words = e => (e.getAttribute('aria-label') || (e.querySelector(parts) ? '' : e.textContent) || '').trim();
+  const off = e => e.getAttribute('aria-disabled') === 'true';
+"""
+FIND = (
+    "(re) => {"
+    + WORDS
+    + r"""
   const rx = new RegExp(re);
-  for (const e of document.querySelectorAll('flt-semantics-host flt-semantics, flt-semantics-host input')) {
-    const label = ((e.getAttribute('aria-label') || '') || (e.childElementCount ? '' : e.innerText || '')).trim();
-    if (!rx.test(label)) continue;
+  for (const e of nodes) {
+    if (!rx.test(words(e))) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
-    return {x: r.x, y: r.y, w: r.width, h: r.height, label, off: e.getAttribute('aria-disabled') === 'true'};
+    return {x: r.x, y: r.y, w: r.width, h: r.height, label: words(e), off: off(e)};
   }
   return null;
 }"""
-TEXT = r"""() => Array.from(document.querySelectorAll('flt-semantics-host flt-semantics, flt-semantics-host input'))
-  .map(e => ((e.getAttribute('aria-label') || '') || (e.childElementCount ? '' : e.innerText || '')).trim()
-       + (e.getAttribute('aria-disabled') === 'true' ? ' [off]' : ''))
-  .filter(t => t && t !== '[off]')"""
-SEMANTICS = r"""() => { const p = document.querySelector('flt-semantics-placeholder');
-  if (!p) return false; p.click(); return true; }"""
+)
+TEXT = (
+    "() => {"
+    + WORDS
+    + " return nodes.filter(words).map(e => words(e) + (off(e) ? ' [off]' : '')); }"
+)
+PLACEHOLDER = "() => !!document.querySelector('flt-semantics-placeholder')"
 
 
 class Fault(Exception):
     """The table is not where the script expected: something to look at."""
+
+
+def still(words):
+    """A screen's words without its clock."""
+    return [w for w in words if not re.fullmatch(r"\d+ s|\d+:\d\d", w)]
 
 
 class Phone:
@@ -44,11 +59,19 @@ class Phone:
         self.folder, self.app = folder, app
         self.user, self.token, self.code, self.game = None, None, None, None
         self.heard, self.shots, self.errors = [], 0, []
+        self.round = 1
+        self._listen(page)
+
+    def _listen(self, page):
         page.on("console", self._console)
-        page.on("pageerror", lambda e: self.errors.append(f"page error: {e}"))
+        page.on("pageerror", self._broke)
         page.on("request", self._request)
         page.on("response", lambda r: asyncio.ensure_future(self._response(r)))
         page.on("websocket", self._socket)
+
+    def _broke(self, e):
+        self.errors.append(f"page error: {e}")
+        self.heard.append((time.time(), "page error", f"{e}\n{e.stack}"))
 
     def _console(self, m):
         if m.type == "error":
@@ -83,19 +106,35 @@ class Phone:
         await self.page.goto(self.app + path, wait_until="commit")
         await self.read_on()
 
+    async def reload(self):
+        await self.page.reload(wait_until="commit")
+        await self.read_on()
+
+    async def second_tab(self):
+        """The game opened again beside the first tab, which stays open; play goes on here."""
+        self.page = await self.ctx.new_page()
+        self._listen(self.page)
+        self.cdp = await self.ctx.new_cdp_session(self.page)
+        await self.open()
+
     async def read_on(self):
+        """The app's words on, as a screen reader's touch turns them on; the first touch
+        can come before the app listens, so until there are words."""
+        size = self.page.viewport_size or {"width": 411, "height": 915}
         end = time.time() + 90
         while time.time() < end:
-            if await self.page.evaluate(SEMANTICS):
+            if await self.text():
                 return
-            await asyncio.sleep(0.2)
-        raise Fault(f"{self.name}: the app never drew")
+            if await self.page.evaluate(PLACEHOLDER):
+                await self.touch(size["width"] / 2, size["height"] / 2)
+            await asyncio.sleep(0.5)
+        raise Fault(f"{self.name}: the app never said a word")
 
     async def text(self):
         return await self.page.evaluate(TEXT)
 
     async def says(self, pattern):
-        return await self.page.evaluate(FIND, [pattern, 1])
+        return await self.page.evaluate(FIND, pattern)
 
     async def wait(self, pattern, most=30, on=False):
         end = time.time() + most
@@ -123,9 +162,27 @@ class Phone:
         await self.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
         return box
 
+    async def pick(self, word):
+        """Tap a card once its picture is up, as a player would; did the words answer?"""
+        await self.wait(f"^{word}(,|$)", on=True)
+        await self.page.screenshot()
+        await self.page.screenshot()
+        before = still(await self.text())
+        await self.tap(f"^{word}(,|$)")
+        end = time.time() + 4
+        while time.time() < end:
+            if still(await self.text()) != before:
+                return True
+            await asyncio.sleep(0.1)
+        return False
+
     async def shot(self, what):
         self.shots += 1
-        file = f"{self.folder}/{self.name}-{self.shots:02d}-{re.sub(r'[^a-z0-9]+', '-', what.lower())}"
+        file = f"{self.folder}/{self.name}-g{self.round}-{self.shots:02d}-{re.sub(r'[^a-z0-9]+', '-', what.lower())}"
+        # The first picture is the frame before the last touch's: thrown away. Then as
+        # long as the screen takes to settle: early pictures looked like faults.
+        await self.page.screenshot()
+        await asyncio.sleep(2.5)
         await self.page.screenshot(path=file + ".png")
         with open(file + ".txt", "w") as f:
             f.write("\n".join(await self.text()))
@@ -167,6 +224,21 @@ class Table:
         self.by = {p.name: p for p in phones}
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
+        self.plan = {}
+
+    async def at(self, phone, stage):
+        """What the game plans for this phone at this moment: a reload, a second tab."""
+        act = self.plan.get((phone.name, stage))
+        if not act:
+            return
+        began = time.time()
+        await getattr(phone, act)()
+        await asyncio.sleep(2)
+        self.note(f"{phone.name}: {act} at {stage}, {time.time() - began - 2:.0f} s")
+        await phone.shot(f"after {act} {stage}")
+
+    def note(self, words):
+        print("  NOTE", words, flush=True)
 
     def fault(self, words):
         self.faults.append(words)

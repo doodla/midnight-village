@@ -46,8 +46,7 @@ class ReferenceGames(unittest.TestCase):
                 dead = reckon.deaths(votes, cards, copied)
                 self.assertEqual(sorted(dead), sorted(game["dead"]))
                 teams, won = reckon.winners(cards, copied, dead)
-                named = {"neutral": "tanner"}
-                self.assertEqual({named.get(t, t) for t in teams}, set(game["winners"]))
+                self.assertEqual(teams, set(game["winners"]))
                 self.assertEqual(sorted(won), sorted(game["won"]))
                 played += 1
         self.assertGreaterEqual(played, 24)

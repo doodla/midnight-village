@@ -17,10 +17,10 @@ A leak is never described here before it is fixed.
 
 | # | Evening | State |
 |---|---|---|
-| 1 | The movers on each other's cards: Robber, Troublemaker, Drunk, Insomniac | next |
-| 2 | Odd endings: Minion with no Werewolf, Tanner hanged, the Hunter's pick, nobody hanged | |
-| 3 | The Doppelganger as each of the 11 roles | |
-| 4 | Reload in each stage, and a second tab | |
+| 1 | The movers on each other's cards: Robber, Troublemaker, Drunk, Insomniac | played |
+| 2 | Odd endings: Minion with no Werewolf, Tanner hanged, the Hunter's pick, nobody hanged | played |
+| 3 | The Doppelganger as each of the 11 roles | playing |
+| 4 | Reload in each stage, and a second tab | next |
 | 5 | The network gone for 5 and for 40 seconds, in each stage | |
 | 6 | Someone leaves, joins late, never opens the game; the host leaves between games | |
 | 7 | 3 and 10 players, long names, 360 x 640, large text | |
@@ -30,8 +30,16 @@ A leak is never described here before it is fixed.
 
 ## Rounds
 
+All at normal speed on the WebAssembly build, 411 x 915, unless a line says otherwise.
+
 | Round | Played | Found |
 |---|---|---|
+| 1 | The movers, twice whole, two games each | Nothing: every card, death and winner right on every phone |
+| 2 | Odd endings, twice whole, two games each | Nothing: Minion alone, Tanner hanged and the Hunter's pick all end right |
+| 3 | The Doppelganger as Drunk, Troublemaker, Mason, Hunter, Tanner and Villager, once each | Nothing in the results |
+
+Faults of the bench that looked like the game's: on a busy machine the picture comes seconds after the words, so a
+card tapped by its words alone was not drawn yet and the tap was lost; the bench now waits for the picture.
 
 ## Still unplayed
 

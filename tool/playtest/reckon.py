@@ -6,7 +6,7 @@ act} where an act is what the player picked: a player's name, a pair of names, a
 index, a pair of indices, or None. A Doppelganger's act is {"copy": name, "then": act}.
 """
 
-VILLAGE, WEREWOLF, ALONE = "village", "werewolf", "neutral"
+VILLAGE, WEREWOLF, ALONE = "village", "werewolf", "tanner"
 ORDER = ["Robber", "Troublemaker", "Drunk"]
 
 

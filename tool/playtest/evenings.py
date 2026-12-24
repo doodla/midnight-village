@@ -68,3 +68,75 @@ EVENINGS = {
         ],
     },
 }
+
+
+def copies(role, then=None, **votes):
+    """Ada the Doppelganger copies Bea's `role`; Cal robs Dan when there is a Robber left."""
+    third = "Troublemaker" if role == "Robber" else "Robber"
+    roles = {"Ada": "Doppelganger", "Bea": role, "Cal": third, "Dan": "Villager"}
+    centre = ["Insomniac" if role == "Seer" else "Seer", "Villager", "Werewolf"]
+    if role == "Mason":  # Masons come in pairs
+        centre[1] = "Mason"
+    acts: dict = {"Ada": {"copy": "Bea", "then": then}}
+    acts["Cal"] = ["Bea", "Dan"] if third == "Troublemaker" else "Dan"
+    acts |= {"Bea": 1} if role == "Drunk" else {}
+    said = {"Ada": "Bea", "Bea": "Ada", "Cal": "Ada", "Dan": "Ada", **votes}
+    return g(roles, centre, acts, said)
+
+
+# Every role she can copy, three to an evening, four at the table. She is hanged in most,
+# so the end says what the card she copied counts as.
+FOUR = ["Ada", "Bea", "Cal", "Dan"]
+EVENINGS["copies_seer"] = {
+    "players": FOUR,
+    "games": [copies("Seer", "Dan"), copies("Seer", [0, 2]), copies("Insomniac")],
+}
+EVENINGS["copies_movers"] = {
+    "players": FOUR,
+    "games": [
+        copies("Drunk", 2),
+        copies("Troublemaker", ["Bea", "Dan"]),
+        copies("Mason"),
+    ],
+}
+EVENINGS["copies_quiet"] = {
+    "players": FOUR,
+    "games": [copies("Hunter"), copies("Tanner"), copies("Villager")],
+}
+EVENINGS["copies_wolves"] = {
+    "players": FOUR,
+    "games": [copies("Werewolf"), copies("Minion"), copies("Robber", "Dan")],
+}
+
+# A phone reloaded, or the game opened in a second tab, at each moment of a game.
+MOMENTS = [
+    ("Bea", "lobby"),
+    ("Ada", "card down"),
+    ("Bea", "card up"),
+    ("Cal", "card seen"),
+    ("Dan", "night"),
+    ("Bea", "half picked"),
+    ("Cal", "chosen"),
+    ("Ada", "talk"),
+    ("Dan", "ready to vote"),
+    ("Cal", "name picked"),
+    ("Bea", "voted"),
+    ("Ada", "end"),
+]
+SAT = (
+    {"Ada": "Seer", "Bea": "Troublemaker", "Cal": "Robber", "Dan": "Werewolf"},
+    ["Werewolf", "Villager", "Drunk"],
+    {"Ada": "Dan", "Bea": ["Ada", "Dan"], "Cal": "Bea", "Dan": 1},
+    {"Ada": "Dan", "Bea": "Ada", "Cal": "Ada", "Dan": "Cal"},
+)
+for word, act in (("reloads", "reload"), ("tabs", "second_tab")):
+    EVENINGS[word] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan=dict.fromkeys(MOMENTS, act),
+                lengths={"night_wave_seconds": 180},
+            )
+        ],
+    }
