@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
@@ -416,6 +417,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           );
 
     final outline = decorated(false).padding.vertical;
+    final onTap = _acts ? FootGuardScope.telling(context, _onTap) : _onTap;
 
     return Semantics(
       button: true,
@@ -430,7 +432,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           : widget.detail,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.
-      onTap: _onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         enabled: widget.phase != ButtonPhase.done,
@@ -445,7 +447,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: _onTap,
+                onTap: onTap,
                 focusColor: onPaper ? Colors.transparent : null,
                 hoverColor: onPaper ? Colors.transparent : null,
                 onFocusChange: (value) => setState(() => _focused = value),

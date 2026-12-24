@@ -27,7 +27,8 @@ import '../../../helpers/shell_setup.dart';
 // or later) and with reduce motion. A touch on a part that has not stood
 // ends the dawn at once and is that control's press. Main answered Ready
 // 311 ms, "My night" 197, a name tag 108 and a deck pile 49 ms after the
-// table's word (the review at 310501a7b).
+// table's word (the review at 310501a7b). Ready alone takes none in the first
+// half second (`FootGuard`): it stands where the night's button was.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -164,8 +165,27 @@ void main() {
   ];
   for (final control in _controls) {
     for (final path in paths) {
-      final after = [0, 20, 100, 200, 300];
-      for (final wait in after) {
+      for (final wait in [0, 20, 100, 200, 300, 500]) {
+        if (control.name == 'Ready' &&
+            path.late + wait < Motion.footWakes.inMilliseconds) {
+          testWidgets('Ready, ${path.name}: a touch ${wait}ms after it is '
+              'there was the night\'s, and does nothing', (tester) async {
+            final s = await _atNight(tester, still: path.still);
+            await _dawn(tester, s, late: _ms * path.late);
+            await tester.pump(_ms * wait);
+            final found = control.find();
+            final at = tester.getCenter(found);
+            expect(_reaches(tester, found, at), isFalse);
+            expect(await control.press(tester, s, at), isFalse);
+            expect(
+              find.byType(SkyStage),
+              path.still ? findsNothing : findsOneWidget,
+              reason: 'the dawn goes on',
+            );
+            await s.close(tester);
+          });
+          continue;
+        }
         testWidgets('${control.name}, ${path.name}: a touch ${wait}ms after '
             'it is there answers at once', (tester) async {
           final s = await _atNight(tester, still: path.still);

@@ -64,7 +64,7 @@ import 'your_card_screen.dart';
 ///   the arriving one stands up (at the nightfall and the dawn, its button
 ///   first). 04 to the board carries the card. With reduce motion it is
 ///   instant. Every control of the arriving screen takes a touch from the
-///   first frame: the touch settles the change
+///   first frame (its foot: `FootGuard`): the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
 ///   data stands up on its frame from when it comes (04, 09 and the end
@@ -111,6 +111,11 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// The night board that is up, and what it hands on.
   final _turn = BoardTurn();
+
+  /// The board was up past its turn with a card open: inside the night only
+  /// the player's touch puts that away, and it brings the next screen. The
+  /// talk comes by itself, the card over it.
+  var _keptOpen = false;
 
   void _keep(BoardKeep keeps) {
     // A board on its way out says nothing more.
@@ -270,6 +275,9 @@ class _TableShellState extends ConsumerState<TableShell>
           ref.read(liveGameProvider(gameId).notifier).missedOpening,
     );
     final kept = shown == null ? null : _turn.kept(shown.screen, game?.me);
+    final putAway =
+        _keptOpen && kept == null && _turn.keeps == BoardKeep.nothing;
+    _keptOpen = kept != null && _turn.keeps == BoardKeep.open;
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
         _turn.key!,
@@ -334,6 +342,9 @@ class _TableShellState extends ConsumerState<TableShell>
                     landed: (played, to) =>
                         TableChanges.landed(played, to.screen),
                     changeBetween: changeBetween,
+                    byHand: (from, to) => putAway && to.screen != AppScreen.talk
+                        ? true
+                        : TableChanges.byHand(from.screen, to.screen),
                     // Every card of the game, on every screen of it, has the
                     // game's one back; the screens that are not a game's (01 to
                     // 03) the fallback.
