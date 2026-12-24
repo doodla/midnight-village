@@ -10,7 +10,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 1. **How words are counted.** A word is a whitespace-split piece with a letter in it ("Cleo's" is one).
    Exempt: placeholders (`{name}`), the 12 role names and plurals, "Midnight Village", the table code, digits, glyphs.
    A held face counts with the screen under it. A banner has its own budget of 6 words, its button included.
-   Screen-reader labels are not counted but stay 8 words or fewer.
+   Screen-reader labels are not counted but stay 8 words or fewer. A role card's sentences have no limit (rule 9).
 2. **Say little, and say when you say more.** A screen has no fixed number of words. A change that adds words a
    player reads says why under "Words added" in its pull request (`tool/words_added.py`; `just handover` prints it).
 3. **Headlines.** One per screen, at most 5 words.
@@ -56,8 +56,9 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
-9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
-   today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
+9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
+   text"). No "!", "please", "Are you sure" or "you can". The only question is "Who dies today?", and on the role
+   cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
@@ -147,28 +148,34 @@ server adds later throws in a player's hand.
 
 ### Role text (single source for the 04 face, 03b and the role name on faces)
 
-Laid out in rows (owner, 24 November 2026: easier to parse): the tag over the name, then a label column (`DeckCopy.night`, the Hunter's `DeckCopy.vote`,
-`RoleCopy.winsLabel`) beside one short line per case, then the shared line `RoleCopy.shared` across the width, a rule
-of the game rather than of the role. Form parts them, not words: no role gained words.
+One card for 04, the held `NightCopy.you` and 03b (24 December 2026), the same places on all 12 roles:
+1. The name at the left, its team's tag at the right. A long name is set smaller, never cut.
+2. The act: the player's own card, large, with `NightCopy.you` on its strip (red paper for the two on the Werewolf
+   team only), beside it a picture of what the role does, then `RoleCopy.tonight` (`RoleCopy.atNight` on 03b) and
+   its words. A role that sleeps has a moon and `RoleCopy.sleep` large.
+3. The Hunter's alone: `RoleCopy.vote`, a face-down card with the death ribbon on a thread from the own card.
+4. The win: one small card, and `RoleCopy.winsIf` or `RoleCopy.wins`.
+5. `RoleCopy.morning`, words only.
+
+The card is one height for every role in a game on a given phone and text size; spare room goes to the own card's art, which is
+never cropped. The cards in the center are always drawn as three. Its words are whole sentences: rule 9's 8 words
+do not hold for them (operator, 24 December 2026), and for nothing else.
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
-On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look):
-the team's word once, then one card each, all alike, yours first and named `NightCopy.you`. Alone: your card and `NightCopy.onlyYou`; what a
-lone Werewolf may do is said by the board's title and button, never by the face. A Minion's own card is small, set apart under her
-Werewolves; with none, `NightCopy.noWerewolves` is over it. Where room runs out her picture goes before theirs. The face
-never covers the board's title or clock.
-On a Doppelganger's card her new role is the news: it leads, the same cards small in one row under it. The Minion is never among her Werewolves.
+On the held face each of them is a card with a name, whole, where the act's picture stands, and the words beside say only what
+they are. Alone: the usual words, with `NightCopy.onlyYou` where the others would stand, beside the three center cards for a
+lone Werewolf; a Minion with none: `NightCopy.noWerewolves`. The face never covers the board's title or clock.
+On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name, and what she saw or did takes
+the place of tonight's words. A copied Drunk and a copied Insomniac have a morning of their own
+(`RoleCopy.copiedDrunkMorning`, `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
+The Minion is never among her Werewolves.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
-1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
-2. Doppelganger "Act as that role": a copied Werewolf, Mason or Insomniac acts later, not at once.
-3. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if he dies too.
+1. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if she dies too.
    Unsaid: a Doppelganger's second Minion does not count.
-4. Hunter "your pick": an unlocked pick counts too, so "pick" is exact. It sits under `DeckCopy.vote`: he sleeps.
-5. Insomniac "At dawn": the end of window 2.
-6. Robber and Drunk carry the Village line, because the shared line covers their change of team.
+2. Hunter "voted for": an unlocked pick counts too.
 
 ### 07 faces (and the window pages in 08)
 

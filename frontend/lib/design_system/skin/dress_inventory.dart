@@ -118,7 +118,7 @@ const inventory = <PartEntry>[
     part: PaperPart.tag,
     plain: 'flat fill in ink (danger for the Werewolf team)',
     paper:
-        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner umber',
+        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner and the Doppelganger a neutral dark grey (`PaperParts.neutralTag`)',
   ),
   PartEntry(
     'YouTag',
@@ -197,16 +197,15 @@ const inventory = <PartEntry>[
     'HeldFace',
     'faces/held_face.dart',
     plain:
-        'the role card: portrait with a hairline frame, a rule above the text',
+        'the role card (`RoleStepsCard`), or a result: a portrait with a hairline frame, a rule above the text',
     paper:
-        'the role card on paper, no frame and no rule; the same name, tag and rows as the sheet (`RoleHead`, `RoleRules`); the art of each role whole, in a window of its own shape',
+        'the role card on paper, no frame and no rule: the player\'s own card and the act pictured beside it, the same as on the sheet (`RoleStepsCard`); the art of each role whole, in a window of its own shape',
   ),
   PartEntry(
     'RoleSheetBody',
     'primitives/role_sheet_body.dart',
-    plain: 'portrait, tags and the role\'s words on paper',
-    paper:
-        'the same on paper: the team tag above the name (`RoleHead`), the rows of small labels and short lines (`RoleRules`), the portrait a deckled picture',
+    plain: 'the role card (`RoleStepsCard`) on the sheet\'s paper',
+    paper: 'the same, without the held card\'s torn edge',
   ),
   PartEntry(
     'PeekBox',
@@ -547,6 +546,8 @@ const notAComponent = <String, String>{
   'primitives/screen_lantern.dart':
       'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
   'primitives/layered_art.dart': 'the layered village art',
+  'primitives/balanced_text.dart':
+      'a paragraph that never ends on one word alone; draws only words',
   'primitives/mood.dart': 'the dressed screen\'s light behind everything',
   'primitives/nudge.dart': 'a short shake; draws nothing',
   'primitives/one_light.dart':
@@ -555,8 +556,6 @@ const notAComponent = <String, String>{
   'primitives/paper_grain.dart': 'the paper\'s grain tile',
   'primitives/paper_light.dart': 'the screen\'s one light',
   'primitives/paper_piece.dart': 'the body of every paper component',
-  'primitives/role_rules.dart':
-      'the role text\'s rows, part of `HeldFace` and `RoleSheetBody`; draws only words',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',

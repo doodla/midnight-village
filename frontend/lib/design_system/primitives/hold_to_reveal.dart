@@ -118,7 +118,9 @@ class HoldToReveal extends StatefulWidget {
   /// shows, over what lies under the card ([HeldFace.readable]). The same
   /// whatever the secret.
   final double reach;
-  final FaceContent face;
+
+  /// Null: not known yet, and the [cover] does not open.
+  final FaceContent? face;
 
   /// What this is ("Your card", "You", "My night"): its spoken name.
   final String target;
@@ -192,7 +194,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _open() {
-    if (_covered || _shown == _Shown.opened) return;
+    if (_covered || widget.face == null || _shown == _Shown.opened) return;
     _stay();
     final wasVisible = _visible;
     setState(() {
@@ -234,7 +236,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   bool get _covered => ModalRoute.of(context)?.isCurrent == false;
 
   void _show(_Shown how, Offset anchor) {
-    if (_covered) return;
+    if (_covered || widget.face == null) return;
     widget.onRevealed?.call();
     final wasVisible = _visible;
     setState(() {
@@ -284,7 +286,6 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (mounted && !_visible && _portal.isShowing) _portal.hide();
   }
 
-  /// [touch], in the cover's own box, as a share of its size.
   /// Where [touch] is on the card, as a share of its size where it was last
   /// laid out (a hold is taken at the start of a frame, before its layout).
   Offset _shareOf(Offset touch) {
@@ -512,7 +513,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     back: widget.cover,
     face: (context) => IgnorePointer(
       child: HeldFace(
-        content: widget.face,
+        content: widget.face!,
         page: math.max(0, _showings - 1),
         announce: _shown == _Shown.activated,
         fill: true,
@@ -539,7 +540,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       ),
     );
     final top = math.max(
-      padding.top + HeldFace.topRoom(context, widget.face),
+      padding.top + HeldFace.topRoom(context, widget.face!),
       _clearOf(context),
     );
     final bottom = screen.height - padding.bottom - Space.sm;
@@ -548,9 +549,12 @@ class _HoldToRevealState extends State<HoldToReveal>
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
     // No finger is on a card that opened by itself: short of room above the
-    // held card it reaches down over it, as far as its lower edge.
+    // held card it reaches down over it, as far as its lower edge. A role's
+    // card also reaches down under a finger, as 04's lies under it, where its
+    // words would else be under the reading floor.
+    final own = HeldFace.leastTall(widget.face!);
     final reaches = widget.clearOf == null || _shown == _Shown.held
-        ? aboveEnds
+        ? math.max(aboveEnds, math.min(bottom, top + own))
         : math.min(
             MatrixUtils.transformPoint(
               info.childPaintTransform,
@@ -570,7 +574,7 @@ class _HoldToRevealState extends State<HoldToReveal>
           maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
         ),
         child: HeldFace(
-          content: widget.face,
+          content: widget.face!,
           page: math.max(0, _showings - 1),
           announce: _shown == _Shown.activated,
         ),
