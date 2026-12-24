@@ -337,3 +337,23 @@ for left in ("", "_left"):
                 )
             ],
         }
+
+# The other taps that change a game, lost for 40 s: the Robber's, the Drunk's, the
+# Doppelganger's copy (her window made long enough to be told again), Ready on Your card.
+DRUNK = (
+    {"Ada": "Seer", "Bea": "Troublemaker", "Cal": "Robber", "Dan": "Drunk"},
+    ["Werewolf", "Villager", "Werewolf"],
+    {"Ada": "Cal", "Bea": ["Ada", "Cal"], "Cal": "Bea", "Dan": 0},
+    {"Ada": "Dan", "Bea": "Dan", "Cal": "Dan", "Dan": "Ada"},
+)
+for left in ("", "_left"):
+    long = {"voting_seconds": 60, "night_wave_seconds": 40}
+    long["night_doppelganger_window_seconds"] = 75
+    more = {"taps_again": not left, "lengths": long}
+    for name, game in {
+        "rob_40": g(*SAT, plan={("Cal", "choice"): ("cut", (40,))}, **more),
+        "drunk_40": g(*DRUNK, plan={("Dan", "choice"): ("cut", (40,))}, **more),
+        "copy_40": copies("Hunter", plan={("Ada", "choice"): ("cut", (40,))}, **more),
+        "ready_40": g(*SAT, plan={("Bea", "ready"): ("cut", (40,))}, **more),
+    }.items():
+        EVENINGS[f"lost_{name}{left}"] = {"players": FOUR, "games": [game]}

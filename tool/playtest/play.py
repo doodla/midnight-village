@@ -7,6 +7,7 @@ Exit 0 played with nothing wrong, 1 something was wrong, 2 not played.
 
 import argparse
 import asyncio
+import copy
 import glob
 import json
 import os
@@ -104,6 +105,12 @@ async def night_of(t, p, dealt, act):
             await p.tap(f"^\\w[\\w ]* {act['copy']}$")
         elif not act.get("by_server"):
             await choose(t, p, act["copy"])
+            if (p.name, "choice") in t.plan:
+                await landed(t, p, "copy")
+                now = {q["user_id"]: q for q in (await t.oracle())["players"]}
+                if now[p.user]["doppelganger_copied_role"] != dealt[act["copy"]]:
+                    act["by_server"] = True
+                    t.fault(f"{p.name}: the copy she chose never reached the server")
         # Out of time, the server copies for her and the card opens the same way.
         # Its words are for the eye: a card that opens by itself is never read aloud.
         try:
@@ -193,7 +200,9 @@ async def talk(t, p):
 
 async def just_before(t, p, stage):
     """A planned cut the moment before a tap, so the tap itself goes into the dead line."""
-    if act := t.plan.get((p.name, stage)):
+    act = t.plan.get((p.name, stage))
+    if act and (p.name, stage) not in t.fired:  # once: a Doppelganger may choose twice
+        t.fired.add((p.name, stage))
         await t.do(p, act)
         t.note(f"{p.name}: {act} just before {stage}")
 
@@ -202,9 +211,9 @@ def counted(me, stage):
     """Whether the server has this phone's Ready, Ready to vote or vote, or is past it."""
     if stage == "look":
         return me["phase"] != "night" or me["current_wave"] or me["ready"]
-    if stage == "night":
-        prompt = me["action_prompt"] or {}
-        return me["phase"] != "night" or not prompt.get("chooses_left")
+    if stage in ("copy", "night"):
+        over = me["phase"] != "night" or (stage == "copy" and me["current_wave"] != 1)
+        return over or not (me["action_prompt"] or {}).get("chooses_left")
     if stage == "talk":
         return me["phase"] != "discussion" or me["ready"]
     return me["phase"] != "voting" or (me["my_vote"] or {}).get("locked")
@@ -216,7 +225,7 @@ async def landed(t, p, stage):
     a game with `taps_again` False). False when the stage ended without it."""
     began, shown, tapped = time.time(), None, False
     offers = ("Try again", "Ready", "Vote", "Change", "Chosen")
-    during = {"look": "night", "night": "night", "talk": "discussion", "vote": "voting"}
+    during = {"talk": "discussion", "vote": "voting"}.get(stage, "night")
     while time.time() - began < 200:
         me = await t.me(p)
         if counted(me, stage):
@@ -224,7 +233,7 @@ async def landed(t, p, stage):
                 t.note(
                     f"{p.name}: {stage} over or counted, {time.time() - began:.0f} s"
                 )
-            return shown is None or me["phase"] == during[stage]
+            return shown is None or me["phase"] == during
         seen = await p.text()
         said = [w for w in seen if w.startswith((*offers, "Not sent"))]
         if said != shown:
@@ -252,6 +261,12 @@ async def vote(t, p, target):
         await t.at(p, "name picked")
         if await p.says("^Pick a name"):  # the pick was not kept
             await p.tap(f"^{target or 'No one'}\\b")
+    if (p.name, "vote") in t.plan:
+        await asyncio.sleep(
+            3
+        )  # the pick is stored first: a vote waits behind a lost one
+        if not (await t.me(p))["my_vote"]:
+            raise Fault(f"{p.name}: the pick was not stored before the cut")
     await just_before(t, p, "vote")
     await p.tap("^Vote for")
     await asyncio.sleep(0.5)
@@ -286,6 +301,12 @@ async def ended(t, game):
                     n for n, r in game["roles"].items() if r == copy
                 )
     want, centre, copied = reckon.night(game["roles"], game["centre"], acts)
+    for name in t.missed & {n for n, role in game["roles"].items() if role == "Drunk"}:
+        for card in range(3):  # a Drunk who did not choose may be swapped by the server
+            got = reckon.night(game["roles"], game["centre"], acts | {name: card})
+            if got[0] == cards:
+                want, centre, copied = got
+                t.note(f"{name}: the server took center card {card} for them")
     if cards != want:
         t.fault(f"final cards {cards}, by the rules {want}")
     if truth["center_cards"] != centre:
@@ -329,6 +350,7 @@ async def ended(t, game):
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
     t.plan, t.pace, t.missed = g.get("plan", {}), g.get("pace", 0), set()
+    t.fired = set()
     t.taps_again = g.get("taps_again", True)
     for p in t.phones:
         p.dealt = len(p.heard)
@@ -386,7 +408,7 @@ def sheets(folder, phones):
 
 
 async def evening(chromium, name, n, args):
-    e = evenings.EVENINGS[name]
+    e = copy.deepcopy(evenings.EVENINGS[name])  # a game may note on its own acts
     folder = f"{args.out}/{name}/{n}"
     os.makedirs(folder, exist_ok=True)
     for old in glob.glob(f"{folder}/*.png") + glob.glob(f"{folder}/*.txt"):
