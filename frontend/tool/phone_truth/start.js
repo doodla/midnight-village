@@ -7,7 +7,12 @@ __BUILD_CONFIG__
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith('flutter.')) localStorage.removeItem(key);
   } catch (e) { /* no storage here: nothing to forget */ }
-  meter.rest().then(() => _flutter.loader.load({
+  const go = document.getElementById('go');
+  go.addEventListener('click', () => {
+    document.getElementById('start').hidden = true;
+    begin();
+  }, { once: true });
+  const begin = () => meter.rest().then(() => _flutter.loader.load({
     onEntrypointLoaded: (engine) => engine
       .initializeEngine({ hostElement: document.getElementById('app') })
       .then((app) => app.runApp())

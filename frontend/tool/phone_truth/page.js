@@ -68,8 +68,25 @@
     document.getElementById('score').textContent = score();
     document.getElementById('facts').textContent = `${facts()}\n\n${meter.text()}`;
   }
+  const result = document.getElementById('result');
+  let shown = false;
+  function showResult() {
+    if (shown) return;
+    shown = true;
+    result.hidden = false;
+  }
+  document.getElementById('hide').addEventListener('click', () => { result.hidden = true; });
+  document.getElementById('copy').addEventListener('click', (event) => {
+    const words = `${document.getElementById('score').textContent}\n\n${document.getElementById('facts').textContent}`;
+    navigator.clipboard.writeText(words).then(
+      () => { event.target.textContent = 'Copied'; },
+      () => { getSelection().selectAllChildren(document.getElementById('facts')); },
+    );
+  });
+
   function atRest() {
     write();
+    if (steps.at(-1)?.startsWith('over')) showResult();
     if (steps.at(-1)?.startsWith('over') && !meter.result().rate.sound) meter.finish().then(write);
   }
   moving.onStill = atRest;
@@ -85,6 +102,7 @@
   const failed = (what) => {
     errors.push(what);
     write();
+    if (errors.length === 1 && !firstFrame) showResult();
   };
   const told = (error) => (error && (error.stack || error.message)) || String(error);
 
