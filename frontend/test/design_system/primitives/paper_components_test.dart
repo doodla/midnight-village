@@ -4,14 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/drawn.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/torn_paper.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_inventory.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 
+import '../../helpers/drawn_straight.dart';
 import '../../helpers/lib_scan.dart';
 import '../../helpers/parts_catalogue.dart';
 import '../../helpers/pump_skinned.dart';
@@ -38,7 +41,8 @@ const _shapeCalls = {
 /// screen; leaves out whatever sits in a [Drawn].
 List<RecordedInvocation> paintCallsOf(RenderObject root) {
   final canvas = TestRecordingCanvas();
-  _Walker(canvas).paintChild(root, Offset.zero);
+  final walker = _Walker(canvas);
+  drawnStraight(() => walker.paintChild(root, Offset.zero));
   return canvas.invocations;
 }
 
@@ -49,7 +53,7 @@ List<(RecordedInvocation, RenderObject)> paintCallsWithOwner(
 ) {
   final canvas = TestRecordingCanvas();
   final walker = _Walker(canvas);
-  walker.paintChild(root, Offset.zero);
+  drawnStraight(() => walker.paintChild(root, Offset.zero));
   final out = <(RecordedInvocation, RenderObject)>[];
   for (final (i, call) in canvas.invocations.indexed) {
     RenderObject? owner;
@@ -164,6 +168,26 @@ Future<List<String>> _strokes(
 
 void main() {
   group('no stroke on paper', () {
+    testWidgets('the check sees a stroke on a torn piece already kept', (
+      tester,
+    ) async {
+      final found = await _strokes(
+        tester,
+        const DecoratedBox(
+          decoration: TornPaper(
+            color: Color(0xFFE9DFC8),
+            shape: DeckleBorder(
+              seed: 5,
+              side: BorderSide(color: Color(0xFF6E5F4A), width: 2),
+            ),
+          ),
+          child: SizedBox(width: 90, height: 40),
+        ),
+      );
+      expect(TornPaper.kept, isNotEmpty);
+      expect(found, isNotEmpty);
+    });
+
     for (final ground in [GroundKind.night, GroundKind.day]) {
       for (final (i, sample) in partsCatalogue.indexed) {
         testWidgets(

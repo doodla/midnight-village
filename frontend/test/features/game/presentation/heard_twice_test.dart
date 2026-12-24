@@ -214,6 +214,7 @@ const _starts = [
   Start('end', 4),
   Start('end, results not heard', 4, untold: true),
   Start('opening', 0, opening: true),
+  Start('end, opening', 4, opening: true),
   Start('talk, a read out', 2, reading: true),
   Start('look, own ready out', 0, tap: '/ready/'),
   Start('night, own choose out', 1, tap: '/action/'),
@@ -350,13 +351,10 @@ Future<Heard> _playGame(Start start, List<Json> batch, Hearing hearing) async {
 
 int _plus(int a, int b) => a + b;
 
-/// [batch] from every start, once against twice. `play_again` before the
-/// game's first `/me/` is in is left out: it throws, heard once already
-/// (`_seatBackAtTable`, live_game_events.dart, reads a state not there yet).
+/// [batch] from every start, once against twice.
 Future<List<String>> _gameDifferences(List<Json> batch) async {
-  final playsAgain = batch.any((e) => e['type'] == 'play_again');
   final differences = <String>[];
-  for (final start in _starts.where((s) => !(s.opening && playsAgain))) {
+  for (final start in _starts) {
     final once = await _playGame(start, batch, Hearing.once);
     for (final hearing in [Hearing.atOnce, Hearing.afterItLanded]) {
       final twice = await _playGame(start, batch, hearing);

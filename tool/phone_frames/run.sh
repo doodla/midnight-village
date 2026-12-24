@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # `just phone-frames [args for phone_frames.py]`: a whole game on a slowed phone,
 # every screen, transition and tap measured against budgets (phone_frames.py).
-# Starts its own backend (`just harness-serve`), builds the release web app as
-# Vercel does (tool/vercel_build.sh's flags: dart2js, CanvasKit) for it, serves it,
-# plays with a headless Chrome phone and three bots, and stops what it started.
+# Starts its own backend (`just harness-serve`), builds the release web app players get
+# for it (as frontend/tool/vercel_build.sh; PHONE_FRAMES_BUILD=js: the JavaScript build
+# alone), serves it, plays with a headless Chrome phone and three bots, and stops what it
+# started. build_kind.sh says which build and holds its settings (PHONE_FRAMES_BUILD,
+# PHONE_FRAMES_FLAGS, PHONE_FRAMES_HEADERS).
 # A build is kept in frontend/build/phone_frames/ and reused while what it is built
 # from (lib, web, assets, the pubspec: their content, not the commit) and the backend
 # port are the same (PHONE_FRAMES_PORT pins the port; PHONE_FRAMES_REBUILD=1 forces a build).
 # PHONE_FRAMES_FRONTEND=<a frontend folder> measures another checkout's app, and
 # PHONE_FRAMES_BACKEND=<a checkout> serves another checkout's server
 # (`just speed-verdict` uses both: one checkout per side).
-# PHONE_FRAMES_DEFINES="NAME=value ..." adds --dart-define's, PHONE_FRAMES_FLAGS="..."
-# adds other `flutter build web` flags (e.g. --wasm; split at spaces, no quotes), and
-# PHONE_FRAMES_HEADERS="Name: value; Name: value" are sent by the app's file server on
-# every response (a value cannot hold `;`: app_server.py checks them before the build).
-# Defines and flags are in the build's stamp and name its folder
+# PHONE_FRAMES_DEFINES="NAME=value ..." adds --dart-define's. Defines and flags are in the
+# build's stamp, and name its folder when they are not the default's
 # (frontend/build/phone_frames_<hash>/, beside the plain one); headers are not: they do
 # not change the build.
 # It stops everything it started when it ends, however it ends.
@@ -30,7 +29,7 @@ front=$(cd "${PHONE_FRAMES_FRONTEND:-$root/frontend}" && pwd)
 # lacks stops the run here, before anything is built or started.
 uv run --quiet --no-project python -I "$root/tool/phone_frames/app_words.py" "$front" || exit 2
 app_server() { uv run --quiet --no-project python -I "$root/tool/phone_frames/app_server.py" "$@"; }
-headers=${PHONE_FRAMES_HEADERS:-}
+. "$root/tool/phone_frames/build_kind.sh"
 app_server check "$headers" || exit 2
 free() { uv run --quiet --no-project python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 # The backend's own port, a free one, so two runs never meet on one backend
@@ -81,23 +80,28 @@ set +m
 # commit, so it is off unless asked: lib/design_system/perf/field_start.dart).
 defines=()
 for define in ${PHONE_FRAMES_DEFINES:-}; do defines+=("--dart-define=$define"); done
-flags=()
-for flag in ${PHONE_FRAMES_FLAGS:-}; do flags+=("$flag"); done
-kind="${PHONE_FRAMES_DEFINES:-}|${PHONE_FRAMES_FLAGS:-}"
-folder=phone_frames
-if [ "$kind" != "|" ]; then folder="phone_frames_$(printf '%s' "$kind" | sha1sum | cut -c1-8)"; fi
 web="$front/build/$folder/web"
 inputs=(lib web pubspec.yaml pubspec.lock assets)
 tree=$(cd "$front" && git rev-parse "${inputs[@]/#/HEAD:./}" | sha1sum | cut -c1-12)
 # The link a table's QR carries: one origin, never visited, so two films draw one QR
 # (the page's own origin has this run's free port in it).
 link=http://phone-frames.invalid
-stamp="$tree-$(git -C "$front" status --porcelain -- "${inputs[@]}" | sha1sum | cut -c1-8)-$api_port-$link-${PHONE_FRAMES_DEFINES:-}"
-if [ -n "${PHONE_FRAMES_FLAGS:-}" ]; then stamp="$stamp-flags:${flags[*]}"; fi
+# What is not committed, by content: git's own diff, then each new file's sum and name.
+# What has no sum (a link to nothing, a git folder of its own) could change unseen: the
+# time stands in for it, so no kept build matches.
+uncommitted() {
+  git diff HEAD --binary --no-ext-diff --no-textconv -- "${inputs[@]}" &&
+    git ls-files --others --exclude-standard -z -- "${inputs[@]}" | xargs -0 -r sha1sum || {
+    echo "[phone-frames] a new entry cannot be read (named above): the app is built every run until it is gone" >&2
+    date +%s%N
+  }
+}
+edits=$(cd "$front" && uncommitted | sha1sum | cut -c1-8)
+stamp="$tree-$edits-$api_port-$link-$kind"
 if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
-  echo "[phone-frames] building the web app (release, as tool/vercel_build.sh) for it"
+  echo "[phone-frames] building the web app (release, the $build build) for it"
   rm -rf "$web"
-  (cd "$front" && flutter build web ${flags[@]+"${flags[@]}"} --release --dart-define=ENV=prod \
+  (cd "$front" && flutter build web "${flags[@]}" --release --dart-define=ENV=prod \
     --dart-define=API_ORIGIN="http://127.0.0.1:$api_port" --dart-define=BUILD_COMMIT= \
     --dart-define=PUBLIC_ORIGIN="$link" \
     ${defines[@]+"${defines[@]}"} \
@@ -119,5 +123,5 @@ for c in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
 done
 cd "$root"
 PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project --with playwright==1.65.3 --with httpx==0.29.0 --with pillow==12.3.0 python tool/phone_frames/phone_frames.py \
-  --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
+  --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
