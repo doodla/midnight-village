@@ -360,6 +360,12 @@ class Page:
             "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
         )
 
+    async def put_down(self, pattern, box, at=(0.5, 0.5)):
+        """A screen reader's tap leaves the card up, what is under it faded: a second
+        one puts it down, as a hold's end does. Nothing when `pattern` is still there."""
+        if not await self.page.evaluate(FIND, [pattern, 0]):
+            await self.touch(box["x"] + box["w"] * at[0], box["y"] + box["h"] * at[1])
+
     async def press(self, x, y):
         """A finger down that stays down (`lift` takes it away)."""
         point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]

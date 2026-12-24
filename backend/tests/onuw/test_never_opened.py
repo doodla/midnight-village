@@ -61,13 +61,13 @@ class Table(PracticeTable):
     def gid(self) -> str:
         return str(self.refresh().id)
 
-    def dealt(self, *hand: str) -> Table:
+    def dealt(self, *hand: str, center: list[str] = CENTER) -> Table:
         ids = [self.people[name].id for name in PEOPLE] + self.practice_ids()
         hand = hand or HAND
         lobby = self.lobby_row
-        lobby.settings = {**lobby.settings, "roles": Counter([*hand, *CENTER])}
+        lobby.settings = {**lobby.settings, "roles": Counter([*hand, *center])}
         lobby.save(update_fields=["settings"])
-        self.deal(dict(zip(ids, hand, strict=True)), CENTER)
+        self.deal(dict(zip(ids, hand, strict=True)), center)
         return self
 
     def row(self, name: str) -> PlayerRole:
@@ -116,9 +116,19 @@ class Table(PracticeTable):
         PlayerRole.objects.filter(game=self.game).update(
             disconnected_at=F("disconnected_at") - back
         )
-        for pr in PlayerRole.objects.filter(game=self.game, asked__has_key="gone"):
-            told = datetime.fromisoformat(pr.asked["gone"]) - back
-            pr.asked |= readiness.drop_mark(told)
+        marks = (readiness.GONE_TOLD, readiness.ONLY_READ, readiness.LEFT)
+
+        def shifted(then: Any) -> Any:
+            if isinstance(then, list):
+                return [shifted(each) for each in then]
+            return (datetime.fromisoformat(then) - back).isoformat()
+
+        for pr in PlayerRole.objects.filter(
+            game=self.game, asked__has_any_keys=list(marks)
+        ):
+            for mark in marks:
+                if mark in pr.asked:
+                    pr.asked[mark] = shifted(pr.asked[mark])
             pr.save(update_fields=["asked"])
 
     def grace_ends(self) -> None:

@@ -71,6 +71,12 @@ const _sites = [
     'FitWords: a role set smaller until the words fit its room',
   ),
   _Site(
+    'design_system/primitives/name_tag.dart',
+    'role.copyWith(fontSize: size);',
+    'NameTag: a table\'s names set at one size that fits its room (TagPlan, '
+        'never under the reading floor)',
+  ),
+  _Site(
     'design_system/primitives/clock_banner.dart',
     'style: TextStyle(fontSize: size * unitShare),',
     'the clock\'s unit ("s") drawn at a share of its number',

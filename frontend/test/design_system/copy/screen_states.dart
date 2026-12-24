@@ -455,10 +455,10 @@ final screens = <String, Screen>{
         button(CardCopy.readyLocked),
         text(CommonCopy.progress),
       ],
-      'ready': [
+      'ready': [headline(CardCopy.headline), button(CommonCopy.progress)],
+      'ready, the count not known': [
         headline(CardCopy.headline),
         button(CommonCopy.readyDone),
-        text(CommonCopy.progress),
       ],
     },
   ),
@@ -505,16 +505,24 @@ final screens = <String, Screen>{
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
-      for (final ready in [TalkCopy.readyToVote, CommonCopy.readyDone])
+      for (final ready in [TalkCopy.readyToVote, null])
         for (final MapEntry(:key, :value) in _myNight.entries)
-          '$ready, $key': [
+          '${ready ?? 'ready'}, $key': [
             headline(TalkCopy.headline),
             text(TalkCopy.myNight),
             text(TalkCopy.deckCount),
-            text(CommonCopy.progress),
-            button(ready),
+            if (ready != null) text(CommonCopy.progress),
+            button(ready ?? CommonCopy.progress),
             ..._face(value),
           ],
+      'a player left': [
+        headline(TalkCopy.headline),
+        text(TalkCopy.myNight),
+        text(TalkCopy.deckCount),
+        text(CommonCopy.left),
+        text(CommonCopy.progress),
+        button(TalkCopy.readyToVote),
+      ],
     },
   ),
   '09 Vote': (
@@ -544,9 +552,16 @@ final screens = <String, Screen>{
         text(VoteCopy.progress),
         text(VoteCopy.noOne),
       ],
-      'given, the tags as the count': [
+      'given, no count from the server': [
         headline(VoteCopy.headline),
         text(VoteCopy.voted),
+        text(VoteCopy.noOne),
+      ],
+      'a player left': [
+        headline(VoteCopy.headline),
+        button(VoteCopy.voteFor),
+        text(VoteCopy.progress),
+        text(CommonCopy.left),
         text(VoteCopy.noOne),
       ],
       // Practice players among the rows, each tagged.
@@ -740,8 +755,10 @@ final spoken = [
   EndCopy.leftWord,
   EndCopy.votes,
   EndCopy.middle,
+  // A player the table still waits on (04, 08, 09).
+  SpokenCopy.stillToGo,
   // 09's given row, and its button's name when it is no one.
-  VoteCopy.voted,
+  SpokenCopy.yourVote,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

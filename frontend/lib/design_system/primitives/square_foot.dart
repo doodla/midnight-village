@@ -1,20 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'board_pieces.dart';
+import 'screen_frame.dart';
 
 /// The foot of a day board (08's square, 09's vote): the cobbles under the
-/// board ([BoardFoot]) and on them the screen's one action, [action], no
-/// wider than the skin's `squareButtonWidest` and centred under the board on
-/// any width of phone; on the rows right over it the players' seals
-/// ([tags], 08 and 09), and over those a failed send's quiet line ([notice], a
-/// `Notice`), so the button is in one place in every state. It keeps clear
-/// of the system bar itself. Plain, it is the same column with no cobbles
-/// under it.
+/// board ([BoardFoot]) and on them the screen's one action, [action], no wider
+/// than the skin's `squareButtonWidest` and centred under the board on any
+/// width of phone; over it a failed send's quiet line ([notice], a `Notice`)
+/// and what the screen lays over its button ([over], the whole width between
+/// the gutters), so the button is in one place in every state. It keeps clear
+/// of the system bar itself. Plain, it is the same column with no cobbles under
+/// it.
 class SquareFoot extends StatelessWidget {
-  const SquareFoot({super.key, required this.action, this.notice, this.tags});
+  const SquareFoot({super.key, required this.action, this.notice, this.over});
 
   /// The screen's one button (a `PrimaryButton` in one of its forms).
   final Widget action;
@@ -22,15 +25,19 @@ class SquareFoot extends StatelessWidget {
   /// "Not sent." with its "Try again", where the last tap got no answer.
   final Widget? notice;
 
-  /// The table's seals (`PendingNames`), across the cobbles between the
-  /// gutters.
-  final Widget? tags;
+  /// Next over the button (09's tags of those still to vote).
+  final Widget? over;
 
   /// Over the cobbles' first row and under the button.
   static const edge = Space.xl;
 
   /// Between the rows on the cobbles.
   static const gap = Space.sm;
+
+  /// The width between the gutters, which [over] has.
+  static double widthOf(BuildContext context) =>
+      math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
+      2 * Space.gutter;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -52,8 +59,7 @@ class SquareFoot extends StatelessWidget {
             spacing: gap,
             children: [
               if (notice case final notice?) Center(child: notice),
-              if (tags case final tags?)
-                ChangePart(name: ScreenPart.tag, child: tags),
+              if (over case final over?) Center(child: over),
               Center(
                 child: ChangePart(
                   name: ScreenPart.foot,

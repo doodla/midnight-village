@@ -49,7 +49,7 @@ const inventory = <PartEntry>[
     plain:
         'amber fill, hard offset shadow, ink edge by day; waiting, locked and quiet are a 2 px outline',
     paper:
-        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "Ready ✓"): navy paper laid lower where the amber was, its words bone; done: words and the paper mark, no paper',
+        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "2 of 5 ready"): bone paper laid lower where the amber was, its words ink; done: words and the paper mark, no paper',
   ),
   PartEntry(
     'SecondaryButton',
@@ -143,14 +143,6 @@ const inventory = <PartEntry>[
     plain: 'filled disc or slip; empty ones outlined',
     paper:
         'filled paper disc or slip; empty ones a darker paper disc, no outline',
-  ),
-  PartEntry(
-    'ProgressPips',
-    'primitives/progress_pips.dart',
-    part: PaperPart.pip,
-    plain: 'plain pips (filled ink, empty hairline) and "N of M"',
-    paper:
-        'punched paper dots with a shadow; the unlit one a darker paper that keeps 3:1 against the ground',
   ),
   PartEntry(
     'ScrapLabel',
@@ -308,6 +300,13 @@ const inventory = <PartEntry>[
         'a drop of wax with a tick cut from paper laid on it (filled, with a shadow; no ring): the one mark for picked and done',
   ),
   PartEntry(
+    'WaitingMark',
+    'primitives/paper_mark.dart',
+    plain: 'the same as in paper',
+    paper:
+        'the one sign for still to go: a drop of navy wax with an hourglass cut from bone paper on it (filled, with a shadow; no ring), on a tag\'s or a plaque\'s corner or at the end of a vote\'s slip',
+  ),
+  PartEntry(
     'PaperSeal',
     'primitives/paper_seal.dart',
     plain: 'a scalloped bone seal with a red impression',
@@ -455,20 +454,13 @@ const inventory = <PartEntry>[
         'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, No one\'s night blue with the coiled rope for a portrait and no strip, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
   ),
   PartEntry(
-    'PlayerSeal',
-    'primitives/player_seal.dart',
-    part: PaperPart.disc,
-    plain: 'the player\'s sigil, a finger\'s room round it',
-    paper:
-        'a player on the shelf over the button (04, 08, 09), one size in every state: still to go, a raised disc of bone paper with their sigil in its ink; done, stamped in place to green wax with the sigil; left, the disc torn and grey; a tap shows their name over it',
-  ),
-  PartEntry(
     'NameTag',
     'primitives/name_tag.dart',
     part: PaperPart.scrap,
-    plain: 'the player\'s sigil and their name, no paper',
+    plain:
+        'the player\'s sigil, their name and, while they are still to go, the hourglass; no paper',
     paper:
-        'a player\'s name popped up over their seal: a tag of bone paper set square and raised, the sigil printed in its ink and the name in the name face, set smaller rather than cut; left, torn and grey with "left" after the name; not a button',
+        'a player\'s name on a tag of bone paper set square, their sigil before it (yours: "You" on a navy plate); still to go, raised with the hourglass over its corner, past the last letter; done, flat and dimmed, the sigil printed in ink; left, torn and dark with "Left" after the name; as wide in every state; not a button',
   ),
   PartEntry(
     'DeckPile',
@@ -483,7 +475,7 @@ const inventory = <PartEntry>[
     part: PaperPart.scrap,
     plain: 'its words ("My night")',
     paper:
-        'a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player\'s own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it)',
+        'a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player\'s own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it); low, where height is short, the flap folds in from its side and the words stand beside the seal',
   ),
   PartEntry(
     'SquareFoot',
@@ -499,7 +491,7 @@ const inventory = <PartEntry>[
     plain:
         'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
   ),
   PartEntry(
     'EndLantern',
@@ -523,8 +515,6 @@ const notAComponent = <String, String>{
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
   'primitives/swap_arrows.dart':
       'the mark of a swap, two cut arrows in the ink of the words beside them',
-  'primitives/seal_turn.dart':
-      'part of the PlayerSeal row: how a disc is stamped to green wax',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',

@@ -547,7 +547,7 @@ void main() {
         reason: 'the touch settled the dawn',
       );
       expect(find.byType(SkyStage), findsNothing);
-      expect(tester.widget<PrimaryButton>(ready).label, CommonCopy.readyDone);
+      expect(tester.widget<PrimaryButton>(ready).phase, ButtonPhase.on);
       await tester.pump(_ms * 20);
       expect(s.posts('/ready/'), 1, reason: 'no tap is lost');
       await s.close(tester);
