@@ -197,16 +197,6 @@ look state width="412" height="915":
 contact-sheet folder="build/screens" out="build/screens/contact_sheet.png":
     uv run --quiet tool/contact_sheet.py {{folder}} {{out}}
 
-# What a wait and a failed send look like in motion: a tap going busy then
-# done, a slow join, a failed send and its retry, a reconnect in a game; each a
-# looping WebP (390 wide, under 1.2 MB) in <folder>. No backend.
-# Usage: just loading-clips [folder]
-loading-clips folder="build/loading_clips_webp":
-    ../tool/heavy.py -- flutter test test_screens/loading_clips_test.dart \
-      --dart-define=ENV=dev \
-      --dart-define=CLIPS_DIR=build/loading_clips
-    tool/loading_clips.py build/loading_clips {{folder}}
-
 # The nightfall and the dawn in motion: frames and a strip of each, to
 # <folder>/nightfall, /nightfall-held (waiting for the card's /me/), /dawn and
 # /dawn-held (test/README.md); with a step, a frame every <step> ms instead.
@@ -248,33 +238,6 @@ end-reveal-frames folder="build/end_reveal" width="390":
       --dart-define=ENV=dev \
       --dart-define=END_REVEAL_DIR={{folder}} \
       --dart-define=END_REVEAL_WIDTH={{width}}
-
-# What happened's links (frontend/test/README.md): every step of a few recorded
-# nights, done, at 360, 390 and 412 wide, one PNG a step into <folder>/<game>/w<width>.
-# Usage: just end-link-pictures [folder]
-end-link-pictures folder="build/end_links":
-    ../tool/heavy.py -- flutter test test_screens/end_link_pictures_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=END_LINKS_DIR={{folder}}
-
-# What happened, filmed (frontend/test/README.md): the six-player game's night
-# stepped through at a player's pace, a frame every 66 ms, to <folder>/film.
-# Usage: just end-night-frames [folder] [width]
-end-night-frames folder="build/end_night" width="360":
-    ../tool/heavy.py -- flutter test test_screens/end_night_frames_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=END_NIGHT_DIR={{folder}} \
-      --dart-define=END_NIGHT_WIDTH={{width}}
-
-# Your card turning over (frontend/test/README.md): a finger lands, the hold, the
-# turn to the face, the face, and the turn back, one PNG per 17 ms step into
-# <folder>/<label>. No backend.
-# Usage: just card-frames [folder] [label]
-card-frames folder="build/card_frames" label="run":
-    ../tool/heavy.py -- flutter test test_screens/card_turn_frames_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=CARD_FRAMES_DIR={{folder}} \
-      --dart-define=CARD_FRAMES_LABEL={{label}}
 
 # The cold-read pack (docs/specs/frontend/first-time-play.md): the screens of
 # four first-game journeys (host, guest, sleeper, Seer) and a host setting up a
@@ -384,55 +347,6 @@ flutter-deps:
 # Clean build artifacts
 flutter-clean:
     flutter clean && dart run build_runner clean
-
-# The vote's locked row in pictures (each locked look, the lock in four frames,
-# the vote at several table sizes) into <folder>. Usage: just vote-pictures [folder] [width]
-vote-pictures folder="build/vote_pictures" width="360":
-    ../tool/heavy.py -- flutter test test_screens/vote_pictures_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=VOTE_PICTURES_DIR={{folder}} \
-      --dart-define=VOTE_PICTURES_WIDTH={{width}}
-
-# The dressed-up pass in pictures: every paper part in both dresses, and the
-# table, your card and the night board in paper dress (a PNG each at 360 and
-# 390) into <folder>. Usage: just paper-dress [folder]
-paper-dress folder="build/paper_dress":
-    ../tool/heavy.py -- flutter test test_screens/paper_dress_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=PAPER_DRESS_DIR={{folder}}
-
-# The parts page: every component of the inventory in paper dress, in every
-# state, on the night and lantern grounds (a tall PNG each) into <folder>.
-# Usage: just paper-parts [folder]
-paper-parts folder="build/paper_parts":
-    ../tool/heavy.py -- flutter test test_screens/paper_parts_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=PAPER_PARTS_DIR={{folder}}
-
-# The table (host, guest), your card (back, face), the night board (5 and 10)
-# and the card-details sheet as the live app has them, a PNG each at 2x, into
-# <folder>: run on main and on a branch for before and after.
-# Usage: just paper-components [folder]
-paper-components folder="build/paper_components":
-    ../tool/heavy.py -- flutter test test_screens/paper_components_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=PAPER_COMPONENTS_DIR={{folder}}
-
-# The end board in pictures, 360 x 780 at 2x like its mocks (every outcome, ten
-# players at the top and at the end), a 360 x 640 phone and text at 1.3 and 1.6,
-# into <folder>. Usage: just end-pictures [folder]
-end-pictures folder="build/end_pictures":
-    ../tool/heavy.py -- flutter test test_screens/end_pictures_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=END_PICTURES_DIR={{folder}}
-
-# The talk (08, the square) in pictures: six players with none, some and this
-# phone ready, My night held, three and ten players, a short phone, text 1.6 and
-# the host's phone, into <folder>. Usage: just talk-pictures [folder]
-talk-pictures folder="build/talk_pictures":
-    ../tool/heavy.py -- flutter test test_screens/talk_pictures_test.dart --reporter expanded \
-      --dart-define=ENV=dev \
-      --dart-define=TALK_PICTURES_DIR={{folder}}
 
 # My night held, every night's picture story (each recorded or edited night of
 # test/helpers/sheet/story_samples.dart, then at 360 x 640 and text 1.6), into

@@ -3,7 +3,7 @@
 # scenes, a smoke) each ran `flutter build web` again, about a minute, for a
 # build that had not changed.
 #
-#   out=$(tool/web_build_cached.sh --release -t test_screens/scene_demo_main.dart)
+#   out=$(tool/web_build_cached.sh --release -t lib/main.dart)
 #
 # The arguments are `flutter build web`'s own, without `--output`. It prints the
 # folder of the finished build and nothing else on stdout (the build's own
