@@ -211,9 +211,8 @@ def in_the_way(proved: Proof) -> list[str]:
     for path in (*proved.workflows(MAIN), LIVE_CHECK):
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
-        if clock() - int(merged) <= STARTING and tip not in {
-            r["head_sha"] for r in runs
-        }:
+        begun = {r["head_sha"] for r in runs if r["event"] == "push"}
+        if clock() - int(merged) <= STARTING and tip not in begun:
             found.append(f"{name} of {tip[:10]}: about to begin")
         took = [
             seconds(r["updated_at"]) - seconds(r["run_started_at"])
@@ -250,6 +249,7 @@ def is_way_back(proved: Proof, pulls: list[dict]) -> bool:
 
 
 def take_turn(proved: Proof, pulls: list[dict]) -> None:
+    git("fetch", "-q", "origin", MAIN.split("/", 1)[1])  # someone may just have merged
     waiting = in_the_way(proved)
     if waiting and not is_way_back(proved, pulls):
         lines = "\n".join(f"  {line}" for line in waiting)
@@ -292,7 +292,7 @@ def who_steps_out(proved: Proof, pulls: list[dict], tip: str, branch: str) -> st
     ]
     cut_off = {"cancelled", "timed_out"} & {job.get("conclusion") for job in jobs}
     if not red and (cut_off or not any(j.get("conclusion") == "failure" for j in jobs)):
-        return "No test failed, a job was cut off: look at the run on GitHub."
+        return "No test failed, a job was cut off or never began: look at the run on GitHub."
     tracked = git("ls-tree", "-r", "--name-only", tip).stdout.splitlines()
 
     def text_of(test: str) -> str:

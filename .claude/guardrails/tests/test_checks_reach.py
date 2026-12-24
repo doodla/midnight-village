@@ -117,6 +117,13 @@ class ANewCall(unittest.TestCase):
             'JUDGE = ["uv", "run", "tool/new_judge.py"]\nfrom heavy_uses import',
         )
 
+    def test_by_a_command_written_as_one_string(self):
+        self.adds(
+            "tool/heavy.py",
+            "from heavy_uses import",
+            'JUDGE = "../tool/new_judge.py junit a"\nfrom heavy_uses import',
+        )
+
     def test_by_a_shell_script(self):
         self.adds(
             "tool/previous_build_check.sh",

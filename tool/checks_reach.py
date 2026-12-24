@@ -46,7 +46,8 @@ RUNS_JUST = re.compile(r"(?<![\w-])just\s+(?:--\S+\s+)*([a-z_][\w-]*)")
 PATH = re.compile(r"[\w./-]*\w\.(?:py|sh|js|cjs|mjs|dart)\b")
 # a string that is a command: not a sentence that names one, nor an indented line of help
 COMMAND = re.compile(
-    r"^((just|uv|env|bash|sh|python3?|node|dart)\s|\.{0,2}/?([\w-]+/)*tool/\S+\.\w+(\s+-|$))"
+    r"^((just|uv|env|bash|sh|python3?|node|dart)\s|\.{1,2}/\S"
+    r"|([\w-]+/)*tool/\S+\.\w+(\s+(-|\S+$)|$))"
 )
 
 # the tests that judge the game, and the scripts they only try out: those judge nothing
