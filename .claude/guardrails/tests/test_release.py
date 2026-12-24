@@ -228,9 +228,11 @@ class Groups(ReleaseRepo):
         merged = int(self.sh("show", "-s", "--format=%ct", "origin/main"))
         release.clock = lambda: merged + 44
         self.refuses("about to begin", "1", step=release.finish)
-        release.clock = lambda: (
-            merged + 121
-        )  # GitHub began none: main must stay mendable
+        for run in self.github.check(self.main(), "pull_request", "main"):
+            run["status"] = "completed"  # a pull request's runs are not main's own
+        self.refuses("about to begin", "1", step=release.finish)
+        # GitHub began none of them: main must stay mendable
+        release.clock = lambda: merged + 121
         release.finish(["1"], say=self.said.append)
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
