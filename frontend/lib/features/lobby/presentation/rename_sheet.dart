@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
-import '../../../design_system/primitives/notice.dart';
-import '../../../design_system/primitives/secondary_button.dart';
+import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
@@ -17,8 +16,8 @@ import 'rename_sending.dart';
 /// 01's name field with the name they have, the keyboard up, and "Done".
 ///
 /// - "Done" or Enter asks for the name, and the sheet closes when the table
-///   has it. A name with no answer yet stays in the field, with the lantern
-///   out and "Try again", and is sent again by itself.
+///   has it. A name with no answer yet stays in the field and is sent again
+///   by itself; the button says "Try again" until something else is typed.
 /// - The name they have already closes it; no name nudges the field.
 /// - A refusal closes it with no words, and the table is read again; a deal
 ///   closes it as it does every sheet over 02 (`BackPolicy`).
@@ -82,37 +81,43 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
         case _:
       }
     });
-    final step = ref.watch(renameSendingProvider(widget.code)).step;
+    final sending = ref.watch(renameSendingProvider(widget.code));
     return SheetScaffold(
       actions: [
         Expanded(
-          // Outlined: the table under the sheet keeps the one amber.
-          child: SecondaryButton(
-            label: DeckCopy.done,
-            onPressed: _done,
-            busy: step == RenameStep.sending,
+          child: ListenableBuilder(
+            listenable: _name,
+            builder: (_, _) => _button(sending, NameField.typed(_name)),
           ),
         ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.md,
-        children: [
-          NameField(
-            key: _field,
-            controller: _name,
-            focusNode: _focus,
-            autofocus: true,
-            onEntered: _done,
-          ),
-          if (step == RenameStep.lost)
-            Notice(
-              message: BannerCopy.notSent,
-              action: BannerCopy.tryAgain,
-              onAction: _done,
-            ),
-        ],
+      child: Padding(
+        // The field's shadow ends before the button's paper begins.
+        padding: const EdgeInsets.only(bottom: Space.sm),
+        child: NameField(
+          key: _field,
+          controller: _name,
+          focusNode: _focus,
+          autofocus: true,
+          onEntered: _done,
+        ),
       ),
+    );
+  }
+
+  Widget _button(Renaming sending, String typed) {
+    final lost = sending.step == RenameStep.lost && sending.name == typed;
+    return Semantics(
+      container: true,
+      liveRegion: lost,
+      label: lost ? BannerCopy.notSent : null,
+      child: typed.isEmpty
+          ? PrimaryButton.locked(label: DeckCopy.done, onLockedTap: _done)
+          : PrimaryButton(
+              label: lost ? BannerCopy.tryAgain : DeckCopy.done,
+              onPressed: _done,
+              busy: sending.step == RenameStep.sending,
+            ),
     );
   }
 }

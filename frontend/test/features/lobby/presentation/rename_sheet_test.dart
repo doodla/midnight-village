@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
@@ -68,6 +69,17 @@ Future<void> _done(WidgetTester tester, TableSetup s) async {
 }
 
 final _sheet = find.byType(SheetScaffold);
+
+final _button = find.descendant(
+  of: _sheet,
+  matching: find.byType(PrimaryButton),
+);
+
+/// The sheet's one button: its word, and whether it is amber.
+(String, ButtonPhase) _says(WidgetTester tester) {
+  final button = tester.widget<PrimaryButton>(_button);
+  return (button.label, button.phase);
+}
 
 String _typed(WidgetTester tester) =>
     tester.widget<EditableText>(find.byType(EditableText)).controller.text;
@@ -216,11 +228,12 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('no name: the sheet stays, the cursor in the field', (
-    tester,
-  ) async {
+  testWidgets('no name: Done is not amber, a tap on it leaves the sheet and '
+      'the cursor in the field', (tester) async {
     final s = await _open(tester);
+    expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
     await _type(tester, '');
+    expect(_says(tester), (DeckCopy.done, ButtonPhase.locked));
     await _done(tester, s);
     expect(_sheet, findsOneWidget);
     expect(
@@ -231,15 +244,18 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('no answer: the name stays in the field, the lantern is out, '
-      'and it lands by itself once the line is back', (tester) async {
+  testWidgets('no answer: the name stays in the field, the one button says '
+      '"Try again", and it lands by itself once the line is back', (
+    tester,
+  ) async {
     final s = await _open(tester);
     s.http.answer('POST', _path(s), 'Server Error', status: 503);
     await _type(tester, 'Anna');
     await _done(tester, s);
     expect(_typed(tester), 'Anna');
     expect(said(BannerCopy.notSent), findsOneWidget);
-    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(_says(tester), (BannerCopy.tryAgain, ButtonPhase.ready));
+    expect(find.text(DeckCopy.done), findsNothing);
     expect(_signedInAs(tester, s), 'Ana');
 
     _takes(s, 'Anna');
@@ -248,6 +264,44 @@ void main() {
     expect(_sheet, findsNothing);
     expect(find.text('Anna'), findsOneWidget);
     expect(_signedInAs(tester, s), 'Anna');
+    await s.close(tester);
+  });
+
+  testWidgets('no answer, then a tap on "Try again": the same name goes again '
+      'and lands', (tester) async {
+    final s = await _open(tester);
+    s.http.answer('POST', _path(s), 'Server Error', status: 503);
+    await _type(tester, 'Anna');
+    await _done(tester, s);
+    _takes(s, 'Anna');
+    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(_asked(s).toSet(), {'Anna'});
+    expect(_signedInAs(tester, s), 'Anna');
+    await s.close(tester);
+  });
+
+  testWidgets('no answer, then typed on: "Done" is back and asks for what is '
+      'typed now; the lost name typed again is "Try again"', (tester) async {
+    final s = await _open(tester);
+    s.http.answer('POST', _path(s), 'Server Error', status: 503);
+    await _type(tester, 'Anna');
+    await _done(tester, s);
+    await _type(tester, 'Anne');
+    expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+    expect(said(BannerCopy.notSent), findsNothing);
+    await _type(tester, '');
+    expect(_says(tester), (DeckCopy.done, ButtonPhase.locked));
+    await _type(tester, 'Anna');
+    expect(_says(tester), (BannerCopy.tryAgain, ButtonPhase.ready));
+
+    await _type(tester, 'Anne');
+    _takes(s, 'Anne');
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+    expect(_asked(s).last, 'Anne');
+    expect(_signedInAs(tester, s), 'Anne');
     await s.close(tester);
   });
 
@@ -262,14 +316,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pump();
     expect(held.length, 1);
-    expect(
-      tester
-          .widget<SecondaryButton>(
-            find.descendant(of: _sheet, matching: find.byType(SecondaryButton)),
-          )
-          .busy,
-      isTrue,
-    );
+    expect(tester.widget<PrimaryButton>(_button).busy, isTrue);
     await pressAtLikeAFinger(tester, const Offset(180, 20));
     await s.settle(tester);
     expect(_sheet, findsNothing);
@@ -363,10 +410,9 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('the keyboard covers neither the field, Done nor the lantern\'s '
-      'line, on any phone at any text size, the longest name in it', (
-    tester,
-  ) async {
+  testWidgets('the keyboard covers neither the field nor the button, and the '
+      'two never touch, on any phone at any text size, the longest name in it '
+      'and not sent', (tester) async {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final s = await _open(tester, name: longNames['Cleo']!);
     s.http.answer('POST', _path(s), 'Server Error', status: 503);
@@ -388,6 +434,12 @@ void main() {
           for (final what in seen) {
             clear(what, '$what at ${sizeLabel(size)} text x$scale');
           }
+          expect(
+            tester.getRect(_button).top -
+                tester.getRect(find.byType(NameField)).bottom,
+            greaterThanOrEqualTo(Space.lgPlus),
+            reason: '${sizeLabel(size)} text x$scale',
+          );
         }
       }
       sweepPhone(tester, sweepSizes.last);
@@ -395,15 +447,12 @@ void main() {
       await tester.pump();
     }
 
-    final done = find.descendant(
-      of: _sheet,
-      matching: find.byType(SecondaryButton),
-    );
-    await everywhere([find.byType(NameField), done]);
+    await everywhere([find.byType(NameField), _button]);
     await _type(tester, 'Rosalind Fairweathe');
     await _done(tester, s);
     expect(said(BannerCopy.notSent), findsOneWidget);
-    await everywhere([find.byType(NameField), done]);
+    expect(_says(tester).$1, BannerCopy.tryAgain);
+    await everywhere([find.byType(NameField), _button]);
     await s.close(tester);
   });
 }

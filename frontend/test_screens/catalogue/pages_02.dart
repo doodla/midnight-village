@@ -48,8 +48,9 @@ final _pages02 = <ScreenEntry>[
     '-leaving': const _NoMain(_onItsWay, pumpTableLeaving),
     '-leave-not-sent': const _NoMain(_guest, pumpTableLeaveNotSent),
     // The sheet a player changes their own name on.
-    '-name': const _NoMain(_sheet, pumpTableRename),
-    '-name-long': const _NoMain(_sheet, pumpTableRenameLong),
-    '-name-not-sent': const _NoMain(_sheet, pumpTableRenameNotSent),
+    '-name': pumpTableRename,
+    '-name-long': pumpTableRenameLong,
+    '-name-empty': pumpTableRenameEmpty,
+    '-name-not-sent': pumpTableRenameNotSent,
   }),
 ];

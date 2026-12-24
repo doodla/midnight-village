@@ -384,7 +384,14 @@ Future<void> pumpTableRename(WidgetTester tester) => _rename(tester);
 Future<void> pumpTableRenameLong(WidgetTester tester) =>
     _rename(tester, name: longNames['Cleo']!);
 
-/// The same, the new name sent and not answered: the lantern is out.
+/// The same with nothing typed.
+Future<void> pumpTableRenameEmpty(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  await tester.enterText(find.byType(EditableText), '');
+  await setup.settle(tester);
+}
+
+/// The same, the new name sent and not answered: the button says "Try again".
 Future<void> pumpTableRenameNotSent(WidgetTester tester) async {
   final setup = await _rename(tester);
   setup.http.answer(
