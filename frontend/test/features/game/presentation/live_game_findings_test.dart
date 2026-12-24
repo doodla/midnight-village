@@ -1,6 +1,8 @@
 // The paths a model of the phone found (docs/dev/models/), each replayed
 // against the real notifier from recorded payloads. Each test states the
 // rule it holds the app to.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
@@ -106,6 +108,25 @@ void main() {
       await setup.settle();
       expect(setup.game.outcome, isNotNull);
       expect(setup.http.requests.where((r) => r.path == results), hasLength(2));
+    });
+
+    test('the socket is back at the end board: the results held are read '
+        'again, whenever a read of the game that was out lands', () async {
+      for (var turns = 0; turns < 6; turns++) {
+        final setup = await phone(recordedMe('me_results'));
+        final results = '/onuw/games/${setup.gameId}/results/';
+        int reads() =>
+            setup.http.requests.where((r) => r.path == results).length;
+        expect(setup.game.outcome, isNotNull);
+        final before = reads();
+        unawaited(setup.notifier.refresh());
+        for (var i = 0; i < turns; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        setup.reconnect();
+        await setup.settle();
+        expect(reads(), before + 1, reason: 'back after $turns turns');
+      }
     });
 
     test('F5: at the results a failed GET results/ is fetched again, with no '

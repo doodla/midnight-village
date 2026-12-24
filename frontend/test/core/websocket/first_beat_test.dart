@@ -102,4 +102,54 @@ void main() {
     expect(channels, hasLength(2));
     ws.dispose();
   });
+
+  testWithTimerControl('one line death silences the lobby\'s and the game\'s '
+      'sockets together, and the next ones too: each is opened again', (
+    control,
+  ) {
+    final both = [open(control), open(control)];
+    for (final channel in channels) {
+      channel.addServerEvent(_beat);
+    }
+    control.advanceBy(const Duration(seconds: 13));
+    expect(channels, hasLength(4));
+    control.advanceBy(const Duration(seconds: 13));
+    expect(channels, hasLength(6));
+    control.advanceBy(const Duration(seconds: 13));
+    expect(channels, hasLength(8));
+    for (final ws in both) {
+      ws.dispose();
+    }
+  });
+
+  testWithTimerControl('accepted and closed at once, twice: no silence, so '
+      'the next one is still watched', (control) {
+    final ws = open(control);
+    for (var i = 0; i < 2; i++) {
+      channels.last.close();
+      control.advanceBy(const Duration(seconds: 2));
+    }
+    expect(channels, hasLength(3));
+    control.advanceBy(const Duration(seconds: 13));
+    expect(channels, hasLength(4));
+    ws.dispose();
+  });
+
+  testWithTimerControl('a server believed to send no beats: the next socket '
+      'is left alone, and the network\'s return asks for a beat again, twice '
+      'at most', (control) {
+    final first = open(control);
+    control.advanceBy(const Duration(seconds: 40));
+    first.dispose();
+    channels.clear();
+    final ws = open(control);
+    control.advanceBy(const Duration(minutes: 10));
+    expect(channels, hasLength(1));
+    ws.networkReturned();
+    control.advanceBy(const Duration(seconds: 13));
+    expect(channels, hasLength(3), reason: 'the new one was silent');
+    control.advanceBy(const Duration(minutes: 10));
+    expect(channels, hasLength(4), reason: 'believed again');
+    ws.dispose();
+  });
 }

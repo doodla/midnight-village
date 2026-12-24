@@ -51,7 +51,7 @@ Future<MyTable?> myTable(Ref ref) async {
   // event, the poll): its answer, if it still comes, arms nothing.
   var current = true;
   Timer? poll;
-  final failed = ref.read(_readFailedProvider)..now = false;
+  final failed = ref.read(_readFailedProvider);
   ref.onDispose(() {
     current = failed.now = false;
     poll?.cancel();

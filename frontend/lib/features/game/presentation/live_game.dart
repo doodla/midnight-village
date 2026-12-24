@@ -340,8 +340,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
     // A view of the end is followed by the table's game_results, which
     // carries the results ([_results]); a read of the end loads them.
     if (me.phase == GamePhase.results && !told) {
-      _outcomeTimer?.cancel();
-      _outcomeTimer = null;
+      if (state.value?.outcome == null) {
+        _outcomeTimer?.cancel();
+        _outcomeTimer = null;
+      }
       _loadOutcomeSoon();
     }
   }

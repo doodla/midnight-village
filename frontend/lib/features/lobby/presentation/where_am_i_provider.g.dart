@@ -102,7 +102,7 @@ final class MyTableProvider
   }
 }
 
-String _$myTableHash() => r'737125f60391e19856d26276479670df3883f762';
+String _$myTableHash() => r'2288b96b6c572d18dcbde712bf870a23b5a430a9';
 
 @ProviderFor(seatSeed)
 final seatSeedProvider = SeatSeedProvider._();

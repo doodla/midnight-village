@@ -124,6 +124,60 @@ void main() {
     });
   }
 
+  final reads =
+      <
+        String,
+        (void Function(_Phone), List<Completer<Object?>> Function(_Phone))
+      >{
+        'the table read': (
+          (p) => p.container.listen(myTableProvider, (_, _) {}),
+          (p) => p.tables,
+        ),
+        'the lobby\'s first read': (
+          (p) => p.container.listen(lobbyProvider(_code), (_, _) {}),
+          (p) => p.lobbies,
+        ),
+      };
+
+  for (final MapEntry(key: what, value: comes) in returns.entries) {
+    for (final MapEntry(key: read, value: (start, of)) in reads.entries) {
+      /// The read now out fails, and the next goes out within [wait].
+      void failsAndAsksWithin(TimerControl control, int wait) {
+        final asked = of(phone).length;
+        of(phone).last.completeError(TimeoutException('not up yet'));
+        control.advanceBy(Duration(milliseconds: wait));
+        expect(of(phone), hasLength(asked + 1), reason: 'within $wait ms');
+      }
+
+      testWithTimerControl('$what before the line works: $read is tried from '
+          'the shortest wait again', (control) {
+        start(phone);
+        phone.failsForAMinute(control, of(phone));
+        comes(phone);
+        control.advanceBy(const Duration(milliseconds: 1));
+        failsAndAsksWithin(control, 200);
+        failsAndAsksWithin(control, 400);
+        failsAndAsksWithin(control, 800);
+        phone.container.dispose();
+      });
+
+      testWithTimerControl('$what while $read is out, and it then fails: '
+          'tried from the shortest wait again', (control) {
+        start(phone);
+        phone.failsForAMinute(control, of(phone));
+        control.advanceBy(const Duration(seconds: 9));
+        final asked = of(phone).length;
+        comes(phone);
+        control.advanceBy(const Duration(seconds: 3));
+        expect(of(phone), hasLength(asked), reason: 'it is out');
+        failsAndAsksWithin(control, 200);
+        failsAndAsksWithin(control, 200);
+        failsAndAsksWithin(control, 400);
+        phone.container.dispose();
+      });
+    }
+  }
+
   testWithTimerControl('a lobby says the table is in a game while the table '
       'read waits for its next try: sent now', (control) {
     phone.container.listen(myTableProvider, (_, _) {});
