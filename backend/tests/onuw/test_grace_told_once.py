@@ -399,7 +399,7 @@ def test_a_grace_message_lost_in_the_talk_is_sent_again_and_tells_the_table(
     queue_night,  # noqa: F811
     queue,  # noqa: F811
 ) -> None:
-    """The talk has no lazy repair of its own: the stored row is swept."""
+    """Its stored row is still there, so it is not planned anew: the sweep sends it."""
     night = queue_night(disconnect_grace_seconds=GRACE, discussion_seconds=0)
     night.start()
     for name in ROLES:

@@ -135,6 +135,15 @@ class TestSettingsPatch:
         assert table.settings()["pace"] == "long"
         assert table.asked()["pace"] == [table.host.id, 2000]
 
+    def test_a_setting_put_back_keeps_the_late_older_change_out(self, table) -> None:
+        """Quick, then Long (held up on its way), then Quick again: the last tap
+        repeats the stored value and is still the newest."""
+        table.patch({"pace": "quick"}, asked=1000)
+        table.patch({"pace": "quick"}, asked=3000)
+
+        assert table.patch({"pace": "long"}, asked=2000).data == stale(3000)
+        assert table.settings()["pace"] == "quick"
+
     def test_of_two_keys_only_the_stale_one_is_dropped(self, table) -> None:
         table.patch({"pace": "long"}, asked=2000)
 
@@ -270,6 +279,15 @@ class TestPractice:
         assert table.practice_count() == 3
         assert table.settings()["practice"] is True
         assert table.asked() == {"practice": [table.host.id, 2000]}
+
+    def test_a_count_put_back_keeps_the_late_older_change_out(self, table) -> None:
+        table.practice({"count": 1, "asked": 1000})
+        table.practice({"count": 1, "asked": 3000})
+
+        late = table.practice({"count": 3, "asked": 2000})
+
+        assert late.data == stale(3000)
+        assert table.practice_count() == 1
 
     def test_an_equal_asked_answers_alike(self, table) -> None:
         first = table.practice({"count": 1, "asked": 70})
