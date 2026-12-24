@@ -55,9 +55,10 @@ class TheReport(unittest.TestCase):
     def test_the_example_the_read_me_shows_has_every_field(self):
         found = re.search(r"^```\n(.*?)^```", beside.REPORT, re.S | re.M)
         assert found, "the report shows no example"
-        lines = found.group(1).splitlines()
-        self.assertEqual(lines[0], "FAULTS: 1")
-        self.assertIn("NOTES:", lines)
+        said, notes, _ = found.group(1).partition("\nNOTES:\n")
+        self.assertTrue(notes)
+        self.assertEqual(said.splitlines()[0], "FAULTS: 1")
+        self.assertEqual(len(re.findall(r"(?m)^ *\d+\. ", said)), 1)
         for field, value in (
             (r"1\. moment", r"\S.*"),
             ("change", r"#\d+.*"),
@@ -68,7 +69,7 @@ class TheReport(unittest.TestCase):
             ("certainty", "sure"),
         ):
             with self.subTest(field=field):
-                self.assertRegex(found.group(1), rf"(?m)^ *{field}: {value}$")
+                self.assertRegex(said, rf"(?m)^ *{field}: {value}$")
 
     def test_the_definition_ends_on_the_reports_shape_with_its_notes(self):
         text = AGENT.read_text().rstrip()
@@ -114,6 +115,13 @@ class WhatItJudgesBy(unittest.TestCase):
     def test_a_moments_rules_hold_those_a_reader_may_quote(self):
         for moment, quotes in SHOWN.items():
             text = plain(rules.text([moment]))
+            for rule in quotes:
+                with self.subTest(moment=moment, rule=rule):
+                    self.assertIn(plain(rule), text)
+
+    def test_several_changed_moments_bring_the_rules_of_each(self):
+        text = plain(rules.text(list(SHOWN)))
+        for moment, quotes in SHOWN.items():
             for rule in quotes:
                 with self.subTest(moment=moment, rule=rule):
                     self.assertIn(plain(rule), text)
