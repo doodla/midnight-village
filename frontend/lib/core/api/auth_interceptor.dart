@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../storage/token_claims.dart';
 import '../storage/token_storage.dart';
 import 'api_client.dart';
 
@@ -75,6 +76,10 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
 
     if (currentAccessToken != null &&
         requestToken != 'Bearer $currentAccessToken') {
+      // Someone else's now (a new name's account): never sent as them.
+      if (_isAnothers(currentAccessToken, requestToken?.split(' ').last)) {
+        return handler.next(_unanswered(err, 'another sign-in took its place'));
+      }
       // Another request already refreshed the token — retry with the new one.
       err.requestOptions.headers['Authorization'] =
           'Bearer $currentAccessToken';
@@ -92,28 +97,52 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
       return handler.next(err);
     }
 
-    final String newAccess;
+    final HeldTokens renewed;
     try {
-      newAccess = await _renew(refreshToken);
+      renewed = await _renew(refreshToken);
     } on DioException catch (renewal) {
-      if (renewal.response?.statusCode == 401) return _refused(err, handler);
+      if (renewal.response?.statusCode == 401) {
+        return _refused(err, handler, refreshToken);
+      }
       return handler.next(_unanswered(err, renewal));
     } catch (unreadable) {
       return handler.next(_unanswered(err, unreadable));
     }
 
-    err.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
+    err.requestOptions.headers['Authorization'] = 'Bearer ${renewed.access}';
     try {
       return handler.resolve(await _retryFetch(err.requestOptions));
     } on DioException catch (retryErr) {
-      if (retryErr.response?.statusCode == 401) return _refused(err, handler);
+      if (retryErr.response?.statusCode == 401) {
+        return _refused(err, handler, renewed.refresh!);
+      }
       return handler.next(retryErr);
     } catch (unreadable) {
       return handler.next(_unanswered(err, unreadable));
     }
   }
 
-  Future<String> _renew(String refreshToken) async {
+  /// Whether the two tokens are known to be two players'.
+  static bool _isAnothers(String token, String? other) {
+    final (a, b) = (
+      tokenOwner(token),
+      other == null ? null : tokenOwner(other),
+    );
+    return a != null && b != null && a != b;
+  }
+
+  /// Whether the saved sign-in is still that of [refreshToken]'s player
+  /// (another tab may have renewed it too: both work). A new name's account
+  /// may have taken its place while the server answered: what the server says
+  /// of the old one is not about it.
+  Future<bool> _isStill(String refreshToken) async {
+    final held = await _tokenStorage.refreshToken;
+    if (held == null || held == refreshToken) return held != null;
+    final owner = tokenOwner(held);
+    return owner != null && owner == tokenOwner(refreshToken);
+  }
+
+  Future<HeldTokens> _renew(String refreshToken) async {
     final response = await _unauthenticatedClient.post<Map<String, dynamic>>(
       '/auth/token/refresh/',
       data: {'refresh': refreshToken},
@@ -122,18 +151,25 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     // The refresh token is rotated: both come back.
     final data = response.data!;
     final access = data['access'] as String;
-    await _tokenStorage.saveTokens(
-      accessToken: access,
-      refreshToken: data['refresh'] as String,
-    );
-    return access;
+    final refresh = data['refresh'] as String;
+    if (!await _isStill(refreshToken)) {
+      throw StateError('Another sign-in took this one\'s place');
+    }
+    await _tokenStorage.saveTokens(accessToken: access, refreshToken: refresh);
+    return (access: access, refresh: refresh);
   }
 
-  /// The server refused the saved sign-in itself: signed out.
+  /// The server refused the sign-in with [refreshToken] itself: signed out,
+  /// unless another has taken its place, the same player's renewed one too:
+  /// the next request asks with that.
   Future<void> _refused(
     DioException err,
     ErrorInterceptorHandler handler,
+    String refreshToken,
   ) async {
+    if (await _tokenStorage.refreshToken != refreshToken) {
+      return handler.next(_unanswered(err, 'another sign-in took its place'));
+    }
     await _tokenStorage.deleteTokens();
     _onAuthFailure();
     handler.next(err);

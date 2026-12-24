@@ -42,7 +42,8 @@ DebugApiClient debugApiClient(Ref ref) {
 /// `gameWebSocketProvider`, `gameWebSocketStreamProvider` and
 /// `gameConnectionStateProvider` so the prior player's socket is disposed and
 /// the new player's attaches (exactly one live socket), and drops the
-/// previous player's `/me/`, `/me/table/` and local steps.
+/// previous player's `/me/`, `/me/table/` and local steps: before the session
+/// changes, and again after it.
 @riverpod
 DebugTableController debugTableController(Ref ref) {
   assert(Env.isDev, 'debugTableController must never be built in prod');
