@@ -39,7 +39,13 @@ Future<void> _show(WidgetTester tester, GameMe me) async {
     tester,
     ProviderScope(
       overrides: learnedOverrides({...Cue.values}),
-      child: VoteView(me: me, clock: null, onPick: (_) {}, onLock: (_) {}),
+      child: VoteView(
+        me: me,
+        pick: me.myVote?.choice,
+        clock: null,
+        onPick: (_) {},
+        onLock: (_) {},
+      ),
     ),
   );
   await tester.pumpAndSettle();
