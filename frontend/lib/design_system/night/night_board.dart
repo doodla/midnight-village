@@ -14,7 +14,7 @@ import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
-import '../primitives/notice.dart';
+import '../primitives/sent_tap.dart';
 import '../primitives/paper_card.dart';
 import '../primitives/paper_piece.dart';
 import '../skin/dress_style.dart';
@@ -57,17 +57,18 @@ part 'night_board_pieces.dart';
 ///   slip cannot waste the turn.
 /// - The button: "Choose a card" and "Choose 1 more" are locked (a tap
 ///   replays the wave over the cards), then "Choose {cards}", or "Keep my
-///   card" for "You" alone; "Chosen" from the moment it is pressed.
+///   card" for "You" alone; pressed, it stays down under those words, the
+///   picks lifted, and is "Chosen" once the server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
-/// - What the board shows of its choose is [choose] alone: on its way or
-///   landed it is "Chosen"; lost, "Chosen" with "Not sent." and "Try again";
-///   refused, the board is armed again, the picks still lifted. What the
-///   server sends back belongs on a held face.
+/// - What the board shows of its choose is [choose] alone: on its way the
+///   button is down; lost it says "Try again"; landed, "Chosen"; refused, the
+///   board is armed again, the picks still lifted. What the server sends back
+///   belongs on a held face.
 ///
 /// Hidden information: the role reaches the board only as [face], while held,
 /// and the prompt's rule only decides what the player's own taps select; the
@@ -134,9 +135,8 @@ class NightBoard extends ConsumerStatefulWidget {
   final Countdown? countdown;
 
   /// Sends the picks, in tap order, with the prompt's stage; again for "Try
-  /// again". It turns [choose] to [ChooseState.sending] at once, so the board
-  /// never waits. Its answer teaches the board's cue when
-  /// [ChooseAnswer.taken], and nothing else.
+  /// again". It turns [choose] to [ChooseState.sending] at once. Its answer
+  /// teaches the board's cue when [ChooseAnswer.taken], and nothing else.
   final Future<ChooseAnswer> Function(String stage, List<NightPick> picks)
   onChoose;
 
@@ -169,7 +169,7 @@ class NightBoard extends ConsumerStatefulWidget {
 }
 
 class _NightBoardState extends ConsumerState<NightBoard>
-    with _NightBoardPieces {
+    with _NightBoardPieces, SentTap {
   final _replay = CueReplay();
 
   /// The clock banner, which a team told at waking and the card a
@@ -187,7 +187,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// has not come: the answer can bring it, or the view of the window's close.
   var _awaiting = false;
 
-  bool get _chosen => widget.choose != ChooseState.none || widget.prompt.used;
+  /// The server has this turn's choose, as far as this phone knows.
+  bool get _chosen => switch (widget.choose) {
+    ChooseState.landed => true,
+    ChooseState.none => widget.prompt.used,
+    ChooseState.sending || ChooseState.lost => false,
+  };
+
+  bool get _onItsWay =>
+      widget.choose == ChooseState.sending || widget.choose == ChooseState.lost;
 
   /// What [NightBoard.onKeep] was last told.
   var _kept = BoardKeep.nothing;
@@ -237,7 +245,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void _tellKeep() {
     final keep = _opened || _lifting
         ? BoardKeep.open
-        : _awaiting && _chosen && widget.choose != ChooseState.lost
+        : _awaiting && (_chosen || widget.choose == ChooseState.sending)
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -272,7 +280,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
-    if (_chosen) return;
+    if (_chosen || _onItsWay) return;
     setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
   }
 
@@ -308,7 +316,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
       return const PrimaryButton.done(label: NightCopy.nothingToDo);
     }
     if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);
-    if (!widget.prompt.rule.fits(_picks)) {
+    final tap = sentTap(
+      (widget.prompt.stage, widget.prompt.turn),
+      sending: widget.choose == ChooseState.sending,
+      lost: widget.choose == ChooseState.lost,
+    );
+    if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
         label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
         onLockedTap: _replay.replay,
@@ -316,10 +329,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
       );
     }
     final kind = widget.prompt.kind;
-    final label = _picks.length == 1 && _picks.single is SelfPick
+    final label = _picks.isEmpty
+        // A board built with its choose already on its way.
+        ? NightCopy.chooseNone
+        : _picks.length == 1 && _picks.single is SelfPick
         ? kind.pass
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
-    return PrimaryButton(label: label, onPressed: _send, rises: true);
+    return PrimaryButton(
+      label: label,
+      tap: tap,
+      onPressed: () => unawaited(tap.again ? tryAgain(_send) : _send()),
+      rises: true,
+    );
   }
 
   @override
@@ -420,15 +441,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
                 ],
               ),
             ),
-            actions: [
-              if (widget.choose == ChooseState.lost)
-                Notice(
-                  message: BannerCopy.notSent,
-                  action: BannerCopy.tryAgain,
-                  onAction: _send,
-                ),
-              _button(),
-            ],
+            actions: [_button()],
           ),
         );
       },
