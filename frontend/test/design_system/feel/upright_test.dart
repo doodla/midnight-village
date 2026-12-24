@@ -144,120 +144,129 @@ void main() {
     variant: TargetPlatformVariant.all(),
   );
 
-  group(
-    'a keyboard is not a turn, and a turn is never taken for a keyboard',
-    () {
-      // What the view reports, in order: size, the keyboard's height, covered.
-      const tablet = Size(840, 700);
-      const unfolded = Size(673, 841);
-      const phone = Size(412, 780);
-      for (final (what, reports) in const [
-        (
-          'a small tablet: the keyboard is no longer reported, then slides away',
-          [
-            (tablet, 0.0, false),
-            (tablet, 312.0, false),
-            (Size(840, 388), 0.0, false),
-            (Size(840, 440), 0.0, false),
-            (Size(840, 620), 0.0, false),
-            (tablet, 0.0, false),
-            (Size(840, 388), 0.0, true),
-          ],
-        ),
-        (
-          'an unfolded phone: the same',
-          [
-            (unfolded, 0.0, false),
-            (unfolded, 403.0, false),
-            (Size(673, 438), 0.0, false),
-            (Size(673, 449), 0.0, false),
-            (unfolded, 0.0, false),
-          ],
-        ),
-        (
-          'an unfolded phone folded while typing, then turned',
-          [
-            (unfolded, 0.0, false),
-            (unfolded, 400.0, false),
-            (Size(360, 700), 400.0, false),
-            (Size(360, 700), 0.0, false),
-            (Size(700, 300), 0.0, true),
-          ],
-        ),
-        (
-          'a phone turned with its keyboard open',
-          [
-            (phone, 0.0, false),
-            (phone, 300.0, false),
-            (Size(780, 332), 0.0, true),
-            (phone, 0.0, false),
-          ],
-        ),
-        (
-          'a phone turned, the keyboard still reported',
-          [
-            (phone, 0.0, false),
-            (phone, 300.0, false),
-            (Size(892, 412), 300.0, true),
-            (Size(892, 412), 0.0, true),
-          ],
-        ),
-        (
-          'a phone turned while typing, its old height reported first',
-          [
-            (phone, 0.0, false),
-            (phone, 300.0, false),
-            (Size(915, 480), 0.0, false),
-            (Size(915, 480), 360.0, false),
-            (Size(915, 350), 0.0, true),
-          ],
-        ),
-        (
-          'a phone turned, its old height reported first',
-          [
-            (phone, 0.0, false),
-            (Size(915, 780), 0.0, false),
-            (Size(915, 350), 0.0, true),
-          ],
-        ),
-        (
-          'a keyboard reported under the cover',
-          [
-            (phone, 0.0, false),
-            (Size(915, 780), 0.0, false),
-            (Size(915, 350), 0.0, true),
-            (Size(915, 350), 200.0, true),
-            (Size(915, 350), 0.0, true),
-          ],
-        ),
-      ]) {
-        testWidgets(what, (tester) async {
-          _hold(tester, reports.first.$1);
-          await tester.pumpWidget(_app());
-          for (final (i, (size, keyboard, covered)) in reports.indexed) {
-            tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
-            await _turn(tester, size);
-            expect(
-              _sign,
-              covered ? findsOneWidget : findsNothing,
-              reason: 'report $i: $size, keyboard $keyboard',
-            );
-          }
-        });
-      }
+  group('a keyboard sliding away is not a turn', () {
+    // What the view reports, in order: size and the keyboard's height.
+    Future<void> report(WidgetTester tester, (Size, double) seen) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: seen.$2);
+      await _turn(tester, seen.$1);
+    }
 
-      testWidgets('an app opened sideways is covered, and again on a reload', (
+    for (final (open, low) in const [
+      (Size(840, 700), [388.0, 440.0, 620.0]),
+      (Size(673, 841), [438.0, 449.0, 635.0]),
+    ]) {
+      testWidgets('at $open: no longer reported, then gone in steps', (
         tester,
       ) async {
-        _hold(tester, _sideways);
-        for (var open = 0; open < 2; open++) {
-          await tester.pumpWidget(_app());
-          expect(_sign, findsOneWidget);
-          await tester.pumpWidget(const SizedBox());
+        _hold(tester, open);
+        await tester.pumpWidget(_app());
+        for (var time = 0; time < 2; time++) {
+          await report(tester, (open, open.height - low.first));
+          for (final height in low) {
+            await report(tester, (Size(open.width, height), 0));
+            expect(_sign, findsNothing, reason: '$height high');
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await report(tester, (open, 0));
+          await tester.pump(const Duration(seconds: 2));
+          expect(_sign, findsNothing);
         }
       });
-    },
-  );
+    }
+
+    const phone = Size(412, 780);
+    for (final (what, reports) in const [
+      ('its keyboard open', [(phone, 300.0), (Size(780, 332), 0.0)]),
+      (
+        'the keyboard still reported',
+        [(phone, 300.0), (Size(892, 412), 300.0), (Size(892, 412), 0.0)],
+      ),
+      (
+        'its old height reported first, while typing',
+        [
+          (phone, 300.0),
+          (Size(915, 480), 0.0),
+          (Size(915, 480), 360.0),
+          (Size(915, 350), 0.0),
+        ],
+      ),
+      (
+        'its old height reported first, the cursor in a field',
+        [
+          (phone, 300.0),
+          (phone, 0.0),
+          (Size(915, 724), 0.0),
+          (Size(915, 724), 374.0),
+          (Size(915, 350), 0.0),
+        ],
+      ),
+      (
+        'folded while typing',
+        [
+          (Size(673, 841), 400.0),
+          (Size(360, 700), 400.0),
+          (Size(360, 700), 0.0),
+          (Size(700, 300), 0.0),
+        ],
+      ),
+    ]) {
+      testWidgets('a phone turned, $what, is covered within a second, every '
+          'time, and stays so', (tester) async {
+        _hold(tester, reports.first.$1);
+        await tester.pumpWidget(_app());
+        await tester.showKeyboard(find.byType(TextField));
+        for (var time = 0; time < 2; time++) {
+          for (final seen in reports) {
+            await report(tester, seen);
+          }
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          expect(_sign, findsOneWidget, reason: 'turn $time');
+          await report(tester, (reports.last.$1, 200));
+          await report(tester, (reports.last.$1, 0));
+          expect(_sign, findsOneWidget, reason: 'a keyboard under the cover');
+        }
+        await report(tester, (phone, 0));
+        expect(_sign, findsNothing);
+      });
+    }
+
+    testWidgets('under a late cover the app is laid out as when upright', (
+      tester,
+    ) async {
+      const unfolded = Size(673, 841);
+      late Size size;
+      _hold(tester, unfolded);
+      await tester.pumpWidget(
+        _app(
+          home: Builder(
+            builder: (context) {
+              size = MediaQuery.sizeOf(context);
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      );
+      await report(tester, (unfolded, 300));
+      await report(tester, (const Size(841, 400), 0));
+      expect(_sign, findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(_sign, findsOneWidget);
+      expect(size, unfolded);
+    });
+
+    testWidgets('an app opened sideways is covered, and again on a reload', (
+      tester,
+    ) async {
+      _hold(tester, _sideways);
+      for (var open = 0; open < 2; open++) {
+        await tester.pumpWidget(_app());
+        expect(_sign, findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
 
   testWidgets('typed text and the scroll are where they were; the keyboard '
       'stays away until the field is tapped', (tester) async {

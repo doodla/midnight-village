@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -7,16 +9,19 @@ import 'upright_sign.dart';
 /// Whether a view of [size] is a phone held sideways: on a phone's system,
 /// wider than any upright phone, no wider than a phone is long, and lower than
 /// any tablet. A keyboard makes an upright phone's view low, never wide; a small
-/// tablet's is as wide, so [Upright] also knows a keyboard on its way out. A
+/// tablet's is as wide, so [Upright] gives a closing keyboard time to go. A
 /// computer's window can be as low, and cannot be turned.
 bool heldSideways(Size size) =>
     switch (defaultTargetPlatform) {
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => false,
     } &&
-    size.width >= 480 &&
+    size.width >= _wide &&
     size.width <= 1000 &&
     size.height < 450;
+
+/// Wider than any upright phone.
+const _wide = 480.0;
 
 /// Covers the whole app with [UprightSign] while the phone is held sideways.
 ///
@@ -44,13 +49,13 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
   /// The view as it last was upright; null when the app opened sideways.
   MediaQueryData? _upright;
 
-  /// How wide the view was at rest, before any typing. A width first seen while
-  /// typing may be a turn half reported, so it never counts as this one.
-  double? _restWidth;
+  /// How wide the view is while a keyboard is open in it; null with none.
+  double? _typedWidth;
 
-  /// From a keyboard opening until the view is at rest again. In a browser the
-  /// keyboard stops being reported before it has slid away.
-  var _typing = false;
+  /// Runs, on a wide view, from a keyboard no longer being reported until it
+  /// has surely slid away: a browser reports the first before the second. A low
+  /// view waits for it, so a turn in that second is covered late, never not.
+  Timer? _keyboardLeaving;
 
   /// Whether the app under the cover takes Back itself, as it last said.
   bool? _takesBack;
@@ -66,6 +71,7 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _keyboardLeaving?.cancel();
     super.dispose();
   }
 
@@ -73,17 +79,25 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final media = MediaQuery.of(context);
-    final was = _sideways;
-    final width = media.size.width;
-    final low = heldSideways(media.size);
-    if (media.viewInsets.bottom > 0) {
-      if (!was) _typing = true;
-    } else if (!low) {
-      if (!_typing) _restWidth = width;
-      if (width == _restWidth) _typing = false;
+    final had = _typedWidth;
+    _typedWidth = media.viewInsets.bottom > 0 ? media.size.width : null;
+    if (_typedWidth != null) {
+      _keyboardLeaving?.cancel();
+    } else if (had != null && had >= _wide) {
+      _keyboardLeaving = Timer(
+        const Duration(seconds: 1),
+        () => setState(_judge),
+      );
     }
-    _sideways = low && !(_typing && width == _restWidth);
-    if (!_sideways) _upright = media;
+    _judge();
+  }
+
+  void _judge() {
+    final media = MediaQuery.of(context);
+    final was = _sideways;
+    final low = heldSideways(media.size);
+    _sideways = low && (was || !(_keyboardLeaving?.isActive ?? false));
+    if (!low) _upright = media;
     if (_sideways == was) return;
     if (_sideways) LostFingers.letGoAll(context);
     if (_sideways || _takesBack != null) _tellBack(_sideways || _takesBack!);
