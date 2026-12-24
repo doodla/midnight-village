@@ -18,7 +18,17 @@ final _pages08 = <ScreenEntry>[
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,
     '-ready': pumpTalkReady,
-    '-not-sent': pumpTalkNotSent,
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpTalkTapped(tester, Sent.onItsWay),
+    ),
+    '-not-sent': (tester) => pumpTalkTapped(tester, Sent.lost),
+    '-10-long-not-sent': (tester) =>
+        pumpTalkTapped(tester, Sent.lost, ten: true),
+    '-taking-back': _NoMain(
+      _onItsWay,
+      (tester) => pumpTalkTapped(tester, Sent.onItsWay, back: true),
+    ),
     '-3': pumpTalkThree,
     '-6-roles': pumpTalkSixRoles,
     '-8-roles': pumpTalkEightRoles,

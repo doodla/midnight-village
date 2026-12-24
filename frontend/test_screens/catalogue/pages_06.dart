@@ -57,6 +57,11 @@ final _pages06 = <ScreenEntry>[
     '': pumpNightBoard,
     '-sleeper': const _NoMain(_asleep, pumpNightSleeper),
     '-picked': pumpNightPicked,
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpNightTapped(tester, Sent.onItsWay),
+    ),
+    '-not-sent': (tester) => pumpNightTapped(tester, Sent.lost),
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
     '-troublemaker': (tester) =>
