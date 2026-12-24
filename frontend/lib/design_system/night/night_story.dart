@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../copy/copy.dart';
+import '../copy/win_text.dart';
 import '../faces/face_content.dart';
 import '../faces/night_report.dart';
 import '../models/role.dart';
@@ -176,21 +177,25 @@ class StoryLine {
 }
 
 /// A night told as a picture: [rows] of cards, your own first; [links]
-/// between them; [sleeps] when nothing moved and nothing was seen (the
-/// sleeping village under your card); [line], the one sentence.
+/// between them; [line], the one sentence of what happened; [wins], how you
+/// win now.
 @immutable
 class NightStory {
   const NightStory._({
     required this.rows,
     required this.links,
     required this.line,
-    this.sleeps = false,
+    required this.wins,
+    this.shown = false,
   });
 
   final List<List<StoryCard>> rows;
   final List<StoryLink> links;
   final StoryLine line;
-  final bool sleeps;
+  final WinText wins;
+
+  /// The cards say all that [line] does: it is only heard, not written.
+  final bool shown;
 
   /// This phone's own card.
   static const youRef = (row: 0, col: 0);
@@ -202,8 +207,9 @@ class NightStory {
   @override
   bool operator ==(Object other) =>
       other is NightStory &&
-      other.sleeps == sleeps &&
+      other.shown == shown &&
       other.line == line &&
+      other.wins == wins &&
       listEquals(other.links, links) &&
       other.rows.length == rows.length &&
       [for (var i = 0; i < rows.length; i++) listEquals(other.rows[i], rows[i])]
@@ -211,17 +217,19 @@ class NightStory {
 
   @override
   int get hashCode => Object.hash(
-    sleeps,
+    shown,
     line,
+    wins,
     Object.hashAll(links),
     Object.hashAll(rows.map(Object.hashAll)),
   );
 
-  /// What a screen reader hears: the sentence, then every card.
+  /// What a screen reader hears: the sentence, every card, then the win.
   String get spoken => [
     line.text,
     for (final row in rows)
       for (final card in row) card.spoken,
+    ...wins.lines,
   ].join(' ');
 
   /// This phone's night, from its own record only (`/me/`'s `night_results`
@@ -239,27 +247,33 @@ class NightStory {
     );
     final saw = report.saw ?? SleptResult.none;
     return switch (report.windowOne) {
-      final CopiedResult copy => _copied(you, copy, saw),
-      _ => _story(you, const [], _Piece.of(saw, report.dealt, base: 1)),
+      final CopiedResult copy => _copied(you, copy, saw, report.wins),
+      _ => _story(you, _Piece.of(saw, report.dealt, base: 1), report.wins),
     };
   }
 
-  static NightStory _story(StoryCard you, List<StoryCard> beside, _Piece p) =>
+  static NightStory _story(StoryCard you, _Piece p, WinText wins) =>
       NightStory._(
         rows: [
-          [you, ...beside],
+          [you],
           ...p.rows,
         ],
-        links: [...p.links],
+        links: p.links,
         line: p.line,
-        sleeps: p.sleeps,
+        wins: wins,
+        shown: p.shown,
       );
 
   static String _one(RoleId role) =>
       (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
           .fill({'role': role.displayName});
 
-  static NightStory _copied(StoryCard you, CopiedResult copy, NightResult saw) {
+  static NightStory _copied(
+    StoryCard you,
+    CopiedResult copy,
+    NightResult saw,
+    WinText wins,
+  ) {
     final copied = StoryCard._(StoryWho.player, copy.name, copy.role);
     final look = StoryLink._(StoryLinkKind.look, youRef, (row: 0, col: 1));
     final then = copy.followUp;
@@ -317,6 +331,7 @@ class NightStory {
       ],
       links: [look, ...?picture?.links],
       line: line,
+      wins: wins,
     );
   }
 }
@@ -324,18 +339,19 @@ class NightStory {
 /// What one result adds under your card: its rows (from row [base]), the
 /// threads from your card, and its own sentence.
 class _Piece {
-  const _Piece(this.rows, this.links, this.line, {this.sleeps = false});
+  const _Piece(this.rows, this.links, this.line, {this.shown = false});
 
   final List<List<StoryCard>> rows;
   final List<StoryLink> links;
   final StoryLine line;
-  final bool sleeps;
+
+  /// [NightStory.shown].
+  final bool shown;
 
   static final didNothing = _Piece(
     const [],
     const [],
     StoryLine._(SawCopy.didNothing),
-    sleeps: true,
   );
 
   static StoryCard _player(String name, [RoleId? role]) =>
@@ -388,6 +404,7 @@ class _Piece {
           'name': name,
           'role': role.displayName,
         }),
+        shown: true,
       ),
       SeerCenterResult(:final cards) => _Piece(
         [
@@ -395,6 +412,7 @@ class _Piece {
         ],
         [for (final (i, _) in cards) _link(StoryLinkKind.look, base, i)],
         StoryLine._(NightStoryCopy.seerCenter),
+        shown: true,
       ),
       RobbedResult(:final name, :final role) => _Piece(
         [
@@ -453,6 +471,7 @@ class _Piece {
           rows,
           links,
           StoryLine._(NightStoryCopy.werewolves, {'names': names}),
+          shown: true,
         ),
       },
       LoneWerewolfResult(:final look) => _Piece(
@@ -476,6 +495,7 @@ class _Piece {
           names.length == 1 ? NightStoryCopy.minionOne : NightStoryCopy.minion,
           {'names': names},
         ),
+        shown: true,
       ),
       MasonsResult(:final names) when names.isEmpty => _Piece(
         const [],
@@ -487,15 +507,11 @@ class _Piece {
           rows,
           links,
           StoryLine._(NightStoryCopy.masons, {'names': names}),
+          shown: true,
         ),
       },
       DidNothingResult() => didNothing,
-      SleptResult() => _Piece(
-        const [],
-        const [],
-        StoryLine._(NightCopy.slept),
-        sleeps: true,
-      ),
+      SleptResult() => _Piece(const [], const [], StoryLine._(NightCopy.slept)),
     };
   }
 }

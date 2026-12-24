@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../layout/space.dart';
 import '../models/role.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
@@ -10,6 +11,20 @@ import '../skin/werewolf_portrait.dart';
 import 'art_picture.dart';
 import 'fit_line.dart';
 import 'paper_light.dart';
+
+({Color fill, Color ink}) _paperOf(BuildContext context, RoleId? face) {
+  final skin = context.skin;
+  final parts = skin.parts;
+  final red = face?.team == TeamId.werewolf;
+  return (
+    fill: face == null
+        ? parts.cardRim
+        : red
+        ? parts.werewolfLostPaper
+        : parts.winnerPaper,
+    ink: face == null || red ? parts.onTeamTag : skin.paper.text,
+  );
+}
 
 /// A card of a night's picture story (08's My night, held): a tab with whose
 /// it is ("You", a name, "Left", "Now") in the name face, never cut (it
@@ -46,8 +61,10 @@ class StoryCardFace extends StatelessWidget {
   final double headerHeight;
   final double stripHeight;
 
-  /// A portrait's shape, height over width (the held face's).
-  static const portraitShape = 1.1;
+  /// A role's art, height over width: a card's window is this shape, so the
+  /// art is whole in it.
+  static double shapeOf(BuildContext context) =>
+      1 / context.roleArt(RoleId.villager).pixels.aspectRatio;
 
   /// The card's paper round the window.
   static const inset = 4.0;
@@ -59,13 +76,10 @@ class StoryCardFace extends StatelessWidget {
   static double heightOf(double window, double header, double strip) =>
       header + window + strip;
 
-  bool get _red => face?.team == TeamId.werewolf;
-
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final type = skin.typography;
-    final parts = skin.parts;
     final up = role;
     if (!context.dress.isPaper) {
       return ExcludeSemantics(
@@ -75,12 +89,7 @@ class StoryCardFace extends StatelessWidget {
         ),
       );
     }
-    final fill = up == null
-        ? parts.cardRim
-        : _red
-        ? parts.werewolfLostPaper
-        : parts.winnerPaper;
-    final ink = up == null || _red ? parts.onTeamTag : skin.paper.text;
+    final (:fill, :ink) = _paperOf(context, up == null ? null : face);
     final picture = up == null
         ? ArtPicture(
             context.cardBack,
@@ -92,7 +101,7 @@ class StoryCardFace extends StatelessWidget {
               // card: a wider window cuts the face away.
               width: math.min(
                 width - 2 * inset,
-                windowHeight / StoryCardFace.portraitShape,
+                windowHeight / shapeOf(context),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
@@ -127,6 +136,7 @@ class StoryCardFace extends StatelessWidget {
                       label,
                       textAlign: TextAlign.center,
                       maxLines: 2,
+                      floor: ReadingFloor.act,
                       style: type.name.copyWith(color: ink),
                     ),
                   ),
@@ -158,6 +168,93 @@ class StoryCardFace extends StatelessWidget {
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The same card where there is little room: its art whole, whose it is and
+/// its role beside it.
+class StoryChip extends StatelessWidget {
+  const StoryChip({
+    super.key,
+    required this.label,
+    required this.role,
+    RoleId? face,
+    required this.faceHeight,
+  }) : face = face ?? role;
+
+  /// As [StoryCardFace]'s.
+  final String label;
+  final RoleId? role;
+  final RoleId? face;
+  final double faceHeight;
+
+  /// The chip's paper round its art, and between the art and the words.
+  static const inset = 4.0;
+  static const gap = Space.sm;
+
+  /// The chip's width but for its words.
+  static double besideOf(BuildContext context, double faceHeight) =>
+      faceHeight / StoryCardFace.shapeOf(context) + 2 * inset + 2 * gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final type = skin.typography;
+    final up = role;
+    final (:fill, :ink) = _paperOf(context, up == null ? null : face);
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: fill,
+          shadows: context.ground.elevation.card.boxShadowsLeaning(
+            PaperLight.of(context),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(inset),
+          child: Row(
+            children: [
+              SizedBox(
+                width: faceHeight / StoryCardFace.shapeOf(context),
+                height: faceHeight,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
+                  child: up == null
+                      ? ArtPicture(
+                          context.cardBack,
+                          inset: CardBackScope.of(context).frameInset,
+                        )
+                      : ArtPicture(context.roleArt(face!)),
+                ),
+              ),
+              const SizedBox(width: gap),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FitWords(
+                      label,
+                      floor: ReadingFloor.act,
+                      style: type.name.copyWith(color: ink),
+                    ),
+                    if (up != null)
+                      FitLine(
+                        up.displayName,
+                        alignment: Alignment.centerLeft,
+                        style: type.tag.copyWith(color: ink),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

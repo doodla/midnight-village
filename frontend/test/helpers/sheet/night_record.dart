@@ -67,9 +67,6 @@ class NightRecord {
       if (e != copy && e.type != 'skip') e,
   ];
 
-  /// Nothing happened to see: no copy, and nothing but skips (or no entry).
-  bool get sleeps => copy == null && acts.isEmpty;
-
   /// Every other card the story shows, as [card] writes it, in no order: the
   /// copy first, then what each entry shows.
   List<String> get cards => [

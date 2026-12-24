@@ -104,6 +104,29 @@ const _longNames = [
   return (me: me, names: [for (final n in named) long[n]!]);
 }
 
+/// [talk]'s night on the night board, its turn over: a recorded board of
+/// window 2 with that night's player, table and results.
+Map<String, dynamic> turnOver(Map<String, dynamic> talk) {
+  final me = recordedMe('me_window_2_doppelganger_acted');
+  for (final key in [
+    'player_id',
+    'players',
+    'host_id',
+    'is_host',
+    'roles_in_game',
+    'your_role',
+    'night_results',
+  ]) {
+    me[key] = talk[key];
+  }
+  ((me['action_prompt'] as Map)['valid_targets'] as Map)['player_ids'] = [
+    for (final player in (talk['players'] as List).cast<Map>())
+      if (player['player_id'] != talk['player_id']) player['player_id'],
+  ];
+  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
+  return me;
+}
+
 /// The fourteen stories of the mock (round 3), by its frame's name, as the
 /// nights above tell them.
 const mockFrames = {

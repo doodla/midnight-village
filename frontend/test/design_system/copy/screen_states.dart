@@ -1,5 +1,6 @@
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
+import 'package:midnight_village/design_system/copy/win_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/role_steps.dart';
 import 'package:midnight_village/design_system/models/role.dart';
@@ -141,10 +142,39 @@ final _you = <String, (NightPrompt, List<Object>)>{
         ),
       ),
     ),
-  for (final line in [SawCopy.robbed, SawCopy.drunk])
-    'became, her card moved: $line': (
+  // The turn over (FaceReport): the card taken or found, and the Drunk's.
+  for (final (key, text, lines) in [
+    for (final role in RoleId.values)
+      (
+        'took ${role.name}',
+        _taken(role),
+        [NightCopy.copiedCard, SawCopy.robbed],
+      ),
+    (
+      'the Drunk',
+      RoleText.copied(RoleId.drunk),
+      [NightCopy.copied, SawCopy.drunk],
+    ),
+    (
+      'the Insomniac, still',
+      RoleText.copied(RoleId.insomniac),
+      [NightCopy.copied, NightStoryCopy.still],
+    ),
+    (
+      'the Insomniac, changed',
+      _taken(RoleId.werewolf),
+      [NightCopy.copiedCard, NightStoryCopy.now],
+    ),
+  ])
+    'turn over, $key': (
       _promptOf('villager'),
-      [line, NightCopy.copiedCard],
+      _stepsShown(
+        RoleSteps(
+          text.tonight([for (final l in lines) '$l']),
+          act: const [],
+          over: NightCopy.youAreNow,
+        ),
+      ),
     ),
   for (final MapEntry(key: name, value: (role, prompt, team))
       in _team.entries) ...{
@@ -158,6 +188,8 @@ final _you = <String, (NightPrompt, List<Object>)>{
     ),
   },
 };
+
+RoleText _taken(RoleId role) => RoleText.taken(role, morning: RoleCopy.maySwap);
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
@@ -174,12 +206,42 @@ List<Object> _buttons(NightPrompt prompt) => [
   prompt.pass,
 ];
 
+/// The sets of roles the words of a card differ by.
+final _sets = {
+  'every role': RoleId.values.toSet(),
+  for (final gone in [
+    {RoleId.tanner},
+    {RoleId.doppelganger},
+    {RoleId.tanner, RoleId.doppelganger},
+  ])
+    'without ${gone.map((r) => r.name).join(', ')}': RoleId.values
+        .toSet()
+        .difference(gone),
+};
+
+/// How you win now (My night's slip), by the card known and the set.
+final _wins = <String, List<Object>>{
+  for (final MapEntry(key: name, value: inGame) in _sets.entries)
+    for (final (key, wins) in [
+      for (final role in RoleId.values)
+        (role.name, WinText.holding(role, inGame: inGame, mayHaveMoved: true)),
+      ('unseen', WinText.unseen(inGame: inGame, mayHaveMoved: true)),
+    ])
+      'wins, $key, $name': [
+        // As written: the heading's gap is the role's name.
+        key == RoleId.minion.name ? RoleCopy.minionHeading : wins.heading,
+        ...wins.lines.skip(1),
+      ],
+};
+
 /// My night held (08): the picture story's one sentence, each kind (a
-/// name list joined with "and"), and what a screen reader hears of a card.
+/// name list joined with "and"), what a screen reader hears of a card, and
+/// the slip.
 final _myNight = <String, List<Object>>{
   // The held face's last page: still `HoldToReveal`'s face for the note,
   // which shows the story instead (`away`).
   'dealt': [TalkCopy.dealt],
+  ..._wins,
   for (final MapEntry(:key, :value) in _saw.entries) 'face, $key': value,
   for (final line in <Object>[
     NightCopy.slept, SawCopy.didNothing, SawCopy.swapped, //
@@ -471,6 +533,16 @@ final screens = <String, Screen>{
           text(CommonCopy.progress),
           ...lines,
         ],
+      for (final MapEntry(:key, value: inGame) in _sets.entries)
+        for (final (role, lines) in _roleTexts(inGame: inGame))
+          if (role == RoleId.minion)
+            'held, ${role.name}, $key': [
+              headline(CardCopy.headline),
+              cue(CommonCopy.hold),
+              button(CardCopy.ready),
+              text(CommonCopy.progress),
+              ...lines,
+            ],
       // With no other role in the game to name.
       for (final (role, lines) in _roleTexts(inGame: const {}))
         'held, ${role.name}, alone in its game': [

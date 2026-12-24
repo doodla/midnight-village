@@ -10,7 +10,6 @@ import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
-import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -177,7 +176,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
       context.skin.parts.squareLeastBoard,
       [
             NightRail.leastHeightOf(context, me.deck),
-            _storyLeastOf(context, me),
             _deckLeast + _tagsGap + _tagsLeastOf(context, me),
           ].reduce(math.max) +
           _besideOf(context, low: true),
@@ -301,15 +299,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
         room: 0,
       )
       .height;
-
-  /// The least room held My night takes: its slip whole, at the width it
-  /// has beside the night order, so scrolled to its end the slip is all in
-  /// view.
-  static double _storyLeastOf(BuildContext context, GameMe me) {
-    final width = _boardWidthOf(context) - NightRail.widthOf(context, me.deck);
-    return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
-        2 * Space.sm;
-  }
 
   /// The deck, the night order beside it where it fits, and the tags under
   /// both; held, My night takes the place of the deck and the tags, the order

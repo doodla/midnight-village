@@ -1,24 +1,19 @@
 import 'package:flutter/widgets.dart';
 
-import '../layout/space.dart';
-import '../primitives/art_picture.dart';
-import '../primitives/paper_piece.dart';
-import '../primitives/paper_pin.dart';
 import '../primitives/screen_frame.dart';
 import '../primitives/story_card.dart';
 import '../primitives/twine.dart';
-import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import '../skin/skin_tilt.dart';
 import 'night_story.dart';
 import 'story_plan.dart';
+import 'story_slip.dart';
 
-/// A [NightStory] drawn: its cards from the top, the threads between them,
-/// and its one sentence on a pinned slip under them (names in the names'
-/// face, the sentence wrapping, never cut). The cards are as large as lets
-/// the whole fit the room; where even the smallest do not (a short phone,
-/// large text) it scrolls. A screen reader hears the sentence, then every
-/// card ([NightStory.spoken]).
+/// A [NightStory] drawn: its cards over a slip ([StorySlip]) that says what
+/// happened and how you win now. The cards are as large as lets the whole fit
+/// the room, or chips where that is too small ([StoryPlan]); where even those
+/// do not (a very short phone) it scrolls. A screen reader hears the sentence,
+/// every card, then the win ([NightStory.spoken]).
 class NightStoryView extends StatefulWidget {
   const NightStoryView({super.key, required this.story});
 
@@ -60,7 +55,11 @@ class _NightStoryViewState extends State<NightStoryView> {
         child: LayoutBuilder(
           builder: (context, box) {
             final plan = _planIn(context, box.biggest);
-            final picture = _picture(context, plan);
+            // The words at the size the plan set them.
+            final picture = MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: plan.scaler),
+              child: _picture(context, plan),
+            );
             return plan.fits ? picture : FadingScroll(child: picture);
           },
         ),
@@ -70,26 +69,12 @@ class _NightStoryViewState extends State<NightStoryView> {
 
   Widget _picture(BuildContext context, StoryPlan plan) {
     final skin = context.skin;
-    final ink = PaperPiece.inkOf(context, PaperPart.scrap);
     return SizedBox(
       width: plan.size.width,
       height: plan.size.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (plan.scene case final scene?)
-            Positioned.fromRect(
-              rect: scene,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
-                // Its moon and roofs, the rooftop wolf left out of the cut.
-                child: Transform.scale(
-                  scale: StoryMetrics.sceneZoom,
-                  alignment: StoryMetrics.sceneFocus,
-                  child: ArtPicture(skin.art.sleepingVillage),
-                ),
-              ),
-            ),
           for (final (ref, rect) in plan.cards)
             Positioned.fromRect(
               rect: rect,
@@ -97,15 +82,7 @@ class _NightStoryViewState extends State<NightStoryView> {
                 angle: skin.tilt.angle(
                   Tilt.seededRow(widget.story.cardAt(ref).label),
                 ),
-                child: StoryCardFace(
-                  label: widget.story.cardAt(ref).label,
-                  role: widget.story.cardAt(ref).role,
-                  face: widget.story.cardAt(ref).face,
-                  width: rect.width,
-                  windowHeight: plan.window,
-                  headerHeight: plan.headers[ref.row],
-                  stripHeight: plan.strip,
-                ),
+                child: _card(plan, ref, rect),
               ),
             ),
           for (final (route, kind, head) in plan.threads)
@@ -114,35 +91,35 @@ class _NightStoryViewState extends State<NightStoryView> {
             ),
           Positioned.fromRect(
             rect: plan.slip,
-            child: PaperPiece(
-              part: PaperPart.scrap,
-              id: ('story', widget.story.line.text),
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.topCenter,
-                children: [
-                  Padding(
-                    padding: StoryPlan.slipPadding,
-                    // Laid out exactly as the plan measured it (no inherited
-                    // style), so it wraps where the plan said.
-                    child: Center(
-                      child: RichText(
-                        text: StoryPlan.sentence(context, widget.story, ink),
-                        textAlign: TextAlign.center,
-                        textScaler: MediaQuery.textScalerOf(context),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: -Space.xxs,
-                    child: PaperPin(ink: ink),
-                  ),
-                ],
-              ),
+            child: MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: plan.slipScaler),
+              child: StorySlip(story: widget.story),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _card(StoryPlan plan, StoryRef ref, Rect rect) {
+    final card = widget.story.cardAt(ref);
+    return plan.chips
+        ? StoryChip(
+            label: card.label,
+            role: card.role,
+            face: card.face,
+            faceHeight: plan.window,
+          )
+        : StoryCardFace(
+            label: card.label,
+            role: card.role,
+            face: card.face,
+            width: rect.width,
+            windowHeight: plan.window,
+            headerHeight: plan.headers[ref]!,
+            stripHeight: plan.strip,
+          );
   }
 }

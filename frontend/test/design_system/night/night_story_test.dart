@@ -94,7 +94,6 @@ void main() {
         [for (final c in _othersOf(story)) _card(c)]..sort(),
         [...record.cards]..sort(),
       );
-      expect(story.sleeps, record.sleeps);
     });
   }
 
@@ -398,7 +397,10 @@ void main() {
       for (final night in ['seer-timed-out', 'seer-skipped']) {
         expect([for (final e in _record(night).entries) e.type], ['skip']);
       }
-      expect(_story('seer-timed-out'), _story('seer-skipped'));
+      final (late, passed) = (_story('seer-timed-out'), _story('seer-skipped'));
+      expect(late.line.text, passed.line.text);
+      expect(late.rows, passed.rows);
+      expect(late.wins.cases, passed.wins.cases);
     });
 
     test('threads join cards the story has', () {
@@ -418,7 +420,7 @@ void main() {
     });
   });
 
-  test('a screen reader hears the sentence, then every card', () {
+  test('a screen reader hears the sentence, every card, then the win', () {
     for (final night in _nights((r) => _own(r, 'swap_others'))) {
       final story = _story(night);
       final record = _record(night);
@@ -427,7 +429,8 @@ void main() {
         story.spoken,
         '${story.line.text} You: ${record.dealt}. '
         '${swap['player1_name']}: face down. '
-        '${swap['player2_name']}: face down.',
+        '${swap['player2_name']}: face down. '
+        '${story.wins.lines.join(' ')}',
       );
     }
   });
