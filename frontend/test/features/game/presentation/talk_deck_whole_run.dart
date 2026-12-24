@@ -6,6 +6,10 @@
 // every tag's sigil, on four phones at three pixel ratios and three text
 // sizes. A night cut short is a dawn no worse than with nothing decoded
 // ahead: the run only waits on the talk's own pictures until they are in.
+//
+// Each ratio with each Werewolf is one long test, so they are dealt over
+// [talkDeckParts] parts, one test file each (`talk_deck_whole_1of5_test.dart`
+// ...), which run side by side.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -99,16 +103,24 @@ Future<void> _night(
   }
 }
 
-void main() {
+/// How many parts the runs are dealt over.
+const talkDeckParts = 5;
+
+/// The `main` of part [part] (1 to [talkDeckParts]).
+void runTalkDeckWhole(int part) {
+  var dealt = 0;
+  bool mine() => dealt++ % talkDeckParts == part - 1;
   final skin = SkinId.fallback.skin;
   final names = _talks;
 
+  // In every part: each one's runs stand on it.
   test('the recorded talks hold several decks', () {
     expect(names.length, greaterThan(3));
   });
 
   for (final ratio in _ratios) {
     for (final wolf in WerewolfPortrait.values) {
+      if (!mine()) continue;
       testWidgets('at ${ratio}x with the ${wolf.name} Werewolf, after the '
           'night the dawn draws every portrait and sigil on its first frame', (
         tester,
@@ -179,6 +191,7 @@ void main() {
     }
   }
 
+  if (!mine()) return;
   testWidgets('a night cut short (everyone acts at once): the night has '
       'begun its decodes, the deck is on the dawn\'s first frame and the '
       'talk is whole once its own pictures are in, as with none ahead', (

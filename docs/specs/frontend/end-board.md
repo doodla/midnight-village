@@ -97,7 +97,7 @@ this foot a strip of paper is a button.
 - **Names are whole; the words give way:** what goes first is `EndOwnLine`'s order, last of all it folds. "You now"
   never goes.
 - **It never moves the board:** its room is there from the first frame. While What happened plays it is away.
-- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_test.dart`.
+- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_run.dart`.
 
 ## 4. Copy
 

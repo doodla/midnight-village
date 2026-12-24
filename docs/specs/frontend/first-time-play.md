@@ -46,7 +46,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
-     same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
+     same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words, no dots (names and count say it already). When the server does not say who is pending, the tags are plain
      and the count says it alone.
