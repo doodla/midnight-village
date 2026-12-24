@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
@@ -62,18 +63,10 @@ List<NameTag> _tags(WidgetTester tester) =>
 Rect _rectOf(WidgetTester tester, Widget widget) =>
     tester.getRect(find.byWidget(widget));
 
-/// All a tag draws, whatever its state: its paper and the hourglass over its
-/// corner.
-Rect _drawn(WidgetTester tester, NameTag tag) {
-  final paper = _rectOf(tester, tag);
-  final hang = NameTag.hangOf(tag.size);
-  return Rect.fromLTRB(
-    paper.left,
-    paper.top - hang,
-    paper.right + hang,
-    paper.bottom,
-  );
-}
+/// The hourglass on [tag], whatever its state.
+Rect _signOn(WidgetTester tester, NameTag tag) => tester.getRect(
+  find.descendant(of: find.byWidget(tag), matching: find.byType(WaitingMark)),
+);
 
 Rect _nameOn(WidgetTester tester, NameTag tag) => tester.getRect(
   find.descendant(of: find.byWidget(tag), matching: find.text(tag.name)),
@@ -115,7 +108,10 @@ List<String> _cutOff(WidgetTester tester, Finder piece) {
 
 void main() {
   // What the tags take is the whole table's from a stage's first frame, so the
-  // card or the board and the button never move as players finish.
+  // card or the board and the button never move as players finish. The one
+  // step is on 09, whose ballot does not fit here: once this phone has voted
+  // and those still to vote fit on two lines, their tags take the board's
+  // lower end (vote_last_waited_for_test.dart: once, not at every vote).
   const screens = {
     '04': ['me_look_stage', 'me_look_ready'],
     '08': ['me_discussion_choose_seer', 'me_talk_ready'],
@@ -139,7 +135,12 @@ void main() {
         }
         final (board, button) = places.values.first;
         for (final MapEntry(:key, value: (b, p)) in places.entries) {
-          expect(b, board, reason: '$key: the board');
+          if (key == 'me_voting_locked, 1 to go') {
+            expect(b.topLeft, board.topLeft, reason: '$key: the board');
+            expect(b.bottom, lessThan(board.bottom), reason: key);
+          } else {
+            expect(b, board, reason: '$key: the board');
+          }
           expect(p.bottom, button.bottom, reason: '$key: the button');
         }
       });
@@ -186,7 +187,7 @@ void main() {
         {for (final (name, _) in sheet.tenNames) name},
       );
       expect(truncatedText(tester), isEmpty);
-      final drawn = [for (final t in tags) _drawn(tester, t)];
+      final drawn = [for (final t in tags) _rectOf(tester, t)];
       for (final (i, tag) in tags.indexed) {
         expect(board.intersect(drawn[i]), drawn[i], reason: tag.name);
         expect(drawn[i].bottom, lessThan(note.top), reason: tag.name);
@@ -199,15 +200,9 @@ void main() {
           );
         }
         // Whatever its state, so also as it turns.
-        final sign = tester.getRect(
-          find.descendant(
-            of: find.byWidget(tag),
-            matching: find.byType(WaitingMark),
-          ),
-        );
         expect(
-          sign.overlaps(_nameOn(tester, tag)),
-          isFalse,
+          _signOn(tester, tag).left,
+          greaterThan(_nameOn(tester, tag).right),
           reason: 'the hourglass on ${tag.name}',
         );
       }
@@ -222,7 +217,7 @@ void main() {
     final me = sheet.recordedMe('me_discussion_choose_seer');
     final shell = await ShellSetup.pump(tester, me);
     await shell.settle(tester);
-    final rects = {for (final t in _tags(tester)) t.name: _drawn(tester, t)};
+    final rects = {for (final t in _tags(tester)) t.name: _rectOf(tester, t)};
     final read = rects.keys.toList()
       ..sort((a, b) {
         final top = rects[a]!.bottom - rects[b]!.bottom;
@@ -286,18 +281,44 @@ void main() {
     await shell.close(tester);
   });
 
-  testWidgets('04: when it is everyone but you, one line and no tag', (
+  testWidgets('04: once you are ready, the tags of the others from the first', (
     tester,
   ) async {
     _phone(tester, _small);
     await pumpYourCardReady(tester);
-    expect(find.byType(NameTag), findsNothing);
-    expect(find.text(CommonCopy.everyoneElse), findsOneWidget);
+    expect(
+      {for (final t in _tags(tester)) t.name},
+      {
+        for (final seat in sheet.fiveSeats)
+          if (seat.id != sheet.ana.id) seat.name,
+      },
+    );
     await tester.pumpWidget(const SizedBox());
     await pumpYourCardReadyOneLeft(tester);
     expect(_tags(tester).single.name, sheet.esme.name);
-    expect(find.text(CommonCopy.everyoneElse), findsNothing);
   });
+
+  // One tag on every screen: the whole sign is on its paper, never over an
+  // edge, and off every letter.
+  for (final (screen, pump) in [
+    ('04', pumpYourCard),
+    ('08', pumpTalkYouLast),
+  ]) {
+    testWidgets(
+      '$screen: the hourglass is whole on the tag\'s paper, after the '
+      'name',
+      (tester) async {
+        _phone(tester, _small);
+        await pump(tester);
+        for (final tag in _tags(tester)) {
+          final paper = _rectOf(tester, tag);
+          final sign = _signOn(tester, tag);
+          expect(paper.intersect(sign), sign, reason: tag.name);
+          expect(sign.left, greaterThan(_nameOn(tester, tag).right));
+        }
+      },
+    );
+  }
 
   for (final textScale in [1.0, 1.6]) {
     testWidgets('04 at ten long names at 360x640 and text x$textScale: every '
@@ -313,7 +334,7 @@ void main() {
       final tags = _tags(tester);
       expect(tags, hasLength(9));
       expect(truncatedText(tester), isEmpty);
-      final drawn = [for (final t in tags) _drawn(tester, t)];
+      final drawn = [for (final t in tags) _rectOf(tester, t)];
       for (final (i, tag) in tags.indexed) {
         expect(
           (Offset.zero & _small).intersect(drawn[i]),
@@ -521,7 +542,7 @@ void main() {
   });
 
   testWidgets('09: a player who left reads "Left" at their row\'s end, no '
-      'hourglass; yours still to give is on the plaque', (tester) async {
+      'hourglass; with only yours to give there is none', (tester) async {
     _phone(tester, _small);
     await pumpVoteTenOneGone(tester);
     final left = tester
@@ -537,15 +558,15 @@ void main() {
       find.descendant(of: row, matching: find.byType(WaitingMark)),
       findsNothing,
     );
-    expect(
-      tester.widget<WaitingMarkCorner>(find.byType(WaitingMarkCorner)).shown,
-      isFalse,
-    );
     await tester.pumpWidget(const SizedBox());
     await pumpVoteYouLast(tester);
     expect(
-      tester.widget<WaitingMarkCorner>(find.byType(WaitingMarkCorner)).shown,
-      isTrue,
+      find.descendant(
+        of: find.byType(SquareFoot),
+        matching: find.byType(WaitingMark),
+      ),
+      findsNothing,
+      reason: 'the button says it is your turn',
     );
   });
 
@@ -650,7 +671,7 @@ void main() {
     TagPlan plan(Map<String, dynamic> me, double width, double room) =>
         TagPlan.of(
           skin,
-          GameMe.fromJson(me),
+          GameMe.fromJson(me).seats,
           most: 20,
           width: width,
           room: room,

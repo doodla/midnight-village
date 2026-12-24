@@ -762,7 +762,7 @@ Future<void> pumpVoteLockedOneLeft(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 with everyone else's vote given: the hourglass on the plaque alone.
+/// 09 with everyone else's vote given: no hourglass, the plaque asks.
 Future<void> pumpVoteYouLast(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_unpicked'), {sheet.ana.name}),

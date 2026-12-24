@@ -11,7 +11,6 @@ import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/notice.dart';
-import '../../../../design_system/primitives/paper_mark.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -93,24 +92,26 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
   }
 }
 
-/// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner,
-/// "Who dies today?"; on the board every player as a slip of paper in seat
-/// order ([VoteRows], [VoteSlip]), its own never listed, and "No one" last.
-/// None is picked until a tap; the pick lifts and wears the paper mark, a tap
-/// on another moves it. On the cobbles the one plaque: "Pick a name" in the
-/// kit's locked form while there is no pick (a tap nudges the slips), then
-/// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
-/// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
-/// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once; the count is under the plaque's words in every other
-/// state). A player still to vote has the hourglass at their row's end, one
-/// who left "Left", one who has voted nothing: never whom anyone chose. This
-/// phone's own player has no row: while the vote is theirs to give, the
-/// hourglass is on the plaque ([WaitingMarkCorner]). Every other row stays
-/// a button: a tap lifts it, nothing is sent, and the plaque says "Change to
-/// {name}"; given, the seal moves there. A tap on the sealed row puts the change down. In a
-/// first vote the slips nudge once, in a wave. A pick ticks and a vote
-/// knocks ([OpenDay]: the vote is the day's, whatever its sky).
+/// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner, "Who
+/// dies today?"; on the board every player as a slip of paper in seat order
+/// ([VoteRows], [VoteSlip]), its own never listed, and "No one" last. None is
+/// picked until a tap; the pick lifts and wears the paper mark, a tap on
+/// another moves it. On the cobbles the one plaque: "Pick a name" in the kit's
+/// locked form while there is no pick (a tap nudges the slips), then "Vote for
+/// {name}" in amber. Given, the row turns dried-blood red with a seal stamped
+/// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
+/// rests as a check and how many have voted (this phone's own counted at once;
+/// the count is under the plaque's words in every other state). A player still
+/// to vote has the hourglass at their row's end, one who left "Left", one who
+/// has voted nothing: never whom anyone chose. This phone's own player has no
+/// row: the plaque asks them. The rows never change places, so where they do
+/// not all fit, the last player waited for may be out of view: once this phone
+/// has voted, the tags of those still to vote are over the plaque ([TagsToGo])
+/// from when they fit on two lines. Every other row stays a button: a tap lifts
+/// it, nothing is sent, and the plaque says "Change to {name}"; given, the seal
+/// moves there. A tap on the sealed row puts the change down. In a first vote
+/// the slips nudge once, in a wave. A pick ticks and a vote knocks ([OpenDay]:
+/// the vote is the day's, whatever its sky).
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.myVote]).
@@ -168,6 +169,59 @@ class _VoteViewState extends State<VoteView> {
   /// alone (nothing is sent until "Change to {name}").
   VoteChoice? _changing;
 
+  /// The most lines of tags the foot takes from the ballot.
+  static const _lines = 2;
+
+  /// The ballot does not fit whole: some of its rows are out of view.
+  var _short = false;
+
+  final _planner = TagPlanner();
+
+  /// The tags over the plaque, and the phone they were laid out for. Kept to
+  /// the vote's end once they are up, so the ballot gives up their room once
+  /// and not again at each vote.
+  TagPlan? _tags;
+  (Size, TextScaler)? _phone;
+
+  /// The tags of those of [others] still to vote; null: none to show.
+  TagPlan? _tagsOf(
+    BuildContext context,
+    List<NightSeat> others, {
+    required bool voted,
+  }) {
+    final phone = (
+      MediaQuery.sizeOf(context),
+      MediaQuery.textScalerOf(context),
+    );
+    if (phone != _phone) {
+      // Measured again without them first.
+      _phone = phone;
+      _tags = null;
+      _short = false;
+    }
+    final waiting = [
+      for (final seat in others)
+        if (Waiting.stateOf(widget.me, seat.id) == TagState.pending) seat,
+    ];
+    if (!voted || !_short) return _tags = null;
+    final kept = _tags?.widths.keys.toSet();
+    if (kept != null && kept.containsAll([for (final s in waiting) s.id])) {
+      return _tags;
+    }
+    if (waiting.isEmpty) return _tags = null;
+    final plan = WaitingTags.planOf(
+      context,
+      waiting,
+      _planner,
+      SquareFoot.widthOf(context),
+    );
+    return _tags = plan.rows.length <= _lines ? plan : null;
+  }
+
+  void _fits(bool fits) {
+    if (_short == fits) setState(() => _short = !fits);
+  }
+
   @override
   void didUpdateWidget(VoteView old) {
     super.didUpdateWidget(old);
@@ -210,6 +264,7 @@ class _VoteViewState extends State<VoteView> {
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
     final changing = _changing, mine = vote?.choice;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
+    final tags = _tagsOf(context, others, voted: given != null);
     final progress = me.progress;
     final Words? count = progress == null
         ? null
@@ -231,10 +286,25 @@ class _VoteViewState extends State<VoteView> {
                     onAction: widget.onTryAgain,
                   )
                 : null,
-            action: WaitingMarkCorner(
-              shown: Waiting.stateOf(me, me.playerId) == TagState.pending,
-              child: _plaque(count, others, pick, given),
-            ),
+            over: tags == null
+                ? null
+                // The rows say who, to a screen reader.
+                : ExcludeSemantics(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Motion.within(context, Motion.settle),
+                      curve: Motion.curve,
+                      builder: (context, shown, child) =>
+                          Opacity(opacity: shown, child: child),
+                      child: TagsToGo(
+                        me: me,
+                        plan: tags,
+                        width: SquareFoot.widthOf(context),
+                        inPlace: true,
+                      ),
+                    ),
+                  ),
+            action: _plaque(count, others, pick, given),
           ),
         ),
         body: Column(
@@ -270,6 +340,8 @@ class _VoteViewState extends State<VoteView> {
                               nudge: teaching && given == null,
                               onPick: _picked,
                               accepts: widget.accepts,
+                              // A line that comes and goes is no reason.
+                              onFits: widget.notSent ? null : _fits,
                             ),
                           ),
                         ),

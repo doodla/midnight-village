@@ -101,7 +101,7 @@ class VoteSlip extends StatefulWidget {
       math.max(_signLeast, size.token.size * _signShare);
 
   static TextStyle _leftStyle(BuildContext context) =>
-      context.skin.typography.bodyStrong;
+      context.skin.typography.tag;
 
   /// The room kept at a row's end for the hourglass or "Left", with the gap
   /// before it.

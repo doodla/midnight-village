@@ -42,16 +42,20 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   tries every screen).
 - 04, 08 and 09 show who is still to go by name, the same on every phone (`Waiting`, from
   `progress.pending` and `progress.gone`), with one sign: the hourglass on navy wax (`WaitingMark`).
-  08: every player's `NameTag` on the board between the deck and My night (`BoardTags`), in seat
-  order, bright with the hourglass, flat and dim when done, torn with "Left" for one who left. 04: a
-  tag for each player still to go under the button (`WaitingTags`); held, the card comes down over them
-  where they leave it low (`HeldFace.readable`, `ScreenFrame.bodyOver`). 09: the end of the player's own
-  row (`VoteSlip.state`), your own on the plaque's corner.
+  08: every player's `NameTag` on the board between the deck and My night (`BoardTags`),
+  bright with the hourglass, flat and dim when done, torn with "Left" for one who left. 04: a
+  tag for each player still to go under the button (`WaitingTags`); while the card is held the button and
+  the tags are out of sight and take no press, and the card comes down into their room where they leave it
+  low (`HeldFace.readable`, `ScreenFrame.bodyOver`). 09: the end of the player's own row (`VoteSlip.state`);
+  where the rows do not all fit and this phone has voted, also tags over the plaque (`TagsToGo`), once they
+  fit on two lines.
 - `TagPlan` lays the tags out from the names, the room and the text size alone, never from who is
-  done: no tag moves when one turns. Where the names need more room My night is a lower note, then the tags
+  done: no tag moves when one turns. It fills the lines in seat order; a short name goes up into an
+  earlier line's gap where that saves a line. Where the names need more room My night is a lower note, then the tags
   are smaller, then the deck loses its portraits; never is a name cut.
   `NameTag` knows nothing of where it sits; whoever draws it gives its size and state.
-- Done on the button is a bare check and the count, never the navy plate. Nothing says whom anyone
+- Done on the button is one line, a check and the count, never the navy plate: bare on 04 and 09, on bone paper
+  on 08 (a tap takes it back). Nothing says whom anyone
   voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against

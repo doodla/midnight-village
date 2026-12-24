@@ -33,7 +33,7 @@ enum TagState {
 /// A player's name on a tag of paper, set down square: their sigil and their
 /// whole name, in every [state] ([TagState]). It is as wide as the name needs
 /// and as wide in every state ([widthOf]), so nothing round it moves when it
-/// turns; the hourglass has room of its own past the name's end and never
+/// turns; the hourglass lies on the paper's end, in room of its own, and never
 /// covers a letter. Your own ([you]) says "You" where another's sigil is, and
 /// is no wider for it: the table's tags lie the same whichever seat is yours.
 ///
@@ -65,44 +65,40 @@ class NameTag extends StatelessWidget {
   final double size;
 
   /// The parts, each a share of [size]: before the first thing on the tag;
-  /// between two things on it; the sigil; the hourglass, how far it hangs
-  /// over the corner and how clear of the last letter it stays; the tag's
-  /// height.
+  /// between two things on it; the sigil; the hourglass, how clear of the
+  /// last letter it stays and the paper past it; the tag's height.
   static const _start = 0.5;
   static const _gap = 0.55;
   static const _sigil = 1.5;
-  static const _sign = 1.45;
-  static const _hang = 0.45;
-  static const _clear = 0.12;
+  static const _sign = 1.35;
+  static const _clear = 0.35;
+  static const _end = 0.35;
   static const _tall = 2.05;
 
   /// How far "You"'s plate reaches past the word, sideways and up and down,
   /// a share of [size]: far enough that the word stands on it alone, and under
   /// [_gap], so it stays off the name.
-  static const _plate = Offset(0.44, 0.42);
+  static const _plate = Offset(0.44, 0.48);
 
-  /// "You" beside the name, a share of [size], never under the label floor.
-  static const _youShare = 0.75;
+  /// "You" and "Left" beside the name, a share of [size], never under the
+  /// label floor: the name is the loudest thing on the tag.
+  static const _wordShare = 0.75;
 
   /// The size the sigil is decoded at, whatever size it is drawn at: the
   /// largest a tag draws it, so a table has one picture a player
   /// (`ArtAhead`).
   static const sigilArt = 40.0;
 
-  /// How far the hourglass of a tag of [size] reaches past its top and its
-  /// end.
-  static double hangOf(double size) => size * _hang;
-
   static double heightOf(double size) => (size * _tall).ceilToDouble();
 
-  static double _youSize(double size) =>
-      math.max(ReadingFloor.caption, size * _youShare);
+  static double _wordSize(double size) =>
+      math.max(ReadingFloor.caption, size * _wordShare);
 
-  /// The styles its words are measured in ([widthOf]): the name, "Left",
-  /// "You".
+  /// The styles its words are measured in ([widthOf]): the name, and "Left"
+  /// and "You".
   static List<TextStyle> stylesOf(Skin skin) {
     final type = skin.typography;
-    return [type.name, type.bodyStrong, type.tag];
+    return [type.name, type.tag];
   }
 
   /// How wide a tag for [name] is, in any state, on [skin].
@@ -113,18 +109,18 @@ class NameTag extends StatelessWidget {
         size * (_start + _gap) +
         _headOf(skin, size) +
         words +
-        size * (_clear + _sign - _hang);
+        size * (_clear + _sign + _end);
     final left =
         size * (_start + _gap + _start) +
         words +
-        _across(CommonCopy.left, _at(type.bodyStrong, size));
+        _across(CommonCopy.left, _at(type.tag, _wordSize(size)));
     return math.max(waiting, left).ceilToDouble() + 1;
   }
 
   /// The room before the name, a sigil's or "You"'s: the same on every tag.
   static double _headOf(Skin skin, double size) => math.max(
     size * _sigil,
-    _across(NightCopy.you, _at(skin.typography.tag, _youSize(size))),
+    _across(NightCopy.you, _at(skin.typography.tag, _wordSize(size))),
   );
 
   static TextStyle _at(TextStyle role, double size) =>
@@ -156,7 +152,6 @@ class NameTag extends StatelessWidget {
     final skin = context.skin;
     final paper = context.dress.isPaper;
     final gone = state == TagState.gone;
-    final pending = state == TagState.pending;
     final ink = !paper
         ? context.ground.text
         : gone
@@ -167,21 +162,25 @@ class NameTag extends StatelessWidget {
       width: widthOf(skin, name, size: size),
       height: heightOf(size),
       child: Padding(
-        padding: EdgeInsets.only(left: size * _start),
+        padding: EdgeInsets.only(
+          left: size * _start,
+          right: size * (gone ? _start : _end),
+        ),
         child: Row(
-          spacing: size * _gap,
           children: [
             if (!gone)
               SizedBox(
                 width: _headOf(skin, size),
                 child: you ? _youOf(skin, ink) : _sigilOf(context, ink),
               ),
-            _line(name, skin.typography.name.copyWith(color: ink)),
-            if (gone)
-              _line(
-                CommonCopy.left,
-                skin.typography.bodyStrong.copyWith(color: ink),
-              ),
+            if (!gone) SizedBox(width: size * _gap),
+            Text(
+              name,
+              maxLines: 1,
+              softWrap: false,
+              style: _at(skin.typography.name, size).copyWith(color: ink),
+            ),
+            Expanded(child: _endOf(skin, ink, duration)),
           ],
         ),
       ),
@@ -192,11 +191,9 @@ class NameTag extends StatelessWidget {
       excludeSemantics: true,
       // [size] already has the phone's text size in it.
       child: MediaQuery.withNoTextScaling(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (paper)
-              PaperPiece(
+        child: !paper
+            ? content
+            : PaperPiece(
                 // Torn off in one frame: bone never fades through grey.
                 key: ValueKey(gone),
                 part: PaperPart.scrap,
@@ -209,30 +206,34 @@ class NameTag extends StatelessWidget {
                   TagState.plain || TagState.pending => null,
                 },
                 flat: state == TagState.done || gone,
-                lifted: pending,
+                lifted: state == TagState.pending,
                 duration: duration,
                 child: content,
-              )
-            else
-              content,
-            Positioned(
-              top: -hangOf(size),
-              right: -hangOf(size),
-              child: AnimatedOpacity(
-                opacity: pending ? 1 : 0,
-                duration: duration,
-                curve: Motion.curve,
-                child: WaitingMark(size: size * _sign),
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  Widget _line(String words, TextStyle style) =>
-      Text(words, maxLines: 1, softWrap: false, style: _at(style, size));
+  /// The tag's end: the hourglass, fading as its player finishes, or "Left".
+  Widget _endOf(Skin skin, Color ink, Duration duration) => Align(
+    alignment: Alignment.centerRight,
+    child: state == TagState.gone
+        ? Text(
+            CommonCopy.left,
+            maxLines: 1,
+            softWrap: false,
+            style: _at(
+              skin.typography.tag,
+              _wordSize(size),
+            ).copyWith(color: ink),
+          )
+        : AnimatedOpacity(
+            opacity: state == TagState.pending ? 1 : 0,
+            duration: duration,
+            curve: Motion.curve,
+            child: WaitingMark(size: size * _sign),
+          ),
+  );
 
   /// "You" on its plate, which runs a little into the gaps either side.
   Widget _youOf(Skin skin, Color ink) => OverflowBox(
@@ -242,7 +243,7 @@ class NameTag extends StatelessWidget {
       bleed: _plate * size,
       ink: ink,
       compact: true,
-      style: _at(skin.typography.tag, _youSize(size)),
+      style: _at(skin.typography.tag, _wordSize(size)),
     ),
   );
 

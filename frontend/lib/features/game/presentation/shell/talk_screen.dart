@@ -75,13 +75,13 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// banner (the owner chose A on the board, 28 November 2026: "A. The banner
 /// from the other screens (adds "The village wakes")"); on the board, the
 /// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
-/// where it must), under it every player's name on a tag in seat order
+/// where it must), under it every player's name on a tag
 /// ([BoardTags]: with the hourglass while still to go, flat and dim once
 /// ready, torn and dark for one who left), then "My night" sealed at the
 /// board's foot, its night shown on the board, from the top, only while it is
 /// held ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
-/// how many are ready under its words, which is "✓ Ready" once tapped, as
-/// done is everywhere, tapped again to take it back, never locked.
+/// how many are ready under its words; once tapped, one line on quiet paper,
+/// a check and the count, tapped again to take it back; never locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck's
@@ -108,7 +108,7 @@ class TalkView extends ConsumerStatefulWidget {
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
 
-  /// "Ready to vote" / "Ready ✓" tapped.
+  /// "Ready to vote" tapped, or ready taken back.
   final VoidCallback onReady;
 
   /// My night was shown (held, or activated by a screen reader).
@@ -259,7 +259,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (left > 0) {
       final smaller = _smallerTags.plan(
         context,
-        me,
+        me.seats,
         most: context.skin.typography.name.fontSize!,
         width: width - 2 * _tagsGap,
         room: left,
@@ -269,18 +269,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
       }
     }
     final names = SquareBoard.leastWholeOf(context, me.deck, width);
-    return (
-      low: over(low: false) - _tagsGap - tags.height < names,
-      tags: tags,
-      deck: names,
-    );
+    return (low: true, tags: tags, deck: names);
   }
 
   /// The tags in [room], the deck's and theirs: as large as leaves the deck
   /// most of it.
   TagPlan _tagsPlanOf(BuildContext context, GameMe me, Size room) => _tags.plan(
     context,
-    me,
+    me.seats,
     most: context.skin.typography.name.fontSize!,
     width: room.width - 2 * _tagsGap,
     room: math.min(
@@ -297,7 +293,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   double _tagsLeastOf(BuildContext context, GameMe me) => _leastTags
       .plan(
         context,
-        me,
+        me.seats,
         most: ReadingFloor.act,
         width: _boardWidthOf(context) - 2 * _tagsGap,
         room: 0,
@@ -438,10 +434,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  static Words _label(GameMe me) =>
-      (me.ready ?? false) ? CommonCopy.readyDone : TalkCopy.readyToVote;
-
-  /// On the cobbles: the one button, how many are ready under its words.
+  /// On the cobbles: the one button, how many are ready under its words, and
+  /// alone on it once this phone is ready.
   Widget _foot(GameMe me) {
     final progress = me.progress;
     final count = progress == null
@@ -449,14 +443,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = me.ready ?? false
         ? PrimaryButton.on(
-            label: _label(me),
-            detail: count,
+            label: count ?? CommonCopy.readyDone,
             roomForDetail: true,
             roomForMark: true,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
-            label: _label(me),
+            label: TalkCopy.readyToVote,
             detail: count,
             roomForDetail: true,
             roomForMark: true,

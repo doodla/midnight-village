@@ -44,7 +44,7 @@ def _talk_leak(
 
 
 WAITING = "frontend/lib/features/game/presentation/shell/waiting_tags.dart"
-OWN_TAG = "                  state: Waiting.stateOf(me, seat.id),\n"
+OWN_TAG = "                state: Waiting.stateOf(me, seat.id),\n"
 
 
 def _tag_leak(
@@ -258,16 +258,16 @@ ROLES: tuple[Break, ...] = (
         ),
         Edit(
             NAME_TAG,
-            "      child: MediaQuery.withNoTextScaling(\n        child: Stack(\n",
+            "      child: MediaQuery.withNoTextScaling(\n        child: !paper\n",
             "      child: MediaQuery.withNoTextScaling(\n"
             "        child: CustomPaint(\n"
             "        foregroundPainter: _Glow(on: name == glow),\n"
-            "        child: Stack(\n",
+            "        child: !paper\n",
         ),
         Edit(
             NAME_TAG,
-            "          ],\n        ),\n      ),\n    );\n  }\n\n  Widget _line(",
-            "          ],\n        ),\n        ),\n      ),\n    );\n  }\n\n  Widget _line(",
+            "                child: content,\n              ),\n      ),\n    );\n  }\n",
+            "                child: content,\n              ),\n        ),\n      ),\n    );\n  }\n",
         ),
         Edit(
             NAME_TAG,

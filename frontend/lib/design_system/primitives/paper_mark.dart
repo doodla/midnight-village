@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
@@ -48,10 +47,9 @@ class PaperMark extends StatelessWidget {
 
 /// The one sign for "still to go" (04, 08, 09): a drop of navy wax with an
 /// hourglass cut from bone paper on it. Its shape says it, not its colour; it
-/// is never red. A player who is done wears none. On a name's tag it hangs
-/// over the corner (`NameTag`), on a vote's slip it ends the row (`VoteSlip`),
-/// on a button it hangs over the corner ([WaitingMarkCorner]). A still
-/// picture, like [PaperMark]; it is read out by what wears it.
+/// is never red. A player who is done wears none. It lies on the paper with
+/// the name, at its end: a tag's (`NameTag`) and a vote's row's (`VoteSlip`).
+/// A still picture, like [PaperMark]; it is read out by what wears it.
 class WaitingMark extends StatelessWidget {
   const WaitingMark({super.key, required this.size});
 
@@ -75,39 +73,6 @@ class WaitingMark extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A [WaitingMark] on the upper corner of what is still to be done by this
-/// phone's player and has no name on it (09's plaque), fading in and out.
-class WaitingMarkCorner extends StatelessWidget {
-  const WaitingMarkCorner({
-    super.key,
-    required this.child,
-    required this.shown,
-  });
-
-  final Widget child;
-  final bool shown;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      child,
-      Positioned(
-        top: -PaperMarkCorner.hang,
-        right: -PaperMarkCorner.hang,
-        child: IgnorePointer(
-          child: AnimatedOpacity(
-            opacity: shown ? 1 : 0,
-            duration: Motion.within(context, Motion.settle),
-            curve: Motion.curve,
-            child: WaitingMark(size: context.skin.parts.sealSize),
-          ),
-        ),
-      ),
-    ],
-  );
 }
 
 /// A [PaperMark] on the upper corner of what is picked, half over its edge

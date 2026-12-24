@@ -39,6 +39,9 @@ ButtonPhase _phase(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
 
 /// Who 04 says is still to go: the names on its tags.
+/// This phone alone is ready at a table of five.
+const _oneReady = '1 of 5 ready';
+
 List<String> _waitsOn(WidgetTester tester) => [
   for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
     if (tag.state == TagState.pending) tag.name,
@@ -322,8 +325,8 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
-      // Before any answer.
-      expect(_button(tester), CommonCopy.readyDone);
+      // Before any answer: a check and the count, one line.
+      expect(_button(tester), _oneReady);
       expect(_phase(tester), ButtonPhase.done);
       expect(s.lastBody('/ready/'), {
         'stage': recordedMe('me_look_stage')['stage'],
@@ -331,28 +334,27 @@ void main() {
       });
       replies.releaseAll();
       await s.settle(tester);
-      expect(_button(tester), CommonCopy.readyDone);
-      // This phone's own Ready takes its tag away at once (all the others
-      // are still to go: one line); then the server's pending, read with this
+      expect(_button(tester), _oneReady);
+      // This phone's own Ready takes its tag away at once, the others' stay;
+      // then the server's pending, read with this
       // phone's flag from one /me/ (the event, arriving before that is
       // confirmed, fetches it): still one, never two.
-      expect(_waitsOn(tester), isEmpty);
-      expect(find.text(CommonCopy.everyoneElse), findsOneWidget);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
+      expect(_waitsOn(tester), ['Ben', 'Cleo', 'Dev', 'Esme']);
+      expect(find.text(_oneReady), findsOneWidget);
       s.answerMe(recordedMe('me_look_ready'));
       s.ws.addServerEvent(ContractSamples.map('ws/game/progress_look'));
       await s.settle(tester);
-      expect(_waitsOn(tester), isEmpty);
-      expect(find.text(CommonCopy.everyoneElse), findsOneWidget);
-      expect(find.text('1 of 5 ready'), findsOneWidget);
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_waitsOn(tester), ['Ben', 'Cleo', 'Dev', 'Esme']);
+      expect(find.text(_oneReady), findsOneWidget);
+      expect(_button(tester), _oneReady);
       await s.close(tester);
     });
 
-    testWidgets('a restart after Ready opens at "Ready ✓"', (tester) async {
+    testWidgets('a restart after Ready opens as ready', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_ready'));
       await s.settle(tester);
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_button(tester), _oneReady);
+      expect(_phase(tester), ButtonPhase.done);
       expect(s.posts('/ready/'), 0);
       await s.close(tester);
     });
@@ -444,10 +446,11 @@ void main() {
       s.failPost('/ready/');
       final gesture = await holdDown(tester, find.byType(FaceDownCard));
       await gesture.up();
+      await tester.pump();
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
+      expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
 
       s.answerPost('/ready/', 'game/ready_look');
       final fetched = s.meFetches;

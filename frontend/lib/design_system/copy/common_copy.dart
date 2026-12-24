@@ -5,7 +5,8 @@ abstract final class CommonCopy {
   /// The teach-once cue's one word (copy rule 6).
   static const hold = Words._('Hold');
 
-  /// A gate button after the player is ready (04, 08).
+  /// A gate button after the player is ready (04, 08), where the server sent
+  /// no count to say there ([progress]).
   static const readyDone = Words._('Ready ✓');
 
   /// Back to the start (02 guest, 11 guest).
@@ -23,10 +24,6 @@ abstract final class CommonCopy {
   /// beside the name one word is enough. Written once, with the night
   /// board's side of the table.
   static const left = NightCopy.left;
-
-  /// Under 04's count for a player who is done when nobody else is: one line
-  /// in place of a tag for each of them.
-  static const everyoneElse = Words._('Waiting on everyone else');
 
   /// A clock under a minute (05, 06, 08, 09, the deck's lengths): a bare
   /// "14" was not read as seconds (cold read on the real screens). From a

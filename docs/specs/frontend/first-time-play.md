@@ -29,16 +29,22 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    is still to go, the same on every phone (owner, 8 December 2026: wherever readying or voting is a thing, everyone
    must see who is pending; spec #405; December 2026: he ranked five designs blind and put this one first, the row of
    seals without names last). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
-   (`WaitingMark`). Its shape says it, never colour alone; never red. It never covers a letter, and a name is never cut.
+   (`WaitingMark`), whole on the paper at the end of the name's tag or row. Its shape says it, never colour alone;
+   never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
-     bright, raised, the hourglass over its corner. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
-     `CommonCopy.left` after the name. Where names need more room the deck's portraits are smaller, then My night is
+     bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
+     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; where it saves a line, a
+     short name goes up into an earlier line's gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px, so nobody still to go
      has to be searched for.
-   - **04:** under the button, a tag for each player still to go; when that is everyone but you, `CommonCopy.everyoneElse`.
+   - **04:** under the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
-     name is on no row, so while you are to vote the hourglass is on the plaque.
+     name is on no row, and the plaque asks for your vote. The rows never change places, since a given vote can still
+     be changed. Where they do not all fit, whoever is still to vote is on the screen without a scroll all the same:
+     once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
+     who votes goes from there and no other tag moves. More
+     than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
      same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
@@ -47,7 +53,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
      moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
-   - Done on the button is a bare check and its word, never the navy plate, which only means "not yet".
+   - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
+     04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -221,11 +228,12 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
   `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
-  After Ready the button keeps `CommonCopy.readyDone`. The tags' room is the whole table's from the first frame, so
+  After Ready the count alone stands there, with a check (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
   closes up; the rows keep their places. The held face comes down to the button, and where the tags leave the card
-  low (a small phone, a big table) over the button and the tags as far as reading needs: one height whatever the
-  role, and nothing on the page moves.
+  low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
+  the role. While the card is held, the button and every tag are out of sight and take no press, on every phone; let
+  go, they are back at once, and nothing on the page has moved.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though
   the server runs one: a stage the server times is a stage the phone counts down). A table with no
@@ -249,7 +257,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count is on it (rule 8).
-- **Names:** every player's tag (rule 8) lies on the board, in seat order, between the deck and My night. Where the
+- **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,

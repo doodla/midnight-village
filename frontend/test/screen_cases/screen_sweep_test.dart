@@ -187,6 +187,20 @@ void main() {
     expect(problems.join('\n'), contains('main button under a piece'));
   });
 
+  testWidgets('a main button faded right out is no main button', (
+    tester,
+  ) async {
+    final problems = await sweepScreen(
+      tester,
+      (t) => pumpSkinned(
+        t,
+        Opacity(opacity: 0, child: _page(const SizedBox.shrink())),
+      ),
+      const SweepPlan(),
+    );
+    expect(problems.join('\n'), contains('no main button acts'));
+  });
+
   testWidgets('a press a finger loses is reported', (tester) async {
     final problems = await sweepScreen(
       tester,

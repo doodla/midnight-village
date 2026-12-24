@@ -440,7 +440,7 @@ async def play(args):
                 f" (Toucher.settle). {e}"
             ) from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-        await run.tap("ready", r"^Ready\b", ["Ready ✓", "of 4 ready"], tolerate=True)
+        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])

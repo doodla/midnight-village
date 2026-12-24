@@ -29,7 +29,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
-import '../../../helpers/screen_sweep.dart' show sweepSizes;
+import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
 import '../../../helpers/shell_setup.dart';
 
 /// Every recorded `/me/` of the talk as a night ends: one per role and
@@ -115,7 +115,7 @@ final _sealed = SameForEveryRole(
       shownBy: (w) =>
           w is YouTag || (w is NameTag && w.you && w.state == TagState.done),
       cast: (e) => switch (e.widget) {
-        final NameTag tag => _reachOver(e, NameTag.hangOf(tag.size)),
+        NameTag() => _reachOver(e, 0),
         final YouTag you => _reachOver(e, you.bleed?.distance ?? 0),
         _ => EdgeInsets.zero,
       },
@@ -129,7 +129,7 @@ final _sealed = SameForEveryRole(
 );
 
 /// How far the raised paper at [e] paints past its box, where a part of it
-/// ([hang]: the hourglass on a tag, "You"'s plate) reaches past it too.
+/// ([hang]: "You"'s plate) reaches past it too.
 EdgeInsets _reachOver(Element e, double hang) =>
     _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift) +
     EdgeInsets.all(hang);
@@ -150,22 +150,31 @@ EdgeInsets _reach(List<BoxShadow> shadows, Offset lift) {
   return reach;
 }
 
-/// A large phone (412 wide), so the board's plan is a large phone's.
-final _phone = sweepSizes.firstWhere((s) => s.width == 412);
+/// A phone and its text size.
+typedef _Phone = ({Size size, double text});
 
-/// Puts [tester]'s view at [_phone]; what it returns puts it back.
-void Function() _onPhone(WidgetTester tester) {
-  tester.view.physicalSize = _phone * tester.view.devicePixelRatio;
+/// A large phone (412 wide), so the board's plan is a large phone's; and the
+/// smallest at the largest text, where the note is low and the deck is names.
+final _Phone _large = (
+  size: sweepSizes.firstWhere((s) => s.width == 412),
+  text: 1,
+);
+final _Phone _small = (size: sweepSizes.first, text: sweepScales.last);
+
+/// Puts [tester]'s view at [size]; what it returns puts it back.
+void Function() _onPhone(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size * tester.view.devicePixelRatio;
   return tester.view.resetPhysicalSize;
 }
 
-/// [name]'s talk on a phone that has [learned], from its first frame.
-PumpRole _talkOf(Set<Cue> learned) => (tester, name) async {
-  final back = _onPhone(tester);
+/// [name]'s talk on [phone], which has [learned], from its first frame.
+PumpRole _talkOf(Set<Cue> learned, _Phone phone) => (tester, name) async {
+  final back = _onPhone(tester, phone.size);
   final s = await ShellSetup.pump(
     tester,
     recordedMe(name),
     learned: learned,
+    textScale: phone.text,
     before: _answerAck,
   );
   return () async {
@@ -224,13 +233,18 @@ void main() {
     ('learned', Cue.values.toSet()),
     ('not learned', <Cue>{}),
   ]) {
-    sameForEveryRole(
-      _sealed,
-      label: ', the hold $cues',
-      roles: _talks,
-      pump: _talkOf(learned),
-      everyFrame: _sealedNow,
-    );
+    for (final (at, phone) in [
+      ('', _large),
+      (', the smallest phone and largest text', _small),
+    ]) {
+      sameForEveryRole(
+        _sealed,
+        label: ', the hold $cues$at',
+        roles: _talks,
+        pump: _talkOf(learned, phone),
+        everyFrame: _sealedNow,
+      );
+    }
   }
 
   const seer = 'me_discussion_choose_seer';
@@ -246,7 +260,7 @@ void main() {
     label: ', the dawn from the night board',
     roles: const [_slept, seer],
     pump: (tester, talk) async {
-      final back = _onPhone(tester);
+      final back = _onPhone(tester, _large.size);
       final s = await ShellSetup.pump(
         tester,
         recordedMe(

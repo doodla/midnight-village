@@ -87,43 +87,6 @@ void main() {
     });
   });
 
-  group('"Waiting on everyone else"', () {
-    GameMe left(Set<String> pending) =>
-        _me(sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), pending));
-    final others = {
-      for (final seat in sheet.fiveSeats)
-        if (seat.id != sheet.ana.id) seat.name,
-    };
-
-    test('while this phone is done and nobody else is', () {
-      expect(Waiting.onEveryoneElse(left(others)), isTrue);
-    });
-
-    test('not once another is done, nor while you are still to go', () {
-      expect(
-        Waiting.onEveryoneElse(left({...others}..remove(sheet.dev.name))),
-        isFalse,
-      );
-      expect(Waiting.onEveryoneElse(left({...others, 'Ana'})), isFalse);
-      expect(Waiting.onEveryoneElse(left(const {})), isFalse);
-    });
-
-    test('one other is named, and one who left is not waited on', () {
-      final json = sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
-        sheet.ben.name,
-      });
-      final progress = json['progress'] as Map<String, dynamic>;
-      progress['needed'] = 2;
-      progress['done'] = 1;
-      progress['gone'] = [sheet.cleo.id, sheet.dev.id, sheet.esme.id];
-      expect(Waiting.onEveryoneElse(_me(json)), isFalse);
-      progress['needed'] = 3;
-      progress['pending'] = [sheet.ben.id, sheet.cleo.id];
-      progress['gone'] = [sheet.dev.id, sheet.esme.id];
-      expect(Waiting.onEveryoneElse(_me(json)), isTrue);
-    });
-  });
-
   group('a player who left', () {
     test('is gone on every phone the server told, whatever it heard', () {
       final told =

@@ -39,8 +39,7 @@ final List<PartSample> talkPartsCatalogue = [
     'PrimaryButton',
     PartState.rest,
     (c) => PrimaryButton.on(
-      label: Words.forTest('Ready ✓'),
-      detail: '3 of 6 ready',
+      label: Words.forTest('3 of 6 ready'),
       onPressed: () {},
     ),
   ),

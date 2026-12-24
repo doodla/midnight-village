@@ -12,6 +12,7 @@ import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
 import '../../../../design_system/primitives/notice.dart';
+import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -27,26 +28,28 @@ import 'waiting_tags.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
-/// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
-/// locked until the card has been turned on this phone in this stage (a
-/// tap on it replays the hold cue), then sends `ready` through the game's
-/// outbox and shows "Ready ✓". On the button, how many are ready, and under
-/// it who the table still waits on: a small tag with the hourglass
-/// for each player still to look ([WaitingTags]; none where the server did
-/// not say who). Their room is kept from the start, so the card is one size
-/// all through the stage and the button is in one place. The time
+/// text ([GameMe.report]'s card) for as long as it is held; "Ready" is locked
+/// until the card has been turned on this phone in this stage (a tap on it
+/// replays the hold cue), then sends `ready` through the game's outbox and
+/// rests as a check and how many are ready. Until then the count is under the
+/// button's words; under the button, who the table still waits on: a small tag
+/// with the hourglass for each player still to look ([WaitingTags]; none where
+/// the server did not say who). Their room is kept from the start, so the card
+/// is one size all through the stage and the button is in one place. The time
 /// left (the table's `card_look_seconds`, by the server's deadline) is on the
-/// clock banner in every state; a `/me/` with no deadline draws no number
-/// (the server has none: a table set to 0 has no look stage).
+/// clock banner in every state; a `/me/` with no deadline draws no number (the
+/// server has none: a table set to 0 has no look stage).
 ///
 /// While held, the card turns over where it is (a friendly game: no popup,
 /// no moving it out from under the thumb). While it is held its face comes
 /// down to the button, and where the tags leave it too low to read (a small
-/// phone, a big table) over the button and the tags (`HoldToReveal.reach`);
+/// phone, a big table) over their room (`HoldToReveal.reach`). The card has
+/// the screen's foot to itself on every phone: the button and the tags fade
+/// out as it turns and take no press, and are back the moment it is let go;
 /// nothing on the page moves.
 ///
 /// A phone that restarts in the look stage reads its own `ready` from `/me/`:
-/// ready, it opens at "Ready ✓". Not yet, but it had seen its card: this
+/// ready, it opens so. Not yet, but it had seen its card: this
 /// device remembers the stage it was seen in ([lookedPrefix], one key, the
 /// latest stage, by player), so "Ready" is open again without another
 /// hold. The stage
@@ -82,6 +85,9 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
+
+  /// The card's face is up: the screen's foot gives way to it.
+  var _held = false;
 
   @override
   void initState() {
@@ -161,19 +167,39 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           ),
         ),
       ),
-      actionGap: _actionGap,
-      actions: [
-        if (unsent) _notSent(),
-        _button(me),
-        if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
-      ],
+      actions: [_foot(context, me, unsent: unsent)],
     );
   }
 
+  /// The button and the tags, out of sight and of reach while the card is
+  /// held. A screen reader keeps them: moving on to them is how it puts the
+  /// card down.
+  Widget _foot(BuildContext context, GameMe me, {required bool unsent}) =>
+      IgnorePointer(
+        ignoring: _held,
+        child: AnimatedOpacity(
+          opacity: _held ? 0 : 1,
+          duration: Motion.within(
+            context,
+            _held ? PaperFlip.turn : PaperFlip.turnBack,
+          ),
+          alwaysIncludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _actionGap,
+            children: [
+              if (unsent) _notSent(),
+              _button(me),
+              if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
+            ],
+          ),
+        ),
+      );
+
   static const _actionGap = Space.xs;
 
-  /// How far the held card comes down: to the button, and over it and the tags
-  /// where the room above is too low to read a role in; never past them.
+  /// How far the held card comes down: to the button, and into its room and the
+  /// tags' where the room above is too low to read a role in; never past them.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
@@ -199,6 +225,9 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           replay: _replay,
           inPlace: true,
           reach: reach,
+          onRevealChanged: (shown) {
+            if (mounted) setState(() => _held = shown);
+          },
           onRevealed: () {
             if (_revealedIn != me.stage) unawaited(_remember(me));
             if (mounted) setState(() => _revealedIn = me.stage);
@@ -219,8 +248,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     if (me.ready ?? false) {
       return PrimaryButton.done(
-        label: CommonCopy.readyDone,
-        detail: count,
+        label: count ?? CommonCopy.readyDone,
         roomForDetail: true,
         size: ButtonSize.large,
       );

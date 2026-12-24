@@ -112,6 +112,11 @@ RESULT = "RoleSheetCopy.close"
 AWAY = "night touch the result away -> talk"
 
 
+def ready_shows(table):
+    """04 and 08 once this phone alone is ready: a check and the count."""
+    return [say("CommonCopy.readyDone"), say("CommonCopy.progress", d=1, n=table.seats)]
+
+
 def night_shows():
     """What each night board shows first, whatever the role."""
     return [
@@ -295,10 +300,7 @@ async def game(run, t, tag, mine, table, guest=False):
     await run.tap(
         f"{tag}: 04 Ready",
         starts("CardCopy.ready"),
-        [
-            say("CommonCopy.readyDone"),
-            say("CommonCopy.progress", d=1, n=table.seats),
-        ],
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(
@@ -366,7 +368,7 @@ async def game(run, t, tag, mine, table, guest=False):
     await run.tap(
         f"{tag}: 08 Ready to vote",
         starts("TalkCopy.readyToVote"),
-        [say("CommonCopy.readyDone")],
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(

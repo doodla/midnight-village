@@ -312,7 +312,7 @@ class PaperParts {
   final double squarePortraitStep;
 
   /// 08's spare height: the share above the deck (the rest is below it,
-  /// over the players' seals).
+  /// over the players' tags).
   final double squareSpareAbove;
 
   /// 08's one button's widest, on the cobbles, and the least height a

@@ -41,6 +41,7 @@ class VoteRows extends StatefulWidget {
     this.practice = const {},
     this.states = const {},
     this.accepts = defaultAccepts,
+    this.onFits,
   });
 
   /// Every tap is taken (a view with no one to decline it).
@@ -67,6 +68,10 @@ class VoteRows extends StatefulWidget {
 
   /// Whether a tap would be taken now; a declined tap ticks nothing.
   final bool Function() accepts;
+
+  /// Told after each new measurement whether every row is in view with no
+  /// scroll.
+  final ValueChanged<bool>? onFits;
 
   /// Every size, tallest first, with the gap it is set at.
   static const sizes = [
@@ -217,6 +222,9 @@ class _VoteRowsState extends State<VoteRows> {
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFits?.call(_layout.fits);
+    });
     return _layout = (
       size: size,
       gap: gap,

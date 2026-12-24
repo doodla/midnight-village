@@ -20,6 +20,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -272,7 +273,10 @@ void main() {
             tester.getRect(find.byType(SealedNote)).top,
           );
           final signs = _all(find.byType(WaitingMark));
-          expect(signs, hasLength(players));
+          final left = _all(find.text(CommonCopy.left));
+          expect(left, hasLength(me.progress?.gone.length ?? 0));
+          expect(signs, hasLength(players - left.length));
+          _inside(left, place, '"Left", between the deck and the note');
           _inside(names, place, 'the tags, between the deck and the note');
           _inside(signs, place, 'the hourglasses, between deck and note');
           if (!scrolls) {

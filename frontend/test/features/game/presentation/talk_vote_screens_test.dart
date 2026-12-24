@@ -10,7 +10,6 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
-import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -78,16 +77,11 @@ void _expectGivenTo(WidgetTester tester, String name) {
 }
 
 /// The foot at rest after a vote is given: a check and how many have voted,
-/// no button and no hourglass on it.
+/// no button.
 void _expectAtRest(WidgetTester tester) {
   expect(_phase(tester), ButtonPhase.done);
   expect(_button(tester), matches(RegExp(r'^\d+ of \d+ voted$')));
-  expect(_yoursToGo(tester), isFalse, reason: 'your vote is given');
 }
-
-/// Whether 09's plaque says this phone's own vote is still to go.
-bool _yoursToGo(WidgetTester tester) =>
-    tester.widget<WaitingMarkCorner>(find.byType(WaitingMarkCorner)).shown;
 
 /// Who 08's tags say is ready (rule 8).
 List<String> _ready(WidgetTester tester) => [
@@ -171,7 +165,7 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_button(tester), CommonCopy.readyDone, reason: 'before an answer');
+      expect(_button(tester), '1 of 5 ready', reason: 'before an answer');
       expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
       expect(_done(tester), 1, reason: 'counted');
 
@@ -215,7 +209,7 @@ void main() {
       await s.settle(tester);
       expect(s.meFetches, fetched, reason: 'the answer confirmed it');
       expect(_done(tester), 1, reason: 'not 2');
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_phase(tester), ButtonPhase.on);
       await s.close(tester);
     });
 
@@ -254,7 +248,7 @@ void main() {
       }
     });
 
-    testWidgets('a restart mid-talk after Ready opens at "Ready ✓" and sends '
+    testWidgets('a restart mid-talk after Ready opens as ready and sends '
         'nothing', (tester) async {
       final s = await ShellSetup.pump(
         tester,
@@ -262,7 +256,7 @@ void main() {
         before: _answerAck,
       );
       await s.settle(tester);
-      expect(_button(tester), CommonCopy.readyDone);
+      expect(_phase(tester), ButtonPhase.on);
       expect(_done(tester), 1);
       expect(s.posts('/ready/'), 0);
       // Tapped again: taken back.
@@ -309,7 +303,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
+      expect(_phase(tester), ButtonPhase.on, reason: 'still shown');
 
       s.answerPost('/ready/', 'game/ready_talk');
       final fetched = s.meFetches;
@@ -345,7 +339,7 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(_button(tester), CommonCopy.readyDone, reason: 'Ready at once');
+      expect(_phase(tester), ButtonPhase.on, reason: 'Ready at once');
 
       for (final time in ['first', 'again']) {
         final finger = await holdDown(tester, find.byType(SealedNote));
@@ -491,7 +485,6 @@ void main() {
       expect(_button(tester), VoteCopy.pickName);
       expect(_phase(tester), ButtonPhase.locked, reason: 'says what unlocks');
       expect(_toVote(tester), ['Ben', 'Cleo', 'Dev', 'Esme']);
-      expect(_yoursToGo(tester), isTrue);
       expect(find.text('0 of 5 voted'), findsOneWidget);
 
       s.ws.addServerEvent(
@@ -501,7 +494,6 @@ void main() {
       );
       await s.settle(tester);
       expect(_toVote(tester), ['Cleo', 'Dev', 'Esme'], reason: 'Ben has');
-      expect(_yoursToGo(tester), isTrue);
       expect(find.text('1 of 5 voted'), findsOneWidget);
       await s.close(tester);
     });
