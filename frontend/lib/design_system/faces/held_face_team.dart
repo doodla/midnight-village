@@ -154,11 +154,9 @@ class _TeamCards extends StatelessWidget {
     final middle = layout.role == RoleId.werewolf
         ? WerewolfPortraitScope.of(context).face
         : _masonFace;
-    final seen = art.pixels.aspectRatio / window.aspectRatio;
-    final from = (middle - seen / 2).clamp(0.0, 1 - seen);
     return ArtPicture(
       art,
-      focus: Alignment(0, 2 * from / (1 - seen) - 1),
+      focus: art.focusRound(middle, window),
       decodeAt: HeldFace.portraitBox,
     );
   }

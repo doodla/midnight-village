@@ -33,10 +33,10 @@ import 'end_screen.dart';
 import 'next_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
+import 'table_homes.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
-import 'who_is_home.dart';
 import 'your_card_screen.dart';
 
 /// The app's one place for a table: it shows exactly the screen
@@ -396,7 +396,7 @@ class _TableShellState extends ConsumerState<TableShell>
 
   final _next = NextScreen();
 
-  final _homes = WhoIsHome();
+  final _homes = TableHomes();
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

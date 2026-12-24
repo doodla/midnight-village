@@ -10,18 +10,26 @@ import '../../domain/stage_progress.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
 
-/// Who is home, for the houses on the hill: at 02 and 03 the list they
-/// show, followed without building the shell again as it changes; from the
-/// talk on everyone but who has left ([StageProgress.gone]). Through the
-/// night the lobby's last word stays: the night says nothing of anyone.
-class WhoIsHome {
+/// Who is home at the table, for the houses on the hill (`VillageScope`), as
+/// the shell last knew it.
+class TableHomes {
   var _homes = const <HouseLight>[];
 
+  /// The game [_homes] is of; null while it is the lobby's, for the next one.
+  String? _game;
+
+  /// At 02 and 03 the list they show, followed without building the shell
+  /// again as it changes; from the talk on everyone but who has left
+  /// ([StageProgress.gone]). Through the night the lobby's last word stays:
+  /// the night says nothing of anyone. A game this phone comes to without the
+  /// lobby starts with everybody home.
   List<HouseLight> now(WidgetRef ref, TableScreen? shown, LiveGame? game) {
     if (game != null) {
-      final GameMe(:seats, :progress) = game.me;
+      final GameMe(:gameId, :seats, :progress) = game.me;
       final day = progress != null && progress.stage != ProgressStage.look;
-      if (!day && _homes.length == seats.length) return _homes;
+      final known = _game == null || _game == gameId;
+      _game = gameId;
+      if (!day && known && _homes.length == seats.length) return _homes;
       return _homes = [
         for (final seat in seats)
           day && progress.gone.contains(seat.id)
@@ -34,12 +42,15 @@ class WhoIsHome {
       if (code == null) return _homes;
       final lobby = lobbyProvider(code);
       ref.listen(lobby, (_, now) => _homes = _seated(now.value) ?? _homes);
-      _homes = _seated(ref.read(lobby).value) ?? _homes;
+      // Not read yet: what is kept from the lobby stays, a game's list goes.
+      _homes =
+          _seated(ref.read(lobby).value) ?? (_game == null ? _homes : const []);
+      _game = null;
     }
     return _homes;
   }
 
-  static List<HouseLight>? _seated(LobbyState? lobby) => lobby == null
+  List<HouseLight>? _seated(LobbyState? lobby) => lobby == null
       ? null
       : [
           for (var seat = 0; seat < lobby.seatedCount; seat++)

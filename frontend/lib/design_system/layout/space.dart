@@ -371,6 +371,14 @@ abstract final class Motion {
   static const ambient = Duration(seconds: 4);
   static const breathe = Curves.easeInOutSine;
 
+  /// The village that lies on its side while the phone does, each a stretch
+  /// of [ambient]: gone from where it stood ([villageGoes]) it lies on its
+  /// side ([villageLies]) and turns up ([villageTurns]), to rest standing for
+  /// [restLeast] or more.
+  static const villageGoes = Interval(0, 0.06);
+  static const villageLies = Interval(0.06, 0.12);
+  static const villageTurns = Interval(0.25, 0.55, curve: arc);
+
   /// How long something that idles rests, still, between one burst and the
   /// next (`Ambient`): a length in this range, the same on every phone. A
   /// screen at rest draws nothing for most of its time.
