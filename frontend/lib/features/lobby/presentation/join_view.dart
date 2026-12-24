@@ -10,6 +10,7 @@ class JoinView extends StatefulWidget {
   const JoinView({
     super.key,
     this.name = '',
+    this.takesFocus = true,
     this.code,
     this.online,
     this.lastWon,
@@ -51,6 +52,9 @@ class JoinView extends StatefulWidget {
       : JoinPlaque.start;
 
   final String name;
+
+  /// An empty name field takes the cursor; not under the web page's own.
+  final bool takesFocus;
   final String? code;
 
   /// Players at tables right now; null while unknown.
@@ -344,7 +348,7 @@ class _JoinViewState extends State<JoinView> {
                             focusNode: _nameFocus,
                             hint: JoinCopy.nameHint,
                             semanticLabel: JoinCopy.nameHint,
-                            autofocus: widget.name.isEmpty,
+                            autofocus: widget.takesFocus && widget.name.isEmpty,
                             maxLength: JoinView.nameLength,
                             inputFormatters: [_NameFormatter()],
                             textInputAction: TextInputAction.go,

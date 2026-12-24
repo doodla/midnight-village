@@ -29,6 +29,7 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import 'home_numbers.dart';
 import 'join_flow.dart';
+import 'name_page_join.dart';
 import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
 import 'scan/scan_view.dart';
@@ -102,6 +103,16 @@ class JoinScreen extends ConsumerWidget {
       ),
       _ => (flow.banner, null, null),
     };
+    // The web page's own name field may lie over a link's 01.
+    final covered = ref.watch(namePageJoinProvider);
+    if (covered && link != null && !elsewhere) {
+      final router = GoRouter.of(context);
+      unawaited(
+        ref
+            .read(namePageJoinProvider.notifier)
+            .under(link, () => router.go('/')),
+      );
+    }
     // Seated at another table: Back does what "Go there" does (never out of
     // the app with a seat).
     return BackHandler(
@@ -109,6 +120,7 @@ class JoinScreen extends ConsumerWidget {
       onBack: goThere,
       child: JoinView(
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
+        takesFocus: !covered,
         code: link,
         seated: elsewhere,
         online: online?.players,

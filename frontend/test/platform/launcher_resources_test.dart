@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 import 'package:xml/xml.dart';
 
 // The installed app's surface (docs/design/app-icon.md): the Android icon,
@@ -251,6 +252,33 @@ void main() {
       expect(
         File('web/flutter_bootstrap.js').readAsStringSync(),
         contains("getElementById('launch')"),
+      );
+    });
+
+    test('the name page of a scanned link: 01\'s words, colours and files, '
+        'and nothing sent or kept from it', () {
+      final page = File('web/index.html').readAsStringSync();
+      final own = page.substring(
+        page.indexOf('<template id="name-page">'),
+        page.indexOf('web/flutter_bootstrap.js, inlined'),
+      );
+      expect(own, contains('<h1>${JoinCopy.title}</h1>'));
+      expect(own, contains('placeholder="${JoinCopy.nameHint}"'));
+      expect(own, contains('<span>${JoinCopy.join}</span>'));
+      expect(own, contains('background: $night'));
+      expect(own, contains('.slice(0, ${JoinView.nameLength})'));
+      // The web build serves the app's assets under assets/.
+      final files = RegExp(r'assets/(assets/[^")]+)').allMatches(own);
+      expect(files, hasLength(3));
+      for (final file in files) {
+        expect(File(file[1]!).existsSync(), isTrue, reason: file[1]);
+      }
+      for (final word in ['fetch(', 'XMLHttp', 'setItem', 'cookie']) {
+        expect(own, isNot(contains(word)));
+      }
+      expect(
+        File('lib/core/web/name_page_web.dart').readAsStringSync(),
+        contains("@JS('mvNamePage')"),
       );
     });
 
