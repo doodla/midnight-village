@@ -31,10 +31,11 @@ class _FarStreet extends StatelessWidget {
   static const _hillAt = Rect.fromLTWH(0, 425, 390, 120);
   static const _roofsAt = Rect.fromLTWH(0, 438, 390, 406);
 
-  /// The hill's line at [x], and how deep each seat's house sits in it.
+  /// The hill's line at [x], and how deep each seat's house sits in it: deeper
+  /// than its torn edge dips, so no sky shows under a wall.
   static double _hill(double x) =>
       441 - 7 * math.cos((x - 215) / 390 * 3.1) + (x - 195) * 0.02;
-  static const _sunk = [4.0, 0.0, 5.0, 2.0, 4.0, 1.0, 2.0, 5.0, 1.0, 4.0];
+  static const _sunk = [5.0, 2.5, 6.0, 3.5, 5.0, 3.0, 3.5, 6.0, 3.0, 5.0];
 
   /// Every picture of the street and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) => [
