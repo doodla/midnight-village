@@ -206,6 +206,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
     ChooseState.sending || ChooseState.lost || ChooseState.notStored => false,
   };
 
+  /// The turn is over and the server did nothing in it (a lone Werewolf's
+  /// choose that came too late).
+  bool get _passed => _done == false && !_onItsWay;
+
   /// Pressed, and not settled yet: the picks stand.
   bool get _onItsWay => switch (widget.choose) {
     ChooseState.sending || ChooseState.lost || ChooseState.notStored => true,
@@ -313,7 +317,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
-    if (_chosen || _onItsWay) return;
+    if (_chosen || _onItsWay || _passed) return;
     setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
   }
 
@@ -356,7 +360,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   Widget _button() {
-    if (widget.prompt.sleeps) {
+    if (widget.prompt.sleeps || _passed) {
       return const PrimaryButton.done(
         label: NightCopy.nothingToDo,
         againNames: true,

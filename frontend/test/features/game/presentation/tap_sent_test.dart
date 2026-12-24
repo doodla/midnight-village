@@ -465,11 +465,49 @@ void main() {
 
           // The next press, whenever it comes, is a tap of its own.
           if (!back) {
-            await press(tester, first + kDoubleTapTimeout);
+            await press(
+              tester,
+              first + Duration(milliseconds: gap) + kDoubleTapTimeout,
+            );
             expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
             expect(s.posts('/ready/'), 2);
           }
           await s.settle(tester);
+          await s.close(tester);
+        });
+      }
+
+      for (final (second, third) in const [
+        (150, 300),
+        (150, 320),
+        (250, 450),
+      ]) {
+        testWidgets('presses at 0, $second and $third ms: one tap; the next, '
+            'a double tap\'s time after the last, takes it back', (
+          tester,
+        ) async {
+          final s = await openSent(tester, screen);
+          s.answerPost('/ready/', screen.answer);
+          const first = Duration(seconds: 9);
+          await press(tester, first);
+          await tester.pump(Duration(milliseconds: second - 40));
+          for (final (at, gap) in [(second, third - second - 40), (third, 0)]) {
+            await press(tester, first + Duration(milliseconds: at));
+            await tester.pump(Duration(milliseconds: gap));
+            expect(s.posts('/ready/'), 1, reason: 'at $at ms');
+            expect(plaqueOf(tester).phase, ButtonPhase.on);
+          }
+          _answerWith(s, screen, 'ready_talk_off', {
+            'progress': recordedMe(screen.me)['progress'],
+          });
+          await press(
+            tester,
+            first + Duration(milliseconds: third) + kDoubleTapTimeout,
+          );
+          expect(s.posts('/ready/'), 2);
+          expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
+          await s.settle(tester);
+          expect(plaqueOf(tester).phase, ButtonPhase.ready);
           await s.close(tester);
         });
       }
