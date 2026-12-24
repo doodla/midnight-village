@@ -59,6 +59,20 @@ class Tip(unittest.TestCase):
         running = handover_run.holder()
         if running:
             handover_run.stop(running)
+        # its warden opens the lock file, so makes it again, until it has left
+        until(lambda: not self.runs(), "the tip's runs and their wardens left")
+
+    def runs(self) -> list[int]:
+        """The live runs of this test's tip, and their wardens."""
+        found = []
+        for args in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                said = args.read_bytes()
+            except OSError:
+                continue
+            if b"handover_run.py" in said and os.fsencode(self.tmp.name) in said:
+                found.append(int(args.parent.name))
+        return found
 
     def git(self, *args: str) -> str:
         return subprocess.run(
@@ -265,25 +279,24 @@ class Background(Tip):
         self.assertTrue(self.target.read_text().startswith("**READY**"))
 
     def test_a_second_start_on_the_same_tip_attaches_and_runs_nothing_twice(self):
-        ran = Path(self.tmp.name) / "ran"
-        _state, path = self.state(
-            [
-                (
-                    "count",
-                    ".",
-                    [
-                        PY,
-                        "-c",
-                        f"import time; open({str(ran)!r}, 'a').write('x'); time.sleep(1)",
-                    ],
-                )
-            ]
+        ran, gate = Path(self.tmp.name) / "ran", Path(self.tmp.name) / "go"
+        step = (
+            f"import os, time; open({str(ran)!r}, 'a').write('x')\n"
+            f"while not os.path.exists({str(gate)!r}): time.sleep(0.05)"
         )
+        _state, path = self.state([("count", ".", [PY, "-c", step])])
         handover_run.start(path)
         held = handover_run.holder()
         assert held, "nothing holds the lock"
         self.assertEqual(held["head"], self.head)
+        until(ran.exists, "the step runs")
+        first = set(self.runs())
         handover_run.start(path)
+        until(
+            lambda: set(self.runs()) <= first or ran.read_text() != "x",
+            "the second start left, or ran the step again",
+        )
+        gate.write_text("")
         self.finish(path)
         self.assertEqual(ran.read_text(), "x")
 
