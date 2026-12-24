@@ -339,7 +339,7 @@ class FakePage:
             async def evaluate(self, js, arg=None):
                 if "touches" in js:
                     return page.downs
-                if "performance.now() - l[0]" in js:
+                if js == page_probe.STILL:
                     return 1e9  # no frame for ages: quiet
                 return None
 

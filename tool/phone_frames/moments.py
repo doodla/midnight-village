@@ -33,6 +33,7 @@ from page_probe import (
     NODES,
     OWED,
     SLOWER,
+    STILL,
     TYPED,
     TYPING,
     changes,
@@ -99,17 +100,14 @@ class Run:
             print(f"--- {what}\n{nodes}", flush=True)
 
     async def quiet(self, gap=0.4, most=6.0):
-        """Until the app asks for no frame for `gap` seconds and no request of
-        the app's is in flight (or `most` seconds)."""
+        """Until the app asks for no frame for `gap` seconds, its last picture is on the
+        screen (page_probe.STILL) and no request of the app's is in flight (or `most`
+        seconds)."""
         if self.slowed:
             most = max(most, SLOWED_MOST)
         end = time.monotonic() + most
         while time.monotonic() < end:
-            since = await self.P.page.evaluate(
-                "() => { const f = window.__pf.frames; const l = f[f.length - 1];"
-                " return l ? performance.now() - l[0] : 1e9; }"
-            )
-            if since > gap * 1000 and not self.P.inflight:
+            if await self.P.page.evaluate(STILL) > gap * 1000 and not self.P.inflight:
                 return
             await asyncio.sleep(0.1)
 
@@ -562,7 +560,7 @@ class Run:
     async def collect(self):
         self.rec = await self.P.page.evaluate(
             "() => { const R = window.__pf; return {frames: R.frames, loaf: R.loaf, lt: R.lt,"
-            " mark: R.mark, markAt: R.markAt, mem: R.mem}; }"
+            " mark: R.mark, markAt: R.markAt, mem: R.mem, owed: window.__pfOwed}; }"
         )
 
 
