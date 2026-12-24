@@ -48,7 +48,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
   phone with a choice has chosen, never sooner than `night_min_window_seconds`, never later than
   `night_extra_seconds` after its shown deadline. Every other stage ends when everyone present
-  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that.
+  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that (a lost
+  timer, once mended, gives phones 15 s to return).
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
   has not opened the game is gone like a dropped phone: after
