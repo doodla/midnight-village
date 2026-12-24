@@ -125,6 +125,22 @@ final _pages06 = <ScreenEntry>[
         scale: 1.6,
       ),
     },
+    // The fullest card there is: three Werewolves with longer names.
+    for (final (some, names, scale) in [
+      ('ten-letters', tenLetterTeam, 1.0),
+      ('ten-letters-x2', tenLetterTeam, 2.0),
+      ('fourteen-letters', fourteenLetterTeam, 1.0),
+    ])
+      '-minion-held-three-$some': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeamHeld(
+          tester,
+          'me_choose_prompt_minion',
+          copied: true,
+          names: names,
+        ),
+        scale: scale,
+      ),
     '-minion-one-held': _NoMain(
       _asleep,
       (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_minion', only: 1),
