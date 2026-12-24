@@ -56,8 +56,8 @@ def rename(code: str, user_id: int, name: str) -> dict[str, Any]:
     return the table's body: the told one, or a plain read when the name is the same.
 
     Raises RenameError: 404 ``lobby_not_found``; 403 ``not_in_lobby``; 409
-    ``lobby_in_game`` from the deal until the host reopens the table, and while the
-    caller plays in a running game elsewhere.
+    ``lobby_in_game`` from the deal until the host reopens the table; 409
+    ``in_another_game`` while the caller plays in a running game elsewhere.
     """
     with transaction.atomic():
         user = User.objects.select_for_update(no_key=True).filter(pk=user_id).first()
@@ -76,15 +76,19 @@ def rename(code: str, user_id: int, name: str) -> dict[str, Any]:
         seated_at = set(seats.values_list("lobby_id", flat=True))
         if user is None or lobby.pk not in seated_at:
             raise RenameError(403, "not_in_lobby", "You are not in this lobby.")
+        # Before the table's status: a phone that lost the answer asks again, perhaps
+        # after the deal.
+        if user.display_name == name:
+            return LobbySerializer(lobby).data
         if lobby.status != Lobby.Status.WAITING:
             raise RenameError(
                 409, "lobby_in_game", "Names change only while the table is waiting."
             )
-        if user.display_name == name:
-            return LobbySerializer(lobby).data
         if games.in_running_game(user_id, resume_cutoff()):
             raise RenameError(
-                409, "lobby_in_game", "Your name cannot change while you are in a game."
+                409,
+                "in_another_game",
+                "Your name cannot change while you play at another table.",
             )
 
         user.display_name = name

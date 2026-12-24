@@ -16,7 +16,7 @@ from typing import Any
 from unittest.mock import patch
 
 from django.conf import settings as django_settings
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -24,6 +24,7 @@ import pytest
 from channels.db import database_sync_to_async
 from rest_framework.test import APIClient
 
+from apps.core.lobbies import add_member
 from apps.core.models import Lobby, LobbyMember, User
 from apps.onuw.models import Game
 from tests.onuw.test_lobby_rev_writers import Tables
@@ -41,6 +42,7 @@ pytestmark = pytest.mark.integration
 SEED = 20261224
 HOST, GUEST, OTHER = range(3)
 IN_GAME = (409, "lobby_in_game")
+ELSEWHERE = (409, "in_another_game")
 NOT_THERE = (403, "not_in_lobby")
 
 
@@ -64,6 +66,12 @@ def name_of(user_id: int) -> str:
 
 def names_in(body: dict[str, Any]) -> dict[int, str]:
     return {p["user"]["id"]: p["user"]["display_name"] for p in body["players"]}
+
+
+def long_idle(code: str) -> None:
+    hours = django_settings.CORE_TABLE_RESUME_HOURS + 1
+    long_ago = timezone.now() - timedelta(hours=hours)
+    Lobby.objects.filter(code=code).update(updated_at=long_ago)
 
 
 def nameless(body: dict[str, Any]) -> dict[str, Any]:
@@ -133,6 +141,23 @@ class TestANewName:
             (told,) = t.told(table, 0)
             assert told["data"] == t.get(table)
             assert names_in(told["data"])[t.users["ben"].id] == "Benno"
+
+    def test_a_long_idle_table_of_the_same_person_is_not_told(self, at_a_table) -> None:
+        t, idle = at_a_table
+        code = t.create("ben")
+        long_idle(idle)
+        rev = t.get(idle)["rev"]
+        t.sent.clear()
+
+        reply = t.call(
+            "ben", "post", t.url(code, "lobby-rename"), {"display_name": "Benno"}
+        )
+
+        assert reply.status_code == 200
+        assert (len(t.told(code, 0)), t.told(idle, 0)) == (1, [])
+        after = t.get(idle)
+        assert after["rev"] == rev
+        assert names_in(after)[t.users["ben"].id] == "Benno"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -248,6 +273,28 @@ class TestWhoAndWhen:
         table.play_again()
         assert rename(table.clients[GUEST], table.code, "Benno").status_code == 200
 
+    def test_a_rename_whose_answer_was_lost_is_answered_after_the_deal(
+        self, settings, django_capture_on_commit_callbacks
+    ) -> None:
+        settings.DEBUG = True
+        table = Table()
+        ben = table.clients[GUEST]
+        assert rename(ben, table.code, "Benno").status_code == 200
+        waiting = TestARunningGameElsewhere.new_table(ben)
+        assert table.start(SEED).status_code == 201
+
+        for code in (table.code, waiting):
+            as_read = ben.get(url("core:lobby-detail", code)).data
+            with django_capture_on_commit_callbacks() as after_commit:
+                again = rename(ben, code, "Benno")
+            assert (again.status_code, again.data) == (200, as_read)
+            assert after_commit == []
+            assert ben.get(url("core:lobby-detail", code)).data == as_read
+
+        stranger = Table(players=3)
+        own = name_of(stranger.ids[HOST])
+        assert answer(rename(stranger.host, table.code, own)) == NOT_THERE
+
 
 @pytest.mark.django_db
 class TestARunningGameElsewhere:
@@ -275,7 +322,7 @@ class TestARunningGameElsewhere:
             ben.post(url("core:lobby-leave", table.code))
         waiting = self.new_table(ben)
 
-        assert answer(rename(ben, waiting, "Benno")) == IN_GAME
+        assert answer(rename(ben, waiting, "Benno")) == ELSEWHERE
         assert name_of(table.ids[GUEST]) == before
 
         table.finish_game(game_id)
@@ -286,10 +333,7 @@ class TestARunningGameElsewhere:
     ) -> None:
         table, _game_id = playing
         waiting = self.new_table(table.clients[GUEST])
-        long_ago = timezone.now() - timedelta(
-            hours=django_settings.CORE_TABLE_RESUME_HOURS + 1
-        )
-        Lobby.objects.filter(code=table.code).update(updated_at=long_ago)
+        long_idle(table.code)
 
         assert rename(table.clients[GUEST], waiting, "Benno").status_code == 200
 
@@ -440,5 +484,84 @@ class TestAtTheSameMoment:
         )
 
         assert started.status_code == 201
-        assert answer(renamed) == IN_GAME
+        assert answer(renamed) == ELSEWHERE
         assert self.dealt_names(table)[table.ids[GUEST]] == before
+
+    @pytest.mark.parametrize("seat", [HOST, GUEST])
+    @pytest.mark.parametrize("rename_first", [True, False])
+    def test_a_rename_beside_a_leave(self, seat: int, rename_first: bool) -> None:
+        table = Table()
+        client, before = table.clients[seat], name_of(table.ids[seat])
+
+        def renames() -> Any:
+            return rename(client, table.code, "Benno")
+
+        def leaves() -> Any:
+            return client.post(url("core:lobby-leave", table.code))
+
+        if rename_first:
+            renamed, left = beside(renames, TABLE_ROW, leaves)
+            assert renamed.status_code == 200
+        else:
+            left, renamed = beside(leaves, TABLE_ROW, renames)
+            assert answer(renamed) == NOT_THERE
+
+        assert left.status_code == 200
+        assert name_of(table.ids[seat]) == ("Benno" if rename_first else before)
+        assert table.ids[seat] not in names_in(
+            table.clients[OTHER].get(url("core:lobby-detail", table.code)).data
+        )
+
+    @staticmethod
+    def two_shared_tables() -> tuple[Table, str]:
+        """The host and the guest sit at both; the second has the higher pk."""
+        table = Table()
+        second = TestARunningGameElsewhere.new_table(table.clients[GUEST])
+        with transaction.atomic():
+            lobby = Lobby.objects.select_for_update().get(code=second)
+            add_member(lobby, table.ids[HOST])
+        return table, second
+
+    @pytest.mark.parametrize("holds", [USER_ROW, TABLE_ROW])
+    @pytest.mark.parametrize("crossed", [False, True])
+    def test_two_people_who_share_two_tables_rename_at_once(
+        self, holds: str, crossed: bool
+    ) -> None:
+        table, second = self.two_shared_tables()
+        codes = (second, table.code) if crossed else (table.code, second)
+        revs = [Lobby.objects.get(code=code).rev for code in codes]
+
+        replies = beside(
+            lambda: rename(table.clients[HOST], codes[0], "Anna"),
+            holds,
+            lambda: rename(table.clients[GUEST], codes[1], "Benno"),
+        )
+
+        assert [reply.status_code for reply in replies] == [200, 200]
+        for code, rev in zip(codes, revs, strict=True):
+            body = table.host.get(url("core:lobby-detail", code)).data
+            names = names_in(body)
+            assert names[table.ids[HOST]] == "Anna"
+            assert names[table.ids[GUEST]] == "Benno"
+            assert body["rev"] == rev + 2
+
+    @pytest.mark.parametrize("asked", ["first", "second"])
+    def test_the_tables_are_locked_in_pk_order_whichever_is_asked_for(
+        self, asked: str
+    ) -> None:
+        table, second = self.two_shared_tables()
+
+        def holds_the_first_then_takes_the_second() -> str:
+            with transaction.atomic():
+                Lobby.objects.select_for_update().get(code=table.code)
+                Lobby.objects.select_for_update(nowait=True).get(code=second)
+            return "took both"
+
+        code = table.code if asked == "first" else second
+        took, renamed = beside(
+            holds_the_first_then_takes_the_second,
+            TABLE_ROW,
+            lambda: rename(table.clients[GUEST], code, "Benno"),
+        )
+
+        assert (took, renamed.status_code) == ("took both", 200)

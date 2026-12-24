@@ -2194,6 +2194,14 @@
       "description": "The count lowered: the newest practice player gets up."
     },
     {
+      "name": "http/lobby/rename_in_another_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename at a waiting table by someone who plays in a running game at another: nothing changes."
+    },
+    {
       "name": "http/lobby/rename_in_game",
       "kind": "http",
       "method": "POST",

@@ -1,6 +1,6 @@
 """A player changes their own name at a waiting table, and the refusals.
 
-One three-player table and a stranger, recorded after every other table
+One three-player table, a stranger and a second table, recorded after every other table
 (``record_all`` calls it last), so no earlier sample's ids, codes or clocks move.
 """
 
@@ -63,4 +63,16 @@ def rename_table(run: Recording) -> None:
         {"display_name": "Benno"},
         status=409,
         about="A rename once the game is dealt: nothing changes.",
+    )
+    other = t.call("POST", "Bne", CREATE, {"game_type": "onuw", "defaults": "v2"})
+    t.code = other["code"]
+    t.record(
+        "lobby/rename_in_another_game",
+        "POST",
+        "Bne",
+        RENAME,
+        {"display_name": "Benno"},
+        status=409,
+        about="A rename at a waiting table by someone who plays in a running game "
+        "at another: nothing changes.",
     )
