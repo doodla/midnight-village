@@ -2,6 +2,8 @@
 // own clock (ms since it opened), kinds and paths. Never a name, a role, a
 // card, a vote or anything a server answer says.
 
+import 'perf.dart';
+
 /// One touch on something that takes a tap, from the finger to the screen
 /// that answered it.
 class TapRecord {
@@ -127,6 +129,13 @@ class HttpRecord {
   double? doneAt;
   int? status;
 
+  /// The app itself gave it up (cancelled): no failure.
+  var dropped = false;
+
+  /// It ended and no answer came.
+  bool get unanswered => doneAt != null && status == null && !dropped;
+  bool get serverFailed => (status ?? 0) >= 500;
+
   /// The browser's own record of the request (Resource Timing): when it
   /// went out and when the whole answer was in, before the app's code could
   /// run for it (a busy page runs it later: [sat]).
@@ -165,6 +174,21 @@ class HttpRecord {
 
   /// How long the answer waited on the phone for the app to run.
   double? get sat => _gap(netEnd, arrivedAt ?? doneAt);
+}
+
+/// The taps that got no usable answer, and those of them that landed later
+/// by themselves, counted by kind.
+class LostTaps {
+  final lost = <PlayerTap, int>{};
+  final landed = <PlayerTap, int>{};
+
+  void add(Map<PlayerTap, int> to, PlayerTap kind) =>
+      to[kind] = (to[kind] ?? 0) + 1;
+
+  void clear() {
+    lost.clear();
+    landed.clear();
+  }
 }
 
 /// A socket message (its kind only) or a change of the socket's state.
