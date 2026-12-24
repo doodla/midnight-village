@@ -171,7 +171,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
     with _NightBoardPieces {
   final _replay = CueReplay();
 
-  /// The clock banner, which the card a Doppelganger became never covers.
+  /// The clock banner, which a team told at waking and the card a
+  /// Doppelganger became never cover.
   @override
   final _clock = GlobalKey();
   @override

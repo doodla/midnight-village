@@ -66,12 +66,14 @@ abstract final class NightCopy {
   static const doppelgangerLook = Words._("Copy 1 player's role.");
 
   /// The team a role is told when it wakes (#341), drawn as the end board's
-  /// cards on the held face: the team's one word over a card per other
-  /// member, [onlyYou] for a role alone, [noOne] for a Minion with no
-  /// Werewolves. My night says it in the past (`SawCopy`).
+  /// cards on the held face: the team's one word over a card each,
+  /// [onlyYou] for a role alone, [noWerewolves] over a Minion's card when
+  /// there are none ([noOne] under a copied Minion's text). My night says it
+  /// in the past (`SawCopy`).
   static const werewolves = Words._('Werewolves');
   static const masons = Words._('Masons');
   static const onlyYou = Words._('Only you');
+  static const noWerewolves = Words._('No Werewolves');
   static const noOne = VoteCopy.noOne;
 
   // The board's title on a phone with a choice: the role's night line
