@@ -15,6 +15,7 @@ import pytest
 
 from apps.observe import report
 from apps.observe.summary import MOST_FAILED, clean
+from apps.observe.vocabulary import LOST_TAPS
 
 from .summaries import summary
 
@@ -87,8 +88,11 @@ def test_the_report_adds_them_up_the_most_first_and_per_build() -> None:
         "summaries_with_any": 2,
         "by": {"vote": {"lost": 4, "landed": 2}, "ready": {"lost": 2, "landed": 0}},
     }
-    per_build = {g["commit"]: g["lost_taps"]["summaries_with_any"] for g in built["by"]}
-    assert per_build == {"faf62a1": 2, "ad12008": 0}
+    assert list(built["failed"]["by"]) == [VOTE, "GET /api/onuw/games/·/me/"]
+    for part in ("failed", "lost_taps"):
+        groups = {g["commit"]: g[part] for g in built["by"]}
+        assert groups["faf62a1"] == built[part]
+        assert groups["ad12008"] == {"summaries_with_any": 0, "by": {}}
 
 
 def test_the_printed_report_says_them_in_plain_words() -> None:
@@ -97,8 +101,11 @@ def test_the_printed_report_says_them_in_plain_words() -> None:
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
 
-    lines = tool.trouble(report.build([_row(_kept())]))
+    lost = {"vote": {"lost": 2, "landed": 1}, "choose": {"lost": 1}}
+    lines = tool.trouble(report.build([_row(_kept(lost_taps=lost))]))
 
-    assert "  taps lost, vote: 2; landed later: 1" in lines
+    assert set(tool.TAPS) == LOST_TAPS
+    assert "  votes lost: 2, landed later 1, never seen to land 1" in lines
+    assert "  night actions lost: 1, landed later 0, never seen to land 1" in lines
     assert f"  failed, {VOTE}: no answer 2, server error 1" in lines
     assert not any("lost" in x for x in tool.trouble({}))

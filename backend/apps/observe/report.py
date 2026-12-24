@@ -123,18 +123,18 @@ def _restarts(rows: list[Any]) -> dict[str, int]:
 
 def _tallies(rows: list[Any], part: str, names: Iterable[str]) -> dict[str, Any]:
     """``part``'s counts added up per label, the largest first, and how many
-    summaries (one phone each) had any."""
+    summaries had any (a phone sends several, so not a number of phones)."""
     totals: dict[str, dict[str, int]] = {}
-    phones = 0
+    with_any = 0
     for row in rows:
         entries = row.body.get(part) or {}
-        phones += 1 if entries else 0
+        with_any += 1 if entries else 0
         for label, counts in entries.items():
             into = totals.setdefault(label, dict.fromkeys(names, 0))
             for name in into:
                 into[name] += counts.get(name, 0)
     ordered = sorted(totals.items(), key=lambda kv: (-sum(kv[1].values()), kv[0]))
-    return {"summaries_with_any": phones, "by": dict(ordered)}
+    return {"summaries_with_any": with_any, "by": dict(ordered)}
 
 
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:

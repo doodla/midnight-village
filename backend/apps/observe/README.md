@@ -10,8 +10,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `vocabulary.py` (screens, controls, socket events, routes with ids as `·`). Of the phone it
   keeps the kind ("android chrome", in `device`), coarse numbers, the `renderer` ("skwasm" or
   "canvaskit"), `isolated` (a boolean) and `fallback` (only `wasm_start_failed`); of the play,
-  `failed` (per request, no answer or a server error), `lost_taps` (per kind of tap, lost
-  and landed later), `stalls` (tasks and frames of 1 s or more, the worst) and `restart` (the last game's page
+  `failed` (per request, no answer or a server error), `lost_taps` (per kind of tap, `lost`
+  and `landed` later, maybe in the next summary), `stalls` (tasks and frames of 1 s or more, the worst) and `restart` (the last game's page
   `died`, `reloaded` or `discarded`). 8 KB at most
   (413), not a summary or too deep is 400, limited per address (`field_summary`, 600 an hour).
   Rows are stamped to the hour; one statement clears rows older than 30 days and all but the
@@ -22,8 +22,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   It says how many summaries ended a game; per kind of tap and device each leg's median,
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
-  `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `stalls`
-  and `restarts`; and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`,
+  `stalls` and `restarts`; and `server`: the server's own counts over 30 days. `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.

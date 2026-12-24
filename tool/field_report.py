@@ -36,7 +36,8 @@ its screens and taps, so a change shipped in one build, or one renderer against 
 other, can be read apart. A build from before the renderer was recorded is "unknown".
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
-reloaded or was dropped by the browser mid-game.
+reloaded or was dropped by the browser mid-game; then the requests that failed and the
+taps that were lost, by kind.
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -150,12 +151,24 @@ def _many(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+TAPS = {
+    "choose": "night actions",
+    "vote": "votes",
+    "ready": "Readys",
+    "ack": "results seen",
+}
+
+
 def trouble(part: dict[str, Any]) -> list[str]:
     """Taps lost, requests that failed, phones that froze for a second or more, and
     pages that came back mid-game."""
     out = []
     for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
-        out.append(f"  taps lost, {kind}: {n['lost']}; landed later: {n['landed']}")
+        never = max(n["lost"] - n["landed"], 0)
+        out.append(
+            f"  {TAPS.get(kind, kind)} lost: {n['lost']}, landed later {n['landed']}, "
+            f"never seen to land {never}"
+        )
     for path, n in ((part.get("failed") or {}).get("by") or {}).items():
         out.append(
             f"  failed, {path}: no answer {n['no_answer']}, "

@@ -22,14 +22,14 @@ and one of the play before its tab was hidden. This keeps only:
   was in a game it did not end normally.
 * ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
-  ``lost`` and how many of those ``landed`` later by themselves. Never what was picked.
+  ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
+  may land in this one). Never what was picked.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Callable
 from typing import Any
@@ -75,7 +75,7 @@ ENV_NUMBERS = (
 def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    if not math.isfinite(value) or value < 0 or value > MOST_MS:
+    if not 0 <= value <= MOST_MS:  # no NaN, no infinity; a whole number of any size
         return None
     return round(float(value), 3)
 
