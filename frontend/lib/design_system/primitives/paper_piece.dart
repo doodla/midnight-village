@@ -38,6 +38,7 @@ class PaperPiece extends StatelessWidget {
     required this.child,
     this.pressed = false,
     this.lifted = false,
+    this.flat = false,
     this.enabled = true,
     this.locked = false,
     this.duration = Motion.press,
@@ -55,6 +56,10 @@ class PaperPiece extends StatelessWidget {
   final bool pressed;
   final Animation<double>? press;
   final bool lifted;
+
+  /// Lies flat where it is: a locked piece's low shadow, no way down, in its
+  /// own colour and ink (a tag whose player is done).
+  final bool flat;
 
   /// How far a [lifted] piece rises off its place.
   static const lift = Offset(0, -Space.xxs);
@@ -173,7 +178,7 @@ class PaperPiece extends StatelessWidget {
     final keep = skin.shape.pressKeep;
     final rest = _elevation(context, style.raise);
     final raised = lifted ? ground.elevation.selected : rest;
-    final flat = locked || !enabled;
+    final flat = this.flat || locked || !enabled;
     // A locked piece lies flat and casts less (see [flattened]), whatever
     // part it is: one locked form.
     final low = _elevation(context, PaperRaise.card);
