@@ -150,6 +150,7 @@ class Choice(NamedTuple):
     tests: list[str]  # run here
     nearest: dict[str, list[str]]  # each changed file a test sees: the tests it runs
     left: list[str]  # the sweeps that see the change and are not run, nearest first
+    far: list[str]  # the other tests that see it and are not run, nearest first
     unseen: list[str]  # the changed files no test here is run for
 
 
@@ -241,6 +242,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
     swept = {test for test in every if sweeps(test)}
     picked = every & edited
     left: dict[Path, int] = {}
+    seeing: dict[Path, int] = {}
     seen_by: dict[Path, dict[Path, int]] = {}
     for test in every:
         found = distances(test, resolved_imports, targets, cache)
@@ -252,6 +254,8 @@ def choose(root: Path, changed: list[str]) -> Choice:
             left[test] = 0 if fed else min(found.values())
         elif fed:
             picked.add(test)
+        elif found:
+            seeing[test] = min(found.values())
     # Each changed file's nearest tests: a central file is seen by half the suite through
     # the app's router, and those far tests say little about this change. A sweep stands
     # in only where nothing else sees the file, or as the test of the file's own name.
@@ -273,6 +277,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
             for target, tests in nearest.items()
         },
         left=named(sorted(left.keys() - picked, key=lambda t: (left[t], t))),
+        far=named(sorted(seeing.keys() - picked, key=lambda t: (seeing[t], t))),
         unseen=[
             c
             for c in sorted(mine)
@@ -287,7 +292,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
 
 def left_out(root: Path, changed: list[str]) -> list[str]:
     """What the plan does not run for this change, a short line each: the changed files
-    no app test here sees, and the sweeps left to GitHub."""
+    no app test here sees, and the tests that see the change and are left to GitHub."""
     choice = choose(root, changed)
 
     def few(names: list[str]) -> str:
@@ -298,7 +303,8 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if choice.unseen:
         files = [c.removeprefix("frontend/") for c in choice.unseen]
         lines.append(f"no app test here sees ({len(files)}): {few(files)}")
-    if choice.left:
-        tests = [Path(t).stem for t in choice.left]
-        lines.append(f"sweeps left to GitHub ({len(tests)}): {few(tests)}")
+    for what, left in (("sweeps", choice.left), ("farther tests", choice.far)):
+        if left:
+            tests = [Path(t).stem for t in left]
+            lines.append(f"{what} left to GitHub ({len(tests)}): {few(tests)}")
     return lines

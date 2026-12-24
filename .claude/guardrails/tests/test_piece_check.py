@@ -190,6 +190,15 @@ class FrontendTests(unittest.TestCase):
                 self.assertEqual(choice.tests, ["test/samples_test.dart"])
                 self.assertEqual(choice.left, ["test/seals_test.dart"])
 
+    def test_no_test_that_sees_the_change_goes_unnamed(self):
+        self.chain()
+        changed = ["frontend/lib/kit/band.dart"]
+        choice = app_tests.choose(self.root, changed)
+        self.assertTrue(choice.far)
+        self.assertFalse({*choice.far} & {*choice.tests, *choice.left})
+        said = "\n".join(app_tests.left_out(self.root, changed))
+        self.assertIn(f"farther tests left to GitHub ({len(choice.far)}): ", said)
+
     def test_the_sweeps_left_and_the_files_no_test_sees_are_said(self):
         self.chain()
         self.put(
@@ -216,9 +225,10 @@ class FrontendTests(unittest.TestCase):
         self.assertEqual(choice.unseen, unseen)
         self.assertEqual(choice.tests, ["test/near_test.dart"])
         said = app_tests.left_out(self.root, changed)
-        self.assertEqual(len(said), 2, said)
+        self.assertEqual(len(said), 3, said)
         self.assertIn("(5): assets/moon.webp, lib/alone.dart, pubspec.yaml", said[0])
         self.assertIn("(1): seals_test", said[1])
+        self.assertIn("(3): c_test, app_test, talk_test", said[2])
         piece = load(self.root)
         piece.changed_files = lambda base: changed
         printed = io.StringIO()
@@ -226,7 +236,10 @@ class FrontendTests(unittest.TestCase):
             piece.main(["--list", "--no-screens", "--base", "main"])
         for line in said:
             self.assertIn(f"  {line}\n", printed.getvalue())
-        self.assertEqual(app_tests.left_out(self.root, ["frontend/lib/c.dart"]), [])
+        self.assertEqual(
+            app_tests.left_out(self.root, ["frontend/lib/c.dart"]),
+            ["farther tests left to GitHub (1): app_test"],
+        )
 
     def test_an_edited_sweep_runs(self):
         self.put("frontend/test/vote_test.dart", self.SWEEPS["every screen"])

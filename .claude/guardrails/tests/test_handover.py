@@ -416,6 +416,9 @@ class EveryStep(Piece):
         steps = tool.every_step(self.CHANGED, piece, ["09-vote"], "b" * 40, "a" * 40)
         pictures = [s for s in steps if s[0] == tool.handover_file.PICTURES]
         self.assertEqual(len(pictures), 1)
+        what, _, sweep = steps.pop()
+        self.assertEqual(what, tool.handover_file.SWEEP, "last: it reads the pictures")
+        self.assertEqual(sweep[1], pictures[0][2][3], "from the file they write")
         self.assertCountEqual([s for s in steps if s not in pictures], planned)
         fast = [piece.is_fast(c) for _, _, c in steps]
         self.assertEqual(fast, sorted(fast, reverse=True), "the fast ones first")

@@ -7,6 +7,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -504,6 +505,19 @@ class TheTree(Tip):
         self.assertEqual(handover_file.verdict(done), "READY")
         (self.root / "d.txt").write_text("x")
         self.assertEqual(handover_run.publish(done, path), "STOPPED")
+
+    def test_a_step_that_ended_while_a_second_start_was_planned_does_not_run_again(
+        self,
+    ):
+        ran = Path(self.tmp.name) / "ran"
+        count = f"open({str(ran)!r}, 'a').write('x')"
+        planned, path = self.state([("count", ".", [PY, "-c", count])])
+        planned = json.loads(json.dumps(planned))
+        handover_run.start(path)
+        self.finish(path)
+        handover_run.catch_up(planned, path, False)
+        self.assertEqual(handover_file.verdict(planned), "READY")
+        self.assertEqual(ran.read_text(), "x")
 
 
 class Wait(Tip):

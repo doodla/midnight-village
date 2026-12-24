@@ -21,19 +21,20 @@ from facts, not from a summary.
 
 1. Refuses unless everything is committed, the branch is pushed, and it merges with main
    without a conflict (it says the command that fixes each).
-2. Plans what `just piece-check` runs for this change, and one step more: the reached
+2. Plans what `just piece-check` runs for this change, and two steps more: the reached
    screen states drawn beside main at 412x915 and 360x640 on contact sheets
    (tool/handover_pictures.py: none when the change touched nothing they are drawn from,
-   both sides kept on this machine by what they are drawn from, several drawn at once). A step piece-check passed
+   both sides kept on this machine by what they are drawn from, several drawn at once);
+   then the screen sweep of those that changed (tool/handover_sweep.py). A step piece-check passed
    while everything it can see was as it is now is kept, not run again
    (tool/piece_kept.py). GitHub runs every test on the pull request.
 3. Runs the fast steps (the ones that only read and lint: tool/piece_check.py's
    `is_fast`) now and stops at the first failure, naming the step, its first failing line
    and how to run it alone. They hold the builder at most tool/foreground.py's bound.
-   Open the pull request first, as a DRAFT: then the slow tests GitHub runs on exactly
-   this commit are waited for, not run here too (tool/handover_github.py: only its
-   success passes, its red fails the hand-over at once; no pull request, no answer, or a
-   change to the checks themselves: they run here). Take it out of draft when READY.
+   Hand over first, then open the pull request. Where one is open already, the slow tests
+   GitHub runs on exactly this commit are waited for, not run here too
+   (tool/handover_github.py: only its success passes, its red fails the hand-over at once;
+   no answer, or a change to the checks themselves: they run here).
 4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
@@ -148,15 +149,15 @@ def guess(what: str, command: list[str], piece) -> int:
 
 def every_step(changed, piece, states, base, head) -> list[tuple[str, str, list[str]]]:
     """piece-check's steps and the pictures: the fast ones first, each part cheapest
-    first."""
-    steps = piece.plan(list(changed))
+    first; last the sweep, which reads what the pictures found."""
+    steps, last = piece.plan(list(changed)), []
     if states:
         shots = handover_run.state_path(head).parent / "pictures.json"
         draw = [sys.executable, "tool/handover_pictures.py", "--json", str(shots)]
         steps.append((handover_file.PICTURES, ".", [*draw, base, head, *states]))
-    return sorted(
-        steps, key=lambda s: (not piece.is_fast(s[2]), guess(s[0], s[2], piece))
-    )
+        last = [(handover_file.SWEEP, ".", ["tool/handover_sweep.py", str(shots)])]
+    steps.sort(key=lambda s: (not piece.is_fast(s[2]), guess(s[0], s[2], piece)))
+    return steps + last
 
 
 def plan_text(state: dict, piece) -> list[str]:
@@ -335,6 +336,8 @@ def main(argv: list[str]) -> int:
     target = Path(names[0]).resolve()
     handover_run.add_target(path, target)
     running = handover_run.holder()
+    if not running:
+        handover_run.catch_up(state, path, "--again" in argv)
     if running and running.get("head") == state["head"]:
         print(
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."

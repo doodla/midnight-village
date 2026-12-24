@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path
+import handover_sweep
 from job_run import whole
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ PASSED, FAILED, RUNNING, WAITING, SKIPPED = (
 PICTURES = (
     "the reached states drawn beside main at 412x915 and 360x640 (contact sheets)"
 )
-
+SWEEP = f"the screen sweep of the changed states ({handover_sweep.MOST} at most)"
 
 # Who answered a step this machine did not run (tool/handover_github.py).
 GITHUB = "GitHub"
@@ -288,6 +289,9 @@ def drawn(state: dict) -> list[str]:
         out.append(
             f"- Each changed state alone, full size: `{folder}/<state>-<width>x<height>.png`"
         )
+    left = len(handover_sweep.altered(shots)) - handover_sweep.MOST
+    if left > 0:
+        out.append(f"- Not swept here, left to GitHub: {left} of the changed states.")
     for state_name, was, now in shots.get("wordier", []):
         out.append(
             f"- More words on screen at once: `{state_name}` shows {now}, main shows {was}."

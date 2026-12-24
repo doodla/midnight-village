@@ -31,6 +31,7 @@ CHECKS = {
     ("just", "gen-check"): ("Analyze and Format",),
     ("just", "test-harness"): ("End-to-end Harness",),
     ("flutter", "test"): ("Widget Tests", "Golden Tests"),
+    ("tool/handover_sweep.py",): ("Widget Tests",),
     ("tool/piece_screens.py",): ("Screens strict at 360", "Screens strict at 390"),
 }
 # A check that only sums up other jobs ends after the last of them: a red job whose name
@@ -86,10 +87,7 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
         raise Doubt("GitHub answered something this does not understand")
     pulls = [p for p in every if p["state"] == "open"]
     if not pulls:
-        raise Doubt(
-            "no open pull request for this branch (open it first, as a draft:"
-            " GitHub then runs the slow tests, not this machine)"
-        )
+        raise Doubt("no open pull request for this branch, so the slow tests run here")
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
         raise Doubt(f"this branch's pull request is not one, into {base}")
     number = pulls[0]["number"]

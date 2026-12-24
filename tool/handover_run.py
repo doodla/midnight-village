@@ -176,6 +176,18 @@ def steps_state(steps, fast, before: dict | None, again: bool, kept=None) -> lis
     return out
 
 
+def catch_up(state: dict, path: Path, again: bool) -> None:
+    """Takes what a run of this tip ended between the plan's reading and now, so that no
+    step it finished runs again. Call it when no run holds the lock."""
+    ended_ = {" ".join(s["command"]): s for s in (load(path) or {}).get("steps", [])}
+    for n, step in enumerate(state["steps"]):
+        then = ended_.get(" ".join(step["command"]), {})
+        failed = then.get("status") == FAILED and step["part"] == "slow" and not again
+        if step["status"] == WAITING and (then.get("status") == PASSED or failed):
+            state["steps"][n] = then
+    drawn(state, path)
+
+
 def in_piece_check(kept, folder: str, command: list[str]) -> bool:
     """Whether piece-check passed this step on what it sees of the committed files."""
     held, token = kept.before(folder, command)

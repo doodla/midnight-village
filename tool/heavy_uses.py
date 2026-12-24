@@ -24,7 +24,7 @@ from pathlib import Path
 FLUTTER = re.compile(
     r"(^|/)(flutter|dart)$|(run_harness|tap_hold/run|phone_timing/run|phone_frames/run"
     r"|web_smoke/run|check_release_has_no_debug|web_build_cached)\.sh$"
-    r"|(piece_screens|play_through|handover_pictures)\.py$"
+    r"|(piece_screens|play_through|handover_pictures|handover_sweep)\.py$"
 )
 
 
