@@ -82,6 +82,19 @@ test('a slow first picture counts from the asking', async () => {
   assert.deepEqual([change.shown, change.missed, change.worst], [1, 18, 190]);
 });
 
+test('the first picture of a change is told apart from those after it', async () => {
+  const p = await played();
+  p.moving.step('talk');
+  p.moves(1, 180);
+  p.pass(1000);
+  p.moves(3, 20);
+  p.pass(1000);
+  assert.deepEqual(p.moving.starts(), { 'night-talk': { first: 190, later: 30 } });
+  assert.equal(p.moment('night-talk').worst, 190);
+  p.moving.reset();
+  assert.deepEqual([p.moving.starts(), p.whole().shown], [{}, 0]);
+});
+
 test('a picture that comes long after its frame is waited for', async () => {
   const p = await played();
   p.moving.step('vote');

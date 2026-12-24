@@ -3,13 +3,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
-import 'package:midnight_village/design_system/skin/ground.dart';
-import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
-import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
@@ -19,6 +15,7 @@ import 'package:midnight_village/features/game/presentation/shell/art_ahead.dart
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
+import 'card_scene.dart';
 import 'scripted_server.dart';
 
 /// One of the app's own screens slides in as one over the app's vote:
@@ -27,25 +24,18 @@ import 'scripted_server.dart';
 /// change only moves it. Its pictures are decoded before, as in a game, its
 /// clock stands still and its first-time cues are learned: nothing moves but
 /// the slide. (The app itself folds a screen's parts up; it slides none.)
-class SlideScene extends ConsumerWidget {
+class SlideScene extends StatelessWidget {
   const SlideScene(this.scene, this.game, {super.key, required this.said});
 
   final String scene;
   final Json game;
 
-  /// Hears `slide` as it starts, and `over` with how long each frame's build,
+  /// Hears `slide` as it starts, and `done` with how long each frame's build,
   /// layout and paint took, in ms.
   final void Function(String step, [List<double> frames]) said;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => DefaultAssetBundle(
-    bundle: appAssets,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ref.watch(appThemeProvider),
-      home: GroundScope(ground: GroundKind.night, child: _Slide(this)),
-    ),
-  );
+  Widget build(BuildContext context) => SceneFrame(child: _Slide(this));
 
   Json _at(String step) => (game['script'] as List).cast<Json>().firstWhere(
     (item) => item['say'] == step,
@@ -128,7 +118,7 @@ class _SlideState extends ConsumerState<_Slide>
     setState(() => _coming ??= widget.scene._coming);
     await _slide.forward();
     await Future<void>.delayed(_told);
-    widget.scene.said('over', frames);
+    widget.scene.said('done', frames);
   }
 
   @override

@@ -37,6 +37,7 @@ import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/last_seat.dart';
 import 'package:midnight_village/main.dart' show registerFontLicences;
 
+import 'card_scene.dart';
 import 'scripted_server.dart';
 import 'slide_scene.dart';
 
@@ -52,6 +53,10 @@ external String? get _scene;
 
 @JS('truthFrames')
 external set _frames(String each);
+
+/// The page calls it once the game's own numbers are taken: [CardScene] plays.
+@JS('truthCard')
+external set _playCard(JSFunction play);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,6 +87,13 @@ Future<void> main() async {
     );
     return;
   }
+  _playCard = (() {
+    runApp(
+      ProviderScope(
+        child: SceneFrame(child: CardScene(said: (step) => _said(step))),
+      ),
+    );
+  }).toJS;
   final server = ScriptedServer(game, said: (step) => _said(step));
   Dio dio() => Dio(
     BaseOptions(

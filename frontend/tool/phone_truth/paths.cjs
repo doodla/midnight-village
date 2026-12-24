@@ -105,7 +105,7 @@ async function toTheEnd(page, worker) {
   await page.click('#go');
   await page.waitForFunction(() => document.getElementById('line').textContent === 'Done.', null,
     { timeout: 240000, polling: 500 });
-  const ran = await page.evaluate(() => ({ ...meter.result(), facts: truthFacts(), isolated: crossOriginIsolated }));
+  const ran = await page.evaluate(() => ({ ...(self.truthRan ?? meter.result()), facts: truthFacts(), isolated: crossOriginIsolated }));
   const started = Number(ran.facts.match(/workers started (\d+)/)[1]);
   const wrong = [
     !ran.facts.includes('errors none') && 'errors on the page',
