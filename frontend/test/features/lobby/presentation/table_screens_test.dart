@@ -1,6 +1,7 @@
 import '../../../helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -606,7 +607,7 @@ void main() {
       await setup.close(tester);
     });
 
-    testWidgets('two to a line, every name is one size, at the reading floor '
+    testWidgets('side by side, every name is one size, at the reading floor '
         'or more', (tester) async {
       tester.view
         ..physicalSize = const Size(780, 1688)
@@ -630,11 +631,13 @@ void main() {
       };
       expect(sizes, hasLength(1), reason: 'one size for every name');
       expect(sizes.single, greaterThanOrEqualTo(ReadingFloor.act));
-      expect(
-        tester.getTopLeft(find.text('Ben')).dx,
-        greaterThan(tester.getTopLeft(find.text('Ana')).dx + 100),
-        reason: 'two to a line: Ben sits beside Ana',
-      );
+      final houses = [
+        for (final e in find.byType(FriendHouse).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(houses, hasLength(9));
+      expect(houses[1].bottom, houses[0].bottom, reason: 'Ben beside Ana');
+      expect(houses[1].left, greaterThanOrEqualTo(houses[0].right - 0.5));
       await setup.close(tester);
     });
 
