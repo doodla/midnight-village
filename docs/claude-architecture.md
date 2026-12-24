@@ -86,24 +86,22 @@ After editing a break or a test it names, run `just prove-guards <name>`.
 
 **As GitHub's backend job runs it.** That job has no Flutter and no Pillow. `tool/guardrail_run.py` takes Flutter and
 Dart off PATH, so a guardrail test that needs them fails here too; a test that needs Pillow is skipped.
-It also gives the tests git settings that sign nothing: signing a throwaway commit takes 80 ms in a cloud session.
 The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
+The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
+Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
-A job records what passed before its state says so (`publish` in `tool/jobs.py`): a rerun may come at that moment.
 
-**A rule holds per change.** A check that reads the whole tree can be passed by two pull
-requests separately and fail once both are merged, for a builder who did neither. So a rule
-compares a change with the branch it was built on, never as it is now (`tool/change_base.py`), and fails
-only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
+**A rule holds per change.** Two pull requests can each pass a check that reads the whole tree and fail it once
+both are merged. So a rule compares a change with the branch it was built on, never as it is now
+(`tool/change_base.py`), and fails only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
 branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
-A hand-over does the same (`tool/handover_github.py`): the slow tests GitHub runs on the pull request are waited for,
-not repeated on the builder's machine; a change to what checks the game runs them itself.
+A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check
 

@@ -66,6 +66,12 @@ def note(part: str, seconds: float) -> None:
         entry[1] += seconds
 
 
+def waited() -> float | None:
+    """Seconds since the request being answered arrived; None outside a request."""
+    started: float | None = getattr(_current, "started", None)
+    return None if started is None else time.perf_counter() - started
+
+
 def _timed_connect(original: Callable[..., Any]) -> Callable[..., Any]:
     def connect(self: BaseDatabaseWrapper) -> Any:
         began = time.perf_counter()
@@ -111,6 +117,7 @@ class ServerTimingMiddleware:
         detail = bool(getattr(settings, "SERVER_TIMING_DETAIL", False))
         parts: dict[str, list[float]] = {}
         _current.parts = parts
+        _current.started = started
 
         def timed(execute: Callable[..., Any], *args: Any) -> Any:
             began = time.perf_counter()
@@ -127,6 +134,7 @@ class ServerTimingMiddleware:
                 response = self.get_response(request)
         finally:
             _current.parts = None
+            _current.started = None
         with contextlib.suppress(Exception):
             total = time.perf_counter() - started
             response["Server-Timing"] = header(parts, total, detail=detail)
