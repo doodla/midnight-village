@@ -180,10 +180,18 @@ void main() {
 
     final next = {...recordedMe('me_look_stage'), 'game_id': 'the-next-game'};
     s.http.answer('GET', '/onuw/games/the-next-game/me/', next);
+    // Neither the lobby nor the next game's own answer is in as it is dealt.
+    final held = s.http.hold(
+      method: 'GET',
+      path: '/onuw/games/the-next-game/me/',
+    );
     s
+      ..hearsTheDeal(tester, 'the-next-game')
       ..answerTable(tableOf(next))
       ..resume();
-    await tester.pump();
+    await s.settle(tester);
+    expect(homes(), isEmpty);
+    held.releaseAll();
     await s.settle(tester);
     expect(homes(), isNot(contains(HouseLight.out)));
     await s.close(tester);

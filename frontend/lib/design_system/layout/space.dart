@@ -291,7 +291,7 @@ abstract final class Motion {
   /// behind them ([homesGo]). A touch ends it.
   static const playAgain = Duration(milliseconds: _playAgain);
   static const _playAgain = 600;
-  static const windowsHome = Interval(80 / _playAgain, 300 / _playAgain);
+  static const windowsHome = Interval(40 / _playAgain, 225 / _playAgain);
   static const homesGo = Interval(330 / _playAgain, 430 / _playAgain);
   static const _homeStand = 310;
   static const homeStand = Duration(milliseconds: _homeStand);

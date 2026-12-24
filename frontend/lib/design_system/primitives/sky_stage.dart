@@ -106,7 +106,8 @@ class SkyStage extends StatelessWidget {
   /// Where the dusk's village lands: the end board's band.
   final SkyHome? band;
 
-  /// The houses on the hill at the nightfall and the dawn, and who is home.
+  /// The houses on the hill at the nightfall, the dawn and in the evening, and
+  /// who is home.
   final List<HouseLight> homes;
 
   static const design = Size(390, 844);

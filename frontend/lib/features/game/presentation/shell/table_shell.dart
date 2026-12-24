@@ -52,12 +52,12 @@ import 'your_card_screen.dart';
 ///   game screen's `/me/` loads it shows that screen's own frame with the
 ///   one waiting body in it (`waits.dart`, [Waiting]): never a bare ground.
 /// - A change of screen is played as [TableChanges] declares it: a quick
-///   fade ([Motion.settle]) unless declared otherwise; four changes the
+///   fade ([Motion.settle]) unless declared otherwise; five changes the
 ///   whole table shares, each over the sky's stage (`SkyStage`): the deal to
 ///   the card (nightfall, [Motion.nightfall]), the night to the talk (dawn,
 ///   [Motion.dawn]), the talk to the vote (the sun steps on,
-///   [Motion.voteOpens]) and the vote to the end board (dusk,
-///   [Motion.voteEnds]): the leaving screen folds away over the stage and
+///   [Motion.voteOpens]), the vote to the end board (dusk,
+///   [Motion.voteEnds]) and that to the table again ([Motion.playAgain]): the leaving screen folds away over the stage and
 ///   the arriving one stands up (at the nightfall and the dawn, its button
 ///   first). 04 to the board carries the card. With reduce motion it is
 ///   instant. Every control of the arriving screen takes a touch from the

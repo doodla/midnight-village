@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
@@ -24,6 +25,8 @@ import '../../../helpers/shell_setup.dart';
 
 const _ms = Duration(milliseconds: 1);
 
+typedef _Players = List<Map<String, dynamic>>;
+
 /// [viewer]'s settled end board (Ana hosts), or [settled] false: just begun.
 Future<ShellSetup> _atEnd(
   WidgetTester tester, {
@@ -31,6 +34,7 @@ Future<ShellSetup> _atEnd(
   bool settled = true,
   bool still = false,
   Size size = const Size(390, 844),
+  _Players Function(_Players all)? lobby,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -41,16 +45,25 @@ Future<ShellSetup> _atEnd(
     resultsMeFor(results, viewer: viewer, host: 'Ana'),
     learned: Cue.values.toSet(),
     disableAnimations: still,
-    before: (s) => s.answerResults(results),
+    before: (s) {
+      s.answerResults(results);
+      if (lobby != null) _answerAgain(s, lobby);
+    },
   );
   await s.settle(tester);
   if (settled) await tester.pump(const Duration(seconds: 14));
+  _answerAgain(s, lobby ?? (all) => all);
+  return s;
+}
+
+/// The table after the game, its players as [who] has them.
+void _answerAgain(ShellSetup s, _Players Function(_Players all) who) {
   final code = s.me['lobby_code'] as String;
   final again = s.playedAgain();
+  again['players'] = who((again['players'] as List).cast());
   s.http
     ..answer('POST', '/lobbies/$code/play-again/', again)
     ..answer('GET', '/lobbies/$code/', {...again, 'code': code});
-  return s;
 }
 
 void _tableWaits(ShellSetup s, {required bool host}) => s.answerTable(
@@ -227,6 +240,59 @@ void main() {
     await tester.pump(Motion.playAgain + _ms);
     await tester.pump();
     expect(find.byType(EndBoardView), findsNothing);
+    await s.close(tester);
+  });
+
+  // The host's phone has not read the lobby at the end board, a guest's has.
+  for (final viewer in ['Ana', 'Ben']) {
+    for (final what in ['is there', 'has dropped', 'has left']) {
+      testWidgets('$viewer sees the hill every phone sees when a friend $what '
+          'at the end board', (tester) async {
+        final s = await _atEnd(
+          tester,
+          viewer: viewer,
+          lobby: (all) => [
+            ...all.take(all.length - 1),
+            if (what != 'has left')
+              {...all.last, 'connected': what == 'is there'},
+          ],
+        );
+        if (viewer == 'Ana') {
+          await _hostPlaysAgain(tester, s);
+        } else {
+          _tableWaits(s, host: false);
+          s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+          await _begun(tester);
+        }
+        expect(_sky(tester).homes, List.filled(6, HouseLight.lit));
+        await s.close(tester);
+      });
+    }
+  }
+
+  testWidgets('the table stands up, bottom first, as its ground comes in over '
+      'the hill, and both are whole at the end', (tester) async {
+    final s = await _atEnd(tester);
+    await _hostPlaysAgain(tester, s);
+    final scope = tester
+        .widgetList<ChangeScope>(
+          find.ancestor(
+            of: find.byType(AtTableScreen),
+            matching: find.byType(ChangeScope),
+          ),
+        )
+        .first;
+    final parts = scope.change!.runs(['top', 'foot'], leaving: false);
+    expect(parts.map((run) => run?.beat.move), everyElement(PartMove.fold));
+    expect(parts.last!.at(1), 1);
+    double shown(int part) => parts[part]!.at(scope.clock.value);
+    expect((scope.ground!.value, shown(0), shown(1)), (0, 0, 0));
+    await tester.pump(Motion.homeStand + Motion.cardStand ~/ 2);
+    expect(scope.ground!.value, inExclusiveRange(0, 1));
+    expect(shown(0), inExclusiveRange(0, shown(1)));
+    await tester.pump(Motion.playAgain - Motion.homeStand - _ms * 130);
+    expect(scope.ground!.value, greaterThan(0.99));
+    expect(shown(0), greaterThan(0.9));
     await s.close(tester);
   });
 
