@@ -39,7 +39,7 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
 
 ### Other builds
 
-Plain `just phone-frames` (and so `just speed-verdict` and `just play-through`) builds what players get: the WebAssembly
+Plain `just phone-frames` (so `just speed-verdict`, `just play-through`) and `just tap-hold` build what players get: the WebAssembly
 build, with the live build's flags (`frontend/tool/vercel_build.sh`) and served with its headers (`frontend/vercel.json`).
 The settings are in `tool/phone_frames/build_kind.sh`:
 

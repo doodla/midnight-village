@@ -199,7 +199,7 @@ play-exam *args:
 speed-verdict *args:
     @tool/jobs.py front speed-verdict -- uv run --quiet tool/phone_frames/speed_verdict.py "$@"
 
-# On the real game in Chrome, CPU 1x and 4x, idle and busy: quick touches tap, held ones hold, on every part with a hold (tool/tap_hold/parts.py); own backend; every slot of the heavy queue. Usage: just tap-hold [part,...] [--touches n]; TAP_HOLD_BREAK=1 builds the break
+# On the real game in Chrome (the build players get; PHONE_FRAMES_BUILD=js: the JavaScript one), CPU 1x and 4x, idle and busy: quick touches tap, held ones hold, on every part with a hold (tool/tap_hold/parts.py); own backend; every slot of the heavy queue. Usage: just tap-hold [part,...] [--touches n]; TAP_HOLD_BREAK=1 builds the break
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py --alone -- tool/tap_hold/run.sh {{args}}
 

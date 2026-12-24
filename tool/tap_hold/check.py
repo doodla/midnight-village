@@ -18,8 +18,8 @@ phone's frame of it takes a quarter of that, so a timed screen is never silent f
 long and the look stage's 120 s ran out in the waiting.
 Semantics off is not covered. The parts and their hold times come from the code
 (`parts.py`). Exits 1 when a part did the wrong thing, 2 when the game could not be
-played or nothing was touched; what a failed run tells and keeps: `misses.py`. Run
-through `just tap-hold`.
+played, nothing was touched or the phone ran another build than `--build`
+(`build_ran.py`); what a failed run tells and keeps: `misses.py`. Run through `just tap-hold`.
 """
 
 import argparse

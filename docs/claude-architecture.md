@@ -6,7 +6,7 @@ A large tool also has a test per part: `test_phone_page.py` holds what `tool/pho
 the page, `test_phone_build.py` which build it measures (the one players get), that it is the one that ran, and that its files are served as the live host does,
 `test_openings.py` what an opening counts and which visits get no number,
 `test_bots_open_the_game.py` that its bots and tap-hold's open each game once dealt,
-`test_tap_hold_looks.py` that tap-hold deals 04 once per speed, `test_tap_hold_misses.py` how its run ends,
+`test_tap_hold_looks.py` that tap-hold deals 04 once per speed, `test_tap_hold_build.py` which build it plays, `test_tap_hold_misses.py` how its run ends,
 `test_heavy_alone.py` that it has the machine alone,
 `test_phone_waits.py` when its waits end and that one which gave up says so.
 
