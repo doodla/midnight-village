@@ -1,0 +1,548 @@
+<!--
+  The plain front of a scanned table's link (/join/<code>), an experiment
+  (tool/village_front/README.md): the table drawn and the seat taken before the app is here.
+  Laid over Flutter's view; the app loads underneath and this fades once 02 is drawn there.
+  %API% is the server's origin.
+-->
+<link rel="preload" as="image" href="/assets/assets/skins/shadow_paper/layers/night_village/village_plate.webp" fetchpriority="high">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="/assets/assets/fonts/gloock/Gloock-Regular.ttf">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="/assets/assets/fonts/figtree/Figtree-Bold.ttf">
+<style>
+  @font-face { font-family: MvG; src: url(/assets/assets/fonts/gloock/Gloock-Regular.ttf); font-display: swap; }
+  @font-face { font-family: MvF; font-weight: 700; src: url(/assets/assets/fonts/figtree/Figtree-Bold.ttf); font-display: swap; }
+  @font-face { font-family: MvF; font-weight: 600; src: url(/assets/assets/fonts/figtree/Figtree-SemiBold.ttf); font-display: swap; }
+  #vf { position: fixed; inset: 0; z-index: 10; overflow: hidden auto; background: #0C0E22; color: #E9E2D0;
+    font: 700 14px/1.2 MvF, system-ui, sans-serif; transition: opacity .22s linear; -webkit-tap-highlight-color: transparent; }
+  #vf * { box-sizing: border-box; }
+  #vf.off { opacity: 0; pointer-events: none; }
+  #vf .mood { position: fixed; inset: 0; overflow: hidden; }
+  #vf .box { position: absolute; left: 0; right: 0; bottom: 0; height: min(66vh, 133.333vw); overflow: hidden; }
+  #vf .box div { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 3 / 4; }
+  #vf .box img { position: absolute; opacity: 0; transition: opacity .25s; }
+  #vf .box img.in { opacity: 1; }
+  #vf .box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(12,14,34,1), rgba(12,14,34,.96) 20%, rgba(12,14,34,.55) 36%, rgba(12,14,34,.28) 64%, rgba(12,14,34,.42)); }
+  #vf .pool { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(85vw 62vw at 50% 45%, rgba(255,190,110,.26), rgba(255,190,110,.117) 50%, rgba(255,190,110,0)); }
+  #vf .edge { position: absolute; inset: 0; background: radial-gradient(78vw 60vh at 50% 46%, rgba(3,4,12,0) 38%, rgba(3,4,12,.6)); }
+  #vf .page { position: relative; padding: 40px 24px 24px; display: flex; flex-direction: column; gap: 8px; }
+  #vf .page.roomy { gap: 12px; }
+  #vf h1 { margin: 0; font: 400 24px/1.05 MvG, serif; min-height: 25.2px; position: relative; top: -1px; letter-spacing: -.004em; overflow-wrap: anywhere; }
+  #vf .p { position: relative; isolation: isolate; }
+  #vf svg.bg { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; }
+  #vf .pin { position: absolute; border-radius: 50%; background: rgba(20,23,47,.8); box-shadow: 0 2.5px rgba(0,0,0,.45); }
+  #vf .join { color: #14172F; padding: 8px 12px; display: flex; gap: 12px; }
+  #vf .join svg.qr { width: 160px; height: 160px; flex: none; position: relative; }
+  #vf .join .scan { position: relative; top: 1px; }
+  #vf .join .side { height: 160px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  #vf .roomy .join { flex-direction: column; align-items: center; }
+  #vf .roomy .join svg.qr { width: min(220px, 100%); height: auto; aspect-ratio: 1; }
+  #vf .roomy .join .side { width: 100%; height: auto; display: grid; grid-template-columns: 1fr 48px; align-items: end; }
+  #vf .roomy .join .scan { grid-column: 1 / 3; justify-self: center; width: min(220px, 100%); margin-top: -8px; margin-bottom: 12px; }
+  #vf .roomy .join .share { order: 3; }
+  #vf .share { align-self: end; width: 48px; height: 48px; padding: 12px; }
+  #vf .cap { font: 600 12px/1.3 MvF, system-ui; }
+  #vf .code { font: 400 28px/1 MvG, serif; letter-spacing: .08em; }
+  #vf .seats { font: 400 20px/1.1 MvG, serif; margin-top: 8px; }
+  #vf .rows { display: grid; gap: inherit; }
+  #vf .rows.two { grid-template-columns: 1fr 1fr; column-gap: 4px; }
+  #vf .row { min-height: 38px; padding: 2px 10px 2px 8px; display: flex; align-items: center; gap: 10px; color: #14172F; font: 400 16px/1.1 MvG, serif; }
+  #vf .row.new { animation: vf-in .32s cubic-bezier(.2,.8,.3,1); }
+  @keyframes vf-in { from { opacity: 0; transform: translateY(-10px) scale(1.03); } }
+  @media (prefers-reduced-motion: reduce) { #vf .row.new { animation: none; } }
+  #vf .row.away { opacity: .92; }
+  #vf .row.away .tok { opacity: .45; }
+  #vf .tok { width: 26px; height: 26px; flex: none; }
+  #vf .tok i { display: block; width: 26px; height: 26px; background: #262B5C center / 111%; }
+  #vf .name { overflow-wrap: anywhere; }
+  #vf .you { color: #E9E2D0; font: 700 12px/1.2 MvF, system-ui; padding: 4px 10px; margin-left: -2px; }
+  #vf .set { padding: 0 12px 10px; }
+  #vf .line { display: flex; align-items: center; gap: 8px; min-height: 37px; }
+  #vf .chip { color: #14172F; height: 44px; margin: 10px 0; padding: 0 14px; line-height: 44px; }
+  #vf .cards { display: flex; gap: 8px; }
+  #vf .tick { position: absolute; right: -11px; top: -11px; width: 28px; height: 28px; }
+  #vf .sound { position: absolute; right: 21px; top: 17px; width: 29px; height: 29px; }
+  #vf .tick svg.on, #vf .sound svg.on { position: absolute; inset: 0; }
+  #vf .card { width: 30px; height: 40px; flex: 0 1 30px; }
+  #vf .card i { display: block; width: 100%; height: 100%; background: center / cover; }
+  #vf .card b { position: absolute; right: -3px; top: -2px; min-width: 14px; height: 14px; border-radius: 45% 55% 50% 50%; background: #E9E2D0; color: #14172F; font: 700 10px/14px MvF, system-ui; text-align: center; }
+  #vf .leave { align-self: center; min-height: 48px; display: grid; place-items: center; font: 400 16px/1.1 MvG, serif; }
+  #vf-name { position: fixed; z-index: 12; border: 0; outline: 0; margin: 0; padding: 0; background: #E9E2D0; color: #14172F; caret-color: #80241E; font: 400 16px/1.1 MvG, serif; user-select: text; }
+</style>
+<div id="vf" hidden>
+  <div class="mood"><div class="box"><div></div></div><div class="pool"></div><div class="edge"></div></div>
+  <div class="page roomy"></div>
+</div>
+<script>
+(function () {
+  var at = /^\/join\/([A-Za-z0-9]{6})\/?$/.exec(location.pathname);
+  if (!at) return;
+  var code = at[1].toUpperCase(), API = '%API%/api', WS = '%API%'.replace(/^http/, 'ws');
+  var ART = '/assets/assets/skins/shadow_paper/';
+  var front = document.getElementById('vf'), page = front.querySelector('.page');
+  var seated, mayLoad, drawn, me = null, access = null, lobby = null, socket = null, shown = {};
+  var gone = false, placed = null, editing = false, ways = 'table', times = {};
+  window.mvSeated = new Promise(function (r) { seated = r; });
+  window.mvMayLoad = new Promise(function (r) { mayLoad = r; });
+  var tableDrawn = new Promise(function (r) { drawn = r; });
+  window.mvFront = times;
+  front.hidden = false;
+
+  // Paper: the app's own torn edge (deckle.dart), so nothing jumps as it takes over.
+  function djb(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = (((h << 5) + h + s.charCodeAt(i)) & 0x7fffffff); return h; }
+  function bite(seed, edge, i, depth) {
+    var x = (BigInt(seed) * 73856093n) ^ (BigInt(edge) * 19349663n) ^ (BigInt(i) * 83492791n);
+    x = BigInt.asIntN(64, (x ^ (x >> 13n)) * 1274126177n) & 0x7fffffffn;
+    x = (x ^ (x >> 16n)) & 0x7fffffffn;
+    return depth * Number(x % 1000n) / 1000;
+  }
+  function torn(id, w, h, depth, step) {
+    var s = djb(id), b = function (e, i) { return bite(s, e, i, depth); }, p = [], i;
+    var nx = Math.max(2, Math.round(w / step)), ny = Math.max(2, Math.round(h / step));
+    p.push([b(0, 0) / 2, b(0, 0)]);
+    for (i = 1; i <= nx; i++) p.push([w * i / nx, b(0, i)]);
+    for (i = 1; i <= ny; i++) p.push([w - b(1, i), h * i / ny]);
+    for (i = 1; i <= nx; i++) p.push([w - w * i / nx, h - b(2, i)]);
+    for (i = 1; i < ny; i++) p.push([b(3, i), h - h * i / ny]);
+    return p;
+  }
+  function disc(id, side) {
+    var s = djb(id), n = Math.max(10, Math.round(Math.PI * side / 5)), p = [];
+    for (var i = 0; i < n; i++) {
+      var r = side / 2 - bite(s, 0, i, 1.3), a = 2 * Math.PI * i / n;
+      p.push([side / 2 + r * Math.cos(a), side / 2 + r * Math.sin(a)]);
+    }
+    return p;
+  }
+  var grainMade = null;
+  function grain() {
+    if (grainMade) return grainMade;
+    var c = document.createElement('canvas'), g = c.getContext('2d'), s = 1123, i;
+    function r() { s = (s * 48271) % 2147483647; return s / 2147483647; }
+    c.width = c.height = 192;
+    for (i = 0; i < 380; i++) {
+      g.beginPath(); g.arc(r() * 192, r() * 192, (.4 + r() * .9) * 2, 0, 7);
+      g.fillStyle = r() < .5 ? 'rgba(42,32,48,.09)' : 'rgba(255,255,255,.125)'; g.fill();
+    }
+    g.strokeStyle = 'rgba(58,47,36,.06)'; g.lineWidth = 1.2;
+    for (i = 0; i < 26; i++) {
+      var x = r() * 192, y = r() * 192, a = r() * Math.PI, l = (4 + r() * 10) * 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    return (grainMade = c.toDataURL());
+  }
+  var made = 0, sheets = [];
+  function paper() { sheets.push(arguments); }
+  function lay() {
+    var sizes = sheets.map(function (a) { return [a[0].offsetWidth, a[0].offsetHeight]; });
+    var backs = sheets.map(function (a, i) { return sheet.apply(null, sizes[i].concat([].slice.call(a, 1))); });
+    sheets.forEach(function (a, i) { a[0].insertAdjacentHTML('afterbegin', backs[i]); });
+    sheets = [];
+  }
+  function sheet(w, h, points, fill, drop, edge, turn, full) {
+    if (full) turn *= Math.min(1, full / w);
+    var id = 'vfp' + (++made), out = '', i;
+    var p = points(w, h), d = 'M' + p.map(function (q) { return q[0].toFixed(2) + ' ' + q[1].toFixed(2); }).join('L') + 'Z';
+    for (i = 5; i >= 1; i--) out += '<use href="#' + id + '" y="' + drop * .4 * i + '" fill="#07091A" fill-opacity=".08"/>';
+    out += '<use href="#' + id + '" y="' + (.5 + drop * .2) + '" fill="#07091A" fill-opacity=".62"/>';
+    if (edge) out += '<use href="#' + id + '" y="5" fill="#BFB69F"/>';
+    return '<svg class="bg" width="' + w + '" height="' + h + '"' + (turn ? ' style="transform:rotate(' + turn + 'deg)"' : '') +
+      '><defs><path id="' + id + '" d="' + d + '"/><pattern id="' + id + 'g" width="96" height="96" patternUnits="userSpaceOnUse"><image href="' + grain() + '" width="96" height="96"/></pattern></defs>' +
+      out + '<use href="#' + id + '" fill="' + fill + '"/><use href="#' + id + '" fill="url(#' + id + 'g)"/></svg>';
+  }
+  function cut(el, points) {
+    el.style.clipPath = 'polygon(' + points.map(function (q) { return q[0].toFixed(2) + 'px ' + q[1].toFixed(2) + 'px'; }).join(',') + ')';
+  }
+  function el(cls, text, tag) {
+    var e = document.createElement(tag || 'div');
+    e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // The table's QR code, as the app draws it (byte mode, level M, versions 3 and 4).
+  function qr(text) {
+    var bytes = new TextEncoder().encode(text), v = bytes.length <= 42 ? 3 : 4;
+    if (bytes.length > 62) return '';
+    var n = 17 + 4 * v, blocks = v === 3 ? 1 : 2, data = v === 3 ? 44 : 32, ec = v === 3 ? 26 : 18;
+    var bits = [], put = function (x, l) { while (l--) bits.push((x >> l) & 1); };
+    put(4, 4); put(bytes.length, 8); bytes.forEach(function (b) { put(b, 8); });
+    for (var i = 0; i < 4 && bits.length < blocks * data * 8; i++) bits.push(0);
+    while (bits.length % 8) bits.push(0);
+    var words = [];
+    for (i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+    for (i = 0; words.length < blocks * data; i++) words.push(i % 2 ? 17 : 236);
+    var exp = [], log = [], x = 1;
+    for (i = 0; i < 255; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x > 255) x ^= 285; }
+    var mul = function (a, b) { return a && b ? exp[(log[a] + log[b]) % 255] : 0; };
+    var gen = [1];
+    for (i = 0; i < ec; i++) {
+      var next = gen.concat(0);
+      for (var j = 0; j < gen.length; j++) next[j + 1] ^= mul(gen[j], exp[i]);
+      gen = next;
+    }
+    var parts = [], codes = [];
+    for (var b = 0; b < blocks; b++) {
+      var part = words.slice(b * data, (b + 1) * data), rest = part.concat(new Array(ec).fill(0));
+      for (i = 0; i < data; i++) { var f = rest[i]; for (j = 0; j <= ec; j++) rest[i + j] ^= mul(gen[j], f); }
+      parts.push(part); codes.push(rest.slice(data));
+    }
+    var all = [];
+    for (i = 0; i < data; i++) parts.forEach(function (p) { all.push(p[i]); });
+    for (i = 0; i < ec; i++) codes.forEach(function (p) { all.push(p[i]); });
+    var m = new Int8Array(n * n), set = function (r, c, on) { m[r * n + c] = on ? 2 : 1; };
+    [[0, 0], [n - 7, 0], [0, n - 7]].forEach(function (q) {
+      for (var r = -1; r <= 7; r++) for (var c = -1; c <= 7; c++) {
+        if (q[0] + r < 0 || q[0] + r >= n || q[1] + c < 0 || q[1] + c >= n) continue;
+        set(q[0] + r, q[1] + c, (r >= 0 && r <= 6 && (c === 0 || c === 6)) || (c >= 0 && c <= 6 && (r === 0 || r === 6)) || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+      }
+    });
+    for (var r = -2; r <= 2; r++) for (var c = -2; c <= 2; c++) set(n - 7 + r, n - 7 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+    for (i = 8; i < n - 8; i++) { set(i, 6, i % 2 === 0); set(6, i, i % 2 === 0); }
+    var info = function (mask, test) {
+      var t = mask, d = t << 10, bit = function (k) { var l = 0; while (k) { l++; k >>>= 1; } return l; };
+      while (bit(d) >= 11) d ^= 1335 << (bit(d) - 11);
+      t = ((mask << 10) | d) ^ 21522;
+      for (var i = 0; i < 15; i++) {
+        var on = !test && ((t >> i) & 1);
+        set(i < 6 ? i : i < 8 ? i + 1 : n - 15 + i, 8, on);
+        set(8, i < 8 ? n - i - 1 : i < 9 ? 15 - i : 14 - i, on);
+      }
+      set(n - 8, 8, !test);
+    };
+    info(0, true);
+    var free = m.map(function (x) { return x ? 0 : 1; }), bitAt = 0, inc = -1, row = n - 1;
+    for (var col = n - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (; row >= 0 && row < n; row += inc) for (c = 0; c < 2; c++) {
+        if (!free[row * n + col - c]) continue;
+        set(row, col - c, ((all[bitAt >> 3] || 0) >> (7 - (bitAt & 7))) & 1);
+        bitAt++;
+      }
+      row -= inc; inc = -inc;
+    }
+    var masks = [
+      function (r, c) { return (r + c) % 2 === 0; }, function (r) { return r % 2 === 0; },
+      function (r, c) { return c % 3 === 0; }, function (r, c) { return (r + c) % 3 === 0; },
+      function (r, c) { return ((r >> 1) + Math.floor(c / 3)) % 2 === 0; }, function (r, c) { return (r * c) % 2 + (r * c) % 3 === 0; },
+      function (r, c) { return ((r * c) % 2 + (r * c) % 3) % 2 === 0; }, function (r, c) { return ((r * c) % 3 + (r + c) % 2) % 2 === 0; }];
+    var plain = m.slice(), best = null, least = 1e9, pick = 0;
+    masks.forEach(function (mask, k) {
+      var t = plain.slice(), lost = 0, dark = 0, r, c;
+      for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (free[r * n + c] && mask(r, c)) t[r * n + c] ^= 3;
+      var g = function (r, c) { return r < 0 || c < 0 || r >= n || c >= n ? 0 : t[r * n + c]; };
+      for (r = 0; r < n; r++) for (c = 0; c < n; c++) {
+        var o = t[r * n + c], same = 0;
+        if (o === 2) dark++;
+        for (var y = -1; y < 2; y++) for (var z = -1; z < 2; z++) if ((y || z) && g(r + y, c + z) === o) same++;
+        if (same > 5) lost += same - 2;
+        if (g(r, c + 1) === o && g(r + 1, c) === o && g(r + 1, c + 1) === o) lost += 3;
+        if ('2122212' === [0, 1, 2, 3, 4, 5, 6].map(function (q) { return g(r, c + q); }).join('')) lost += 40;
+        if ('2122212' === [0, 1, 2, 3, 4, 5, 6].map(function (q) { return g(r + q, c); }).join('')) lost += 40;
+      }
+      lost += Math.abs(100 * dark / n / n - 50) * 2;
+      if (lost < least) { least = lost; best = t; pick = k; }
+    });
+    m = best; info(pick, false);
+    var d = '';
+    for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (m[r * n + c] === 2) d += 'M' + (c + 2) + ' ' + (r + 2) + 'h1.08v1.08h-1.08z';
+    return '<svg class="qr" viewBox="0 0 ' + (n + 4) + ' ' + (n + 4) + '" shape-rendering="crispEdges"><path fill="#14172F" d="' + d + '"/></svg>';
+  }
+
+  // 02, a guest's: at_table_view.dart.
+  var CHIPS = { simple: 'Simple', classic: 'Classic', chaos: 'Chaos' };
+  var ORDER = ['Werewolf', 'Minion', 'Mason', 'Seer', 'Robber', 'Troublemaker', 'Drunk', 'Insomniac', 'Hunter', 'Tanner', 'Doppelganger', 'Villager'];
+  var code2d = null;
+  function joinCard() {
+    var card = el('p join'), side = el('side'), words = el('');
+    if (code2d === null) code2d = qr(location.origin + '/join/' + code);
+    card.innerHTML = code2d;
+    words.append(el('cap', 'Code'), el('code', code));
+    var share = el('share');
+    share.innerHTML = '<svg viewBox="0 0 24 24" fill="#14172F"><path d="M16 5l-1.42 1.42-1.59-1.59V16h-1.98V4.83L9.42 6.42 8 5l4-4 4 4zm4 5v11c0 1.1-.9 2-2 2H6c-1.11 0-2-.9-2-2V10c0-1.11.89-2 2-2h3v2H6v11h12V10h-3V8h3c1.1 0 2 .89 2 2z"/></svg>';
+    side.append(el('scan', 'Scan to join'), share, words);
+    card.append(side);
+    ['left', 'right'].forEach(function (s) {
+      var pin = el('pin'); pin.style.cssText = 'width:11px;height:11px;top:-2px;' + s + ':16px'; card.append(pin);
+    });
+    return card;
+  }
+  function draw() {
+    var top = page.scrollTop, players = lobby ? lobby.players : [], roomy = lobby ? players.length <= 2 : true;
+    page.className = 'page' + (roomy && !(lobby && lobby.settings.seats) ? ' roomy' : '');
+    page.replaceChildren();
+    if (!lobby) return;
+    page.append(el('', lobby.host.display_name + ' starts', 'h1'));
+    var card = joinCard();
+    page.append(card);
+    paper(card, function (w, h) { return torn('Symbol("join")', w, h, 3.2, 8); }, '#E9E2D0', 18, true);
+    if (lobby.settings.seats) page.append(el('seats', players.length + ' of ' + lobby.settings.seats));
+    var rows = el('rows' + (players.length >= 5 ? ' two' : ''));
+    page.append(rows);
+    players.forEach(function (p) {
+      var name = p.user.display_name, own = p.user.id === me, row = el('p row' + (shown[p.user.id] || !times.table ? '' : ' new') + (!own && !p.connected ? ' away' : ''));
+      var tok = el('p tok'), face = el('', null, 'i'), pin = el('pin');
+      shown[p.user.id] = 1;
+      face.style.backgroundImage = 'url(' + ART + 'tokens/' + p.token + '.webp)';
+      cut(face, disc(p.token, 26));
+      tok.append(face);
+      row.append(tok, el('name', name));
+      if (own) { row.append(el('p you', 'You')); row.onclick = function () { rename(name, row.getBoundingClientRect()); }; }
+      pin.style.cssText = 'width:9px;height:9px;top:-3px;left:40px';
+      row.append(pin);
+      rows.append(row);
+      paper(tok, function (w) { return disc(p.token, w); }, '#262B5C', 3);
+      paper(row, function (w, h) { return torn('(TokenId.' + p.token + ', ' + name + ')', w, h, 2.4, 6); }, '#E9E2D0', 6, false,
+        ((djb(p.token + ':' + name) % 2001) / 1000 - 1) * 1.2, 160);
+      if (own) paper(row.querySelector('.you'), function (w, h) { return torn('You', w, h, 2.4, 6); }, '#14172F', 3);
+    });
+    var set = el('p set'), line = el('line'), chip = CHIPS[lobby.settings.deck_chip], talk = lobby.lengths.discussion_seconds;
+    if (lobby.settings.deck === 'auto' && chip) {
+      var worn = el('p chip', chip), tick = el('p tick');
+      tick.insertAdjacentHTML('beforeend', '<svg class="on" viewBox="0 0 28 28" fill="none" stroke="#E9E2D0" stroke-width="2.4"><path d="M7.5 14.5l4.2 4.4 9-11"/></svg>');
+      worn.append(tick);
+      line.append(worn);
+    }
+    line.append(el('', 'Talk ' + (!talk ? 'No clock' : talk < 60 ? talk + ' s' : (talk % 60 ? Math.floor(talk / 60) + ':' + ('0' + talk % 60).slice(-2) : talk / 60) + ' min')));
+    var cards = el('cards'), roles = ORDER.filter(function (r) { return lobby.deck_cards[r]; }), mid = (roles.length - 1) / 2;
+    roles.forEach(function (role, i) {
+      var c = el('p card'), art = el('', null, 'i'), s = mid ? (i - mid) / mid : 0;
+      art.style.backgroundImage = 'url(' + ART + 'roles/' + role.toLowerCase() + '.webp)';
+      c.style.transform = 'translateY(' + (.5 - 4 * s * s) + 'px) rotate(' + .12 * s + 'rad)';
+      c.style.transformOrigin = '50% 100%';
+      cut(art, torn(role, 30, 40, 2.4, 6));
+      c.append(art);
+      if (lobby.deck_cards[role] > 1) c.append(el('', lobby.deck_cards[role], 'b'));
+      cards.append(c);
+    });
+    var sound = el('p sound');
+    sound.insertAdjacentHTML('beforeend', '<svg class="on" viewBox="0 0 29 29"><path fill="#E9E2D0" d="M9 12h3l7-6.500v18L12 17.500H9z"/><path d="M6 5l18 19" stroke="#14172F" stroke-width="4"/><path d="M6 5l18 19" stroke="#E9E2D0" stroke-width="1.800"/></svg>');
+    set.append(line, cards, sound);
+    page.append(set, el('leave', 'Leave'));
+    paper(set, function (w, h) { return torn('Symbol("panel")', w, h, 2.4, 6); }, '#262B5C', 6);
+    paper(sound, function (w, h) { return torn('sound', w, h, 1.6, 6); }, '#14172F', 3);
+    if (line.querySelector('.tick')) paper(line.querySelector('.tick'), function (w) { return disc('tick', w); }, '#14172F', 3);
+    if (line.querySelector('.chip')) paper(line.querySelector('.chip'), function (w, h) { return torn(chip, w, h, 2.4, 6); }, '#E9E2D0', 15);
+    lay();
+    page.scrollTop = top;
+  }
+  function take(next) {
+    if (gone || (lobby && next.rev < lobby.rev)) return;
+    lobby = next;
+    draw();
+    if (!times.table) requestAnimationFrame(function () { requestAnimationFrame(function () { times.table = performance.now(); drawn(); }); });
+  }
+
+  // The village: the app's own pictures, so the app finds them in the browser's cache.
+  var pictures = Promise.all([
+    ['village_plate', 0, 0, 768, 1024], ['clouds_dark_shadow', -16, 4, 800, 311], ['clouds_cream_shadow', 355, 99, 429, 332],
+    ['moon', 475, 36, 250, 282], ['clouds_dark', -16, 79, 800, 166], ['clouds_cream', 422, 178, 362, 177]
+  ].map(function (l) {
+    var img = new Image();
+    img.alt = '';
+    img.style.cssText = 'left:' + l[1] / 7.68 + '%;top:' + l[2] / 10.24 + '%;width:' + l[3] / 7.68 + '%;height:' + l[4] / 10.24 + '%';
+    img.src = ART + 'layers/night_village/' + l[0] + '.webp';
+    front.querySelector('.box div').append(img);
+    return img.decode().catch(function () {}).then(function () { img.className = 'in'; if (l[0] === 'village_plate') times.village = performance.now(); });
+  }));
+
+  // The sign-in as flutter_secure_storage_web keeps it.
+  var PRE = 'FlutterSecureStorage', key = null;
+  function b64(buffer) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buffer))); }
+  function raw(text) { return Uint8Array.from(atob(text), function (c) { return c.charCodeAt(0); }); }
+  async function theKey() {
+    if (key) return key;
+    var kept = localStorage.getItem(PRE);
+    if (kept) return (key = await crypto.subtle.importKey('raw', raw(kept), 'AES-GCM', false, ['encrypt', 'decrypt']));
+    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    localStorage.setItem(PRE, b64(await crypto.subtle.exportKey('raw', key)));
+    return key;
+  }
+  async function keep(name, value) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var shut = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, await theKey(), new TextEncoder().encode(value));
+    localStorage.setItem(PRE + '.' + name, b64(iv) + '.' + b64(shut));
+  }
+  async function kept(name) {
+    var is = localStorage.getItem(PRE + '.' + name);
+    if (!is) return null;
+    var two = is.split('.');
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(two[0]) }, await theKey(), raw(two[1])));
+  }
+
+  async function ask(path, body) {
+    var headers = access ? { Authorization: 'Bearer ' + access } : {};
+    if (body) headers['Content-Type'] = 'application/json';
+    var answer = await fetch(API + path, { method: 'POST', headers: headers, body: body ? JSON.stringify(body) : undefined });
+    return { ok: answer.ok, status: answer.status, is: await answer.json().catch(function () { return {}; }) };
+  }
+  async function asGuest() {
+    var got = await ask('/lobbies/' + code + '/sit/');
+    if (!got.ok) throw new Error(got.is.code || got.status);
+    times.seat = performance.now();
+    access = got.is.access;
+    me = got.is.user.id;
+    ways = got.is.first;
+    take(got.is.lobby);
+    listen();
+    await Promise.all([keep('access_token', access), keep('refresh_token', got.is.refresh), keep('user_id', String(me)), keep('display_name', got.is.user.display_name)]);
+  }
+  // An account already on this phone keeps its name and its sign-in; what cannot be read or
+  // renewed is the app's to say, never written over.
+  async function asKept(saved) {
+    access = saved;
+    var said = JSON.parse(atob(saved.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (said.exp * 1000 < Date.now() + 30000) {
+      access = null;
+      var fresh = await ask('/auth/token/refresh/', { refresh: await kept('refresh_token') });
+      if (!fresh.ok) throw new Error('refresh');
+      access = fresh.is.access;
+      await keep('access_token', access);
+      if (fresh.is.refresh) await keep('refresh_token', fresh.is.refresh);
+    }
+    me = Number(said.user_id);
+    var got = await ask('/lobbies/' + code + '/join/');
+    if (!got.ok && got.is.code !== 'already_in_lobby') throw new Error(got.is.code || got.status);
+    times.seat = performance.now();
+    if (got.ok) take(got.is);
+    else take(await (await fetch(API + '/lobbies/' + code + '/', { headers: { Authorization: 'Bearer ' + access } })).json());
+    listen();
+  }
+  function listen() {
+    if (gone) return;
+    socket = new WebSocket(WS + '/ws/lobby/' + code + '/?token=' + access);
+    socket.onmessage = function (e) {
+      var said = JSON.parse(e.data);
+      if (said.type === 'lobby_update') take(said.data);
+      if (said.type === 'game_started') {
+        started = true;
+        if (document.activeElement) document.activeElement.blur();
+        giveWay(placed);
+      }
+    };
+    socket.onclose = function () { if (!gone) setTimeout(listen, 1000); };
+  }
+
+  // The name: a field laid over it, here and (mvRename) over the app's own row later.
+  function rename(name, box) {
+    if (editing) return;
+    editing = true;
+    var field = document.createElement('input');
+    field.id = 'vf-name'; field.value = name; field.maxLength = 20;
+    field.setAttribute('aria-label', 'Your name');
+    field.autocomplete = 'off';
+    field.style.cssText = 'left:' + (box.left + 44) + 'px;top:' + (box.top + 6) + 'px;width:' + (box.width - 56) + 'px;height:' + (box.height - 12) + 'px';
+    document.body.append(field);
+    field.focus(); field.select();
+    var done = async function () {
+      if (!editing) return;
+      editing = false;
+      var next = field.value.trim();
+      field.remove();
+      if (next && next !== name) {
+        if (!access) access = await kept('access_token');
+        var got = await ask('/lobbies/' + code + '/rename/', { display_name: next }).catch(function () { return {}; });
+        if (got.ok) { keep('display_name', next); if (got.is.players) take(got.is); }
+      }
+      if (placed) giveWay(placed);
+    };
+    field.onblur = done;
+    field.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') field.blur(); };
+  }
+  window.mvRename = function (name, box) { rename(name, { left: box[0], top: box[1], width: box[2], height: box[3] }); };
+
+  // The app takes over once its own picture, under this page, shows the table: what it
+  // says of itself runs ahead of what is on the glass (by seconds on a slow phone).
+  var FADE = 240, LOOK = 100, STEADY = 3, PATIENCE = 20000;
+  function canvasIn(root) {
+    var all = root.querySelectorAll('*'), i, found = null;
+    for (i = 0; i < all.length && !found; i++) {
+      if (all[i].tagName === 'CANVAS' && all[i].width > 200) found = all[i];
+      else if (all[i].shadowRoot) found = canvasIn(all[i].shadowRoot);
+    }
+    return found;
+  }
+  var small = document.createElement('canvas');
+  small.width = small.height = 8;
+  var eye = small.getContext('2d', { willReadFrequently: true }), started = false;
+  function lightAt(canvas, x, y) {
+    var box = canvas.getBoundingClientRect(), k = canvas.width / box.width;
+    eye.clearRect(0, 0, 1, 1);
+    eye.drawImage(canvas, (x - box.left - 3) * k, (y - box.top - 3) * k, 6 * k, 6 * k, 0, 0, 1, 1);
+    var c = eye.getImageData(0, 0, 1, 1).data;
+    return c[0] > 205 && c[1] > 200;
+  }
+  function tableUnder() {
+    var canvas = canvasIn(document.querySelector('flutter-view') || document.createElement('i'));
+    var card = page.querySelector('.join'), row = page.querySelector('.you');
+    if (!canvas || !card || !row) return false;
+    card = card.getBoundingClientRect(); row = row.closest('.row').getBoundingClientRect();
+    return lightAt(canvas, card.left + 12, card.top + card.height / 2) && lightAt(canvas, row.right - 16, row.top + row.height / 2);
+  }
+  // The app's opening is dark above its title; every screen of the game has its picture there.
+  function gameUnder() {
+    var canvas = canvasIn(document.querySelector('flutter-view') || document.createElement('i'));
+    if (!canvas) return false;
+    eye.clearRect(0, 0, 8, 8);
+    eye.drawImage(canvas, 0, 0, canvas.width, canvas.height * .4, 0, 0, 8, 8);
+    var all = eye.getImageData(0, 0, 8, 8).data, most = 0;
+    for (var i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
+    return most > 80;
+  }
+  function giveWay(place) {
+    if (gone || (started && !place)) return;
+    if (started) return watch(0, performance.now());
+    if (editing) return;
+    if (me !== null && (place === 'join' || place === 'opening')) return;
+    if (place === 'table' && me !== null) return watch(0, performance.now());
+    leave();
+  }
+  var watching = false;
+  function watch(seen, since) {
+    if (seen === 0 && watching) return;
+    watching = true;
+    setTimeout(function () {
+      if (gone) return;
+      if (!started && (editing || placed !== 'table')) { watching = false; return giveWay(placed); }
+      seen = (started ? gameUnder() : tableUnder()) ? seen + 1 : 0;
+      if (seen >= STEADY || performance.now() - since > PATIENCE) return leave();
+      watching = false;
+      watch(seen, since);
+    }, LOOK);
+  }
+  function leave() {
+    gone = true;
+    times.fade = performance.now();
+    front.className = 'off';
+    setTimeout(function () { front.remove(); if (socket) socket.close(); }, FADE);
+    report();
+  }
+  window.mvPlace = function (place) {
+    if (!times.app) times.app = performance.now();
+    placed = place;
+    giveWay(place);
+  };
+  function report() {
+    if (!times.table) return;
+    navigator.sendBeacon(API + '/arrivals/', JSON.stringify({ first: ways, table_ms: Math.round(times.table), app_ms: Math.round(times.fade) }));
+  }
+
+  async function start() {
+    setTimeout(function () { grain(); if (code2d === null) code2d = qr(location.origin + '/join/' + code); }, 0);
+    try {
+      var saved = localStorage.getItem(PRE + '.access_token') ? await kept('access_token') : null;
+      await (saved ? asKept(saved) : asGuest());
+    } catch (e) {
+      times.gaveUp = String(e.message || e);
+      me = null;
+      seated(); mayLoad();
+      if (placed) giveWay(placed);
+      return;
+    }
+    seated();
+    if (ways === 'table') await Promise.race([Promise.all([pictures, tableDrawn]), new Promise(function (r) { setTimeout(r, 1500); })]);
+    mayLoad();
+  }
+  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
+  else start();
+  document.fonts.ready.then(function () { if (lobby && !gone) draw(); });
+})();
+</script>

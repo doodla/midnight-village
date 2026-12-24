@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/perf/perf.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../core/web/village_front_stub.dart'
+    if (dart.library.js_interop) '../../../core/web/village_front_web.dart';
 import '../../../design_system/primitives/scene_switcher.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
@@ -49,6 +51,9 @@ class HomeGate extends ConsumerWidget {
     ref.read(newBuildProvider)?.seen(place);
     // The field recorder's screen (off: nothing).
     Perf.recorder.screen(place);
+    if (place is String) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => tellFront(place));
+    }
     return BackPolicy(
       rule: rule,
       place: place,

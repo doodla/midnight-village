@@ -402,9 +402,29 @@ class _Row extends StatelessWidget {
       practice: player.practice,
       away: away,
     );
+    if (own) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _rename(context),
+        child: row,
+      );
+    }
     if (!away) return row;
     // A sixth of the way from present to the skin's switched-off (its token
     // more): the row reads as away, its name still at the reading contrast.
     return Opacity(opacity: 1 - (1 - context.skin.dimmed) / 6, child: row);
+  }
+
+  void _rename(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox) return;
+    final at = box.localToGlobal(Offset.zero);
+    askFrontForName(
+      player.displayName,
+      at.dx,
+      at.dy,
+      box.size.width,
+      box.size.height,
+    );
   }
 }

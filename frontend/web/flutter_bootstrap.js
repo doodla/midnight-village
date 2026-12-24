@@ -101,10 +101,17 @@ function mvLoad(settings, version) {
   }
   settings.onEntrypointLoaded = function (engineInitializer) {
     engineInitializer.initializeEngine(settings.config || {})
-      .then(function (appRunner) { return appRunner.runApp(); })
+      .then(function (appRunner) {
+        // A scanned link's plain page may be taking the seat (village_front.html): the app
+        // reads who it is from storage as it starts, so it starts once that is written.
+        return Promise.resolve(window.mvSeated).then(function () { return appRunner.runApp(); });
+      })
       .catch(fallBack);
   };
-  _flutter.loader.load(settings).catch(fallBack);
+  // When the app's files may take the line is the scanned link's page to say; else at once.
+  Promise.resolve(window.mvMayLoad).then(function () {
+    return _flutter.loader.load(settings);
+  }).catch(fallBack);
 }
 
 // Flutter's service worker serves repeat visits from its cache. This script

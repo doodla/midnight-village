@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../core/web/village_front_stub.dart'
+    if (dart.library.js_interop) '../../../core/web/village_front_web.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
@@ -153,6 +155,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
     final notifier = ref.read(lobbyProvider(code).notifier);
     final origin = ref.watch(appOriginProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) => tellFront('table'));
     return AtTableView(
       lobby: lobby,
       viewerId: viewer,

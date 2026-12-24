@@ -5,7 +5,7 @@ target-version = "py314"
 # what they import, whatever Python that machine has) keeps 3.12's syntax:
 # .claude/guardrails/tests/test_python_floor.py keeps this list whole.
 per-file-target-version = { ".claude/**" = "py312", "tool/change_base.py" = "py312", "tool/foreground.py" = "py312" }
-src = ["backend", "tool", "tool/phone_frames", "tool/tap_hold", ".claude/hooks", ".claude/guardrails/tests", "frontend/tool", "frontend/tool/layers"]
+src = ["backend", "tool", "tool/phone_frames", "tool/tap_hold", "tool/village_front", ".claude/hooks", ".claude/guardrails/tests", "frontend/tool", "frontend/tool/layers"]
 
 extend-exclude = [
     "migrations",
