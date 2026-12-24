@@ -31,7 +31,7 @@ if not apps.ready:  # a no-op inside a process Django already set up (tests)
 
 from asgiref.sync import sync_to_async
 
-from apps.core import timers
+from apps.core import failures, timers
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +53,10 @@ def handle_message(payload: Any) -> str:
             timers.send_message(key, token, result.remaining)
             return "requeued"
         return result.status
-    except Exception:
+    except Exception as error:
         # Let the queue redeliver: the row is still there if the job failed.
         logger.exception("Timer message failed: %r", payload)
+        failures.tell("timer_failed", error)  # each delivery that fails counts
         raise
     finally:
         timers.release_connections()

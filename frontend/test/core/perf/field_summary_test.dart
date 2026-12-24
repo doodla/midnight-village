@@ -290,6 +290,7 @@ void main() {
         final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
         for (final last in [
           ends(DioExceptionType.connectionError),
+          ends(DioExceptionType.unknown),
           ends(DioExceptionType.badResponse, 503),
         ]) {
           final mark = r.httpQueued()!
@@ -301,7 +302,7 @@ void main() {
         }
 
         expect(fieldSummary(r, commit: 'faf62a1', end: 'hidden')!['failed'], {
-          'POST /api/onuw/games/·/vote/': {'no_answer': 1, 'server_error': 1},
+          'POST /api/onuw/games/·/vote/': {'no_answer': 2, 'server_error': 1},
         });
       },
     );

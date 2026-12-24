@@ -91,8 +91,12 @@ SOCKET_EVENTS = frozenset(
 # The taps whose loss a phone counts (``PlayerTap``, frontend/lib/core/perf/perf.dart).
 LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
-# What the server counts of itself (``counts.add``): a game's lazy repair failed.
-SERVER_COUNTS = frozenset({"repair_failed"})
+# What the server counts of itself (``counts.add``): a game's lazy repair failed, a
+# request to a route of ours was answered 500, a timer's message or a socket died of an
+# error of ours.
+SERVER_COUNTS = frozenset(
+    {"repair_failed", "request_failed", "socket_failed", "timer_failed"}
+)
 HIDDEN = "·"
 
 _TAP = re.compile(

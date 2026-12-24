@@ -23,7 +23,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   90th percentile and worst, and `idle`; per phone the screens with most long frames and
   the screen changes timed from their cause (`uncaused` counts the rest); requests, with
   `setup`, `before` and `wait` where `Timing-Allow-Origin` allows; cold starts; `failed`, `lost_taps`,
-  `stalls` and `restarts`; and `server`: the server's own counts over 30 days. `by` splits them per (commit,
+  `stalls` and `restarts`; and `server`: the server's own counts, `last_day` and `last_30_days`. `by` splits them per (commit,
   renderer, device, `isolated`, `fallback`; none is "unknown"), newest first, `groups=N` of them
   (6; at most 12), `groups_left_out` the rest. `commit` and `renderer` pick the summaries before
   `last`; a bad value is 400. Allowance: `field_report`, 60 an hour.
@@ -33,7 +33,10 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
 - `ServerCount` (migration 0002): `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`.
   `counts.add(word)` is one statement (this hour's row made or raised; its word's rows past
   30 days go). A game app calls it for what the owner must see beyond the logs' one hour:
-  `repair_failed` (`backend/apps/onuw/repair.py`).
+  `repair_failed` (`backend/apps/onuw/repair.py`). By themselves, one statement as the
+  failure is handled (`counts.on_failure`): `request_failed` (a route of ours answered
+  500), `timer_failed` (each failed delivery) and `socket_failed`, told by
+  `apps.core.failures`. Not counted: a database that cannot be reached.
   No game, player or table.
 
 Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`) and

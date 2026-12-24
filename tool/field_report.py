@@ -193,6 +193,25 @@ def trouble(part: dict[str, Any]) -> list[str]:
     return out
 
 
+SERVER = {
+    "request_failed": "requests answered with a server error",
+    "timer_failed": "timers that failed (each try)",
+    "socket_failed": "sockets that died of a server error",
+    "repair_failed": "repairs that failed",
+}
+
+
+def server_text(server: dict[str, Any]) -> list[str]:
+    """What the server counted of its own failures."""
+    day, month = server.get("last_day") or {}, server.get("last_30_days") or {}
+    lines = [
+        f"  {what}: {day.get(word, 0)} in the last day, {month[word]} in 30 days"
+        for word, what in SERVER.items()
+        if month.get(word)
+    ]
+    return ["", "The server's own failures:", *(lines or ["  none in 30 days"])]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -325,6 +344,7 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(server_text(report.get("server") or {}))
     out.extend(groups_text(report))
     return "\n".join(out)
 
