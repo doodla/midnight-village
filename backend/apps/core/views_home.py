@@ -44,7 +44,8 @@ def health_check(request: Request) -> Response:
 
         With ``?deep=1`` it also says whether this build reaches its database and its
         Redis (``apps/core/health.py``): ``"ok"`` or ``"failed"`` per part, 503 when one
-        failed. Without it the answer is as it always was (old callers read only these).
+        failed, with a word for why the database did. Without it the answer is as it
+        always was (old callers read only these).
     """
     commit = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")
     if not request.query_params.get("deep"):
