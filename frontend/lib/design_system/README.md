@@ -43,6 +43,7 @@ its line out.
 
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
+- `ControlTaps` hears every tap a `Pressable` takes, with its spoken words, and a screen reader's: for code that must know the player went on.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.
 

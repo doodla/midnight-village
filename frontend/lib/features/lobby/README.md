@@ -34,6 +34,14 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   host and settings (`sameDeal`), else "Not sent." over the table as it is now. A Leave goes
   until it is answered, and stops when this phone sits down anywhere. Known hole: a copy still
   on its way when the player comes back to the same table takes them out again.
+- **Whether a tap may still be sent is asked right before every write leaves** (`Door.wanted`),
+  not when the copy began: a phone can sleep during the read in between.
+- **A Leave the player was once told is lost ends at their next tap to stay**: any control but
+  Leave and "What happened" (`ControlTaps` hears every one, so a new control needs nothing;
+  `table_taps_stay_test.dart`, `end_board_stay_test.dart`). A copy already out cannot be called
+  back: if it lands, the phone goes where the server says.
+- **No network, by the browser's own word** (`noNetworkProvider`): "Not sent." at once, and the
+  tap still goes by itself when the line is back. "Online" proves nothing and changes nothing.
 - **Exactly one amber plaque on 01** at any moment (`JoinView.plaqueOf`, `join_plaque_test.dart`).
 - **Practice players are hidden** (the owner: a hidden switch, not visible to
   everyone): a hold on the word "Players" on 03 switches them on; nothing on screen offers it.

@@ -9,6 +9,7 @@ import '../../../core/requests/player_request.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
@@ -97,12 +98,13 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     super.initState();
     _sendings = ref.read(tableSendingsProvider.notifier);
     _leave.addListener(_leaveChanged);
-    // A Leave tapped on the end board, still on its way: this screen's now.
+    // A Leave tapped on the end board, on its way or lost: this screen's now.
     final going = ref.read(tableSendingsProvider);
-    if (going != null && going.tap == TableTap.leave && !going.lost) {
+    if (going != null && going.tap == TableTap.leave) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ref.read(tableSendingsProvider) == going) {
-          _leaveTable(going.code);
+        final now = mounted ? ref.read(tableSendingsProvider) : null;
+        if (now?.tap == TableTap.leave && now?.code == going.code) {
+          _leaveTable(going.code, lost: now!.lost);
         }
       });
     }
@@ -166,12 +168,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         }
       },
       onShare: (link) => unawaited(_share(link)),
-      onEditDeck: () {
-        _stay();
-        ref.read(localStepsProvider.notifier).openDeck(table);
-      },
+      onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
       onPlayWith: (players) {
-        _stay();
         unawaited(notifier.setSeats(players));
         // A deck of the host's own was built for more: 03, its count
         // showing, so the host fixes it (never thrown away).
@@ -185,15 +183,11 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     );
   }
 
-  /// The player goes on at this table: a Leave they were told is lost is not
-  /// sent any more, and its line goes.
-  void _stay() {
-    if (_sendings.stays()) _leave.clear();
-  }
-
   /// A tap that was lost is being sent again by itself (the line is back):
-  /// its control is busy again, as if "Try again" was pressed.
+  /// its control is busy again, as if "Try again" was pressed. A Leave the
+  /// player took back by staying: its line goes, and Leave is free.
   void _goesAgain(TableSending? was, TableSending? now, String code) {
+    if (_sendings.staying) return _leave.abandon();
     if (now == null || now.lost || now.code != code || was?.lost != true) {
       return;
     }
@@ -236,7 +230,6 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   }
 
   Future<void> _deal(LobbyNotifier notifier) async {
-    _stay();
     setState(() {
       _dealing = true;
       _copied = false;
@@ -245,24 +238,22 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     if (mounted) setState(() => _dealing = false);
   }
 
-  void _leaveTable(String code) {
+  void _leaveTable(String code, {bool lost = false}) {
     // A question answered after the table gave way (the sheet closes with
     // its screen, but never leave from a screen that is gone).
     if (!mounted || _leave.busy) return;
     setState(() => _copied = false);
     final container = ProviderScope.containerOf(context, listen: false);
     final lobby = ref.read(lobbyProvider(code).notifier);
-    unawaited(
-      _leave.run(
-        lobby.leave,
-        // Off the table: `/me/table/` says where to go (01 Join). Busy until
-        // it does; a read that fails frees the button and the lantern goes out.
-        settle: (again) async {
-          container.invalidate(myTableProvider);
-          return readAnsweredIn(container, myTableProvider);
-        },
-      ),
-    );
+    // Off the table: `/me/table/` says where to go (01 Join). Busy until it
+    // does; a read that fails frees the button and the lantern goes out.
+    Future<bool> settle(bool again) {
+      container.invalidate(myTableProvider);
+      return readAnsweredIn(container, myTableProvider);
+    }
+
+    if (lost) return _leave.lost(lobby.leave, settle: settle);
+    unawaited(_leave.run(lobby.leave, settle: settle));
   }
 }
 

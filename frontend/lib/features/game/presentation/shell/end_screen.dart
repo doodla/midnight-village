@@ -136,8 +136,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   }
 
   /// A tap that was lost is being sent again by itself (the line is back):
-  /// its control is busy again, as if "Try again" was pressed.
+  /// its control is busy again, as if "Try again" was pressed. A Leave the
+  /// player took back by staying: its line goes, and the foot is free.
   void _goesAgain(TableSending? was, TableSending? now) {
+    if (_sendings.staying) return _pending.abandon();
     if (now == null || now.lost || was?.lost != true) return;
     if (now.code != widget.game?.me.lobbyCode) return;
     final act = switch (now.tap) {
@@ -152,8 +154,6 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   /// A guest's "Play again": the mark set or cleared. It shows on the tap;
   /// one that gets no answer goes back and says so.
   Future<void> _mark(bool again) async {
-    // They stay: a Leave they were told is lost is not sent any more.
-    if (_sendings.stays()) _pending.clear();
     setState(() => _markLost = null);
     try {
       await ref.read(liveGameProvider(widget.gameId).notifier).setAgain(again);

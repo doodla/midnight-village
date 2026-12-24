@@ -72,6 +72,12 @@ class ShellSetup {
   final _resumes = StreamController<int>.broadcast();
   final _connection = StreamController<WebSocketConnectionState>.broadcast();
   final _network = StreamController<void>.broadcast();
+
+  /// How long the phone has slept: its wall clock moved, no timer ran.
+  Duration slept = Duration.zero;
+
+  /// The phone itself says it is on no network (the browser's word).
+  bool noNetwork = false;
   var _resumeCount = 0;
 
   String get gameId => me['game_id'] as String;
@@ -208,7 +214,8 @@ class ShellSetup {
         appResumesProvider.overrideWith((ref) => _resumes.stream),
         healTimingProvider.overrideWithValue(healTiming),
         networkReturnsProvider.overrideWithValue(_network.stream),
-        clockProvider.overrideWithValue(() => clock),
+        noNetworkProvider.overrideWithValue(() => noNetwork),
+        clockProvider.overrideWithValue(() => clock.add(slept)),
         phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
         wakelockServiceProvider.overrideWithValue(wakelock),
         // The screen gallery pins the back so its pictures are stable.

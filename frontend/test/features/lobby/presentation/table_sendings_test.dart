@@ -8,14 +8,19 @@ import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/socket_health.dart';
+import 'package:midnight_village/design_system/feel/control_taps.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
+import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../helpers/contract/server_json.dart';
 
 // Which of the table's own taps goes, how long, and what stops it
 // (`TableSendings`), on a clock the test turns. The screens on the same:
@@ -31,6 +36,7 @@ class _Account extends AuthNotifier {
       AuthState.authenticated(User(id: id, displayName: 'P$id'));
 
   void become(int id) => state = _as(id);
+  void signOut() => state = const AuthState.unauthenticated();
 }
 
 const _code = 'ABC123';
@@ -217,7 +223,133 @@ void main() {
     });
 
     test('when the player goes on at the table', () {
-      lostThen((phone) => expect(phone.sendings.stays(), isTrue));
+      lostThen((phone) => phone.sendings.stays());
+    });
+
+    test('when they tap anything else, or answer with no control', () {
+      lostThen((phone) => ControlTaps.instance.other());
+    });
+  });
+
+  test('told lost once and going again since, a tap to stay ends it; one '
+      'never told lost goes on', () {
+    _on((phone) {
+      phone.line = () => Completer<void>().future;
+      phone.leave();
+      phone.sendings.stays();
+      ControlTaps.instance.other();
+      expect(phone.now, const TableSending(TableTap.leave, _code));
+      phone
+        ..pass(11)
+        ..network.add(null);
+      phone.clock.flushMicrotasks();
+      expect(phone.now?.lost, isFalse, reason: 'busy again');
+      final sent = phone.leaves.length;
+      ControlTaps.instance.other();
+      phone
+        ..network.add(null)
+        ..pass(60);
+      expect(phone.now, isNull);
+      expect(phone.leaves, hasLength(sent));
+    });
+  });
+
+  test('a tap is not sent once its phone slept past it, whatever it waited '
+      'for; a Leave still is', () {
+    for (final (tap, goes) in [
+      (TableTap.start, false),
+      (TableTap.playAgain, false),
+      (TableTap.leave, true),
+    ]) {
+      _on((phone) {
+        final waits = Completer<void>();
+        final wanted = <bool>[];
+        final left = <bool>[];
+        unawaited(
+          phone.sendings
+              .send<String>(tap, _code, (copy) async {
+                await waits.future;
+                wanted.add(copy.wanted);
+                copy.door.require('the write');
+                left.add(true);
+                return 'done';
+              })
+              .then((_) {}, onError: (_) {}),
+        );
+        phone
+          ..pass(1)
+          ..slept = const Duration(minutes: 20);
+        waits.complete();
+        phone.clock.flushMicrotasks();
+        expect(wanted, [goes]);
+        expect(left, goes ? [true] : isEmpty);
+      });
+    }
+  });
+
+  group('a refused copy of Play again reads where the phone sits, and by '
+      'then', () {
+    void refusedThen(
+      void Function(_Phone phone) meanwhile, {
+      required int reads,
+    }) => _on((phone) {
+      final finished = MyTable.parse(
+        serverMyTable(
+          code: _code,
+          isHost: true,
+          status: 'finished',
+          gameId: 'g',
+          phase: 'results',
+        ),
+      );
+      when(
+        () => phone.service.fetchMyTable(),
+      ).thenAnswer((_) async => finished);
+      phone.container.listen(myTableProvider, (_, _) {});
+      when(() => phone.service.playAgain(any(), any())).thenThrow(_noLine);
+      unawaited(
+        phone.sendings
+            .playAgain(_code, gameId: 'g')
+            .then((_) {}, onError: (_) {}),
+      );
+      phone.clock.flushMicrotasks();
+      final where = Completer<MyTable?>();
+      when(() => phone.service.fetchMyTable()).thenAnswer((_) => where.future);
+      when(
+        () => phone.service.playAgain(any(), any()),
+      ).thenThrow(const UnhandledHttpException(409, 'not finished'));
+      phone.network.add(null);
+      phone.clock.flushMicrotasks();
+      meanwhile(phone);
+      clearInteractions(phone.service);
+      where.complete(MyTable.parse(serverMyTable(code: _code, isHost: true)));
+      phone.clock.flushMicrotasks();
+      phone.container.read(myTableProvider);
+      phone.clock.flushMicrotasks();
+      reads == 0
+          ? verifyNever(() => phone.service.fetchMyTable())
+          : verify(() => phone.service.fetchMyTable()).called(reads);
+    });
+
+    test('another player is signed in: it is not their seat, theirs is '
+        'read', () {
+      refusedThen(
+        (phone) =>
+            (phone.container.read(authProvider.notifier) as _Account).become(2),
+        reads: 1,
+      );
+    });
+
+    test('nobody is signed in: it is nobody\'s seat', () {
+      refusedThen(
+        (phone) =>
+            (phone.container.read(authProvider.notifier) as _Account).signOut(),
+        reads: 1,
+      );
+    });
+
+    test('nothing changed: that is the seat, with no further read', () {
+      refusedThen((_) {}, reads: 0);
     });
   });
 

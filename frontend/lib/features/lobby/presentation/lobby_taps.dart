@@ -77,8 +77,10 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// again" ([_resendUnsent]). [make] takes the change's number.
   Future<void> _change(LaneChange Function(int number) make) {
     if (_base == null) return Future.value();
-    // The deal was tapped for the table as it was.
-    ref.read(tableSendingsProvider.notifier).stop(TableTap.start);
+    // The deal was tapped for the table as it was; who changes it stays.
+    ref.read(tableSendingsProvider.notifier)
+      ..stop(TableTap.start)
+      ..stays();
     final (lane, _) = _lane.ask(make);
     _lane = lane;
     // Queued before it is shown: whatever showing sets off, the send is
@@ -226,6 +228,9 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// "Try again" meanwhile joins it.
   Future<String?>? _dealing;
 
+  /// When the host last tapped it: it may wait behind the lane since.
+  DateTime? _dealTapped;
+
   /// Deals (host only): the game id, or null when the deal did not happen.
   /// What is dealt is what the screen shows at the tap: every lost change
   /// (on screen, with "Not sent.") goes again first, the deal behind them;
@@ -237,6 +242,7 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// guest's now.
   Future<String?> deal() {
     _clearDealRefused();
+    _dealTapped = ref.read(clockProvider)();
     final running = _dealing;
     // One deal at a time: while it waits or is out, a second deal is it.
     if (running != null && !_lane.notSent) return running;
@@ -266,7 +272,7 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
       _showLane();
       return null;
     }
-    final dealt = startGame();
+    final dealt = startGame(tapped: _dealTapped);
     // A change tapped while the deal is out goes after its answer.
     _settingsQueue = _settingsQueue.then(
       (_) => dealt.then<void>((_) {}, onError: (Object _) {}),
@@ -307,8 +313,8 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// table any more. Sent until it is answered ([TableSendings]), but only as
   /// the table was at the tap: a copy sent by itself reads the lobby first,
   /// and deals nothing when a player, the host or a setting is another now
-  /// ("Not sent.", over the table as it is).
-  Future<String?> startGame() async {
+  /// ("Not sent.", over the table as it is). [tapped]: when, if it waited.
+  Future<String?> startGame({DateTime? tapped}) async {
     final asked = _base;
     final service = ref.read(lobbyServiceProvider);
     try {
@@ -324,7 +330,6 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
                 if (ref.mounted) _showServer(_adopt(now));
                 throw const TableChanged();
               }
-              if (!copy.wanted) throw const TableChanged();
             }
             try {
               return await service.startGame(copy.door, code);
@@ -335,6 +340,7 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
               return await _gameOn(service) ?? (throw e);
             }
           },
+          tapped: tapped,
         ),
       );
       // The host does not have to wait for the lobby event to open the game.
@@ -343,9 +349,6 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
       return id;
     } catch (e, stack) {
       logger.e('Error starting game', error: e, stackTrace: stack);
-      if (e is TableChanged && _base?.hostId != _me) {
-        throw const NoLongerHostException();
-      }
       rethrow;
     }
   }

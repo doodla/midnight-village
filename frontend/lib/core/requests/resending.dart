@@ -14,7 +14,8 @@ import '../healing/healing.dart';
 /// [HealTiming.retryAfter] after each sending that failed.
 ///
 /// Lost: a sending made after the line was back failed too, or nothing was
-/// answered for [HealTiming.lostAfter]. It is still sent again then.
+/// answered for [HealTiming.lostAfter], or one failed (or hung for
+/// [HealTiming.doubtAfter]) while [offline]. It is still sent again then.
 abstract class Resending<R, O> {
   Resending({
     required HealTiming timing,
@@ -50,6 +51,11 @@ abstract class Resending<R, O> {
   /// the backoff. If not, the tap is lost at once, until the line is back.
   @protected
   bool goesAgain(R reply) => true;
+
+  /// The phone itself says it is on no network: the player is told sooner. It
+  /// goes again all the same.
+  @protected
+  bool get offline => false;
 
   /// What a sending that broke (a fault of the app's) brings.
   @protected
@@ -210,7 +216,7 @@ abstract class Resending<R, O> {
         () => _send(onSign: false),
       );
     }
-    if (lineWasUp || !again) _setLost(true);
+    if (lineWasUp || !again || offline) _setLost(true);
     if (_last && _out == 0) end();
   }
 
@@ -220,6 +226,7 @@ abstract class Resending<R, O> {
       _send(onSign: true);
     } else {
       _onStuck();
+      if (offline) _setLost(true);
     }
   }
 

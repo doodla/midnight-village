@@ -136,6 +136,9 @@ class TableSetup {
   void networkBack() => _network.add(null);
   final _network = StreamController<void>.broadcast();
 
+  /// The phone itself says it is on no network (the browser's word).
+  bool noNetwork = false;
+
   /// With `holdGameSocket`: the dealt game's socket is open from now on.
   void openGameSocket() =>
       _gameConnection.add(WebSocketConnectionState.connected);
@@ -340,6 +343,10 @@ class TableSetup {
           }),
           healTimingProvider.overrideWithValue(healTiming),
           networkReturnsProvider.overrideWithValue(setup._network.stream),
+          noNetworkProvider.overrideWithValue(() => setup.noNetwork),
+          clockProvider.overrideWithValue(
+            () => tester.binding.clock.now().add(setup.slept),
+          ),
           wakelockServiceProvider.overrideWithValue(
             wakelock ?? FakeWakelockService(),
           ),
