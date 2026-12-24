@@ -102,12 +102,19 @@ class GitHub:
             made.append(run)
         return made
 
-    def live_check(self, commit: str, conclusion: str = "success") -> dict:
-        """Deployed Check ran on main at `commit`."""
+    def live_check(
+        self, commit: str, conclusion: str = "success", tried: str = "success"
+    ) -> dict:
+        """Deployed Check ran on main at `commit`; `tried`: how its try of the game ended."""
         (run, *others) = self.check(commit, "push", "main")
         for other in others:
             self.runs.remove(other)
-        run.update(path=".github/workflows/deployed-check.yml", conclusion=conclusion)
+        path = ".github/workflows/deployed-check.yml"
+        run.update(path=path, name="deployed-check.yml", conclusion=conclusion)
+        self.jobs[run["id"]] = [
+            {"name": "Put main live", "conclusion": "success"},
+            {"name": "Live game works after the merge", "conclusion": tried},
+        ]
         return run
 
     def __call__(self, path: str, *more: str) -> object:

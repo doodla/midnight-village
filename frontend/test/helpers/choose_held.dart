@@ -59,7 +59,8 @@ class _ChooseHeldState extends State<ChooseHeld> {
     if (mounted && send == _sends) {
       setState(
         () => _choose = switch (answer) {
-          ChooseAnswer.taken || ChooseAnswer.stale => ChooseState.landed,
+          ChooseAnswer.taken || ChooseAnswer.already => ChooseState.landed,
+          ChooseAnswer.stale => ChooseState.notStored,
           ChooseAnswer.refused => ChooseState.none,
           ChooseAnswer.notSent => ChooseState.lost,
         },

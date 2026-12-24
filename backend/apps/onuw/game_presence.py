@@ -346,9 +346,12 @@ def unregister_connection(
             rows = rows.filter(pk=newest.pk) if newest else rows.none()
         if not rows.delete()[0]:
             return False  # not counted (rejected, or already cleaned up)
-        if presence.fresh_rows(game_id=game.id, user_id=user_id).exists():
+        left = SocketPresence.objects.filter(game=game, user_id=user_id)
+        age = presence.seconds_since_newest(left)
+        if age is not None and age <= presence.stale_seconds():
+            presence.look_again("game", game.id, user_id, age)
             return False
-        SocketPresence.objects.filter(game=game, user_id=user_id).delete()
+        left.delete()
         basics._cancel_after_commit(presence.check_key("game", game.id, user_id))
         _game_went_offline(game, pr, user_id)
         return True
@@ -382,20 +385,12 @@ def check_game_presence(game_id: Any, user_id: int) -> bool:
     went offline; the caller runs host handover AFTER committing.
     """
 
-    def rearm(age: float) -> None:
-        basics._schedule_after_commit(
-            presence.check_key("game", game_id, user_id),
-            presence.next_check_delay(age),
-            "presence_check",
-            presence.check_params("game", game_id, user_id),
-        )
-
     rows = SocketPresence.objects.filter(game_id=game_id, user_id=user_id)
     age = presence.seconds_since_newest(rows)
     if age is None:
         return False  # a clean disconnect already dealt with it
     if age <= presence.stale_seconds():
-        rearm(age)
+        presence.look_again("game", game_id, user_id, age)
         return False
     with transaction.atomic():
         game, pr = _lock_game_and_player(game_id, user_id)
@@ -406,7 +401,7 @@ def check_game_presence(game_id: Any, user_id: int) -> bool:
         if age is None:
             return False
         if age <= presence.stale_seconds():  # reconnected meanwhile
-            rearm(age)
+            presence.look_again("game", game_id, user_id, age)
             return False
         rows.delete()
         _game_went_offline(game, pr, user_id)

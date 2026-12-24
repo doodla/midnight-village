@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'foot_guard.dart';
 import 'part_mark.dart';
 
 export 'part_mark.dart' show PartRoll;
@@ -427,6 +428,7 @@ class ChangePart extends StatelessWidget {
   Widget build(BuildContext context) => PartMark(
     name: name,
     roll: ChangeScope.maybeOf(context)?.roll,
+    guard: name == ScreenPart.foot ? FootGuardScope.of(context) : null,
     child: RepaintBoundary(
       child: _Within(name: name, child: child),
     ),

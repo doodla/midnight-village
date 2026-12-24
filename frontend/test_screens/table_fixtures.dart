@@ -4,6 +4,7 @@ import '../test/helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -206,6 +207,49 @@ Future<void> pumpJoinRefused(
   );
   await _typeCodeAndJoin(tester, setup);
 }
+
+/// The table asked for plays: waiting for its next game ([down]: the server
+/// stops answering then; [timing]: how it is asked).
+Future<TableSetup> pumpAtTheDoor(
+  WidgetTester tester, {
+  String name = 'Ben',
+  bool down = false,
+  HealTiming timing = const HealTiming(),
+}) async {
+  final setup = await TableSetup.pump(
+    tester,
+    signedInAs: name,
+    healTiming: timing,
+    before: (s) => s.http
+      ..answer(
+        'POST',
+        '/lobbies/V9YC2J/join/',
+        ContractSamples.load('http/lobby/join_closed'),
+        status: 400,
+      )
+      ..answer(
+        'GET',
+        '/lobbies/V9YC2J/',
+        down
+            ? 'Server Error'
+            : (v2Lobby('detail_in_game')..['code'] = 'V9YC2J'),
+        status: down ? 503 : 200,
+      ),
+  );
+  await _typeCodeAndJoin(tester, setup);
+  return setup;
+}
+
+Future<void> pumpDoorLost(WidgetTester tester) => pumpAtTheDoor(
+  tester,
+  down: true,
+  timing: const HealTiming(doorPoll: Duration(milliseconds: 10)),
+);
+
+Future<void> pumpDoorStopped(WidgetTester tester) => pumpAtTheDoor(
+  tester,
+  timing: const HealTiming(doorStopsAfter: Duration.zero),
+);
 
 /// A table started with no answer: "Not sent." with "Try again", on 01.
 Future<void> pumpStartNotSent(WidgetTester tester) async {
