@@ -82,6 +82,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.became = false,
     required this.countdown,
     required this.onChoose,
+    this.landed = false,
     this.onKeep,
     this.dress,
   });
@@ -141,6 +142,11 @@ class NightBoard extends ConsumerStatefulWidget {
   /// (no answer at all), shows "Not sent." with "Try again".
   final Future<ChooseAnswer> Function(String stage, List<NightPick> picks)
   onChoose;
+
+  /// The server has this turn's choose, though [onChoose] said it was not
+  /// sent (the caller goes on sending it): "Not sent." goes, and the result it
+  /// may bring is waited for.
+  final bool landed;
 
   /// The board's words (the title, the seconds, the names and captions)
   /// grow with the text size up to this: the cards are what the board
@@ -236,6 +242,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
     } else {
       // The server counted a choose this board did not send.
       _sent ??= _usedUp(widget.prompt);
+      if (_failed && widget.landed) {
+        _failed = false;
+        _awaiting = !widget.told;
+      }
       if (widget.told && !old.told) {
         _opened = true;
         _awaiting = false;

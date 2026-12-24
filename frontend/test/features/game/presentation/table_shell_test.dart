@@ -607,6 +607,32 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('a choose that landed by itself after "Not sent.": the notice '
+        'goes, nobody tapping, and the result opens', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_seer'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.failPost('/action/');
+      await pressLikeAFinger(tester, _seat('Cleo'));
+      await tester.pump();
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+
+      s.answerPost('/action/', 'game/choose_submitted_seer');
+      await tester.pump(testHealTiming.maxRetry * 2);
+      await s.settle(tester);
+
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(_button(tester), NightCopy.chosen);
+      expect(find.byType(HeldFace), findsOneWidget);
+      await s.close(tester);
+    });
+
     testWidgets('a refused choose (400) arms the board again', (tester) async {
       final s = await ShellSetup.pump(
         tester,

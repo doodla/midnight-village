@@ -72,6 +72,10 @@ class NightScreen extends ConsumerWidget {
       countdown: clock == null || kept == null ? clock : Countdown.over,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
+      // Not `me`: this phone's own lost choose is on it already.
+      landed:
+          (game?.server.prompt?.used ?? false) ||
+          game?.tapOf(OutboxLane.choose) == TapState.landed,
       onKeep: onKeep,
     );
   }
