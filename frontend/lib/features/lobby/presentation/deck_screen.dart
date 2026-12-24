@@ -141,6 +141,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       );
     }
     final notifier = ref.read(lobbyProvider(lobby.code).notifier);
+    LobbyState now() => ref.read(lobbyProvider(lobby.code)).value ?? lobby;
     // Back leaves as "Done" does: with the wrong number of cards it shows the
     // count instead (never a silent exit to a table that cannot start).
     return BackHandler(
@@ -151,10 +152,11 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       child: DeckView(
         key: _view,
         lobby: lobby,
+        now: now,
         onSeats: (seats) => unawaited(notifier.setSeats(seats)),
         onChip: (chip) => unawaited(notifier.chooseChip(chip)),
         onDeck: (roles, {seats}) => unawaited(
-          lobby.table.autoDeck
+          now().table.autoDeck
               ? notifier.startCustomDeck(roles, seats: seats)
               : notifier.setRoles(roles),
         ),

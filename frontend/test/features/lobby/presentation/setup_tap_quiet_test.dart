@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 
@@ -65,16 +66,30 @@ Future<({Set<String> built, Set<String> painted})> _wordsOver(
 }
 
 void main() {
-  /// 03 at Tia's table (for eight with four here and a deck of her own,
-  /// unless [sample] says another); the stand-in server keeps what it is sent.
+  /// 03 on the host's phone (Tia's table for eight with four here and a deck
+  /// of her own, unless [sample] says another); the stand-in server keeps what
+  /// it is sent, but refuses the first change when [refusesFirst].
   Future<TableSetup> open(
     WidgetTester tester, {
     String sample = 'detail_seats_8_four_here',
+    bool refusesFirst = false,
   }) async {
     final lobby = v2Lobby(sample);
-    final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Tia');
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: lobby,
+      viewer: (lobby['host'] as Map)['display_name'] as String,
+    );
     var rev = lobby['rev'] as int? ?? 0;
+    var refuses = refusesFirst;
     void answer(RequestOptions request) {
+      if (request.method == 'PATCH' && refuses) {
+        refuses = false;
+        return setup.answerPatch(
+          ContractSamples.map('http/lobby/settings_invalid'),
+          status: 400,
+        );
+      }
       if (request.method == 'PATCH') {
         final given = ((request.data as Map)['settings'] as Map)
             .cast<String, dynamic>();
@@ -90,7 +105,7 @@ void main() {
     for (final method in ['GET', 'PATCH']) {
       setup.http.answerEach(
         method: method,
-        path: '/lobbies/D3GL6S/',
+        path: '/lobbies/${setup.code}/',
         answer: answer,
       );
     }
@@ -207,4 +222,97 @@ void main() {
     expect(lit(), isEmpty, reason: 'and when the server has answered');
     await setup.close(tester);
   });
+
+  /// What the host sends and sees when two fingers lift from two cards, the
+  /// first change answered as [first] says: with a frame drawn between the two
+  /// lifts, or none.
+  Future<({List<Object?> sent, int hunter, int tanner, bool notSent})>
+  twoFingers(
+    WidgetTester tester, {
+    required String sample,
+    required String first,
+    required bool frameBetween,
+  }) async {
+    // A phone's size: both cards are on the glass at once.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final setup = await open(
+      tester,
+      sample: sample,
+      refusesFirst: first == 'refused',
+    );
+    final path = '/lobbies/${setup.code}/';
+    final held = setup.http.hold(method: 'PATCH', path: path);
+
+    Future<TestGesture> down(RoleId role) {
+      final at = tester.getCenter(_card(role));
+      final under = Touch.at(at)?.action.widget;
+      expect(under, isA<RoleCard>().having((c) => c.role, 'role', role));
+      return tester.startGesture(at);
+    }
+
+    final hunter = await down(RoleId.hunter);
+    final tanner = await down(RoleId.tanner);
+    for (var i = 0; i < fingerFrames; i++) {
+      await tester.pump(fingerFrame);
+    }
+    await hunter.up();
+    if (frameBetween) await tester.pump();
+    await tanner.up();
+    await tester.pump();
+    expect(count(tester, RoleId.hunter), 1, reason: 'shown at once');
+    expect(count(tester, RoleId.tanner), 1, reason: 'shown at once');
+
+    expect(held.length, 1, reason: 'one change out at a time');
+    setup.http.stopHolding(method: 'PATCH', path: path);
+    first == 'lost' ? held.lose() : held.release();
+    await setup.settle(tester);
+    final seen = (
+      sent: setup.patches,
+      hunter: count(tester, RoleId.hunter),
+      tanner: count(tester, RoleId.tanner),
+      notSent: find.byType(Notice).evaluate().isNotEmpty,
+    );
+    await setup.close(tester);
+    return seen;
+  }
+
+  for (final (table, sample, own) in [
+    ('a deck of the host\'s own', 'detail_seats_8_four_here', true),
+    ('the Classic deck for a number', 'settings_back_to_auto', false),
+    ('the Simple deck at an open table', 'detail_deck_simple_7', false),
+  ]) {
+    for (final first in ['taken', 'refused', 'lost']) {
+      testWidgets('03, $table: two cards tapped before the next frame are both '
+          'in the deck, the first change $first, as when a frame is drawn '
+          'between them', (tester) async {
+        final apart = await twoFingers(
+          tester,
+          sample: sample,
+          first: first,
+          frameBetween: true,
+        );
+        final together = await twoFingers(
+          tester,
+          sample: sample,
+          first: first,
+          frameBetween: false,
+        );
+        expect(together.sent, apart.sent);
+        final roles = (together.sent.last! as Map)['roles'] as Map;
+        expect((roles['Hunter'], roles['Tanner']), (1, 1));
+        expect(
+          (together.hunter, together.tanner),
+          (apart.hunter, apart.tanner),
+        );
+        expect((together.hunter, together.tanner), (1, 1));
+        expect(together.notSent, apart.notSent);
+        // The second change carries all of the first at a deck of the host's
+        // own; at an automatic one it does not say whose deck it is.
+        expect(together.notSent, first == 'lost' && !own);
+      });
+    }
+  }
 }

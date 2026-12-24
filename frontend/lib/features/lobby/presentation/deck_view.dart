@@ -13,6 +13,7 @@ class DeckView extends StatefulWidget {
   const DeckView({
     super.key,
     required this.lobby,
+    this.now,
     required this.onSeats,
     required this.onChip,
     required this.onDeck,
@@ -33,6 +34,10 @@ class DeckView extends StatefulWidget {
   static const defaultDress = Dress.paper;
 
   final LobbyState lobby;
+
+  /// The lobby at this instant: a card tapped before the frame that shows the
+  /// tap before it changes that deck, not the one drawn (null: [lobby]).
+  final ValueGetter<LobbyState>? now;
   final ValueChanged<int?> onSeats;
   final ValueChanged<DeckChip> onChip;
   final DeckChanged onDeck;
@@ -108,6 +113,7 @@ class DeckViewState extends State<DeckView> {
 
   /// A card in or out: the deck as it now stands, sent whole.
   void _change(RoleId role, int by) {
+    final lobby = widget.now?.call() ?? widget.lobby;
     final deck = {...lobby.tableCards};
     final next = (deck[role] ?? 0) + by;
     if (next < 0 || next > RoleConfig.maxCount(role)) return;
