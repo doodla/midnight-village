@@ -147,7 +147,8 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// ([_openTimeout]): the server reads its database between accepting and
   /// its first beat. Null: this server sends none.
   Duration? get _patience {
-    if (_beatEvery case final every?) return every * 2.5;
+    // A server test reads the next line (backend/tests/app_socket.py).
+    if (_beatEvery != null) return _beatEvery! * 2.5;
     return expectsBeat && !_beatless ? _openTimeout : null;
   }
 
