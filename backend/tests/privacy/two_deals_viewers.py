@@ -403,14 +403,12 @@ def play(run: Recording, plan: Plan) -> tuple[list[Any], dict[str, Any]]:
 
 def told(capture: Callable[..., Any], plan: Plan) -> tuple[list[Any], dict[str, Any]]:
     """Play ``plan`` in a savepoint that is then undone, so the next game starts from the
-    same database (the same ids, codes and clock), with the live server's settings. No
-    seat goes quiet: that is told by the database's own clock, which no game stops."""
+    same database (the same ids, codes and clock), with the live server's settings."""
     try:
         with (
             transaction.atomic(),
             override_settings(
-                SERVER_TIMING_DETAIL=live_setting("SERVER_TIMING_DETAIL"),
-                ONUW_PRESENCE_STALE_SECONDS=100_000,
+                SERVER_TIMING_DETAIL=live_setting("SERVER_TIMING_DETAIL")
             ),
             recording(capture) as run,
         ):
