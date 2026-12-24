@@ -105,9 +105,6 @@ class Evening:
         with (
             patch("apps.core.effects.get_channel_layer", return_value=layer),
             patch("apps.core.effects.async_to_sync", side_effect=lambda f: f),
-            patch("apps.core.views.get_channel_layer", return_value=layer),
-            patch("apps.core.views.async_to_sync", side_effect=lambda f: f),
-            patch("apps.onuw.views.get_channel_layer", return_value=None),
             self._capture(execute=True),
         ):
             yield

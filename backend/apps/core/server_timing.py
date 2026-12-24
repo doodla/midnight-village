@@ -14,10 +14,9 @@ more write when the Doppelganger's copy acted), so it never goes on a live answe
 ``tests/perf/test_header_hides_play.py`` holds that rule.
 
 With ``SERVER_TIMING_DETAIL`` on (development, the harness and the tests) it also
-carries ``db`` (round trips and their time), ``sockets`` (channel layer sends made
-through ``apps.core.effects``; the few lobby events a view sends itself are not
-counted) and ``queue`` (timer messages): ``just server-timing`` and a local browser
-read them.
+carries ``db`` (round trips and their time), ``sockets`` (channel layer sends, all
+made through ``apps.core.effects``) and ``queue`` (timer messages): ``just
+server-timing`` and a local browser read them.
 
 ``Timing-Allow-Origin`` names the app's own origin (one CORS allows) on every answer,
 so its browser's record of the request shows the network's parts too: a new connection
