@@ -135,20 +135,35 @@ Map<int, Offset> _flowed(
 }) {
   // Close: this is the smallest window (a short phone at large text).
   const gap = EndMetrics.clear / 3;
-  final rows = <List<int>>[[]];
-  var x = gap;
-  for (final MapEntry(key: id, value: r) in rects.entries) {
-    if (rows.last.isNotEmpty && x + r.width + gap > plan.boardWidth) {
-      rows.add([]);
-      x = gap;
-    }
-    rows.last.add(id);
-    x += r.width + gap;
-  }
   double heightOf(List<int> row) =>
       row.map((id) => rects[id]!.height).reduce(math.max);
-  final total =
+  double tall(List<List<int>> rows) =>
       rows.map(heightOf).fold(0.0, (a, b) => a + b) + gap * (rows.length - 1);
+  // In the order given; too tall for the window, a later card fills the room
+  // left beside an earlier one.
+  List<List<int>> rowsOf({required bool fill}) {
+    final rows = <List<int>>[];
+    final ends = <double>[];
+    for (final MapEntry(key: id, value: r) in rects.entries) {
+      final from = fill ? 0 : math.max(0, rows.length - 1);
+      final at = ends.indexWhere(
+        (x) => x + r.width + gap <= plan.boardWidth,
+        from,
+      );
+      if (at < 0) {
+        rows.add([id]);
+        ends.add(gap + r.width + gap);
+      } else {
+        rows[at].add(id);
+        ends[at] += r.width + gap;
+      }
+    }
+    return rows;
+  }
+
+  var rows = rowsOf(fill: false);
+  if (tall(rows) + 2 * gap > seen) rows = rowsOf(fill: true);
+  final total = tall(rows);
   var y = scroll + math.max(gap, (seen - total) / 2);
   final docked = <int, Offset>{};
   for (final row in rows) {
