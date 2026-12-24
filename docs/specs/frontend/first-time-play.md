@@ -248,7 +248,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pass: "Hold the card."
 
 **05 Night, between**
-- Shown only while `/me` loads (section 7). Pass: "Wait."
+- Shown only while `/me` loads (section 7): 06 with no cards. Pass: "Wait."
 
 **06 Night board**
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).

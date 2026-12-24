@@ -2,13 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
-import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/primitives/waiting_sign.dart';
-import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/skin/ground_scope.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart';
@@ -16,6 +14,7 @@ import '../../../../design_system/primitives/screen_lantern.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../end/end_board_art.dart';
 import '../end/end_board_view.dart' show EndSky;
+import 'card_frame.dart';
 
 // The frames a game screen has while its `/me/` is not here (issue 10): each
 // is the screen's own frame (ground, header, headline), so what arrives
@@ -23,8 +22,12 @@ import '../end/end_board_view.dart' show EndSky;
 // the screen's content will be. The screen's data lands on it
 // (`SceneSwitcher.landed`).
 
-/// A game screen the table names with no game to draw it from (the screen
-/// table never says so): the night's ground and the wait.
+/// How far left of the middle the lantern of [GameWait] and [CardWait] hangs:
+/// clear of the night village's spire, its swing included.
+const _besideTheSpire = 40.0;
+
+/// A night this phone missed the deal of, or a game of no known stage, that
+/// cannot be read: the night's ground and the wait.
 class GameWait extends StatelessWidget {
   const GameWait({super.key, required this.failing, required this.onRetry});
 
@@ -34,20 +37,24 @@ class GameWait extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ScreenFrame(
     ground: GroundKind.night,
+    dress: Dress.paper,
     body: Align(
       alignment: Alignment.topCenter,
-      child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+      child: ChangePart(
+        name: ScreenPart.board,
+        child: Waiting(
+          failing: failing,
+          onRetry: onRetry,
+          centred: true,
+          aside: _besideTheSpire,
+        ),
+      ),
     ),
   );
 }
 
-/// Where the lantern hangs on 04's wait, whose header is the night's village
-/// laid as a backdrop: from the picture's lower
-/// edge, measured from the top of the body.
-const double hangsFromVillage = 322;
-
-/// 04 while its `/me/` loads: the frame the card is laid in, the headline
-/// and, where the card will be, the wait; the card lands on it
+/// 04 while its `/me/` loads: the card's own frame ([CardFrame]) with no
+/// number yet and, where the card will be, the wait; the card lands on it
 /// (`TableChanges.cardLands`).
 class CardWait extends StatelessWidget {
   const CardWait({super.key, required this.failing, required this.onRetry});
@@ -56,38 +63,15 @@ class CardWait extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => ScreenFrame(
-    ground: GroundKind.night,
-    topScene: LayeredSceneId.nightVillage,
-    topArtLayout: TopArtLayout.backdrop,
-    fitsHeight: true,
-    body: Stack(
-      children: [
-        Align(
-          alignment: Alignment.topLeft,
-          child: ChangePart(
-            name: ScreenPart.header,
-            child: Semantics(
-              header: true,
-              child: FitLine(
-                CardCopy.headline,
-                style: context.skin.typography.screenTitle,
-              ),
-            ),
-          ),
-        ),
-        // Hung from the village's lower edge, where the card will be: the
-        // board the card stands in when its data lands.
-        Positioned(
-          top: hangsFromVillage,
-          left: 0,
-          right: 0,
-          child: ChangePart(
-            name: ScreenPart.board,
-            child: Waiting(failing: failing, onRetry: onRetry, centred: true),
-          ),
-        ),
-      ],
+  Widget build(BuildContext context) => CardFrame(
+    dress: Dress.paper,
+    countdown: null,
+    boardAt: Alignment.topCenter,
+    board: (context, room) => Waiting(
+      failing: failing,
+      onRetry: onRetry,
+      centred: true,
+      aside: _besideTheSpire,
     ),
   );
 }

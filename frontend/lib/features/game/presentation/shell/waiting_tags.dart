@@ -252,9 +252,9 @@ class WaitingTags extends StatelessWidget {
 }
 
 /// The tags of [plan]'s players who are still to go, [plan]'s height whoever
-/// is done. A tag keeps its row, and one who is done fades where they are. Then
-/// the rest of that row close up, once and slowly, and so do the rows (04); or
-/// nothing moves at all ([inPlace]: 09).
+/// is done. A tag keeps its row, and one who is done fades where they are. As
+/// it fades the rest of that row close up, once and slowly, and so do the rows
+/// (04); or nothing moves at all ([inPlace]: 09).
 class TagsToGo extends StatefulWidget {
   const TagsToGo({
     super.key,
@@ -291,13 +291,17 @@ class _TagsToGoState extends State<TagsToGo> {
     if (still) _places = {};
     final waiting = _place();
     final fade = Motion.within(context, Motion.settle);
+    final seats = plan.rows.expand((row) => row);
     return SizedBox(
       width: widget.width,
       height: plan.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final seat in plan.rows.expand((row) => row))
+          for (final seat in [
+            ...seats.where((seat) => !waiting.contains(seat.id)),
+            ...seats.where((seat) => waiting.contains(seat.id)),
+          ])
             if (_places[seat.id] case final at?)
               AnimatedPositioned(
                 key: ValueKey(seat.id),
@@ -305,19 +309,15 @@ class _TagsToGoState extends State<TagsToGo> {
                 curve: Motion.curve,
                 left: at.dx,
                 top: at.dy,
-                child: AnimatedSwitcher(
-                  duration: fade,
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Motion.curve,
-                  child: waiting.contains(seat.id)
-                      ? NameTag(
-                          name: seat.name,
-                          token: seat.token,
-                          size: plan.size,
-                          you: seat.id == me.playerId,
-                          state: TagState.pending,
-                        )
-                      : const SizedBox.shrink(),
+                child: _FadingTag(
+                  shown: waiting.contains(seat.id),
+                  child: NameTag(
+                    name: seat.name,
+                    token: seat.token,
+                    size: plan.size,
+                    you: seat.id == me.playerId,
+                    state: TagState.pending,
+                  ),
                 ),
               ),
         ],
@@ -351,4 +351,25 @@ class _TagsToGoState extends State<TagsToGo> {
 
   bool _toGo(NightSeat seat) =>
       Waiting.stateOf(widget.me, seat.id) == TagState.pending;
+}
+
+/// A tag that fades as its player finishes, and is then not there; one who is
+/// to go again before it went comes back from where the fade was. While it
+/// fades, a screen reader no longer finds it.
+class _FadingTag extends StatelessWidget {
+  const _FadingTag({required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: shown ? 1 : 0),
+    duration: Motion.within(context, Motion.settle),
+    curve: Motion.curve,
+    builder: (context, share, child) => share == 0
+        ? const SizedBox.shrink()
+        : Opacity(opacity: share, child: child),
+    child: ExcludeSemantics(excluding: !shown, child: child),
+  );
 }
