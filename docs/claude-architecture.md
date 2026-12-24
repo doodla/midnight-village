@@ -2,11 +2,6 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
-A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
-the page, `test_phone_build.py` which build it measures (the one players get), that it is the one that ran, and that its files are served as the live host does,
-`test_openings.py` what an opening counts and which visits get no number,
-`test_bots_open_the_game.py` that its bots and tap-hold's open each game once dealt,
-`test_phone_waits.py` when its waits end and that one which gave up says so.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
@@ -16,7 +11,8 @@ It catches the embarrassing things in seconds; GitHub is the wall. On through
 what git is about to commit, however it was typed.
 
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
-  staged text, then the fast checks the commit's paths need.
+  staged text, then the fast checks the commit's paths need; a join with main, only for files that
+  differ from both sides.
 - `commit-msg`: the subject reads `type(scope): description`.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of

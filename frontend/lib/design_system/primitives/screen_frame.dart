@@ -117,12 +117,13 @@ class ScreenFrame extends StatelessWidget {
     this.topSceneFrom,
     this.topArtExtra = 0,
     this.topArtLayout = TopArtLayout.scene,
+    this.onArt,
+    this.artFoot,
     this.topSlot,
     this.actionGap = Space.mdPlus,
     this.fitsHeight = false,
     this.minBodyHeight,
     this.foot,
-    this.backdrop,
     this.dress,
     this.mood,
     this.moodLight = MoodLight.standard,
@@ -169,6 +170,16 @@ class ScreenFrame extends StatelessWidget {
   final double topArtExtra;
   final TopArtLayout topArtLayout;
 
+  /// With [TopArtLayout.fill]: what lies on the picture, its top centred on
+  /// a spot of it (a share of the picture's width and height), kept inside
+  /// the page's gutters. It stays with the picture.
+  final (Offset, Widget)? onArt;
+
+  /// With [TopArtLayout.fill]: how far above the body's foot the picture's
+  /// foot stands, where the body is lower than 01's form
+  /// ([TopArtLayout.artFoot], which is 01's).
+  final double? artFoot;
+
   /// A full-width part above the body (`ClockBanner`), under the status
   /// bar; it lays out its own safe-area inset. With a top picture, the
   /// picture lies behind it and the body starts under it.
@@ -192,10 +203,6 @@ class ScreenFrame extends StatelessWidget {
   /// so where the slot and the body scroll together the button on it stays
   /// on the screen (08 and 09's cobbles, `SquareFoot`).
   final Widget? foot;
-
-  /// Drawn on the ground behind everything, never taking a touch (the
-  /// scanner's faint village, `FaintArt`).
-  final Widget? backdrop;
 
   /// How the screen is dressed: [Dress.plain] (the look the game has today)
   /// or [Dress.paper] (torn, grained, pinned paper in a mood of light). The
@@ -298,6 +305,8 @@ class ScreenFrame extends StatelessWidget {
                 width: box.maxWidth,
                 foot: box.maxHeight + keyboard - foot,
                 fadeTo: _fade(context, colors),
+                on: onArt,
+                above: artFoot ?? TopArtLayout.fill.artFoot,
               ),
               _ScrollBody(
                 fadeTo: _fade(context, colors),
@@ -533,13 +542,6 @@ class ScreenFrame extends StatelessWidget {
             )
           else if (ink != null)
             CustomPaint(painter: GroundPaint(colors.ground, ink)),
-          if (backdrop case final backdrop?)
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: IgnorePointer(child: backdrop),
-              ),
-            ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: maxWidth),

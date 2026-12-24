@@ -24,6 +24,7 @@ import '../../lobby/domain/lobby_state.dart';
 import '../../lobby/domain/where_am_i.dart';
 import '../../lobby/presentation/join_flow.dart';
 import '../../lobby/presentation/lobby_notifier.dart';
+import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
 import '../data/game_service.dart';
 import '../domain/game_event.dart';
@@ -339,7 +340,13 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _compareTable(table, me: me);
     // A view of the end is followed by the table's game_results, which
     // carries the results ([_results]); a read of the end loads them.
-    if (me.phase == GamePhase.results && !told) _loadOutcomeSoon();
+    if (me.phase == GamePhase.results && !told) {
+      if (state.value?.outcome == null) {
+        _outcomeTimer?.cancel();
+        _outcomeTimer = null;
+      }
+      _loadOutcomeSoon();
+    }
   }
 
   /// The results are read now, unless they are held or on their way.

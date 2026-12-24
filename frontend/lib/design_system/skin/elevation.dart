@@ -140,17 +140,22 @@ class Elevation {
   ]);
 
   /// The same stack with the shape sunk by [by] under a finger: every layer
-  /// loses that much of its downward offset (never below none), so a shape
-  /// moved down by [by] leaves its shadow where it was.
+  /// loses that much of its downward offset, and one with none left is gone,
+  /// so a shape moved down by [by] leaves its shadow where it was.
   Elevation lowered(double by) => Elevation([
     for (final layer in layers)
-      layer.withOffset(
-        Offset(layer.offset.dx, math.max(0, layer.offset.dy - by)),
-      ),
+      if (layer.offset.dy > by)
+        layer.withOffset(Offset(layer.offset.dx, layer.offset.dy - by)),
   ]);
 
   /// How far the shape moves when pressed down to [keep].
   Offset travel(double keep) => _deepest * (1 - keep);
+
+  /// How thick the paper itself is: its [HardShadow.edge], or none.
+  double get edge => layers.fold(
+    0,
+    (thick, layer) => layer.edge ? math.max(thick, layer.offset.dy) : thick,
+  );
 
   Offset get _deepest => layers.fold(
     Offset.zero,

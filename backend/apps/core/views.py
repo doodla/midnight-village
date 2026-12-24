@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from . import again, practice, too_late
 from . import asked as ask
 from .effects import send_after_commit
-from .games import hooks_for, hooks_for_type
+from .games import hooks_for, hooks_for_type, known_only
 from .lobbies import (
     LobbyFullError,
     add_member,
@@ -70,6 +70,13 @@ class LobbyCreateView(CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        given = serializer.validated_data.get("settings", {})
+        if not isinstance(given, dict):
+            return Response(
+                {"detail": "Settings must be an object.", "code": "bad_request"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # ``defaults`` (optional) names a set of settings the game offers for a new
         # table; the settings given in the body win over it. Nothing is written
         # unless the body asks.
@@ -87,33 +94,16 @@ class LobbyCreateView(CreateAPIView):
                     {"detail": "Unknown defaults.", "code": "bad_request"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            given = serializer.validated_data.get("settings") or {}
-            if not isinstance(given, dict):
-                return Response(
-                    {"detail": "Settings must be an object.", "code": "bad_request"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             serializer.validated_data["settings"] = {**offered, **given}
 
         # What the table starts with is checked now, not at the deal: a combination
         # the game refuses is refused here. Who will sit at the table is not known
         # yet, so the card list is not checked against a player count.
-        # ``practice`` is the practice endpoint's alone (``practice.strip_setting``).
         if "settings" in serializer.validated_data:
-            serializer.validated_data["settings"] = practice.strip_setting(
-                serializer.validated_data["settings"]
-            )
-        merged = serializer.validated_data.get("settings") or {}
-        if merged:
-            errors = hooks_for_type(
-                serializer.validated_data["game_type"]
-            ).validate_settings(
-                merged,
-                0,
-                changed=set(merged) - {"roles", "deck"}
-                if isinstance(merged, dict)
-                else None,
-            )
+            hooks = hooks_for_type(serializer.validated_data["game_type"])
+            given = known_only(hooks, serializer.validated_data["settings"])
+            serializer.validated_data["settings"] = given
+            errors = hooks.validate_settings(given, 0, changed=set(given))
             if errors:
                 return Response(
                     # one message, a string, as every refusal's is
@@ -186,17 +176,16 @@ class LobbyDetailView(RetrieveAPIView):
             asked, refusal = ask.read(request.data)
             if refusal is not None:
                 return refusal
-            # ``practice`` is set and cleared by the practice endpoint alone. A key
-            # a newer tap of this user set is dropped; all dropped is 409.
-            given = practice.strip_setting(given)
+            hooks = hooks_for(lobby)
+            given = known_only(hooks, given)
+            # A key a newer tap of this user set is dropped; all dropped is 409.
             kept, newest = ask.fresh(lobby.asked, given, request.user.id, asked)
             if newest is not None and not kept:  # every key given was stale
                 return ask.stale_response(newest)
             given = kept
-            merged = {**lobby.settings, **given}
-            from apps.core import games
-
-            errors = games.hooks_for(lobby).validate_settings(
+            stored = lobby.settings if isinstance(lobby.settings, dict) else {}
+            merged = {**stored, **given}
+            errors = hooks.validate_settings(
                 merged,
                 lobby.players.count(),
                 changed=set(given),
@@ -228,9 +217,13 @@ class LobbyJoinView(APIView):
         # The joining user's row is locked first, so two joins by one user to
         # two tables cannot both pass the one-table check; then the Lobby row,
         # from the checks to the insert, so two joins cannot both take the last
-        # seat or the same token. (Lock order: User, then Lobby.)
+        # seat or the same token. (Lock order: User, then Lobby.) ``no_key``: who
+        # holds the Lobby row may write a row that points at this user, which a
+        # plain FOR UPDATE stops; each would then wait for the other (a deadlock).
         with transaction.atomic():
-            User.objects.select_for_update().filter(pk=request.user.pk).first()
+            User.objects.select_for_update(no_key=True).filter(
+                pk=request.user.pk
+            ).first()
             try:
                 lobby = Lobby.objects.select_for_update().get(code=code)
             except Lobby.DoesNotExist:
@@ -298,70 +291,51 @@ class LobbyJoinView(APIView):
 
 
 class LobbyLeaveView(APIView):
-    """Leave a lobby."""
+    """Leave a lobby.
+
+    One decision, under the Lobby lock, from rows read under it: of two copies of
+    one tap the later finds what a late one finds, 400 ``not_in_lobby`` or 404.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request, code):
-        try:
-            lobby = Lobby.objects.get(code=code)
-        except Lobby.DoesNotExist:
-            return Response(
-                {"detail": "Lobby not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        from apps.core.host import member_leaving, transfer_ownership
 
-        # Check if user is in lobby
-        try:
-            membership = LobbyMember.objects.get(lobby=lobby, user=request.user)
-        except LobbyMember.DoesNotExist:
-            return Response(
-                {"detail": "You are not in this lobby.", "code": "not_in_lobby"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        with transaction.atomic():
+            lobby = Lobby.objects.select_for_update().filter(code=code).first()
+            if lobby is None:
+                return Response(
+                    {"detail": "Lobby not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            member = LobbyMember.objects.filter(lobby=lobby, user=request.user).first()
+            if member is None:
+                return Response(
+                    {"detail": "You are not in this lobby.", "code": "not_in_lobby"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        # The owner leaving: never while a game is in progress. Otherwise the
-        # table survives if anyone else is still in it (ownership moves for good
-        # to the next member), and is deleted only when the owner was the last.
-        if lobby.host == request.user:
-            from apps.core.host import transfer_ownership
-
-            # Lock the lobby row first, like every other writer (Lobby, then its
-            # members and sockets): a presence check or handover running at the
-            # same moment waits for this, then finds the lobby gone (or the new
-            # owner) instead of locking children in the opposite order.
-            with transaction.atomic():
-                locked = Lobby.objects.select_for_update().filter(pk=lobby.pk).first()
-                if locked is None:
-                    return Response(
-                        {"detail": "Lobby deleted."}, status=status.HTTP_200_OK
-                    )
-                if locked.status == Lobby.Status.IN_GAME:
+            # The owner leaving: never while a game is in progress. Otherwise the
+            # table survives if anyone else is still in it (ownership moves for good
+            # to the next member), and is deleted only when the owner was the last.
+            if lobby.host_id == request.user.id:
+                if lobby.status == Lobby.Status.IN_GAME:
                     return Response(
                         {"detail": "Cannot leave while a game is in progress."},
                         status=status.HTTP_409_CONFLICT,
                     )
-                if transfer_ownership(locked, request.user.id) is None:
+                if transfer_ownership(lobby, request.user.id) is None:
                     # Nobody else, or only practice players: the table closes.
-                    practice.close_table(locked)
+                    practice.close_table(lobby)
                     return Response(
                         {"detail": "Lobby deleted."}, status=status.HTTP_200_OK
                     )
-                self._tell_left(locked, request.user)
-            return Response({"detail": "Left lobby."}, status=status.HTTP_200_OK)
-
-        # Otherwise just remove the player. If they hold the acting-host role
-        # it passes to the next connected member (or back to the owner). Lock
-        # order: Lobby, then the member (see apps.core.host).
-        with transaction.atomic():
-            locked = Lobby.objects.select_for_update().get(pk=lobby.pk)
-            membership.delete()
-            touch(locked.pk)
-            if locked.acting_host_id == request.user.id:
-                from apps.core.host import member_leaving
-
-                member_leaving(locked, request.user.id)
-            self._tell_left(locked, request.user)
+            else:
+                member.delete()
+                touch(lobby.pk)
+                member_leaving(lobby, request.user.id)
+            self._tell_left(lobby, request.user)
 
         return Response({"detail": "Left lobby."}, status=status.HTTP_200_OK)
 

@@ -28,6 +28,8 @@ Stream<void> networkReturns() => Stream.multi((out) {
   out.onCancel = () => Future.wait([for (final it in heard) it.cancel()]);
 });
 
+bool noNetwork() => !web.window.navigator.onLine;
+
 /// The browser's word on the network it is on (Chrome on Android; Safari and
 /// Firefox have none).
 web.EventTarget? get _link => (web.window.navigator as JSObject)
