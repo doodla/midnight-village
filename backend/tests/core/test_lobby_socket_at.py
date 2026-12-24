@@ -233,7 +233,7 @@ async def test_only_a_phone_that_missed_the_deal_costs_anything() -> None:
 
     queries, messages = await opening(b"")
     assert await opening(b"&at=night.0") == (queries, messages)
-    assert await opening(WAITING) == (queries + 3, messages)
+    assert await opening(WAITING) == (queries + 2, messages)
     await in_db(Lobby.objects.filter(pk=lobby.pk).update)(status=Lobby.Status.WAITING)
     assert await opening(WAITING) == await opening(b"")
     await kept.disconnect()
