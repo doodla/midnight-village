@@ -178,15 +178,14 @@ ROLES: tuple[Break, ...] = (
         "talk_screen_tinted_by_night",
         "the talk is tinted red around its view for a player whose night told them something:"
         " outside the part a comparison once watched",
-        "    final me = widget.game.me;\n    return TalkView(",
-        "    final me = widget.game.me;\n"
+        "    return TalkView(\n      me: me,\n      tap: tap,",
         "    return ColoredBox(\n"
         "      color: me.hasUnseenResults ? const Color(0xffff0000) : const Color(0x00000000),\n"
-        "      child: TalkView(",
+        "      child: TalkView(\n      me: me,\n      tap: tap,",
         Edit(
             TALK,
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    );\n",
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    );\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    ));\n",
         ),
     ),
     _tag_leak(

@@ -18,7 +18,9 @@ commit.
   8 December 2026: wherever readying or voting is a thing, everyone must see who is pending. Everyone looks,
   readies and votes, so the list tells no card; a pick or a changed vote does not show. Who left past the grace
   period, or has not opened the game that long after the deal (a phone that was connected to the
-  lobby or its last game at the deal: 40 s longer, as for one that drops silently), is `progress.gone` (player ids in seat order, the same on
+  lobby or its last game at the deal: 40 s longer, as for one that drops silently; one whose socket
+  has never opened: 40 to 55 s longer, from its last read, Ready or vote; a `choose` does not count, as only some cards
+  send one, nor in window 1 does a read before the last one's time is up), is `progress.gone` (player ids in seat order, the same on
   every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the
@@ -106,8 +108,10 @@ The phone acks how many results it has shown (`POST .../night-results/seen/`, mo
 **Talk.** `ready` toggles "ready to vote"; the talk ends when every present player is ready, on the host's end, or
 at the deadline.
 
-**Vote.** `target_player_id` null is a vote for no one. `lock: false` picks (sends no event), `lock: true` gives the
-vote (sends `progress`). Once given, another given vote replaces it silently; a pick is `409 vote_locked`. Votes are
+**Vote.** `target_player_id` null is a vote for no one. `lock: false` picks (sends no event, or `progress` if the
+table had been told this player is gone), `lock: true` gives the vote (sends `progress`).
+Once given, another given vote replaces it silently (or that same `progress`, also when the same vote is tapped again);
+a pick is `409 vote_locked`. Votes are
 revealed when every present player has given one, at the deadline, or on the host's reveal. Every stored pick
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
@@ -172,11 +176,13 @@ its first copy ended the stage it is `409 wrong_stage`. For `join`, `leave` and 
 differs, the app treats the answer to its own resend as success and reads the table again.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
-made, by that phone's own clock, always rising on that phone. The server compares it only with the newest `asked`
-it applied for the same thing from the same player, never with its own clock and never between two people. An older
-one changes nothing: `409 stale_request` with `newest`, always the caller's own number. The app sends it with
-every `vote` and `ready`. A phone whose NEWEST tap is answered stale may send it again above `newest` (the app
-does, once). Known: a given vote that repeats the stored one does not have its `asked` noted. The limit: `asked` is keyed by player, not phone, so a second
+made, by that phone's own clock, always rising on that phone. The server compares it only with the highest `asked`
+it judged for the same thing (in a game: and stage) from the same player, also one that changed nothing (not one
+refused for another reason), never with its own clock and never between two people. An older one changes nothing:
+`409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
+equal one is the same tap again and gets the same answer. The app sends it with every `vote` and `ready`. A phone
+whose NEWEST tap is answered stale may send it again above `newest` (the app does, once). The limit: `asked` is
+keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
 ## 10. Accepted tells and limits

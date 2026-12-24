@@ -9,7 +9,7 @@ import '../helpers/settled_parts.dart';
 
 /// Two buttons, the upper one held down for its answer or not.
 Widget _buttons(ButtonTap tap) => Column(
-  mainAxisAlignment: MainAxisAlignment.end,
+  mainAxisSize: MainAxisSize.min,
   children: [
     PrimaryButton(label: DeckCopy.done, tap: tap, onPressed: () {}),
     PrimaryButton(label: CardCopy.ready, onPressed: () {}),
@@ -24,10 +24,20 @@ void main() {
     expect(await touchProblems(tester), isEmpty);
   });
 
-  testWidgets('a finger that presses two parts is reported', (tester) async {
+  testWidgets('any other part down beside the one touched is reported', (
+    tester,
+  ) async {
     await pumpSkinned(
       tester,
-      Pressable(builder: (_, _, child) => child!, child: _buttons(.rest)),
+      Column(
+        children: [
+          const PressLayer(
+            press: AlwaysStoppedAnimation(1),
+            child: SizedBox(width: 80, height: 40),
+          ),
+          _buttons(ButtonTap.rest),
+        ],
+      ),
     );
     await tester.pumpAndSettle();
     expect(
