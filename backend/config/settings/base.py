@@ -55,8 +55,8 @@ MIDDLEWARE = [
 
 # A web app may read only the response headers CORS exposes: the app reads the
 # server's clock (to draw a stage's time against `deadline` and `stage_started_at`)
-# from `Server-Now` (apps/core/server_now.py), builds that do not know it from `Date`;
-# the field recorder reads `Server-Timing` (apps/core/server_timing.py), so a round
+# from `Server-Now` (apps/core/server_now.py) and `Date`, whichever is later, so both
+# stay; the field recorder reads `Server-Timing` (apps/core/server_timing.py), so a round
 # trip splits into the network and the server. The allowed origins stay per environment.
 CORS_EXPOSE_HEADERS = ["Date", "Server-Now", "Server-Timing"]
 

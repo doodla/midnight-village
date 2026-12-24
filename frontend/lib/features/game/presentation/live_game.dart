@@ -258,7 +258,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   /// Read number [seq] as it lands. [answered]: a view of a later stage came
   /// while it was out, so its failing is no failure and nothing is tried
-  /// again for it.
+  /// again for it, but for the clock ([_readForClock]).
   Future<void> _land(
     int seq,
     Future<FetchedMe> read, {
@@ -275,7 +275,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       if (!ref.mounted) return;
       logger.w('LiveGame: fetch failed', error: e);
       if (e is ForbiddenException) _invalidateTable();
-      if (answered()) return;
+      if (answered()) return _readForClock();
       final current = state.value;
       if (current == null) {
         // Failing once is news; failing again is not (no frame for it).
@@ -410,6 +410,15 @@ class LiveGameNotifier extends _$LiveGameNotifier
       by: Countdown.movedBy,
     );
     if (_clockFromView(fetched.me) || dated) clockMoved.value++;
+  }
+
+  /// A view says when its stage opened, not what time it is: a timed stage
+  /// this phone came into halfway shows too much time left until a `/me/`
+  /// answers, so it is read until one does.
+  @override
+  void _readForClock() {
+    if (_serverClock.answered || _loop != null && _again) return;
+    if (state.value?.server.deadline != null) _scheduleRetry();
   }
 
   /// A view's stage had opened before the view was built: a floor for the

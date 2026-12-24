@@ -19,6 +19,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   void _invalidateTable();
   void _clearFetchFailure();
   bool _clockFromView(GameMe me);
+  void _readForClock();
   ValueNotifier<int> get clockMoved;
 
   /// A ready or a vote of this phone's is queued or out, so a count the
@@ -69,6 +70,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     );
     _loadedByView();
     _afterApply(me, told: true);
+    if (_loop == null) _readForClock();
     for (final lane in OutboxLane.values) {
       _next(lane);
     }

@@ -11,8 +11,10 @@
 /// less (an older stamp, a slower trip) never moves it back, and one that
 /// knows more only moves it forward. The phone's clock gives only the time
 /// since (it keeps counting while the phone sleeps); its own reading counts
-/// only while no stamp was ever readable (a browser not shown the headers),
-/// as one more floor.
+/// only once an answer came with no readable stamp and none has had one (a
+/// browser not shown the headers), as one more floor. Until an answer came, a
+/// view's `stage_started_at` stands alone: too much time left for a moment,
+/// then right. Never too little: a clock on screen does not count back up.
 ///
 /// The phone's clock can be set while the app is open (automatic time sync,
 /// a hand in the settings). So beside it runs a stopwatch, which only counts:
@@ -41,6 +43,12 @@ class ServerClock {
   /// An answer's stamp was read: the phone's own reading no longer counts.
   bool _stamped = false;
 
+  /// An answer came with no readable stamp: the phone's own reading counts.
+  bool _unstamped = false;
+
+  /// Whether any answer came yet: until then only views were heard.
+  bool get answered => _stamped || _unstamped;
+
   DateTime? _lastPhone;
   Duration? _lastStopwatch;
   bool _away = false;
@@ -67,27 +75,30 @@ class ServerClock {
     return phone;
   }
 
-  /// An answer's [stamp] or a view's `stage_started_at`: the server's clock
-  /// had reached it by now. True when the clock moved by more than [by] (the
-  /// clocks on screen read again).
+  /// An answer's [stamp] (null: none readable) or a view's
+  /// `stage_started_at`: the server's clock had reached it by now. True when
+  /// the clock moved by more than [by] (the clocks on screen read again).
   bool heard(
     DateTime? atLeast, {
     bool stamp = false,
     Duration by = Duration.zero,
   }) {
-    if (atLeast == null) return false;
+    if (atLeast == null && !stamp) return false;
     final phone = _read();
     final before = _effective;
-    final offset = atLeast.difference(phone);
-    if (_offset == null || offset > _offset!) _offset = offset;
-    if (stamp) _stamped = true;
+    if (atLeast != null) {
+      final offset = atLeast.difference(phone);
+      if (_offset == null || offset > _offset!) _offset = offset;
+    }
+    if (stamp && atLeast != null) _stamped = true;
+    if (stamp && atLeast == null) _unstamped = true;
     final after = _effective;
     return after != before && (before == null || (after! - before).abs() > by);
   }
 
   Duration? get _effective {
     final offset = _offset;
-    if (_stamped) return offset;
+    if (_stamped || !_unstamped) return offset;
     if (offset == null || offset < _own) return _own;
     return offset;
   }

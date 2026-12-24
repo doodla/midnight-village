@@ -56,8 +56,12 @@ void main() {
     expect(clock.now(), start.add(const Duration(milliseconds: 150)));
   });
 
-  test("with no Date ever read the phone's own clock is one more floor", () {
-    clock.heard(start.subtract(const Duration(minutes: 3)));
+  test("only an answer with no readable time makes the phone's own clock one "
+      'more floor', () {
+    final opened = start.subtract(const Duration(minutes: 3));
+    clock.heard(opened);
+    expect(clock.now(), opened);
+    expect(clock.heard(null, stamp: true), isTrue);
     expect(clock.now(), start);
     clock.heard(start.add(const Duration(seconds: 2)));
     expect(clock.now(), start.add(const Duration(seconds: 2)));
@@ -91,6 +95,7 @@ void main() {
   test("a phone's clock set forward with no Date ever read moves its own "
       'floor too', () {
     clock.heard(start.subtract(const Duration(minutes: 3)));
+    clock.heard(null, stamp: true);
     setPhone(20);
     pass(1000);
     expect(clock.now(), start.add(const Duration(seconds: 1)));

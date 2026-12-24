@@ -1,18 +1,22 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/features/game/presentation/stage_seconds.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/live_game_setup.dart';
+import '../../../helpers/shell_setup.dart' show ShellSetup;
 
 // The seconds a countdown shows are the server's, whatever the phone's own
 // clock says (issue 15). The server stamps every `/me/` answer with its time
 // (`Server-Now`, an older server only `Date`); the phone keeps it as an offset
 // from its own clock (`ServerClock`), never its own reading. So a phone whose
 // clock is minutes ahead, minutes behind or years off shows the same number as
-// one that is right. `Countdown` (every countdown on 05, 06, 08 and 09) shows
-// exactly `secondsFor(untilServer(deadline))`, which is what is read here.
+// one that is right. `Countdown` (every countdown on 05, 06, 08 and 09) counts
+// `secondsFor(untilServer(deadline))`, which most tests here read. A clock on
+// screen never counts back up, so a number once too low stays: the last group
+// reads the number drawn.
 
 void main() {
   final me = recordedMe('me_choose_prompt_seer');
@@ -135,5 +139,106 @@ void main() {
       expect(await opened(look, left, now: serverNow), 24);
       expect(await opened(look, left), 30, reason: 'the whole stage, by Date');
     });
+  });
+
+  group('the number on screen, 20 s before the end of a stage of 120 s', () {
+    final vote = recordedMe('me_voting_unpicked');
+    final ends = DateTime.parse(vote['deadline'] as String);
+    final server = ends.subtract(const Duration(seconds: 20));
+    const wholeStage = 120;
+
+    int drawn(WidgetTester tester) {
+      final texts = tester.widgetList<Text>(
+        find.descendant(
+          of: find.byType(ClockBanner),
+          matching: find.byType(Text),
+        ),
+      );
+      for (final text in texts) {
+        final said = text.data ?? text.textSpan!.toPlainText();
+        final time = RegExp(r'^(?:(\d+):)?(\d+)(?: s)?$').firstMatch(said);
+        if (time == null) continue;
+        return int.parse(time.group(1) ?? '0') * 60 + int.parse(time.group(2)!);
+      }
+      fail('no seconds on screen');
+    }
+
+    /// The app opened on a phone whose clock is [ahead] of the server's, its
+    /// first `/me/` held; [now] is that answer's `Server-Now`.
+    Future<ShellSetup> open(
+      WidgetTester tester,
+      Duration ahead, {
+      String? now,
+    }) async {
+      final s = await ShellSetup.pump(
+        tester,
+        vote,
+        clock: server.add(ahead),
+        holdMe: true,
+        before: (s) => s.answerMe(vote, now: now),
+      );
+      await s.settle(tester);
+      return s;
+    }
+
+    Future<void> view(WidgetTester tester, ShellSetup s) async {
+      s.ws.addServerEvent(jsonEncode({'type': 'me', 'me': vote}));
+      await s.settle(tester);
+    }
+
+    Future<void> read(WidgetTester tester, ShellSetup s) async {
+      s.meReplies!.release();
+      await s.settle(tester);
+    }
+
+    for (final (name, ahead, byItsOwn) in [
+      ('right', Duration.zero, 20),
+      ('5 s ahead', const Duration(seconds: 5), 15),
+      ('7 minutes ahead', const Duration(minutes: 7), 0),
+      ('5 s behind', const Duration(seconds: -5), 25),
+      ('7 minutes behind', const Duration(minutes: -7), wholeStage),
+    ]) {
+      testWidgets('a phone whose clock is $name, the socket\'s view first: '
+          'the whole stage until the read, then 20', (tester) async {
+        final s = await open(tester, ahead, now: serverNow(server));
+        await view(tester, s);
+        expect(drawn(tester), wholeStage);
+        await read(tester, s);
+        expect(drawn(tester), 20);
+        await s.close(tester);
+      });
+
+      testWidgets('a phone whose clock is $name, the read first: 20, and the '
+          'view changes nothing', (tester) async {
+        final s = await open(tester, ahead, now: serverNow(server));
+        await read(tester, s);
+        expect(drawn(tester), 20);
+        await view(tester, s);
+        expect(drawn(tester), 20);
+        await s.close(tester);
+      });
+
+      testWidgets('a phone whose clock is $name, an answer with no time on '
+          'it: its own clock counts from that answer on', (tester) async {
+        final s = await open(tester, ahead);
+        await view(tester, s);
+        expect(drawn(tester), wholeStage);
+        await read(tester, s);
+        expect(drawn(tester), byItsOwn);
+        await s.close(tester);
+      });
+
+      testWidgets('a phone whose clock is $name, a first read that fails: no '
+          'answer, so its own clock does not count', (tester) async {
+        final s = await open(tester, ahead, now: serverNow(server));
+        await view(tester, s);
+        s.meReplies!.lose();
+        await s.settle(tester);
+        expect(drawn(tester), wholeStage);
+        await read(tester, s);
+        expect(drawn(tester), 20);
+        await s.close(tester);
+      });
+    }
   });
 }
