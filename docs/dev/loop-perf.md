@@ -12,10 +12,9 @@ of the game and every test about hidden information stay.
 
 1. The deal: round 1 took more than half of its frame work, and round 2 found the rest of its paint too small to prove. What is left is
    its first half second, where the table is built again and 04 is built: 3 to 5 frames over 50 ms, the worst about 100 ms.
-2. Opening (`just phone-frames --openings`): 2.3 s of the main thread's work at 4x on a first visit, 1.6 to 2.1 on a repeat one. In order:
-   ready the secrets' pictures after 01 is drawn, not beside it (about 0.5 s of it; `prepare` in `skin_loader.dart`); decode full-size
-   pictures once (`ArtImage.decodedFor`: 56 decodes become 41); keep the launch mark until 01 is drawn (`flutter_bootstrap.js` takes it
-   away at an empty first frame). What is downloaded is the app loop's.
+2. Opening (`just phone-frames --openings`): 1.6 to 2.2 s of the main thread's work at 4x on a first visit, 1.1 to 2.0 on a repeat one.
+   Left: keep the launch mark until 01 is drawn (`flutter_bootstrap.js` takes it away at an empty first frame). What is downloaded is
+   the app loop's.
 3. Set-up builds and draws the whole screen for one role added (0.7 to 0.9 s a tap).
 4. Screen changes: 1.0 to 1.7 s each; the parts not built, laid out or painted are not named yet.
 5. Text measured again on each rebuild (75 to 200 ms of most steps).
@@ -36,3 +35,4 @@ of the game and every test about hidden information stay.
 | 1 | Torn paper at rest is kept as one drawing (#487) | The deal's frame work 2419 ms | 1052 ms | Less work, no quicker answer to a tap. `just speed-verdict` does not judge processor time. |
 | 2 | Not shipped (`perf-r2-deal`): the Hold ring and the wave move by paint alone | 1014 ms | 919 ms, the ranges overlap | Trace again on top of the last change before building the next. |
 | 3 | The bench measures opening: first and repeat visits, compressed, with the app's worker | | 01 after 6.1, 3.0 and 2.3 s | Flutter's "first frame" is empty here; 01 comes about 1 s later, in the lab's software drawing. Compare only runs taken in turns. |
+| 4 | The secrets' pictures are readied behind 01, not beside it; one drawn at its full size is decoded once | Processor to 01, medians: 2.32, 2.40, 1.79 s (first, second, later visit) | 1.95, 2.00, 1.20 s; the first visit not proved (one run in four overlaps) | 56 decodes became 41, 2 of them before 01. 01 itself comes no sooner; the last picture is ready 1.3 to 1.7 s later (medians). |
