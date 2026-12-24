@@ -174,11 +174,12 @@ def submit_vote(
     request names its
     ``stage`` (compared under the Game lock: a vote for a stage that is over, a
     move after the reveal, raises ``WrongStageError`` and stores nothing), and a
-    given vote that repeats the stored one (a resend whose answer was lost)
-    succeeds again doing nothing. ``asked`` (the phone's tap time,
-    ``apps.core.asked``) is checked last, under the same locks: a vote tapped
-    before the newest one applied in this stage raises ``StaleRequestError`` and
-    stores nothing.
+    given vote that repeats the stored one succeeds again: with a newer ``asked`` it
+    is a tap like a moved vote (noted, a sign of life), else a copy that writes
+    nothing. ``asked`` (the phone's tap time,
+    ``apps.core.asked``) is checked after every other refusal, under the same locks:
+    a vote tapped before the newest one judged in this stage, a repeated one too,
+    raises ``StaleRequestError`` and stores nothing.
     """
     no_one = target_player_id is None
     with transaction.atomic():
@@ -196,22 +197,24 @@ def submit_vote(
         if given and not lock:
             raise basics.AlreadyActedError(VOTE_GIVEN)
         stored = (voter_pr.vote_target_id, voter_pr.votes_for_no_one)
-        if given and stored == (target_player_id, no_one):
-            if told is not None:  # the same answer: the vote and the count
-                told["progress"] = readiness.vote_progress(game)
-            return []
-
-        if voter_id == target_player_id:
-            return [VOTE_SELF]
-        game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
-        if not no_one and target_player_id not in game_player_ids:
-            return [VOTE_BAD_TARGET]
+        repeated = given and stored == (target_player_id, no_one)
+        if not repeated:
+            if voter_id == target_player_id:
+                return [VOTE_SELF]
+            game_player_ids = set(game.player_roles.values_list("user_id", flat=True))
+            if not no_one and target_player_id not in game_player_ids:
+                return [VOTE_BAD_TARGET]
         newest = ask.newer(voter_pr.asked, "vote", stage, asked)
         if newest is not None:
             raise ask.StaleRequestError(newest)
+        entries = ask.noted(voter_pr.asked, ["vote"], stage, asked)
+        if repeated and entries == voter_pr.asked:
+            if told is not None:  # the same answer: the vote and the count
+                told["progress"] = readiness.vote_progress(game)
+            return []
         voter_pr.vote_target_id = target_player_id
         voter_pr.vote_no_one = no_one
-        voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
+        voter_pr.asked = entries
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
         was_gone = readiness.grace_is_over(game, voter_pr.disconnected_at)
@@ -314,7 +317,7 @@ def set_ready(
     count. The request names its ``stage`` (compared under the lock: a tap for a
     stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
     time, ``apps.core.asked``) is checked last, under the same locks: a tap made
-    before the newest one applied in this stage raises ``StaleRequestError``.
+    before the newest one judged in this stage raises ``StaleRequestError``.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
