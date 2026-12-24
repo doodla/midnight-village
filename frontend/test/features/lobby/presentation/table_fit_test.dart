@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -41,8 +41,8 @@ Future<TableSetup> _pumpAt(
 void _expectAllInView(WidgetTester tester, {required int players}) {
   final deal = tester.getRect(find.byType(PrimaryButton).last);
   final limit = deal.top - _fade;
-  final rows = find.byType(PlayerRow);
-  expect(rows, findsNWidgets(players));
+  final rows = find.byType(FriendStreet);
+  expect(tester.widget<FriendStreet>(rows).friends, hasLength(players));
   for (final rect in [
     for (final e in rows.evaluate()) tester.getRect(find.byWidget(e.widget)),
     for (final e in find.byType(RoleCard).evaluate())

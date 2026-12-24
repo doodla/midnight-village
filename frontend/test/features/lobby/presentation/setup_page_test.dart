@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -346,10 +347,7 @@ void main() {
       held.releaseAll();
       await setup.settle(tester);
       expect(table.seats, 6);
-      expect(
-        find.text(TableCopy.seated.fill({'d': 3, 'n': 6})),
-        findsOneWidget,
-      );
+      expect(find.byType(FriendHouse), findsNWidgets(6));
       await setup.close(tester);
     });
 
@@ -406,7 +404,7 @@ void main() {
     await tester.ensureVisible(find.byType(RoleCard).first);
     await tester.pumpAndSettle();
     expect(faceUp(), hosts);
-    expect(find.text(TableCopy.seated.fill({'d': 4, 'n': 8})), findsOneWidget);
+    expect(find.byType(FriendHouse), findsNWidgets(8));
 
     // The host goes back to a starter deck: the guest's cards follow.
     final update = ContractSamples.map('ws/lobby/lobby_update_seats_joined');

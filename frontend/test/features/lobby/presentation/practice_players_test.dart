@@ -4,8 +4,9 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/value_stepper.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
@@ -288,19 +289,17 @@ void main() {
     expect(find.byType(PracticeTag), findsNWidgets(2));
     for (final name in ['Scarecrow', 'Teapot']) {
       final tag = find.descendant(
-        of: find.widgetWithText(PlayerRow, name),
+        of: find.widgetWithText(PaperPiece, name),
         matching: find.byType(PracticeTag),
       );
-      expect(
-        tester.getCenter(tag).dy,
-        moreOrLessEquals(tester.getCenter(find.text(name)).dy, epsilon: 4),
-        reason: '$name: the tag on the name\'s line',
-      );
+      expect(tag, findsOneWidget, reason: '$name: the tag on the name\'s slip');
     }
     expect(find.text(TableCopy.start), findsOneWidget);
     // Never dimmed: a practice player has no phone to drop.
-    final rows = tester.widgetList<PlayerRow>(find.byType(PlayerRow));
-    expect(rows.where((r) => r.practice).map((r) => r.away), [false, false]);
+    final friends = tester
+        .widget<FriendStreet>(find.byType(FriendStreet))
+        .friends;
+    expect(friends.where((f) => f.practice).map((f) => f.away), [false, false]);
   });
 
   testWidgets('the stepper stops at the most the server says may sit', (

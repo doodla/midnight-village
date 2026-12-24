@@ -125,31 +125,24 @@ class AtTableView extends StatelessWidget {
                 // deck): the QR code at its scannable least.
                 compact: !roomy || seats != null,
               ),
-              // At a number: who is here of it, an empty circle for each place
-              // not taken (compact, so the deck and Leave stay in view).
-              if (seats != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.sm),
-                  child: SeatsLine(
-                    present: present,
-                    seats: seats,
-                    dots: SeatDots.empty,
-                  ),
-                ),
-              _Rows(
-                names: [for (final p in lobby.players) p.displayName],
-                rows: [
+              // Everyone here, a house each; the seats waited for stand dark.
+              FriendStreet(
+                fewest: minSeats,
+                seats: seats,
+                friends: [
                   for (final player in lobby.players)
-                    _Row(
-                      player: player,
+                    StreetFriend(
+                      id: player.id,
+                      name: player.displayName,
+                      token: player.token,
                       own: player.id == viewerId,
-                      // This phone is here: its own row is never dimmed.
+                      practice: player.practice,
+                      // This phone is here: its own light never burns low.
                       away:
                           player.id != viewerId &&
                           (!player.connected || away.contains(player.id)),
                     ),
                 ],
-                spacing: roomy ? Space.md : Space.sm,
               ),
               // Fewer came: one tap sets the number to who is here.
               if (host &&
@@ -295,115 +288,5 @@ class AtTableView extends StatelessWidget {
             ? PrimaryButton.locked(label: label, onLockedTap: () => share(link))
             : PrimaryButton.waiting(label: label, reason: SpokenCopy.working),
     };
-  }
-}
-
-/// Everyone at the table, a row each; from [Sizes.twoUpPlayers] on, two to
-/// a line, so the deck and Deal stay in view, where each half still has
-/// [Sizes.playerColumn] and every name ([names]) fits its half at the
-/// reading floor (names wrap between words or are set smaller, never cut,
-/// never under the floor).
-class _Rows extends StatelessWidget {
-  const _Rows({required this.names, required this.rows, required this.spacing});
-
-  final List<String> names;
-  final List<Widget> rows;
-  final double spacing;
-
-  /// The least a name is set at in two-up rows: the reading floor, so the
-  /// names stay readable and one size (past that, one row each).
-  static const _least = ReadingFloor.act;
-
-  /// The widest word of [names] in the rows' name face at [size].
-  double _widestWord(BuildContext context, double size) {
-    final style = PlayerRowSize.lobby
-        .nameStyle(context.skin.typography)
-        .copyWith(fontSize: size);
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final word in names.expand((n) => n.split(' '))) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      final half = (room.maxWidth - Space.xs) / 2;
-      const size = PlayerRowSize.lobby;
-      final nameRoom =
-          half - Space.sm - size.token.size - size.gap - size.endPadding;
-      // The size every name is set at: the role's own, or smaller where the
-      // longest word needs it (a word's width is in step with the size).
-      final own = size.nameStyle(context.skin.typography).fontSize!;
-      final widest = _widestWord(context, own);
-      final fitted = widest > nameRoom ? own * nameRoom / widest * 0.99 : own;
-      if (rows.length < Sizes.twoUpPlayers ||
-          half < Sizes.playerColumn ||
-          fitted < _least) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacing,
-          children: rows,
-        );
-      }
-      return PlayerNameSize(
-        size: fitted,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacing,
-          children: [
-            for (var i = 0; i < rows.length; i += 2)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Space.xs,
-                children: [
-                  Expanded(child: rows[i]),
-                  Expanded(
-                    child: i + 1 < rows.length
-                        ? rows[i + 1]
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-/// A member's row; a dropped phone's whole row dimmed (its token more),
-/// with no words, so it reads at a glance; a practice player's tagged
-/// "Practice" (never dimmed: it has no phone to drop).
-class _Row extends StatelessWidget {
-  const _Row({required this.player, required this.own, required this.away});
-
-  final LobbyPlayer player;
-  final bool own;
-  final bool away;
-
-  @override
-  Widget build(BuildContext context) {
-    final row = PlayerRow(
-      token: player.token,
-      name: player.displayName,
-      size: PlayerRowSize.lobby,
-      own: own,
-      practice: player.practice,
-      away: away,
-    );
-    if (!away) return row;
-    // A sixth of the way from present to the skin's switched-off (its token
-    // more): the row reads as away, its name still at the reading contrast.
-    return Opacity(opacity: 1 - (1 - context.skin.dimmed) / 6, child: row);
   }
 }

@@ -1,12 +1,12 @@
 import '../../../helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
-import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -533,7 +533,7 @@ void main() {
       });
     }
 
-    testWidgets('a dropped phone is a dimmed row with no words, and comes '
+    testWidgets('a dropped phone is a dimmed window with no words, and comes '
         'back bright', (tester) async {
       final setup = await TableSetup.pump(
         tester,
@@ -541,12 +541,9 @@ void main() {
         viewer: 'Kai',
       );
       bool away(String name) => tester
-          .widget<PlayerRow>(
-            find.ancestor(
-              of: find.text(name),
-              matching: find.byType(PlayerRow),
-            ),
-          )
+          .widget<FriendStreet>(find.byType(FriendStreet))
+          .friends
+          .firstWhere((f) => f.name == name)
           .away;
       // In the grace period the server still counts the phone at the table.
       expect(away('Noa'), isFalse);
@@ -562,16 +559,17 @@ void main() {
       await setup.close(tester);
     });
 
-    testWidgets('this phone\'s own row is never dimmed', (tester) async {
+    testWidgets('this phone\'s own window is never dimmed', (tester) async {
       final setup = await TableSetup.pump(
         tester,
         lobby: v2Lobby('detail_member_dropped', asRecorded: true),
         viewer: 'Noa',
       );
 
-      final own = tester.widget<PlayerRow>(
-        find.ancestor(of: find.text('Noa'), matching: find.byType(PlayerRow)),
-      );
+      final own = tester
+          .widget<FriendStreet>(find.byType(FriendStreet))
+          .friends
+          .firstWhere((f) => f.name == 'Noa');
       expect(own.away, isFalse);
       await setup.close(tester);
     });
