@@ -362,13 +362,14 @@ def _hill(house: Image.Image) -> Image.Image:
     tear = np.cumsum(np.random.default_rng(3).normal(0, 0.28, x.size))
     tear -= np.convolve(tear, np.ones(41) / 41, "same")
     line = 2 * (441 - 7 * np.cos((x / 2 - 215) / 390 * 3.1) + (x / 2 - 195) * 0.02)
-    for middle, high, wide in ((67, 4, 8), (163, 3.5, 7), (256, 4.5, 8), (322, 4, 9)):
-        line = line - 2 * high * np.exp(-(((x / 2 - middle) / wide) ** 2))
     line = line + tear * 1.2 - first
     rows = np.arange(tall)[:, None]
     paper = _paper(np.array(house.convert("RGB"))[60:140, 120:250], STAGE[0], tall)
-    paper = (paper - paper.mean((0, 1))) * 0.8 + np.array([38, 42, 82])
-    paper = paper + ((rows - line < 2.4) & (rows >= line))[..., None] * 22
+    paper = (paper - paper.mean((0, 1))) * 0.8 + np.array([36, 39, 64])
+    # The cut edge catches the light, as the roofs' does; a step of shade under it.
+    under = rows - line
+    paper = paper + ((under >= 0) & (under < 2.6))[..., None] * 58
+    paper = paper - ((under >= 2.6) & (under < 7))[..., None] * 11
     return _picture(np.dstack([paper, np.clip(rows - line, 0, 1) * 255]))
 
 

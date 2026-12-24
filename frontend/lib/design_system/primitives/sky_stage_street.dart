@@ -36,7 +36,12 @@ class _FarStreet extends StatelessWidget {
   /// than its torn edge dips, so no sky shows under a wall.
   static double _hill(double x) =>
       441 - 7 * math.cos((x - 215) / 390 * 3.1) + (x - 195) * 0.02;
-  static const _sunk = [5.0, 2.5, 6.0, 3.5, 5.0, 3.0, 3.5, 6.0, 3.0, 5.0];
+  static const _sunk = [3.0, 2.5, 4.0, 2.5, 3.5, 2.5, 3.0, 4.0, 2.5, 3.0];
+
+  /// From one house to the next: a gap, for each friend's own house, as wide
+  /// as the hill has room for; and how far each stands aside of its place.
+  static double _step(int count) => math.min(_wall + 7, 360 / count);
+  static const _aside = [0.0, 1.5, -1.0, 1.0, -1.5, 0.0, 1.5, -1.0, 1.0, 0.0];
 
   /// Every picture of the street and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) => [
@@ -73,7 +78,10 @@ class _FarStreet extends StatelessWidget {
           child: ArtPicture(image, decodeAt: at.size, opacity: opacity),
         );
     Rect box(int seat, HousePiece piece) {
-      final middle = _hillAt.width / 2 + (seat - (count - 1) / 2) * _wall;
+      final middle =
+          _hillAt.width / 2 +
+          (seat - (count - 1) / 2) * _step(count) +
+          _aside[seat];
       final size = FriendHouse.boxOf(piece, _wall);
       final foot =
           _hill(middle) + _sunk[seat] - FriendHouse.footOf(piece, _wall);

@@ -68,7 +68,7 @@ void main() {
     });
   }
 
-  testWidgets('one house a friend, wall to wall, on the hill and on the stage, '
+  testWidgets('one house a friend, side by side, on the hill and on the stage, '
       'for every size of table', (tester) async {
     for (final size in const [Size(360, 640), Size(411, 915), Size(800, 600)]) {
       for (var friends = 3; friends <= 10; friends++) {
@@ -91,7 +91,8 @@ void main() {
           expect(house.bottom, greaterThan(hill.top));
           expect(house.bottom, lessThan(hill.bottom));
           if (seat > 0) {
-            expect(house.left, lessThan(houses[seat - 1].right));
+            final before = houses[seat - 1];
+            expect(house.center.dx, greaterThan(before.right));
           }
         }
       }
