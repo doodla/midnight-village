@@ -23,6 +23,44 @@ FILES = [
 ]
 
 
+READ: dict[tuple[str, ...], subprocess.CompletedProcess] = {}
+ASKS = {"show", "ls-tree", "merge-base", "diff", "log", "rev-list", "rev-parse"}
+OF_COMMITS = re.compile(r"[0-9a-f]{40}(\^\{tree\}|\^|:.+|\.\.[0-9a-f]{40})?")
+
+
+def heads(remote: Path, pattern: str) -> str:
+    """What `git ls-remote <remote> <pattern>` prints, read from the bare repository's own
+    files: each push writes one (nothing packs them here), and no process has to start."""
+    found = sorted(p for p in remote.glob(pattern) if p.is_file())
+    return "".join(
+        f"{p.read_text().strip()}\t{p.relative_to(remote).as_posix()}\n" for p in found
+    )
+
+
+def read_once(git, remote: Path):
+    """promote_live's git without the processes that tell nothing new: what never changes
+    (a question about commits named in full) is asked once, and a branch of the throwaway
+    remote is read from its file. The proof asks both again for each commit it looks at."""
+
+    def asking(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+        if args[:2] == ("ls-remote", "origin") and len(args) == 3:
+            return subprocess.CompletedProcess(args, 0, heads(remote, args[2]), "")
+        words = args[2:] if args[0] == "-c" else args
+        # ls-tree's last word is the folder
+        named = words[1:-1] if words[0] == "ls-tree" else words[1:]
+        named = [w for w in named if not w.startswith("-")]
+        fixed = words[0] in ASKS and named and all(map(OF_COMMITS.fullmatch, named))
+        if fixed and args in READ:
+            return READ[args]
+        done = git(*args, check=check)
+        # 1 is merge-base's "no"; anything else may be a commit not fetched yet
+        if fixed and done.returncode in (0, 1 if words[0] == "merge-base" else 0):
+            READ[args] = done
+        return done
+
+    return asking
+
+
 class GitHub:
     """Runs, jobs, pull requests and their events, as the API gives them."""
 
@@ -111,6 +149,9 @@ class GitHub:
 
 
 class ReleaseRepo(unittest.TestCase):
+    """`root` is where the others work: it holds every commit. The tools judge from `seen`,
+    a clone that holds only what a real one would, so a step that forgets to fetch shows."""
+
     start: tempfile.TemporaryDirectory | None = None
 
     def setUp(self):
@@ -119,7 +160,9 @@ class ReleaseRepo(unittest.TestCase):
         base = Path(self.tmp.name)
         self.remote, self.root = base / "remote.git", base / "work"
         shutil.copytree(self.template(), base, dirs_exist_ok=True)
-        self.sh("remote", "set-url", "origin", str(self.remote))
+        self.seen = base / "seen"
+        for clone in (self.root, self.seen):
+            self.sh("remote", "set-url", "origin", str(self.remote), at=clone)
         self.first = self.sh("rev-parse", "HEAD")
         ruleset = json.loads((REPO / RULESET).read_text())
         self.required = [
@@ -138,7 +181,10 @@ class ReleaseRepo(unittest.TestCase):
         self.github.check(self.first, "push", "main")
         self.github.live_check(self.first)
         self.addCleanup(setattr, promote_live, "ROOT", promote_live.ROOT)
-        promote_live.ROOT = self.root
+        promote_live.ROOT = self.seen
+        self.addCleanup(setattr, promote_live, "git", promote_live.git)
+        promote_live.git = read_once(promote_live.git, self.remote)
+        READ.clear()  # what another test's clone held says nothing about this one's
 
     def template(self) -> str:
         """The start of every test, made once: a main with the real workflows, live."""
@@ -157,6 +203,9 @@ class ReleaseRepo(unittest.TestCase):
             first = self.commit("the start")
             self.sh("push", "-q", "origin", "HEAD:main")
             self.go_live(first)
+            self.sh("clone", "-q", str(self.remote), str(base / "seen"), at=base)
+            for name, value in (("user.email", "t@t"), ("user.name", "t")):
+                self.sh("config", name, value, at=base / "seen")
             self.remote, self.root = kept
         return ReleaseRepo.start.name
 
@@ -186,14 +235,19 @@ class ReleaseRepo(unittest.TestCase):
         for side in sides or ("server", "app"):
             self.sh("push", "-q", "origin", f"{commit}:refs/heads/live-{side}")
 
+    def checkout(self, commit: str = "origin/main") -> None:
+        """What the release job starts with (actions/checkout, `fetch-depth: 0`): every
+        branch as it is now, no pull request's own commits."""
+        self.sh("fetch", "-q", "origin", at=self.seen)
+        self.sh("switch", "-q", "--detach", commit, at=self.seen)
+
     def main(self) -> str:
-        return self.sh("ls-remote", "origin", "refs/heads/main").split()[0]
+        return heads(self.remote, "refs/heads/main").split()[0]
 
     def pull(
         self, number: int, files: dict, on: str | None = None, checked=True
     ) -> dict:
         """An open pull request, cut from main (or `on`), its checks green."""
-        self.sh("fetch", "-q", "origin")
         self.sh("switch", "-q", "--detach", on or "origin/main")
         self.write(files)
         head = self.commit(f"work on {number}")
@@ -215,7 +269,6 @@ class ReleaseRepo(unittest.TestCase):
 
     def squash(self, pull: dict) -> str:
         """What GitHub's squash merge does to main."""
-        self.sh("fetch", "-q", "origin")
         self.sh("switch", "-q", "--detach", "origin/main")
         self.sh("merge", "-q", "--squash", pull["head"]["sha"])
         merge = self.commit(f"{pull['title']} (#{pull['number']})")

@@ -1,0 +1,26 @@
+name: Install just
+description: >-
+  just, one exact version, from the Python package store. It came from GitHub's list of
+  releases, which refused once (HTTP 403) and turned main red with no test run (#489).
+  Needs uv, so it comes after "Install uv".
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        JUST: "1.60.0"
+      # The runner's own Python: uv would otherwise download one from GitHub.
+      # Only this download is tried again, never a test.
+      run: |
+        bin="$HOME/.local/bin"
+        echo "$bin" >> "$GITHUB_PATH"
+        for wait in 5 20 0; do
+          if UV_TOOL_BIN_DIR="$bin" uv tool install --python /usr/bin/python3 "rust-just==$JUST"; then
+            "$bin/just" --version
+            exit 0
+          fi
+          echo "::warning::just could not be downloaded"
+          sleep "$wait"
+        done
+        exit 1

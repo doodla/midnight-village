@@ -79,7 +79,7 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8). A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
 up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
-under the thumb, and faces are a similar size. Every phone has a face at the same moment, so a held
+under the thumb. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
 **The three cues** (`hold` on 04's card, `night_choose` the first board's wave, `vote_lock` the first vote's
@@ -154,7 +154,11 @@ of the game rather than of the role. Form parts them, not words: no role gained 
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
-On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look), the role small under them.
+On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look):
+the team's word once, then one card each, all alike, yours first and named `NightCopy.you`. Alone: your card and `NightCopy.onlyYou`; what a
+lone Werewolf may do is said by the board's title and button, never by the face. A Minion's own card is small, set apart under her
+Werewolves; with none, `NightCopy.noWerewolves` is over it. Where room runs out her picture goes before theirs. The face
+never covers the board's title or clock.
 On a Doppelganger's card her new role is the news: it leads, the same cards small in one row under it. The Minion is never among her Werewolves.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
@@ -359,14 +363,14 @@ the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**
 
-- **No gate at night.** Holding "You" shows what you may do.
+- **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
 - **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
   "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
   button. A window waits only for phones WITH a choice.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
-- **A held face has no cap;** it hides on release. Keep faces a similar size; do not police their content.
+- **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
 - **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
 
