@@ -109,7 +109,9 @@ The phone acks how many results it has shown (`POST .../night-results/seen/`, mo
 at the deadline.
 
 **Vote.** `target_player_id` null is a vote for no one. `lock: false` picks (sends no event, or `progress` if the
-table had been told this player is gone), `lock: true` gives the vote (sends `progress`). Once given, another given vote replaces it silently; a pick is `409 vote_locked`. Votes are
+table had been told this player is gone), `lock: true` gives the vote (sends `progress`).
+Once given, another given vote replaces it silently (or that same `progress`, also when the same vote is tapped again);
+a pick is `409 vote_locked`. Votes are
 revealed when every present player has given one, at the deadline, or on the host's reveal. Every stored pick
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
@@ -174,9 +176,11 @@ its first copy ended the stage it is `409 wrong_stage`. For `join`, `leave` and 
 differs, the app treats the answer to its own resend as success and reads the table again.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
-made, by that phone's own clock, always rising on that phone. The server compares it only with the newest `asked`
-it applied for the same thing from the same player, never with its own clock and never between two people. An older
-one changes nothing: `409 stale_request` with `newest`, always the caller's own number. A phone whose NEWEST tap is
+made, by that phone's own clock, always rising on that phone. The server compares it only with the highest `asked`
+it judged for the same thing (in a game: and stage) from the same player, also one that changed nothing (not one
+refused for another reason), never with its own clock and never between two people. An older one changes nothing:
+`409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
+equal one is the same tap again and gets the same answer. A phone whose NEWEST tap is
 answered stale may send it again above `newest`. The limit: `asked` is keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
