@@ -25,8 +25,10 @@ main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter'
 fetched before `settled`: how many, their bytes over the wire, their bytes
 unpacked, and where each came from (network, HTTP cache, service worker).
 
-Numbers are the median of the runs with their lowest and highest. It only reads
-the app, as any phone opening it does.
+An open that gave up (nothing drawn, or never still, in `--most` s) or lost a file of the
+app's (404, dropped) has no number: the run ends and says which. The others' numbers are
+their median with the lowest and highest. It only reads the app, as any phone opening
+it does.
 """
 
 import argparse
@@ -39,24 +41,22 @@ import os
 import statistics
 import sys
 import time
+from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
 )
-from opening_times import Coming, empty, there
+from opening_times import ICON, Coming, empty, there
 
+from app_server import NETS
 from capture import Capture
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
 )
-NETS = {
-    "phone": {"latency": 150, "down": 9e6 / 8, "up": 3e6 / 8},
-    "none": None,
-}
 WIDTH, HEIGHT, DPR = 411, 915, 2.625
 STILL_S = 1.5
 CHANGE = 0.01
@@ -112,10 +112,12 @@ def colours(shot):
 class Open:
     """One open of the app in `ctx`: its times and its fetches."""
 
+    SCRIPTS = (PROBE,)
+
     def __init__(self, ctx, args):
         self.ctx, self.args = ctx, args
         self.shots = []
-        self.files = {}
+        self.files, self.failed = {}, []
         self.acks = set()
         self.compared, self.last = 0, None
         self.coming = Coming()
@@ -128,8 +130,18 @@ class Open:
         self.acks.add(ack)
         ack.add_done_callback(self.acks.discard)
 
+    def _lost(self, e):
+        url = self.coming.now.get(e["requestId"])
+        self.coming.came(e["requestId"], time.time())
+        if url and not e.get("canceled"):
+            self.failed.append(f"{urlsplit(url).path} (dropped)")
+
     def _response(self, e):
         r = e["response"]
+        path = urlsplit(r["url"]).path
+        own = r["url"].startswith(self.args.app) and not path.startswith("/api/")
+        if own and path != ICON and r["status"] >= 400:
+            self.failed.append(f"{path} ({r['status']})")
         self.files[e["requestId"]] = {
             "url": r["url"].split("?")[0],
             "type": e.get("type", ""),
@@ -175,7 +187,8 @@ class Open:
 
     async def run(self):
         page = await self.ctx.new_page()
-        await page.add_init_script(PROBE)
+        for script in self.SCRIPTS:
+            await page.add_init_script(script)
         cdp = await self.ctx.new_cdp_session(page)
         await cdp.send("Network.enable")
         await self.prepare(cdp)
@@ -185,10 +198,7 @@ class Open:
             "Network.requestWillBeSent",
             lambda e: self.coming.asked(e["requestId"], e["request"]["url"]),
         )
-        cdp.on(
-            "Network.loadingFailed",
-            lambda e: self.coming.came(e["requestId"], time.time()),
-        )
+        cdp.on("Network.loadingFailed", self._lost)
         cdp.on("Network.responseReceived", self._response)
         cdp.on("Network.dataReceived", self._data)
         cdp.on("Network.loadingFinished", self._finished)
@@ -201,7 +211,8 @@ class Open:
         # Until the picture has held still for STILL_S after Flutter's first frame, with
         # no file still coming.
         end = time.monotonic() + self.args.most
-        last_change = None
+        last_change = gave_up = None
+        blank = False
         while time.monotonic() < end:
             await asyncio.sleep(0.1)
             await self.look(cdp)
@@ -217,8 +228,10 @@ class Open:
             if there(time.time(), last_change, self.coming, STILL_S, blank):
                 break
         else:
-            waited = sorted(self.coming.now.values()) or "a picture that holds still"
-            print(f"[start] gave up after {self.args.most:.0f} s, waiting for {waited}")
+            last_change = None
+            waited = self._waited_for(first, blank)
+            gave_up = f"gave up after {self.args.most:.0f} s: {waited}"
+            print(f"[start] {gave_up}")
         origin = await page.evaluate("performance.timeOrigin") / 1000
         got = await page.evaluate(
             """() => { const n = performance.getEntriesByType('navigation')[0];
@@ -239,6 +252,8 @@ class Open:
             "fcp": got["fcp"],
             "first_frame": got["first_frame"],
             "settled": settled,
+            "gave_up": gave_up,
+            "failed": self.failed,
             "longtask_ms_before_first_frame": sum(
                 d for s, d in got["lt"] if got["first_frame"] and s < got["first_frame"]
             ),
@@ -264,6 +279,15 @@ class Open:
         if self.args.shot:
             await page.screenshot(path=self.args.shot)
         return page, out
+
+    def _waited_for(self, first, blank):
+        if first is None:
+            return "Flutter's first frame never came"
+        if not self.shots:
+            return "a picture never came"
+        if self.coming.now:
+            return f"still waiting for {', '.join(sorted(self.coming.now.values()))}"
+        return "the screen was still empty" if blank else "the picture never held still"
 
     def _last_change(self):
         """When the picture last changed; each picture is compared once."""
@@ -317,7 +341,21 @@ KEYS = (
 )
 
 
+def refused(got):
+    """Why an open has no number: it gave up, or lost a file of the app's. None: it has."""
+    if got["gave_up"]:
+        return got["gave_up"]
+    if got["failed"]:
+        lost = ", ".join(dict.fromkeys(got["failed"]))
+        return f"not the app's own first screen, it lost {lost}"
+    return None
+
+
 def summary(opens):
+    for n, got in enumerate(opens, 1):
+        why = refused(got)
+        if why:
+            raise RuntimeError(f"open {n}: {why}")
     out = {k: spread([o[k] for o in opens]) for k in KEYS}
     out["from"] = opens[-1]["from"]
     return out

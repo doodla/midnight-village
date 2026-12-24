@@ -41,6 +41,7 @@ import build_ran
 import script
 import stillness
 import strip
+from app_server import PHONE as NET
 from capture import Capture
 from film import Film
 from moments import Enough, Lost, Plan, Run
@@ -61,7 +62,6 @@ UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
 )
-NET = {"latency": 150, "down": 9e6 / 8, "up": 3e6 / 8}
 
 
 class Bots:

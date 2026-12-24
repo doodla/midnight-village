@@ -71,11 +71,25 @@ def together(spans, start, end):
     return covered
 
 
+ICON = "/favicon.ico"  # Chrome asks for it by itself; the app never does.
+
+
+def failed(log):
+    """Each file of the server's log (app_server.py) that was missing or cut short."""
+    return [
+        f"{path} ({status if status >= 400 else 'dropped'})"
+        for _, _, path, status, _, _, whole in log
+        if path != ICON and (status >= 400 or not whole)
+    ]
+
+
 def answers(log, opened, screen_ms):
-    """The server's log of one visit (app_server.py), cut at the first screen. `opened`:
-    the navigation's start, in the log's own clock (s)."""
+    """The server's log of one visit (app_server.py): the app's own files cut at the
+    first screen, the worker's own whenever they came. `opened`: the navigation's start,
+    in the log's own clock (s)."""
     screen = opened + screen_ms / 1000
-    log = [line for line in log if line[1] >= opened]
+    workers = [line for line in log if line[1] >= opened and line[5]]
+    log = [line for line in log if line[1] >= opened and not line[5]]
     first = [line for line in log if line[1] <= screen]
     later = [line for line in log if line[1] > screen]
     spans = [(line[0], line[1]) for line in log]
@@ -86,4 +100,6 @@ def answers(log, opened, screen_ms):
         "downloading_ms": together(spans, opened, screen) * 1000,
         "files_after": len(later),
         "kb_after": sum(line[4] for line in later) / 1000,
+        "files_worker": len(workers),
+        "kb_worker": sum(line[4] for line in workers) / 1000,
     }

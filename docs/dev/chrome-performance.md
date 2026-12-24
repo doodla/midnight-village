@@ -81,8 +81,11 @@ service worker, 4x, the phone network (150 ms, 9 Mbit/s, in the file server), th
 
 A table's link is within 0.4 s of these. With no network wait (`--net none`) the three are 3.0, 2.7 and 2.5 s; not slowed
 either (`--cpu 1`), 1.7, 1.6 and 1.4 s with 0.5, 0.5 and 0.4 s of work.
-About 1 s of each is the drawing thread's first picture of 01, drawn in software: the lab's, not a phone's. The launch
-mark is already gone then, so the screen is empty for that long.
+The launch mark goes before 01 is drawn: until then the screen is empty. The drawing thread's first picture is 0.9 to 1.1 s of that,
+at 1x as at 4x (eight traced visits): mostly a wait for the lab's software drawing, 0.16 to 0.21 s its own work. `--cpu`
+does not reach that thread and the page does not hold it up, so a phone four times slower would need about 0.7 s for the
+same work: not all of that second is the lab's. From Flutter's first frame to the first screen is 1.2 to 2.1 s at 4x but
+0.2 to 0.3 s at 1x, since at 1x that picture is drawn before Flutter marks its first frame, at 4x after.
 Not in these numbers: HTTP/2, setting up the connection, a slowed drawing thread.
 The same runs two hours later, on a busier machine, were 10 to 60% slower: compare only runs taken in turns.
 
