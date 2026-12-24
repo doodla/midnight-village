@@ -93,10 +93,10 @@ class FacePage {
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
   String get spoken => spokenInTurn([
-    if (told case final team?) ...[?now, team.spoken],
+    ?told?.spokenOnYou,
     ?tag,
     ?name,
-    if (told == null) ?now,
+    ?now,
     ...lines,
     ?mates?.spoken,
     ...notes,
@@ -463,11 +463,11 @@ class FaceContent {
   /// asks. Another window is never told here: "You slept." under the result of
   /// a turn just taken reads as wrong. A role told its team when it woke
   /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
-  /// page, in the portrait's place, under what to do [FacePage.now]; a
-  /// sleeper's card leaves its instruction to the foot, which says it. Once
-  /// the choose's answer has brought a result already settled ([saw]: the
-  /// Seer's look, the Robber's new card, the Troublemaker's swap, the Drunk's
-  /// slot, a lone Werewolf's look), it is the first page, as on My night.
+  /// page, in the portrait's place, and no instruction: the board says what
+  /// to do. Once the choose's answer has brought a result already settled
+  /// ([saw]: the Seer's look, the Robber's new card, the Troublemaker's swap,
+  /// the Drunk's slot, a lone Werewolf's look), it is the first page, as on My
+  /// night.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
@@ -478,7 +478,7 @@ class FaceContent {
         (saw == null && prompt == NightPrompt.loneWerewolf
             ? const FaceTeam.werewolves([])
             : null);
-    if (told != null) return FaceContent([told.pageFor(dealt, prompt)]);
+    if (told != null) return FaceContent([told.pageFor(dealt)]);
     return FaceContent([
       ?saw?.page,
       FacePage(

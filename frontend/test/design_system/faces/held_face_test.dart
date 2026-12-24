@@ -10,10 +10,12 @@ import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
 
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/screen_sweep.dart'
@@ -300,6 +302,7 @@ void main() {
       Size screen = const Size(412, 915),
       double text = 1,
       double room = 0.8,
+      WerewolfPortrait? wolf,
     }) async {
       await pumpSkinned(
         tester,
@@ -315,7 +318,10 @@ void main() {
                 maxWidth: HeldFace.widthFor(screen.width),
                 maxHeight: screen.height * room,
               ),
-              child: HeldFace(content: face, page: 0),
+              child: WerewolfPortraitScope(
+                portrait: wolf,
+                child: HeldFace(content: face, page: 0),
+              ),
             ),
           ),
         ),
@@ -391,14 +397,18 @@ void main() {
           namesOn(page),
           reason: name,
         );
-        expect(inFace(team.label), findsOneWidget, reason: name);
+        expect(inFace(team.heading), findsOneWidget, reason: name);
         final own = team.withYou ? null : drawn.removeLast();
         for (final card in drawn) {
           expect(card.role, team.role, reason: name);
           expect(card.strip, isEmpty, reason: '$name: the word above says it');
           expect(card.size.height, drawn.first.size.height, reason: name);
           expect(card.portraitWidth, drawn.first.portraitWidth, reason: name);
-          expect(card.picture, isNull, reason: '$name: the role\'s portrait');
+          expect(
+            (card.picture! as ArtPicture).image,
+            tester.element(cards().first).roleArt(team.role),
+            reason: '$name: the role\'s portrait',
+          );
         }
         if (own != null) {
           expect(own.role, RoleId.minion, reason: name);
@@ -449,6 +459,9 @@ void main() {
                     .evaluate())
               tester.getRect(find.byElementPredicate((at) => at == e)),
           ]..sort((a, b) => a.top.compareTo(b.top));
+          final own = face.pages.single.told!.withYou
+              ? null
+              : tester.getRect(cards().last).top;
           var end = paper.top;
           for (final part in [
             ...drawn,
@@ -456,7 +469,12 @@ void main() {
           ]) {
             expect(
               part.top - end,
-              lessThanOrEqualTo(HeldFace.padding.bottom + 1),
+              lessThanOrEqualTo(
+                (part.top == own
+                        ? HeldFace.ownCardGap
+                        : HeldFace.padding.bottom) +
+                    1,
+              ),
               reason:
                   '$name at ${sizeLabel(screen)} x$text: blank paper at $end',
             );
@@ -466,67 +484,205 @@ void main() {
       }
     });
 
-    testWidgets('what a lone Werewolf may do now is first on the paper, whole '
-        'and inside it; then the team\'s word, her card, "Only you" as large as '
-        'the word, on every sweep phone and text size', (tester) async {
+    testWidgets('the Minion\'s own card stands clearly apart from what is over '
+        'it: twice the gap between her Werewolves', (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final face = faceOf('me_choose_prompt_werewolf_lone');
-      expect(face.pages.single.now, NightCopy.loneWerewolf);
-      Finder words(String text) => find.descendant(
-        of: find.byType(HeldFace),
-        matching: find.text(text, findRichText: true),
+      const minion = 'me_choose_prompt_minion';
+      const screen = Size(412, 915);
+      tester.view.physicalSize = screen;
+      await heightOf(
+        tester,
+        faceOf(minion, rename: longNames, team: withDoppelganger),
       );
-      double size(String text) =>
-          tester.widget<RichText>(words(text).last).text.style!.fontSize!;
-      for (final screen in sweepSizes) {
-        tester.view.physicalSize = screen;
-        for (final text in sweepScales) {
-          for (final room in [0.8, 0.6]) {
-            await heightOf(
-              tester,
-              face,
-              screen: screen,
-              text: text,
-              room: room,
-            );
-            final at = '${sizeLabel(screen)} x$text in $room';
-            final paper = tester.getRect(find.byType(HeldFace));
-            var end = paper.top;
-            for (final part in [
-              words(NightCopy.loneWerewolf).last,
-              words(NightCopy.werewolves).last,
-              cards(),
-              words(NightCopy.onlyYou).last,
-            ]) {
-              final drawn = tester.getRect(part);
-              expect(drawn.top, greaterThanOrEqualTo(end), reason: at);
-              expect(drawn.left, greaterThanOrEqualTo(paper.left), reason: at);
-              expect(drawn.right, lessThanOrEqualTo(paper.right), reason: at);
-              end = drawn.bottom;
+      // Straight, as they are laid out (a card's tilt is drawn, not laid).
+      Rect laid(int i) {
+        final box = tester.renderObject<RenderBox>(
+          find
+              .descendant(
+                of: cards().at(i),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final size = box.size;
+        return Rect.fromCenter(
+          center: box.localToGlobal(size.center(Offset.zero)),
+          width: size.width,
+          height: size.height,
+        );
+      }
+
+      final all = [for (var i = 0; i < 4; i++) laid(i)];
+      final between = [
+        for (final (i, card) in all.indexed)
+          if (i > 0 && card.top >= all[i - 1].bottom)
+            card.top - all[i - 1].bottom,
+      ];
+      expect(between.length, greaterThan(1), reason: 'rows of Werewolves');
+      expect(between.last, moreOrLessEquals(Space.xl, epsilon: 0.5));
+      for (final gap in between.take(between.length - 1)) {
+        expect(gap * 2, lessThanOrEqualTo(between.last + 0.5));
+      }
+
+      await heightOf(tester, nobodyOf(minion));
+      expect(
+        laid(0).top - tester.getRect(inFace(NightCopy.noWerewolves)).bottom,
+        moreOrLessEquals(Space.xl, epsilon: 0.5),
+      );
+    });
+
+    testWidgets('a long name\'s picture takes its card\'s width, or as much as '
+        'keeps the face whole, whichever Werewolf the game draws', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Brow to chin, as shares of the picture's height.
+      const faces = {
+        WerewolfPortrait.lunge: (0.2, 0.57),
+        WerewolfPortrait.stare: (0.4, 0.8),
+        WerewolfPortrait.snarl: (0.47, 0.88),
+      };
+      for (final MapEntry(key: wolf, value: werewolf) in faces.entries) {
+        for (final screen in const [Size(360, 780), Size(412, 915)]) {
+          tester.view.physicalSize = screen;
+          for (final MapEntry(key: name, value: face) in {
+            ...everyTeam(),
+            ...everyTeam(
+              rename: longNames,
+            ).map((k, v) => MapEntry('$k long', v)),
+          }.entries) {
+            await heightOf(tester, face, screen: screen, wolf: wolf);
+            final team = face.pages.single.told!;
+            final drawn = cardsDrawn();
+            if (!team.withYou) drawn.removeLast();
+            for (final card in drawn) {
+              final at =
+                  '$name, ${wolf.name}, ${card.name} ${sizeLabel(screen)}';
+              final window = card.window!;
+              final inner = card.size.width - 2 * BoardCard.inset;
+              expect(window.width, lessThanOrEqualTo(inner + 0.01), reason: at);
+              expect(
+                window.width >= inner - 0.01 || window.aspectRatio >= 1.79,
+                isTrue,
+                reason: '$at: $window in $inner',
+              );
+              final picture = card.picture! as ArtPicture;
+              final seen =
+                  picture.image.pixels.aspectRatio / window.aspectRatio;
+              final from = (1 - seen) * (picture.focus!.y + 1) / 2;
+              final (brow, chin) = team.role == RoleId.mason
+                  ? (0.18, 0.47)
+                  : werewolf;
+              expect(from, lessThanOrEqualTo(brow), reason: at);
+              expect(from + seen, greaterThanOrEqualTo(chin), reason: at);
             }
-            expect(end, lessThanOrEqualTo(paper.bottom), reason: at);
-            expect(
-              size(NightCopy.onlyYou),
-              size(NightCopy.werewolves),
-              reason: at,
-            );
-            expect(truncatedText(tester), isEmpty, reason: at);
           }
         }
       }
     });
 
-    testWidgets('a screen reader hears what to do now, the team and who is '
-        'in it, once each', (tester) async {
+    testWidgets(
+      'where room runs out the Minion\'s picture goes first, her card '
+      'its words; never while the Werewolves are only names',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var wordsOnly = 0;
+        for (final screen in sweepSizes) {
+          tester.view.physicalSize = screen;
+          for (final text in sweepScales) {
+            for (final room in [0.8, 0.7, 0.6, 0.5]) {
+              for (final team in [
+                (List<String> told) => told,
+                withDoppelganger,
+              ]) {
+                await heightOf(
+                  tester,
+                  faceOf(
+                    'me_choose_prompt_minion',
+                    rename: longNames,
+                    team: team,
+                  ),
+                  screen: screen,
+                  text: text,
+                  room: room,
+                );
+                final drawn = cardsDrawn();
+                final own = drawn.removeLast();
+                final at = '${sizeLabel(screen)} x$text in $room';
+                expect(own.strip, RoleId.minion.displayName, reason: at);
+                if (own.portraitWidth > 0) {
+                  expect(drawn.first.portraitWidth, greaterThan(0), reason: at);
+                } else if (drawn.first.portraitWidth > 0) {
+                  wordsOnly++;
+                }
+              }
+            }
+          }
+        }
+        expect(wordsOnly, greaterThan(0), reason: 'her picture went first');
+      },
+    );
+
+    testWidgets(
+      'a lone Werewolf\'s card is the lone Mason\'s: the team\'s word, '
+      'her card, "Only you", at the same sizes; the board says what to do',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        double size(String text) => tester
+            .widget<RichText>(
+              find.descendant(
+                of: inFace(text),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style!
+            .fontSize!;
+        final werewolf = faceOf('me_choose_prompt_werewolf_lone');
+        final mason = nobodyOf('me_choose_prompt_mason');
+        for (final screen in sweepSizes) {
+          tester.view.physicalSize = screen;
+          for (final text in sweepScales) {
+            final at = '${sizeLabel(screen)} x$text';
+            final drawn = [
+              for (final (face, word) in [
+                (werewolf, NightCopy.werewolves),
+                (mason, NightCopy.masons),
+              ])
+                (
+                  await heightOf(tester, face, screen: screen, text: text),
+                  cardsDrawn().single.portraitWidth,
+                  size(word),
+                  size(NightCopy.onlyYou),
+                  find
+                      .descendant(
+                        of: find.byType(HeldFace),
+                        matching: find.byType(RichText),
+                      )
+                      .evaluate()
+                      .length,
+                ),
+            ];
+            expect(drawn.first, drawn.last, reason: at);
+            expect(truncatedText(tester), isEmpty, reason: at);
+          }
+        }
+      },
+    );
+
+    testWidgets('a screen reader hears the team and who is in it, once '
+        'each', (tester) async {
       const heard = {
         'me_choose_prompt_werewolf_pack': 'Werewolves: You, Ida.',
         'me_choose_prompt_mason': 'Masons: You, Fin.',
         'me_choose_prompt_mason, nobody': 'Masons: Only you.',
         'me_choose_prompt_minion': 'Werewolves: Cleo, Ida. You. Minion',
-        'me_choose_prompt_minion, nobody': 'Werewolves: No one. You. Minion',
-        'me_choose_prompt_werewolf_lone':
-            'You may see 1 center card. Werewolves: Only you.',
+        'me_choose_prompt_minion, nobody': 'No Werewolves. You. Minion',
+        'me_choose_prompt_werewolf_lone': 'Werewolves: Only you.',
       };
       final faces = everyTeam();
       for (final MapEntry(key: name, value: words) in heard.entries) {
@@ -569,35 +725,32 @@ void main() {
     });
 
     testWidgets(
-      'nobody else: the viewer\'s own card alone, with "Only you", or '
-      '"No one" where the Werewolves would be',
+      'nobody else: the viewer\'s own card alone, "Only you" under it; a '
+      'Minion with no Werewolves reads that in one line over hers',
       (tester) async {
         tester.view.physicalSize = const Size(412, 915);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        for (final (face, word) in [
-          (faceOf('me_choose_prompt_werewolf_lone'), NightCopy.onlyYou),
-          (nobodyOf('me_choose_prompt_mason'), NightCopy.onlyYou),
-          (nobodyOf('me_choose_prompt_minion'), NightCopy.noOne),
+        for (final (face, words) in [
+          (
+            faceOf('me_choose_prompt_werewolf_lone'),
+            [NightCopy.werewolves, NightCopy.onlyYou],
+          ),
+          (
+            nobodyOf('me_choose_prompt_mason'),
+            [NightCopy.masons, NightCopy.onlyYou],
+          ),
+          (nobodyOf('me_choose_prompt_minion'), [NightCopy.noWerewolves]),
         ]) {
           await heightOf(tester, face);
-          expect(cardsDrawn().single.name, NightCopy.you, reason: word);
-          expect(
-            find.descendant(
-              of: find.byType(HeldFace),
-              matching: find.text(word),
-            ),
-            findsOneWidget,
-          );
-          expect(
-            find.descendant(
-              of: find.byType(HeldFace),
-              matching: find.text(face.pages.first.told!.label),
-            ),
-            findsOneWidget,
-          );
-          expect(truncatedText(tester), isEmpty, reason: word);
+          expect(cardsDrawn().single.name, NightCopy.you, reason: '$words');
+          for (final word in words) {
+            expect(inFace(word), findsOneWidget, reason: word);
+          }
+          expect(truncatedText(tester), isEmpty, reason: '$words');
         }
+        expect(inFace(NightCopy.werewolves), findsNothing);
+        expect(inFace(NightCopy.noOne), findsNothing);
       },
     );
 

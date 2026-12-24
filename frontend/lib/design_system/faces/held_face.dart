@@ -37,8 +37,8 @@ part 'held_face_team.dart';
 /// and 08's My night.
 ///
 /// A page that carries a team its role was told ([FacePage.told]) has the
-/// team in the portrait's place, what to do now over it, the viewer's own
-/// card first in it (a Minion's small under it), and is only as tall as that.
+/// team in the portrait's place, the viewer's own card first in it (a
+/// Minion's small under it), and is only as tall as that.
 ///
 /// - [fill]: the face takes the whole box it is given (04: the card turns
 ///   over in place, in the face-down card's own frame, which takes the whole
@@ -122,6 +122,9 @@ class HeldFace extends StatelessWidget {
   /// Between the portrait, the name and the lines (S04: 12).
   static const gap = Space.md;
 
+  /// Over a Minion's own card: clearly more than between her Werewolves'.
+  static const ownCardGap = Space.xl;
+
   /// A face drawn over a screen [screenWidth] wide: the gutters left out.
   static double widthFor(double screenWidth) =>
       math.min(maxWidth, screenWidth - 2 * Space.gutter);
@@ -133,7 +136,7 @@ class HeldFace extends StatelessWidget {
     final team = content.pages.first.told;
     if (team == null) return Space.sm;
     final words = ScreenLantern.wordsTop(
-      team.label,
+      team.heading,
       context.skin.typography.headline,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
     );
@@ -236,7 +239,6 @@ class _ContentState extends State<_Content> {
       final steps = switch (widget.page.told) {
         final team? => _TeamPicture.heights(
           context,
-          widget.page,
           team,
           width,
           compact: compact,
@@ -261,6 +263,9 @@ class _ContentState extends State<_Content> {
                         : HeldFace.minStackedPortraitShare),
             natural: steps?.first ?? width * HeldFace.portraitShape,
             steps: steps,
+            gap: widget.page.told?.withYou ?? true
+                ? HeldFace.gap
+                : HeldFace.ownCardGap,
             onCramped: compact
                 ? null
                 : () => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -268,7 +273,7 @@ class _ContentState extends State<_Content> {
                   }),
             children: [
               if (widget.page.told case final team?)
-                _TeamPicture(widget.page, team, compact: compact)
+                _TeamPicture(team)
               else
                 _Portrait(widget.page.portrait),
               _Words(page: widget.page, more: widget.more, compact: compact),

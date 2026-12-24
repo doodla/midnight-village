@@ -28,8 +28,13 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
+  /// The line over the cards on "You": the team's word, or "No Werewolves"
+  /// for a Minion with none.
+  Words get heading =>
+      withYou || names.isNotEmpty ? label : NightCopy.noWerewolves;
+
   /// What stands in the cards' place when there are none: "Only you" for a
-  /// role alone, "No one" for a Minion with no Werewolves.
+  /// role alone, "No one" under a copied Minion's text.
   String? get alone => names.isNotEmpty
       ? null
       : withYou
@@ -38,14 +43,16 @@ class FaceTeam {
 
   /// The page that tells it on "You", [dealt] the viewer's role: her own name
   /// for it only where the team's word does not say it.
-  FacePage pageFor(RoleId dealt, NightPrompt prompt) => FacePage(
+  FacePage pageFor(RoleId dealt) => FacePage(
     portrait: RoleFacePortrait(dealt),
     told: this,
     tag: withYou ? null : NightCopy.you,
     name: withYou ? null : dealt.displayName,
-    now: prompt == NightPrompt.noChoice ? null : prompt.instruction,
     lines: const [],
   );
+
+  /// What a screen reader says of it on "You": as drawn there.
+  String get spokenOnYou => heading == label ? spoken : heading;
 
   /// What a screen reader says of it: "Werewolves: You, Ida."
   String get spoken => SpokenCopy.team.fill({

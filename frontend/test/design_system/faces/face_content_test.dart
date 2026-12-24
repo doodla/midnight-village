@@ -3,7 +3,6 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
-import 'package:midnight_village/design_system/faces/spoken_pieces.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
@@ -153,8 +152,8 @@ void main() {
           expect(first.told!.spoken, isNot(contains(' were')), reason: name);
           expect(
             first.spoken,
-            startsWith(spokenInTurn([?first.now, first.told!.spoken])),
-            reason: '$name: what to do, then the team, as it is seen',
+            startsWith(first.told!.spoken),
+            reason: '$name: the team is said first, as it is seen',
           );
         }
         expect(every, isNot(contains(NightCopy.noChoice)), reason: name);
@@ -189,13 +188,13 @@ void main() {
     });
 
     test('nobody to show, at a glance and in the present: a lone Werewolf '
-        'and a lone Mason are "Only you", a Minion with no Werewolves sees '
-        '"No one"; no card for anybody', () {
+        'and a lone Mason are "Only you", a Minion with no Werewolves reads '
+        '"No Werewolves"; no card for anybody', () {
       final lone = _you('me_choose_prompt_werewolf_lone').pages.single;
       expect(lone.told!.label, NightCopy.werewolves);
       expect(lone.told!.names, isEmpty);
       expect(lone.told!.alone, NightCopy.onlyYou);
-      expect(lone.now, NightCopy.loneWerewolf, reason: 'what it may do');
+      expect(lone.now, isNull, reason: 'the board\'s title says it');
       expect(lone.lines, isEmpty, reason: 'said once');
 
       FacePage alone(String prompt) {
@@ -211,10 +210,15 @@ void main() {
       expect(mason.told!.alone, NightCopy.onlyYou);
       final minion = alone('me_choose_prompt_minion');
       expect(minion.told!.names, isEmpty);
-      expect(minion.told!.alone, NightCopy.noOne);
-      for (final page in [lone, mason, minion]) {
-        expect(page.told!.spoken, contains(page.told!.alone));
-        expect(page.told!.spoken, isNot(contains(' were')));
+      expect(minion.told!.heading, NightCopy.noWerewolves);
+      expect(minion.spoken, isNot(contains(NightCopy.noOne)));
+      for (final (page, word) in [
+        (lone, NightCopy.onlyYou),
+        (mason, NightCopy.onlyYou),
+        (minion, NightCopy.noWerewolves),
+      ]) {
+        expect(page.spoken, contains(word));
+        expect(page.spoken, isNot(contains(' were')));
         expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
       }
     });
@@ -259,9 +263,12 @@ void main() {
     expect(_lines(_you('me_choose_prompt_villager').pages.first), [
       NightCopy.noChoice,
     ]);
-    final lone = _you('me_choose_prompt_werewolf_lone').pages.first;
-    expect(lone.now, NightCopy.loneWerewolf);
-    expect(_lines(lone), isEmpty, reason: 'said once');
+    expect(
+      ChoosePrompt.fromMe(
+        recordedMe('me_choose_prompt_werewolf_lone'),
+      ).kind.instruction,
+      NightCopy.loneWerewolf,
+    );
     expect(_lines(_you('me_choose_prompt_doppelganger_look').pages.first), [
       NightCopy.doppelgangerLook,
     ]);

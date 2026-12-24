@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -10,6 +11,7 @@ import '../../helpers/component_sheet.dart';
 import '../../helpers/frame_pixels.dart';
 import '../../helpers/screen_sweep.dart';
 import '../../helpers/sheet/sheet_data.dart';
+import '../../helpers/truncated_text.dart';
 import 'board_harness.dart';
 
 // "You" held on the night board by a role told its team. The face never lies
@@ -94,6 +96,42 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('a lone Werewolf holding her card still has what to do: the '
+      'board\'s title and button, whole, uncovered and read aloud, on every '
+      'phone and text size', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final me = recordedMe('me_choose_prompt_werewolf_lone');
+    for (final screen in sweepSizes) {
+      for (final text in [...sweepScales, 2.0]) {
+        await _pump(tester, me, screen: screen, text: text);
+        final finger = await holdDown(tester, you);
+        final face = tester.getRect(find.byType(HeldFace));
+        final at = '${sizeLabel(screen)} x$text';
+        expect(truncatedText(tester), isEmpty, reason: at);
+        for (final word in [
+          NightCopy.loneWerewolfTitle,
+          NightCopy.chooseNone,
+        ]) {
+          final words = tester.getRect(find.text(word));
+          expect(words.overlaps(face), isFalse, reason: '$word at $at');
+          expect(
+            (Offset.zero & screen).expandToInclude(words),
+            Offset.zero & screen,
+            reason: '$word at $at: on the screen',
+          );
+          expect(
+            find.semantics.byLabel(RegExp(RegExp.escape(word))),
+            findsAtLeast(1),
+            reason: '$word at $at: read aloud while she holds',
+          );
+        }
+        await finger.up();
+        await tester.pump();
+      }
+    }
+    semantics.dispose();
   });
 
   testWidgets('a bystander sees the same board whatever role sleeps: not '

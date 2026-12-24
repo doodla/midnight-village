@@ -49,20 +49,13 @@ final _team = <String, (String, List<Object>)>{
   'Werewolves': ('werewolf_pack', [NightCopy.werewolves]),
   'Lone Werewolf': ('werewolf_lone', [NightCopy.werewolves, NightCopy.onlyYou]),
   'Minion': ('minion', [NightCopy.werewolves]),
-  'Minion, none': ('minion', [NightCopy.werewolves, NightCopy.noOne]),
+  'Minion, none': ('minion', [NightCopy.noWerewolves]),
   'Masons': ('mason', [NightCopy.masons]),
   'Mason alone': ('mason', [NightCopy.masons, NightCopy.onlyYou]),
 };
 
 NightPrompt _promptOf(String role) =>
     ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
-
-/// A team's card carries its prompt's instruction only when there is
-/// something to do: a sleeper's foot says "Nothing to do".
-List<Object> _teamInstruction(String role) => [
-  if (_promptOf(role).instruction != NightCopy.noChoice)
-    _promptOf(role).instruction,
-];
 
 /// The prompt a copy of [role] brings: the role's own, or nothing to choose.
 NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
@@ -134,11 +127,19 @@ final _you = <String, (NightPrompt, List<Object>)>{
       [line, NightCopy.copiedCard],
     ),
   for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
-    'team, $team': (
+    'team, $team': (_promptOf(role), [...told, NightCopy.you]),
+    'copied, then team, $team': (
       _promptOf(role),
-      [...told, NightCopy.you, ..._teamInstruction(role)],
+      [
+        NightCopy.copied,
+        // Under a copied Minion's text the word stands over "No one".
+        if (team == 'Minion, none') ...[
+          NightCopy.werewolves,
+          NightCopy.noOne,
+        ] else
+          ...told,
+      ],
     ),
-    'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
   },
 };
 

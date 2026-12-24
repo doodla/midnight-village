@@ -1,6 +1,6 @@
 part of 'held_face.dart';
 
-/// Lays the portrait (first child) over the words (second), [HeldFace.gap]
+/// Lays the portrait (first child) over the words (second), [gap]
 /// apart when there are any. The portrait is as tall as [height] leaves
 /// ([fill]) or [natural], whichever is less (otherwise), and never less than
 /// [least]: when the words leave it less, [onCramped] is told (the words step
@@ -13,6 +13,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     required this.least,
     required this.natural,
     required this.steps,
+    required this.gap,
     required this.onCramped,
     required super.children,
   });
@@ -26,6 +27,9 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
 
   /// The portrait's heights, the tallest first; null: any height.
   final List<double>? steps;
+
+  /// Between the portrait and the words.
+  final double gap;
   final VoidCallback? onCramped;
 
   @override
@@ -36,6 +40,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
         least: least,
         natural: natural,
         steps: steps,
+        gap: gap,
         onCramped: onCramped,
       );
 
@@ -49,6 +54,7 @@ class _PortraitOverWords extends MultiChildRenderObjectWidget {
     ..least = least
     ..natural = natural
     ..steps = steps
+    ..gap = gap
     ..onCramped = onCramped;
 }
 
@@ -64,12 +70,21 @@ class _RenderPortraitOverWords extends RenderBox
     required double least,
     required double natural,
     required List<double>? steps,
+    required double gap,
     this.onCramped,
   }) : _height = height,
        _fill = fill,
        _least = least,
        _natural = natural,
-       _steps = steps;
+       _steps = steps,
+       _gap = gap;
+
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
 
   List<double>? _steps;
   set steps(List<double>? value) {
@@ -119,7 +134,7 @@ class _RenderPortraitOverWords extends RenderBox
   /// The portrait's height over words [words] tall, and whether that is the
   /// least it keeps (the words cramp it).
   (double, bool) _portraitFor(double words) {
-    final room = _height - words - _gap(words);
+    final room = _height - words - _gapOver(words);
     final wanted = _fill && _height.isFinite ? room : math.min(_natural, room);
     if (wanted < _least) return (_least, true);
     final step = _steps?.firstWhere(
@@ -129,10 +144,10 @@ class _RenderPortraitOverWords extends RenderBox
     return (step ?? wanted, false);
   }
 
-  double _gap(double words) => words > 0 ? HeldFace.gap : 0;
+  double _gapOver(double words) => words > 0 ? _gap : 0;
 
   double _heightFor(double words) =>
-      _portraitFor(words).$1 + _gap(words) + words;
+      _portraitFor(words).$1 + _gapOver(words) + words;
 
   @override
   Size computeDryLayout(covariant BoxConstraints constraints) {
@@ -151,7 +166,7 @@ class _RenderPortraitOverWords extends RenderBox
     if (cramped) onCramped?.call();
     _portrait.layout(BoxConstraints.tight(Size(width, portrait)));
     (_portrait.parentData! as _Slot).offset = Offset.zero;
-    final words = portrait + _gap(_words.size.height);
+    final words = portrait + _gapOver(_words.size.height);
     (_words.parentData! as _Slot).offset = Offset(0, words);
     size = constraints.constrain(Size(width, words + _words.size.height));
   }

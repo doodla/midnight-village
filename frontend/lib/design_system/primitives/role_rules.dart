@@ -167,16 +167,10 @@ class RoleRules extends StatelessWidget {
 /// as it can be in the same number of lines (CSS's `text-wrap: balance`),
 /// which brings a word or two down to keep it company.
 class BalancedText extends StatelessWidget {
-  const BalancedText(
-    this.text, {
-    super.key,
-    required this.style,
-    this.centered = false,
-  });
+  const BalancedText(this.text, {super.key, required this.style});
 
   final String text;
   final TextStyle style;
-  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -194,19 +188,14 @@ class BalancedText extends StatelessWidget {
             : null;
         painter.dispose();
         return Align(
-          alignment: centered
-              ? Alignment.center
-              : AlignmentDirectional.centerStart,
+          alignment: AlignmentDirectional.centerStart,
           child: SizedBox(
             // A hair over the measured width: the paragraph lays out as
             // measured, whatever the rounding.
             width: width == null
                 ? null
                 : math.min(constraints.maxWidth, width + 0.5),
-            child: Text.rich(
-              span,
-              textAlign: centered ? TextAlign.center : null,
-            ),
+            child: Text.rich(span),
           ),
         );
       },

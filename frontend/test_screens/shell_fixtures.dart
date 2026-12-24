@@ -243,14 +243,14 @@ Future<void> pumpNightChosenSeen(
 /// held: the team as the end board's cards, "You" first (a Minion's own small
 /// under them).
 /// [long]: ten at the table, the team's names as long as the server allows.
-/// [alone]: the team told is nobody (a value changed): a lone Mason, a Minion
+/// [only]: so many are told of (a value changed); 0: a lone Mason, a Minion
 /// with no Werewolves. [copied]: a Doppelganger copied her way onto it: three
 /// Werewolves or Masons in all, the most there can be.
 Future<void> pumpNightTeamHeld(
   WidgetTester tester,
   String recordedPrompt, {
   bool long = false,
-  bool alone = false,
+  int? only,
   bool copied = false,
 }) async {
   final me = sheet.recordedMe(recordedPrompt);
@@ -258,9 +258,10 @@ Future<void> pumpNightTeamHeld(
   sheet.teamTold(
     me,
     (told) => [
-      if (!alone)
-        for (final name in copied ? sheet.withDoppelganger(told) : told)
-          long ? _longTeam[name] ?? name : name,
+      for (final name in (copied ? sheet.withDoppelganger(told) : told).take(
+        only ?? told.length + 1,
+      ))
+        long ? _longTeam[name] ?? name : name,
     ],
   );
   await _shell(tester, me);

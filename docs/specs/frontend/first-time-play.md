@@ -146,8 +146,9 @@ of the game rather than of the role. Form parts them, not words: no role gained 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
 On the held face the team leads as the end board's role cards (owner: the end board's role cards are the familiar look):
-the team's word once, then one card each, all alike, yours first and named `NightCopy.you`. Alone: your card and `NightCopy.onlyYou`; a
-lone Werewolf's instruction is first on the paper, over the team's word. A Minion's own card is small under her Werewolves. The face
+the team's word once, then one card each, all alike, yours first and named `NightCopy.you`. Alone: your card and `NightCopy.onlyYou`; what a
+lone Werewolf may do is said by the board's title and button, never by the face. A Minion's own card is small, set apart under her
+Werewolves; with none, `NightCopy.noWerewolves` is over it. Where room runs out her picture goes before theirs. The face
 never covers the board's title or clock.
 On a Doppelganger's card her new role is the news: it leads, the same cards small in one row under it. The Minion is never among her Werewolves.
 
