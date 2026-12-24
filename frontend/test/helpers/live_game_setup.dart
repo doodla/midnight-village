@@ -7,6 +7,7 @@ import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/websocket/open_socket.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
@@ -134,6 +135,7 @@ class LiveGameSetup {
     }
     final resumes = StreamController<int>.broadcast();
     final connection = StreamController<WebSocketConnectionState>.broadcast();
+    final network = StreamController<void>.broadcast();
     final setup = LiveGameSetup._(
       ProviderContainer(
         overrides: [
@@ -156,6 +158,7 @@ class LiveGameSetup {
             ),
           ],
           appResumesProvider.overrideWith((ref) => resumes.stream),
+          networkReturnsProvider.overrideWithValue(network.stream),
           healTimingProvider.overrideWithValue(timing),
           clockProvider.overrideWithValue(clock ?? () => sampleClockStart),
           phoneStopwatchProvider.overrideWithValue(
@@ -170,6 +173,7 @@ class LiveGameSetup {
     setup
       .._resumes = resumes
       .._connection = connection
+      .._network = network
       ..answerMe(me);
     // A game at the results fetches them at once.
     if (me['phase'] == 'results') setup.answerResults();
@@ -182,6 +186,7 @@ class LiveGameSetup {
   final String gameId;
   late final StreamController<int> _resumes;
   late final StreamController<WebSocketConnectionState> _connection;
+  late final StreamController<void> _network;
   var _resumeCount = 0;
 
   String get _base => '/onuw/games/$gameId';
@@ -252,6 +257,9 @@ class LiveGameSetup {
     ..add(WebSocketConnectionState.disconnected)
     ..add(WebSocketConnectionState.reconnecting);
 
+  /// The browser says the phone is on a network again.
+  void networkBack() => _network.add(null);
+
   /// The socket is open again.
   void back() => _connection.add(WebSocketConnectionState.connected);
 
@@ -310,5 +318,6 @@ class LiveGameSetup {
     container.dispose();
     _resumes.close();
     _connection.close();
+    _network.close();
   }
 }

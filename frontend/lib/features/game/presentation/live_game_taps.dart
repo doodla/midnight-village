@@ -1,36 +1,13 @@
 part of 'live_game.dart';
 
-/// The taps this phone sends, through the outbox: the half of
-/// [LiveGameNotifier] that goes out (the other half, in live_game.dart, is
-/// what comes in: fetches, events, healing). One class in two files, so each
+/// The taps a player makes: what each asks for, and when it is declined.
+/// [_LiveGameSending] sends the game's own; what comes in is in
+/// live_game.dart and live_game_events.dart. One class in four files, so each
 /// can be read whole.
-mixin _LiveGameTaps on _$LiveGameNotifier {
-  // What this half uses of the other, defined in [LiveGameNotifier].
-  GameService get _service;
-  HealTiming get _timing;
-  LiveGame get _game;
+mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   bool get _named;
-  void _update(LiveGame Function(LiveGame) change);
-  void _setOutbox(Outbox outbox);
-  Future<void> refresh();
   abstract Timer? _healTimer;
   abstract Timer? _retryTimer;
-  abstract Timer? _ackTimer;
-  abstract int _failedAcks;
-  abstract int _sentFetches;
-  abstract int _ids;
-  abstract int? _acked;
-
-  /// A count heard while this phone's own ready or lock was out
-  /// (`_countOnItsWay`): its answer settles it ([_settleHeard]).
-  StageProgress? _heldProgress;
-
-  /// How many `/me/` this phone has applied (read or told): a tap's answer
-  /// counts for the held count only if none was applied since it left.
-  int _viewsApplied = 0;
-
-  /// For each tap out: how many `/me/` had been applied when it left.
-  final _sentWith = <int, int>{};
 
   /// This phone's own play again is on its way: its answer seats the phone
   /// with the table's lobby ([playAgain]), so the `play_again` event that
@@ -40,225 +17,10 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
   /// `play_again` was heard while this phone's own play again was out.
   bool _movedWhilePlaying = false;
 
-  // ---------------------------------------------------------------------------
-  // Taps out, through the outbox.
-  // ---------------------------------------------------------------------------
-
-  /// Sends [request] for [lane] now, or queues it as the latest behind the
-  /// one in flight (replacing an older queued tap). A new tap supersedes an
-  /// unsent or confirming one of its lane.
-  Future<TapOutcome> _submit(
-    OutboxLane lane,
-    String key,
-    StageRequest request,
-  ) async {
-    final box = _game.outbox;
-    if (box.current(lane)?.leg == Leg.inFlight) {
-      _setOutbox(
-        box.withQueued(
-          OutboxItem(
-            id: ++_ids,
-            lane: lane,
-            key: key,
-            request: request,
-            leg: Leg.queued,
-          ),
-        ),
-      );
-      return const Queued();
-    }
-    final item = OutboxItem(
-      id: ++_ids,
-      lane: lane,
-      key: key,
-      request: request,
-      leg: Leg.inFlight,
-    );
-    _setOutbox(box.withCurrent(item).withoutQueued(lane));
-    return Answered(await _send(item));
-  }
-
-  Future<StageAnswer> _send(OutboxItem item) async {
-    _sentWith[item.id] = _viewsApplied;
-    final reply = await playerRequest(
-      (door) => _service.send(door, gameId, item.request),
-    );
-    if (!ref.mounted) return reply.answer;
-    final box = _game.outbox;
-    if (box.current(item.lane)?.id != item.id) {
-      // Its stage or turn ended while it was out: the answer changes nothing.
-      _sentWith.remove(item.id);
-      _next(item.lane);
-      return reply.answer;
-    }
-    switch (reply.answer) {
-      case ChooseAnswer.taken:
-        // A taken choose's answer is this phone's results as `/me/` lists
-        // them now, held with the tap until a later `/me/` lists them
-        // (contract, section 5). `/me/` is read only when the answer says
-        // another turn follows (the Doppelganger's follow-up arrives that
-        // way), or when an older server answered with its status alone. A
-        // ready or a pick whose echo differs fetches too.
-        final learned = item.lane == OutboxLane.choose ? reply.learned : null;
-        _setOutbox(
-          box.withCurrent(
-            _confirming(item).copyWith(learned: learned?.results),
-          ),
-        );
-        final turnFollows =
-            item.lane == OutboxLane.choose &&
-            (learned == null || learned.choosesLeft > 0);
-        // A ready or a lock: the answer says what was stored and the count
-        // the table was sent, put on the held `/me/` (nothing is read). A
-        // count heard while it was out is read again only when it differs.
-        final counted = _stored(item, reply.body);
-        final heard = _settleHeard(item.lane);
-        if (turnFollows ||
-            _echoDiffers(item.request, reply.body) ||
-            (heard != null && heard != counted)) {
-          unawaited(refresh());
-        }
-      case ChooseAnswer.stale:
-        // Shown until the fetch lands, so the tap does not flicker off first.
-        _setOutbox(box.withCurrent(_confirming(item)));
-        _settleHeard(item.lane);
-        unawaited(refresh());
-      case ChooseAnswer.refused:
-        _setOutbox(box.withoutCurrent(item.lane));
-        if (_settleHeard(item.lane) != null) unawaited(refresh());
-      case ChooseAnswer.notSent:
-        _setOutbox(box.withCurrent(item.copyWith(leg: Leg.unsent)));
-        if (_settleHeard(item.lane) != null) unawaited(refresh());
-        // The ack has no "Try again": it is sent again by itself.
-        if (item.lane == OutboxLane.ack) {
-          _ackTimer?.cancel();
-          _ackTimer = Timer(
-            _timing.retryAfter(_failedAcks++),
-            () => unawaited(retry(OutboxLane.ack)),
-          );
-        }
-    }
-    if (item.request case AckRequest(
-      :final seen,
-    ) when reply.answer == ChooseAnswer.taken) {
-      _acked = math.max(_acked ?? 0, seen);
-      _failedAcks = 0;
-    }
-    _sentWith.remove(item.id);
-    _next(item.lane);
-    return reply.answer;
-  }
-
-  /// What a taken ready or lock's [body] says the server stored, put on the
-  /// held `/me/` with the count the table was sent ([GameMe.withStored]), and
-  /// that count; null when the answer carries none (an older server, a
-  /// pick) or the stage has moved on. The tap stays shown, confirming, so an
-  /// older read that lands later cannot take it off the screen.
-  StageProgress? _stored(OutboxItem item, Map<String, dynamic>? body) {
-    final server = _game.server;
-    final raw = body?['progress'];
-    // Only if no /me/ was applied since the tap left: one that was (a read, a
-    // view) may hold a newer count than this answer; the tap then stays as it
-    // was shown, confirming, and the next count settles it.
-    final unchanged = _sentWith.remove(item.id) == _viewsApplied;
-    if (raw is! Map || server.stage != item.key || !unchanged) return null;
-    final progress = StageProgress.fromJson(raw.cast<String, dynamic>());
-    final stored = switch (item.request) {
-      ReadyRequest(:final ready) when body!['ready'] == ready =>
-        server.withStored(ready: ready, progress: progress),
-      VoteRequest(:final targetId, lock: true)
-          when body!['target_player_id'] == targetId &&
-              body['locked'] == true =>
-        server.withStored(
-          vote: MyVote.local(targetId, locked: true),
-          progress: progress,
-        ),
-      _ => null,
-    };
-    if (stored == null) return null;
-    _update((s) => s.copyWith(server: stored));
-    return progress;
-  }
-
-  /// The count heard while a tap of [lane] was out ([_heldProgress]), taken:
-  /// its answer settles it. Null for a lane that moves no count.
-  StageProgress? _settleHeard(OutboxLane lane) {
-    if (lane != OutboxLane.ready && lane != OutboxLane.vote) return null;
-    final heard = _heldProgress;
-    _heldProgress = null;
-    return heard;
-  }
-
-  OutboxItem _confirming(OutboxItem item) =>
-      item.copyWith(leg: Leg.confirming, confirmAfter: _sentFetches + 1);
-
-  /// The queued tap of [lane] goes out once nothing of its lane is in
-  /// flight; one asking for what was just confirmed is not sent again.
-  void _next(OutboxLane lane) {
-    if (!ref.mounted || state.value == null) return;
-    final box = _game.outbox;
-    final queued = box.queued(lane);
-    final current = box.current(lane);
-    if (queued == null || current?.leg == Leg.inFlight) return;
-    if (current?.leg == Leg.confirming && current!.request == queued.request) {
-      _setOutbox(box.withoutQueued(lane));
-      return;
-    }
-    final item = queued.copyWith(leg: Leg.inFlight);
-    _setOutbox(box.withCurrent(item).withoutQueued(lane));
-    unawaited(_send(item));
-  }
-
-  static bool _echoDiffers(StageRequest request, Map<String, dynamic>? body) =>
-      switch (request) {
-        ReadyRequest(:final ready) =>
-          body != null && body.containsKey('ready') && body['ready'] != ready,
-        VoteRequest(:final targetId) =>
-          body != null &&
-              body.containsKey('target_player_id') &&
-              body['target_player_id'] != targetId,
-        _ => false,
-      };
-
-  /// Whether `/me/` [server] shows [request] already stored.
-  static bool _landed(StageRequest request, GameMe server) => switch (request) {
-    ChooseRequest(:final stage, :final chosen) =>
-      server.prompt?.stage == stage && server.prompt!.chosen > chosen,
-    ReadyRequest(:final ready) => server.ready == ready,
-    VoteRequest(:final targetId, :final lock) =>
-      server.myVote == MyVote.local(targetId, locked: lock),
-    AckRequest(:final seen) => server.nightResultsSeen >= seen,
-  };
-
-  /// "Try again" for [lane]: `/me/` first; if it shows the lost request
-  /// stored, it landed and nothing is sent; otherwise the ORIGINAL request
-  /// goes again, unchanged. An unsent tap of an ended stage is gone.
-  Future<TapOutcome> retry(OutboxLane lane) async {
-    final item = state.value?.outbox.current(lane);
-    if (item == null || item.leg != Leg.unsent) {
-      return const Declined(DeclineReason.nothingToRetry);
-    }
-    await refresh();
-    if (!ref.mounted || state.value == null) {
-      return const Declined(DeclineReason.nothingToRetry);
-    }
-    final now = _game.outbox.current(lane);
-    if (now?.id != item.id || now!.leg != Leg.unsent) {
-      return const Declined(DeclineReason.notThisStage);
-    }
-    if (_landed(item.request, _game.server)) {
-      _setOutbox(_game.outbox.withCurrent(_confirming(item)));
-      return const Landed();
-    }
-    final again = item.copyWith(leg: Leg.inFlight);
-    _setOutbox(_game.outbox.withCurrent(again));
-    return Answered(await _send(again));
-  }
-
   /// The night board's Choose ([NightBoard.onChoose]; give it
   /// `TapOutcome.forBoard`): sends [picks] for the prompt of [stage], once
   /// per turn. A second press while that choose is out or chosen is
-  /// declined; after a lost answer it is the board's "Try again".
+  /// declined; once it is lost it is the board's "Try again".
   Future<TapOutcome> choose(String stage, List<NightPick> picks) async {
     final server = _game.server;
     final prompt = server.prompt;
@@ -278,7 +40,8 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
   }
 
   /// 04's "Ready" (true only: looking is one way) and 08's "Ready to vote"
-  /// (a toggle; taps in a row go out in order, the latest last).
+  /// (a toggle; taps in a row go out in order, the latest last). The same
+  /// again once it is lost is its "Try again".
   Future<TapOutcome> setReady(bool ready) async {
     final server = _game.server;
     final stage = server.stage;
@@ -288,8 +51,10 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
     if (server.inLook && !ready) {
       return const Declined(DeclineReason.lookIsFinal);
     }
+    final request = ReadyRequest(stage, ready: ready);
+    if (_isLost(OutboxLane.ready, request)) return retry(OutboxLane.ready);
     if (_game.me.ready == ready) return const Declined(DeclineReason.unchanged);
-    return _submit(OutboxLane.ready, stage, ReadyRequest(stage, ready: ready));
+    return _submit(OutboxLane.ready, stage, request);
   }
 
   /// 09: a tap on a row picks it (nobody else hears of it); [targetId] null
@@ -298,7 +63,8 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
   Future<TapOutcome> pickVote(int? targetId) => _vote(targetId, lock: false);
 
   /// 09: "Vote for {name}", or "Change to {name}" once given: it counts,
-  /// after any pick still on its way.
+  /// after any pick still on its way. The same again once it is lost is its
+  /// "Try again".
   Future<TapOutcome> lockVote(int? targetId) => _vote(targetId, lock: true);
 
   /// Why a tap on the vote is declined right now (the vote is over), or null
@@ -315,6 +81,9 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
   Future<TapOutcome> _vote(int? targetId, {required bool lock}) async {
     final declined = voteDeclined;
     if (declined != null) return Declined(declined);
+    final stage = _game.server.stage!;
+    final request = VoteRequest(stage, targetId: targetId, lock: lock);
+    if (_isLost(OutboxLane.vote, request)) return retry(OutboxLane.vote);
     final given = _game.me.myVote;
     if (given != null && given.locked) {
       if (!lock) return const Declined(DeclineReason.locked);
@@ -322,19 +91,13 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
         return const Declined(DeclineReason.unchanged);
       }
     }
-    final stage = _game.server.stage!;
-    return _submit(
-      OutboxLane.vote,
-      stage,
-      VoteRequest(stage, targetId: targetId, lock: lock),
-    );
+    return _submit(OutboxLane.vote, stage, request);
   }
 
   /// My night held for the first time this game: acknowledge every night
   /// result `/me/` lists. Every phone sends it once, results or not; whether
   /// it is done is read from `/me/` (`night_results_seen`), so a restart does
-  /// not send it again once the server has it. A lost one is sent again by
-  /// itself, with backoff.
+  /// not send it again once the server has it.
   Future<TapOutcome> acknowledgeNightResults() async {
     final server = _game.server;
     final count = server.nightResultCount;
@@ -485,6 +248,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier {
   /// follows (the table screen) and says why. For a game `/me/table/` does
   /// not name ([_named]) and no tap of this phone's: nothing (it stops).
   void _tableGone({bool tapped = false}) {
+    _dropTaps();
     if (!tapped && !_named) {
       _retryTimer?.cancel();
       _healTimer?.cancel();

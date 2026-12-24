@@ -2,12 +2,11 @@ part of 'live_game.dart';
 
 /// What comes in on the game's socket: this phone's own view, the table's
 /// events, the socket's own state, and the seat (`/me/table/`) kept with them:
-/// the half of [LiveGameNotifier] that hears (the other halves, in
-/// live_game.dart and live_game_taps.dart, read and send). One class in three
-/// files, so each can be read whole.
-mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
+/// the half of [LiveGameNotifier] that hears (live_game.dart reads,
+/// live_game_taps.dart and live_game_sending.dart send).
+mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   // What this half uses of the reading half, defined in [LiveGameNotifier]
-  // (the sending half's, [_LiveGameTaps], it reaches as its own).
+  // (the sending half's it reaches as its own).
   Future<void>? get _loop;
   abstract bool _wasDisconnected;
   abstract String? _tableAskedAt;
@@ -63,7 +62,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
           ? LiveGame._(server: me, outbox: Outbox.empty)
           : current.copyWith(
               server: me,
-              outbox: current.outbox.afterFetch(me, 0),
+              outbox: _afterRead(current.outbox.afterFetch(me, 0), me),
               tableClosed: false,
               fetchFailing: false,
             ),
@@ -159,8 +158,6 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
     if (table) _invalidateTable();
     unawaited(refresh());
     _reloadOutcome();
-    final lost = state.value?.outbox.current(OutboxLane.ack);
-    if (lost?.leg == Leg.unsent) unawaited(retry(OutboxLane.ack));
   }
 
   void _onConnection(WebSocketConnectionState? connection) {
@@ -178,6 +175,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
         // from a reopen the app's resume asked for: that resume reads the
         // table itself, so only `/me/` is read here.
         _healEverything(table: !_reopenedOnResume);
+        _lineIsBack();
         _reopenedOnResume = false;
       case WebSocketConnectionState.disconnected ||
           WebSocketConnectionState.reconnecting:
@@ -197,6 +195,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameTaps {
       return;
     }
     apply(event);
+    _lineHeard();
   }
 
   /// One socket event (public for tests that drive events directly).

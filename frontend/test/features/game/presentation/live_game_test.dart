@@ -284,7 +284,8 @@ void main() {
       expect(setup.posts('/action/'), 1);
     });
 
-    test('Try again after no answer: it had landed, nothing resent', () async {
+    test('no answer, but it had landed: the next /me/ says so, and nothing is '
+        'sent again', () async {
       final setup = await phone('me_choose_prompt_seer');
       setup.failPost('/action/');
       final stage = setup.game.me.stage!;
@@ -293,11 +294,18 @@ void main() {
         ChooseAnswer.notSent,
       );
       expect(setup.game.me.prompt!.used, isTrue, reason: 'still Chosen');
-      // It did arrive: /me/ says chosen 1 (> the request's 0).
+      // It did arrive: /me/ says chosen 1 (> the request's 0), while the
+      // answer to "Try again" is still out.
+      setup.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${setup.gameId}/action/',
+      );
       setup.answerMe(recordedMe('me_choose_chosen'));
       final again = await setup.notifier.choose(stage, picks);
       expect(again, isA<Landed>());
-      expect(setup.posts('/action/'), 1);
+      final sent = setup.posts('/action/');
+      await setup.wait(testHealTiming.maxRetry * 3);
+      expect(setup.posts('/action/'), sent);
       expect(setup.game.me.prompt!.used, isTrue);
     });
 
@@ -309,13 +317,14 @@ void main() {
         final stage = setup.game.me.stage!;
         await setup.notifier.choose(stage, picks);
         final firstBody = setup.lastBody('/action/');
+        final sent = setup.posts('/action/');
         setup.answerPost('/action/', 'game/choose_submitted_seer');
         // The board's Try again may carry other picks: the original goes.
         final again = await setup.notifier.choose(stage, const [SelfPick()]);
         expect(again.forBoard, ChooseAnswer.taken);
-        expect(setup.posts('/action/'), 2);
+        expect(setup.posts('/action/'), sent + 1);
         expect(setup.lastBody('/action/'), firstBody);
-        expect(setup.meFetches, greaterThanOrEqualTo(2), reason: 'fetch first');
+        expect(setup.meFetches, greaterThanOrEqualTo(2), reason: 'and a read');
       },
     );
 
@@ -523,6 +532,7 @@ void main() {
         'target_player_id': 29,
         'lock': true,
         'stage': setup.game.me.stage,
+        'asked': isA<int>(),
       });
     });
 
@@ -559,6 +569,7 @@ void main() {
         expect(setup.lastBody('/ready/'), {
           'ready': true,
           'stage': setup.game.me.stage,
+          'asked': isA<int>(),
         });
       },
     );
@@ -571,13 +582,15 @@ void main() {
       await setup.notifier.setReady(true);
       expect(setup.game.me.ready, isTrue);
       expect(setup.game.unsent, {OutboxLane.ready});
+      final (sent, body) = (setup.posts('/ready/'), setup.lastBody('/ready/'));
       setup.answerPost('/ready/', 'game/ready_talk');
       expect(
         (await setup.notifier.retry(OutboxLane.ready)).forBoard,
         ChooseAnswer.taken,
       );
       expect(setup.game.unsent, isEmpty);
-      expect(setup.posts('/ready/'), 2);
+      expect(setup.posts('/ready/'), sent + 1);
+      expect(setup.lastBody('/ready/'), body);
     });
 
     test('an unsent tap dies with its stage', () async {
@@ -585,13 +598,15 @@ void main() {
       setup.failPost('/ready/');
       await setup.notifier.setReady(true);
       expect(setup.game.unsent, {OutboxLane.ready});
+      final sent = setup.posts('/ready/');
       setup.answerMe(recordedMe('me_choose_prompt_seer'));
       setup.ws.addServerEvent(event('night_window_2'));
       await setup.settle();
       expect(setup.game.unsent, isEmpty);
       expect(setup.game.me.ready, isNull);
       expect(await setup.notifier.retry(OutboxLane.ready), isA<Declined>());
-      expect(setup.posts('/ready/'), 1);
+      await setup.wait(testHealTiming.maxRetry * 3);
+      expect(setup.posts('/ready/'), sent);
     });
   });
 

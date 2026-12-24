@@ -49,6 +49,36 @@ List<Object?> _bodies(ShellSetup s, String endpoint) => [
       r.data,
 ];
 
+/// When it was tapped, in every ready and vote (contract, section 9).
+final _asked = isA<int>();
+
+/// The same request goes again on "Try again" and lands: its copies so far
+/// get no answer, then [answer] does.
+Future<void> _tryAgainLands(
+  WidgetTester tester,
+  ShellSetup s,
+  String endpoint,
+  String answer,
+) async {
+  final replies = s.http.hold(
+    method: 'POST',
+    path: '/onuw/games/${s.gameId}$endpoint',
+  );
+  await tester.pump(testHealTiming.maxRetry);
+  s.answerPost(endpoint, answer);
+  final (sent, fetched) = (s.posts(endpoint), s.meFetches);
+  await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+  await tester.pump();
+  expect(s.posts(endpoint), sent + 1, reason: 'at once');
+  replies.releaseAll();
+  await s.settle(tester);
+  expect(s.posts(endpoint), sent + 1);
+  expect(s.meFetches, greaterThan(fetched), reason: 'read beside it');
+  final bodies = _bodies(s, endpoint);
+  expect(bodies, everyElement(equals(bodies.first)));
+  expect(said(BannerCopy.notSent), findsNothing);
+}
+
 /// The vote's slip of [name].
 VoteSlip _row(WidgetTester tester, String name) =>
     tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name));
@@ -181,8 +211,8 @@ void main() {
       replies.releaseAll();
       await s.settle(tester);
       expect(_bodies(s, '/ready/'), [
-        {'ready': true, 'stage': me['stage']},
-        {'ready': false, 'stage': me['stage']},
+        {'ready': true, 'stage': me['stage'], 'asked': _asked},
+        {'ready': false, 'stage': me['stage'], 'asked': _asked},
       ]);
       expect(_button(tester), TalkCopy.readyToVote);
       await s.close(tester);
@@ -264,6 +294,7 @@ void main() {
       expect(_bodies(s, '/ready/').single, {
         'ready': false,
         'stage': recordedMe('me_talk_ready')['stage'],
+        'asked': _asked,
       });
       await s.close(tester);
     });
@@ -288,8 +319,8 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Try again only when no answer came; it reads /me/ and sends '
-        'the original again', (tester) async {
+    testWidgets('Try again only when no answer came; it sends the '
+        'original again and reads /me/', (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_discussion_choose_seer'),
@@ -303,15 +334,7 @@ void main() {
       expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
 
-      s.answerPost('/ready/', 'game/ready_talk');
-      final fetched = s.meFetches;
-      await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
-      await s.settle(tester);
-      expect(s.meFetches, greaterThan(fetched));
-      final bodies = _bodies(s, '/ready/');
-      expect(bodies, hasLength(2));
-      expect(bodies.last, bodies.first);
-      expect(said(BannerCopy.notSent), findsNothing);
+      await _tryAgainLands(tester, s, '/ready/', 'game/ready_talk');
       await s.close(tester);
     });
 
@@ -545,8 +568,14 @@ void main() {
           'target_player_id': sheet.cleo.id,
           'lock': false,
           'stage': me['stage'],
+          'asked': _asked,
         },
-        {'target_player_id': sheet.cleo.id, 'lock': true, 'stage': me['stage']},
+        {
+          'target_player_id': sheet.cleo.id,
+          'lock': true,
+          'stage': me['stage'],
+          'asked': _asked,
+        },
       ]);
       _expectAtRest(tester);
       final container = ProviderScope.containerOf(
@@ -607,8 +636,18 @@ void main() {
       await s.settle(tester);
       _expectGivenTo(tester, sheet.cleo.name);
       expect(_bodies(s, '/vote/'), [
-        {'target_player_id': null, 'lock': true, 'stage': me['stage']},
-        {'target_player_id': sheet.cleo.id, 'lock': true, 'stage': me['stage']},
+        {
+          'target_player_id': null,
+          'lock': true,
+          'stage': me['stage'],
+          'asked': _asked,
+        },
+        {
+          'target_player_id': sheet.cleo.id,
+          'lock': true,
+          'stage': me['stage'],
+          'asked': _asked,
+        },
       ]);
       await s.close(tester);
     });
@@ -629,8 +668,18 @@ void main() {
       await s.settle(tester);
       _expectGivenTo(tester, VoteCopy.noOne);
       expect(_bodies(s, '/vote/'), [
-        {'target_player_id': null, 'lock': false, 'stage': me['stage']},
-        {'target_player_id': null, 'lock': true, 'stage': me['stage']},
+        {
+          'target_player_id': null,
+          'lock': false,
+          'stage': me['stage'],
+          'asked': _asked,
+        },
+        {
+          'target_player_id': null,
+          'lock': true,
+          'stage': me['stage'],
+          'asked': _asked,
+        },
       ]);
       await s.close(tester);
     });
@@ -721,13 +770,7 @@ void main() {
       expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_phase(tester), ButtonPhase.done, reason: 'still shown');
 
-      s.answerPost('/vote/', 'game/vote_locked');
-      await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
-      await s.settle(tester);
-      final bodies = _bodies(s, '/vote/');
-      expect(bodies, hasLength(2));
-      expect(bodies.last, bodies.first);
-      expect(said(BannerCopy.notSent), findsNothing);
+      await _tryAgainLands(tester, s, '/vote/', 'game/vote_locked');
       await s.close(tester);
     });
 

@@ -328,6 +328,7 @@ void main() {
       expect(s.lastBody('/ready/'), {
         'stage': recordedMe('me_look_stage')['stage'],
         'ready': true,
+        'asked': isA<int>(),
       });
       replies.releaseAll();
       await s.settle(tester);
@@ -416,7 +417,9 @@ void main() {
     });
 
     testWidgets('a Ready that got no answer: "Not sent." and Try again, '
-        'which reads /me/ before sending again', (tester) async {
+        'which sends the same again at once and reads /me/ beside it', (
+      tester,
+    ) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_look_stage'),
@@ -431,12 +434,23 @@ void main() {
       expect(said(BannerCopy.notSent), findsOneWidget);
       expect(_button(tester), CommonCopy.readyDone, reason: 'still shown');
 
+      final body = s.lastBody('/ready/');
+      final replies = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/ready/',
+      );
+      await tester.pump(testHealTiming.maxRetry);
       s.answerPost('/ready/', 'game/ready_look');
-      final fetched = s.meFetches;
+      final (sent, fetched) = (s.posts('/ready/'), s.meFetches);
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+      await tester.pump();
+      expect(s.posts('/ready/'), sent + 1);
+      expect(s.lastBody('/ready/'), body);
+      expect(said(BannerCopy.notSent), findsNothing);
+      replies.releaseAll();
       await s.settle(tester);
       expect(s.meFetches, greaterThan(fetched));
-      expect(s.posts('/ready/'), 2);
+      expect(s.posts('/ready/'), sent + 1);
       expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
     });
@@ -575,10 +589,19 @@ void main() {
       expect(_button(tester), NightCopy.chosen);
       final first = s.lastBody('/action/');
 
+      final replies = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/action/',
+      );
+      await tester.pump(testHealTiming.maxRetry);
       s.answerPost('/action/', 'game/choose_submitted_seer');
+      final sent = s.posts('/action/');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+      await tester.pump();
+      expect(s.posts('/action/'), sent + 1);
+      replies.releaseAll();
       await s.settle(tester);
-      expect(s.posts('/action/'), 2);
+      expect(s.posts('/action/'), sent + 1);
       expect(s.lastBody('/action/'), first);
       expect(said(BannerCopy.notSent), findsNothing);
       await s.close(tester);
