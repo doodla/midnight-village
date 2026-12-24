@@ -23,6 +23,7 @@ class OwnNightCard extends StatelessWidget {
     required this.selected,
     required this.teaching,
     this.asks = false,
+    this.lifts = 0,
     required this.onTap,
   });
 
@@ -37,6 +38,7 @@ class OwnNightCard extends StatelessWidget {
   final bool selected;
   final bool teaching;
   final bool asks;
+  final int lifts;
   final VoidCallback onTap;
 
   /// It is where 04's card lands as the night opens (`CardFlight`): carried
@@ -69,6 +71,7 @@ class OwnNightCard extends StatelessWidget {
       selected: selected,
       hold: teaching,
       asks: asks,
+      lifts: lifts,
       semanticLabel: NightCopy.you,
       onTap: onTap,
     ),

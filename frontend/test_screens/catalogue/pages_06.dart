@@ -57,11 +57,19 @@ final _pages06 = <ScreenEntry>[
   }),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
+    '-not-yet': pumpNightNotYet,
     '-sleeper': pumpNightSleeper,
     '-sleeper-x1.6': const _AtText(1.6, pumpNightSleeper),
     '-sleeper-held': const _NoMain(_asleep, pumpNightSleeperHeld),
     '-sleeper-looked': const _NoMain(_asleep, pumpNightSleeperLooked),
     '-picked': pumpNightPicked,
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpNightTapped(tester, Sent.onItsWay),
+    ),
+    '-not-sent': (tester) => pumpNightTapped(tester, Sent.lost),
+    '-center-not-sent': (tester) =>
+        pumpNightTapped(tester, Sent.lost, center: true),
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
     '-troublemaker': (tester) =>

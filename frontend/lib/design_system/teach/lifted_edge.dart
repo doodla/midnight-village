@@ -10,12 +10,21 @@ import '../layout/space.dart';
 /// A card asking to be looked at: its lower edge comes a little off the
 /// table, as a thumb lifts a card to peek at it, and lies down again. Once as
 /// the screen comes to rest, once more if it still [asks] after [again], and
-/// no more. What is under it is never drawn, only its shadow. Every phone's
+/// no more; and at every tap that opens nothing ([lifts]), so a tap shows what
+/// a hold will do. What is under it is never drawn, only its shadow. Every phone's
 /// card does the same, whatever the role. Reduce motion: it lies still.
 class LiftedEdge extends StatefulWidget {
-  const LiftedEdge({super.key, required this.asks, required this.child});
+  const LiftedEdge({
+    super.key,
+    this.asks = false,
+    this.lifts = 0,
+    required this.child,
+  });
 
   final bool asks;
+
+  /// Counts the taps it answers: one more, and it lifts.
+  final int lifts;
   final Widget child;
 
   static const first = Duration(milliseconds: 400);
@@ -75,16 +84,22 @@ class _LiftedEdgeState extends State<LiftedEdge>
   void _begin() {
     if (_begun) return;
     _begun = true;
+    _ask();
+  }
+
+  void _ask() {
+    _next?.cancel();
     _next = Timer(LiftedEdge.first, () {
+      if (!widget.asks) return;
       _play();
-      _next = Timer(LiftedEdge.again, _play);
+      _next = Timer(LiftedEdge.again, () {
+        if (widget.asks) _play();
+      });
     });
   }
 
   void _play() {
-    if (!mounted || !widget.asks || MediaQuery.disableAnimationsOf(context)) {
-      return;
-    }
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
     _clock.forward(from: 0);
   }
 
@@ -92,6 +107,8 @@ class _LiftedEdgeState extends State<LiftedEdge>
   void didUpdateWidget(LiftedEdge old) {
     super.didUpdateWidget(old);
     if (old.asks && !widget.asks) _clock.value = 1;
+    if (!old.asks && widget.asks && _begun) _ask();
+    if (old.lifts != widget.lifts) _play();
   }
 
   @override

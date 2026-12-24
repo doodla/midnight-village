@@ -69,8 +69,9 @@ class VoteRows extends StatefulWidget {
   /// Whether a tap would be taken now; a declined tap ticks nothing.
   final bool Function() accepts;
 
-  /// Told after each new measurement whether every row is in view with no
-  /// scroll.
+  /// Told after each layout whether every row is in view with no scroll: who
+  /// asks may have forgotten the answer while the room stayed the same (a very
+  /// short phone's board keeps its least height).
   final ValueChanged<bool>? onFits;
 
   /// Every size, tallest first, with the gap it is set at.
@@ -222,9 +223,6 @@ class _VoteRowsState extends State<VoteRows> {
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
     _measured = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onFits?.call(_layout.fits);
-    });
     return _layout = (
       size: size,
       gap: gap,
@@ -241,6 +239,9 @@ class _VoteRowsState extends State<VoteRows> {
         context,
         room.biggest,
       );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onFits?.call(_layout.fits);
+      });
       final column = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

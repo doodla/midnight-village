@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -128,6 +129,12 @@ void main() {
     final frames = <int, _Frame>{0: _Frame(tester)};
     for (var at = 16; at < Motion.dawn.inMilliseconds; at += 16) {
       await tester.pump(_ms * 16);
+      // Landed: the envelope opens for the Seer's card, a motion of its own.
+      final note = find.byType(SealedNote).evaluate().firstOrNull?.widget;
+      if (note is SealedNote && note.open) {
+        expect(at, greaterThan(Motion.dawn.inMilliseconds - 100));
+        break;
+      }
       frames[at] = _Frame(tester);
     }
     await tester.pump(Motion.dawn);

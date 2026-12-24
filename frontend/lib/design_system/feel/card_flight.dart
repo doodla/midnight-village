@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'foot_guard.dart';
 import '../layout/space.dart';
 import 'phase_change.dart';
 
@@ -331,7 +332,9 @@ class _CardFlightToState extends State<CardFlightTo>
       _ => const SizedBox.shrink(),
     },
     child: Listener(
-      onPointerDown: (_) => _land(),
+      onPointerDown: (down) {
+        if (!FootGuard.dropped(down)) _land();
+      },
       child: _SpotScope(spot: _spot, child: widget.child),
     ),
   );

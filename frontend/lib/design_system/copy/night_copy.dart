@@ -97,6 +97,11 @@ abstract final class NightCopy {
   static const loneWerewolfTitle = Words._('See 1 center card');
   static const doppelgangerTitle = Words._("Copy a player's role");
 
+  /// The title on every other phone while the Doppelganger looks: their part
+  /// is still to come, and the number counts until it does (three of five
+  /// readers could not tell under "The village sleeps", six of six could here).
+  static const nightFalls = Words._('Night is falling');
+
   /// The tag over the role a Doppelganger copied, on the card it is now.
   static const youAreNow = Words._('You are now');
 

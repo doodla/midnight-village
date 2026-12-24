@@ -72,7 +72,7 @@ void main() {
       };
       expect(totals, {
         'werewolf': 21,
-        'minion': 26,
+        'minion': 27,
         'villager': 15,
         'seer': 20,
         'robber': 22,

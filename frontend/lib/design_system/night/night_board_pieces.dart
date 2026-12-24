@@ -10,7 +10,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   abstract List<NightPick> _picks;
   bool get _opened;
   bool get _peeked;
-  bool get _looked;
+  bool get _asksToLook;
+  int get _lifts;
   void _looks();
   void _shows(bool shown);
   GlobalKey get _clock;
@@ -347,7 +348,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 owner: seat.token,
                 selected: _picks.contains(const SelfPick()),
                 teaching: teaching,
-                asks: widget.prompt.sleeps && !_looked,
+                asks: _asksToLook,
+                lifts: _lifts,
                 onTap: pick,
               ),
             ),

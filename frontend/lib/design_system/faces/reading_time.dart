@@ -2,6 +2,10 @@ import 'package:flutter/painting.dart' show TextScaler;
 
 import 'face_content.dart';
 
+/// A touch this soon after a card covered itself was meant for the card: what
+/// lies there now leaves it alone.
+const lateTouch = Duration(milliseconds: 350);
+
 extension ReadingTime on FaceContent {
   /// How long a card that covers itself stays up to be read: a moment to
   /// find it and a time for each word on it, longer at a larger text size;

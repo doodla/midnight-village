@@ -15,6 +15,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.db.models import Exists, OuterRef, QuerySet
+
+from apps.core.models import LobbyMember
 from apps.core.presence import (  # noqa: F401  (re-exported)
     beat_frame,
     check_key,
@@ -23,7 +26,7 @@ from apps.core.presence import (  # noqa: F401  (re-exported)
     ensure_check_timer,
     heartbeat_loop,
     heartbeat_seconds,
-    next_check_delay,
+    look_again,
     seconds_since_newest,
     stale_seconds,
 )
@@ -57,20 +60,21 @@ def connected_user_ids(*, game_id: Any) -> set[int]:
     return set(fresh_rows(game_id=game_id).values_list("user_id", flat=True))
 
 
-def at_the_table(lobby_id: Any) -> set[int]:
-    """Users with a fresh socket on the lobby or on any game of it, in one query: a
-    phone still on the last game's end board has no lobby socket."""
+def with_at_the_table(members: QuerySet[LobbyMember]) -> QuerySet[LobbyMember]:
+    """Read lobby members with ``at_the_table`` set on each: a fresh socket on the
+    lobby or on any game of it (a phone still on the last game's end board has no
+    lobby socket)."""
     from .models import SocketPresence
 
+    in_the_lobby = lobby_rows().filter(
+        lobby_id=OuterRef("lobby_id"), user_id=OuterRef("user_id")
+    )
     on_a_game = SocketPresence.objects.filter(
-        game__lobby_id=lobby_id, last_seen__gte=cutoff()
+        game__lobby_id=OuterRef("lobby_id"),
+        user_id=OuterRef("user_id"),
+        last_seen__gte=cutoff(),
     )
-    in_the_lobby = lobby_rows(lobby_id=lobby_id)
-    return set(
-        in_the_lobby.values_list("user_id", flat=True).union(
-            on_a_game.values_list("user_id", flat=True)
-        )
-    )
+    return members.annotate(at_the_table=Exists(in_the_lobby) | Exists(on_a_game))
 
 
 def annotate(player_roles: list, game_id: Any) -> list:

@@ -31,6 +31,9 @@ void main() {
       await stirred(0);
       final shut = tester.getRect(find.byType(YouSeal));
       final note = tester.getRect(find.byType(SealedNote));
+      final words = tester.getRect(find.text('My night'));
+      expect(words.center.dx, closeTo(note.center.dx, 0.5));
+      expect(low && words.left < shut.right, isFalse, reason: 'on the seal');
 
       await stirred(1);
       await tester.pump();

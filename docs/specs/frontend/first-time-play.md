@@ -27,34 +27,34 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
    is still to go, the same on every phone (owner, 8 December 2026: wherever readying or voting is a thing, everyone
-   must see who is pending; spec #405; December 2026: he ranked five designs blind and put this one first, the row of
-   seals without names last). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
+   must see who is pending; spec #405). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
    (`WaitingMark`), whole on the paper at the end of the name's tag or row. Its shape says it, never colour alone;
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
-     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; where it saves a line, a
-     short name goes up into an earlier line's gap. Where names need more room the deck's portraits are smaller, then My night is
+     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
+     short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
-     names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px, so nobody still to go
-     has to be searched for.
+     names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
-     name is on no row, and the plaque asks for your vote. The rows never change places, since a given vote can still
-     be changed. Where they do not all fit, whoever is still to vote is on the screen without a scroll all the same:
+     name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
+     fit, whoever is still to vote is on screen without a scroll:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
-     same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
+     same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
-     words, no dots (names and count say it already). When the server does not say who is pending, the tags are plain
-     and the count says it alone.
+     words. When the server does not say who is pending, the tags are plain and the count says it alone.
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
      moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
-     04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
+     04 and 09, on bone paper on 08, where a tap still takes it back.
+   - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
+     gone. Until then the button stays down with its words and takes no second tap; lost, it says
+     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only questions are "Who dies
    today?" and `NightCopy.whoIsWithYou`. Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -78,7 +78,8 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
-up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
+up). A tap shows it too, for its reading time or until the next tap: one gesture for 04's card, "You" on 06 and 08's My night.
+Only while "You" can still be picked is a tap on it a pick. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
@@ -164,8 +165,8 @@ On a Doppelganger's card her new role is the news: it leads, the same cards smal
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
 2. Doppelganger "Act as that role": a copied Werewolf, Mason or Insomniac acts later, not at once.
-3. Minion with no Werewolf player: she wins when a player other than her and the Tanner dies, loses when the Tanner
-   dies; "another dies, not the Tanner" says that.
+3. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if he dies too.
+   Unsaid: a Doppelganger's second Minion does not count.
 4. Hunter "your pick": an unlocked pick counts too, so "pick" is exact. It sits under `DeckCopy.vote`: he sleeps.
 5. Insomniac "At dawn": the end of window 2.
 6. Robber and Drunk carry the Village line, because the shared line covers their change of team.
@@ -188,6 +189,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The scan glyph is not locked by an empty name (a guest told "scan to join" scans first; the name is asked after),
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
+- The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
+  Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
@@ -229,7 +232,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Opens by holding any role card (03, the 02 strip, the 08 deck). Pass: "Read, then Close."
 
 **04 Your card**
-- Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
+- Hold the card, or tap it. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
   `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
   After Ready the count alone stands there, with a check (rule 8). The tags' room is the whole table's from the first frame, so
@@ -260,7 +263,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **08 Talk**
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
-- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count is on it (rule 8).
+- `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back (a double tap is one tap); the count is on it (rule 8).
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
@@ -271,7 +274,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   the night has open stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
   keeps it. News the night's end brings (the Insomniac's look) comes out of My night and goes back. Ready answers
-  all the while.
+  all the while. A phone that slept or was offline as 08 opened plays no card.
 - **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
@@ -285,15 +288,15 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
-- Pass: "Talk; hold My night."
+- Pass: "Talk; tap or hold My night."
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
 - **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-- Who is still to vote (rule 8) is at the end of their own row, never whom anyone chose. A row keeps its place and
-  size whoever has voted, and stays tappable, also of a player who left. At rest the plaque says the count, or
-  `VoteCopy.voted` where there is none.
+  A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
+- Who is still to vote is rule 8's. A player who left stays tappable. At rest the
+  plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
 
 **10: the end board**
@@ -332,13 +335,12 @@ for eight.
 
 **Every stage-scoped request names its stage.** `/me/` carries an opaque `stage` that changes whenever what a tap
 would mean changes; a request for a stage that has passed is `409 wrong_stage`, the same for every role, and does
-nothing: a late tap never lands in the next stage.
+nothing. Where the server then acts for the player (a late Drunk), the board lifts what it took.
 
 **No delays, and no assumed lengths.** Every length is the table's setting (the defaults are the server's).
 
-- **The phone never waits for the answer to change what others can see.** On Choose the picks clear and the button
-  locks at once, on every phone. The server does the same reads for every role; timing the network is outside what
-  this app defends against.
+- **Choose goes down in the tap's own frame, alike on every phone.** The server does the same
+  reads for every role; network timing is outside what this app defends against.
 - **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
   is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
@@ -378,7 +380,9 @@ the Doppelganger; no sound or vibration at night.
   read; `NightCopy.noChoice` answers it where nobody is. The card lifts its lower
   edge once, once more if nobody looks, then never. A tap on the card or the button shows it: one height for every
   sleeper, covered at a tap or after its reading time, kept by a resting finger, open again at will. The foot is empty
-  meanwhile, then `NightCopy.nothingToDo`. Nothing is sent and nobody waits for it: a window waits only for phones
+  meanwhile, then `NightCopy.nothingToDo`. While the Doppelganger looks (window 1) nobody has been told who is with
+  them, so nobody is asked: the title is
+  `NightCopy.nightFalls`, the hourglass stands in the button's place (no words, no paper), and a look then does not count. Nothing is sent and nobody waits for it: a window waits only for phones
   WITH a choice.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.

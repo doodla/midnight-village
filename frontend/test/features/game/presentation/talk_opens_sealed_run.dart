@@ -3,6 +3,13 @@
 // beside the phone can read its night from it. Held, it shows; let go, it
 // hides; the first hold is the ack. Nothing on it at rest tells a role that
 // woke from one that slept: the seal stirs for the unlearned hold alone.
+//
+// Its four comparisons (the hold learned or not, on two phones) are long, so
+// each is a part, one test file each (`talk_opens_sealed_1of4_test.dart` ...),
+// which run side by side; the first part has the rest too. A comparison is
+// never cut: its roles share one recording of what they are compared with.
+// talk_opens_sealed_all.dart is every part in one file, for a deliberate
+// break to run one named test of it.
 
 import 'dart:math' as math;
 
@@ -27,6 +34,7 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
 import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
@@ -77,9 +85,9 @@ TalkView? _talkAt(Element? at) => at?.widget as TalkView?;
 
 Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;
 
-/// 08 before a hold, under each recorded night against another seat at its
+/// 08 before a hold or a tap on My night, under each recorded night against another seat at its
 /// table (one that slept, when the table has one): the same in every frame,
-/// and after a short tap or a hold on any part (owner, 29 November 2026:
+/// and after a short tap or a hold on any other part (owner, 29 November 2026:
 /// "Hide it until I hold").
 final _sealed = SameForEveryRole(
   what: '08 before a hold',
@@ -125,6 +133,11 @@ final _sealed = SameForEveryRole(
     HoldToReveal:
         'holding My night is the reveal: what it shows is the night itself '
         '(held by the tests above)',
+  },
+  noTap: const {
+    HoldToReveal:
+        'a tap on My night is the reveal too, for a moment (the owner\'s rule '
+        'on secrets; held by the tests above)',
   },
 );
 
@@ -196,12 +209,43 @@ void _sealedNow(Duration t) {
   if (find.byType(TalkView).evaluate().isNotEmpty) _expectSealed('at $t');
 }
 
-void main() {
+/// How many parts the comparisons are dealt over.
+const talkOpensSealedParts = 4;
+
+/// The `main` of part [part] (1 to [talkOpensSealedParts]), or of every part (null).
+void runTalkOpensSealed(int? part) {
   test('every role has a recorded talk', () {
     expect(_talks.length, greaterThan(20));
     expect(_talks, contains(_slept));
   });
 
+  if (part == null || part == 1) {
+    _everyRoleSealed();
+    _fromTheNightBoard();
+  }
+  var dealt = 0;
+  bool mine() => dealt++ % talkOpensSealedParts == part! - 1;
+  for (final (cues, learned) in [
+    ('learned', Cue.values.toSet()),
+    ('not learned', <Cue>{}),
+  ]) {
+    for (final (at, phone) in [
+      ('', _large),
+      (', the smallest phone and largest text', _small),
+    ]) {
+      if (part != null && !mine()) continue;
+      sameForEveryRole(
+        _sealed,
+        label: ', the hold $cues$at',
+        roles: _talks,
+        pump: _talkOf(learned, phone),
+        everyFrame: _sealedNow,
+      );
+    }
+  }
+}
+
+void _everyRoleSealed() {
   for (final name in _talks) {
     testWidgets('$name: sealed from the first frame and at rest; held it '
         'shows and acknowledges; let go it hides', (tester) async {
@@ -225,28 +269,45 @@ void main() {
       _expectSealed('let go');
       await s.settle(tester);
       expect(s.posts('/night-results/seen/'), 1, reason: 'the first hold');
+
+      await pressLikeAFinger(tester, find.byType(SealedNote));
+      await tester.pump();
+      expect(find.byType(NightStoryView), findsOneWidget, reason: 'tapped');
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      _expectSealed('it covers by itself');
       await s.close(tester);
     });
-  }
 
-  for (final (cues, learned) in [
-    ('learned', Cue.values.toSet()),
-    ('not learned', <Cue>{}),
-  ]) {
-    for (final (at, phone) in [
-      ('', _large),
-      (', the smallest phone and largest text', _small),
-    ]) {
-      sameForEveryRole(
-        _sealed,
-        label: ', the hold $cues$at',
-        roles: _talks,
-        pump: _talkOf(learned, phone),
-        everyFrame: _sealedNow,
-      );
-    }
+    testWidgets('$name: the first tap on My night shows it, taught or not', (
+      tester,
+    ) async {
+      for (final learned in [Cue.values.toSet(), <Cue>{}]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe(name),
+          learned: learned,
+          before: _answerAck,
+        );
+        await s.settle(tester);
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byType(NightStoryView),
+          findsOneWidget,
+          reason: learned.isEmpty ? 'not taught' : 'taught',
+        );
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump();
+        _expectSealed('it covers by itself');
+        await s.close(tester);
+      }
+    });
   }
+}
 
+void _fromTheNightBoard() {
   const seer = 'me_discussion_choose_seer';
   sameForEveryRole(
     _sealed.narrowed(

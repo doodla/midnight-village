@@ -492,6 +492,22 @@ class TestTheDeal:
 
         assert t.me("ana")["progress"]["gone"] == [t.dov]
 
+    def test_a_practice_player_is_never_shown_as_gone_in_a_long_talk(
+        self, table: Any
+    ) -> None:
+        """Its own ready counts as a sign of life for a while: this is long after."""
+        t = table(roles={}, discussion_seconds=0)
+        t.practice(on=True)
+        t.practice(count=1)
+        t.dealt(*HAND, "Villager")
+        t.open("ana", "ben", "cleo")
+        t.at("talk")
+
+        t.later(1000)
+
+        progress = t.me("ana")["progress"]
+        assert (progress["gone"], progress["needed"]) == ([t.dov], 4)
+
     def test_the_deal_says_nothing_about_who_hosts(self, table: Any) -> None:
         t = table().dealt()
         assert games.hooks_for(t.lobby_row).disconnect_stamps(t.lobby_row) == {}

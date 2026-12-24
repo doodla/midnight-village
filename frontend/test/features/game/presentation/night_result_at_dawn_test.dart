@@ -6,6 +6,8 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
+import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
+import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -30,8 +32,10 @@ import '../../../helpers/shell_setup.dart';
 Finder get _held => find.byType(HeldFace);
 
 /// The night's card, over the talk.
-Finder get _letter =>
-    find.descendant(of: find.byType(Flow), matching: find.byType(HeldFace));
+Finder get _letter => find.descendant(
+  of: find.byType(CustomSingleChildLayout),
+  matching: find.byType(HeldFace),
+);
 
 NightBoard get _board =>
     find.byType(NightBoard).evaluate().single.widget as NightBoard;
@@ -315,6 +319,14 @@ Future<void> _herNight(
 
   if (close == _Close.talk) {
     _dawn(s, herTalk(role, turn));
+    // Open as the day comes, it is there in every frame of it. (A copied
+    // Insomniac's look is news: it comes out of My night.)
+    if (open && role != RoleId.insomniac) {
+      for (var ms = 0; ms < 3000; ms += 50) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(_held, findsWidgets, reason: 'no card $ms ms into the dawn');
+      }
+    }
     await _wait(tester, s);
     // A copied Insomniac looks as the night ends.
     if (open || role == RoleId.insomniac) {
@@ -350,6 +362,28 @@ void main() {
         await tester.pump();
         _dawn(s, recordedMe(role.talk));
         await _readOnTheTalk(tester, s);
+        await s.close(tester);
+      });
+    }
+
+    for (final role in _roles) {
+      testWidgets('${role.name}: tapped and never confirmed, played as the '
+          'night ends', (tester) async {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe(role.night),
+          learned: Cue.values.toSet(),
+        );
+        await s.settle(tester);
+        s.answerPost('/night-results/seen/', 'game/night_results_seen');
+        for (final pick in role.picks) {
+          await pressLikeAFinger(tester, find.text(pick).last);
+          await tester.pump();
+        }
+        _dawn(s, recordedMe(role.talk));
+        await _wait(tester, s);
+        expect(_letter, findsOneWidget, reason: 'out of My night');
+        await _fold(tester, s);
         await s.close(tester);
       });
     }
@@ -481,9 +515,94 @@ void main() {
       s.answerPost('/ready/', 'game/ready_talk');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
-      expect(tester.widget<TalkView>(find.byType(TalkView)).me.ready, isTrue);
+      expect(s.posts('/ready/'), 1);
       expect(_letter, findsOneWidget, reason: 'the card is still read');
       await s.settle(tester);
+      await s.close(tester);
+    });
+
+    testWidgets('with reduce motion it stands over the talk at once; a touch '
+        'puts it in, and the deck under it answers the next', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_seer'),
+        learned: Cue.values.toSet(),
+        disableAnimations: true,
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      _dawn(s, recordedMe('me_discussion_choose_seer'));
+      await s.settle(tester);
+      expect(find.byType(NightBoard), findsNothing);
+      expect(_letter, findsOneWidget);
+      s.answerPost('/ready/', 'game/ready_talk');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      expect(s.posts('/ready/'), 1);
+      expect(_letter, findsOneWidget);
+      await tester.pump(NightCardOver.firstMoment);
+      await pressLikeAFinger(tester, _letter);
+      await s.settle(tester);
+      expect(_held, findsNothing);
+      await pressLikeAFinger(tester, find.byType(DeckPile).first);
+      await s.settle(tester);
+      expect(find.byType(RoleSheetBody), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('a phone that sleeps through the dawn wakes with its card in '
+        'My night; one that looked away and came back sees it', (tester) async {
+      void app(List<AppLifecycleState> states) =>
+          states.forEach(tester.binding.handleAppLifecycleStateChanged);
+      const away = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      const back = [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ];
+      for (final early in [true, false]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_choose_prompt_insomniac'),
+          learned: Cue.values.toSet(),
+        );
+        await s.settle(tester);
+        s.answerPost('/night-results/seen/', 'game/night_results_seen');
+        app(away);
+        if (early) {
+          app(back);
+          s.resume();
+          await s.settle(tester);
+        }
+        _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+        if (!early) {
+          s.slept = const Duration(seconds: 40);
+          app(back);
+          s.resume();
+        }
+        await _wait(tester, s);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        expect(_letter, early ? findsOneWidget : findsNothing);
+        if (early) await _fold(tester, s);
+        await s.close(tester);
+      }
+    });
+
+    testWidgets('a phone that loads into the talk plays no card', (
+      tester,
+    ) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_discussion_choose_robber'),
+        learned: Cue.values.toSet(),
+      );
+      await _wait(tester, s);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(_held, findsNothing);
       await s.close(tester);
     });
 
@@ -527,6 +646,169 @@ void main() {
           }
         }
       }
+    }
+  });
+
+  /// [check], its phone closed whatever it finds.
+  Future<void> end(
+    WidgetTester tester,
+    ShellSetup s,
+    void Function() check,
+  ) async {
+    try {
+      check();
+    } finally {
+      await tester.pump(const Duration(seconds: 25));
+      await s.close(tester);
+    }
+  }
+
+  testWidgets('a card put away by a finger still down as the dawn comes '
+      'does not come back', (tester) async {
+    final (s, held) = await _pressed(tester, _roles.first);
+    held.releaseAll();
+    await s.settle(tester);
+    final finger = await tester.startGesture(const Offset(10, 300));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(_held, findsNothing, reason: 'the touch put it away');
+    _dawn(s, recordedMe(_roles.first.talk));
+    await tester.pump(const Duration(milliseconds: 40));
+    await finger.up();
+    await _wait(tester, s);
+    final back = _letter.evaluate().length;
+    await end(tester, s, () => expect(back, 0, reason: 'it came back'));
+  });
+
+  testWidgets('a card open on a board kept from window 1 stays through '
+      'the dawn', (tester) async {
+    final (s, _) = await _pressed(tester, _followUp);
+    s.answerPost('/night-results/seen/', 'game/night_results_seen');
+    final w2 = recordedMe(_followUp.talk);
+    s.answerMe(w2);
+    s.ws
+      ..addServerEvent(
+        ContractSamples.map('ws/game/night_window_2_doppelganger'),
+      )
+      ..addServerEvent(GameEvents.ownView(w2));
+    await _wait(tester, s);
+    expect(_held, findsOneWidget, reason: 'open on the kept board');
+    _dawn(s, recordedMe('me_discussion_choose_doppelganger'));
+    var gone = 0;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (_held.evaluate().isEmpty) gone += 100;
+    }
+    await end(tester, s, () => expect(gone, 0, reason: 'ms with no card'));
+  });
+
+  testWidgets('slept through the dawn, the view and the read before one '
+      'frame: no card', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_insomniac'),
+      learned: Cue.values.toSet(),
+    );
+    await s.settle(tester);
+    s.answerPost('/night-results/seen/', 'game/night_results_seen');
+    const l = AppLifecycleState.values;
+    for (final x in [l[2], l[3], l[4], l[3], l[2], l[1]]) {
+      if (x == l[3] && tester.binding.lifecycleState == l[4]) {
+        s.answerMe(recordedMe('me_discussion_choose_insomniac'));
+      }
+      tester.binding.handleAppLifecycleStateChanged(x);
+    }
+    s.slept = const Duration(seconds: 40);
+    s.ws.addServerEvent(
+      GameEvents.ownView(recordedMe('me_discussion_choose_insomniac')),
+    );
+    s.resume();
+    await tester.idle();
+    await tester.idle();
+    await _wait(tester, s);
+    final n = _letter.evaluate().length;
+    await end(tester, s, () => expect(n, 0, reason: 'a card played'));
+  });
+
+  testWidgets('awake, offline 40 s across the dawn, reconnected into the '
+      'talk: no card', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_insomniac'),
+      learned: Cue.values.toSet(),
+    );
+    await s.settle(tester);
+    s.socket(connected: true);
+    await s.settle(tester);
+    s.answerPost('/night-results/seen/', 'game/night_results_seen');
+    s.failMe();
+    s.http.answer('GET', '/me/table/', 'Server Error', status: 503);
+    s.socket(connected: false);
+    for (var i = 0; i < 40; i++) {
+      s.waited += const Duration(seconds: 1);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    s.answerMe(recordedMe('me_discussion_choose_insomniac'));
+    s.socket(connected: true);
+    await _wait(tester, s);
+    final n = _letter.evaluate().length;
+    await end(tester, s, () => expect(n, 0, reason: 'a card played'));
+  });
+
+  for (final slow in [true, false]) {
+    testWidgets('at the table, one ${slow ? 'slow' : 'failed'} read just '
+        'before the dawn: the card still comes', (tester) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      final held = slow
+          ? s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/')
+          : null;
+      if (!slow) s.failMe();
+      s.resume();
+      s.waited = Duration(seconds: slow ? 3 : 0);
+      await tester.pump(Duration(milliseconds: slow ? 3000 : 20));
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await tester.pump(const Duration(milliseconds: 50));
+      held?.releaseAll();
+      await _wait(tester, s);
+      await end(tester, s, () => expect(_letter, findsOneWidget));
+    });
+  }
+
+  testWidgets('a tap on the envelope puts the card in, and opens nothing '
+      'under it; the vote takes a card away', (tester) async {
+    for (final vote in [false, true]) {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_insomniac'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      _dawn(s, recordedMe('me_discussion_choose_insomniac'));
+      await _wait(tester, s);
+      expect(_letter, findsOneWidget);
+      if (vote) {
+        final me = recordedMe('me_voting_untimed')
+          ..['game_id'] = s.me['game_id']
+          ..['player_id'] = s.me['player_id'];
+        s.answerMe(me);
+        s.ws.addServerEvent(GameEvents.ownView(me));
+      } else {
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+      }
+      await tester.pump();
+      await tester.pump(NightCardOver.goesIn);
+      await _wait(tester, s);
+      await end(tester, s, () {
+        expect(_letter, findsNothing);
+        expect(find.byType(MyNightPanel), findsNothing);
+      });
     }
   });
 }

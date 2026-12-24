@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
@@ -17,6 +16,7 @@ import 'fit_line.dart';
 import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'primary_button_kinds.dart';
+import 'primary_button_words.dart';
 
 // A caller that makes this button can name what its label is.
 export '../copy/copy.dart' show Words;
@@ -31,7 +31,9 @@ export 'primary_button_kinds.dart';
 /// looks like a gate. A label ending in [checkMark] is drawn with the check
 /// before the words, in every phase. [busy] keeps a ready button filled and
 /// readable, pressed in and lit from inside ([BusyGlow]) while the action is
-/// on its way, and ignores more taps.
+/// on its way, and ignores more taps. A tap the server must have before
+/// anything says it is done is [tap]: the button stays down, still, until
+/// then.
 ///
 /// The night board's Choose waits as a slot ([PrimaryButton.locked] with
 /// `slot`): the spec's outline with no fill (copy rule 10), cut into the
@@ -56,9 +58,13 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.againNames = false,
+    this.tap = ButtonTap.rest,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
+       roomFor = null,
+       tries = null,
        _phase = ButtonPhase.ready;
 
   /// A toggle that is on ([ButtonPhase.on]): a tap takes it back.
@@ -70,8 +76,12 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.roomFor,
+    this.tap = ButtonTap.rest,
+    required Words this.tries,
   }) : onLockedTap = null,
        reason = null,
+       againNames = false,
        icon = null,
        busy = false,
        rises = false,
@@ -96,6 +106,10 @@ class PrimaryButton extends StatefulWidget {
        detail = null,
        roomForDetail = false,
        roomForMark = false,
+       roomFor = null,
+       againNames = false,
+       tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.waiting;
 
   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
@@ -110,10 +124,14 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.againNames = false,
   }) : onPressed = null,
        reason = null,
        busy = false,
        rises = false,
+       roomFor = null,
+       tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.locked;
 
   /// It acts, outlined: never the screen's amber.
@@ -131,6 +149,10 @@ class PrimaryButton extends StatefulWidget {
        detail = null,
        roomForDetail = false,
        roomForMark = false,
+       roomFor = null,
+       againNames = false,
+       tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.quiet;
 
   /// After the action: [label] says the state, and it stays disabled.
@@ -141,6 +163,8 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.roomFor,
+    this.againNames = false,
   }) : onPressed = null,
        icon = null,
        onLockedTap = null,
@@ -148,6 +172,8 @@ class PrimaryButton extends StatefulWidget {
        busy = false,
        rises = false,
        slot = false,
+       tap = ButtonTap.rest,
+       tries = null,
        _phase = ButtonPhase.done;
 
   /// The regular minimum height.
@@ -161,34 +187,6 @@ class PrimaryButton extends StatefulWidget {
   /// no such glyph, so it is drawn as an icon after the words, the same on
   /// every phone (a device's fallback font would draw its own).
   static const checkMark = ' ✓';
-
-  /// The check's size beside a label set in [style] on this phone: dressed
-  /// up the done mark is the paper's own (wax and a brush tick), larger.
-  static double _markOf(BuildContext context, TextStyle style) {
-    final scaled = MediaQuery.textScalerOf(context).scale(style.fontSize!);
-    return context.dress.isPaper
-        ? scaled * context.skin.parts.markScale
-        : scaled;
-  }
-
-  /// [text] set on one line in [style] on this phone.
-  static Size _lineOf(BuildContext context, String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final size = painter.size;
-    painter.dispose();
-    return size;
-  }
-
-  static double _detailLineOf(BuildContext context) => _lineOf(
-    context,
-    SpokenCopy.working,
-    context.skin.typography.caption,
-  ).height;
 
   final Words label;
   final VoidCallback? onPressed;
@@ -222,6 +220,24 @@ class PrimaryButton extends StatefulWidget {
   /// As tall with the check mark or none, a detail's line aside: the screen
   /// above does not move when the mark comes and goes.
   final bool roomForMark;
+
+  /// As tall as with these words, where they need two lines: the ones the
+  /// button asked with, once its answer is shorter.
+  final Words? roomFor;
+
+  /// Its words can take two lines under "Try again" too ("Vote for" and a
+  /// long name): in every phase it is as tall as with them there.
+  final bool againNames;
+
+  /// Where the tap on it stands. Held, it stays down as the finger left it
+  /// and takes no other tap; lost, it says "Try again" on the same paper,
+  /// with no check, over what is tried, in the [detail]'s place: its own
+  /// words, or [tries].
+  final ButtonTap tap;
+
+  /// What a tap on one that is on asks for ("Not ready"): its own words say
+  /// what is so, not what it does.
+  final Words? tries;
   final ButtonPhase _phase;
 
   ButtonPhase get phase => _phase;
@@ -273,11 +289,26 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   }
 
   bool get _acts =>
-      (widget.phase == ButtonPhase.ready && !widget.busy) ||
-      widget.phase == ButtonPhase.quiet ||
-      widget.phase == ButtonPhase.on;
+      !widget.tap.held &&
+      ((widget.phase == ButtonPhase.ready && !widget.busy) ||
+          widget.phase == ButtonPhase.quiet ||
+          widget.phase == ButtonPhase.on);
+
+  /// Its words are "Try again" in place of its own.
+  bool get _again => widget.tap.again;
+
+  /// What "Try again" tries.
+  Words get _tries => widget.tries ?? widget.label;
+
+  /// The line under its words: under "Try again" what it tries, never a count.
+  String? get _under => !_again
+      ? widget.detail
+      : widget.roomForDetail || widget.againNames
+      ? _tries
+      : null;
 
   VoidCallback? get _onTap => switch (widget.phase) {
+    _ when widget.tap.held => null,
     ButtonPhase.ready => widget.busy ? null : widget.onPressed,
     ButtonPhase.quiet || ButtonPhase.on => widget.onPressed,
     ButtonPhase.locked => widget.onLockedTap,
@@ -285,11 +316,11 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   };
 
   Widget _label(TextStyle style) {
-    final label = widget.label;
+    final label = _again ? BannerCopy.tryAgain : widget.label;
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
-    final markSize = PrimaryButton._markOf(context, style);
-    final on = widget.phase == ButtonPhase.on;
+    final markSize = ButtonWords.markOf(context, style);
+    final on = widget.phase == ButtonPhase.on && !_again;
     final ground = context.ground;
     final check = context.dress.isPaper
         // On paper the wax is a picked slip's, dark on the bone.
@@ -331,7 +362,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     // Busy, it stays pressed into its shadow while it works; a rise (the
     // waiting slot's cut-in) presses it for the frame it appears. A finger
     // presses it from the frame it lands (`Pressable`), whatever its phase
-    // but done: the plaque sinks into its backing, an outline dips.
+    // but done: on paper it sinks by the thickness of the amber's backing,
+    // amber and bone alike, so it never slides over what is under it; plain,
+    // the plaque sinks into its shadow and an outline dips.
     final down = widget.busy || _rising;
     final travel = rest.travel(keep);
     final sunk = down ? travel : Offset.zero;
@@ -383,18 +416,27 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             border: Border.all(color: ground.outline, width: skin.shape.stroke),
           );
 
+    final outline = decorated(false).padding.vertical;
+    final onTap = _acts ? FootGuardScope.telling(context, _onTap) : _onTap;
+
     return Semantics(
       button: true,
       enabled: _acts,
-      label: widget.label,
+      label: _again ? SpokenCopy.again(_tries) : widget.label,
+      liveRegion: _again && !widget.tap.held,
       hint: widget.reason,
-      value: widget.busy ? SpokenCopy.working : widget.detail,
+      value: widget.busy || widget.tap.held
+          ? SpokenCopy.working
+          : _again
+          ? null
+          : widget.detail,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.
-      onTap: _onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         enabled: widget.phase != ButtonPhase.done,
+        held: widget.tap.held,
         builder: (context, press, _) {
           final duration = Motion.within(context, _duration);
           final body = _paper(
@@ -405,7 +447,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: _onTap,
+                onTap: onTap,
                 focusColor: onPaper ? Colors.transparent : null,
                 hoverColor: onPaper ? Colors.transparent : null,
                 onFocusChange: (value) => setState(() => _focused = value),
@@ -420,9 +462,11 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                         child: BusyGlow(colour: context.ground.paper),
                       ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(
+                      // An outline is a part of its height, so every form of
+                      // it is as tall.
+                      padding: EdgeInsets.symmetric(
                         horizontal: Space.xl,
-                        vertical: Space.sm,
+                        vertical: Space.sm - (onPaper ? 0 : outline / 2),
                       ),
                       child: Center(
                         heightFactor: 1,
@@ -436,9 +480,19 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                               if (widget.icon case final icon?)
                                 Icon(icon, color: ink, size: style.fontSize),
                               Flexible(
-                                child: _withDetail(
-                                  _label(style.copyWith(color: ink)),
-                                  ink,
+                                child: ButtonWords(
+                                  detail: _under,
+                                  size: widget.size,
+                                  ink: ink,
+                                  roomForDetail: widget.roomForDetail,
+                                  roomForMark: widget.roomForMark,
+                                  roomForAgain: widget.againNames,
+                                  roomFor:
+                                      widget.roomFor ??
+                                      (_again || widget.againNames
+                                          ? widget.label
+                                          : null),
+                                  child: _label(style.copyWith(color: ink)),
                                 ),
                               ),
                             ],
@@ -453,7 +507,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           );
           return AnimatedContainer(
             // A button that has done its thing is cut in, not blended from
-            // the amber it was (a muddy middle for a few frames).
+            // the amber it was (a muddy middle for a few frames). A finger
+            // that came down before the change lifts on nothing: its tap meant
+            // the button that was there ("Try again", not taking back).
             key: ValueKey((_rises, bare, widget.phase == ButtonPhase.on)),
             duration: duration,
             curve: Motion.curve,
@@ -518,44 +574,6 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       ? ChangePart(name: ScreenPart.words, child: words)
       : words;
 
-  /// The label, and under it the [PrimaryButton.detail] line where there is
-  /// one.
-  Widget _withDetail(Widget label, Color ink) {
-    final detail = widget.detail;
-    final style = context.skin.typography.caption.copyWith(color: ink);
-    final shown = detail == null
-        ? label
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              label,
-              FitWords(
-                detail,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                style: style,
-              ),
-            ],
-          );
-    if (!widget.roomForDetail && !widget.roomForMark) return shown;
-    // The label's line as tall as with the mark, whether or not it shows,
-    // and a detail's line under it, whether or not there is one, where
-    // that is kept too.
-    final labelStyle = widget.size.label(context.skin.typography);
-    final labelLine = math.max(
-      PrimaryButton._lineOf(context, SpokenCopy.working, labelStyle).height,
-      PrimaryButton._markOf(context, labelStyle),
-    );
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight:
-            labelLine +
-            (widget.roomForDetail ? PrimaryButton._detailLineOf(context) : 0),
-      ),
-      child: Align(heightFactor: 1, child: shown),
-    );
-  }
-
   /// The paper under the button's [child] (dressed up: the same every build,
   /// from the label; one that is on is one paper whatever it counts); plain,
   /// the child as it is.
@@ -572,6 +590,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           id: widget.phase == ButtonPhase.on ? ButtonPhase.on : widget.label,
           pressed: pressed,
           press: press,
+          sink: context.ground.elevation.primary.edge,
           lifted: _focused && !pressed,
           locked: locked,
           enabled: widget.phase != ButtonPhase.waiting,

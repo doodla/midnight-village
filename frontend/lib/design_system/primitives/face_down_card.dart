@@ -91,6 +91,7 @@ class FaceDownCard extends StatefulWidget {
     this.nameHeight,
     this.youName = false,
     this.asks = false,
+    this.lifts = 0,
     this.semanticLabel,
     this.semanticHint,
     this.onTap,
@@ -127,8 +128,9 @@ class FaceDownCard extends StatefulWidget {
   /// The name under the card is "You": the table's own tag, not a name.
   final bool youName;
 
-  /// The card asks to be looked at ([LiftedEdge]).
+  /// When its edge lifts ([LiftedEdge]).
   final bool asks;
+  final int lifts;
   final String? semanticLabel;
 
   /// What a screen reader adds after the label (a dimmed card: a tap still
@@ -336,6 +338,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
           lit(
             LiftedEdge(
               asks: widget.asks,
+              lifts: widget.lifts,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [

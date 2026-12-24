@@ -50,16 +50,25 @@ class _Gesture {
 }
 
 /// A tappable part: the app's part that takes the tap ([kind]), as it is
-/// named and where; [keptBy] the kind it stands in that keeps it from being
-/// held; [holds] whether a hold on it is more than its tap.
+/// named and where; [within] the kinds it stands in that keep it from being
+/// held or tapped; [holds] whether a hold on it is more than its tap; [taps]
+/// whether the set taps it.
 class _Target {
-  const _Target(this.name, this.kind, this.centre, this.keptBy, this.holds);
+  const _Target(
+    this.name,
+    this.kind,
+    this.centre, {
+    required this.within,
+    required this.holds,
+    required this.taps,
+  });
 
   final String name;
   final String kind;
   final Offset centre;
-  final Type? keptBy;
+  final Set<Type> within;
   final bool holds;
+  final bool taps;
 }
 
 /// One element of a frame, as recorded (words not yet written as names).
@@ -531,11 +540,13 @@ class _Recorder {
     if (roots.isEmpty) return const [];
     final out = <_Target>[];
     final places = <String>{};
-    void walk(Element e, Widget? parent, Type? kept) {
+    void walk(Element e, Widget? parent, Set<Type> kept) {
       final w = e.widget;
-      final keptBy =
-          kept ??
-          (same.noHold.containsKey(w.runtimeType) ? w.runtimeType : null);
+      final type = w.runtimeType;
+      final within =
+          same.noHold.containsKey(type) || same.noTap.containsKey(type)
+          ? {...kept, type}
+          : kept;
       final object = e.renderObject;
       if (w is RawGestureDetector &&
           w.gestures.keys.any(
@@ -558,18 +569,21 @@ class _Recorder {
                 name,
                 kind,
                 centre,
-                keptBy,
-                keptBy == null && _holdIsMore(w, parent),
+                within: within,
+                holds:
+                    !within.any(same.noHold.containsKey) &&
+                    _holdIsMore(w, parent),
+                taps: !within.any(same.noTap.containsKey),
               ),
             );
           }
         }
       }
-      e.visitChildren((child) => walk(child, w, keptBy));
+      e.visitChildren((child) => walk(child, w, within));
     }
 
     for (final root in roots) {
-      walk(root, null, null);
+      walk(root, null, const {});
     }
     return out;
   }
