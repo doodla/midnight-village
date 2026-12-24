@@ -378,7 +378,7 @@ const inventory = <PartEntry>[
     'primitives/viewfinder.dart',
     plain: 'a paper window with four corners; a closed one is outlined',
     paper:
-        'the same window; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
+        'the same window in a torn frame; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
   ),
   // ---- The end board
   PartEntry(

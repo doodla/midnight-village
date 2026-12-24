@@ -1,11 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/primitives/mood.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
@@ -68,6 +70,36 @@ Future<Uint8List> _paint(
   return bytes!;
 }
 
+Widget _reading(AssetBundle bundle, Widget child) =>
+    DefaultAssetBundle(bundle: bundle, child: _app(child));
+
+void _forgetPictures() => imageCache
+  ..clear()
+  ..clearLiveImages();
+
+Future<void> _ahead(WidgetTester tester, AssetBundle bundle) async {
+  await tester.pumpWidget(_reading(bundle, const SizedBox.expand()));
+  var done = false;
+  unawaited(
+    Mood.precache(
+      tester.element(find.byType(SizedBox)),
+      MoodKind.night,
+    ).then((_) => done = true),
+  );
+  await untilReal(tester, () => done, what: 'the village\'s layers');
+}
+
+/// Answers each picture's first read with bytes that are no picture.
+class _BadOnce extends CachingAssetBundle {
+  final _read = <String>{};
+
+  @override
+  Future<ByteData> load(String key) async =>
+      key.endsWith('.webp') && _read.add(key)
+      ? ByteData(64)
+      : rootBundle.load(key);
+}
+
 void main() {
   setUp(() {
     Mood.forget();
@@ -75,20 +107,36 @@ void main() {
     Mood.painted = 0;
   });
 
-  testWidgets('a village asked for ahead is there on the next screen\'s first '
-      'frame', (tester) async {
-    imageCache
-      ..clear()
-      ..clearLiveImages();
-    await tester.pumpWidget(_app(const SizedBox.expand()));
-    Mood.precache(tester.element(find.byType(SizedBox)), MoodKind.night);
+  // The web reads its pictures through a bundle of its own, and a decoded
+  // picture is kept under its bundle: both are held.
+  for (final (name, bundle) in <(String, AssetBundle Function())>[
+    ('a phone app', () => rootBundle),
+    ('the web', () => LoadOnceBundle(rootBundle)),
+  ]) {
+    testWidgets('$name: a village asked for ahead is there on the next '
+        'screen\'s first frame, decoded once', (tester) async {
+      _forgetPictures();
+      final from = bundle();
+      await _ahead(tester, from);
+      final decoded = imageCache.currentSize;
+      expect(decoded, greaterThan(0));
+      await tester.pumpWidget(_reading(from, const Mood(kind: MoodKind.night)));
+      expect(find.byType(RawImage), findsOneWidget);
+      expect(imageCache.currentSize, decoded);
+    });
+  }
+
+  testWidgets('a layer that came as something else once (a sign-in page) is '
+      'read again by the screen', (tester) async {
+    _forgetPictures();
+    final from = LoadOnceBundle(_BadOnce());
+    await _ahead(tester, from);
+    await tester.pumpWidget(_reading(from, const Mood(kind: MoodKind.night)));
     await untilReal(
       tester,
-      () => imageCache.pendingImageCount == 0,
-      what: 'the village\'s layers',
+      () => Mood.cachedPictures == 1,
+      what: 'the whole village',
     );
-    await tester.pumpWidget(_app(const Mood(kind: MoodKind.night)));
-    expect(find.byType(RawImage), findsOneWidget);
   });
 
   final skin = skinsUnderTest.values.first.dressedUp!;
