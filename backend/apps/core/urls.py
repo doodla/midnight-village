@@ -8,6 +8,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from . import views
 from .auth import AccountTokenRefreshView
+from .repeat import RepeatView
 
 app_name = "core"
 
@@ -39,5 +40,6 @@ urlpatterns = [
     ),
     path("stats/online/", views.OnlineStatsView.as_view(), name="online-stats"),
     path("me/table/", views.MyTableView.as_view(), name="my-table"),
+    path("repeat/", RepeatView.as_view(), name="repeat"),
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
 ]

@@ -41,6 +41,8 @@ LOBBY_CODES = (
     # The no-one table's run.table() slot (never a lobby's code). The no-one
     # table (no_one_scenarios, last) is given L8PX3V by the generator.
     "M9QZ4B",
+    # The repeat's refusals (repeat_scenarios): a slot only, no lobby is opened.
+    "N2RB5C",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

@@ -197,3 +197,36 @@ phone with a clock behind is answered stale until it sends above `newest`.
 - The online count misses people on the home screen.
 - The timeline assumes every card move is logged; a future role that moves cards outside the log must log its
   moves, or `night_timeline` is null.
+
+## 11. `POST /repeat/`: a request again, past a dead line
+
+**Why.** After a phone's line drops and is back, its browser can hold on to the dead connection: taps and reads on it
+hang for 10 to 21 s. A request in the browser's other credentials mode opens a new connection, but only one that
+needs no preflight, so none with an `Authorization` header or `application/json`.
+
+**When the app may use it.** Only to repeat a request it already sent, after its line was lost and is back; once per
+tap; never because the server is slow (a second copy makes a slow server slower).
+
+**Its limit.** The connection a repeat opens stays open and dies with the rest at the next drop. Measured in Chromium
+behind a line that was cut: 0.05 to 0.11 s at a page's first drop, 10.1 s at its second, also after 200 quiet seconds.
+
+**The envelope.** `POST /api/repeat/`, `Content-Type: text/plain`, credentials included, at most 8 KB of JSON:
+`{"token": <access token>, "method": "GET", "path": "/api/onuw/games/<id>/me/", "body": null}`. The server takes the
+ordinary request out of it and handles that one (`backend/apps/core/repeat.py`): same answer, same headers, same limits.
+
+| May be repeated | `body` |
+|---|---|
+| `GET /lobbies/<code>/`, `GET /onuw/games/<id>/me/`, `GET /onuw/games/<id>/results/` | `null` or left out |
+| `POST /onuw/games/<id>/ready/`, `POST /onuw/games/<id>/vote/` | the first request's own, with its `asked` |
+
+**Its own refusals,** in this order; every other answer is the ordinary request's:
+
+- `400 bad_request`: not `text/plain`, too large, or not a JSON object.
+- `401`: no token in it. The cookies and the `Authorization` header around the envelope are dropped unread: the browser
+  sends this request from any site, so it never acts as whoever is signed in there.
+- `400 bad_request`: `method` or `path` is not text.
+- `400 not_repeatable`: anything off the list, whether it exists or not, and a `ready` or `vote` without `asked`. The
+  first request may still arrive; the app shows what it would without this address.
+
+Only this address answers `Access-Control-Allow-Credentials: true`, to the app's own origins, on refusals too. It sets
+no cookie. A new entry on the list (`REPEATABLE_REQUESTS`, `backend/config/settings/base.py`) must be harmless twice.

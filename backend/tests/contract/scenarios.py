@@ -2830,6 +2830,7 @@ def record_all(run: Recording) -> None:
         asked_scenarios,
         no_one_scenarios,
         pass_scenarios,
+        repeat_scenarios,
         story_scenarios,
         stream_scenarios,
     )
@@ -2839,3 +2840,4 @@ def record_all(run: Recording) -> None:
     stream_scenarios.stream_table(run)
     pass_scenarios.pass_table(run)
     no_one_scenarios.no_one_table(run)
+    repeat_scenarios.repeat_refusals(run)

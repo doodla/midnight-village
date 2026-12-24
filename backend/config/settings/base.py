@@ -34,13 +34,17 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
+    # django-cors-headers, with credentials allowed on /api/repeat/ alone.
+    "apps.core.repeat.RepeatCorsMiddleware",
     # What the answer cost the server, in its own header (apps/core/server_timing.py).
     # After CORS: a preflight is answered there and costs nothing to time.
     "apps.core.server_timing.ServerTimingMiddleware",
     # A silent Redis holds a request for a bounded time (apps/core/channel_layer.py).
     "apps.core.channel_layer.RequestAllowanceMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Before anything that reads a cookie, a user or a URL: from here on a repeated
+    # request is the ordinary one (apps/core/repeat.py).
+    "apps.core.repeat.RepeatMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -55,6 +59,16 @@ MIDDLEWARE = [
 # (apps/core/server_timing.py), so a round trip splits into the network and the
 # server. The allowed origins stay per environment.
 CORS_EXPOSE_HEADERS = ["Date", "Server-Timing"]
+
+# What POST /api/repeat/ takes, by route name: only what is harmless twice, and a POST
+# only with ``asked`` (apps/core/repeat.py). Everything else is refused alike.
+REPEATABLE_REQUESTS = {
+    "core:lobby-detail": "GET",
+    "onuw:game-me": "GET",
+    "onuw:results": "GET",
+    "onuw:ready": "POST",
+    "onuw:vote": "POST",
+}
 
 ROOT_URLCONF = "config.urls"
 

@@ -2314,6 +2314,22 @@
       "description": "Something that is not a summary: nothing kept."
     },
     {
+      "name": "http/repeat/no_token",
+      "kind": "http",
+      "method": "POST",
+      "path": "/repeat/",
+      "status": 401,
+      "description": "An envelope without a token: nobody, whatever cookies came with it."
+    },
+    {
+      "name": "http/repeat/not_repeatable",
+      "kind": "http",
+      "method": "POST",
+      "path": "/repeat/",
+      "status": 400,
+      "description": "A request that is not on the list of what may be repeated: the same answer whatever it names."
+    },
+    {
       "name": "ws/game/again_mark",
       "kind": "ws",
       "socket": "game",

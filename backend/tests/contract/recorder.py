@@ -98,6 +98,8 @@ class RecordingLayer(BaseChannelLayer):
         pass
 
 
+REPEAT = "/repeat/"
+
 RECORDING_LAYER = {"default": {"BACKEND": "tests.contract.recorder.RecordingLayer"}}
 
 
@@ -240,7 +242,10 @@ class Table:
         body = self._staged(path, body, ids["game_id"], who)
         send = getattr(client, method.lower())
         with self._capture_on_commit(execute=True), override_settings(DEBUG=debug):
-            response = send(url, body, format="json")
+            if (method, path) == ("POST", REPEAT):  # an envelope is sent as text
+                response = send(url, json.dumps(body), content_type="text/plain")
+            else:
+                response = send(url, body, format="json")
         self.last_response = response  # its headers, for tests that read them
         return response.status_code, json.loads(response.content or b"null")
 

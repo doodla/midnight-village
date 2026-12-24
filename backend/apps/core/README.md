@@ -20,11 +20,14 @@ durable timers: the parts any game uses. What each request and event carries:
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
+| `repeat.py` | `POST /api/repeat/`: an ordinary request in an envelope, taken out before anything reads a cookie, a user or a URL; the one address that allows credentials (contract, section 11) |
 | `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check |
 
 ## Rules that bite here
 
 - **Core imports no game app** (`backend/tests/core/test_core_stays_game_agnostic.py`).
+- **What `/api/repeat/` takes is `REPEATABLE_REQUESTS`** (`backend/config/settings/base.py`): only what is harmless
+  twice, a POST only with `asked`. Any site can send it, so only the token inside says who asks.
 - **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join locks the User row before the
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
   them, and runs after the game's presence transaction commits.

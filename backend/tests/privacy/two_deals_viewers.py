@@ -20,7 +20,8 @@ phone coming back is sent (``sockets.come_back``). They run in the
 test's own thread and database connection (``ViewerSocket``), so they see the test's
 transaction. At each stage, an answer from every route of the urlconf: GET, and each write
 its view takes (while voting, every write), each in a savepoint undone after; so the
-host's own routes (advance the wave) answer the host where they work.
+host's own routes (advance the wave) answer the host where they work. And each request
+``POST /repeat/`` takes, in its envelope.
 """
 
 from __future__ import annotations
@@ -37,11 +38,13 @@ from django.test import override_settings
 from django.urls import URLPattern, URLResolver, get_resolver, resolve
 
 import pytest
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.core.consumers import LobbyConsumer
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole
-from tests.contract.recorder import Recording, Table, recording
+from apps.onuw.protocol import stage_token
+from tests.contract.recorder import REPEAT, Recording, Table, recording
 from tests.privacy.plan import Place, Plan, reads
 from tests.privacy.sockets import ViewerSocket, come_back
 
@@ -50,6 +53,7 @@ ACTION = "/onuw/games/{game_id}/action/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
+RESULTS = "/onuw/games/{game_id}/results/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
@@ -241,6 +245,25 @@ class ViewerTable(Table):
         if self.game_id:
             self.undone("POST", SEEN, {"seen": 1})
             self.refused()
+            self.repeated()
+
+    def repeated(self) -> None:
+        """The viewer sends every request ``POST /repeat/`` takes, in its envelope
+        (``apps/core/repeat.py``); each is undone after it is answered."""
+        names = list(self.players)
+        to = self.pid(names[(names.index(self.viewer) + 1) % len(names)])
+        tap = {"stage": stage_token(Game.objects.get(id=self.game_id)), "asked": 1}
+        token = str(AccessToken.for_user(self.players[self.viewer].user))
+        for method, path, body in (
+            ("GET", "/lobbies/{code}/", None),
+            ("GET", ME, None),
+            ("GET", RESULTS, None),
+            ("POST", READY, {"ready": True, **tap}),
+            ("POST", VOTE, {"target_player_id": to, "lock": False, **tap}),
+        ):
+            url = "/api" + path.format(code=self.code, game_id=self.game_id)
+            envelope = {"token": token, "method": method, "path": url, "body": body}
+            self.undone("POST", REPEAT, envelope)
 
     def refusals(self, *, night: bool) -> list[tuple[str, dict[str, Any]]]:
         """What the viewer may send that a game refuses: ``REFUSED``, and what the

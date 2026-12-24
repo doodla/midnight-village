@@ -1,0 +1,4 @@
+{
+  "detail": "This request cannot be repeated.",
+  "code": "not_repeatable"
+}
