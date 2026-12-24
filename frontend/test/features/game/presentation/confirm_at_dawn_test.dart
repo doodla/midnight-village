@@ -72,6 +72,23 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('the touch that puts the night\'s result away brings the talk: '
+        'its button answers the next press$how', (tester) async {
+      final (s, confirm) = await _picked(tester, still: still);
+      await pressAtLikeAFinger(tester, confirm);
+      s
+        ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
+        ..resume();
+      await tester.pump(_ms * 700);
+      await pressAtLikeAFinger(tester, confirm);
+      await tester.pump(_ms * 320);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      await pressAtLikeAFinger(tester, confirm);
+      await tester.pump(_ms * 100);
+      expect(s.posts('/ready/'), 1);
+      await s.close(tester);
+    });
+
     testWidgets('a finger on confirm as the night ends does not press the '
         'talk\'s button$how', (tester) async {
       final (s, confirm) = await _picked(tester, still: still);
