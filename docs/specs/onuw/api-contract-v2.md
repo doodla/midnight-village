@@ -174,9 +174,11 @@ its first copy ended the stage it is `409 wrong_stage`. For `join`, `leave` and 
 differs, the app treats the answer to its own resend as success and reads the table again.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
-made, by that phone's own clock, always rising on that phone. The server compares it only with the newest `asked`
-it applied for the same thing from the same player, never with its own clock and never between two people. An older
-one changes nothing: `409 stale_request` with `newest`, always the caller's own number. A phone whose NEWEST tap is
+made, by that phone's own clock, always rising on that phone. The server compares it only with the highest `asked`
+it judged for the same thing (in a game: and stage) from the same player, also one that changed nothing (not one
+refused for another reason), never with its own clock and never between two people. An older one changes nothing:
+`409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
+equal one is the same tap again and gets the same answer. A phone whose NEWEST tap is
 answered stale may send it again above `newest`. The limit: `asked` is keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
 
