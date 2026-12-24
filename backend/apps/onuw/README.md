@@ -49,17 +49,23 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   time cannot say who had a choice. Every other stage ends when everyone present has done their
   part; nothing adds a wait to the table's settings.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
-  every person as away (`readiness.deal_stamp`); opening the game's socket or reading
-  `GET /me/` clears it. Someone who has done neither is gone like a dropped phone: after
+  every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
+  has not opened the game is gone like a dropped phone: after
   `disconnect_grace_seconds` if their phone had no fresh socket at the deal, on the lobby or any of its
   games (one timer for
   them all, `<game>:grace:deal`), else after `ONUW_PRESENCE_STALE_SECONDS` more
   (`<game>:grace:deal-here`): a line that went quiet just before the deal is noticed no sooner.
-  Until then nothing treats them differently. The lobby's socket is asked at the deal only: every
-  phone closes it when the game starts.
+  Until then nothing treats them differently. A phone with no socket yet that reads `GET /me/`, taps Ready
+  or votes is here for now (`readiness.note_life`): its stamp moves to `ONUW_PRESENCE_STALE_SECONDS` plus one beat
+  ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
+  stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
+  table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
+  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
+  lobby's socket is asked at the deal only: every phone closes it when the game starts.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
-  no event; a lock sends the count and who is still pending (`progress`), never whom anyone chose.
+  no event (from a player who was gone, the count: they are back); a lock sends the count and who is
+  still pending (`progress`), never whom anyone chose.
 - **Every caller does the same work.** A refusal never depends on the role, and
   `choose_night.submit_choose` runs the same steps for every role (the Doppelganger's look
   resolving in her request is the one difference: an accepted tell, contract section 10). The
@@ -73,6 +79,10 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
+- **A talk every phone had left waits for those behind.** Coming back asks again whether the stage can
+  end. In the talk, if it can, everyone still gone who had opened the game, by socket or by reading, gets one
+  more grace period first (`game_presence._count_for_one_back`): the first phone back may be ready with friends
+  seconds behind it. The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and
