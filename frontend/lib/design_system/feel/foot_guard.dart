@@ -45,14 +45,15 @@ class FootGuard {
   void lifted() => _lifted = _start();
 
   /// A new screen is being built, the last one still on the screen.
-  /// [byHand]: the player changed it on this phone.
-  void arrive({required bool byHand}) {
+  /// [byHand]: the player changed it on this phone, or never does (the end of
+  /// a night, however soon after their choose); null: their last tap may have.
+  void arrive({required bool? byHand}) {
     final arrival = ++_arrivals;
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
     _seen = null;
-    final own = byHand || acted != null && acted < _answers;
+    final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
       _ when feet == 0 => null,
       false => Motion.footWakes,
@@ -90,6 +91,15 @@ class FootGuardScope extends InheritedWidget {
 
   static FootGuard? of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<FootGuardScope>()?.guard;
+
+  /// [tap], telling the guard that the player acted ([FootGuard.acted]).
+  static VoidCallback? telling(BuildContext context, VoidCallback? tap) =>
+      tap == null
+      ? null
+      : () {
+          of(context)?.acted();
+          tap();
+        };
 
   @override
   bool updateShouldNotify(FootGuardScope old) => false;

@@ -27,14 +27,14 @@ class _Table {
     required this.change,
     this.still = false,
     this.foot = true,
-    this.byHand = false,
+    this.byHand,
   });
 
   final WidgetTester tester;
   final PhaseChange change;
   final bool still;
   final bool foot;
-  final bool byHand;
+  final bool? byHand;
   final presses = <String>[];
 
   Widget _screen(String stage) => Column(
@@ -92,7 +92,7 @@ Future<_Table> _changed(
   PhaseChange change = TableChanges.dawn,
   bool still = false,
   bool foot = true,
-  bool byHand = false,
+  bool? byHand,
 }) async {
   final table = _Table(
     tester,
@@ -206,6 +206,19 @@ void main() {
       await tester.pump(kDoubleTapTimeout);
       await table.press(tester.getCenter(table.button));
       expect(table.presses, ['next']);
+    });
+
+    testWidgets('a change no press ever brings lets it go all the same', (
+      tester,
+    ) async {
+      final table = _Table(tester, change: TableChanges.dawn, byHand: false);
+      await table.show('last');
+      await table.press(tester.getCenter(find.text('last')));
+      await tester.pump(_ms * 400);
+      await table.show('next');
+      table.presses.clear();
+      await table.press(tester.getCenter(table.button));
+      expect(table.presses, isEmpty);
     });
 
     testWidgets('a press long before the change is not what brought it', (

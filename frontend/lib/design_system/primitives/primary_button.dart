@@ -278,17 +278,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       widget.phase == ButtonPhase.quiet ||
       widget.phase == ButtonPhase.on;
 
-  /// Its tap, once it has done something, told to the screen's [FootGuard].
-  VoidCallback? get _onTap {
-    final tap = _tap;
-    if (tap == null || !_acts) return tap;
-    return () {
-      FootGuardScope.of(context)?.acted();
-      tap();
-    };
-  }
-
-  VoidCallback? get _tap => switch (widget.phase) {
+  VoidCallback? get _onTap => switch (widget.phase) {
     ButtonPhase.ready => widget.busy ? null : widget.onPressed,
     ButtonPhase.quiet || ButtonPhase.on => widget.onPressed,
     ButtonPhase.locked => widget.onLockedTap,
@@ -394,6 +384,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             border: Border.all(color: ground.outline, width: skin.shape.stroke),
           );
 
+    final onTap = _acts ? FootGuardScope.telling(context, _onTap) : _onTap;
     return Semantics(
       button: true,
       enabled: _acts,
@@ -402,7 +393,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       value: widget.busy ? SpokenCopy.working : widget.detail,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.
-      onTap: _onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         enabled: widget.phase != ButtonPhase.done,
@@ -416,7 +407,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: _onTap,
+                onTap: onTap,
                 focusColor: onPaper ? Colors.transparent : null,
                 hoverColor: onPaper ? Colors.transparent : null,
                 onFocusChange: (value) => setState(() => _focused = value),

@@ -356,10 +356,12 @@ class _TableShellState extends ConsumerState<TableShell>
                   landed: (played, to) =>
                       TableChanges.landed(played, to.screen),
                   changeBetween: changeBetween,
-                  byHand: (from, to) => const {
-                    AppScreen.table,
-                    AppScreen.deck,
-                  }.containsAll([from.screen, to.screen]),
+                  byHand: (from, to) => switch ((from.screen, to.screen)) {
+                    (AppScreen.table, AppScreen.deck) ||
+                    (AppScreen.deck, AppScreen.table) => true,
+                    (AppScreen.nightBoard, AppScreen.talk) => false,
+                    _ => null,
+                  },
                   // Every card of the game, on every screen of it, has the
                   // game's one back; the screens that are not a game's (01 to
                   // 03) the fallback.
