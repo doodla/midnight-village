@@ -178,11 +178,7 @@ class NameTag extends StatelessWidget {
     );
     return Semantics(
       label: name,
-      value: switch (state) {
-        TagState.pending => SpokenCopy.stillToGo,
-        TagState.gone => CommonCopy.left,
-        TagState.plain || TagState.done => null,
-      },
+      value: _spoken,
       excludeSemantics: true,
       // [size] already has the phone's text size in it.
       child: MediaQuery.withNoTextScaling(
@@ -223,6 +219,16 @@ class NameTag extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// What is said after the name: that it is yours, and where its player is.
+  String? get _spoken {
+    final said = [
+      if (you) NightCopy.you,
+      if (state == TagState.pending) SpokenCopy.stillToGo,
+      if (state == TagState.gone) CommonCopy.left,
+    ];
+    return said.isEmpty ? null : said.join(', ');
   }
 
   Widget _line(String words, TextStyle style) =>

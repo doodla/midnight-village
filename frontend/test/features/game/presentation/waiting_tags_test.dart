@@ -483,7 +483,7 @@ void main() {
     expect(
       {for (final t in _tags(tester)) t.name: said(t)},
       {
-        'Ana': '',
+        'Ana': NightCopy.you,
         'Ben': '',
         'Cleo': '',
         'Dev': SpokenCopy.stillToGo,

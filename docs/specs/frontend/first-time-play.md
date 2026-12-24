@@ -43,7 +43,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      pips. When the server does not say who is pending, the tags are plain and the count says it alone.
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
      moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
-     screen reader hears `SpokenCopy.stillToGo` with the name.
+     screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - Done on the button is a bare check and its word, never the navy plate, which only means "not yet".
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies

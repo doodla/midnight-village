@@ -46,11 +46,11 @@ abstract final class Waiting {
 
 /// How a table's [NameTag]s are set out in a room: all at one [size], in seat
 /// order, the rows as even as they can be; where it saves a row, a name goes
-/// up into the first row with room for it. The
-/// size is the largest up to the asked one at which they all fit; never under
-/// the reading floor for names (a single name wider than the room, down to
-/// the label floor). It depends on the names, the room and the text size
-/// alone, never on who is done, so no tag moves when one turns.
+/// up into the first row with room for it. The size is the largest up to the
+/// asked one at which they all fit; never under the reading floor for names (a
+/// single name wider than the room, down to the label floor). It depends on
+/// the names, the room and the text size alone, never on who is done, so no
+/// tag moves when one turns.
 @immutable
 class TagPlan {
   const TagPlan._(this.size, this.rows, this.widths);
