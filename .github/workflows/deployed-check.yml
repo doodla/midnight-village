@@ -54,7 +54,7 @@ jobs:
   promote:
     name: Put main live
     runs-on: ubuntu-latest
-    # main's checks (up to 45 minutes), the server's build (15), the app's (15)
+    # main's checks (up to 45 minutes), the server's build (15), both builds' word (15)
     timeout-minutes: 80
     # Only main is promoted.
     if: github.ref == 'refs/heads/main'
@@ -106,21 +106,23 @@ jobs:
           echo "$CARRIES"
           echo "$CARRIES" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Say whether the live game is tried this time
-        id: due
-        if: ${{ !cancelled() }}  # a release that failed names its suspects too
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: uv run tool/live_due.py
-
       # Read from GitHub, where Vercel writes it: seen after every release, tried or not.
       - name: Vercel built what each live branch holds
+        id: builds
         env:
           GH_TOKEN: ${{ github.token }}
           PYTHONUNBUFFERED: "1"
         run: >
           uv run tool/live_builds.py
           "${{ steps.live.outputs.server }}" "${{ steps.live.outputs.app }}"
+
+      - name: Say whether the live game is tried this time
+        id: due
+        if: ${{ !cancelled() }}  # a release that failed names its suspects too
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}
+        run: uv run tool/live_due.py
 
   live-game:
     name: Live game works after the merge

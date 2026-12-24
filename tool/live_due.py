@@ -77,8 +77,10 @@ def main() -> int:
     commit = promote_live.git("rev-parse", "HEAD").stdout.strip()
     by_hand = os.environ.get("GITHUB_EVENT_NAME") != "push"
     is_due, why, among = decide(commit, by_hand)
+    if not is_due and os.environ.get("BUILD_UNSURE") == "true":
+        is_due, why = True, "Vercel did not say how its build ended"
     said = (
-        f"The live game is tried now: {why}."
+        f"DUE: a try of the live game: {why}."
         if is_due
         else f"NOT DUE: the live game is not tried after this release: {why}. It is tried"
         f" at {DUE_AFTER}, at the latest around {AT_MOST}. Nothing here says it works."

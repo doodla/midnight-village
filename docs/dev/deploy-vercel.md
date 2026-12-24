@@ -199,7 +199,7 @@ builds to serve the merged commit, then plays a real Start, Join, deal and resta
 account, and every guest leaves at the end. Not due, its job "Live game works after the merge" shows as
 skipped and the run says "NOT DUE": nothing reads that as passed. After a failure every release is tried until one
 passes. To look at it now: "Run workflow" on `main` (its pass is not counted, its failure is). **After every release** `tool/live_builds.py` reads on GitHub
-whether Vercel built what each live branch holds, and a failed or missing build is a red run.
+whether Vercel built what each live branch holds, and a failed build is a red run; when Vercel did not say, the live game is tried, due or not.
 **How long it took** (`--timings`, `tool/deployed_timing.py`): every request of this step is timed over a connection kept open,
 and each read is repeated five times and the settings change three.
 The run's summary on GitHub shows a table per kind of request: the caller's time (first, median, worst)

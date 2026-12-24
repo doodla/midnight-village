@@ -103,6 +103,11 @@ class Due(ReleaseRepo):
             self.assertIn("due=false\n", out.read_text())
             self.assertIn("NOT DUE", summary.read_text())
             self.assertIn("change 0", summary.read_text())
+            os.environ["BUILD_UNSURE"] = "true"
+            self.assertEqual(live_due.main(), 0)
+            self.assertTrue(out.read_text().split("due=")[-1].startswith("true"))
+            self.assertIn("did not say", summary.read_text())
+            os.environ["BUILD_UNSURE"] = "false"
             os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
             self.assertEqual(live_due.main(), 0)
         self.assertIn("due=true\n", out.read_text())

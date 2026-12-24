@@ -109,13 +109,23 @@ def newest_passed(workflow: str) -> bool:
             "--limit",
             "20",
             "--json",
-            "conclusion,status,event",
+            "conclusion,status,event,attempt",
         )
     )
-    # the next try of the live game may be ten changes away: one that failed by hand counts
-    failed = {"failure", "timed_out"} if workflow == LIVE else set()
+    # the next try of the live game may be ten changes away: one that failed by hand counts,
+    # run again and cut off too (tool/live_proof.py `tries`)
     own = next(
-        (r for r in runs if r["event"] in started or r["conclusion"] in failed), None
+        (
+            r
+            for r in runs
+            if r["event"] in started
+            or (
+                workflow == LIVE
+                and r["conclusion"] != "success"
+                and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
+            )
+        ),
+        None,
     )
     return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
 

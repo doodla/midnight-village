@@ -11,8 +11,9 @@ built (`WRITTEN_BY`); this reads that and asks nothing of the live server.
 
 Run by .github/workflows/deployed-check.yml after the live branches moved, for the commit
 each branch holds, moved now or before: a build whose run a newer merge cut off is read by
-the next. Anything but "built" within `WAIT` is a red run, silence too: then Vercel made no
-build at all (its daily cap, a renamed project), or this check has gone blind.
+the next. A build that failed is a red run. When Vercel has not said within `WAIT` how it
+ended (silent, still going, not readable), that is no proof of a fault and none of a build:
+the live game is then tried this time, due or not, and decides.
 
 usage: tool/live_builds.py <the server's commit> <the app's commit>
 """
@@ -45,29 +46,33 @@ def state(commit: str, context: str) -> str:
     return max(mine, key=lambda s: s["id"])["state"] if mine else "no word from Vercel"
 
 
-def built(side: str, commit: str, say=print) -> bool:
-    """False: the build failed, never ended, or nobody can say."""
-    begun = promote_live.clock()
+def built(side: str, commit: str, until: float, say=print) -> bool | None:
+    """False: the build failed. None: Vercel did not say how it ended."""
     while True:
         now = state(commit, WRITTEN_BY[side])
         if now == "success":
             say(f"{side}: Vercel built {commit[:10]}.")
             return True
-        late = promote_live.clock() - begun >= WAIT
-        if late or now in ("failure", "error"):
-            after = f" after {WAIT // 60} minutes" if late else ""
+        if now in ("failure", "error"):
             say(
-                f"FAIL {side}: Vercel's build of {commit[:10]}{after}: {now}. Players keep"
-                " the last build that worked. The build's log is in Vercel."
+                f"FAIL {side}: Vercel's build of {commit[:10]}: {now}. Players keep the"
+                " last build that worked. The build's log is in Vercel."
             )
             return False
+        if promote_live.clock() >= until:
+            say(
+                f"{side}: how Vercel's build of {commit[:10]} ended is not known: {now}."
+            )
+            return None
         promote_live.sleep(promote_live.POLL)
 
 
 def main(argv: list[str]) -> int:
+    until = promote_live.clock() + WAIT  # for both together: the job's time is counted
     held = dict(zip(WRITTEN_BY, argv, strict=True))
-    ended = [built(side, commit) for side, commit in held.items()]  # both are said
-    return 0 if all(ended) else 1
+    ended = [built(side, commit, until) for side, commit in held.items()]
+    promote_live.tell(unsure="true" if None in ended else "false")
+    return 1 if False in ended else 0
 
 
 if __name__ == "__main__":

@@ -1092,6 +1092,13 @@ class WorkflowAfterMerge(unittest.TestCase):
             r' "\$\{\{ steps\.live\.outputs\.app \}\}"\n',
         )
         self.assertNotRegex(self.code, r"\|\| *(true|:)|continue-on-error")
+        self.assertIn("BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}", promote)
+        self.assertLess(promote.index("id: builds"), promote.index("id: due"))
+        # a release that failed names its suspects too
+        self.assertRegex(promote, r"id: due\n +if: \$\{\{ !cancelled\(\) \}\}")
+        # a step out of time fails; a job out of time is only cancelled, and forgotten
+        limits = [int(n) for n in re.findall(r"timeout-minutes: (\d+)", live)]
+        self.assertGreater(limits[0], limits[1])
         self.assertIn("suspects: ${{ steps.due.outputs.suspects }}", promote)
         # `just release` waits for this step by its name
         self.assertIn(f"- name: {live_proof.MOVE_STEP}\n        id: live\n", promote)
@@ -1314,7 +1321,7 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertFalse(self.tool.newest_passed("Flutter Tests"))
 
     def test_a_live_check_that_failed_by_hand_is_not_green_by_an_older_one(self):
-        runs = [
+        runs: list[dict] = [
             {
                 "status": "completed",
                 "conclusion": "failure",
@@ -1325,6 +1332,10 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.tool.gh = lambda *_a: json.dumps(runs)
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
         self.assertTrue(self.tool.newest_passed("Flutter Tests"))
+        runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
+        runs[0].update(attempt=1)  # cut off before it could say anything
+        self.assertTrue(self.tool.newest_passed("Deployed Check"))
 
     def test_a_red_live_check_says_where_its_suspects_are(self):
         said: list[tuple] = []

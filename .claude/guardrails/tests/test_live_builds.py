@@ -24,6 +24,7 @@ def word(side: str, state: str, number: int = 1, by: str = "vercel[bot]") -> dic
 class Builds(unittest.TestCase):
     def setUp(self):
         self.now = 0.0
+        self.told: dict[str, str] = {}
         self.words = {
             SERVER: [word("server", "success")],
             APP: [word("app", "success")],
@@ -33,6 +34,7 @@ class Builds(unittest.TestCase):
             ("ask_github", self.github),
             ("clock", lambda: self.now),
             ("sleep", self.sleep),
+            ("tell", lambda **told: self.told.update(told)),
         ):
             patched = mock.patch.object(promote_live, name, stand_in)
             patched.start()
@@ -64,11 +66,10 @@ class Builds(unittest.TestCase):
         self.words[APP] = [word("app", "pending", 5), word("app", "success", 2)]
         self.later = [(120, APP, word("app", "failure", 9))]
         self.assertEqual(self.ends(), 1)
-        self.later = [(120, APP, word("app", "success", 9))]
         self.now = 0.0
+        self.later = [(120, APP, word("app", "success", 9))]
         self.assertEqual(self.ends(), 0)
-        self.later = []
-        self.assertEqual(self.ends(), 1)  # never done
+        self.assertEqual(self.told, {"unsure": "false"})
 
     def test_only_vercels_own_word_on_this_side_counts(self):
         self.words[APP] = [
@@ -78,16 +79,18 @@ class Builds(unittest.TestCase):
         ]
         self.assertEqual(self.ends(), 1)
 
-    def test_silence_and_an_unreadable_answer_are_waited_for_and_then_red(self):
-        self.words[APP] = []
-        self.assertEqual(self.ends(), 1)
-        self.assertGreaterEqual(self.now, live_builds.WAIT)
-        self.later = [(self.now + 240, APP, word("app", "success"))]
-        self.assertEqual(self.ends(), 0)
-        said: list[str] = []
+    def test_a_build_nobody_can_speak_for_has_the_live_game_tried(self):
+        for words in ([], [word("app", "pending")]):
+            with self.subTest(words):
+                self.now, self.words[APP] = 0.0, words
+                self.assertEqual(self.ends(), 0)
+                self.assertEqual(self.told, {"unsure": "true"})
+        self.now = 0.0
         with mock.patch.object(promote_live, "ask_github", lambda _: (403, {})):
-            self.assertFalse(live_builds.built("app", APP, say=said.append))
-        self.assertIn("GitHub answered 403", said[0])
+            self.assertEqual(self.ends(), 0)
+        self.assertEqual(self.told, {"unsure": "true"})
+        # both sides silent: one wait for the two, or the job runs out of its time
+        self.assertLess(self.now, live_builds.WAIT + 2 * promote_live.POLL)
 
     def test_one_unreadable_answer_never_passes_for_a_build(self):
         self.words[APP] = [word("app", "pending")]
