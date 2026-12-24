@@ -36,6 +36,9 @@ class DoorWatch extends Notifier<DoorAsking> {
 
   Timer? _next;
   var _asking = false;
+
+  /// Asked for again while an answer was still out: at once when it is in.
+  var _soon = false;
   var _hidden = false;
   var _missed = 0;
 
@@ -47,7 +50,7 @@ class DoorWatch extends Notifier<DoorAsking> {
   /// When the table's status was last read.
   Duration? _looked;
 
-  /// Since when no phone at the table was there.
+  /// Since when, no game running, no phone at the table was there.
   Duration? _asleep;
 
   HealTiming get _timing => ref.read(healTimingProvider);
@@ -76,23 +79,28 @@ class DoorWatch extends Notifier<DoorAsking> {
     _hidden = false;
     _since = _now;
     _over = _looked = _asleep = null;
+    _soon = _asking;
     if (state == DoorAsking.stopped) state = DoorAsking.on;
     unawaited(_ask());
   }
 
-  /// Within [HealTiming.doorOpeningFor] of the game's end, somebody still
-  /// there to play again. With nobody the table is read each time, slowly.
+  /// Within [HealTiming.doorOpeningFor] of the game's end, also while every
+  /// phone there is locked: the host may come back and deal at once.
   bool get _opening {
     final over = _over;
-    return _asleep == null &&
-        over != null &&
-        _now - over < _timing.doorOpeningFor;
+    return over != null && _now - over < _timing.doorOpeningFor;
+  }
+
+  bool get _longAsleep {
+    final asleep = _asleep;
+    return asleep != null && _now - asleep >= _timing.doorTableAsleep;
   }
 
   Future<void> _ask() async {
     if (_asking || _hidden) return;
     _next?.cancel();
     _asking = true;
+    final began = _now;
     try {
       if (await _seatedOrGone()) return;
       _missed = 0;
@@ -103,13 +111,14 @@ class DoorWatch extends Notifier<DoorAsking> {
       _asking = false;
     }
     if (!ref.mounted) return;
+    if (_soon && !_hidden) {
+      _soon = false;
+      return _ask();
+    }
     final waited = _now - _since;
-    final asleep = _asleep;
     if (waited >= _timing.doorStopsAfter ||
         // Seen gone just now, never by an old look.
-        asleep != null &&
-            _missed == 0 &&
-            _now - asleep >= _timing.doorTableAsleep) {
+        _longAsleep && _looked! >= began) {
       state = DoorAsking.stopped;
       return;
     }
@@ -131,7 +140,10 @@ class DoorWatch extends Notifier<DoorAsking> {
   Future<bool> _seatedOrGone() async {
     final flow = ref.read(joinFlowProvider.notifier);
     final looked = _looked;
-    if (!_opening || looked == null || _now - looked >= _timing.doorLooks) {
+    if (!_opening ||
+        _longAsleep ||
+        looked == null ||
+        _now - looked >= _timing.doorLooks) {
       final LobbyState table;
       try {
         table = await ref.read(lobbyServiceProvider).fetchLobby(code);
@@ -141,13 +153,13 @@ class DoorWatch extends Notifier<DoorAsking> {
       }
       if (!ref.mounted) return true;
       _looked = _now;
+      if (table.status == 'in_game') {
+        _over = _asleep = null;
+        return false;
+      }
       _asleep = table.players.any((p) => p.connected && !p.practice)
           ? null
           : _asleep ?? _now;
-      if (table.status == 'in_game') {
-        _over = null;
-        return false;
-      }
       _over ??= _now;
       if (_hidden) return false;
     }

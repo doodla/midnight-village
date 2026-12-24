@@ -75,9 +75,8 @@ class HealTiming {
   final Duration doorSlowPoll;
   final Duration doorStopsAfter;
 
-  /// Nor once every phone at the table has been gone this long (longer than
-  /// friends talk with their phones locked): a forgotten page never keeps a
-  /// sleeping server awake.
+  /// Nor once every phone at a table with no game running has been gone this
+  /// long: a forgotten page never keeps a sleeping server awake.
   final Duration doorTableAsleep;
 
   /// From the game's end the seat is asked for this often, for

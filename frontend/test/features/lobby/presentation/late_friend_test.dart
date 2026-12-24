@@ -38,11 +38,11 @@ void _playing(TableSetup s, {String status = 'in_game'}) => s.http
       ..['status'] = status,
   );
 
-/// Its result up, and no phone there any more.
-Map<String, dynamic> _gone() {
+/// Its result up (or its game on), and no phone there any more.
+Map<String, dynamic> _gone({String status = 'finished'}) {
   final table = v2Lobby('detail_in_game')
     ..['code'] = _code
-    ..['status'] = 'finished';
+    ..['status'] = status;
   for (final player in (table['players'] as List).cast<Map>()) {
     player['connected'] = false;
   }
@@ -145,21 +145,50 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('every phone at the table locked for minutes, then back: the '
-      'friend is still seated', (tester) async {
+  testWidgets('every phone at the table locked over the result, and the host '
+      'back for a quick restart: the friend is seated', (tester) async {
     final s = await _ben(tester);
     s.http.answer('GET', _table, _gone());
     await _wait(tester, const Duration(minutes: 6));
     expect(find.text(BannerCopy.tryAgain), findsNothing);
-    _playing(s, status: 'finished');
-    await _wait(tester, const Duration(seconds: 11));
-    final before = _joins(s);
-    await _wait(tester, const Duration(seconds: 15));
-    expect(_joins(s) - before, inInclusiveRange(7, 10), reason: 'quick again');
     _open(s);
     await _wait(tester, const Duration(seconds: 2));
     await s.settle(tester);
     expect(_seated, findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('a long talk with every phone locked: the wait goes on, and '
+      'the next game has the friend', (tester) async {
+    final s = await _ben(tester);
+    s.http.answer('GET', _table, _gone(status: 'in_game'));
+    await _wait(tester, const Duration(minutes: 20));
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(seconds: 11));
+    _open(s);
+    await _wait(tester, const Duration(seconds: 2));
+    await s.settle(tester);
+    expect(_seated, findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('back while an answer is still out: asked again as it comes', (
+    tester,
+  ) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(seconds: 12));
+    final held = s.http.hold(method: 'POST', path: _join);
+    await _wait(tester, const Duration(seconds: 2));
+    _go(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    _go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump();
+    final reads = _reads(s);
+    held.release();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_reads(s), reads + 1);
     await s.close(tester);
   });
 
@@ -171,10 +200,9 @@ void main() {
     final asked = _joins(s) + _reads(s);
     await _wait(tester, const Duration(minutes: 5));
     expect(_joins(s) + _reads(s), asked);
-    _playing(s, status: 'finished');
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await _wait(tester, const Duration(seconds: 5));
-    expect(_joins(s) + _reads(s), greaterThan(asked + 1));
+    expect(_joins(s) + _reads(s), greaterThan(asked + 2));
     await s.close(tester);
   });
 
