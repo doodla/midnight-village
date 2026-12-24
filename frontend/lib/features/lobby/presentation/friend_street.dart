@@ -49,6 +49,7 @@ class StreetPlan {
     required this.nameSize,
     required this.slip,
     this.twoHeights = false,
+    this.inwards = 0,
   });
 
   /// Houses side by side in a full row.
@@ -70,6 +71,10 @@ class StreetPlan {
   /// Long names: every other slip hangs lower, so each may reach under its
   /// neighbours' houses and the houses stay side by side.
   final bool twoHeights;
+
+  /// How far the slips at a row's two ends hang towards its middle, so they
+  /// stay on the screen.
+  final double inwards;
 
   /// The widest a house is drawn: a few friends are a street, not a poster.
   static const widest = 108.0;
@@ -110,7 +115,7 @@ class StreetPlan {
       final ends = (room - place * across) / 2 + margin;
       for (final twoHeights in [false, true]) {
         final slip = twoHeights
-            ? math.min(2 * place - Space.xs, place + 2 * ends)
+            ? _slipAt(across, place, ends)
             : math.min(room / across, place + 2 * ends);
         final share = (slip - padding) / widestWord;
         if (share < _leastShare && !(across == 2 && twoHeights)) continue;
@@ -128,6 +133,7 @@ class StreetPlan {
           nameSize: nameSize * fitted,
           slip: twoHeights ? slip : width,
           twoHeights: twoHeights,
+          inwards: twoHeights ? math.max(0, (slip - place) / 2 - ends) : 0,
         );
       }
     }
@@ -140,6 +146,16 @@ class StreetPlan {
     );
   }
 }
+
+/// The widest slip when every other one hangs lower: slips at one height are
+/// two places apart, less what the row's ends give up to stay in [ends].
+double _slipAt(int across, double place, double ends) =>
+    math.min(2 * place - Space.xs, switch (across) {
+      2 => place + 2 * ends,
+      // Both slips at one height are the row's ends.
+      3 => (3 * place + 2 * ends - Space.xs) / 2,
+      _ => (5 * place + 2 * ends - 2 * Space.xs) / 3,
+    });
 
 /// Everyone at the table as a street: a house each, wall to wall, their window
 /// lit with their sign in it and their name on a slip at its foot. A dark house
@@ -372,6 +388,13 @@ class _StreetRow extends StatelessWidget {
                   plan: plan,
                   street: tallest,
                   drop: low(k) ? drop : 0,
+                  shift: places.length == 1
+                      ? 0
+                      : k == 0
+                      ? plan.inwards
+                      : k == places.length - 1
+                      ? -plan.inwards
+                      : 0,
                 ),
               ),
           ],
@@ -426,6 +449,7 @@ class _Place extends StatelessWidget {
     required this.plan,
     required this.street,
     required this.drop,
+    required this.shift,
   });
 
   final StreetFriend? friend;
@@ -438,6 +462,9 @@ class _Place extends StatelessWidget {
 
   /// How much lower the name hangs ([StreetPlan.twoHeights]).
   final double drop;
+
+  /// How far the name hangs to the right ([StreetPlan.inwards]).
+  final double shift;
 
   /// How tall [friend]'s slip is in [plan], the gap under it included.
   static double slipHeight(
@@ -501,34 +528,37 @@ class _Place extends StatelessWidget {
                 HouseLight.dimmed => 1 - (1 - skin.dimmed) / 6,
                 HouseLight.out => 0,
               },
-              child: OverflowBox(
-                fit: OverflowBoxFit.deferToChild,
-                maxWidth: math.max(plan.slip, plan.place),
-                alignment: Alignment.topCenter,
-                child: Column(
-                  children: [
-                    PaperPiece(
-                      part: PaperPart.tag,
-                      id: friend.name,
-                      child: Padding(
-                        padding: slipPad,
-                        child: Column(
-                          children: [
-                            FitWords(
-                              friend.name,
-                              textAlign: TextAlign.center,
-                              style: skin.typography.name.copyWith(
-                                color: ink,
-                                fontSize: plan.nameSize,
+              child: Transform.translate(
+                offset: Offset(shift, 0),
+                child: OverflowBox(
+                  fit: OverflowBoxFit.deferToChild,
+                  maxWidth: math.max(plan.slip, plan.place),
+                  alignment: Alignment.topCenter,
+                  child: Column(
+                    children: [
+                      PaperPiece(
+                        part: PaperPart.tag,
+                        id: friend.name,
+                        child: Padding(
+                          padding: slipPad,
+                          child: Column(
+                            children: [
+                              FitWords(
+                                friend.name,
+                                textAlign: TextAlign.center,
+                                style: skin.typography.name.copyWith(
+                                  color: ink,
+                                  fontSize: plan.nameSize,
+                                ),
                               ),
-                            ),
-                            if (friend.practice) PracticeTag(ink: ink),
-                          ],
+                              if (friend.practice) PracticeTag(ink: ink),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (friend.own) YouTag(ink: ink),
-                  ],
+                      if (friend.own) YouTag(ink: ink),
+                    ],
+                  ),
                 ),
               ),
             ),
