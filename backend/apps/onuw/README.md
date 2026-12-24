@@ -7,7 +7,7 @@ Tests: `backend/tests/README.md`.
 
 ## Where the code is
 
-The game service is split by what each part is about. The first eight are layers: a part
+The game service is split by what each part is about. The first nine are layers: a part
 imports only the ones before it (`backend/tests/onuw/test_module_directions.py`).
 
 | Module | What it holds |
@@ -15,7 +15,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `basics.py` | the table's lengths and their defaults, the after-commit helpers, the engine's view of a game |
 | `turns.py` | whose turn it is in a window: the acting role, how often a phone has chosen, whether a choose is still owed |
 | `readiness.py` | who is here, who is gone, who is done; when a stage may move on |
-| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the look stage, the move to the talk |
+| `look_stage.py` | the look stage: its length, clock and start |
+| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the move to the talk |
 | `night_flow.py` | the night's loop: when a window opens and when it closes |
 | `voting.py` | the talk and the vote, "ready", revealing the votes |
 | `game_presence.py` | phones coming and going during a game, the grace period |
