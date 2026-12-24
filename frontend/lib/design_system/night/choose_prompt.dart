@@ -23,7 +23,6 @@ class ChoosePrompt {
     required this.choosesLeft,
     required this.maxChooses,
     required this.maxPicks,
-    required this.extraSeconds,
   });
 
   /// `/me/` with an `action_prompt`. Strict: every key the server always
@@ -44,7 +43,6 @@ class ChoosePrompt {
       choosesLeft: prompt['chooses_left'] as int,
       maxChooses: prompt['max_chooses'] as int,
       maxPicks: prompt['max_picks'] as int,
-      extraSeconds: me['night_extra_seconds'] as int? ?? 0,
     );
   }
 
@@ -75,10 +73,6 @@ class ChoosePrompt {
   /// The most picks one choose carries.
   final int maxPicks;
 
-  /// What the table gives, past the second turn's 0, to those who still owe
-  /// a choice. 0: nothing, and so from a server that does not send it.
-  final int extraSeconds;
-
   /// Which choose of the stage the board is on: the server's count while one
   /// is left to send ([chosen]), else the last one sent. It changes only when
   /// the server arms a new turn (the Doppelganger's follow-up), never when a
@@ -94,9 +88,10 @@ class ChoosePrompt {
   /// sends nothing, and the server never waits for it (spec section 8).
   bool get sleeps => kind == NightPrompt.noChoice;
 
-  /// This phone may still owe a choice when the clock reaches 0, and the
-  /// server gives it a moment more to make it: in the second turn alone.
-  bool get mayFinishLate => window == 2 && extraSeconds > 0 && !sleeps && !used;
+  /// This phone is asked for a choice in the second turn, the one whose 0 a
+  /// table's extra time comes after. Whether it still owes one is the board's
+  /// to say: a choose that got lost is [used] here and not made.
+  bool get mayFinishLate => window == 2 && !sleeps;
 
   /// This prompt as it is once this phone has sent this turn's choose: what
   /// the app shows from the tap on, until a `/me/` fetched after the answer
@@ -112,6 +107,5 @@ class ChoosePrompt {
           choosesLeft: 0,
           maxChooses: maxChooses,
           maxPicks: maxPicks,
-          extraSeconds: extraSeconds,
         );
 }

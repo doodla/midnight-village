@@ -11,7 +11,6 @@ import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
 import '../../helpers/component_sheet.dart' show learnedOverrides;
-import '../../helpers/extra_time.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import '../../helpers/still_screen.dart';
@@ -24,7 +23,7 @@ const _line = 'A moment left. Choose a card.';
 void main() {
   testWidgets('the clock reaching 0 turns the title by itself: the number, '
       'the title and nothing under them move', (tester) async {
-    final me = withExtraTime(recordedMe('me_choose_prompt_seer'));
+    final me = recordedMe('me_choose_prompt_seer');
     final prompt = ChoosePrompt.fromMe(me);
     final deadline = DateTime.parse(me['deadline'] as String);
     var now = deadline.subtract(const Duration(milliseconds: 2500));
@@ -39,6 +38,7 @@ void main() {
           prompt: prompt,
           face: NightReport.fromMe(me).you(prompt),
           countdown: Countdown.to(deadline, until: until),
+          extraSeconds: 10,
           onChoose: (_, _) async => ChooseAnswer.taken,
         ),
       ),
@@ -93,7 +93,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       for (final role in ['seer', 'robber', 'troublemaker', 'drunk']) {
-        final me = withExtraTime(recordedMe('me_choose_prompt_$role'));
+        final me = recordedMe('me_choose_prompt_$role');
         final prompt = ChoosePrompt.fromMe(me);
         Future<List<Rect>> at(Countdown countdown) async {
           await pumpSkinned(
@@ -106,6 +106,7 @@ void main() {
                 prompt: prompt,
                 face: NightReport.fromMe(me).you(prompt),
                 countdown: countdown,
+                extraSeconds: 10,
                 onChoose: (_, _) async => ChooseAnswer.taken,
               ),
             ),
@@ -145,7 +146,7 @@ void main() {
   testWidgets('a board kept past its turn never asks for a card', (
     tester,
   ) async {
-    final me = withExtraTime(recordedMe('me_choose_prompt_seer'));
+    final me = recordedMe('me_choose_prompt_seer');
     final prompt = ChoosePrompt.fromMe(me);
     await pumpSkinned(
       tester,
@@ -157,6 +158,7 @@ void main() {
           prompt: prompt,
           face: NightReport.fromMe(me).you(prompt),
           countdown: Countdown.over,
+          extraSeconds: 10,
           onChoose: (_, _) async => ChooseAnswer.taken,
         ),
       ),

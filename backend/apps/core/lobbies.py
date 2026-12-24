@@ -71,7 +71,7 @@ def current_table(user_id: int) -> dict[str, Any] | None:
     """
     member = (
         LobbyMember.objects.filter(user_id=user_id)
-        .filter(lobby__updated_at__gte=_resume_cutoff())
+        .filter(lobby__updated_at__gte=resume_cutoff())
         .select_related("lobby")
         .order_by("-joined_at", "-id")
         .first()
@@ -89,7 +89,7 @@ def current_table(user_id: int) -> dict[str, Any] | None:
     }
 
 
-def _resume_cutoff() -> Any:
+def resume_cutoff() -> Any:
     return timezone.now() - timedelta(hours=settings.CORE_TABLE_RESUME_HOURS)
 
 
@@ -106,7 +106,7 @@ def other_active_table(user_id: int, exclude_lobby_id: int) -> Lobby | None:
         LobbyMember.objects.filter(
             user_id=user_id,
             lobby__status=Lobby.Status.WAITING,
-            lobby__updated_at__gte=_resume_cutoff(),
+            lobby__updated_at__gte=resume_cutoff(),
         )
         .exclude(lobby_id=exclude_lobby_id)
         .select_related("lobby")

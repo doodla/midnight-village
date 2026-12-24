@@ -67,9 +67,11 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.toldOn(prompt),
       became: me.report.became,
+      took: me.report.tookOn(prompt, me.seats),
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,
+      extraSeconds: me.nightExtraSeconds,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {
@@ -77,6 +79,7 @@ class NightScreen extends ConsumerWidget {
         TapState.sending => ChooseState.sending,
         TapState.lost => ChooseState.lost,
         TapState.landed => ChooseState.landed,
+        TapState.notStored => ChooseState.notStored,
       },
       onKeep: onKeep,
     );

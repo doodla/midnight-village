@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -115,14 +116,50 @@ void main() {
         'again', (tester) async {
       final s = await _night(tester, 'me_choose_prompt_troublemaker');
       s.answerPost('/action/', 'game/choose_submitted_troublemaker');
+      final sent = s.http.hold(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/action/',
+      );
       await _pick(tester, 'Ana');
       await _pick(tester, 'Ben');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await tester.pump();
+      _noLine();
+      // The server has it: from here on its `/me/` says so.
+      final has = withExtraTime(recordedMe('me_choose_prompt_troublemaker'));
+      has['action_prompt'] = {
+        ...has['action_prompt'] as Map<String, dynamic>,
+        'chosen': 1,
+        'chooses_left': 0,
+      };
+      answerExtraTime(s, has);
+      sent.releaseAll();
+      await s.settle(tester);
       expect(s.posts('/action/'), 1);
       expect(_button(tester).label, NightCopy.chosen);
       _noLine();
       expect(_title(NightCopy.troublemakerTitle), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('a choose on its way is a choice made; one that got lost is '
+        'still owed', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_robber');
+      await _pick(tester, 'Ana');
+      expect(_title(_alone), findsOneWidget);
+      s
+        ..failPost('/action/')
+        ..http.hold(method: 'POST', path: '/onuw/games/${s.gameId}/action/');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      NightBoard board() => tester.widget(find.byType(NightBoard));
+      expect(board().choose, ChooseState.sending);
+      _noLine();
+      for (var i = 0; i < 60 && board().choose == ChooseState.sending; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(board().choose, ChooseState.lost);
+      expect(_title(_alone), findsOneWidget);
       await s.close(tester);
     });
 

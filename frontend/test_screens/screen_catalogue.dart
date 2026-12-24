@@ -17,6 +17,7 @@ import 'end_reveal_pages.dart';
 import 'end_fixtures.dart';
 import 'extra_time_fixtures.dart';
 import 'opened_fixtures.dart';
+import 'sent_fixtures.dart';
 import 'shell_fixtures.dart';
 import 'story_fixtures.dart';
 import 'table_fixtures.dart';
@@ -162,7 +163,7 @@ typedef _Pump = Future<void> Function(WidgetTester tester);
 
 // Why a state has no main action (`SweepPlan.noMainAction`).
 const _opening = 'the opening reads the saved account: it waits';
-const _onItsWay = 'the tap is on its way: its button is busy';
+const _onItsWay = 'the tap is on its way: its button is busy, or held down';
 const _waits = 'the screen waits for what it shows (a Waiting sign)';
 const _elsewhere =
     'seated at another table: Join is not offered (never a second seat); the '
@@ -174,8 +175,8 @@ const _held =
     "the card is held: the screen's foot is its alone, and Ready is back as "
     'it is let go (waiting_held_test.dart)';
 const _done =
-    'done (ready, chosen or locked): it waits for the others; a send that '
-    'failed is a quiet line with its own Try again';
+    'done (ready, chosen or locked): the server has it, and it waits for the '
+    'others';
 
 /// A state with no main action, saying [why] (a wait for the others, a
 /// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the

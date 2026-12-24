@@ -11,6 +11,7 @@ durable timers: the parts any game uses. What each request and event carries:
 |---|---|
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
 | `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
+| `rename.py` | a player's own new name at a waiting table |
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
@@ -20,13 +21,13 @@ durable timers: the parts any game uses. What each request and event carries:
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
-| `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
+| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
 | `too_late.py` | a request every phone has given up on (18.5 s; a browser waits 20, Android 10) makes nothing: signing in as a guest and opening a table check the time before their commit |
 
 ## Rules that bite here
 
 - **Core imports no game app** (`backend/tests/core/test_core_stays_game_agnostic.py`).
-- **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join takes the User row (`no_key`) before
+- **Lock order**: Game, PlayerRole, Lobby, LobbyMember; a join and a rename take the User row (`no_key`) before
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
   them, and runs after the game's presence transaction commits. Only a table that
   closes locks its games after the Lobby: they are all over.
