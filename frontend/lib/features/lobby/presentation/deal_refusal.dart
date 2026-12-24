@@ -28,10 +28,8 @@ import '../../../design_system/copy/copy.dart';
       ? BannerCopy.tableClosed
       : details.contains(_notWaiting)
       ? BannerCopy.lobbyClosed
-      : details.any((d) => d.startsWith(_tooFew))
-      ? TableCopy.needPlayers
-      // Not everyone the table is set for is here: the seats say so.
-      : details.any((d) => d.startsWith(_setFor))
+      // Not everyone is here: the dark houses and the button say so.
+      : details.any((d) => d.startsWith(_tooFew) || d.startsWith(_setFor))
       ? null
       : details.any(_deckError.hasMatch)
       ? BannerCopy.deckDoesNotFit

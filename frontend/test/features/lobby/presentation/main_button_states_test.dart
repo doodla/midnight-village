@@ -30,7 +30,7 @@ Future<void> _tap(WidgetTester tester, TableSetup setup, Finder what) async {
 void main() {
   group('02, the host\'s one main button', () {
     testWidgets('players before the deck: alone with a deck of the wrong size '
-        'it says "Need 3 players", not a deck message, and a tap shares the '
+        'it says "Need 2 more", not a deck message, and a tap shares the '
         'link to let friends in', (tester) async {
       // The recorded open table whose own deck is a card short for the eighth
       // player, with the host alone at it.
@@ -41,12 +41,15 @@ void main() {
       );
       final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Kai');
 
-      expect(_primary(TableCopy.needPlayers), findsOneWidget);
+      expect(_primary(TableCopy.needMore.fill({'n': 2})), findsOneWidget);
       expect(find.text(DeckCopy.addCard), findsNothing);
       expect(find.text(TableCopy.start), findsNothing);
       // The way out of the wait is the table's link, one tap away.
-      expect(_button(tester, TableCopy.needPlayers).phase, ButtonPhase.locked);
-      await _tap(tester, setup, _primary(TableCopy.needPlayers));
+      expect(
+        _button(tester, TableCopy.needMore.fill({'n': 2})).phase,
+        ButtonPhase.locked,
+      );
+      await _tap(tester, setup, _primary(TableCopy.needMore.fill({'n': 2})));
       expect(setup.shared.single.path, endsWith('/join/${setup.code}'));
       await setup.close(tester);
     });

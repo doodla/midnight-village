@@ -99,8 +99,8 @@ void main() {
       await ui.pumpUntil(shows<AtTableScreen>, reason: '02');
       await ui.readLobby(code);
       await ui.pumpUntil(
-        () => text(TableCopy.needPlayers),
-        reason: '02 alone: "Need 3 players", the owner stuck',
+        () => text(TableCopy.needMore.fill({'n': 2})),
+        reason: '02 alone: "Need 2 more", the owner stuck',
       );
       expect(text(TableCopy.practice), isFalse, reason: 'nothing on 02');
       await shoot('alone');

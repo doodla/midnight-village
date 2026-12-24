@@ -159,8 +159,8 @@ class TableSettings {
 /// exactly what its deal would answer. The phone holds no deck-size rule and
 /// never says the deck in card arithmetic: what stands in the way is shown by
 /// the elements (the empty seats, the deck's count). The reasons come in the
-/// order the host can act on them: the friends first ("Need 3 players",
-/// "Need {n} more"), then the deck ("Add 1 card", "Remove 2 cards"), then
+/// order the host can act on them: the friends first ("Need {n}
+/// more"), then the deck ("Add 1 card", "Remove 2 cards"), then
 /// start.
 @immutable
 sealed class DealState {
@@ -180,8 +180,8 @@ sealed class DealState {
     // three a game takes; either way the count shown is the one the phone
     // holds now (who sits, the number set), and the cards needed below are the
     // server's current `need` (it follows the players at an open table).
-    if (seats != null && players < seats) return WaitingFor(seats - players);
-    if (seats == null && players < minPlayers) return const NeedPlayers();
+    final places = seats ?? minPlayers;
+    if (players < places) return WaitingFor(places - players);
     // Then the deck: the one other reason the host fixes on this phone.
     final off = lobby.deckOff;
     if (off != null && off != 0) return DeckDoesNotFit(off);
@@ -192,7 +192,7 @@ sealed class DealState {
     return const CannotDeal();
   }
 
-  /// The players "Need 3 players" names ([TableCopy.needPlayers]).
+  /// The fewest a game takes.
   static const minPlayers = 3;
 }
 
@@ -214,12 +214,8 @@ final class CanDealSoon extends DealState {
   final int players;
 }
 
-/// An open table with fewer than three.
-final class NeedPlayers extends DealState {
-  const NeedPlayers();
-}
-
-/// A table set for a number with [missing] places still empty.
+/// [missing] places still empty: of the table's number, or of the three a
+/// game takes.
 final class WaitingFor extends DealState {
   const WaitingFor(this.missing);
   final int missing;

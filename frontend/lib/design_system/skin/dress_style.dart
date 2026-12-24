@@ -17,7 +17,7 @@ import 'dress.dart';
 /// darker backing with nothing drawn in it but its label, and when it cannot
 /// act yet it is the quietest piece there is (dark indigo paper barely lifted off
 /// the ground, `PaperPiece.lockedPaper`) with its label saying why
-/// (one locked form: "Ready", "Choose a card", "Need 3 players"); a secondary
+/// (one locked form: "Ready", "Choose a card", "Need 2 more"); a secondary
 /// action is a bone scrap (same material, a lower lift); a quiet action is
 /// plain serif words, no underline; chips and tags are cut-paper tags; picked
 /// and done are the `PaperMark` only; focus is a lifted shadow. A state never

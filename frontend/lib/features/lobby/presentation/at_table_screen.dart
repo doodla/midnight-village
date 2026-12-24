@@ -59,8 +59,8 @@ part 'at_table_parts.dart';
 /// - Host: the deck as its chip with its cards face up (the server's
 ///   `deck_preview`) or the custom deck's cards, with "Edit" (03); "Start
 ///   the game", amber, by the server's verdict on dealing ([DealState]), else
-///   what to do and a tap does it: the friends first ("Need 3 players", "Need
-///   {n} more": shares the link), then the deck ("Add 1 card", "Remove 2 cards":
+///   what to do and a tap does it: the friends first ("Need {n}
+///   more": shares the link), then the deck ("Add 1 card", "Remove 2 cards":
 ///   opens 03, and "Edit" is hidden: one way in); a refused deal says why; a
 ///   quiet "Leave" under the button that asks first ("Stay" / "Leave"), so one
 ///   stray tap never hands the table away.

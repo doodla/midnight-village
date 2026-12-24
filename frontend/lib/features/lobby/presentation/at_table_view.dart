@@ -155,18 +155,6 @@ class AtTableView extends StatelessWidget {
                     ),
                 ],
               ),
-              // Fewer came: one tap sets the number to who is here.
-              if (host &&
-                  seats != null &&
-                  present >= minSeats &&
-                  present < seats)
-                Align(
-                  child: SecondaryButton(
-                    label: TableCopy.playWith.fill({'n': present}),
-                    size: ButtonSize.compact,
-                    onPressed: () => onPlayWith?.call(present),
-                  ),
-                ),
               // The game as set up, face up for everyone; the host's opens 03.
               _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
               // A guest has no main button: Leave is a quiet word right under
@@ -210,6 +198,20 @@ class AtTableView extends StatelessWidget {
           Notice(message: refused)
         else if (copied)
           const Notice(message: BannerCopy.copied),
+        // Fewer came: one tap sets the number to who is here. By the button
+        // that waits for the others, never scrolled away from it.
+        if (host &&
+            !lobby.tableClosed &&
+            seats != null &&
+            present >= minSeats &&
+            present < seats)
+          Align(
+            child: SecondaryButton(
+              label: TableCopy.playWith.fill({'n': present}),
+              size: ButtonSize.compact,
+              onPressed: () => onPlayWith?.call(present),
+            ),
+          ),
         // The host's Leave is a quiet word at the main button's side (it
         // asks first), so it never floats alone in the empty middle of the
         // screen.
@@ -264,14 +266,13 @@ class AtTableView extends StatelessWidget {
   /// button that cannot be taken says what to do, in place.
   Words _dealWords() => switch (DealState.of(lobby)) {
     CanDeal() || CanDealSoon() || CannotDeal() => TableCopy.start,
-    NeedPlayers() => TableCopy.needPlayers,
     WaitingFor(:final missing) => TableCopy.needMore.fill({'n': missing}),
     DeckDoesNotFit(:final off) => deckFixWords(off),
   };
 
   /// "Start the game", amber, only when the server says the deal would go.
   /// Never silently disabled (the app's rule): it says what to do and a tap
-  /// does it. "Need 3 players" and "Need {n} more" share the table's link (the
+  /// does it. "Need {n} more" shares the table's link (the
   /// code is above; the places are drawn there); "Add 1 card" and "Remove 2
   /// cards" are the fix itself, a tap away: they open 03 where the count shows.
   /// A refusal this phone cannot name leaves it live: the deal's own answer
@@ -295,7 +296,7 @@ class AtTableView extends StatelessWidget {
         label: label,
         reason: SpokenCopy.working,
       ),
-      NeedPlayers() || WaitingFor() =>
+      WaitingFor() =>
         link != null && share != null
             ? PrimaryButton.locked(label: label, onLockedTap: () => share(link))
             : PrimaryButton.waiting(label: label, reason: SpokenCopy.working),

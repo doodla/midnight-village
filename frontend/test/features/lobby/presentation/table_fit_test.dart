@@ -102,6 +102,26 @@ void main() {
     await setup.close(tester);
   });
 
+  testWidgets('seven of eight at 360 x 640, also at large text: "Play with 7" '
+      'is whole over the main button, nothing to scroll for', (tester) async {
+    for (final scale in [1.0, 2.0]) {
+      final setup = await _pumpAt(
+        tester,
+        const Size(360, 640),
+        v2Lobby('detail_seats_8_seven_here'),
+        'Tia',
+        textScale: scale,
+      );
+      final play = find.text(TableCopy.playWith.fill({'n': 7}));
+      expect(play.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(play).bottom,
+        lessThan(tester.getRect(find.byType(PrimaryButton).last).top),
+      );
+      await setup.close(tester);
+    }
+  });
+
   testWidgets('at 320 the QR code stacks over the code, still scannable', (
     tester,
   ) async {

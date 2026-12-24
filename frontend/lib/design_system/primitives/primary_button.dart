@@ -79,7 +79,7 @@ class PrimaryButton extends StatefulWidget {
        _phase = ButtonPhase.on;
 
   /// Nothing to do yet, and its label names what is missing ("Pick a name",
-  /// "Need 3 players"): an outline with no fill that [reason] explains to a
+  /// "Need 2 more"): an outline with no fill that [reason] explains to a
   /// screen reader. Only where there is no fix a tap could lead to (else
   /// [PrimaryButton.locked]), or a change of this phone's is on its way.
   const PrimaryButton.waiting({

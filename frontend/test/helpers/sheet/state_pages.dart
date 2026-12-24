@@ -82,8 +82,8 @@ class ButtonsPage extends StatelessWidget {
       ),
       PrimaryButton(label: TableCopy.start, onPressed: () {}, busy: true),
       const Note('Waiting; a locked gate; done'),
-      const PrimaryButton.waiting(
-        label: TableCopy.needPlayers,
+      PrimaryButton.waiting(
+        label: TableCopy.needMore.fill({'n': 2}),
         reason: SpokenCopy.working,
       ),
       PrimaryButton.locked(label: CardCopy.readyLocked, onLockedTap: () {}),

@@ -399,7 +399,7 @@ void main() {
     test('too few at the table', () {
       expect(refused('At least 3 players required, got 2.'), (
         answered: true,
-        why: TableCopy.needPlayers,
+        why: null,
       ));
     });
 

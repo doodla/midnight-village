@@ -393,7 +393,7 @@ Future<void> pumpTableHostChaos(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// 02, the host's, alone at a new table: "Need 3 players".
+/// 02, the host's, alone at a new table: "Need 2 more".
 Future<void> pumpTableHostAlone(WidgetTester tester) => TableSetup.pump(
   tester,
   lobby: v2Lobby('created_with_defaults'),

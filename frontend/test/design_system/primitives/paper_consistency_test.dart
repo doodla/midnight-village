@@ -94,9 +94,9 @@ void main() {
         why: 'the pick it waits for ("Choose a card", "Choose 1 more")',
       ),
       'features/lobby/presentation/at_table_view.dart': (
-        says: TableCopy.needPlayers,
+        says: TableCopy.needMore.fill({'n': 2}),
         unlocked: null,
-        why: 'what the table needs ("Need 3 players", "Add 1 card")',
+        why: 'what the table needs ("Need 2 more", "Add 1 card")',
       ),
       'features/game/presentation/shell/vote_screen.dart': (
         says: VoteCopy.pickName,
@@ -145,7 +145,7 @@ void main() {
     test('the table\'s and the board\'s locked words name the need', () {
       expect(NightCopy.chooseNone, contains('Choose'));
       expect(NightCopy.chooseMore, contains('Choose'));
-      expect(TableCopy.needPlayers, contains('Need'));
+      expect(TableCopy.needMore.fill({'n': 2}), contains('Need'));
       expect(CardCopy.readyLocked, isNot(CardCopy.ready));
     });
   });

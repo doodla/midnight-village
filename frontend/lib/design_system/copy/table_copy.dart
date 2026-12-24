@@ -15,14 +15,13 @@ abstract final class TableCopy {
 
   /// The table's one primary button (owner, 23 November 2026: "Just say
   /// 'Start the game' or whatever"; it said "Deal to {n}"). When it cannot be
-  /// taken it says what to do, and tapping it does it: [needPlayers],
-  /// [needMore] (the friends are the way in: the code is above), or the deck's
+  /// taken it says what to do, and tapping it does it: [needMore] (the friends are the way in: the code is above), or the deck's
   /// fix ([DeckCopy.addCard] and its kin, which opens 03). Never the same
   /// words dimmed.
   static const start = Words._('Start the game');
-  static const needPlayers = Words._('Need 3 players');
 
-  /// A table set for a number, fewer here: how many more it waits for.
+  /// Fewer here than the table is set for, or than a game takes: how many
+  /// more it waits for.
   static const needMore = Template('Need {n} more');
 
   /// At a table set for a number: who is here of how many (02 and 03, host

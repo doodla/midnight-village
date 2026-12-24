@@ -5,8 +5,10 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/primitives/twine.dart';
 import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
+import 'package:midnight_village/features/lobby/presentation/street_plan.dart';
 
 import '../../../helpers/pump_skinned.dart';
 
@@ -135,6 +137,8 @@ void main() {
         rows[foot] = (rows[foot] ?? 0) + 1;
       }
       expect(rows.values, everyElement(greaterThanOrEqualTo(3)));
+      // A lower name hangs from its own door.
+      expect(find.byType(Twine), findsAtLeastNWidgets(rows.length));
       final slips = [
         for (final e in [
           ...find.byType(PaperPiece).evaluate(),

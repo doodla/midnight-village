@@ -178,7 +178,10 @@ void main() {
       players.removeRange(1, players.length);
       final lobby = LobbyState.fromJson(body);
       expect(lobby.deckOff, isNot(0), reason: 'the deck is off');
-      expect(DealState.of(lobby), isA<NeedPlayers>());
+      expect(
+        DealState.of(lobby),
+        isA<WaitingFor>().having((w) => w.missing, 'missing', 2),
+      );
     });
 
     test('at a table set for a number the places come before the deck', () {
@@ -190,7 +193,10 @@ void main() {
     });
 
     test('alone at a new table: three players needed', () {
-      expect(DealState.of(at('created_with_defaults')), isA<NeedPlayers>());
+      expect(
+        DealState.of(at('created_with_defaults')),
+        isA<WaitingFor>().having((w) => w.missing, 'missing', 2),
+      );
     });
 
     test('a chip\'s cards are the server\'s preview, for that chip only', () {

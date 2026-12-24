@@ -692,7 +692,7 @@ void main() {
                   ),
                   PrimaryButton.locked(
                     key: const Key('need'),
-                    label: TableCopy.needPlayers,
+                    label: TableCopy.needMore.fill({'n': 2}),
                     onLockedTap: () {},
                   ),
                 ],

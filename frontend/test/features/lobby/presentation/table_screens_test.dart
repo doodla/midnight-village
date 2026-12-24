@@ -438,14 +438,14 @@ void main() {
       await setup.close(tester);
     });
 
-    testWidgets('alone at the table: "Need 3 players", locked', (tester) async {
+    testWidgets('alone at the table: "Need 2 more", locked', (tester) async {
       final setup = await TableSetup.pump(
         tester,
         lobby: v2Lobby('created_with_defaults'),
         viewer: 'Ana',
       );
 
-      expect(_onPressed(tester, TableCopy.needPlayers), isNull);
+      expect(_onPressed(tester, TableCopy.needMore.fill({'n': 2})), isNull);
       await setup.close(tester);
     });
 

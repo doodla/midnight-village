@@ -104,7 +104,7 @@ final List<PartSample> partsCatalogue = [
     'PrimaryButton',
     PartState.locked,
     (c) => const PrimaryButton.waiting(
-      label: Words.forTest('Need 3 players'),
+      label: Words.forTest('Need 2 more'),
       reason: 'Waiting',
     ),
   ),

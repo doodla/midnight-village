@@ -288,11 +288,7 @@ final screens = <String, Screen>{
     // glyph, spoken only.
     states: {
       for (final chip in DeckCopy.chips)
-        for (final deal in <Object>[
-          TableCopy.start,
-          TableCopy.needPlayers,
-          TableCopy.needMore,
-        ])
+        for (final deal in <Object>[TableCopy.start, TableCopy.needMore])
           'host, $chip: $deal': [
             headline(TableCopy.scan),
             text(JoinCopy.codeHint),
