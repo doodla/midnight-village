@@ -181,6 +181,8 @@ CUTS: dict = {f"deal_cut_{n}": ("cut", (n,)) for n in (5, 20, 40)}
 CUTS |= {f"deal_quiet_{n}": ("cut", (n,), False) for n in (5, 20, 40)}
 # `deal_kept_`: the same network again, so what was open goes on, late.
 CUTS |= {f"deal_kept_{n}": ("cut", (n,), False, True) for n in (5, 20, 40)}
+# `deal_moved_`: Wi-Fi to mobile data; the browser is told and drops its old requests.
+CUTS |= {f"deal_moved_{n}": ("cut", (n,), True, False, True) for n in (5, 20, 40)}
 CUTS["deal_flicker"] = ("cut", (4, 4, 4))
 for word, cut in CUTS.items():
     EVENINGS[word] = {

@@ -4,9 +4,19 @@ Playwright's `set_offline` leaves an open socket alive. Here every byte passes a
 of the phone's own: `lose()` stops them all without closing anything, so neither end is
 told, and what was open before stays dead after `find()`, as when a phone changes network.
 `lose(kept=True)` is the short drop on one network: what was open goes on afterwards, late.
+`find(moved=True)` is another address: the browser itself drops its old requests then, as
+Chrome was measured to do, but not its sockets.
 """
 
 import asyncio
+
+
+def is_socket(first):
+    """Whether a connection's first bytes open a WebSocket. Behind TLS Chrome offers
+    HTTP/2 for requests and never for a socket."""
+    if first[:1] == b"\x16":
+        return b"\x02h2" not in first
+    return b"upgrade: websocket" in first.lower()
 
 
 class Line:
@@ -14,6 +24,7 @@ class Line:
         self.ports, self.near = ports, {}
         self.up = asyncio.Event()
         self.up.set()
+        self.asking = set()  # the phone's ends of its open request connections
         self.age = 0  # connections of an earlier age are dead
         self.open, self.held = set(), set()  # held: or a dead line would be tidied away
 
@@ -39,7 +50,10 @@ class Line:
         self.age += not kept
         self.up.clear()
 
-    def find(self):
+    def find(self, moved=False):
+        if moved:
+            for w in list(self.asking):
+                w.transport.abort()
         self.up.set()
 
     async def _meet(self, r, w, port):
@@ -60,9 +74,17 @@ class Line:
         except OSError:
             w.close()
             return
+        self.asking.add(w)
+        first = await r.read(65536)
+        await self.up.wait()
+        if age == self.age:
+            far_w.write(first)
+        if is_socket(first):
+            self.asking.discard(w)
         self.open |= {w, far_w}
         await asyncio.gather(self._pump(r, far_w, age), self._pump(far_r, w, age))
         self.open -= {w, far_w}
+        self.asking.discard(w)
 
     async def _pump(self, r, w, age):
         try:

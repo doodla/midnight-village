@@ -67,6 +67,26 @@ class PlaytestLineTest(unittest.IsolatedAsyncioTestCase):
         phone.close()
         far.close()
 
+    async def test_at_another_address_old_requests_are_dropped_and_sockets_are_not(
+        self,
+    ):
+        far = await asyncio.start_server(echo, "127.0.0.1", 0)
+        port = far.sockets[0].getsockname()[1]
+        phone = await line.Line([port]).start()
+        ask_r, ask_w = await asyncio.open_connection("127.0.0.1", phone.near[port])
+        ask_w.write(b"GET / HTTP/1.1")
+        live_r, live_w = await asyncio.open_connection("127.0.0.1", phone.near[port])
+        live_w.write(b"GET /ws HTTP/1.1 Upgrade: websocket")
+        self.assertTrue(await said(ask_r) and await said(live_r))
+        phone.lose()
+        phone.find(moved=True)
+        self.assertEqual(await said(ask_r), b"")
+        self.assertIsNone(await said(live_r, 0.3))
+        for w in (ask_w, live_w):
+            w.close()
+        phone.close()
+        far.close()
+
 
 if __name__ == "__main__":
     unittest.main()
