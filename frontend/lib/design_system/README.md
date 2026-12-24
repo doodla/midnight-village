@@ -9,12 +9,12 @@ its line out.
 ## Where information a player asks for appears
 
 - It opens as a sheet from the bottom edge (`showSkinSheet` with a `SheetScaffold`), the same place whatever was tapped, never a popover at the touch point.
-- Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked on 23 November 2026 for it to open as this sheet).
+- Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked for the sheet, 23 November 2026).
 
 ## The dress: plain, or paper (one switch per screen)
 
 - Paper today (the owner, one by one): 01, 02, 03, 04, 06, 08, 09 and the end board; every other screen is plain until the owner chooses it.
-- The plain dress is each component's own code, kept exactly as it is: the owner has not asked for those screens.
+- The plain dress is each component's own code, kept exactly as it is.
 - A new game-wide scope (ground, dress, card back, Werewolf portrait) is added in `GameScopes` (`frontend/lib/design_system/skin/game_scopes.dart`), nowhere else.
 - The paper language (owner, 23 November 2026): the primary is one amber piece on a darker backing; a secondary is a
   bone scrap; a quiet action is plain serif words; chips and tags are cut-paper tags; picked and done are the
@@ -36,14 +36,15 @@ its line out.
 
 - Copy a screen from the component sheet, which rebuilds each mock from the kit, not from a mock's pixels.
 - A new font is registered with its OFL licence in `frontend/lib/main.dart`, and only the weights the type roles use ship.
-- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once and shown from that
-  drawing each time something round it repaints (`paint_cache_test.dart` fails a piece drawn again); a test that reads paint calls walks inside `drawnStraight`.
+- A torn piece is a `TornPaper` (`deckledPaper` makes one), never a plain `ShapeDecoration` over a `DeckleBorder`: it is drawn once
+  (`paint_cache_test.dart`); a test that reads paint calls walks inside `drawnStraight`.
 
 ## Press and Ambient (`feel/`)
 
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
 - A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
+- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`.
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
