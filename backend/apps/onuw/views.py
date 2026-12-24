@@ -16,8 +16,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -26,6 +24,7 @@ from rest_framework.views import APIView
 
 from apps.core import timers
 from apps.core.again import clear_marks
+from apps.core.effects import send_after_commit
 from apps.core.lobbies import bump_rev, ensure_tokens
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
@@ -73,18 +72,12 @@ class GameStartView(APIView):
                 transaction.set_rollback(True)
                 return outcome
             game = outcome
-
-        # Broadcast game_started event
-        channel_layer = get_channel_layer()
-        if channel_layer is not None:
-            async_to_sync(channel_layer.group_send)(
-                f"lobby_{lobby.code}",
-                {
-                    "type": "game.started",
-                    "game_id": str(game.id),
-                    "phase": game.phase,
-                },
-            )
+            started = {
+                "type": "game.started",
+                "game_id": str(game.id),
+                "phase": game.phase,
+            }
+            send_after_commit([(f"lobby_{lobby.code}", started)])
 
         serializer = GameStartResponseSerializer(
             {"game_id": game.id, "phase": game.phase}

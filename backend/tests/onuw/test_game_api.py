@@ -1,5 +1,7 @@
 """Integration tests for ONUW game API endpoints."""
 
+from unittest.mock import patch
+
 from django.urls import reverse
 
 import pytest
@@ -140,43 +142,38 @@ class TestGameStart:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
-    def test_game_start_broadcasts_event(self, api_client, db):
+    def test_game_start_broadcasts_event(
+        self, api_client, db, django_capture_on_commit_callbacks
+    ):
         """Starting a game broadcasts a game_started event."""
-        from unittest.mock import MagicMock, patch
-
         host = User.objects.create_user(username="host", password="pass")
         players = [
             User.objects.create_user(username=f"p{i}", password="pass")
             for i in range(4)
         ]
         lobby = _create_lobby_with_players(host, players, _standard_5p_roles())
+        sent = []
 
-        mock_channel_layer = MagicMock()
+        class Layer:
+            async def group_send(self, group, message):
+                sent.append((group, message))
+
+        api_client.force_authenticate(user=host)
+        url = reverse("onuw:game-start", kwargs={"code": lobby.code})
         with (
-            patch(
-                "apps.onuw.views.get_channel_layer",
-                return_value=mock_channel_layer,
-            ),
-            patch("apps.onuw.views.async_to_sync") as mock_views_a2s,
-            patch(
-                "apps.core.effects.get_channel_layer",
-                return_value=mock_channel_layer,
-            ),
-            patch("apps.core.effects.async_to_sync") as _mock_services_a2s,
+            patch("apps.core.effects.get_channel_layer", return_value=Layer()),
+            django_capture_on_commit_callbacks(execute=True),
         ):
-            api_client.force_authenticate(user=host)
-            url = reverse("onuw:game-start", kwargs={"code": lobby.code})
             response = api_client.post(url)
 
-            assert response.status_code == status.HTTP_201_CREATED
-
-            # The views module calls async_to_sync for the lobby broadcast
-            mock_views_a2s.assert_called_once_with(mock_channel_layer.group_send)
-            call_args = mock_views_a2s.return_value.call_args
-            assert call_args[0][0] == f"lobby_{lobby.code}"
-            assert call_args[0][1]["type"] == "game.started"
-            assert call_args[0][1]["game_id"] == str(response.data["game_id"])
-            assert call_args[0][1]["phase"] == "night"
+        assert response.status_code == status.HTTP_201_CREATED
+        assert [m for group, m in sent if group == f"lobby_{lobby.code}"] == [
+            {
+                "type": "game.started",
+                "game_id": str(response.data["game_id"]),
+                "phase": "night",
+            }
+        ]
 
 
 class TestGameMe:
