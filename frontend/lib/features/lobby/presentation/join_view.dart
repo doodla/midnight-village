@@ -155,6 +155,10 @@ class _JoinViewState extends State<JoinView> {
     }
     _name.addListener(_changed);
     _code.addListener(_changed);
+    // The village behind the scanner and the table, once 01 itself is up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Mood.precache(context, MoodKind.night);
+    });
   }
 
   /// What was typed when [_changed] last ran: a controller tells of a moved

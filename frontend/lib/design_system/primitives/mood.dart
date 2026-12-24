@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -89,6 +90,23 @@ class Mood extends StatefulWidget {
       image.dispose();
     }
     _cache.clear();
+  }
+
+  /// Decodes [kind]'s village at the size a whole screen draws it, while
+  /// another screen is up, so the next one opens with it. Never awaited: a
+  /// screen opened sooner draws its ground and lights meanwhile.
+  static void precache(BuildContext context, MoodKind kind) {
+    final spec = _Spec.of(
+      context,
+      kind: kind,
+      size: MediaQuery.sizeOf(context),
+      light: MoodLight.standard,
+      scene: true,
+    );
+    for (final item in _layerPlan(spec)) {
+      // A layer that fails here is asked for again by the screen itself.
+      unawaited(precacheImage(item.provider, context, onError: (_, _) {}));
+    }
   }
 
   /// Which way paper's shadow leans on a screen of this light: away from it.
@@ -228,11 +246,6 @@ class _MoodState extends State<Mood> {
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    final ratio = math.min(
-      MediaQuery.devicePixelRatioOf(context),
-      Mood.maxRatio,
-    );
     final screen = MediaQuery.sizeOf(context);
     return IgnorePointer(
       child: LayoutBuilder(
@@ -243,17 +256,12 @@ class _MoodState extends State<Mood> {
             box.maxWidth.isFinite ? box.maxWidth : screen.width,
             math.max(box.maxHeight.isFinite ? box.maxHeight : 0, screen.height),
           );
-          final spec = _Spec(
+          final spec = _Spec.of(
+            context,
             kind: widget.kind,
             size: size,
-            ratio: ratio,
-            lightAt: switch (widget.light) {
-              MoodLight.standard => skin.mood.lanternAt,
-              MoodLight.high => skin.mood.lanternHighAt,
-            },
+            light: widget.light,
             scene: widget.scene,
-            palette: skin.mood,
-            art: skin.art,
           );
           if (_shown != spec) {
             final got = _get(spec);
@@ -272,7 +280,7 @@ class _MoodState extends State<Mood> {
                       image: image,
                       width: size.width,
                       height: size.height,
-                      scale: ratio,
+                      scale: spec.ratio,
                       fit: BoxFit.fill,
                       opacity: widget.ink,
                     )
@@ -289,15 +297,20 @@ class _MoodState extends State<Mood> {
 /// What a picture is of; its key in the cache.
 @immutable
 class _Spec {
-  const _Spec({
+  /// The picture a screen of [size] asks for in this [context].
+  _Spec.of(
+    BuildContext context, {
     required this.kind,
     required this.size,
-    required this.ratio,
-    required this.lightAt,
+    required MoodLight light,
     required this.scene,
-    required this.palette,
-    required this.art,
-  });
+  }) : ratio = math.min(MediaQuery.devicePixelRatioOf(context), Mood.maxRatio),
+       lightAt = switch (light) {
+         MoodLight.standard => context.skin.mood.lanternAt,
+         MoodLight.high => context.skin.mood.lanternHighAt,
+       },
+       palette = context.skin.mood,
+       art = context.skin.art;
 
   final MoodKind kind;
   final Size size;

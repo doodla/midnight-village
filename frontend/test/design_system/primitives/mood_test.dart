@@ -75,6 +75,22 @@ void main() {
     Mood.painted = 0;
   });
 
+  testWidgets('a village asked for ahead is there on the next screen\'s first '
+      'frame', (tester) async {
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    await tester.pumpWidget(_app(const SizedBox.expand()));
+    Mood.precache(tester.element(find.byType(SizedBox)), MoodKind.night);
+    await untilReal(
+      tester,
+      () => imageCache.pendingImageCount == 0,
+      what: 'the village\'s layers',
+    );
+    await tester.pumpWidget(_app(const Mood(kind: MoodKind.night)));
+    expect(find.byType(RawImage), findsOneWidget);
+  });
+
   final skin = skinsUnderTest.values.first.dressedUp!;
   for (final (kind, ground) in [
     (MoodKind.night, GroundKind.night),
