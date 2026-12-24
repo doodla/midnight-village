@@ -234,9 +234,9 @@ void main() {
     testWidgets('under a late cover the app is laid out as when upright', (
       tester,
     ) async {
-      const unfolded = Size(673, 841);
+      const tall = Size(915, 724);
       late Size size;
-      _hold(tester, unfolded);
+      _hold(tester, tall);
       await tester.pumpWidget(
         _app(
           home: Builder(
@@ -247,13 +247,26 @@ void main() {
           ),
         ),
       );
-      await report(tester, (unfolded, 300));
-      await report(tester, (const Size(841, 400), 0));
+      await report(tester, (tall, 374));
+      await report(tester, (const Size(915, 350), 0));
       expect(_sign, findsNothing);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
       expect(_sign, findsOneWidget);
-      expect(size, unfolded);
+      expect(size, tall);
+    });
+
+    testWidgets('a small tablet turned while typing: a changed width is a '
+        'turn, covered at once', (tester) async {
+      _hold(tester, const Size(700, 840));
+      await tester.pumpWidget(_app());
+      await report(tester, (const Size(700, 840), 400));
+      await report(tester, (const Size(840, 300), 0));
+      expect(_sign, findsOneWidget);
+      await report(tester, (const Size(840, 700), 0));
+      expect(_sign, findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+      expect(_sign, findsNothing);
     });
 
     testWidgets('an app opened sideways is covered, and again on a reload', (

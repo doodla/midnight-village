@@ -16,12 +16,9 @@ bool heldSideways(Size size) =>
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => false,
     } &&
-    size.width >= _wide &&
+    size.width >= 480 &&
     size.width <= 1000 &&
     size.height < 450;
-
-/// Wider than any upright phone.
-const _wide = 480.0;
 
 /// Covers the whole app with [UprightSign] while the phone is held sideways.
 ///
@@ -52,9 +49,10 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
   /// How wide the view is while a keyboard is open in it; null with none.
   double? _typedWidth;
 
-  /// Runs, on a wide view, from a keyboard no longer being reported until it
-  /// has surely slid away: a browser reports the first before the second. A low
-  /// view waits for it, so a turn in that second is covered late, never not.
+  /// Runs from a keyboard no longer being reported until it has surely slid
+  /// away: a browser reports the first before the second. A low view waits for
+  /// it, so a turn in that second is covered late, never not. A changed width
+  /// is a turn, and starts no wait.
   Timer? _keyboardLeaving;
 
   /// Whether the app under the cover takes Back itself, as it last said.
@@ -83,7 +81,7 @@ class _UprightState extends State<Upright> with WidgetsBindingObserver {
     _typedWidth = media.viewInsets.bottom > 0 ? media.size.width : null;
     if (_typedWidth != null) {
       _keyboardLeaving?.cancel();
-    } else if (had != null && had >= _wide) {
+    } else if (had == media.size.width) {
       _keyboardLeaving = Timer(
         const Duration(seconds: 1),
         () => setState(_judge),
