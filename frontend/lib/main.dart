@@ -43,17 +43,18 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
-  // 01's picture first, then the art secrets show, decoded long before the
-  // first card is dealt. The card back of the game this device was last in
-  // is decoded with them, so a restart in a game has it before the table is
-  // even named. Then, on the web, the page may install what serves the next
-  // visits from the cache.
+  // 01's picture first, then the art secrets show, decoded before the first
+  // card is dealt: behind 01, or, for a phone that had a seat, at once, with
+  // the card back of the game it was last in, so a restart in a game has it
+  // before the table is even named. Once that start is in, on the web, the
+  // page may install what serves the next visits from the cache.
   unawaited(
     SkinLoader()
         .prepare(
           SkinId.fallback.skin,
           back: CardBack.forGame(LastSeat.openingGame),
           wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
+          behindOpening: !LastSeat.hadSeat,
         )
         .whenComplete(webStartDone)
         // Vercel's Speed Insights and Web Analytics, after the start (the live

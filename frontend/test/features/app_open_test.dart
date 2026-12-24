@@ -21,6 +21,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/skin_loader.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/features/auth/data/auth_repository.dart';
 import 'package:midnight_village/features/auth/data/auth_service.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -38,6 +39,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/contract/contract_samples.dart';
+import '../helpers/drawn_frames.dart';
 import '../helpers/finger.dart';
 import '../helpers/contract/server_json.dart';
 import '../helpers/fake_wakelock_service.dart';
@@ -397,6 +399,52 @@ void main() {
         await phone.close(tester);
       });
     }
+
+    testWidgets('a phone that kept no seat and finds itself in a game: the '
+        'secrets\' art behind 01 is decoded now, 01 drawn or not', (
+      tester,
+    ) async {
+      await _preferences();
+      expect(LastSeat.hadSeat, isFalse);
+      final phone = _Phone(MockHttpClient(), _signedIn(_goodToken));
+      phone.http
+        ..answer('GET', '/me/table/', tableOf(_me))
+        ..answer('GET', _mePath, _me);
+      final table = phone.http.hold(method: 'GET', path: '/me/table/');
+      final loader = SkinLoader(devicePixelRatio: () => 1);
+      var ready = false;
+      await tester.runAsync(() async {
+        loader
+            .prepare(SkinId.fallback.skin, behindOpening: true)
+            .whenComplete(() => ready = true)
+            .ignore();
+      });
+      DrawnFrames.held(tester); // Never told: 01 is never drawn here.
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(Duration.zero);
+        }
+      }
+
+      await phone.open(tester);
+      await _until(tester, () => table.length == 1);
+      await frames(20);
+      expect(ready, isFalse, reason: 'nothing named a table yet');
+
+      table.releaseAll();
+      await _until(
+        tester,
+        () => find.byType(YourCardScreen).evaluate().isNotEmpty,
+      );
+      for (var i = 0; i < 100 && !ready; i++) {
+        await frames(1);
+      }
+      expect(ready, isTrue);
+      await phone.close(tester);
+    });
 
     testWidgets('a seat the server no longer names is let go: its screen '
         'follows /me/table/', (tester) async {

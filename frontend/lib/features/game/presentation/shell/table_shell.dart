@@ -18,6 +18,7 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/skin_loader.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
@@ -270,6 +271,8 @@ class _TableShellState extends ConsumerState<TableShell>
     );
     final gameId = shown?.gameId;
     if (gameId != null) _warmBack(gameId);
+    // At a table: the secrets' art is wanted now, not behind 01.
+    if (shown != null && shown.screen != AppScreen.join) SkinLoader.hurry();
     // A phone at the game's night, talk or vote is in it when the results
     // come: its end board plays the reveal.
     if (gameId != null &&

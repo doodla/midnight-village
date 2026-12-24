@@ -439,10 +439,13 @@ void main() {
         'table or no table', () async {
       await restoreSeat('7:ABCD|9a1e5c7b-3d2f-4b6a-8c0e-2f4a6b8c0d1e');
       expect(LastSeat.openingGame, '9a1e5c7b-3d2f-4b6a-8c0e-2f4a6b8c0d1e');
+      expect(LastSeat.hadSeat, isTrue);
       await restoreSeat('7:ABCD');
       expect(LastSeat.openingGame, isNull);
+      expect(LastSeat.hadSeat, isTrue);
       await restoreSeat(null);
       expect(LastSeat.openingGame, isNull);
+      expect(LastSeat.hadSeat, isFalse);
       expect(CardBack.forGame(LastSeat.openingGame), CardBack.fallback);
     });
 

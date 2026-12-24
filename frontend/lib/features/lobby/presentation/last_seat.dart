@@ -39,6 +39,11 @@ abstract final class LastSeat {
     return seat == null || split < 0 ? null : seat.substring(split + 1);
   }
 
+  /// Whether this device had a seat, at a table or in a game, for any
+  /// account: its secrets' art is then readied before anything else
+  /// (`SkinLoader`), since the app may open on its card.
+  static bool get hadSeat => _opening != null;
+
   /// `/me/table/` named another seat: the opening's head start is over.
   static void letGo() => _opening = null;
 

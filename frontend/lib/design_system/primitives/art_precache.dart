@@ -121,12 +121,13 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// and a frame has been drawn since, so no frame carries more than one
 /// decode (in Chrome each ends with a resize on the main thread). One the
 /// cache holds costs nothing; it stops at the first picture after [stop]
-/// says so.
+/// says so, and each waits for [before] first (a finger to lift).
 Future<void> precacheArt(
   Iterable<(ArtImage, Size)> uses, {
   required double devicePixelRatio,
   AssetBundle? bundle,
   bool paced = false,
+  Future<void> Function()? before,
   bool Function()? stop,
 }) {
   final configuration = ImageConfiguration(
@@ -141,7 +142,12 @@ Future<void> precacheArt(
           image.path,
         ),
     };
-    return _oneByOne(decodes.values, configuration, stop ?? () => false);
+    return _oneByOne(
+      decodes.values,
+      configuration,
+      before,
+      stop ?? () => false,
+    );
   }
   return Future.wait([
     for (final (image, box) in uses)
@@ -153,6 +159,30 @@ Future<void> precacheArt(
   ]);
 }
 
+/// Waits for [image] as the screen up now is decoding it, at whichever of its
+/// sizes; false, at once, when no screen has asked for it yet. True once it
+/// is in, or cannot be decoded.
+Future<bool> decodedByScreen(
+  ArtImage image, {
+  required double devicePixelRatio,
+  required AssetBundle bundle,
+}) async {
+  final config = ImageConfiguration(
+    bundle: bundle,
+    devicePixelRatio: devicePixelRatio,
+  );
+  for (final box in image.decodeSteps(devicePixelRatio)) {
+    final provider = image.decodedFor(box, devicePixelRatio);
+    final key = await provider.obtainKey(config);
+    if (!PaintingBinding.instance.imageCache.statusForKey(key).tracked) {
+      continue;
+    }
+    await _resolve(provider, config, image.path);
+    return true;
+  }
+  return false;
+}
+
 /// Test hook: told the cache key of each picture a [precacheArt] `paced` run
 /// decodes or waits on; null in the app.
 @visibleForTesting
@@ -161,6 +191,7 @@ void Function(Object key)? debugPacedDecode;
 Future<void> _oneByOne(
   Iterable<(ImageProvider, String)> decodes,
   ImageConfiguration config,
+  Future<void> Function()? before,
   bool Function() stop,
 ) async {
   final cache = PaintingBinding.instance.imageCache;
@@ -182,6 +213,7 @@ Future<void> _oneByOne(
     }
   }
   for (final (provider, path, key) in later) {
+    if (before != null) await before();
     if (stop()) return;
     if (cache.statusForKey(key).tracked) continue;
     debugPacedDecode?.call(key);

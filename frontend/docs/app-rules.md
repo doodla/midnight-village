@@ -108,7 +108,8 @@ touch the thing its rule is about.
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
 - **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
-  Art for secrets is precached at start so a reveal fetches nothing.
+  Art for secrets is readied at start so a reveal fetches nothing: at once on a phone that had a seat, else behind 01,
+  one picture a frame, the rest at once when a table is named (`SkinLoader`).
   "My night" on 08 is held too, and shows on the board, from its top, only while held.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
