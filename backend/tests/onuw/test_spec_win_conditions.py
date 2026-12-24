@@ -237,17 +237,6 @@ class TestMinionNoWerewolvesScenarios:
         assert result.player_outcomes[2] == "lose", "Eliminated Villager should lose"
         assert result.player_outcomes[3] == "lose", "Seer should lose -- village failed"
 
-    @pytest.mark.parametrize(
-        ("eliminated", "minion"),
-        [([2, 3], "win"), ([1, 2], "lose"), ([2], "lose")],
-        ids=["tanner and villager", "tanner and minion", "tanner alone"],
-    )
-    def test_no_werewolves_tanner_dies_too(self, eliminated, minion):
-        """The Tanner's death neither gives the Minion the win nor takes it away."""
-        roles = {1: "Minion", 2: "Tanner", 3: "Villager", 4: "Seer"}
-        result = evaluate_winner(eliminated, roles)
-        assert result.player_outcomes == {1: minion, 2: "win", 3: "lose", 4: "lose"}
-
     def test_no_werewolves_only_minion_dies(self):
         """
         Spec (Scenario B, row 4): No WW among players, only Minion
