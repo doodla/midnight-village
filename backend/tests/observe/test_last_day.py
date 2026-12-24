@@ -69,7 +69,8 @@ def test_a_tap_that_landed_later_was_not_lost_even_if_two_summaries_say_so() -> 
 
 def test_the_public_words_never_say_which_tap_or_which_request() -> None:
     _sent(lost_taps={"choose": {"lost": 12}}, failed={VOTE: {"no_answer": 3}})
-    assert set(last_day().values()) <= {"yes", "no", "none", "some", "many"}
+    words = {"yes", "no", "none", "some", "many", "plenty"}
+    assert set(last_day().values()) <= words
 
 
 def test_one_kind_that_landed_does_not_hide_another_that_never_did() -> None:

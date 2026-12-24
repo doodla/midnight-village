@@ -48,6 +48,7 @@ def phones(build: str, n: int = 10, slow: float = 1, **over: Any) -> list[Any]:
             "taps": {TAP: {"n": 12, "total": times}},
             "frames": {"talk": {"frames": 900, "over_100": 2, "worst": 150.0}},
             "stalls": {"tasks": 0, "frames": 0},
+            "failed": {},
         }
         row = {"commit": build, "device": "android chrome", "received_at": HOUR}
         rows.append(SimpleNamespace(**row, body=body | over))
@@ -253,7 +254,7 @@ def test_unchanged_releases_seldom_read_as_slower() -> None:
 
     def build() -> dict[str, Any]:
         taps = [kind() | {"kind": f"tap {k}"} for k in range(8)]
-        return {"taps": taps, "requests": [], "screens": []}
+        return {"taps": taps, "requests": [], "screens": [], "summaries": 10}
 
     named = sum(bool(since.compare(build(), build())[1]) for _ in range(400))
     assert named / 400 < 0.05, f"{named} of 400 unchanged releases were named"
