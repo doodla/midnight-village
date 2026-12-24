@@ -92,7 +92,7 @@ touch the thing its rule is about.
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **A tap puts its button down at once; only what the server has says done** (spec rule 8):
+- **A tap puts its button down at once; only what the server has says done:**
   draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
 - **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);

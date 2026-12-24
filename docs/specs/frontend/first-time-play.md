@@ -27,7 +27,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    larger (15, bold). No uppercase letter-spaced micro-labels. `just screens 390 strict` fails a breach.
 8. **Who is pending, never what.** Progress is "{d} of {n}", and at the look, the talk and the vote the names say who
    is still to go, the same on every phone (owner, 8 December 2026: wherever readying or voting is a thing, everyone
-   must see who is pending; spec #405; first of five designs he ranked blind). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
+   must see who is pending; spec #405). One sign everywhere for "still to go": a drop of navy wax with a bone hourglass
    (`WaitingMark`), whole on the paper at the end of the name's tag or row. Its shape says it, never colour alone;
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
@@ -39,7 +39,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - **04:** under the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
-     fit, whoever is still to vote is on the screen without a scroll all the same:
+     fit, whoever is still to vote is on screen without a scroll:
      once you have voted, their tags stand over the plaque, from when they fit on two lines to the vote's end; one
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
@@ -52,9 +52,9 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back.
-   - **Done is what the server has** (04, 06, 08, 09): the check, the count, the red row, "Chosen", your own hourglass
+   - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
      gone. Until then the button stays down with its words and takes no second tap; lost, it says
-     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands, tapped or not.
+     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -326,13 +326,12 @@ for eight.
 
 **Every stage-scoped request names its stage.** `/me/` carries an opaque `stage` that changes whenever what a tap
 would mean changes; a request for a stage that has passed is `409 wrong_stage`, the same for every role, and does
-nothing: a late tap never lands in the next stage. Where the server then acts for the player (a Drunk's card), the
-board lifts what the server took, never what was tapped.
+nothing. Where the server then acts for the player (a late Drunk), the board lifts what it took.
 
 **No delays, and no assumed lengths.** Every length is the table's setting (the defaults are the server's).
 
-- **Choose goes down in the tap's own frame, alike on every phone** (rule 8). The server does the same
-  reads for every role; timing the network is outside what this app defends against.
+- **Choose goes down in the tap's own frame, alike on every phone.** The server does the same
+  reads for every role; network timing is outside what this app defends against.
 - **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
   is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
