@@ -76,6 +76,7 @@ class FieldBeacon {
     final something =
         recorder.taps.any((t) => t.done) ||
         recorder.lostTaps.lost.isNotEmpty ||
+        recorder.lostTaps.landed.isNotEmpty ||
         recorder.requests.any(
           (q) =>
               q.doneAt != null && (!q.isPoll || q.unanswered || q.serverFailed),

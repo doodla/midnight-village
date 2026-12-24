@@ -48,6 +48,7 @@ def phones(build: str, n: int = 10, slow: float = 1, **over: Any) -> list[Any]:
             "taps": {TAP: {"n": 12, "total": times}},
             "frames": {"talk": {"frames": 900, "over_100": 2, "worst": 150.0}},
             "stalls": {"tasks": 0, "frames": 0},
+            "failed": {},
         }
         row = {"commit": build, "device": "android chrome", "received_at": HOUR}
         rows.append(SimpleNamespace(**row, body=body | over))
@@ -99,6 +100,22 @@ def test_a_release_that_made_it_worse_says_what(
 )
 def test_a_small_difference_is_not_named(over: dict[str, Any]) -> None:
     assert "look at" not in said(phones("bbb", **over), phones("aaa"))
+
+
+@pytest.mark.parametrize(("more", "named"), [(3, False), (4, True)])
+def test_failed_requests_are_named_when_many_more_summaries_had_one(
+    more: int, named: bool
+) -> None:
+    failed: dict[str, Any] = {"failed": {READY: {"no_answer": 50}}}
+    new = phones("bbb", n=9 - more) + phones("bbb", n=1 + more, **failed)
+    printed = said(new, phones("aaa", n=9) + phones("aaa", n=1, **failed))
+    words = "a request failed: in 1 of 10 summaries, now in 5 of 10 (one evening's bad wifi can do this)\n"
+    assert (words in printed + "\n") is named
+    first = said(phones("bbb", **failed), phones("aaa"))
+    assert (
+        "now in 10 of 10 (one evening's bad wifi can do this) (unless the build before did not count them)"
+        in first
+    )
 
 
 def test_twice_as_slow_and_still_quick_is_not_named() -> None:
@@ -240,7 +257,7 @@ def test_unchanged_releases_seldom_read_as_slower() -> None:
 
     def build() -> dict[str, Any]:
         taps = [kind() | {"kind": f"tap {k}"} for k in range(8)]
-        return {"taps": taps, "requests": [], "screens": []}
+        return {"taps": taps, "requests": [], "screens": [], "summaries": 10}
 
     named = sum(bool(since.compare(build(), build())[1]) for _ in range(400))
     assert named / 400 < 0.05, f"{named} of 400 unchanged releases were named"

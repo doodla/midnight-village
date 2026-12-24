@@ -22,8 +22,10 @@ and one of the play before its tab was hidden. This keeps only:
   was in a game it did not end normally.
 * ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
-  ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
-  may land in this one). Never what was picked.
+  ``lost`` and how many of those ``landed`` later, by themselves or by Try again (one
+  lost in the summary before may land in this one). A pick is a ``vote``, given or not;
+  the same name again while the first is unanswered is one loss, another name is a
+  second. An ``ack`` counts only for a player with night results. Never what was picked.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """

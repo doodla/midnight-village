@@ -37,7 +37,7 @@ from rest_framework.views import APIView
 
 from apps.core.throttles import ClientAddressThrottle
 
-from . import counts, report
+from . import counts, rehearsal, report
 from .models import FieldSummary
 from .summary import RENDERERS, clean
 
@@ -48,7 +48,7 @@ DEFAULT_ROWS = 30
 MOST_ROWS = 60
 MOST_GROUPS = 12
 KEY_HEADER = "HTTP_X_FIELD_REPORT_KEY"
-COMMIT_PREFIX = re.compile(r"^[0-9a-f]{1,40}$")
+COMMIT_PREFIX = re.compile(r"[0-9a-f]{1,40}")
 
 
 class FieldSummaryThrottle(ClientAddressThrottle):
@@ -121,7 +121,7 @@ class ReportView(APIView):
         rows = FieldSummary.objects.all()
         only: dict[str, str] = {}
         if commit := params.get("commit", ""):
-            if not COMMIT_PREFIX.match(commit):
+            if not COMMIT_PREFIX.fullmatch(commit):
                 return Response(
                     {"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST
                 )
@@ -141,4 +141,11 @@ class ReportView(APIView):
         # ``server``: what the server counted of itself over the last 30 days
         # (``counts.py``: a closed word and a number, no ids).
         built = report.build(rows[:last], groups)
-        return Response({**built, "filter": only, "server": counts.totals()})
+        return Response(
+            {
+                **built,
+                "filter": only,
+                "server": counts.totals(),
+                "would_have_rung": rehearsal.would_have_rung(),
+            }
+        )

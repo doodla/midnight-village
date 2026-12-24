@@ -37,8 +37,8 @@ other, can be read apart. A build from before the renderer was recorded is "unkn
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind. Under it: whether anything got clearly slower with the
-newest release (tool/field_since_release.py).
+taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
+more, with the newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -198,6 +198,49 @@ def trouble(part: dict[str, Any]) -> list[str]:
     return out
 
 
+SERVER = {
+    "request_failed": "requests answered with a server error",
+    "timer_failed": "timers that failed (each try)",
+    "socket_failed": "sockets that died of a server error",
+    "repair_failed": "repairs that failed",
+}
+
+
+def server_text(server: dict[str, Any]) -> list[str]:
+    """What the server counted of its own failures."""
+    day, month = server.get("last_day") or {}, server.get("last_30_days") or {}
+    lines = [
+        f"  {what}: {day.get(word, 0)} in the last day, {month[word]} in 30 days"
+        for word, what in SERVER.items()
+        if month.get(word)
+    ]
+    return ["", "The server's own failures:", *(lines or ["  none in 30 days"])]
+
+
+def rung_text(rung: dict[str, Any]) -> list[str]:
+    """On how many days an alarm raised by play would have rung; it told nobody."""
+    if not rung:  # a server from before it
+        return []
+
+    def days(n: int) -> str:
+        return f"{n} day{'' if n == 1 else 's'}"
+
+    return [
+        "",
+        f"An alarm that is only tried out (it tells nobody), all builds and phones since "
+        f"{rung['since'][:10]} (UTC days). A game ended on {days(rung['days_played'])}, "
+        f"{rung['summaries_at_game_end']} summaries (about one per phone in each game).",
+        *(
+            f"  {n} or more in one hour: it would have rung on {days(at['days'])} "
+            f"(the server's own failures: {days(at['server'])}; phones that got a "
+            f"server error: {days(at['requests'])}). Not in it, lost taps: "
+            f"{days(at['lost_taps'])}"
+            for n, at in rung["at"].items()
+        ),
+        "  A lost tap may be one bad line, or a last vote that did arrive.",
+    ]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -253,9 +296,14 @@ def text(report: dict[str, Any]) -> str:
     out: list[str] = []
     rows = report.get("summaries", 0)
     if not rows:
-        if report.get("filter"):
-            return f"Field report: no summaries match{_filtered(report)}."
-        return "Field report: no summaries yet (the live app sends one per game)."
+        why = (
+            f"no summaries match{_filtered(report)}."
+            if report.get("filter")
+            else "no summaries yet (the live app sends one per game)."
+        )
+        server = server_text(report.get("server") or {})
+        rung = rung_text(report.get("would_have_rung") or {})
+        return "\n".join([f"Field report: {why}", *server, *rung])
     out.append(
         f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
         f"rest the play before a tab was hidden), {report['first'][:13]}h to "
@@ -331,6 +379,8 @@ def text(report: dict[str, Any]) -> str:
             f"{one['path']}, round trip {_ms(one.get('round'))} ms, server "
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
+    out.extend(server_text(report.get("server") or {}))
+    out.extend(rung_text(report.get("would_have_rung") or {}))
     out.extend(groups_text(report))
     return "\n".join(out)
 
