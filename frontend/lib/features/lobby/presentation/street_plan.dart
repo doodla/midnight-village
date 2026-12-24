@@ -47,6 +47,10 @@ class StreetPlan {
   static const lowRows = 3;
   static const low = 72.0;
 
+  /// On a short screen ([Sizes.shortScreen]) houses in two rows are this
+  /// share of their place, so every name is in view.
+  static const lowShare = 0.75;
+
   @override
   bool operator ==(Object other) =>
       other is StreetPlan &&
@@ -77,7 +81,8 @@ class StreetPlan {
 
   /// Plans [houses] in [room]. [widestWord] is the widest word of any name at
   /// [nameSize], text scale included; [padding] what its slip adds; [margin]
-  /// how far past the room a slip at a row's end may reach.
+  /// how far past the room a slip at a row's end may reach; [short] a screen
+  /// with little room for the street's height.
   static StreetPlan of({
     required int houses,
     required double room,
@@ -85,6 +90,7 @@ class StreetPlan {
     required double nameSize,
     required double padding,
     double margin = 0,
+    bool short = false,
   }) {
     // Rows as even as they can be: up to five in one, then two rows.
     final wanted = houses <= 5 ? houses : (houses / 2).ceil();
@@ -108,7 +114,11 @@ class StreetPlan {
         return StreetPlan(
           across: across,
           place: width,
-          house: rows >= lowRows ? math.min(place, low) : place,
+          house: rows >= lowRows
+              ? math.min(place, low)
+              : rows == 2 && short
+              ? place * lowShare
+              : place,
           nameSize: nameSize * fitted,
           slip: twoHeights ? slip : width,
           twoHeights: twoHeights,

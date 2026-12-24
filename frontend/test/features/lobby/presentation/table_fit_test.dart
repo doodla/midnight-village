@@ -122,6 +122,31 @@ void main() {
     }
   });
 
+  testWidgets('up to nine at 360 x 640: every name is whole, nothing to scroll '
+      'for', (tester) async {
+    final nine = v2Lobby('detail_auto_deck_9');
+    for (final (body, me) in [
+      for (var n = 3; n <= 9; n++)
+        (
+          {...nine, 'players': (nine['players'] as List).take(n).toList()},
+          'Ana',
+        ),
+      (v2Lobby('detail_seats_8_seven_here'), 'Tia'),
+    ]) {
+      final setup = await _pumpAt(tester, const Size(360, 640), body, me);
+      final foot = tester.getRect(find.byType(SingleChildScrollView)).bottom;
+      for (final player in body['players'] as List) {
+        final name = ((player as Map)['user'] as Map)['display_name'] as String;
+        expect(
+          tester.getRect(find.text(name)).bottom,
+          lessThan(foot),
+          reason: '$name of ${(body['players'] as List).length}',
+        );
+      }
+      await setup.close(tester);
+    }
+  });
+
   testWidgets('at 320 the QR code stacks over the code, still scannable', (
     tester,
   ) async {

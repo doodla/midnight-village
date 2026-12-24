@@ -209,6 +209,7 @@ class _FriendStreetState extends State<FriendStreet> {
           nameSize: style.fontSize!,
           padding: _Place.slipPad.horizontal + Space.xxs,
           margin: Space.gutter - Space.xxs,
+          short: MediaQuery.heightOf(context) < Sizes.shortScreen,
         );
         _places.removeWhere(
           (key, _) => key >= 0 && !places.any((f) => f?.id == key),
