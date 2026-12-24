@@ -17,10 +17,12 @@ import re
 import subprocess
 
 CALLERS = {"gh", "curl"}
+# no `.*` in front: it would read a long line again from every place in it
 MERGE = re.compile(
-    r"(?:(repos/[\w.-]+/[\w.-]+)|.*)/pulls/([^/?]+)/(?:merge|ccr/auto_merge)/?(?:\?|$)"
+    r"(?:(repos/[\w.-]+/[\w.-]+)/|/|^)pulls/([^/?]+)/(?:merge|ccr/auto_merge)/?(?:[?>&]|$)"
 )
-PUT = re.compile(r"(?:-X|--method=|--request=|-[a-zA-Z]*X)?PUT", re.IGNORECASE)
+PUT = re.compile(r"(?:-X=?|--method=|--request=|-[a-zA-Z]*X)?PUT", re.IGNORECASE)
+HERE = "repos/{owner}/{repo}"  # gh fills in this clone's own
 
 
 def base_of(repo: str, number: str) -> str:
@@ -39,24 +41,34 @@ def base_of(repo: str, number: str) -> str:
     return got.stdout.strip() if got.returncode == 0 else ""
 
 
+def pr_merge(args: list[str]) -> tuple[str, str] | None:
+    """(repository, number) of a `gh pr merge`, or None when it is another call."""
+    words, repo, i = [], HERE, 0
+    while i < len(args):
+        if args[i] in ("-R", "--repo"):
+            repo = "repos/" + "".join(args[i + 1 : i + 2])
+            i += 1
+        elif not args[i].startswith("-"):
+            words.append(args[i])
+        i += 1
+    if words[:2] != ["pr", "merge"] or {"--help", "-h", "--disable-auto"} & set(args):
+        return None
+    return repo, next((w for w in words if w.isdigit()), "")
+
+
 def merge_by_hand(name: str, args: list[str]) -> str:
     """Why this `gh` or `curl` call (the words after its name) is refused, or ''."""
-    if name == "gh" and [a for a in args if not a.startswith("-")][:2] == [
-        "pr",
-        "merge",
-    ]:
-        number = next((a for a in args if a.isdigit()), "<N>")
-    else:
+    asked = pr_merge(args) if name == "gh" else None
+    if not asked and any(PUT.fullmatch(a) for a in args):
         found = next((m for a in args if (m := MERGE.search(a))), None)
-        if not found or not any(PUT.fullmatch(a) for a in args):
-            return ""
-        repo, number = found.groups()
-        if base_of(repo or "repos/{owner}/{repo}", number) not in ("", "main"):
-            return ""
-        number = number if number.isdigit() else "<N>"
+        asked = (found[1] or HERE, found[2]) if found else None
+    if not asked or base_of(*asked) not in ("", "main"):
+        return ""
+    number = asked[1] if asked[1].isdigit() else "<N>"
     return (
         f"a merge into main goes through the release tool: `just release --merge {number}`."
         " It keeps the turns and says how the change goes live. If it refuses, do what it"
         " says; do not merge around it. To undo a release: `just revert-release <N>`, then"
-        " merge that pull request with the tool too."
+        " merge that pull request with the tool too. (Into a spec's own branch: type the"
+        " pull request's number itself, so that its branch can be looked up.)"
     )

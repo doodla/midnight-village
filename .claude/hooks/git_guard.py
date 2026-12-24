@@ -475,7 +475,9 @@ def check_command(words, found, depth, whole):
             # the wrapper's own options and values are skipped by looking for what it runs
             for j in range(i + 1, len(words)):
                 inner = Path(words[j]).name
-                if inner in {"git", "eval", "trap"} | SHELLS | CALLERS:
+                if inner in CALLERS and (why := merge_by_hand(inner, words[j + 1 :])):
+                    found.add(why)  # and read on: it may be only an option's value
+                if inner == "git" or inner in SHELLS or inner in ("eval", "trap"):
                     check_command(switches + words[j:], found, depth, whole)
                     return
             return

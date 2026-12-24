@@ -7,6 +7,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import io
 import json
 import sys
+import time
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -35,6 +36,10 @@ BY_HAND = [
     f"curl --request PUT https://api.github.com/{PULL}/merge",
     "gh pr merge 481 --squash",
     "gh pr merge --auto 481",
+    "gh -R o/r pr merge 481",
+    "gh pr --repo o/r merge 481",
+    f"gh api -X PUT {PULL}/merge>/dev/null",
+    f"gh api -X=PUT {PULL}/merge 2>&1 | tail -1",
 ]
 GOES_ON = [
     "just release 481",
@@ -47,6 +52,8 @@ GOES_ON = [
     f"gh api -X PUT {PULL}/ccr/ready_for_review",
     f"gh api -X PUT {PULL}/update-branch",
     "gh pr view 481",
+    "gh pr merge --help",
+    "gh pr merge 481 --disable-auto",
     f"echo 'gh api -X PUT {PULL}/merge'",
     f"grep -rn 'gh api -X PUT {PULL}/merge' docs",
     f"git commit -m 'docs: never gh api -X PUT {PULL}/merge or gh pr merge 481'",
@@ -85,7 +92,30 @@ class MergeRules(unittest.TestCase):
 
     def test_a_merge_into_a_specs_own_branch_goes_on(self):
         self.base = "spec/lobby"
-        self.assertEqual(self.problems(BY_HAND[0]), "")
+        for command in BY_HAND:
+            with self.subTest(command=command):
+                self.assertEqual(self.problems(command), "")
+
+    def test_the_word_gh_hides_no_git_call_after_it(self):
+        for command in (
+            "sudo -u curl git commit --no-verify -m x",
+            "find . -name gh -o -name x -exec git commit --no-verify {} +",
+        ):
+            with self.subTest(command=command):
+                self.assertIn("--no-verify", self.problems(command))
+
+    def test_the_repository_is_read_from_the_address(self):
+        for address in (PULL, "/" + PULL, "https://api.github.com/" + PULL):
+            with mock.patch.object(merge_rules, "base_of", return_value="") as asked:
+                merge_rules.merge_by_hand("gh", ["api", "-XPUT", address + "/merge"])
+            asked.assert_called_once_with("repos/o/r", "481")
+
+    def test_a_very_long_line_is_read_once(self):
+        """Reading it again from every place in it took 30 seconds at this length."""
+        began = time.process_time()
+        for text in ("a" * 200_000, "repos/" * 40_000, "/pulls/" * 30_000):
+            merge_rules.merge_by_hand("gh", ["api", "-XPUT", "-f", text])
+        self.assertLess(time.process_time() - began, 5)
 
     def test_no_answer_about_the_branch_refuses(self):
         self.base = ""

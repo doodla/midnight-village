@@ -80,7 +80,7 @@ class FakeGitHubAndServer:
             sha = url.split("head_sha=")[1].split("&")[0]
             rows = [
                 {"check_suite_id": f"{kind} {path}", "head_sha": sha, "event": event}
-                | {"head_branch": branch, "path": path}
+                | {"head_branch": branch, "path": f"{path}@refs/heads/{branch}"}
                 for kind, (event, branch) in KINDS.items()
                 for path in (*HOMES, ANOTHER)
             ]

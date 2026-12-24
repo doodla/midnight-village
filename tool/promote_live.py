@@ -311,7 +311,7 @@ def suites_of_main(sha: str) -> dict[int, str]:
             " needs `actions: read`. Nothing moved."
         )
     return {
-        r["check_suite_id"]: r.get("path", "").split("@")[0]
+        r["check_suite_id"]: (r.get("path") or "").split("@")[0]
         for r in body.get("workflow_runs") or []
         if (r.get("head_sha"), r.get("event"), r.get("head_branch"))
         == (sha, "push", MAIN.split("/", 1)[1])
