@@ -36,7 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
-from app_words import keys_only, say, starts, whole
+from app_words import keys_only, ready_shows, say, starts, whole
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -295,11 +295,8 @@ async def game(run, t, tag, mine, table, guest=False):
     )
     await run.tap(
         f"{tag}: 04 Ready",
-        whole("CardCopy.ready"),
-        [
-            say("CommonCopy.readyDone"),
-            say("CommonCopy.progress", d=1, n=table.seats),
-        ],
+        starts("CardCopy.ready"),
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(
@@ -367,7 +364,7 @@ async def game(run, t, tag, mine, table, guest=False):
     await run.tap(
         f"{tag}: 08 Ready to vote",
         starts("TalkCopy.readyToVote"),
-        [say("CommonCopy.readyDone")],
+        ready_shows(table),
         tolerate=True,
     )
     await run.event(

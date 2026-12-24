@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
 
 /// Corner radii, stroke widths and the few shape choices a skin makes (with
 /// the hard shadows in each `Ground` and the tilts in `SkinTilt`, a skin's
@@ -20,10 +19,6 @@ class SkinShape {
     required this.stroke,
     required this.edgeWidth,
     required this.pressKeep,
-    required this.pip,
-    required this.pipRoundness,
-    required this.pipEmptyStroke,
-    required this.pipStretch,
     required this.archRoundness,
   });
 
@@ -62,17 +57,6 @@ class SkinShape {
 
   /// How much of its shadow a pressed button keeps (0 to 1).
   final double pressKeep;
-
-  /// One progress pip.
-  final Size pip;
-  final double pipRoundness;
-
-  /// The outline of an empty pip; 0 draws it as a filled hairline instead.
-  final double pipEmptyStroke;
-
-  /// Pips share the row's width as bars of [pip]'s height instead of keeping
-  /// [pip]'s width.
-  final bool pipStretch;
 
   /// How round the top of an arched portrait frame is (the winner's portrait,
   /// S11): 1 a full half circle, 0 square.
