@@ -23,6 +23,11 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
        _onAuthFailure = onAuthFailure,
        _retryFetch = retryFetch ?? ((opts) => Dio().fetch<dynamic>(opts));
 
+  /// The [RequestOptions.extra] flag of a request nobody waits for: refused,
+  /// it is only refused. Renewing the sign-in for it would keep a tap behind
+  /// it waiting.
+  static const noRenewal = 'noRenewal';
+
   final TokenStorage _tokenStorage;
   final ApiClient _unauthenticatedClient;
   final void Function() _onAuthFailure;
@@ -56,7 +61,8 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
-    if (err.response?.statusCode != 401) {
+    if (err.response?.statusCode != 401 ||
+        err.requestOptions.extra[noRenewal] == true) {
       return handler.next(err);
     }
 

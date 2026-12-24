@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from django.utils import timezone
@@ -31,6 +32,24 @@ logger = logging.getLogger(__name__)
 # Where a dropped phone's grace period running out changes what the table sees
 # (the count and who is pending), and may end the stage.
 GRACE_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
+
+# ``PlayerRole.asked[GONE_TOLD]``: the ``disconnected_at`` of the drop whose grace
+# period is over, evaluated and told. Another drop has another stamp, so it never
+# matches an older mark.
+GONE_TOLD = "gone"
+
+
+def drop_mark(dropped_at: datetime) -> dict[str, str]:
+    """The entry of ``PlayerRole.asked`` that says this drop is dealt with."""
+    return {GONE_TOLD: dropped_at.isoformat()}
+
+
+def drop_is_told(pr: PlayerRole) -> bool:
+    """The grace timer of the drop ``pr`` is in has done its work."""
+    return (
+        pr.disconnected_at is not None
+        and pr.asked.get(GONE_TOLD) == drop_mark(pr.disconnected_at)[GONE_TOLD]
+    )
 
 
 def _progress(
@@ -73,9 +92,9 @@ def talk_progress(game: Game) -> dict[str, Any]:
     return _progress(game, "talk", lambda pr: bool(pr.phase_ready))
 
 
-def look_progress(game: Game) -> dict[str, Any]:
+def look_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, Any]:
     """The look stage's count: players who have looked at their card."""
-    return _progress(game, "look", lambda pr: bool(pr.phase_ready))
+    return _progress(game, "look", lambda pr: bool(pr.phase_ready), prs)
 
 
 def stage_progress(game: Game) -> dict[str, Any] | None:
@@ -155,7 +174,12 @@ def ready_to_close(
     )
 
 
-def _night_ready_to_close(game: Game, *, ignore_recent_drops: bool = False) -> bool:
+def _night_ready_to_close(
+    game: Game,
+    prs: list[PlayerRole] | None = None,
+    *,
+    ignore_recent_drops: bool = False,
+) -> bool:
     """True when the open night window has nothing left to wait for.
 
     Every phone with a choice has chosen (``ready_to_close``); a phone
@@ -169,9 +193,11 @@ def _night_ready_to_close(game: Game, *, ignore_recent_drops: bool = False) -> b
     ``ignore_recent_drops`` is for rebuilding timers after a restart, where
     every player has just been stamped disconnected only because no socket
     survived: that is not a real drop and must not defer a close that was
-    already due.
+    already due. ``prs``: the game's rows as ``_player_roles`` read them, when the
+    caller has.
     """
-    prs = _player_roles(game)
+    if prs is None:
+        prs = _player_roles(game)
     grace = _grace_seconds(game)
     now = timezone.now()
     window = game.current_wave

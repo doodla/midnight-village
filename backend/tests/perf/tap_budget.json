@@ -25,6 +25,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /me/table/ [look] (one gone)": {
+      "queries": 4,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /me/table/ [results]": {
       "queries": 4,
       "lock_span": 0,
@@ -57,6 +65,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /me/table/ [talk] (one gone)": {
+      "queries": 4,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /me/table/ [vote]": {
       "queries": 4,
       "lock_span": 0,
@@ -66,6 +82,14 @@
       "own_views": 0
     },
     "GET /me/table/ [vote] (Doppelganger hand)": {
+      "queries": 4,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "GET /me/table/ [vote] (one gone)": {
       "queries": 4,
       "lock_span": 0,
       "sends": 0,
@@ -97,6 +121,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /me/table/ [w2] (one gone)": {
+      "queries": 4,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /me/table/ [waiting]": {
       "queries": 3,
       "lock_span": 0,
@@ -106,6 +138,14 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/me/ [look]": {
+      "queries": 8,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "GET /onuw/games/{game_id}/me/ [look] (one gone)": {
       "queries": 8,
       "lock_span": 0,
       "sends": 0,
@@ -145,6 +185,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /onuw/games/{game_id}/me/ [talk] (one gone)": {
+      "queries": 8,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /onuw/games/{game_id}/me/ [vote]": {
       "queries": 8,
       "lock_span": 0,
@@ -154,6 +202,14 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/me/ [vote] (Doppelganger hand)": {
+      "queries": 8,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "GET /onuw/games/{game_id}/me/ [vote] (one gone)": {
       "queries": 8,
       "lock_span": 0,
       "sends": 0,
@@ -185,6 +241,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /onuw/games/{game_id}/me/ [w2] (one gone)": {
+      "queries": 7,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /onuw/games/{game_id}/results/ [results]": {
       "queries": 5,
       "lock_span": 0,
@@ -194,6 +258,14 @@
       "own_views": 0
     },
     "PATCH /lobbies/{code}/ [results] (Doppelganger hand)": {
+      "queries": 15,
+      "lock_span": 13,
+      "sends": 1,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "PATCH /lobbies/{code}/ [results] (one gone)": {
       "queries": 15,
       "lock_span": 13,
       "sends": 1,
@@ -241,6 +313,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "POST /lobbies/{code}/play-again/ [results] (one gone)": {
+      "queries": 16,
+      "lock_span": 14,
+      "sends": 2,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
     "POST /onuw/games/{game_id}/action/ [w1] (Doppelganger hand)": {
       "queries": 20,
       "lock_span": 15,
@@ -264,6 +344,22 @@
       "redis_trips": 0,
       "publishes": 1,
       "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/action/ [w2] (one gone)": {
+      "queries": 12,
+      "lock_span": 7,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/action/ [w2] (one gone) closes": {
+      "queries": 39,
+      "lock_span": 21,
+      "sends": 2,
+      "redis_trips": 2,
+      "publishes": 1,
+      "own_views": 10
     },
     "POST /onuw/games/{game_id}/advance-wave/ [w1] (Doppelganger hand) closes": {
       "queries": 34,
@@ -313,6 +409,22 @@
       "publishes": 1,
       "own_views": 10
     },
+    "POST /onuw/games/{game_id}/ready/ [look] (one gone)": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/ready/ [look] (one gone) closes": {
+      "queries": 34,
+      "lock_span": 19,
+      "sends": 2,
+      "redis_trips": 4,
+      "publishes": 1,
+      "own_views": 10
+    },
     "POST /onuw/games/{game_id}/ready/ [look] closes": {
       "queries": 34,
       "lock_span": 19,
@@ -328,6 +440,22 @@
       "redis_trips": 2,
       "publishes": 0,
       "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/ready/ [talk] (one gone)": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/ready/ [talk] (one gone) closes": {
+      "queries": 31,
+      "lock_span": 14,
+      "sends": 3,
+      "redis_trips": 4,
+      "publishes": 1,
+      "own_views": 10
     },
     "POST /onuw/games/{game_id}/ready/ [talk] closes": {
       "queries": 30,
@@ -377,12 +505,132 @@
       "publishes": 1,
       "own_views": 0
     },
+    "POST /onuw/lobbies/{code}/start/ [results] (one gone)": {
+      "queries": 23,
+      "lock_span": 13,
+      "sends": 2,
+      "redis_trips": 2,
+      "publishes": 1,
+      "own_views": 0
+    },
     "POST /onuw/lobbies/{code}/start/ [waiting] closes": {
       "queries": 23,
       "lock_span": 13,
       "sends": 2,
       "redis_trips": 2,
       "publishes": 1,
+      "own_views": 0
+    },
+    "socket beats (game) [look]": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [look] (one gone)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [results]": {
+      "queries": 2,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [results] (Doppelganger hand)": {
+      "queries": 2,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [talk]": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [talk] (Doppelganger hand)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [talk] (one gone)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [vote]": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [vote] (Doppelganger hand)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [vote] (one gone)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [w1] (Doppelganger hand)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [w2]": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [w2] (Doppelganger hand)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "socket beats (game) [w2] (one gone)": {
+      "queries": 6,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
       "own_views": 0
     },
     "socket opens (game) [look]": {
@@ -399,6 +647,70 @@
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
+      "own_views": 0
+    },
+    "socket opens (game) [look] (one gone)": {
+      "queries": 35,
+      "lock_span": 13,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 1,
+      "own_views": 0
+    },
+    "socket opens (game) [talk] (one gone)": {
+      "queries": 35,
+      "lock_span": 14,
+      "sends": 2,
+      "redis_trips": 4,
+      "publishes": 1,
+      "own_views": 0
+    },
+    "socket opens (game) [vote] (one gone)": {
+      "queries": 39,
+      "lock_span": 18,
+      "sends": 2,
+      "redis_trips": 4,
+      "publishes": 1,
+      "own_views": 0
+    },
+    "socket opens (game) [w2] (one gone)": {
+      "queries": 37,
+      "lock_span": 16,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 1,
+      "own_views": 0
+    },
+    "timer grace_expired [look] (one gone)": {
+      "queries": 15,
+      "lock_span": 13,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "timer grace_expired [talk] (one gone)": {
+      "queries": 15,
+      "lock_span": 13,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "timer grace_expired [vote] (one gone)": {
+      "queries": 15,
+      "lock_span": 13,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "timer grace_expired [w2] (one gone)": {
+      "queries": 13,
+      "lock_span": 11,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
       "own_views": 0
     },
     "timer night_window [w2] closes": {
