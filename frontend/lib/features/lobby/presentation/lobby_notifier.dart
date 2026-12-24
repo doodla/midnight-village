@@ -4,14 +4,12 @@ import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
-import '../../../core/config/env.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
-import '../../../core/websocket/pause_while_hidden.dart';
+import '../../../core/websocket/open_socket.dart';
 import '../../../core/websocket/reconnecting_websocket.dart';
-import '../../../core/websocket/reopen_on_network_return.dart';
 import '../../../core/websocket/socket_health.dart';
 import '../../../core/websocket/websocket_channel.dart';
 import '../../../design_system/copy/copy.dart';
@@ -86,15 +84,11 @@ typedef LobbyWebSocketFactory =
 @riverpod
 LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   final tokenStorage = ref.watch(tokenStorageProvider);
-  final returns = ref.watch(networkReturnsProvider);
-  return (String lobbyCode) {
-    final url = '${Env.wsBaseUrl}/ws/lobby/$lobbyCode/';
-    final ws = ReconnectingWebSocket(url: url, tokenStorage: tokenStorage);
-    pauseWhileHidden(ws);
-    reopenOnNetworkReturn(ws, returns);
-    unawaited(ws.connect());
-    return ws;
-  };
+  final open = ref.watch(socketOpenerProvider);
+  // Whoever holds a lobby waits for a deal: a game this phone is in already
+  // is told again as news it has ([LobbyNotifier._alreadyIn]).
+  return (lobbyCode) =>
+      open(tokenStorage, '/ws/lobby/$lobbyCode/', at: () => 'waiting');
 }
 
 /// Manages lobby state for a given lobby code.

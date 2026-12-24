@@ -131,6 +131,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
       _outcomeTimer?.cancel();
       _ackTimer?.cancel();
     });
+    ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
+        ? state.value?.server.placeName ?? GamePlace.none
+        : GamePlace.none;
     // Listen first, so nothing said while the first fetch is out is missed.
     _events = ref
         .watch(gameWebSocketStreamProvider(gameId))
