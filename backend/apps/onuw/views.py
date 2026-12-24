@@ -24,11 +24,11 @@ from rest_framework.views import APIView
 from apps.core import timers
 from apps.core.again import clear_marks
 from apps.core.effects import send_after_commit
-from apps.core.lobbies import bump_rev, ensure_tokens
+from apps.core.lobbies import ensure_tokens, set_in_game
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
-from . import me, readiness
+from . import look_stage, me, presence
 from .deal import deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
@@ -93,7 +93,7 @@ class GameStartView(APIView):
             )
 
         # All players, in join order (their seat order).
-        members = list(lobby.players.select_related("user"))
+        members = list(presence.with_at_the_table(lobby.players.select_related("user")))
         player_count = len(members)
 
         # Waiting, valid settings for this many players: the one rule the lobby
@@ -147,9 +147,7 @@ class GameStartView(APIView):
         # Everything is validated: from here on the deal writes (same transaction).
         ensure_tokens(lobby, members)  # a member made before tokens existed
         clear_marks(members)
-        lobby.status = Lobby.Status.IN_GAME
-        lobby.save(update_fields=["status", "updated_at"])
-        bump_rev(lobby)  # the table's body changed (status, the dealt deck)
+        set_in_game(lobby)
 
         # A seeded deal names its game's id too: the id is the game's look on every
         # phone (the card back), so two plays of one seeded table look alike.
@@ -164,7 +162,7 @@ class GameStartView(APIView):
                 )
             }
         )
-        game = Game.objects.create(
+        game = Game(
             **named,
             lobby=lobby,
             phase=Phase.NIGHT,
@@ -174,14 +172,15 @@ class GameStartView(APIView):
             # The night overwrites center_cards as cards are swapped.
             dealt_center_cards=list(center_cards),
         )
+        look_stage.set_look_clock(game)
+        game.save(force_insert=True)
 
         dealt = _snapshot_player_roles(game, members, player_id_to_role)
 
         # Open the first window in the SAME transaction that creates the game,
         # so there is no committed night that never opened (an instance dying
         # between the two). Its sends and timers still run after the commit.
-        begin_night(game)
-        readiness.schedule_deal_grace(game, dealt)
+        begin_night(game, dealt)
 
         return game
 
