@@ -141,13 +141,20 @@ abstract final class GameEvents {
   /// Someone left (the type only, like [playerJoined]).
   static String playerLeft() => _event('ws/lobby/player_left', {});
 
-  /// The lobby changed (the host set the deck, or play again): the whole lobby
-  /// body, [serverLobby] with the deck [roleConfig].
+  /// The lobby changed (the host set the deck, someone came or left, or play
+  /// again): the whole lobby body, [serverLobby] with the deck [roleConfig].
   static String lobbyUpdate({
     required Map<String, int> roleConfig,
     String code = 'ABC123',
+    List<Seat> seats = defaultSeats,
+    int? hostId,
   }) => _event('ws/lobby/lobby_update', {
-    'data': serverLobby(code: code, roles: roleConfig),
+    'data': serverLobby(
+      code: code,
+      roles: roleConfig,
+      seats: seats,
+      hostId: hostId,
+    ),
   });
 
   /// The host dealt: open the game.

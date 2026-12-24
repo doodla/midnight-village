@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/requests/player_request.dart' show Door;
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
@@ -37,10 +38,12 @@ const _ana = 1;
 const _code = 'K7QX4M';
 const _game = 'game-two';
 
+const _seats = [(id: _ana, name: 'Ana'), (id: 2, name: 'Bo')];
+
 LobbyState _lobby() => FromSample.lobby(
   serverLobby(
     code: _code,
-    seats: [(id: _ana, name: 'Ana'), (id: 2, name: 'Bo')],
+    seats: _seats,
     hostId: 2,
     roles: const {'Werewolf': 2},
   ),
@@ -68,7 +71,11 @@ class _JustOpened extends Fake implements ReconnectingWebSocket {
 class _Phone {
   /// [heardBeat] false: the lobby's socket has just opened, so what it says is
   /// what this phone missed (`DealHeard`).
-  _Phone({bool tableAnswers = true, bool heardBeat = true}) {
+  _Phone({
+    bool tableAnswers = true,
+    bool heardBeat = true,
+    HealTiming timing = testHealTiming,
+  }) {
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     when(() => service.fetchLobby(_code)).thenAnswer((_) {
@@ -91,7 +98,7 @@ class _Phone {
           (_) => heardBeat ? ws : _JustOpened(ws),
         ),
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
-        healTimingProvider.overrideWithValue(testHealTiming),
+        healTimingProvider.overrideWithValue(timing),
       ],
     );
     addTearDown(container.dispose);
@@ -133,12 +140,46 @@ class _Phone {
     await tick();
   }
 
+  /// `/me/table/` hangs, or fails, from here on.
+  void tableIsNotTold({required bool hangs}) =>
+      when(service.fetchMyTable).thenAnswer(
+        (_) => hangs
+            ? Completer<MyTable?>().future
+            : Future.error(Exception('503')),
+      );
+
+  /// Its own Leave tap, answered; the screen then asks where it sits.
+  Future<void> leaves() async {
+    when(() => service.leaveLobby(any(), _code)).thenAnswer((_) async {});
+    await container.read(lobbyProvider(_code).notifier).leave();
+    container.invalidate(myTableProvider);
+    await tick();
+  }
+
+  /// The table's word that this player is no longer at it.
+  String tableWithout() => GameEvents.lobbyUpdate(
+    roleConfig: {'Werewolf': 2},
+    code: _code,
+    seats: _seats.sublist(1),
+    hostId: 2,
+  );
+
+  /// Every game `/me/table/` puts this phone in from here on.
+  List<String> gamesSeatedIn() {
+    final games = <String>[];
+    container.listen(myTableProvider, (_, next) {
+      if (next.value?.gameId case final id?) games.add(id);
+    });
+    return games;
+  }
+
   Future<void> tick() => Future<void>.delayed(const Duration(milliseconds: 10));
 
   int get tablesAsked => verify(service.fetchMyTable).callCount;
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(Door.forTest()));
   final started = GameEvents.gameStarted(gameId: _game);
 
   test('a lobby read hangs: the phone is in the game on the event, with no '
@@ -303,6 +344,99 @@ void main() {
     await p.hears(started);
     expect(p.table?.status, TableStatus.inGame);
   });
+
+  for (final reading in [true, false]) {
+    for (final tableHangs in [true, false]) {
+      for (final tapped in [true, false]) {
+        test('${tapped ? 'left by its own tap' : 'taken off the table'}, '
+            '${reading ? 'a lobby read' : 'no read'} out, /me/table/ '
+            '${tableHangs ? 'hanging' : 'failing'}: the next game does not '
+            'seat this phone', () async {
+          final p = _Phone();
+          await (reading ? p.reading() : p.atTheTable());
+          p.tableIsNotTold(hangs: tableHangs);
+          final games = p.gamesSeatedIn();
+
+          if (tapped) await p.leaves();
+          await p.hears(GameEvents.playerLeft());
+          await p.hears(p.tableWithout());
+          await p.hears(started);
+          expect(games, isEmpty);
+
+          if (reading) {
+            // Asked before it left: that lobby still lists it.
+            p.reads.last.complete(_lobby());
+            await p.tick();
+          }
+          expect(games, isEmpty);
+        });
+      }
+    }
+  }
+
+  for (final reading in [true, false]) {
+    test(
+      'taken off the table ${reading ? 'while a lobby read is out' : 'with no read out'}: the next game asks where this phone sits, '
+      'once',
+      () async {
+        final p = _Phone(timing: const HealTiming());
+        await (reading ? p.reading() : p.atTheTable());
+        await p.hears(p.tableWithout());
+        clearInteractions(p.service);
+        when(p.service.fetchMyTable).thenAnswer((_) async => null);
+
+        await p.hears(started);
+        if (reading) {
+          p.reads.last.complete(_lobby());
+          await p.tick();
+        }
+
+        expect(p.tablesAsked, 1);
+        expect(p.container.read(myTableProvider).hasValue, isTrue);
+        expect(p.table, isNull);
+      },
+    );
+  }
+
+  test('left, and the table\'s word of it not heard yet: the next game does '
+      'not seat this phone', () async {
+    final p = _Phone();
+    await p.reading();
+    p.tableIsNotTold(hangs: true);
+    final games = p.gamesSeatedIn();
+
+    await p.leaves();
+    await p.hears(started);
+    p.reads.last.complete(_lobby());
+    await p.tick();
+
+    expect(games, isEmpty);
+  });
+
+  for (final reading in [true, false]) {
+    test('left and back at the table '
+        '${reading ? 'while a lobby read is out' : 'with no read out'}: the '
+        'next game seats it', () async {
+      final p = _Phone();
+      await (reading ? p.reading() : p.atTheTable());
+      p.tableIsNotTold(hangs: true);
+
+      await p.leaves();
+      await p.hears(p.tableWithout());
+      await p.hears(
+        GameEvents.lobbyUpdate(
+          roleConfig: {'Werewolf': 2},
+          code: _code,
+          seats: _seats,
+          hostId: 2,
+        ),
+      );
+      await p.hears(started);
+
+      expect(p.table?.gameId, _game);
+      expect(p.table?.status, TableStatus.inGame);
+    });
+  }
 
   test('the other events wait for the read, in their order', () async {
     final p = _Phone();

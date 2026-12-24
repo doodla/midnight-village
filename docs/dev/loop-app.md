@@ -49,6 +49,10 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    dead network, requests queued behind a failed renewal each try their own in turn, up to 10 s each. One that finds
    the sign-in renewed by another, and is refused with the new one too, ends as a bare 401 (`AuthInterceptor`).
    Read; the last reproduced once by hand in review, very rare.
+11. **A connection that dies before its first beat is never noticed**: the silence watch starts at the first beat.
+   Seen in four random widget-test runs. Idea: a default beat until the server has told its own.
+12. **With a server that ignores `at`, a second deal can be missed**: `_askWhereIfMoved` asks once per table status.
+   Seen in one such run.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms

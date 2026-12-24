@@ -9,6 +9,7 @@ mixin _LobbyTaps on _$LobbyNotifier {
   // What this half uses of the other, defined in [LobbyNotifier].
   abstract SettingsLane _lane;
   abstract LobbyState? _base;
+  set _offTable(bool off);
   void _putBase(LobbyState base);
   void _showServer(LobbyState fresh);
   LobbyState _adopt(LobbyState fresh);
@@ -329,6 +330,11 @@ mixin _LobbyTaps on _$LobbyNotifier {
   /// only when this phone is still at the table and the server could not be
   /// asked ("Not sent.").
   Future<void> leave() async {
+    await _askToLeave();
+    _offTable = true;
+  }
+
+  Future<void> _askToLeave() async {
     final service = ref.read(lobbyServiceProvider);
     try {
       await playerRequest((door) => service.leaveLobby(door, code));
