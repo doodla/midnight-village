@@ -167,7 +167,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   void _toTable() {
     if (_pending.busy) return;
     _story(open: false);
-    askWhereIn(ProviderScope.containerOf(context, listen: false));
+    ref.invalidate(myTableProvider);
   }
 
   /// A guest's "Play again": the mark set or cleared. It shows on the tap;
