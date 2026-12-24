@@ -24,6 +24,7 @@ QUIET = {
     "server_failures": "none",
     "requests_failed": "none",
     "taps_lost": "none",
+    "storage": "plenty",
 }
 SECRET = "postgres://owner:hunter2@db.example.com/live"
 

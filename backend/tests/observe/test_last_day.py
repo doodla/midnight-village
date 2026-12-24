@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 from django.db import connection
 from django.utils import timezone
@@ -36,6 +37,7 @@ def test_a_quiet_day_a_good_evening_and_one_with_trouble_read_apart() -> None:
         "server_failures": "none",
         "requests_failed": "none",
         "taps_lost": "none",
+        "storage": "plenty",
     }
     _sent(hours_ago=30, lost_taps={"vote": {"lost": 50}})
     ServerCount.objects.create(
@@ -55,6 +57,7 @@ def test_a_quiet_day_a_good_evening_and_one_with_trouble_read_apart() -> None:
         "server_failures": "some",
         "requests_failed": "many",
         "taps_lost": "some",
+        "storage": "plenty",
     }
 
 
@@ -87,3 +90,15 @@ def test_whatever_was_sent_the_open_answer_fetches_one_row() -> None:
     with connection.execute_wrapper(watch):
         last_day()
     assert fetched == [1], "Fix: add up in the database, hand over one row"
+
+
+@pytest.mark.parametrize(
+    ("full", "word"),
+    [(0.49, "plenty"), (0.5, "over half"), (0.79, "over half"), (0.8, "nearly full")],
+)
+def test_the_storage_word_comes_before_the_plan_is_full(full: float, word: str) -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_database_size(current_database())")
+        ((size,),) = cursor.fetchall()
+    with patch("apps.observe.last_day.PLAN", size / (full + 0.001)):
+        assert last_day()["storage"] == word

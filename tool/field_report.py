@@ -37,7 +37,8 @@ other, can be read apart. A build from before the renderer was recorded is "unkn
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind.
+taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
+more, with the newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -58,7 +59,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import field_since_release
 
 LIVE_API = "https://midnight-village-anthelion.vercel.app"
 LEGS = ("screen", "left", "answer", "applied", "shown", "total")
@@ -282,6 +287,7 @@ def text(report: dict[str, Any]) -> str:
     out.append(f"  builds: {_counts(report['commits'])}")
     out.append(f"  phones: {_counts(report['devices'])}")
     out.extend(trouble(report))
+    out.extend(field_since_release.lines(report))
     out.append("")
     out.append("Taps, ms median/90th: " + " ".join(LEGS))
     for tap in report["taps"]:

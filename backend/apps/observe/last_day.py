@@ -1,4 +1,4 @@
-"""The last day in a few words, for the deep health answer (``apps.core.health``).
+"""The last day in a few words, and how full the database is, for the deep health answer (``apps.core.health``).
 
 The answer is public, so words only: ``game_ended`` is ``yes`` or ``no``; the others are
 ``none``, ``some`` or ``many`` (``MANY`` and more). No number, no kind of tap (a night
@@ -15,6 +15,7 @@ from django.db import connection
 from .models import FieldSummary, ServerCount
 
 MANY = 10
+PLAN = 1024**3  # bytes the free database plan holds
 
 _SQL = f"""
     WITH day AS (
@@ -33,7 +34,8 @@ _SQL = f"""
       (SELECT SUM(COALESCE((f.value->>'no_answer')::int, 0)
                   + COALESCE((f.value->>'server_error')::int, 0))
        FROM day, jsonb_each(COALESCE(day.body->'failed', '{{}}'::jsonb)) f),
-      (SELECT SUM(GREATEST(never, 0)) FROM taps)
+      (SELECT SUM(GREATEST(never, 0)) FROM taps),
+      pg_database_size(current_database())
 """  # noqa: S608 (the table names from the models)
 
 
@@ -41,13 +43,21 @@ def _word(n: int | None) -> str:
     return "none" if not n else "some" if n < MANY else "many"
 
 
+def _room(size: int) -> str:
+    """``storage``: a word long before the plan's end, for the owner to act on."""
+    if size >= 0.8 * PLAN:
+        return "nearly full"
+    return "over half" if size >= 0.5 * PLAN else "plenty"
+
+
 def last_day() -> dict[str, str]:
     with connection.cursor() as cursor:
         cursor.execute(_SQL)
-        ((ended, server, requests, taps),) = cursor.fetchall()
+        ((ended, server, requests, taps, size),) = cursor.fetchall()
     return {
         "game_ended": "yes" if ended else "no",
         "server_failures": _word(server),
         "requests_failed": _word(requests),
         "taps_lost": _word(taps),
+        "storage": _room(size),
     }
