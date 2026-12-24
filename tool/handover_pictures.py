@@ -20,7 +20,8 @@ contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
 - This change's side is kept the same way, under a key of its own (`own_key`: the same
   files at its commit, and the tools that draw), so a new commit that touches nothing the
   pictures are drawn from draws none of them again. It never serves as main's side.
-- Both sides are drawn from checkouts of their commits (`checkout`), not the worktree.
+- Both sides are drawn from checkouts of their commits (tool/handover_checkouts.py), not
+  the worktree; one edited meanwhile keeps nothing and fails the step.
 - A part of this change's side that failed is drawn again on the next run.
 - Each side is drawn by the Flutter its frontend/pubspec.yaml pins (tool/drawn_from.py's
   `flutter_for`), so a change that moves Flutter shows what the new one draws differently.
@@ -47,6 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import drawn_from
+import handover_checkouts
 import state_reach
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -213,47 +215,34 @@ def clean_killed(folder: Path) -> None:
             shutil.rmtree(drawing, ignore_errors=True)
 
 
-def stands_clean(held: Path, commit: str) -> bool:
-    """`held` is a checkout of its own at `commit`, now with nothing edited in it. A folder
-    that lost its `.git` is not: git would answer for, and reset, the worktree around it."""
-
-    def at(*args: str) -> str | None:
-        done = subprocess.run(
-            ["git", "-C", str(held), *args], capture_output=True, text=True
-        )
-        return done.stdout.strip() if done.returncode == 0 else None
-
-    return (
-        at("rev-parse", "--show-toplevel") == str(held.resolve())
-        and at("rev-parse", "HEAD") == commit
-        and at("reset", "-q", "--hard") is not None
-        and at("clean", "-fdq") is not None
-    )
-
-
-def checkout(name: str, commit: str) -> Path:
-    """`commit`'s own files, checked out once and reused: a picture is drawn from these,
-    never from the worktree, which can be edited while it is drawn."""
-    held = ROOT / "frontend" / "build" / "look" / name
-    if not stands_clean(held, commit):
-        git("worktree", "remove", "--force", str(held), check=False)
-        shutil.rmtree(held, ignore_errors=True)
-        git("worktree", "prune", check=False)
-        held.parent.mkdir(parents=True, exist_ok=True)
-        # twice -f: also where a killed `add` left its lock
-        git("worktree", "add", "-q", "-f", "-f", "--detach", str(held), commit)
-    return held
-
-
 def base_checkout(base: str, head: str) -> Path:
     """main, as this branch left it, drawn by this change's own drawing."""
-    held = checkout("handover-base", base)  # `just look` edits its own, `base`
+    # `just look` edits its own, `base`
+    held = handover_checkouts.checkout(ROOT, "handover-base", base)
     (held / drawn_from.LOOK).write_text(look_at(head))
     return held
 
 
 def head_checkout(head: str) -> Path:
-    return checkout("head", head)
+    return handover_checkouts.checkout(ROOT, "head", head)
+
+
+def stop_if_touched(
+    main: Path | None, base: str, ours: Path | None, head: str, drawings: list[Path]
+) -> None:
+    """Ends the run, nothing kept, when a checkout did not hold its commit to the end."""
+    for held, commit, given in (
+        (main, base, {drawn_from.LOOK: look_at(head)}),
+        (ours, head, {}),
+    ):
+        if held and not handover_checkouts.untouched(held, commit, given):
+            for drawing in drawings:
+                shutil.rmtree(drawing, ignore_errors=True)
+            raise SystemExit(
+                f"{held}: edited while the pictures were drawn from it, so none is kept."
+                f" Fix: leave {held.parent} alone (an edit of every file under frontend/"
+                " reaches it) and run `just handover --again <file>`"
+            )
 
 
 def command(
@@ -463,6 +452,7 @@ def pictures(states: list[str], base: str, out: Path, head: str) -> dict:
 
 def take_own(own: Path, after: Path, size: str, states: list[str]) -> list[str]:
     """Puts this change's pictures that are kept into `after`; the states still to draw."""
+    after.with_name("after.drawn").unlink(missing_ok=True)
     shutil.rmtree(after, ignore_errors=True)
     after.mkdir(parents=True)
     left = []
@@ -532,6 +522,7 @@ def draw_beside_main(
     ours = head_checkout(head) if len(passes) > len(mains) else None
     passes = [(main if p[6] else ours, *p[1:]) for p in passes]
     drew = draw_all(passes)
+    stop_if_touched(main, base, ours, head, [drawing for drawing, _ in mains])
     for drawing, folder in mains:
         keep_main(drawing, folder)
     lost = []
@@ -552,7 +543,8 @@ def draw_beside_main(
                     link(source, before / source.name)
             if not kept(key / size, state):
                 lost.append((state, size))
-    return sheets(run, run.parent, states), lost
+    # a folder for each commit: a file that names these sheets never shows another's
+    return sheets(run, run.parent / "tips" / head[:12], states), lost
 
 
 def sheets(run: Path, out: Path, states: list[str]) -> dict:

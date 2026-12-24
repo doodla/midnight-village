@@ -433,10 +433,10 @@ class Reached(unittest.TestCase):
         self.assertTrue(key.startswith(f"own-{self.pictures.main_key(self.base)}"))
         words = self.repo.commit({"docs/a.md": "words", "backend/apps/x.py": "server"})
         self.assertEqual(self.pictures.own_key(words), key)
-        for path in ("frontend/lib/screen.dart", "tool/handover_pictures.py"):
-            self.assertNotEqual(
-                self.pictures.own_key(self.repo.commit({path: f"// {path}\n"})), key
-            )
+        for path in ("frontend/lib/screen.dart", *self.pictures.drawn_from.TOOLS):
+            before = self.pictures.own_key("HEAD")
+            changed = self.repo.commit({path: f"// {path}\n"})
+            self.assertNotEqual(self.pictures.own_key(changed), before, path)
 
 
 class DrawnFromTheCommit(unittest.TestCase):
@@ -507,6 +507,79 @@ class DrawnFromTheCommit(unittest.TestCase):
         later = self.repo.commit({"docs/a.md": "words"})
         self.assertEqual(self.shown(later), first, "a later commit takes what is kept")
         self.assertEqual(self.drawn, 0)
+
+    def stops(self, meanwhile):
+        """A drawing its checkouts were touched in keeps nothing: the next one, here and at
+        a later commit, shows the commit's own."""
+        one = threading.Lock()  # two parts draw at once
+
+        def alone():
+            with one:
+                meanwhile()
+
+        self.meanwhile = alone
+        with self.assertRaises(SystemExit) as said:
+            self.shown(self.head)
+        self.assertIn("Fix:", str(said.exception))
+        self.meanwhile = lambda: None
+        self.repo.git("checkout", "--", ".")
+        for head in (self.head, self.repo.commit({"docs/a.md": "words"})):
+            for side, own in (("after", "// this change\n"), ("before", "import")):
+                (picture,) = self.shown(head, side)
+                self.assertTrue(picture.startswith(own), picture)
+                self.assertNotIn("EDITED", picture)
+
+    def test_an_edit_that_reaches_the_checkouts_keeps_nothing(self):
+        def everywhere():
+            for path in (self.repo.root / "frontend").rglob("screen.dart"):
+                path.write_text("// EDITED\n")
+
+        self.stops(everywhere)
+
+    def test_each_side_s_checkout_is_watched(self):
+        look = self.repo.root / "frontend" / "build" / "look"
+        for held, path in (
+            ("head", self.SCREEN),
+            ("head", "frontend/lib/new.dart"),
+            ("handover-base", self.SCREEN),
+            ("handover-base", "frontend/test_screens/look_test.dart"),
+        ):
+            with self.subTest(held=held, path=path):
+                shutil.rmtree(self.pictures.store(), ignore_errors=True)
+                shutil.rmtree(self.repo.root / "frontend/build", ignore_errors=True)
+                self.repo.git("worktree", "prune")
+                self.stops(lambda h=held, p=path: (look / h / p).write_text("EDITED"))
+
+    def test_a_checkout_moved_to_another_commit_keeps_nothing(self):
+        other = self.repo.commit({self.SCREEN: "// EDITED by another commit\n"})
+        self.repo.git("checkout", "-q", self.head)
+        self.stops(lambda: self.pictures.head_checkout(other))
+
+    def test_a_new_commit_is_drawn_from_its_own_files(self):
+        self.shown(self.head)
+        later = self.repo.commit({self.SCREEN: "// a later change\n"})
+        self.assertIn("a later change", *self.shown(later))
+
+    def test_a_list_of_states_that_changes_and_changes_back_is_shown_whole(self):
+        first = self.shown(self.head)
+        out = self.repo.root / "frontend" / "build" / "handover"
+        shutil.rmtree(self.pictures.store())
+        self.pictures.draw = lambda *_: False
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pictures.pictures(["09-vote", "10-end"], self.base, out, self.head)
+        self.pictures.draw = self.draw
+        self.assertEqual(self.shown(self.head), first)
+
+    def test_each_commit_s_sheets_have_a_folder_of_their_own(self):
+        asked = []
+        plain = self.pictures.sheets
+        self.pictures.sheets = lambda run, out, states: (
+            asked.append(out) or plain(run, out, states)
+        )
+        later = self.repo.commit({self.SCREEN: "// a later change\n"})
+        for head in (self.head, later):
+            self.shown(head)
+        self.assertEqual([p.name for p in asked], [self.head[:12], later[:12]])
 
     def test_main_is_drawn_by_the_commit_s_drawing_not_an_edited_one(self):
         self.edit("frontend/test_screens/look_test.dart")
@@ -586,6 +659,7 @@ class StoreCase(unittest.TestCase):
         self.addCleanup(os.environ.pop, "MAIN_PICTURES_DIR", None)
         self.pictures.base_checkout = lambda base, head: Path("/main")
         self.pictures.head_checkout = lambda head: top
+        self.pictures.stop_if_touched = lambda *_: None  # no real checkouts here
         self.pictures.main_key = lambda base, head="": f"key-{base}"
         self.key_of = lambda head: f"own-{head[:4]}"
         self.pictures.own_key = lambda head: self.key_of(head)
