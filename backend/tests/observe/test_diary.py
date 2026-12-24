@@ -28,6 +28,7 @@ import redis
 from redis.asyncio.client import Pipeline, Redis
 from rest_framework.test import APIClient
 
+from apps.core import timers as core_timers
 from apps.core.channel_layer import BatchingRedisChannelLayer
 from apps.core.models import ScheduledTimer
 from apps.observe import diary, vocabulary
@@ -185,7 +186,12 @@ def test_other_cards_and_other_votes_leave_the_same_diary(
 
 
 def night(
-    capture: Any, book: Book, deal: dict[str, str], act: Any, practice: int = 0
+    capture: Any,
+    book: Book,
+    deal: dict[str, str],
+    act: Any,
+    practice: int = 0,
+    unopened: tuple[str, ...] = (),
 ) -> list[str]:
     """One game whose night runs by its own clock: ``act`` is all the people do."""
     names = [name for name in NAMES if name in deal]
@@ -199,7 +205,11 @@ def night(
 
         def timers() -> list[tuple[Any, str]]:
             """What is due when, by the test's clock."""
-            rows = ScheduledTimer.objects.filter(key__contains=t.game_id)
+            rows = [
+                row
+                for row in ScheduledTimer.objects.all()
+                if "presence" not in row.key  # sockets that die in silence
+            ]
             for row in rows:
                 due.setdefault(row.token, t.clock.now + (row.due_at - row.scheduled_at))
             return sorted((due[row.token], row.key) for row in rows)
@@ -208,7 +218,9 @@ def night(
             end = t.clock.now + timedelta(seconds=seconds)
             while (waiting := timers()) and waiting[0][0] <= end:
                 t.clock.now = max(t.clock.now, waiting[0][0])
-                t.fire(waiting[0][1])
+                with capture(execute=True):
+                    fired = core_timers.fire(waiting[0][1], None, force=True)
+                assert fired.status == "ran", waiting[0][1]
             t.clock.now = end
 
         with patch.object(RecordingLayer, "group_send_many", also_written):
@@ -238,11 +250,11 @@ def night(
             t.call("PATCH", names[0], s.LOBBY, {"settings": chosen})
             t.start(deal, CENTER)
             for name in names:
-                t.connect(name)
-            for name in names:
-                t.call("POST", name, s.GAME_READY, {"ready": True})
+                if name not in unopened:
+                    t.connect(name)
+            timers()
             act(t, wait)
-            wait(60)
+            wait(90)
             assert "discussion" in "".join(book.evenings()[0])
         transaction.set_rollback(True)
     (lines,) = book.evenings()
@@ -250,64 +262,143 @@ def night(
     return lines
 
 
-@pytest.mark.parametrize("alone", [True, False])
-def test_how_long_a_night_lasts_does_not_tell_who_had_a_choice(
-    django_capture_on_commit_callbacks, book, alone
-):
-    """Only a card with a choice is waited for: one person among practice players who
-    does nothing, or one whose phone drops while the others choose at once."""
+FOUR = ["Ana", "Ben", "Cleo", "Dev"]
 
-    def nothing(t: Any, wait: Any) -> None:
-        pass
 
-    def dev_drops(t: Any, wait: Any) -> None:
+def ready(t: Any, *names: str) -> None:
+    for name in names:
+        t.call("POST", name, s.GAME_READY, {"ready": True})
+
+
+def alone_and_idle(t: Any, wait: Any) -> None:
+    ready(t, "Ana")
+
+
+def drops_at_night(who: str) -> Any:
+    def act(t: Any, wait: Any) -> None:
+        ready(t, *FOUR)
         wait(2)
-        t.disconnect("Dev")
-        s._rest_choose(t, ["Ana", "Ben", "Cleo"])
+        t.disconnect(who)
+        s._rest_choose(t, [name for name in FOUR if name != who])
 
+    return act
+
+
+def host_drops_while_all_look(t: Any, wait: Any) -> None:
+    ready(t, "Ana", "Ben", "Cleo")
+    t.disconnect("Ana")
+    wait(2)
+    ready(t, "Dev")
+    s._rest_choose(t, FOUR[1:])
+
+
+def quick_talk_without(who: str, opened: bool = True) -> Any:
+    others = [name for name in FOUR if name != who]
+
+    def act(t: Any, wait: Any) -> None:
+        if opened:
+            ready(t, who)
+            t.disconnect(who)
+            wait(2)
+        ready(t, *others)
+        for _ in range(90):
+            if t.request("GET", others[0], s.ME)[1]["phase"] == "night":
+                break
+            wait(1)
+        s._rest_choose(t, others)
+        for _ in range(60):
+            wait(1)
+            if t.request("GET", others[0], s.ME)[1]["phase"] == "discussion":
+                break
+        wait(3)
+        ready(t, *others)
+
+    return act
+
+
+@pytest.mark.parametrize(
+    ("who", "act", "more"),
+    [
+        pytest.param("Ana", alone_and_idle, {"practice": 3}, id="alone and idle"),
+        pytest.param("Dev", drops_at_night("Dev"), {}, id="drops at night"),
+        pytest.param("Ana", drops_at_night("Ana"), {}, id="host drops at night"),
+        pytest.param("Ana", host_drops_while_all_look, {}, id="host drops before"),
+        pytest.param("Dev", quick_talk_without("Dev"), {}, id="quick talk"),
+        pytest.param(
+            "Dev",
+            quick_talk_without("Dev", opened=False),
+            {"unopened": ("Dev",)},
+            id="never opened the game",
+        ),
+    ],
+)
+def test_the_diary_does_not_change_with_the_cards(
+    django_capture_on_commit_callbacks, book, who, act, more
+):
+    """Only a card with a choice is waited for at night, so everything that follows
+    comes sooner or later with ``who``'s card: the diary may not show it."""
+    others = (
+        ["p1", "p2", "p3"] if more.get("practice") else [n for n in FOUR if n != who]
+    )
     told = []
-    for one, other in (("Seer", "Villager"), ("Villager", "Seer")):
-        if alone:
-            deal = {"Ana": one, "p1": other, "p2": "Werewolf", "p3": "Robber"}
-            args = (deal, nothing, 3)
-        else:
-            deal = {"Ana": other, "Ben": "Werewolf", "Cleo": "Robber", "Dev": one}
-            args = (deal, dev_drops)
-        told.append(night(django_capture_on_commit_callbacks, book, *args))
+    for mine, theirs in (("Seer", "Villager"), ("Villager", "Seer")):
+        rest = dict(zip(others, [theirs, "Werewolf", "Robber"], strict=True))
+        cards = {who: mine, **rest}
+        deal = {name: cards[name] for name in sorted(cards)}
+        told.append(night(django_capture_on_commit_callbacks, book, deal, act, **more))
 
     assert told[0] == told[1]
 
 
-def test_the_clock_stands_still_from_nightfall_to_the_talk(book):
+@pytest.mark.parametrize("back", [True, False])
+def test_the_clock_stands_still_from_nightfall_to_the_talk(book, back):
     game = "game_7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f"
     dealt = {"type": "game.started", "game_id": game[5:]}
 
-    def gone(player: int) -> dict[str, Any]:
-        return {"type": "player.presence", "player_id": player, "connected": False}
+    def phone(player: int, here: bool) -> dict[str, Any]:
+        return {"type": "player.presence", "player_id": player, "connected": here}
 
     def still(**who: list[int]) -> dict[str, Any]:
         return {"type": "progress", "stage": "talk", "done": 0, **who}
 
     book.write([update(7, 8), ("lobby_ABCDEF", dealt)], 7_200)
     for at, event in (
+        (7_201, phone(7, True)),
+        (7_202, phone(8, True)),
         (7_210, {"type": "night.window", "window": 1}),
-        (7_214, gone(8)),
+        (7_214, phone(8, False)),
         (7_220, {"type": "night.window", "window": 2}),
         (7_231, {"type": "night.window", "window": 2, "deadline": "2026-01-02"}),
+        *([(7_240, phone(8, True))] if back else []),
         (7_257, {"type": "phase.change", "phase": "discussion"}),
         (7_257, still(pending=[7, 8])),
-        (7_260, gone(7)),
+        (7_260, phone(7, False)),
         (7_282, still(pending=[8], gone=[7])),
+    ):
+        book.write([(game, event)], at)
+    book.write([("lobby_ABCDEF", dealt)], 7_290)
+    for at, event in (  # the next game, which 8's phone never opens
+        (7_295, phone(7, True)),
+        (7_300, {"type": "night.window", "window": 2}),
+        (7_330, {"type": "phase.change", "phase": "discussion"}),
+        (7_340, phone(7, False)),
     ):
         book.write([(game, event)], at)
 
     assert book.evenings()[0][1:] == [
         "0 cards dealt",
+        "1 phone A here",
+        "2 phone B here",
         "10 night part 1, no time limit",
         "10 night part 2, no time limit",
         "10 discussion, no time limit",
         "10 talk: 0 done, still out A B",
-        "13 phone A gone",
+        f"{13 if back else 10} phone A gone",
+        f"{43 if back else 10} cards dealt",
+        f"{48 if back else 15} phone A here",
+        f"{53 if back else 20} night part 2, no time limit",
+        f"{53 if back else 20} discussion, no time limit",
+        f"{53 if back else 20} phone A gone",
     ]
 
 

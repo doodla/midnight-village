@@ -12,7 +12,8 @@ from typing import Any
 ABOUT = """\
 Friends at one table play One Night Ultimate Werewolf, each on a phone. Letters are
 people and mean nothing beyond their evening. Times are h:mm:ss since it began; the
-clock stands still during a night, and nothing is told of it. "Still out" is who has not
+clock stands still during a night, and nothing is told of it; after a night with a phone
+away it stands still until that phone is back or the next deal. "Still out" is who has not
 yet tapped ready, or voted, phones that are gone among them."""
 
 

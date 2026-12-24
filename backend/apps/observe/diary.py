@@ -16,9 +16,11 @@ where an evening ends. Only the owner reads it (``views.DiaryView``).
 
 A night lasts as long as somebody with a choice takes, so its length would tell who held
 such a card. The diary's clock therefore STANDS STILL from the night's first part to the
-talk, and of all that happens meanwhile it says only that each part began. For the same
-reason a phone that is gone is counted as "still out", never apart: when it began to
-count as gone would give the night's length away.
+talk, and of all that happens meanwhile it says only that each part began. The server's
+waits for a phone that is away run on, though, and one that ends in the talk would give
+the night's length away: so while a phone dealt in is not here as the talk opens, the
+clock stands still until it is, or to the next deal. For the same reason a phone that is
+gone is counted as "still out", never apart.
 """
 
 from __future__ import annotations
@@ -62,7 +64,8 @@ _GAME = re.compile(r"game_[0-9a-f-]{36}")
 # ``game`` (a "now" to be the same evening), ``new`` (a random id), ``line``, or ``table``
 # (a list of name and value: only what changed is written). ``{7}`` is player 7, ``[..]``
 # several, told in the order of their letters. ``night`` is a part of it that begins;
-# ``day`` ends it. ``count``: a line of who is done. ``order`` is the evening's letters,
+# ``day`` ends it, ``deal`` begins a game. ``people``: who would be dealt in, by id;
+# ``phone`` and ``here``: one's phone came or went. ``count``: a line of who is done. ``order`` is the evening's letters,
 # shuffled.
 # What is known of the evening is read once and written once, however many entries.
 SCRIPT = """
@@ -127,24 +130,41 @@ local function letters(at, text)
   end))
 end
 
--- Whether this may be told: by day all, by night only that a part of it begins.
+local function is(at, name)
+  return known[at][name] and known[at][name] ~= ''
+end
+
+local function all_here(at)
+  if not is(at, 'dealt') then return false end
+  for who in string.gmatch(known[at].dealt, '%d+') do
+    if not is(at, 'here' .. who) then return false end
+  end
+  return true
+end
+
+-- Whether this may be told: by night only that a part of it begins. The clock stops
+-- there, and runs again once it is day and every phone dealt in is here, or at the next
+-- deal.
 local function told(at, e)
-  local evening = known[at]
-  local night = evening.night and evening.night ~= ''
-  if e.day then
-    if night then
-      put(at, 'began', evening.began + now - evening.night)
-      put(at, 'night', '')
-    end
+  if e.people then put(at, 'seated', e.people) end
+  if e.phone then put(at, 'here' .. e.phone, e.here and '1' or '') end
+  if e.deal then
+    put(at, 'dealt', known[at].seated or '')
+    for who in string.gmatch(known[at].dealt, '%d+') do put(at, 'here' .. who, '') end
+  end
+  if e.night then
+    if is(at, 'dark') and tonumber(known[at].part) == e.night then return false end
+    if not is(at, 'stopped') then put(at, 'stopped', now) end
+    put(at, 'dark', '1')
+    put(at, 'part', e.night)
     return true
   end
-  if not e.night then return not night end
-  if not night then
-    put(at, 'night', now)
-  elseif tonumber(evening.part) == e.night then
-    return false
+  if e.day and is(at, 'dark') then put(at, 'dark', '') end
+  if is(at, 'dark') then return false end
+  if is(at, 'stopped') and (e.deal or all_here(at)) then
+    put(at, 'began', known[at].began + now - known[at].stopped)
+    put(at, 'stopped', '')
   end
-  put(at, 'part', e.night)
   return true
 end
 
@@ -173,7 +193,7 @@ for _, e in ipairs(cjson.decode(ARGV[2])) do
     if line and line ~= known[at][before] then
       put(at, before, line)
       local clock = now
-      if known[at].night and known[at].night ~= '' then clock = known[at].night end
+      if is(at, 'stopped') then clock = known[at].stopped end
       line = math.max(0, clock - known[at].began) .. ' ' .. line
       local size = tonumber(known[at].size or 0) + #line
       if size <= tonumber(ARGV[5]) then
@@ -317,6 +337,7 @@ _says: dict[str, Callable[[dict[str, Any], float], str | list[tuple[str, str]]]]
 _DAY = frozenset(
     {"game.started", "phase.change", "vote.reveal", "game.results", "play.again"}
 )
+_DEAL = frozenset({"game.started", "play.again"})
 
 
 def _shuffled() -> str:
@@ -343,6 +364,14 @@ def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entr
             entry["night"] = event["window"]
         elif event["type"] in _DAY:
             entry["day"] = True
+            entry["deal"] = event["type"] in _DEAL
+        elif event["type"] == "player.presence":
+            entry["phone"], entry["here"] = event["player_id"], event["connected"]
+        elif event["type"] == "lobby.update":
+            seated = event["data"]["players"]
+            entry["people"] = " ".join(
+                str(p["user"]["id"]) for p in seated if not p.get("practice")
+            )
         elif event["type"] == "progress":
             entry["count"] = True
         if event["type"] == "game.started":
