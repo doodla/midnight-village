@@ -48,6 +48,12 @@ class FootGuard {
   /// [byHand]: the player changed it on this phone, or never does (the end of
   /// a night or a vote, however soon after their own tap); null: their last tap may have.
   void arrive({required bool? byHand}) {
+    // No button here to press by mistake; a half second still running is not
+    // cut short by the screen between two that have one.
+    if (feet == 0) {
+      _acted = null;
+      return;
+    }
     final arrival = ++_arrivals;
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
@@ -55,7 +61,6 @@ class FootGuard {
     _seen = null;
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
-      _ when feet == 0 => null,
       false => Motion.footWakes,
       true when lifted != null && lifted < kDoubleTapTimeout =>
         kDoubleTapTimeout - lifted,

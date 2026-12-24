@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 
 import '../../helpers/finger.dart';
@@ -40,6 +41,9 @@ class _Table {
   /// What the next screen's first frame costs to build.
   var slow = Duration.zero;
 
+  /// The screens that have no button, whatever [foot] says.
+  final footless = <String>{};
+
   Widget _screen(String stage) => Column(
     children: [
       if (stage == 'next')
@@ -62,7 +66,7 @@ class _Table {
           ),
         ),
       ),
-      if (foot || stage == 'next')
+      if ((foot || stage == 'next') && !footless.contains(stage))
         ChangePart(
           name: ScreenPart.foot,
           child: SizedBox(
@@ -185,6 +189,35 @@ void main() {
     final table = await _changed(tester, foot: false);
     await table.press(tester.getCenter(table.button));
     expect(table.presses, ['next']);
+  });
+
+  testWidgets('a screen with no button in between does not cut the half '
+      'second short', (tester) async {
+    final table = _Table(tester, change: TableChanges.dawn, still: true)
+      ..footless.add('between');
+    await table.show('last');
+    await table.show('between');
+    await tester.pump(_ms * 200);
+    await tester.pump(_ms * 200);
+    expect(find.text('last'), findsNothing, reason: 'its button is gone');
+    await table.show('next');
+    await table.press(tester.getCenter(table.button));
+    expect(table.presses, isEmpty);
+    await tester.pump(_ms * 100);
+    await table.press(tester.getCenter(table.button));
+    expect(table.presses, ['next']);
+  });
+
+  testWidgets('the end of a night or a vote is never the player\'s, also on a '
+      'phone that missed the vote', (tester) async {
+    for (final (from, to) in [
+      (AppScreen.yourCard, AppScreen.talk),
+      (AppScreen.nightBoard, AppScreen.talk),
+      (AppScreen.vote, AppScreen.end),
+      (AppScreen.talk, AppScreen.end),
+    ]) {
+      expect(TableChanges.byHand(from, to), isFalse, reason: '$from $to');
+    }
   });
 
   testWidgets('a change the player made on this phone: it answers at '
