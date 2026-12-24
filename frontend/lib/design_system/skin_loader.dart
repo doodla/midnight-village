@@ -98,6 +98,7 @@ class SkinLoader {
     final opening = [
       for (final image in openingArt(skin)) (image, _read(image)),
     ];
+    // Whatever goes wrong there costs the wait for 01, never the pictures.
     final drawn = Future.wait([
       for (final (image, read) in opening)
         pictureDrawn(
@@ -107,7 +108,7 @@ class SkinLoader {
           bundle: _bundle,
           stop: stop,
         ),
-    ]);
+    ]).then((_) {}, onError: (Object _) {});
     await Future.wait([for (final (_, read) in opening) read]);
     // Read now, not when each is decoded: a bundle that keeps no bytes (not
     // the web's) reads its own files, and has nothing to be ahead of.
