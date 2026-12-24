@@ -130,6 +130,37 @@ class Phone:
         self.cdp = await self.ctx.new_cdp_session(self.page)
         await self.open()
 
+    async def hold_choose(self, refused=False):
+        """The next choose is lost: its first copy is never answered. The app's second
+        copy is out for 8 s, or is `refused` (400, as the server words it); any later
+        copy goes through."""
+        answered, copies = asyncio.Event(), []
+        self.refused = answered if refused else None
+        self.back_at, self.back = (
+            time.time(),
+            asyncio.get_running_loop().create_future(),
+        )
+        self.back.set_result(None)
+        self.heard.append((time.time(), "bench", "choose gone"))
+
+        async def hold(route):
+            if route.request.method != "POST":
+                return await route.continue_()
+            copies.append(time.time())
+            self.heard.append((time.time(), "bench", f"copy {len(copies)} is out"))
+            if len(copies) == 1:
+                return None
+            if len(copies) == 2 and refused:
+                body = {"detail": "Refused by the bench.", "code": "bad_request"}
+                await route.fulfill(status=400, json=body)
+                return answered.set()
+            if len(copies) == 2:
+                await asyncio.sleep(8)
+            self.heard.append((time.time(), "bench", "a copy goes through"))
+            return await route.continue_()
+
+        await self.page.route(re.compile(r"/action/"), hold)
+
     async def cut(self, times, told=True, kept=False, moved=False):
         """The network gone for each of `times` seconds, 3 s apart; the player goes on
         tapping meanwhile. `told`: the browser hears it go and come back. `kept`: its
@@ -297,13 +328,29 @@ class Phone:
 
     async def leave(self, when=None):
         """`when` its line is gone for 5 s: "offline", 1 s before it is back, or
-        "recovering", the moment it is."""
+        "recovering", the moment it is; or "unread": it is back at another address, the
+        Leave goes through, and every read of where they sit hangs for 40 s."""
         await asyncio.sleep(2)  # the board before this one may still be going
         if when:
-            await self.cut((5,))
+            await self.cut((5,), moved=when == "unread")
             await asyncio.sleep(4)
-            while when == "recovering" and self.back and not self.back.done():
+            while when != "offline" and self.back and not self.back.done():
                 await asyncio.sleep(0.05)
+        if when == "unread":
+            reads, until = (
+                re.compile(r"/api/(lobbies|me|onuw/games)/"),
+                time.time() + 40,
+            )
+
+            async def hang(route):
+                if route.request.method == "GET":
+                    self.heard.append(
+                        (time.time(), "bench", f"holds {route.request.url}")
+                    )
+                    await asyncio.sleep(max(0, until - time.time()))
+                await route.continue_()
+
+            await self.page.route(reads, hang)
         await self.tap("^Leave$")
         await asyncio.sleep(1)
         if await self.says("^Stay$"):  # a host at the table is asked first

@@ -95,6 +95,16 @@ async def choose(t, p, act):
     named = ", ".join(words)
     button = "Skip|Keep my card|Choose for me" if act is None else f"\\w[\\w ]* {named}"
     await p.tap(f"^({button})$")
+    if refused := getattr(p, "refused", None):
+        await asyncio.wait_for(refused.wait(), 90)
+        p.refused = None
+        await asyncio.sleep(3)
+        t.note(f"{p.name}: refused after it was lost, sees {(await p.text())[:12]}")
+        await p.shot("refused")
+        if not await p.says(f"^({button})$"):  # their picks were put down
+            for word in words:
+                await p.pick(word)
+        await p.tap(f"^({button})$")
 
 
 async def night_of(t, p, dealt, act):
@@ -135,6 +145,12 @@ async def night_of(t, p, dealt, act):
             await p.shot("window one done")
     while (await t.me(p))["phase"] == "night" and (await t.me(p))["current_wave"] < 2:
         await asyncio.sleep(0.3)
+    if p.back:  # cut off, a phone still shows the look: they choose once it does not
+        await p.back
+        for _ in range(100):
+            if not await p.says("^Your card"):
+                break
+            await asyncio.sleep(0.2)
     me = await t.me(p)
     if me["phase"] != "night":
         if act is not None:

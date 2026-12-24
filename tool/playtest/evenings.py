@@ -401,6 +401,21 @@ for word, how in (("kept", (False, True)), ("moved", (True, False, True))):
         ],
     }
 
+# A Choose whose first copy is lost: "Try again" while the app's own second copy is out,
+# and a second copy the server refuses, after which the player chooses once more.
+for word, refused in (("copy_out", False), ("refused", True)):
+    EVENINGS[f"choose_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={("Bea", "choice"): ("hold_choose", refused)},
+                taps_again=not refused,
+                lengths={"voting_seconds": 60, "night_wave_seconds": 100},
+            )
+        ],
+    }
+
 # A phone whose line is gone while the table moves to the next stage: how long after the
 # line is back does it show the right screen? By `cut`'s ways of coming back.
 for word, how in (("told", ()), ("kept", (False, True))):
@@ -409,7 +424,11 @@ for word, how in (("told", ()), ("kept", (False, True))):
         EVENINGS[f"missed_{word}_{seconds}"] = {
             "players": FOUR,
             "games": [
-                g(*SAT, plan=plan, lengths={"night_wave_seconds": 120})
+                g(
+                    *SAT,
+                    plan=plan,  # the most the table waits: a stage missed, not a turn
+                    lengths={"night_wave_seconds": 120, "disconnect_grace_seconds": 60},
+                )
                 for plan in (
                     {("Ada", "look over"): cut, ("Cal", "talk over"): cut},
                     {("Bea", "night over"): cut, ("Dan", "vote over"): cut},
@@ -463,6 +482,7 @@ EVENINGS["reads_and_dies"] = {
 for word, first, second in (
     ("recovering", "leave recovering", "leave offline"),
     ("offline", "leave offline", "leave recovering"),
+    ("unread", "leave unread", "leave unread"),
 ):
     EVENINGS[f"leaves_{word}"] = {
         "players": [*FOUR, "Eve"],

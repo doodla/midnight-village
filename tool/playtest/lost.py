@@ -117,7 +117,7 @@ def sends(p):
 def verdict(t, p, stage, ends, tapped):
     """One line for the table at the end of a run: what became of a tap that was lost."""
     acts = [t.plan.get((p.name, moment), "") for moment in CUT_BEFORE[stage]]
-    if not any(act and act[0] == "cut" for act in acts):
+    if not any(act and act[0] in ("cut", "hold_choose") for act in acts):
         return  # another tap than the one sent into a dead line
     now, how = time.time(), " after a second tap" if tapped else " by itself"
     if ends and now > datetime.fromisoformat(ends).timestamp() - 1:
