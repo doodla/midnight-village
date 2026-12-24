@@ -207,7 +207,7 @@ class SoundKey extends StatelessWidget {
     final night = context.skin.night;
     return Semantics(
       button: true,
-      label: SpokenCopy.soundNames[sound.name],
+      label: soundNames[sound.name],
       excludeSemantics: true,
       onTap: _strike,
       child: Pressable(

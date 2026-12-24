@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../copy/copy.dart';
+
 /// The soundboard's pictures (08), cut from paper as the friends' signs are, a
 /// little uneven: filled shapes only, a hole where one piece lies in another,
 /// in a square of [soundShapeBox]. By the sound's name; null: no such picture.
@@ -18,6 +20,18 @@ Path? soundShape(String name) => _paths.putIfAbsent(name, () {
 });
 
 const soundShapeBox = 24.0;
+
+/// What a screen reader says for each picture, by the sound's name.
+const soundNames = {
+  'gasp': SpokenCopy.gasp,
+  'boo': SpokenCopy.boo,
+  'crickets': SpokenCopy.crickets,
+  'drum': SpokenCopy.drum,
+  'cat': SpokenCopy.cat,
+  'clock': SpokenCopy.clock,
+  'door': SpokenCopy.door,
+  'howl': SpokenCopy.howl,
+};
 
 final _paths = <String, Path?>{};
 

@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sound_board.dart';
+import 'package:midnight_village/design_system/primitives/sound_shapes.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -117,9 +118,7 @@ void main() {
     final (backend, _) = await _pump(tester);
     tester.semantics.tap(find.semantics.byLabel(SpokenCopy.sounds));
     await tester.pump();
-    tester.semantics.tap(
-      find.semantics.byLabel(SpokenCopy.soundNames['howl']!),
-    );
+    tester.semantics.tap(find.semantics.byLabel(soundNames['howl']!));
     expect(backend.on, ['assets/sounds/board/howl.ogg']);
     semantics.dispose();
     await _leave(tester);

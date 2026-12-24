@@ -781,6 +781,16 @@ final spoken = [
   TableCopy.share,
   // 02's sound switch.
   SpokenCopy.sound,
+  // 08's soundboard: the horn, and each picture.
+  SpokenCopy.sounds,
+  SpokenCopy.gasp,
+  SpokenCopy.boo,
+  SpokenCopy.crickets,
+  SpokenCopy.drum,
+  SpokenCopy.cat,
+  SpokenCopy.clock,
+  SpokenCopy.door,
+  SpokenCopy.howl,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

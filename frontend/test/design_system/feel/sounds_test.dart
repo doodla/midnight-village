@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
-import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/sound_shapes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,7 +76,7 @@ void main() {
     final names = {for (final sound in Sounds.board) sound.name};
     for (final name in names) {
       expect(soundShape(name), isNotNull, reason: name);
-      expect(SpokenCopy.soundNames[name], isNotNull, reason: name);
+      expect(soundNames[name], isNotNull, reason: name);
     }
     final files = {
       for (final file in Directory('assets/sounds/board').listSync()) file.path,

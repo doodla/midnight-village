@@ -19,4 +19,4 @@ Each was cut to at most 2 seconds, starts within 10 ms, made mono at 24 kHz and 
 (-18 LUFS), then saved twice: `.ogg`, and `.m4a` for a browser that cannot read the first.
 
 A sound whose licence cannot be shown does not go in. To drop one: its line in `Sounds.board`, its two files, its
-shape (`sound_shapes.dart`), its name (`SpokenCopy.soundNames`) and its row here; a test names whatever is left over.
+shape and name (`sound_shapes.dart`), its word in `SpokenCopy` and its row here; a test names whatever is left over.
