@@ -12,12 +12,11 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/player_seal.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_light.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
-import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
-import 'package:midnight_village/design_system/primitives/you_seal.dart';
+import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
@@ -30,7 +29,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
-import '../../../helpers/screen_sweep.dart' show sweepSizes;
+import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
 import '../../../helpers/shell_setup.dart';
 
 /// Every recorded `/me/` of the talk as a night ends: one per role and
@@ -90,7 +89,7 @@ final _sealed = SameForEveryRole(
       'count',
   volatile: {
     'their sigil': Volatile(
-      'the player\'s own token in the seal: whose phone it is, which the '
+      'the player\'s own token on their tag: whose phone it is, which the '
       'table knows, not what their night was',
       read: () {
         final me = _talkAt(_talk)?.me;
@@ -103,19 +102,23 @@ final _sealed = SameForEveryRole(
       drawnFor: (w) => w is ArtPicture ? w.image.path : null,
     ),
     'their seat': Volatile(
-      'the player\'s own seal, stamped to green wax once they are ready, '
-      'sits in their seat: whose phone it is, where they sit at the table',
+      'the player\'s own tag, "You" on it and pressed flat once they are '
+      'ready, sits in their seat: whose phone it is, where they sit at the '
+      'table',
       read: () {
         final me = _talkAt(_talk)?.me;
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
-      drawnFor: (w) => w is PlayerSeal ? w.name : null,
-      // Stamped, the whole seal is masked: where it sits differs by seat, not role.
+      drawnFor: (w) => w is NameTag ? w.name : null,
+      // Still to go, "You" alone is masked (another's sigil is there); done,
+      // the whole tag, turned: which one differs by seat, not role.
       shownBy: (w) =>
-          w is YouSeal || w is WaxSeal || (w is SealTurn && w.sealed),
-      cast: (e) => e.widget is SealTurn
-          ? _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift)
-          : EdgeInsets.zero,
+          w is YouTag || (w is NameTag && w.you && w.state == TagState.done),
+      cast: (e) => switch (e.widget) {
+        NameTag() => _reachOver(e, 0),
+        final YouTag you => _reachOver(e, you.bleed?.distance ?? 0),
+        _ => EdgeInsets.zero,
+      },
     ),
   },
   noHold: const {
@@ -124,6 +127,12 @@ final _sealed = SameForEveryRole(
         '(held by the tests above)',
   },
 );
+
+/// How far the raised paper at [e] paints past its box, where a part of it
+/// ([hang]: "You"'s plate) reaches past it too.
+EdgeInsets _reachOver(Element e, double hang) =>
+    _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift) +
+    EdgeInsets.all(hang);
 
 /// How far a paper lifted by [lift] and casting [shadows] paints past its
 /// place.
@@ -141,22 +150,31 @@ EdgeInsets _reach(List<BoxShadow> shadows, Offset lift) {
   return reach;
 }
 
-/// A large phone (412 wide), so the board's plan is a large phone's.
-final _phone = sweepSizes.firstWhere((s) => s.width == 412);
+/// A phone and its text size.
+typedef _Phone = ({Size size, double text});
 
-/// Puts [tester]'s view at [_phone]; what it returns puts it back.
-void Function() _onPhone(WidgetTester tester) {
-  tester.view.physicalSize = _phone * tester.view.devicePixelRatio;
+/// A large phone (412 wide), so the board's plan is a large phone's; and the
+/// smallest at the largest text, where the note is low and the deck is names.
+final _Phone _large = (
+  size: sweepSizes.firstWhere((s) => s.width == 412),
+  text: 1,
+);
+final _Phone _small = (size: sweepSizes.first, text: sweepScales.last);
+
+/// Puts [tester]'s view at [size]; what it returns puts it back.
+void Function() _onPhone(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size * tester.view.devicePixelRatio;
   return tester.view.resetPhysicalSize;
 }
 
-/// [name]'s talk on a phone that has [learned], from its first frame.
-PumpRole _talkOf(Set<Cue> learned) => (tester, name) async {
-  final back = _onPhone(tester);
+/// [name]'s talk on [phone], which has [learned], from its first frame.
+PumpRole _talkOf(Set<Cue> learned, _Phone phone) => (tester, name) async {
+  final back = _onPhone(tester, phone.size);
   final s = await ShellSetup.pump(
     tester,
     recordedMe(name),
     learned: learned,
+    textScale: phone.text,
     before: _answerAck,
   );
   return () async {
@@ -215,13 +233,18 @@ void main() {
     ('learned', Cue.values.toSet()),
     ('not learned', <Cue>{}),
   ]) {
-    sameForEveryRole(
-      _sealed,
-      label: ', the hold $cues',
-      roles: _talks,
-      pump: _talkOf(learned),
-      everyFrame: _sealedNow,
-    );
+    for (final (at, phone) in [
+      ('', _large),
+      (', the smallest phone and largest text', _small),
+    ]) {
+      sameForEveryRole(
+        _sealed,
+        label: ', the hold $cues$at',
+        roles: _talks,
+        pump: _talkOf(learned, phone),
+        everyFrame: _sealedNow,
+      );
+    }
   }
 
   const seer = 'me_discussion_choose_seer';
@@ -237,7 +260,7 @@ void main() {
     label: ', the dawn from the night board',
     roles: const [_slept, seer],
     pump: (tester, talk) async {
-      final back = _onPhone(tester);
+      final back = _onPhone(tester, _large.size);
       final s = await ShellSetup.pump(
         tester,
         recordedMe(

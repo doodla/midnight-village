@@ -3,9 +3,8 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
-import 'package:midnight_village/design_system/primitives/player_seal.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
@@ -40,54 +39,64 @@ final List<PartSample> talkPartsCatalogue = [
     'PrimaryButton',
     PartState.rest,
     (c) => PrimaryButton.on(
-      label: Words.forTest('Ready ✓'),
-      detail: '3 of 6 ready',
+      label: Words.forTest('3 of 6 ready'),
       onPressed: () {},
     ),
   ),
+  // Who is still to go (04, 08): each state, and your own.
+  for (final (state, look) in const [
+    (TagState.plain, PartState.rest),
+    (TagState.pending, PartState.rest),
+    (TagState.done, PartState.picked),
+    (TagState.gone, PartState.locked),
+  ])
+    PartSample(
+      'NameTag',
+      look,
+      (c) => NameTag(
+        name: 'Rosa Maria',
+        token: TokenId.key,
+        size: 18,
+        state: state,
+      ),
+    ),
   PartSample(
     'NameTag',
     PartState.rest,
-    (c) => const NameTag(name: 'Ana', token: TokenId.crow),
-  ),
-  PartSample(
-    'NameTag',
-    PartState.locked,
-    (c) => const NameTag(name: 'Rosa Maria', token: TokenId.key, gone: true),
-  ),
-  PartSample(
-    'PlayerSeal',
-    PartState.rest,
-    (c) => PlayerSeal(
+    (c) => const NameTag(
       name: 'Ana',
       token: TokenId.crow,
+      size: 18,
       state: TagState.pending,
-      onTap: () {},
+      you: true,
     ),
   ),
-  PartSample(
-    'PlayerSeal',
-    PartState.picked,
-    (c) => const PlayerSeal(
-      name: 'Ben',
-      token: TokenId.hare,
-      state: TagState.done,
-    ),
-  ),
-  PartSample(
-    'PlayerSeal',
-    PartState.locked,
-    (c) => const PlayerSeal(
-      name: 'Rosa Maria',
-      token: TokenId.key,
-      state: TagState.gone,
-    ),
-  ),
+  PartSample('WaitingMark', PartState.rest, (c) => const WaitingMark(size: 26)),
   // The vote's board (09) shares the square's parts.
   PartSample(
     'VoteSlip',
     PartState.rest,
     (c) => VoteSlip(token: TokenId.hare, name: 'Ben', onTap: () {}),
+  ),
+  PartSample(
+    'VoteSlip',
+    PartState.rest,
+    (c) => VoteSlip(
+      token: TokenId.hare,
+      name: 'Ben',
+      state: TagState.pending,
+      onTap: () {},
+    ),
+  ),
+  PartSample(
+    'VoteSlip',
+    PartState.rest,
+    (c) => VoteSlip(
+      token: TokenId.hare,
+      name: 'Ben',
+      state: TagState.gone,
+      onTap: () {},
+    ),
   ),
   PartSample(
     'VoteSlip',
@@ -174,6 +183,11 @@ final List<PartSample> talkPartsCatalogue = [
     'SealedNote',
     PartState.rest,
     (c) => const SealedNote(label: 'My night', token: TokenId.crow),
+  ),
+  PartSample(
+    'SealedNote',
+    PartState.rest,
+    (c) => const SealedNote(label: 'My night', token: TokenId.crow, low: true),
   ),
   PartSample(
     'SealedNote',

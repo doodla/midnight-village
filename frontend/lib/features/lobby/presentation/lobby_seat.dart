@@ -4,12 +4,11 @@ part of 'lobby_notifier.dart';
 /// moves the phone on when the table does (the deal's answer or
 /// `game_started` seats it in the game; a lobby ahead of the phone asks
 /// `/me/table/`). Model: `docs/dev/models/phone/seat/`.
-mixin _LobbySeat on _$LobbyNotifier {
+mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
   // What this half uses of the other, defined in [LobbyNotifier].
-  LobbyState? get _current;
   Future<void> refreshLobby();
   WebSocketChannelInterface? get _webSocket;
-  SettingsLane get _lane;
+  void _applyStartedGame(String id, {required bool heard});
 
   /// The table status `/me/table/` was last asked again for, from a lobby
   /// that said the table had moved on ([_askWhereIfMoved]): once per change.
@@ -74,37 +73,74 @@ mixin _LobbySeat on _$LobbyNotifier {
     unawaited(refreshLobby());
   }
 
-  /// A start this phone's table already names (a second word of the same
-  /// deal, a late `game_started` for a game it is in or past) changes
-  /// nothing: an event never moves the screen back (the model's `late`).
-  bool _alreadyIn(String gameId) =>
-      ref.read(myTableProvider.exists) &&
-      ref.read(myTableProvider).value?.gameId == gameId;
+  /// A start this phone already follows (a second word of the same deal, a
+  /// late `game_started` for a game it is in or past) changes nothing: an
+  /// event never moves the screen back (the model's `late`).
+  bool _alreadyIn(String gameId) => _tableHeld?.hasStarted(gameId) ?? false;
+
+  /// The starts acted on while the lobby read now out was awaited (each once),
+  /// with the table this phone held as each came.
+  final _startsHeld = <String, MyTable?>{};
+
+  MyTable? get _tableHeld =>
+      ref.read(myTableProvider.exists) ? ref.read(myTableProvider).value : null;
+
+  /// `game_started` while a lobby read is out: this phone moves at once (the
+  /// read may hang on a dead connection); [_offTable], it only asks where it
+  /// sits. It is held as well, to be marked on the lobby that read brings
+  /// ([_startReplayed]).
+  void _startWhileReading(String gameId) {
+    if (_startsHeld.containsKey(gameId) || _alreadyIn(gameId)) return;
+    if (_offTable) return _seatIn(gameId);
+    _startsHeld[gameId] = _tableHeld;
+    _applyStartedGame(gameId, heard: _inTouch);
+  }
+
+  /// Whether what the socket says now is happening now, not what this phone
+  /// missed while it was down.
+  bool get _inTouch => switch (_webSocket) {
+    final ReconnectingWebSocket ws => ws.heardBeat,
+    _ => true,
+  };
+
+  /// A held start on the lobby [read] brought: the table is in that game. The
+  /// phone has moved already, unless where it sits is still being asked (no
+  /// lobby was loaded as the start came): this lobby says it now. Never when
+  /// the phone went anywhere since: a late read does not pull it back.
+  LobbyState _startReplayed(LobbyState read, String gameId) {
+    if (!_startsHeld.containsKey(gameId)) return read;
+    if (_tableHeld == _startsHeld[gameId]) _seatIn(gameId, lobby: read);
+    return read.copyWith(status: 'in_game', startedGameId: gameId);
+  }
 
   /// Puts this phone in the game [gameId] just started: the deal's answer or
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
-  /// nightfall starts at once; the game's `/me/` fills it in. A seat from an
-  /// event is built from this phone's own player list, which may be behind
-  /// (it left): the game's socket opening reads `/me/table/` behind it, and
-  /// a `/me/` refused (not a player) reads it too (`LiveGameNotifier`).
-  void _seatIn(String gameId) {
-    final lobby = _current;
-    final viewer = switch (ref.read(authProvider)) {
-      AuthAuthenticated(:final user) => user.id,
-      _ => null,
-    };
-    final seat = lobby == null || viewer == null
+  /// nightfall starts at once; the game's `/me/` fills it in. Told late
+  /// ([DealHeard]) the seat names no stage ([MyTable.gamePhase]). With no
+  /// lobby loaded yet, a `/me/table/` already out answers instead, or the
+  /// lobby once it is ([_startReplayed]). [_offTable], it is asked for. The
+  /// game's socket opening checks a seat from an event behind it, and a `/me/`
+  /// refused (not a player) does too (`LiveGameNotifier`).
+  void _seatIn(String gameId, {LobbyState? lobby}) {
+    lobby ??= _current;
+    final heard = ref.read(dealHeardProvider).of(gameId);
+    final viewer = _me;
+    final seat = lobby == null || viewer == null || _offTable
         ? null
         : MyTable.seatedAt(
             lobby,
             viewerId: viewer,
-            game: (id: gameId, phase: GamePhase.night),
+            game: (id: gameId, phase: heard ? GamePhase.night : null),
           );
     if (viewer != null && seat != null) {
       seatFromServer(ref, viewer, seat);
     } else {
-      askWhere(ref);
+      final off = _offTable;
+      askWhere(
+        ref,
+        settledBy: (table) => table == null ? off : table.gameId == gameId,
+      );
     }
   }
 }

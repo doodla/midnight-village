@@ -31,6 +31,7 @@ import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:go_router/go_router.dart';
+import 'package:midnight_village/features/lobby/presentation/deal_heard.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart'
@@ -295,6 +296,12 @@ class ShellSetup {
   /// What `GET /me/table/` answers.
   void answerTable(Map<String, dynamic> body) =>
       http.answer('GET', '/me/table/', body);
+
+  /// The deal to come is one this phone is there for ([DealHeard]), as when
+  /// `game_started` reaches it at 02; else it is one it missed.
+  void hearsTheDeal(WidgetTester tester) => ProviderScope.containerOf(
+    tester.element(find.byType(TableShell)),
+  ).read(dealHeardProvider).add(gameId);
 
   /// What `GET /lobbies/<code>/` answers (02 and 03 read the lobby): the
   /// recorded table [sample] (`http/lobby/<sample>`), under

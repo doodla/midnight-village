@@ -36,7 +36,7 @@ from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
 from seeded import Seeded
-from tables import TABLES
+from tables import TABLES, bots_open
 
 DECK = TABLES["four"].deck
 QUICK = (80, 150)
@@ -428,9 +428,7 @@ async def play(args):
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]
         await run.tap("deal", "^Start the game", ["Look first"])
         game = seen["game"]
-        # Each bot opens the game: the table does not wait long for one who never did.
-        for n in names:
-            await bots.me(game, n)
+        await bots_open(bots, game, names)
         await run.quiet()
         try:
             if "04 your card" in by:
@@ -445,7 +443,7 @@ async def play(args):
                 f" (Toucher.settle). {e}"
             ) from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-        await run.tap("ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True)
+        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])
@@ -546,6 +544,7 @@ def main():
     a.add_argument("--out", default="", help="every touch here (JSON)")
     args = a.parse_args()
     args.perf = ""
+    args.build, args.thread = "", "any"
     started = time.monotonic()
     try:
         results = asyncio.run(play(args))
