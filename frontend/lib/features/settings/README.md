@@ -8,12 +8,14 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 | What is set, and kept on this phone | `frontend/lib/features/settings/phone_settings.dart` (`PhoneSettings`, read once at start) |
 | Movement: what the app draws | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
 | Movement: Flutter's own animations | `ChosenMovement` in `frontend/lib/core/host/app_binding.dart`, the app's binding: they ask it and never the page; the same choice |
+| Sound | `Sounds` in `frontend/lib/design_system/feel/sounds.dart`, never here: the row listens to `Sounds.on` and taps `Sounds.turn`, as 02's switch does, so they are one switch |
 | The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
 | The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
 | The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |
 | The rows | `settingRows` in `frontend/lib/features/settings/presentation/settings_sheet.dart` |
 
 - **A new setting is one more row in `settingRows`**, there only where it does something on this phone.
+- **"Sound" is there only at a table, on a phone that can sound** (`Sounds.available`): `Sounds.on` is always off where there is no table, so on 01 the row would do nothing.
 - **"Vibration" turned on gives one light sample**, turned off nothing; on a night screen it stays still, by `Haptics`' own rule
   (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`

@@ -286,7 +286,7 @@ void main() {
             androidWeb: true,
           );
           await _press(tester, _cog);
-          expect(find.byType(SettingRow), findsNWidgets(3));
+          expect(find.byType(SettingRow), findsNWidgets(4));
           expect(
             tester.getRect(_sheet).top,
             greaterThanOrEqualTo(_statusBar + _tag + Space.sm),

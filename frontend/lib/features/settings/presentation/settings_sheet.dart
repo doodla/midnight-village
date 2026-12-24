@@ -5,19 +5,36 @@ import '../../../core/host/app_download.dart';
 import '../../../core/host/vibration.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/haptics.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/paper_card.dart';
 import '../../../design_system/primitives/setting_row.dart';
+import '../../../design_system/primitives/sound_switch.dart';
 import '../phone_settings.dart';
 
 /// This phone's settings, one row each. A row is there only where it does
-/// something on this phone; a new setting is one more row here.
-List<Widget> settingRows(BuildContext context, WidgetRef ref) {
+/// something on this phone; a new setting is one more row here. [atTable]: a
+/// phone sounds at a table and nowhere else.
+List<Widget> settingRows(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool atTable,
+}) {
   final set = ref.watch(phoneSettingsProvider);
   final store = ref.read(phoneSettingsProvider.notifier);
   final moves = !MediaQuery.disableAnimationsOf(context);
   final app = ref.watch(appDownloadProvider);
   return [
+    if (Sounds.available && atTable)
+      ValueListenableBuilder(
+        valueListenable: Sounds.on,
+        builder: (context, on, _) => SettingRow(
+          label: SettingsCopy.sound,
+          on: on,
+          onTap: () => Sounds.turn(on: !on),
+          control: (press) => SoundSwitch.mark(on: on, press: press),
+        ),
+      ),
     if (ref.watch(phoneVibratesProvider))
       SettingRow(
         label: SettingsCopy.vibration,

@@ -531,6 +531,7 @@ final screens = <String, Screen>{
     states: {
       'over the talk': [
         headline(TalkCopy.headline),
+        text(SettingsCopy.sound),
         text(SettingsCopy.vibration),
         text(SettingsCopy.lessMovement),
         text(SettingsCopy.androidApp),

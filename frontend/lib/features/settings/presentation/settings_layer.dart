@@ -38,6 +38,7 @@ class SettingsLayer extends ConsumerStatefulWidget {
     super.key,
     this.offered = true,
     this.openDay = false,
+    this.atTable = false,
     required this.child,
   });
 
@@ -48,6 +49,9 @@ class SettingsLayer extends ConsumerStatefulWidget {
   /// Whether the screen under it is not the night's, so "Vibration" turned on
   /// may give its sample (`Haptics`).
   final bool openDay;
+
+  /// Whether the screen under it is a table's, where "Sound" does something.
+  final bool atTable;
   final Widget child;
 
   @override
@@ -193,7 +197,11 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
                         right: side + Space.lg,
                         child: _rising(
                           SettingsSheet(
-                            rows: settingRows(context, ref),
+                            rows: settingRows(
+                              context,
+                              ref,
+                              atTable: widget.atTable,
+                            ),
                             room: screen.height - sheetFoot - sheetTop,
                           ),
                         ),
