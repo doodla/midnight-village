@@ -11,12 +11,15 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
@@ -284,8 +287,40 @@ String? _named(String words) {
   return null;
 }
 
+/// The team this phone's board was told it meets (`NightBoard.meets`: first-time
+/// play spec, 06, 24 December 2026), or null: the one role a board at rest may
+/// name, in these words alone and on these players' signs alone.
+FaceTeam? _met() {
+  final board = find.byType(NightBoard).evaluate().firstOrNull;
+  return (board?.widget as NightBoard?)?.meets;
+}
+
+Set<String> _metWords() => switch (_met()) {
+  final team? => {
+    team.boardTitle.text,
+    for (final name in team.names) team.spokenOn(name),
+  },
+  null => const {},
+};
+
+/// The round role faces a night board draws outside its met team's signs.
+List<String> _signsShown(WidgetTester tester) {
+  final team = _met();
+  return [
+    for (final e in find.byType(RailFace).evaluate())
+      if (e.findAncestorWidgetOfExactType<NightBoard>() != null)
+        if (e.findAncestorWidgetOfExactType<FaceDownCard>() case final card
+            when team == null ||
+                (e.widget as RailFace).role != team.role ||
+                !team.names.contains(card?.ownerName))
+          'the board draws the ${(e.widget as RailFace).role.displayName} on '
+              '"${card?.ownerName}", whom this phone was not told of',
+  ];
+}
+
 /// What names or draws a role at [of] (the whole screen when null), one line
-/// each; [outsideFaces], leaving out what a face draws (`HeldFace`).
+/// each; [outsideFaces], leaving out what a face draws (`HeldFace`). The own
+/// card may name none at all; the screen, its met team ([_metWords]).
 List<String> _roleShown(
   WidgetTester tester, {
   Finder? of,
@@ -297,20 +332,24 @@ List<String> _roleShown(
       !outsideFaces || e.findAncestorWidgetOfExactType<HeldFace>() == null;
   final paths = _rolePaths(ownCard.evaluate().first);
   final where = of == null ? 'the board' : 'the own card';
+  final met = of == null ? _metWords() : const <String>{};
   return [
     for (final e in under(find.byType(ArtPicture)).evaluate())
       if (counted(e) && paths.contains((e.widget as ArtPicture).image.path))
         '$where draws the portrait ${(e.widget as ArtPicture).image.path}',
     for (final e in under(find.byType(RichText)).evaluate())
-      if (counted(e))
+      if (counted(e) &&
+          !met.contains((e.widget as RichText).text.toPlainText()))
         if (_named((e.widget as RichText).text.toPlainText()) case final role?)
           '$where writes "$role"',
+    if (of == null) ..._signsShown(tester),
   ];
 }
 
 /// What a screen reader would say that names a role, anywhere on the screen.
 List<String> _roleSpoken(WidgetTester tester) {
   final said = <String>[];
+  final met = _metWords();
   void walk(SemanticsNode node) {
     final data = node.getSemanticsData();
     for (final words in [
@@ -321,6 +360,7 @@ List<String> _roleSpoken(WidgetTester tester) {
       data.increasedValue,
       data.decreasedValue,
     ]) {
+      if (met.contains(words)) continue;
       if (_named(words) case final role?) {
         said.add('a screen reader hears "$role" ("$words")');
       }
@@ -362,7 +402,7 @@ List<String> _withFix(List<String> problems) => [
 /// drawn but over the screen by a `HoldToReveal` a finger holds, or by an
 /// open one while the layer that puts a result away is up (`UntilTouched`);
 /// nothing else names or draws a role, nor (with no face up) says one to a
-/// screen reader. A state with no own card holds here ([ownCardProblems]
+/// screen reader, but the team the board meets ([_met]). A state with no own card holds here ([ownCardProblems]
 /// fails a night board with none).
 List<String> ownCardAtRestProblems(WidgetTester tester, Size screen) {
   final cards = ownCard.evaluate().length;
