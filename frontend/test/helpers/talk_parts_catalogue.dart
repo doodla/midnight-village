@@ -42,6 +42,7 @@ final List<PartSample> talkPartsCatalogue = [
     PartState.rest,
     (c) => PrimaryButton.on(
       label: Words.forTest('3 of 6 ready'),
+      tries: TalkCopy.notReady,
       onPressed: () {},
     ),
   ),

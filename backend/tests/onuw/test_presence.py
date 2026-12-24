@@ -30,10 +30,12 @@ from apps.core.models import Lobby, LobbyMember, ScheduledTimer, User
 from apps.onuw import game_presence, presence, readiness, voting
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.validation import validate_timer_settings
+from apps.onuw.groups import game_group
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from tests.onuw.seating import seat_game
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
+from tests.sockets import news_so_far, up_to_the_beat
 
 pytestmark = pytest.mark.integration
 
@@ -822,17 +824,6 @@ def _communicator(game_id, user):
     return communicator
 
 
-async def _drain(communicator, timeout: float = 0.3) -> list[dict]:
-    seen = []
-    while True:
-        try:
-            seen.append(
-                await asyncio.wait_for(communicator.receive_json_from(), timeout)
-            )
-        except TimeoutError:
-            return seen
-
-
 @database_sync_to_async
 def _connections(game_id, user_id) -> tuple[int, Any]:
     pr = PlayerRole.objects.get(game_id=game_id, user_id=user_id)
@@ -845,14 +836,15 @@ class TestConsumerPresence(TransactionTestCase):
     async def test_sockets_open_and_close_the_count_and_the_table_hears_it(self):
         game, host, other, _third = await _make_table()
         watcher = _communicator(game.id, host)
-        assert (await watcher.connect())[0]
-        await _drain(watcher)  # its own "connected"
+        await up_to_the_beat(watcher)
+        table = game_group(game.id)
+        await news_so_far(watcher, table)  # its own "connected"
 
         first = _communicator(game.id, other)
         second = _communicator(game.id, other)
-        assert (await first.connect())[0]
-        assert (await second.connect())[0]
-        heard = await _drain(watcher)
+        await up_to_the_beat(first)
+        await up_to_the_beat(second)
+        heard = await news_so_far(watcher, table)
         # One announcement for two sockets, with exactly the public fields.
         assert heard == [
             {"type": "player_presence", "player_id": other.id, "connected": True}
@@ -860,11 +852,11 @@ class TestConsumerPresence(TransactionTestCase):
         assert (await _connections(game.id, other.id))[0] == 2
 
         await first.disconnect()
-        assert await _drain(watcher) == []
+        assert await news_so_far(watcher, table) == []
         assert (await _connections(game.id, other.id))[0] == 1
 
         await second.disconnect()
-        heard = await _drain(watcher)
+        heard = await news_so_far(watcher, table)
         assert heard == [
             {"type": "player_presence", "player_id": other.id, "connected": False}
         ]

@@ -6,6 +6,7 @@ part of '../screen_catalogue.dart';
 final _pagesSettings = <ScreenEntry>[
   for (final (id, pump, scale) in <(String, _Pump, double)>[
     ('01-join-settings', pumpJoinAndroidWeb, 1),
+    ('01-door-settings', pumpAtTheDoor, 1),
     ('02-table-settings', pumpTableHost, 1),
     ('02-table-settings-x2', pumpTableHost, 2),
     ('02-table-settings-sound', pumpTableHost, 1),

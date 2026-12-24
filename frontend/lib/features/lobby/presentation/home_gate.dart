@@ -11,6 +11,7 @@ import '../../game/presentation/shell/table_shell.dart';
 import '../../game/presentation/new_build_provider.dart';
 import '../../game/presentation/table_screen.dart' show tableScreenProvider;
 import '../../settings/presentation/settings_layer.dart';
+import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
 import 'where_am_i_provider.dart';
@@ -64,8 +65,11 @@ class HomeGate extends ConsumerWidget {
           'opening' || AppScreen.yourCard || AppScreen.nightBoard => false,
           _ => true,
         },
-        child: SceneSwitcher<bool>(
-          stage: screen is TableShell,
+        child: SceneSwitcher<Type>(
+          stage: switch (screen) {
+            TableShell() || DoorScreen() => screen.runtimeType,
+            _ => HomeGate,
+          },
           changeBetween: _crossfade,
           child: screen,
         ),
@@ -73,7 +77,7 @@ class HomeGate extends ConsumerWidget {
     );
   }
 
-  static PhaseChange _crossfade(bool from, bool to) => PhaseChange.crossfade;
+  static PhaseChange _crossfade(Type from, Type to) => PhaseChange.crossfade;
 
   /// The screen for where this phone is, which screen it is, and what Back
   /// does on it.
@@ -85,7 +89,11 @@ class HomeGate extends ConsumerWidget {
     // follows, must not be dropped between 01 and the table's shell (a second
     // read, and the opening shown for it, between 01 and 02).
     if (auth is AuthAuthenticated) {
-      ref.listen(myTableProvider, (_, _) {});
+      ref.listen(myTableProvider, (_, table) {
+        if (table.value != null) {
+          ref.read(joinFlowProvider.notifier).atTable();
+        }
+      });
       // 01's last failure ("Not sent.", a refusal) belongs to 01: once the
       // phone is anywhere else, it is gone, so it can never show up later,
       // after a Leave, as a failure of something that worked.
@@ -100,6 +108,15 @@ class HomeGate extends ConsumerWidget {
     final link = code;
     if (busy) {
       return (BackRule.leavesApp, 'join', JoinScreen(code: link));
+    }
+    // The table asked for plays now: waiting for its next game, until this
+    // phone sits at a table.
+    final door = ref.watch(joinFlowProvider.select((f) => f.door));
+    if (door != null &&
+        auth is AuthAuthenticated &&
+        (link == null || link == door) &&
+        ref.watch(myTableProvider.select((t) => t.value)) == null) {
+      return (BackRule.leavesApp, 'door', DoorScreen(code: door));
     }
     // A way in worked and the seat cannot be read yet: the opening says so
     // (never 01 again, whose buttons ask for a second seat).
