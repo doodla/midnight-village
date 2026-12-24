@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../copy/copy.dart';
@@ -170,8 +171,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   var _undrawn = 0;
   var _letGo = false;
 
-  /// The last [HoldToReveal.flip] of a face let go of before it was seen.
-  Timer? _leaving;
+  /// The next frame's callback while such a face is still up ([_leave]).
+  int? _leaving;
 
   bool get _visible => _shown != null;
 
@@ -219,7 +220,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _leaving?.cancel();
+    _stay();
     super.dispose();
   }
 
@@ -240,7 +241,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       _showings++;
     });
     _letGo = false;
-    _leaving?.cancel();
+    _stay();
     if (how == _Shown.held) _countDrawn();
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
@@ -250,7 +251,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _hide() {
     if (!mounted || !_visible) return;
-    _leaving?.cancel();
+    _stay();
     setState(() => _shown = null);
     _closePortal();
     widget.onRevealChanged?.call(false);
@@ -258,7 +259,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// Hides while this widget is being rebuilt, without calling setState.
   void _hideQuietly() {
-    _leaving?.cancel();
+    _stay();
     _shown = null;
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
@@ -326,10 +327,29 @@ class _HoldToRevealState extends State<HoldToReveal>
         SchedulerBinding.instance.scheduleFrame();
         _afterFrame();
       } else if (_letGo && _shown == _Shown.held) {
-        final turns = _turns ? 2 : 1;
-        _leaving = Timer(HoldToReveal.flip * turns, _hide);
+        _leave(
+          HoldToReveal.flip * (_turns ? 2 : 1),
+          GestureBinding.instance.samplingClock.stopwatch()..start(),
+        );
       }
     });
+  }
+
+  /// Hides it in the first frame [after] it was drawn. By the frames, not a
+  /// timer: on a slow page a timer runs only when the drawing lets it, and the
+  /// face stayed up a second and more.
+  void _leave(Duration after, Stopwatch drawn) {
+    _leaving = SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _leaving = null;
+      drawn.elapsed >= after ? _hide() : _leave(after, drawn);
+    });
+  }
+
+  void _stay() {
+    if (_leaving case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    _leaving = null;
   }
 
   /// Whether the hold gave up on the finger on the card in place (it slid
