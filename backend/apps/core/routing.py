@@ -2,8 +2,8 @@
 
 from django.urls import path
 
-from . import consumers
+from . import consumers, converters  # noqa: F401  (converters: ``<code:code>``)
 
 websocket_urlpatterns = [
-    path("ws/lobby/<str:code>/", consumers.LobbyConsumer.as_asgi()),
+    path("ws/lobby/<code:code>/", consumers.LobbyConsumer.as_asgi()),
 ]

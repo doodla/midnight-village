@@ -34,7 +34,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 - `tool/revert_release.py:49`: a commit hash made only of digits is read as a pull request number (flake).
 - `.claude/hooks/post-edit-format.sh`: format-on-edit strips `# noqa` comments (unchecked).
-- `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
 - `backend/apps/onuw/`: no transition table for the phases (unchecked).
 - `docs/dev/models/README.md`: the models are not run in CI.
 - `tool/brief_areas.py`: the models brief prints the whole models README.

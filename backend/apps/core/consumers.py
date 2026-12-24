@@ -11,7 +11,10 @@ from django.conf import settings
 
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from channels.generic.websocket import (
+    AsyncJsonWebsocketConsumer,
+    AsyncWebsocketConsumer,
+)
 
 from . import frames
 from .channel_layer import hurry
@@ -104,6 +107,11 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             with contextlib.suppress(asyncio.CancelledError):
                 await self._heartbeat_task
 
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        """Any frame from a phone gets the one answer ``receive_json`` gives: it is not
+        read, so one that is not JSON, or not text, is no error and closes nothing."""
+        await self.receive_json(None)
+
     async def dispatch(self, message):
         if getattr(self, get_handler_name(message), None) is None:
             if getattr(settings, "ONUW_STRICT_SOCKET_EVENTS", False):
@@ -115,6 +123,14 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
                 await super().dispatch(message)
             return
         await super().dispatch(message)
+
+
+class NoSuchSocket(AsyncWebsocketConsumer):
+    """An address no socket has: refused, as an unknown table is (the router's own
+    answer is an exception, a 500 to the phone)."""
+
+    async def connect(self):
+        await self.close(code=4004)
 
 
 class LobbyConsumer(TolerantJsonWebsocketConsumer):

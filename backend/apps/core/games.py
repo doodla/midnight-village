@@ -45,6 +45,10 @@ class GameHooks:
         capacity (None: not known yet, at create)."""
         return []
 
+    def known_settings(self) -> frozenset[str]:
+        """The settings keys a create or a PATCH may give (``known_only``)."""
+        return frozenset()
+
     def default_settings(self, name: str) -> dict[str, Any] | None:
         """The named set of lobby settings a create may ask for (``defaults`` in the
         create body), or None if the game has no set of that name."""
@@ -111,6 +115,14 @@ class GameHooks:
         hold a seat in one of this table's games: its results keep them until the
         table goes."""
         return set()
+
+
+def known_only(hooks: GameHooks, given: dict[str, Any]) -> dict[str, Any]:
+    """The settings given that the game knows. Any other key is dropped quietly: never
+    stored, and never a reason to refuse an app that sends it (one stored before this
+    rule stays, unread). ``practice`` is dropped too: its endpoint alone writes it."""
+    known = hooks.known_settings()
+    return {key: value for key, value in given.items() if key in known}
 
 
 _NO_GAME = GameHooks()

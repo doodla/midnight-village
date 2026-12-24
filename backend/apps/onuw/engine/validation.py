@@ -23,6 +23,11 @@ TIMER_SETTING_KEYS: tuple[str, ...] = (
     "host_handover_seconds",
     "card_look_seconds",
 )
+# Every key a table's settings may be given (``GameHooks.known_settings``). A new
+# setting is added here, or it is dropped as it arrives.
+SETTING_KEYS = frozenset(
+    {*TIMER_SETTING_KEYS, "deck", "deck_chip", "pace", "roles", "seats"}
+)
 MAX_TIMER_SECONDS = 3600
 # Per-setting ceilings that are lower than MAX_TIMER_SECONDS. The disconnect
 # grace period is how long the game waits for a dropped phone; 0 turns it off.
@@ -359,9 +364,10 @@ def validate_onuw_settings(
         if player_count > 10:
             errors.append(f"At most 10 players allowed, got {player_count}.")
 
-    if settings.get("deck") == "auto":
-        # The server builds the deck at the deal for the players then at the table
-        # (``engine.decks``): any card list lying around is ignored.
+    if at_deal and settings.get("deck") == "auto":
+        # The server builds the deck for the players now at the table
+        # (``engine.decks``): any card list lying around is ignored. One a change
+        # gives is checked all the same: it is about to be stored.
         return errors
 
     roles = settings.get("roles")
