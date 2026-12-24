@@ -214,6 +214,7 @@ const _starts = [
   Start('end', 4),
   Start('end, results not heard', 4, untold: true),
   Start('opening', 0, opening: true),
+  Start('end, opening', 4, opening: true),
   Start('talk, a read out', 2, reading: true),
   Start('look, own ready out', 0, tap: '/ready/'),
   Start('night, own choose out', 1, tap: '/action/'),
