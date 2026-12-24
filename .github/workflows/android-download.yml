@@ -45,6 +45,9 @@ env:
   # The two addresses the app is built with (docs/dev/deploy-vercel.md).
   API_ORIGIN: https://midnight-village-anthelion.vercel.app
   PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
+  # GitHub's store of saved files, when busy, can leave a download hanging: 10 minutes
+  # unless told otherwise (#505).
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: "2"
 
 jobs:
   build:
@@ -65,28 +68,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
-        with:
-          distribution: "temurin"
-          java-version: "17"
-          # Gradle's downloads (plugins, Kotlin, AndroidX) kept between runs, keyed on
-          # the Gradle files: a refused download (Maven Central's 429) holds no deploy.
-          cache: gradle
-
-      # The NDK and CMake the Android build installs into the SDK, kept between runs
-      # (about a gigabyte each run otherwise); keyed on what decides their versions.
-      - name: Where the Android SDK is
-        id: sdk
-        run: echo "home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
-
-      - name: Cache the NDK and CMake
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: |
-            ${{ steps.sdk.outputs.home }}/ndk
-            ${{ steps.sdk.outputs.home }}/cmake
-          key: android-ndk-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml', 'frontend/android/**/*.kts', 'frontend/android/gradle/wrapper/gradle-wrapper.properties') }}
+      - name: Set up the Android build's tools
+        uses: ./.github/actions/android-tools
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2  # v2.23.0
