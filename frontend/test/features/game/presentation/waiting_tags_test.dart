@@ -349,7 +349,7 @@ void main() {
           final held = await holdDown(tester, find.byType(FaceDownCard));
           final face = tester.getRect(find.byType(HeldFace));
           expect(face.top, card.top);
-          expect(face.height, greaterThanOrEqualTo(344), reason: role);
+          expect(face.height, greaterThanOrEqualTo(388), reason: role);
           expect((Offset.zero & _small).intersect(face), face, reason: role);
           expect(tester.getRect(find.byType(PrimaryButton)), button);
           expect(face.bottom, greaterThan(button.top));

@@ -224,6 +224,9 @@ class ScreenFrame extends StatelessWidget {
   /// needs on a short phone or above the keyboard).
   final bool actionsFollow;
 
+  /// Between the foot of a body that [fitsHeight] and the [actions].
+  static const overActions = Space.md + Space.xs;
+
   /// The body is painted over the [actions], where a part of it comes down
   /// that far (04's card while it is held).
   final bool bodyOver;
@@ -318,7 +321,7 @@ class ScreenFrame extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.gutter,
-                          Space.md + Space.xs,
+                          overActions,
                           Space.gutter,
                           0,
                         ),

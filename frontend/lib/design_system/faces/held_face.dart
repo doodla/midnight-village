@@ -100,7 +100,7 @@ class HeldFace extends StatelessWidget {
 
   /// The height at which the longest role's words are at the reading floor
   /// under the least portrait, on the narrowest phone.
-  static const _readable = 344.0;
+  static const _readable = 388.0;
 
   /// The least height a [fill]ed face should have to be read at this phone's
   /// text size: a fixed one, whatever the role.

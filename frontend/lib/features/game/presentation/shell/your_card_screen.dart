@@ -40,10 +40,10 @@ import 'waiting_tags.dart';
 /// (the server has none: a table set to 0 has no look stage).
 ///
 /// While held, the card turns over where it is (a friendly game: no popup,
-/// no moving it out from under the thumb). Where the tags leave it too low to
-/// read (a small phone, a big table), its face comes down over the button and
-/// the tags for as long as it is held (`HoldToReveal.reach`); nothing on the
-/// page moves.
+/// no moving it out from under the thumb). While it is held its face comes
+/// down to the button, and where the tags leave it too low to read (a small
+/// phone, a big table) over the button and the tags (`HoldToReveal.reach`);
+/// nothing on the page moves.
 ///
 /// A phone that restarts in the look stage reads its own `ready` from `/me/`:
 /// ready, it opens at "Ready ✓". Not yet, but it had seen its card: this
@@ -170,15 +170,16 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  static const _actionGap = Space.md;
+  static const _actionGap = Space.xs;
 
-  /// How far the held card comes down over the button and the tags, where the
-  /// room above them is too low to read a role in: never past them.
+  /// How far the held card comes down: to the button, and over it and the tags
+  /// where the room above is too low to read a role in; never past them.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
+    const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
-    if (lacks <= 0 || !WaitingTags.shows(me)) return 0;
+    if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
     final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
-    return math.min(lacks, Sizes.finger + _actionGap + tags);
+    return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
   }
 
   Widget _notSent() => Notice(
