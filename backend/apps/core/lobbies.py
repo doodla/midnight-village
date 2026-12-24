@@ -150,10 +150,21 @@ def bump_rev(lobby: Lobby) -> int:
     older copy the caller loaded: a body is never numbered ahead of its content.
     A caller saves its changes BEFORE this (unsaved ones on ``lobby`` are lost).
     Used by ``told_body``, and alone by a change the table hears about without a
-    lobby body (``host_changed``, the deal, a game's end)."""
+    lobby body (``host_changed``, a game's end; the deal has ``set_in_game``)."""
     Lobby.objects.filter(pk=lobby.pk).update(rev=F("rev") + 1)
     lobby.refresh_from_db()
     return lobby.rev
+
+
+def set_in_game(lobby: Lobby) -> None:
+    """The deal's one write of the lobby: in a game now, and ``rev`` raised by one as
+    ``bump_rev`` raises it, without reading the row again: a deal builds no body.
+
+    The caller read ``lobby`` under the row lock it still holds, so the number it
+    has is the newest one."""
+    lobby.status = Lobby.Status.IN_GAME
+    lobby.rev += 1
+    lobby.save(update_fields=["status", "rev", "updated_at"])
 
 
 def told_body(lobby: Lobby) -> dict[str, Any]:
