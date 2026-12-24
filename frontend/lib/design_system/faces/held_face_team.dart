@@ -26,15 +26,18 @@ class _TeamPicture extends StatelessWidget {
     required bool compact,
   }) {
     final type = context.skin.typography;
-    final under = _under(team);
+    final around = [
+      _measure(context, team.heading, type.headline).height,
+      if (_under(team) case final under?)
+        _measure(context, under, type.headline).height,
+    ];
     final pictured = !compact && !team.withYou && team.names.isNotEmpty;
     return [
       for (final cards in _TeamLayout.all(context, team, width))
         if (cards.portrait > 0 || !pictured)
           [
-            _measure(context, team.heading, type.headline).height,
+            ...around,
             if (cards.rows.isNotEmpty) cards.height,
-            if (under != null) _measure(context, under, type.headline).height,
           ].reduce((sum, part) => sum + Space.sm + part),
     ];
   }

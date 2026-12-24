@@ -353,7 +353,7 @@ the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**
 
-- **No gate at night.** Holding "You" shows what you may do.
+- **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
 - **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted

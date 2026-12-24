@@ -54,7 +54,14 @@ void main() {
         // Among a team it was told, the team's word says the role.
         final page = harness.face.pages.first;
         final name = page.name ?? page.told!.label;
-        expect(find.text(name), findsNothing);
+        final secrets = {
+          name,
+          if (page.portrait case RoleFacePortrait(:final role))
+            role.displayName,
+        };
+        for (final secret in secrets) {
+          expect(find.textContaining(secret), findsNothing, reason: secret);
+        }
 
         final finger = await holdDown(tester, _own);
         expect(find.byType(HeldFace), findsOneWidget);
@@ -65,7 +72,9 @@ void main() {
         await finger.up();
         await tester.pump();
         expect(find.byType(HeldFace), findsNothing);
-        expect(find.text(name), findsNothing);
+        for (final secret in secrets) {
+          expect(find.textContaining(secret), findsNothing, reason: secret);
+        }
       });
     }
   }
