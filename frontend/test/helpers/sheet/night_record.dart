@@ -136,12 +136,16 @@ class NightRecord {
     return out;
   }
 
-  /// The names the one sentence must carry: whom she copied; whom a Seer
+  /// Her copy went on to its own turn in the first window (a pass too).
+  bool get copyWentOn => entries.any((e) => e != copy && e.wave == 1);
+
+  /// The names the one sentence must carry: whom she copied, unless her copy
+  /// went on (the sentence is then what it did, the picture whom); whom a Seer
   /// looked at or a Robber took from; whom a Troublemaker swapped; and a
   /// team (Werewolves, Masons, the Minion's pack) for a player who was dealt
   /// that role (a Doppelganger's sentence is about her copy).
   List<String> get sentenceNames => [
-    ?copiedName,
+    if (!copyWentOn) ?copiedName,
     for (final e in acts) ...[
       if (e.type == 'peek_player' || e.type == 'swap_with_player')
         e.info['target_name'] as String,
@@ -155,8 +159,8 @@ class NightRecord {
   ];
 
   /// The roles the one sentence must say: the card a Seer saw or a Robber
-  /// took, the Insomniac's card at the end; for a Doppelganger whose copy
-  /// went on to nothing in the first window, what she copied.
+  /// took, the Insomniac's card at the end; for a Doppelganger what she
+  /// copied, whatever it did, or the card she held at the end instead.
   List<String> get sentenceRoles => [
     for (final e in acts)
       if (!isDoppelganger) ...[
@@ -164,7 +168,11 @@ class NightRecord {
         if (e.type == 'swap_with_player') e.info['new_role'] as String,
         if (e.type == 'insomniac') e.info['current_role'] as String,
       ],
-    if (isDoppelganger && copy != null && !acts.any((e) => e.wave == 1))
-      copiedRole!,
+    if (isDoppelganger && copy != null)
+      switch (acts.where((e) => e.type == 'insomniac').firstOrNull) {
+        final last? when last.info['current_role'] != dealt =>
+          last.info['current_role'] as String,
+        _ => copiedRole!,
+      },
   ];
 }

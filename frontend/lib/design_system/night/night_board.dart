@@ -79,6 +79,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.prompt,
     required this.face,
     this.told = false,
+    this.became = false,
     required this.countdown,
     required this.onChoose,
     this.onKeep,
@@ -106,7 +107,7 @@ class NightBoard extends ConsumerStatefulWidget {
   /// What "You" shows while held.
   final FaceContent face;
 
-  /// [face] holds a result to read (`NightReport.readsOn`). When it
+  /// [face] holds a result to read (`NightReport.toldOn`). When it
   /// turns true on the same turn (the answer to Choose brought it, or the
   /// view the board is kept on at the window's close), the face opens by
   /// itself, once, as a held one shows; the first touch anywhere (or Back)
@@ -114,12 +115,15 @@ class NightBoard extends ConsumerStatefulWidget {
   /// the result already there never opens it.
   final bool told;
 
-  /// Told whether the board has a reason to stay up when the table moves
-  /// on: a result is open (or the finger that put it away is still down),
-  /// or this turn's Choose was taken and its result has not come (the view
-  /// of the window's close may bring it). The caller keeps the board on its
-  /// turn while it is true.
-  final ValueChanged<bool>? onKeep;
+  /// [face] is the role the Doppelganger copied (`NightReport.became`). When
+  /// it turns true on a board already up, the face opens by itself as for
+  /// [told], whatever the turn: her look's answer arms her follow-up too, and
+  /// a look that timed out comes with the next window.
+  final bool became;
+
+  /// Told what the board has to stay up for when the table moves on
+  /// ([BoardKeep]); the caller keeps it on its turn for that.
+  final ValueChanged<BoardKeep>? onKeep;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -166,6 +170,10 @@ class NightBoard extends ConsumerStatefulWidget {
 class _NightBoardState extends ConsumerState<NightBoard>
     with _NightBoardPieces {
   final _replay = CueReplay();
+
+  /// The clock banner, which the card a Doppelganger became never covers.
+  @override
+  final _clock = GlobalKey();
   @override
   var _picks = <NightPick>[];
 
@@ -183,7 +191,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   var _awaiting = false;
 
   /// What [NightBoard.onKeep] was last told.
-  var _kept = false;
+  var _kept = BoardKeep.nothing;
 
   /// The result is up by itself, until a touch.
   @override
@@ -221,7 +229,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _sent = _usedUp(widget.prompt);
       _failed = false;
       _awaiting = false;
-      _opened = false;
+      // Her look's answer and her follow-up's turn come one after the other:
+      // the new turn arms the board under the face she is reading.
+      if (old.prompt.stage != widget.prompt.stage) _opened = false;
     } else {
       // The server counted a choose this board did not send.
       _sent ??= _usedUp(widget.prompt);
@@ -230,10 +240,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _awaiting = false;
       }
     }
+    if (widget.became && !old.became) {
+      _opened = true;
+      _awaiting = false;
+    }
   }
 
   void _tellKeep() {
-    final keep = _opened || _awaiting || _lifting;
+    final keep = _opened || _lifting
+        ? BoardKeep.open
+        : _awaiting
+        ? BoardKeep.coming
+        : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
     _kept = keep;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -411,6 +429,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
             topArtExtra: dressed ? 0 : _stripExtra(context),
             topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
             topSlot: ClockBanner(
+              key: _clock,
               title: widget.prompt.kind.title,
               countdown: widget.countdown,
             ),
@@ -483,6 +502,18 @@ class _NightBoardState extends ConsumerState<NightBoard>
       NightBoard.stripMost,
     );
   }
+}
+
+/// What a night board has for its player past its turn's window.
+enum BoardKeep {
+  nothing,
+
+  /// Choose was pressed and its result has not come. The view of the window's
+  /// close brings it, or shows that there is none (a pass).
+  coming,
+
+  /// A card is open, or the finger that put it away is still down.
+  open,
 }
 
 /// What a [BoardLayout] is worked out from.

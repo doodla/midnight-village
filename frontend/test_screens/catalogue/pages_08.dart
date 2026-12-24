@@ -49,7 +49,7 @@ final _pages08 = <ScreenEntry>[
   // My night held, every night's picture story (each a recorded talk:
   // story_samples.dart).
   ..._rebuilt('08-talk', '08-talk.png', {
-    for (final night in allNights.keys)
+    for (final night in [...allNights.keys, ...joinedNights.keys])
       '-held-$night': (tester) => pumpTalkStory(tester, night),
   }),
 ];

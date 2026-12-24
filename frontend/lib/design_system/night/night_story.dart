@@ -30,7 +30,8 @@ enum StoryWho {
 /// seen (null: face down).
 @immutable
 class StoryCard {
-  const StoryCard._(this.who, this.label, this.role);
+  const StoryCard._(this.who, this.label, this.role, {RoleId? plays})
+    : face = plays ?? role;
 
   final StoryWho who;
 
@@ -39,6 +40,11 @@ class StoryCard {
 
   /// The role shown face up; null for a card not seen.
   final RoleId? role;
+
+  /// The portrait: [role]'s, but for the Doppelganger's own card once she has
+  /// copied, which shows the role it is now over its strip (as the end
+  /// board's card does).
+  final RoleId? face;
 
   bool get faceUp => role != null;
 
@@ -52,13 +58,16 @@ class StoryCard {
       other is StoryCard &&
       other.who == who &&
       other.label == label &&
-      other.role == role;
+      other.role == role &&
+      other.face == face;
 
   @override
-  int get hashCode => Object.hash(who, label, role);
+  int get hashCode => Object.hash(who, label, role, face);
 
   @override
-  String toString() => '$label:${role?.name ?? 'down'}';
+  String toString() =>
+      '$label:${role?.name ?? 'down'}'
+      '${face == role ? '' : ' as ${face?.name}'}';
 }
 
 /// A card's place in a story: its row (0 is your own's) and its place in it.
@@ -219,11 +228,18 @@ class NightStory {
   /// as [NightReport] reads them): what it did and saw, never what was done
   /// to it. A Doppelganger's copy is the first row beside her card.
   factory NightStory.of(NightReport report) {
-    final you = StoryCard._(StoryWho.you, NightCopy.you, report.dealt);
+    final you = StoryCard._(
+      StoryWho.you,
+      NightCopy.you,
+      report.dealt,
+      plays: switch (report.windowOne) {
+        CopiedResult(:final role) => role,
+        _ => null,
+      },
+    );
     final saw = report.saw ?? SleptResult.none;
     return switch (report.windowOne) {
       final CopiedResult copy => _copied(you, copy, saw),
-      WindowOneDidNothing() => _story(you, const [], _Piece.didNothing),
       _ => _story(you, const [], _Piece.of(saw, report.dealt, base: 1)),
     };
   }
@@ -239,6 +255,10 @@ class NightStory {
         sleeps: p.sleeps,
       );
 
+  static String _one(RoleId role) =>
+      (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
+          .fill({'role': role.displayName});
+
   static NightStory _copied(StoryCard you, CopiedResult copy, NightResult saw) {
     final copied = StoryCard._(StoryWho.player, copy.name, copy.role);
     final look = StoryLink._(StoryLinkKind.look, youRef, (row: 0, col: 1));
@@ -248,38 +268,47 @@ class NightStory {
       _ => true,
     };
     final picture = then != null
-        ? _Piece.of(then, you.role!, base: 1)
+        ? _Piece.of(then, you.role!, base: 1, plays: copy.role)
         : tells
-        ? _Piece.of(saw, you.role!, base: 1)
+        ? _Piece.of(saw, you.role!, base: 1, plays: copy.role)
         : null;
-    final c = {'copied': copy.name};
+    final role = {'role': _one(copy.role)};
+    final whom = {'copied': copy.name};
     final line = switch (then) {
       SeerPlayerResult(:final name) => StoryLine._(NightStoryCopy.copiedSaw, {
-        ...c,
+        ...role,
         'name': name,
       }),
-      SeerCenterResult() => StoryLine._(NightStoryCopy.copiedCenter, c),
+      SeerCenterResult() => StoryLine._(NightStoryCopy.copiedCenter, role),
       RobbedResult(:final name) => StoryLine._(NightStoryCopy.copiedTook, {
-        ...c,
+        ...role,
         'name': name,
       }),
       SwappedResult(:final a, :final b) => StoryLine._(
         NightStoryCopy.copiedSwapped,
-        {...c, 'a': a, 'b': b},
+        {...role, 'a': a, 'b': b},
       ),
       DrunkResult(:final center) => StoryLine._(NightStoryCopy.copiedDrunk, {
-        ...c,
+        ...role,
         'pos': centerName(center).toLowerCase(),
       }),
-      MinionResult(:final names) => StoryLine._(
-        names.isEmpty ? NightStoryCopy.copiedNone : NightStoryCopy.copiedMinion,
-        c,
-      ),
-      DidNothingResult() => StoryLine._(NightStoryCopy.copiedNothing, c),
-      _ => StoryLine._(NightStoryCopy.copied, {
-        ...c,
-        'role': copy.role.displayName,
-      }),
+      MinionResult(:final names) => StoryLine._(switch (names.length) {
+        0 => NightStoryCopy.copiedNone,
+        1 => NightStoryCopy.copiedMinionOne,
+        _ => NightStoryCopy.copiedMinion,
+      }, role),
+      DidNothingResult() => StoryLine._(NightStoryCopy.copiedNothing, role),
+      _ => switch (saw) {
+        NewCardResult(role: final now) when now != you.role => StoryLine._(
+          NightStoryCopy.copiedNow,
+          {...whom, 'role': now.displayName},
+        ),
+        NewCardResult() => StoryLine._(NightStoryCopy.copiedStill, {
+          ...whom,
+          ...role,
+        }),
+        _ => StoryLine._(NightStoryCopy.copied, {...whom, ...role}),
+      },
     };
     return NightStory._(
       rows: [
@@ -321,8 +350,13 @@ class _Piece {
       StoryLink._(kind, NightStory.youRef, (row: base, col: col));
 
   /// [result] as a piece; [dealt] is your card as dealt (the Insomniac's
-  /// "still").
-  static _Piece of(NightResult result, RoleId dealt, {required int base}) {
+  /// "still"), [plays] the role it is for a Doppelganger who has copied.
+  static _Piece of(
+    NightResult result,
+    RoleId dealt, {
+    required int base,
+    RoleId? plays,
+  }) {
     List<StoryLink> each(StoryLinkKind kind, int n) => [
       for (var i = 0; i < n; i++) _link(kind, base, i),
     ];
@@ -356,7 +390,14 @@ class _Piece {
       ),
       NewCardResult(:final role) => _Piece(
         [
-          [StoryCard._(StoryWho.now, NightStoryCopy.nowCard, role)],
+          [
+            StoryCard._(
+              StoryWho.now,
+              NightStoryCopy.nowCard,
+              role,
+              plays: role == dealt ? plays : null,
+            ),
+          ],
         ],
         each(StoryLinkKind.look, 1),
         StoryLine._(role == dealt ? NightStoryCopy.still : NightStoryCopy.now, {

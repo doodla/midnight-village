@@ -130,7 +130,7 @@ void main() {
 
       await BoardHarness.of(Viewer.doppelganger).pump(tester);
       await tapCard(tester, NightCopy.you);
-      expect(button(tester), (NightCopy.skip, ButtonPhase.ready));
+      expect(button(tester), (NightCopy.chooseForMe, ButtonPhase.ready));
     });
   });
 
@@ -157,7 +157,7 @@ void main() {
       (Viewer.robber, [cleo.name], 'Swap with Cleo', NightCopy.keep),
       (Viewer.troublemaker, [ana.name, ben.name], 'Swap Ana, Ben', 'Skip'),
       (Viewer.loneWerewolf, ['Middle'], 'See Middle', NightCopy.skip),
-      (Viewer.doppelganger, [ben.name], 'Copy Ben', NightCopy.skip),
+      (Viewer.doppelganger, [ben.name], 'Copy Ben', NightCopy.chooseForMe),
     ]) {
       testWidgets('${viewer.name}: "$go", passing "$pass"', (tester) async {
         final board = BoardHarness.of(viewer);
@@ -520,8 +520,9 @@ void main() {
     );
   });
 
-  testWidgets("the Doppelganger: her look, then the server's follow-up "
-      'prompt re-arms the board for her copy', (tester) async {
+  testWidgets("the Doppelganger: her look opens the role she is now over the "
+      "board the server's follow-up arms; a touch puts it away and picks "
+      'nothing, then she acts as her copy', (tester) async {
     final board = BoardHarness.of(Viewer.doppelganger);
     await board.pump(tester);
     final look = board.seat('Ben');
@@ -531,6 +532,12 @@ void main() {
 
     board.show(Viewer.doppelgangerFollowUp.nightMe);
     await tester.pumpWidget(board.build());
+    await tester.pump();
+    expect(find.byType(HeldFace), findsOneWidget);
+    expect(find.text(NightCopy.youAreNow), findsOneWidget);
+    await pressAtLikeAFinger(tester, const Offset(10, 300));
+    await tester.pump();
+    expect(find.byType(HeldFace), findsNothing);
     expect(lifted(tester), isEmpty);
     expect(button(tester), (NightCopy.chooseNone, ButtonPhase.locked));
     await tapCard(tester, NightCopy.left);
