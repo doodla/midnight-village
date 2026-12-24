@@ -68,7 +68,7 @@ test('a folder that is not a web build, or a template without its places, is ref
 });
 
 // The worker as the browser installs it, over the caches the phone holds: what it downloads.
-async function install(text, { ran, broken = false, unreadable = false, left = [], holds = {}, before = holds } = {}) {
+async function install(text, { ran, broken = false, unreadable = false, left = [], holds = {}, before = holds, lost = [] } = {}) {
   const handlers = {};
   const asked = [];
   const kept = { 'flutter-temp-cache': left };
@@ -77,8 +77,10 @@ async function install(text, { ran, broken = false, unreadable = false, left = [
     open: async (name) => ({
       addAll: async (requests) => {
         asked.push(...requests);
+        if (requests.some((r) => lost.includes(r.url))) throw new TypeError('Failed to fetch');
         (kept[name] ??= []).push(...requests.map((r) => r.url));
       },
+      async add(request) { return this.addAll([request]); },
     }),
     match: async (key, { cacheName } = {}) => {
       if (broken) throw new Error('SecurityError');
@@ -119,6 +121,16 @@ test('a phone that holds the plain WebAssembly, unchanged, is not sent the compr
   assert.deepEqual(await codeOf(text, { ran: 'wasm', holds: plain }), ['main.dart.mjs']);
   for (const phone of [{ holds: { 'main.dart.wasm': md5('older') } }, { holds: {}, before: plain }]) {
     assert.deepEqual(await codeOf(text, { ran: 'wasm', ...phone }), ['main.dart.wasm.br', 'main.dart.mjs']);
+  }
+});
+
+test('a compressed file that cannot be fetched: the install takes the plain one, and ends with one of them or not at all', async () => {
+  const text = worker(build({ 'main.dart.wasm': 'w', 'main.dart.wasm.br': 'b', 'main.dart.mjs': 'm' }));
+  const asked = await install(text, { ran: 'wasm', lost: ['main.dart.wasm.br'] });
+  assert.deepEqual(asked.kept.filter((url) => CODE.test(url)).sort(), ['main.dart.mjs', 'main.dart.wasm']);
+  assert.ok(asked.every((r) => r.cache === 'no-cache'));
+  for (const lost of [['main.dart.wasm.br', 'main.dart.wasm'], ['main.dart.mjs'], ['index.html']]) {
+    await assert.rejects(install(text, { ran: 'wasm', lost }), /Failed to fetch/);
   }
 });
 

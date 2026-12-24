@@ -163,7 +163,8 @@ of instances: good enough for its job, and no shared store is needed.
   phone holds, and the worker answers a plain name with the compressed copy it holds, so the code is always of one
   build (`frontend/tool/web_smoke/releases.cjs`). A compressed file the page refused is neither named to the worker nor
   kept: the plain one is. A phone keeps one copy of each, never both: a plain file that a deploy left as it was stays,
-  and its compressed copy is not downloaded.
+  and its compressed copy is not downloaded. When only the compressed copy cannot be fetched, the worker's install
+  takes the plain file.
 * **Upgrading Flutter**: from 3.41 Flutter's service worker removes itself (flutter/flutter#156910), so
   the worker is ours: Flutter 3.38's, in `frontend/web_worker/`, written into each served build by its
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the

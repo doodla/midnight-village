@@ -4,7 +4,8 @@
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
-// emptied first), `keep`, `heldSmall`, `refused`, and that a fetch's `cache.put` is waited for.
+// emptied first; the plain file for a compressed one that fails), `keep`, `heldSmall`, `refused`,
+// and that a fetch's `cache.put` is waited for.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -55,8 +56,13 @@ self.addEventListener("install", (event) => {
     Promise.all([caches.delete(TEMP).then(() => caches.open(TEMP)), needed()]).then(([cache, files]) => {
       // no-cache: the server is always asked, and a file the browser already holds
       // unchanged (a first visit has just loaded the app) is not sent again.
-      return cache.addAll(
-        files.map((value) => new Request(value, {'cache': 'no-cache'})));
+      const from = (file) => new Request(file, {'cache': 'no-cache'});
+      const small = files.filter((file) => file.endsWith('.wasm.br'));
+      // A compressed file that cannot be had: the plain one in its place. Any other: no install.
+      return Promise.all([
+        ...small.map((file) => cache.add(from(file)).catch(() => cache.add(from(file.slice(0, -3))))),
+        cache.addAll(files.filter((file) => !small.includes(file)).map(from)),
+      ]);
     })
   );
 });

@@ -162,7 +162,7 @@ const server = http.createServer(async (req, res) => {
   const dir = path.join(root, current);
   const isFile = (p) => {
     const file = path.join(dir, p === '/' ? 'index.html' : p);
-    return file.startsWith(dir) && fs.existsSync(file) && fs.statSync(file).isFile();
+    return !releases.lost(p) && file.startsWith(dir) && fs.existsSync(file) && fs.statSync(file).isFile();
   };
   // Vercel's default is to revalidate every file; the routes add their own headers.
   const answer = resolve(routes, url, isFile);

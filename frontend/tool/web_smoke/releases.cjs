@@ -3,8 +3,8 @@
 // (B), and the way back, a release undone. The new worker's script never comes, so the new page
 // (Flutter's loader waits 4 s for it) runs beside the old worker: all the code comes from the
 // phone, of one build, never a mix of two; it opens with no network too; and the next good open
-// is the deploy that landed. Then a host that spoils the compressed copies: the plain files run
-// and are the ones kept.
+// is the deploy that landed. Then a host that spoils the compressed copies, and one that has lost
+// them: the plain files run and are the ones kept.
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -25,9 +25,13 @@ function packAgain(file, name, text) {
   return text.replace(new RegExp(`"${name.replace(/\./g, '\\.')}\\.br": "[0-9a-f]+"`), `"${name}.br": "${crypto.createHash('md5').update(small).digest('hex')}"`);
 }
 
-// The host compresses the compressed copies once more: they do not arrive as WebAssembly.
-let spoils = false;
-const asSent = (file, body) => (spoils && file.endsWith('.br') ? pack(body) : body);
+// What the host does to the compressed copies: SPOILS compresses them once more, so they do not
+// arrive as WebAssembly; LOSES answers 404.
+const SPOILS = 'a host that spoils the compressed files';
+const LOSES = 'a host that has lost the compressed files';
+let host = null;
+const asSent = (file, body) => (host === SPOILS && file.endsWith('.br') ? pack(body) : body);
+const lost = (url) => host === LOSES && url.endsWith('.wasm.br');
 
 const files = (dir) => fs.readdirSync(dir, { recursive: true }).map(String);
 
@@ -95,25 +99,26 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     await phone.close();
   }
 
-  const what = 'a host that spoils the compressed files';
-  const phone = await browser.newContext();
-  spoils = true;
   const visits = [['A', 'a first visit'], ['A', 'a return'], ['P', 'after a deploy that compresses nothing'],
     ['A', 'after a deploy that left the app as it was'], ['B', 'after a deploy that changed it']];
-  for (const [build, when] of visits) {
-    deployed(build);
-    asked();
-    const seen = await open(phone, url, `${what}, ${when}`);
-    check(seen.painted && seen.build === build && !seen.startFailed && seen.drawing === 'skwasm on its own thread',
-      `${what}, ${when}: runs the plain WebAssembly of build ${build} (${seen.build}, ${seen.drawing}, failed start ${seen.startFailed})`);
-    const { names, whole } = await wasmKept(kept, seen, build, '/main.dart.wasm');
-    check(whole && names === '/canvaskit/skwasm.wasm,/main.dart.wasm', `...and the phone keeps the plain files, no refused one (${names})`);
-    const again = asked().filter((file) => /\.(wasm|mjs)/.test(file) && (when === 'a return' || file.includes('.wasm')));
-    if (when === 'a return' || when.endsWith('as it was')) check(again.length === 0, `...and asks for none of them again (${again.join(', ')})`);
-    await seen.page.close();
+  for (const what of [SPOILS, LOSES]) {
+    const phone = await browser.newContext();
+    host = what;
+    for (const [build, when] of visits) {
+      deployed(build);
+      asked();
+      const seen = await open(phone, url, `${what}, ${when}`);
+      check(seen.painted && seen.build === build && !seen.startFailed && seen.drawing === 'skwasm on its own thread',
+        `${what}, ${when}: runs the plain WebAssembly of build ${build} (${seen.build}, ${seen.drawing}, failed start ${seen.startFailed})`);
+      const { names, whole } = await wasmKept(kept, seen, build, '/main.dart.wasm');
+      check(whole && names === '/canvaskit/skwasm.wasm,/main.dart.wasm', `...and the phone keeps the plain files, no refused one (${names})`);
+      const again = asked().filter((file) => /\.(wasm|mjs)/.test(file) && (when === 'a return' || file.includes('.wasm')));
+      if (when === 'a return' || when.endsWith('as it was')) check(again.length === 0, `...and asks for none of them again (${again.join(', ')})`);
+      await seen.page.close();
+    }
+    host = null;
+    await phone.close();
   }
-  spoils = false;
-  await phone.close();
 }
 
-module.exports = { asPlain, asSent, contentOf, packAgain, rows, unpacked };
+module.exports = { asPlain, asSent, contentOf, lost, packAgain, rows, unpacked };
