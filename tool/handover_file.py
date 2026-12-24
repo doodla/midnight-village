@@ -183,7 +183,8 @@ def first_line(state: dict) -> str:
     left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
     now = next((s for s in left if s["status"] == RUNNING), None)
     return (
-        f"**{word}**: STILL RUNNING: {len(left)} of {len(state['steps'])} steps on {head}"
+        f"**{word}**: STILL RUNNING at {time.strftime('%H:%M', time.gmtime())} UTC:"
+        f" {len(left)} of {len(state['steps'])} steps on {head}"
         " have not finished"
         + (f" (now: {now['what']})" if now else "")
         + ". This file is rewritten as each step ends; `just handover --wait <file>` waits."

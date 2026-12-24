@@ -47,6 +47,8 @@ background (hand back; a reviewer starts from the file once it says READY, or fr
 `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
+import contextlib
+import os
 import subprocess
 import sys
 import time
@@ -275,6 +277,7 @@ def run(state: dict, path: Path, started: float) -> str | None:
             if step["status"] == WAITING:
                 step["status"] = SKIPPED
         return handover_run.publish(state, path)
+    state["front"] = handover_run.me()
     handover_run.publish(state, path)
     fast = handover_run.fast_part(state, path, started)
     said = handover_run.publish(state, path)
@@ -284,6 +287,28 @@ def run(state: dict, path: Path, started: float) -> str | None:
         return said
     handover_run.start(path)
     return None
+
+
+class Heard:
+    """Standard output that outlives its reader: `just handover ... | head` closes it after
+    a few lines, and the hand-over must still start its background run."""
+
+    def __init__(self, out):
+        self.out = out
+
+    def write(self, text: str) -> int:
+        with contextlib.suppress(BrokenPipeError):
+            self.out.write(text)
+        return len(text)
+
+    def flush(self) -> None:
+        try:
+            self.out.flush()
+        except BrokenPipeError:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), self.out.fileno())
+
+    def __getattr__(self, name: str):
+        return getattr(self.out, name)
 
 
 def main(argv: list[str]) -> int:
@@ -346,4 +371,5 @@ USAGE = f"""usage: just handover <file> [--wait] [--again] [--plan]
 
 
 if __name__ == "__main__":
+    sys.stdout = Heard(sys.stdout)
     sys.exit(main(sys.argv[1:]))
