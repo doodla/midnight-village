@@ -163,7 +163,7 @@ self.addEventListener('message', (event) => {
   }
 });
 // A first visit loads the app before this worker exists. Once the worker holds the page, the page
-// names the files it loaded (web/flutter_bootstrap.js, `mvLoaded`), and they are kept for the next
+// names the files it loaded (web/flutter_bootstrap.js, `mvKeepVisit`), and they are kept for the next
 // visit out of the browser's own copies: the network is never asked. The page may be of another
 // build than this worker (a release in between), and `activate` trusts what is in the cache, so
 // only a copy whose ETag, which on our host is the file's MD5, is this build's is kept.

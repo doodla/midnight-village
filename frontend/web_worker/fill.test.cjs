@@ -291,10 +291,12 @@ test('the answer never waits for the keeping, and the worker stays up until it i
   }
 });
 
-test('a phone with no room left still gets the file', async () => {
-  const p = phone({ server: ART, full: ['assets/a.webp'] });
-  const { text, held } = await p.run(built()).openAndHold('assets/a.webp');
-  assert.equal(text, 'a');
-  await assert.doesNotReject(Promise.all(held));
-  assert.deepEqual(p.kept(), {});
+test('a phone with no room left still gets the file, the page too', async () => {
+  for (const [name, text] of [['', '<html>'], ['assets/a.webp', 'a']]) {
+    const p = phone({ server: { '/': '<html>', ...ART }, full: [name] });
+    const answer = await p.run(built()).openAndHold(name);
+    assert.equal(answer.text, text);
+    await assert.doesNotReject(Promise.all(answer.held));
+    assert.deepEqual(p.kept(), {});
+  }
 });

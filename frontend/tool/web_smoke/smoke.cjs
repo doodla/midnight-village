@@ -200,6 +200,8 @@ async function open(context, url, label) {
   page.on('console', (m) => logs.push(m.text().slice(0, 120)));
   const fetched = [];
   page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+  const answered = new Set();
+  page.on('response', (r) => answered.add(new URL(r.url()).pathname));
   // Page loads of the tab itself (the worker's own network fetch of the page,
   // which the server sees, is not one: the reload no longer drops the worker).
   const navigations = { count: 0 };
@@ -235,7 +237,7 @@ async function open(context, url, label) {
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
     `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
     `code [${code.join(', ')}]`);
-  return { page, painted, errors, navigations, code, ...state };
+  return { page, painted, errors, navigations, code, answered, ...state };
 }
 
 // The default app: WebAssembly drawing on its own thread, which needs the page
@@ -262,10 +264,12 @@ async function resume(page) {
   });
 }
 
-// The names in the worker's cache once it holds [name] and has written nothing for a second,
-// each with whether it is, byte for byte, the file of the deploy [deployed].
-async function kept(page, name, deployed) {
+// The names in the worker's cache once it holds all that [wanted] names, asked each time (a page
+// goes on loading), and neither has grown for a second, each with whether it is, byte for byte,
+// the file of the deploy [deployed]. One that never comes is a failure.
+async function kept(page, wanted, deployed) {
   let last = '';
+  let missing = [];
   for (let i = 0; i < 60; i++) {
     const files = await page.evaluate(async () => {
       if (!(await caches.has('flutter-app-cache'))) return {};
@@ -277,8 +281,10 @@ async function kept(page, name, deployed) {
       }
       return files;
     });
-    const now = Object.keys(files).sort().join();
-    if (name in files && now === last) {
+    const names = wanted();
+    const now = [...Object.keys(files).sort(), '', ...names].join();
+    missing = names.filter((name) => !(name in files));
+    if (missing.length === 0 && now === last) {
       return new Map(Object.entries(files).map(([file, sum]) => {
         const bytes = fs.readFileSync(path.join(root, deployed, file === '/' ? 'index.html' : file));
         return [file, sum === crypto.createHash('sha256').update(bytes).digest('hex')];
@@ -287,14 +293,16 @@ async function kept(page, name, deployed) {
     last = now;
     await page.waitForTimeout(1000);
   }
+  check(false, `the worker's files are all in within a minute (missing: ${missing.join(', ')})`);
   return new Map();
 }
 
 // After a release to B the phone holds B's picture and font, and no file that is not B's.
 async function allOfB(page, what) {
-  const files = await kept(page, `/${CHANGED[1]}`, 'B');
+  const all = [...CHANGED.map((file) => `/${file}`), engine];
+  const files = await kept(page, () => all, 'B');
   const wrong = [...files].filter(([, same]) => !same).map(([file]) => file);
-  const missing = [...CHANGED.map((file) => `/${file}`), engine].filter((file) => !files.has(file));
+  const missing = all.filter((file) => !files.has(file));
   check(wrong.length === 0 && missing.length === 0,
     `${what} holds all of the new build and none of the old (old: ${wrong.join(', ')}; missing: ${missing.join(', ')})`);
 }
@@ -332,7 +340,9 @@ async function liveBuild(page, want, ms = 30000) {
     check(firstCode.join() === 'main.dart.mjs,main.dart.wasm',
       `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
     check(first.errors.length === 0, `no page errors on the first visit ${first.errors.join(' | ')}`);
-    const firstKept = await kept(first.page, engine, 'A');
+    const listed = fs.readFileSync(path.join(root, 'A', 'flutter_service_worker.js'), 'utf8');
+    const askedFor = () => [...new Set(asked)].filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`));
+    const firstKept = await kept(first.page, askedFor, 'A');
     check(firstKept.has(engine) && [...firstKept.values()].every(Boolean),
       `the worker then keeps what that visit loaded, as it was sent (${firstKept.size} files)`);
     check(CHANGED.every((file) => firstKept.has(`/${file}`)), '...the picture and the font the next deploy changes among them');
@@ -345,8 +355,9 @@ async function liveBuild(page, want, ms = 30000) {
     check(offline.painted === true && offline.build === 'A', `...and it opens with no network (${offline.why ?? offline.build})`);
     await Promise.all(context.pages().map((page) => page.close()));
     unreachable = false;
-    const listed = fs.readFileSync(path.join(root, 'A', 'flutter_service_worker.js'), 'utf8');
-    const loaded = new Set(asked.splice(0).filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`)));
+    const loaded = new Set(askedFor());
+    const pageLoaded = [...loaded].filter((file) => first.answered.has(file));
+    asked = [];
 
     // 2. A return: the worker serves it.
     const back = await open(context, url, 'return');
@@ -354,6 +365,13 @@ async function liveBuild(page, want, ms = 30000) {
     check(back.controlled, 'a return is served by the service worker');
     onItsThread(back, 'a return through the worker');
     check(back.errors.length === 0, `no page errors on the return ${back.errors.join(' | ')}`);
+    let unasked = pageLoaded;
+    for (let i = 0; i < 120 && unasked.length; i++) {
+      unasked = pageLoaded.filter((file) => !back.answered.has(file));
+      if (unasked.length) await back.page.waitForTimeout(500);
+    }
+    check(pageLoaded.includes(LATE) && unasked.length === 0,
+      `a return loads the ${pageLoaded.length} files the first visit's page loaded (not yet: ${unasked.join(', ')})`);
     const reasked = asked.filter((file) => loaded.has(file));
     check(loaded.has(engine) && reasked.length === 0,
       `a return asks again for none of the ${loaded.size} files the first visit loaded (${reasked.join(', ')})`);
@@ -475,7 +493,7 @@ async function liveBuild(page, want, ms = 30000) {
     current = 'A';
     lands = 'B';
     const early = await open(between, url, 'a first visit on A as B is deployed');
-    const mixed = await kept(early.page, engine, 'B');
+    const mixed = await kept(early.page, () => [engine], 'B');
     check(early.build === 'A' && lands === null && mixed.has(engine) && [...mixed.values()].every(Boolean),
       `the new worker keeps only its own build's files (${[...mixed].filter(([, same]) => !same).map(([file]) => file).join(', ')})`);
     await early.page.close();
@@ -553,7 +571,7 @@ async function liveBuild(page, want, ms = 30000) {
     const taken = await waiting.page.waitForFunction(() => window.mvTaken, null, { timeout: 30000 }).then(() => true, () => false);
     arrive();
     slow = null;
-    check(taken && (await kept(waiting.page, LATE, 'A')).get(LATE) === true,
+    check(taken && (await kept(waiting.page, () => [LATE], 'A')).get(LATE) === true,
       `a picture that arrives after the worker took the page is kept too (taken: ${taken})`);
     await slowly.close();
   } finally {

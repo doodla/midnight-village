@@ -54,17 +54,32 @@ function mvNames(entries) {
     .map(function (entry) { return entry.name.slice(site.length) || '/'; });
 }
 
-function mvLoaded() {
-  return mvNames(performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')));
-}
-
-// Those still on their way: asked for before the worker held the page, so they never pass
-// it, and in no list until they are in. Each is named as it arrives.
-function mvKeepLate(workers) {
-  new PerformanceObserver(function (list) {
-    var late = mvNames(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
-    if (late.length && workers.controller) workers.controller.postMessage({ keep: late });
-  }).observe({ entryTypes: ['resource'] });
+// A first visit's files pass no worker until one holds the page, so the page names them for the
+// worker's `keep`: those in as it takes the page, then each still on its way, as it arrives.
+// Listened for from the start, since the browser's own list is no record: the app empties it
+// (lib/core/perf/perf_env_web.dart), and a refreshed page may be taken before its start is in.
+function mvKeepVisit(workers) {
+  var loaded = [];
+  var listening = true;
+  function tell() {
+    if (!workers.controller) return;
+    var names = mvNames(loaded);
+    loaded = [];
+    if (names.length) workers.controller.postMessage({ keep: names });
+  }
+  try {
+    new PerformanceObserver(function (list) {
+      loaded = loaded.concat(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
+      tell();
+    }).observe({ type: 'resource', buffered: true });
+  } catch (e) {
+    listening = false;
+  }
+  workers.addEventListener('controllerchange', function () {
+    loaded = performance.getEntriesByType('navigation')
+      .concat(listening ? loaded : performance.getEntriesByType('resource'));
+    tell();
+  }, { once: true });
 }
 
 function mvLoad(settings, version) {
@@ -114,17 +129,12 @@ function mvLoad(settings, version) {
   // A first visit: the app loads at once, nothing waited for. The worker,
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
-  // calls this), since its install would compete with that start. Once it holds the
-  // page, it keeps what this visit loads without it (its `keep`).
+  // calls this), since its install would compete with that start.
   mvLoad(settings, version);
   if (workers && version) {
+    mvKeepVisit(workers);
     window.mvStarted = function () {
       window.mvStarted = undefined;
-      workers.addEventListener('controllerchange', function () {
-        if (!workers.controller) return;
-        workers.controller.postMessage({ keep: mvLoaded() });
-        mvKeepLate(workers);
-      }, { once: true });
       mvNoteBuild().then(function () {
         workers.register('flutter_service_worker.js?v=' + version)
           .catch(function () {});
