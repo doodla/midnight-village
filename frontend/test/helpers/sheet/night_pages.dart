@@ -16,6 +16,7 @@ import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/teach_once.dart';
 import 'package:midnight_village/design_system/teach/teaching_hold.dart';
 
+import '../choose_held.dart';
 import 'sheet_data.dart';
 
 // 04 Your card, 05 between, 06 the night board, to the first-time play spec,
@@ -160,15 +161,20 @@ class BoardPage extends StatelessWidget {
       data: MediaQuery.of(
         context,
       ).copyWith(textScaler: TextScaler.linear(textScale)),
-      child: NightBoard(
-        seats: NightSeat.seatsOf(me),
-        selfId: selfIn(me),
+      child: ChooseHeld(
         prompt: prompt,
-        face: NightReport.fromMe(me).you(prompt),
-        countdown: Countdown.held(secondsLeft, share: share),
-        dress: dress,
-        onChoose: (_, _) async =>
+        answer: (_, _) async =>
             fails ? ChooseAnswer.notSent : ChooseAnswer.taken,
+        board: (choose, onChoose) => NightBoard(
+          seats: NightSeat.seatsOf(me),
+          selfId: selfIn(me),
+          prompt: prompt,
+          face: NightReport.fromMe(me).you(prompt),
+          countdown: Countdown.held(secondsLeft, share: share),
+          dress: dress,
+          choose: choose,
+          onChoose: onChoose,
+        ),
       ),
     );
   }

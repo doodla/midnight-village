@@ -13,6 +13,7 @@ before, and writes its line here.
 | 6 | A phone notices a dead line sooner: a frame every 5 s, the database work still every 15 | Noticed after 37.0 s | 12.0 s | One rhythm served two jobs. Two of the app's limits follow the pace: a line is reopened after more than 6 s of quiet, and an opening tried again after 12.5 s. |
 | 7 | A server told to stop ends, with sockets open | Since round 1, with 8 sockets open, it never ended (still running at 20 s) | 0.7 to 0.9 s, 1.6 to 1.8 s with a silent Redis; a tap still being answered then can hold it for 8 s at most | A wait on an event loop that has ended never returns. No test had stopped a real server with sockets open. |
 | 8 | A stage without a clock stops waiting for a phone that is not there | A phone that read once and died, a table that slept through its talk, a grace timer lost in the talk: each waited for good | Goes on 80 s after the last read, 25 s after the first ready phone is back, 25 to 40 s after the drop (grace 25 s) | "Here" needs an end as "gone" does: a sign of life counts for a while, not for good. One list of stages, not one per function. |
+| 9 | A vote given back counts as the newest tap | A, moved to B (held up on its way), back to A: the late B won and was counted | The late B is refused (409); A stands | A tap that changes nothing is still a tap: compare and note before returning early. |
 
 ## Candidates, worst first
 
@@ -21,9 +22,9 @@ happen; "read" is from the code only. Ranked again after round 6; round 8 took o
 
 1. **A tap that asks the server takes about 0.7 s.** Every player, every tap: Ready, a vote, a seat. Measured at the
    owner's table (#268); the server's own share is about 50 ms, the rest is the trip. Idea: one trip instead of two (#270).
-2. **An older tap or message can win over a newer one.** A changed vote goes back when the first request arrives late
-   (#16); a count or a "left the table" that lands late stays on the screen until the next one, as presence, progress and
-   marks carry no order number. Read. Idea: number them, as the lobby's `rev` does.
+2. **An older message can win over a newer one.** A count or a "left the table" that lands late stays on the screen
+   until the next one, as presence, progress and marks carry no order number. Read. Idea: number them, as the lobby's
+   `rev` does.
 3. **The table waits up to 40 s longer than its grace period for a phone that was there at the deal and never opens the
    game.** Run (round 2). The 40 s were for a phone that needed 38 s to see its line was dead; it now needs 13. Idea: a
    number of its own for the deal, about 20 s. The 40 s for a phone that drops in the game stay: they cover a late write.
@@ -46,3 +47,10 @@ happen; "read" is from the code only. Ranked again after round 6; round 8 took o
    40 s. Read.
 10. **A phone with no socket may still be told gone later for some cards than for others:** when window 1 is longer than
    about 40 s, or by a read some cards make only after a failed or late request. Read; rare.
+11. **A tap without `asked` that arrives late still counts:** a first "leave" after its player sat down again takes them off
+   the table; the same for sitting down, the "Play again" mark and Start. Run (round 9); rare. Idea: `asked` on them
+   too; it needs a place to keep it (a migration) and the app. The host's "Play again" names no game either: a copy held
+   up for a whole game would reopen the table over the next end board. Read. Idea: name the game.
+12. **A second, different choose is answered 200 like the first, without saying it was not taken.** A page reloaded in the
+   middle of a turn may then show the wrong picks as chosen. The answer does carry the player's own result, which names
+   what was taken, but not as picks. Read. Idea: the 200 names the picks the server holds, to that player only.
