@@ -3,6 +3,56 @@ part of 'screen_frame.dart';
 // How `ScreenFrame` lays its body out: the fading scroll, the slot above the rest, and
 // the art drawn over or above the body. Part of screen_frame.dart.
 
+/// How a picture sits across the top of a screen, from the mocks. All three
+/// grow by the status bar's height, so on a phone with a notch the picture
+/// still reaches the top and the body still starts below the bar.
+enum TopArtLayout {
+  /// A scene (what a screen that names no other has): 330 tall, the body from
+  /// 282, fading from 160.
+  scene(height: 330, bodyTop: 282, fadeFrom: 160),
+
+  /// A strip (S02 the table): 180 tall, the body from 118, fading from 80.
+  banner(height: 180, bodyTop: 118, fadeFrom: 80),
+
+  /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
+  /// the body from 52, fading from 300.
+  backdrop(height: 520, bodyTop: 52, fadeFrom: 300),
+
+  /// A scene placed by the page alone (S01 Join and the opening wait): the
+  /// whole picture at the page's width, its foot [artFoot] above the body's
+  /// foot, so 01's title stands in its grass (the owner's pick, 29 November
+  /// 2026), and its top off the page where that leaves no room. It never
+  /// moves with the body's height or the keyboard; the body sits at the
+  /// page's foot (by its held shape, `HeldBox`, where it has one) and
+  /// scrolls over it when it cannot fit.
+  fill(height: 330, bodyTop: 230, fadeFrom: 160, artFoot: 295),
+
+  /// A quiet strip behind a title (S06 the night board): 170 tall, the body
+  /// from the top margin (where a screen with no picture starts it), the
+  /// picture under a veil of the ground so the title is the loudest thing,
+  /// fading from 100.
+  strip(height: 170, bodyTop: Space.screenTop, fadeFrom: 100, veil: 0.5);
+
+  const TopArtLayout({
+    required this.height,
+    required this.bodyTop,
+    required this.fadeFrom,
+    this.veil = 0,
+    this.artFoot = 0,
+  });
+
+  final double height;
+  final double bodyTop;
+  final double fadeFrom;
+
+  /// [fill]: how far above the body's foot the picture's foot stands.
+  final double artFoot;
+
+  /// How much of the ground lies over the whole picture (0 none), for a
+  /// picture that must stay behind what is written on it.
+  final double veil;
+}
+
 /// A part of a body that scrolls only when it cannot fit.
 ///
 /// A part of a `fitsHeight` body (the vote's rows at ten long names on a small phone at large text), with the
@@ -211,31 +261,65 @@ class _FillArt extends StatelessWidget {
     required this.width,
     required this.foot,
     required this.fadeTo,
+    required this.above,
+    this.on,
   });
 
   final ArtImage art;
   final double width;
   final double foot;
   final Color fadeTo;
+  final double above;
+  final (Offset, Widget)? on;
 
   @override
   Widget build(BuildContext context) {
     const layout = TopArtLayout.fill;
     final shape = width * art.pixels.height / art.pixels.width;
     return Positioned(
-      top: math.min(0, foot - layout.artFoot - shape),
+      top: math.min(0, foot - above - shape),
       left: 0,
       width: width,
       height: shape,
       child: IgnorePointer(
-        child: _TopArt(
-          picture: ArtPicture(art),
-          fadeTo: fadeTo,
-          fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _TopArt(
+              picture: ArtPicture(art),
+              fadeTo: fadeTo,
+              fadeFrom: 1 - (layout.height - layout.fadeFrom) / shape,
+            ),
+            if (on case (final spot, final child))
+              CustomSingleChildLayout(delegate: _AtSpot(spot), child: child),
+          ],
         ),
       ),
     );
   }
+}
+
+/// A child under a spot of the picture, inside the page's gutters.
+class _AtSpot extends SingleChildLayoutDelegate {
+  const _AtSpot(this.spot);
+
+  final Offset spot;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints box) =>
+      BoxConstraints(maxWidth: box.maxWidth - 2 * Space.gutter);
+
+  @override
+  Offset getPositionForChild(Size size, Size child) => Offset(
+    (spot.dx * size.width - child.width / 2).clamp(
+      Space.gutter,
+      size.width - Space.gutter - child.width,
+    ),
+    spot.dy * size.height,
+  );
+
+  @override
+  bool shouldRelayout(_AtSpot old) => old.spot != spot;
 }
 
 /// [children] in a column at the foot of a box at least [minHeight] tall,

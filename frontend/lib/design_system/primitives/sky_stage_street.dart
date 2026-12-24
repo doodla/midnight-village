@@ -8,22 +8,25 @@ part of 'sky_stage.dart';
 /// same on every phone.
 ///
 /// Three layers: the houses, dark, and in front of their windows the hill
-/// and the roofs, are drawn once; between them only the lights repaint, and
-/// only while one of them changes.
+/// and the roofs, are drawn once (the houses again only while they go out);
+/// between them only the lights repaint, and only while one of them changes.
 ///
 /// Who is home is read once a change: news of a friend that lands while the
-/// street is on screen waits for the next one, so no window jumps.
+/// street is on screen waits for the next one, so no window jumps. Houses that
+/// go out ([homesGo]) and have begun to go on out, whatever the change becomes.
 class _FarStreet extends StatefulWidget {
   const _FarStreet({
     required this.clock,
     required this.turn,
     required this.homes,
+    required this.homesGo,
     required this.place,
   });
 
   final Animation<double> clock;
   final SkyTurn turn;
   final List<HouseLight> homes;
+  final bool homesGo;
 
   /// From the stage's points to the screen's.
   final Rect Function(Rect) place;
@@ -61,18 +64,32 @@ class _FarStreet extends StatefulWidget {
 
 class _FarStreetState extends State<_FarStreet> {
   late var _homes = widget.homes;
+  late var _homesGo = widget.homesGo;
 
   @override
   void didUpdateWidget(_FarStreet old) {
     super.didUpdateWidget(old);
-    if (widget.clock != old.clock) _homes = widget.homes;
+    if (widget.clock != old.clock) {
+      _homes = widget.homes;
+      _homesGo = widget.homesGo;
+    } else if (!widget.homesGo) {
+      _homesGo = _homesGo && widget.clock.value > Motion.housesGo.begin;
+    }
   }
 
   HousePiece _light(int seat) => _homes[seat] == HouseLight.dimmed
       ? HousePiece.ember
       : HousePiece.lights[seat % HousePiece.lights.length];
 
-  /// How much of [seat]'s light shows at [t].
+  /// How much of the street, its houses and their lights, is there at [t]: in
+  /// the evening it goes as the table's own houses stand up, so there are
+  /// never two villages.
+  double _there(double t) => switch (widget.turn) {
+    SkyTurn.evening => 1 - Motion.homesGo.transform(t.clamp(0.0, 1.0)),
+    _ => _homesGo ? 1 - Motion.housesGo.transform(t) : 1,
+  };
+
+  /// How much of [seat]'s light shows at [t], in a house that is there.
   double _shown(int seat, double t) {
     final (all, length) = switch (widget.turn) {
       SkyTurn.dawn => (Motion.windowsLight, Motion.dawn),
@@ -86,14 +103,8 @@ class _FarStreetState extends State<_FarStreet> {
             math.min(_homes.length, _FarStreet._most);
     final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
-    return widget.turn == SkyTurn.nightfall ? 1 - passed : passed * _there(t);
+    return widget.turn == SkyTurn.nightfall ? 1 - passed : passed;
   }
-
-  /// How much of the houses shows at [t]: in the evening they go as the
-  /// table's own stand up, so there are never two villages.
-  double _there(double t) => widget.turn == SkyTurn.evening
-      ? 1 - Motion.homesGo.transform(t.clamp(0.0, 1.0))
-      : 1;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +145,7 @@ class _FarStreetState extends State<_FarStreet> {
             piece(
               art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
               box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
-              opacity: widget.turn == SkyTurn.evening
+              opacity: _homesGo || widget.turn == SkyTurn.evening
                   ? _Watch(widget.clock, _there)
                   : null,
             ),
@@ -147,7 +158,10 @@ class _FarStreetState extends State<_FarStreet> {
                   piece(
                     art.house(_light(seat)),
                     box(seat, _light(seat)),
-                    opacity: _Watch(widget.clock, (t) => _shown(seat, t)),
+                    opacity: _Watch(
+                      widget.clock,
+                      (t) => _shown(seat, t) * _there(t),
+                    ),
                   ),
             ],
           ),

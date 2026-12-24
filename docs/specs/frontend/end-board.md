@@ -97,7 +97,7 @@ this foot a strip of paper is a button.
 - **Names are whole; the words give way:** what goes first is `EndOwnLine`'s order, last of all it folds. "You now"
   never goes.
 - **It never moves the board:** its room is there from the first frame. While What happened plays it is away.
-- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_test.dart`.
+- **It hides no hanged card.** Which games lose votes under the edge: `end_own_line_sweep_run.dart`.
 
 ## 4. Copy
 
@@ -145,6 +145,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 - **The guest stays in it.** The board does not move; the banner shows `StoryCopy.newGame` in place of the step's
   line, until the next step or a step back.
+- **One tap on "Play again" (or "Go again") then takes them to the table (02),** also when the tap came just before
+  the news.
 - **The phone goes to the table (02) when the story ends.** No timer, no countdown. The host's own goes at once.
 - **A deal that comes first wins:** the phone goes into the new game, never through 02.
 

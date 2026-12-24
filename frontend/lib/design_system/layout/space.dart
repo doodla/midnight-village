@@ -56,6 +56,10 @@ abstract final class Sizes {
   /// The least room for 02's code beside its QR code; with less, they stack.
   static const joinCodeBeside = 100.0;
 
+  /// 02's setup panel: the least width its chip, talk, sound switch and Edit
+  /// share one line in, at normal text; narrower, the talk has its own line.
+  static const setupLine = 210.0;
+
   /// Players at a table still about getting the others in (02 large).
   static const nearlyEmptyTable = 2;
 
@@ -168,6 +172,14 @@ abstract final class Motion {
   static const windowsDark = Interval(250 / _nightfall, 1250 / _nightfall);
   static const windowsLight = Interval(300 / _dawn, 750 / _dawn);
   static const windowTurns = Duration(milliseconds: 120);
+
+  /// The friends' houses, dark by now, going out as 04's waiting frame stands
+  /// up with its own village, so two villages never stand at once: a stretch
+  /// of the [nightfall] from [nightStand].
+  static const housesGo = Interval(
+    _nightFrom / _nightfall,
+    (_nightFrom + 120) / _nightfall,
+  );
 
   /// The nightfall's sky, each a stretch of [nightfall]: the table's last
   /// light drains down behind the roofs ([lightEbbs]) as the sky deepens to
@@ -311,6 +323,11 @@ abstract final class Motion {
   /// the new ones come in as long after.
   static const reshape = Duration(milliseconds: 100);
   static const wordsTurn = Duration(milliseconds: 40);
+
+  /// How long a new screen's foot takes no press (`FootGuard`): a hand on its
+  /// way to the last screen's button needs this long to see it has gone.
+  /// Nothing waits for it.
+  static const footWakes = Duration(milliseconds: 500);
 
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its

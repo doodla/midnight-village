@@ -84,7 +84,8 @@ AREAS: dict[str, dict] = {
         ],
         "model": "docs/dev/models/phone",
         "rules": [
-            (APP_RULES, "bullet", "Taps change what others can see at once"),
+            (APP_RULES, "bullet", "A tap puts its button down at once"),
+            (APP_RULES, "bullet", "Every such tap goes through the one"),
             (APP_RULES, "section", "Requests"),
             (MODELS, "section", "When"),
         ],

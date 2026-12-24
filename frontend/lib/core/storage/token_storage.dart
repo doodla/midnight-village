@@ -4,9 +4,23 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../logging/app_logger.dart';
 import 'other_tab_writes.dart';
+import 'token_claims.dart';
 
 /// The session's two tokens as this app holds them.
 typedef HeldTokens = ({String? access, String? refresh});
+
+extension WholePair on HeldTokens {
+  /// A complete pair for the refresh flow (an access token alone is not a
+  /// session).
+  bool get isWhole =>
+      (access?.isNotEmpty ?? false) && (refresh?.isNotEmpty ?? false);
+
+  /// Whose sign-in it is: the refresh token's player, whom every renewal is
+  /// for; the access token's only when that one says nothing. Null when neither
+  /// does.
+  String? get owner =>
+      [refresh, access].nonNulls.map(tokenOwner).nonNulls.firstOrNull;
+}
 
 /// The session's JWT tokens: kept in memory, and in the platform's secure
 /// storage (Keychain on iOS, EncryptedSharedPreferences on Android, WebCrypto
@@ -22,14 +36,21 @@ typedef HeldTokens = ({String? access, String? refresh});
 /// after the finger.)
 ///
 /// A change made here is in memory at once (a token a refresh rotated is the
-/// next one sent) and then in storage; a write that fails leaves memory to
-/// be read again from storage, so the two never disagree for long.
+/// next one sent) and then in storage. A new sign-in that cannot be written is
+/// thrown, and memory is read again from storage; a renewed one goes on in
+/// memory alone, and storage keeps tokens of the same player. A write can hang
+/// for good, so no change waits for the one before it, and nobody waits for a
+/// renewed sign-in's: one that ends late is put right ([_putRight]).
 ///
-/// Two tabs of one browser share one saved session, as they always have: a
-/// change another tab writes ([otherTabWrites]: the browser's `storage`
-/// event) is read back into this tab's memory, and until that read is done
-/// this tab sends what it held. A change in this tab wins over a read back
-/// that was under way.
+/// Two tabs of one browser share one saved session: a change another tab
+/// writes ([otherTabWrites]: the browser's `storage` event) is read back into
+/// this tab's memory, and until that read is done this tab sends what it held.
+/// A change in this tab wins over a read back that was under way.
+///
+/// A tab goes on as the player it holds. Another player saved by another tab
+/// (a new name there) is not taken into this tab's memory, and this tab's
+/// player, renewed or gone, is not written over that one: the saved session is
+/// the last new name's, and a tab that opens follows it.
 class TokenStorage {
   TokenStorage({FlutterSecureStorage? storage, Stream<void>? otherTabWrites})
     : _storage = storage ?? const FlutterSecureStorage() {
@@ -62,13 +83,8 @@ class TokenStorage {
 
   Future<String?> get refreshToken async => (await _tokens()).refresh;
 
-  /// True when both tokens are present and non-empty: a complete pair for
-  /// the refresh flow (an access token alone is not a session).
-  Future<bool> get hasTokens async {
-    final tokens = await _tokens();
-    return (tokens.access?.isNotEmpty ?? false) &&
-        (tokens.refresh?.isNotEmpty ?? false);
-  }
+  /// Whether both tokens are present and non-empty.
+  Future<bool> get hasTokens async => (await _tokens()).isWhole;
 
   Future<HeldTokens> _tokens() {
     final held = _held;
@@ -81,12 +97,8 @@ class TokenStorage {
   Future<HeldTokens> _read() async {
     final version = _version;
     try {
-      final values = await Future.wait([
-        _storage.read(key: _accessTokenKey),
-        _storage.read(key: _refreshTokenKey),
-      ]);
-      final read = (access: values[0], refresh: values[1]);
-      if (version == _version) {
+      final read = await saved;
+      if (version == _version && _mayHold(read)) {
         _held = read;
         logger.d(
           'TokenStorage: read from storage (access '
@@ -98,6 +110,77 @@ class TokenStorage {
     } finally {
       _reading = null;
     }
+  }
+
+  /// What storage holds now, whoever's: this tab goes on with what it holds,
+  /// until it is to [follow] it.
+  Future<HeldTokens> get saved async {
+    final values = await Future.wait([
+      _storage.read(key: _accessTokenKey),
+      _storage.read(key: _refreshTokenKey),
+    ]);
+    return (access: values[0], refresh: values[1]);
+  }
+
+  /// Whether [read] may take the place of what this tab holds: while it holds
+  /// a player, only that player's own pair.
+  bool _mayHold(HeldTokens read) {
+    final held = _held;
+    if (held?.owner == null) return true;
+    return read.access != null &&
+        read.refresh != null &&
+        !_isAnothers(read, held);
+  }
+
+  /// Whether any part of [saved] is another player's than [mine]'s: a new name
+  /// in another tab, perhaps still being written. Not when it is [mine] itself,
+  /// parts of two players and all: no other tab has written since.
+  static bool _isAnothers(HeldTokens saved, HeldTokens? mine) {
+    final owner = mine?.owner;
+    if (owner == null || saved == mine) return false;
+    return [
+      saved.access,
+      saved.refresh,
+    ].nonNulls.map(tokenOwner).nonNulls.any((other) => other != owner);
+  }
+
+  /// Whether another player than [mine]'s is saved now. What cannot be read is
+  /// nobody's: it can always be cleared and written over.
+  Future<bool> _anothersIsSaved(HeldTokens? mine) async {
+    if (mine?.owner == null) return false;
+    try {
+      return _isAnothers(await saved, mine);
+    } catch (e) {
+      logger.w('TokenStorage: what is saved cannot be read: $e');
+      return false;
+    }
+  }
+
+  /// After a change to storage that left [owner]'s tokens there (null: none):
+  /// if this tab's player changed meanwhile, it may have ended on top of that
+  /// change, so what the tab holds is written again, until it is still the
+  /// tab's player once written.
+  Future<void> _putRight(String? owner) async {
+    final held = _held;
+    if (held == null || held.owner == owner) return;
+    if (held.isWhole) {
+      await _storage.write(key: _accessTokenKey, value: held.access);
+      await _storage.write(key: _refreshTokenKey, value: held.refresh);
+    } else {
+      await _delete();
+    }
+    return _putRight(held.owner);
+  }
+
+  Future<void> _delete() => Future.wait([
+    _storage.delete(key: _accessTokenKey),
+    _storage.delete(key: _refreshTokenKey),
+  ]);
+
+  /// From here on this tab is the player of [saved], and signs as them.
+  void follow(HeldTokens saved) {
+    _version++;
+    _held = saved;
   }
 
   /// Another tab changed the saved session: read it back.
@@ -126,8 +209,32 @@ class TokenStorage {
     required String refreshToken,
   }) async {
     logger.d('TokenStorage.saveTokens');
+    final before = _held;
+    final tokens = (access: accessToken, refresh: refreshToken);
     _version++;
-    _held = (access: accessToken, refresh: refreshToken);
+    _held = tokens;
+    if (before?.owner == null || before?.owner != tokens.owner) {
+      return _write(accessToken, refreshToken);
+    }
+    unawaited(_writeRenewed(before, tokens));
+  }
+
+  /// Never fails. Storage is looked at before each write: that narrows the gap
+  /// in which another tab's new name is written over, it does not close it.
+  Future<void> _writeRenewed(HeldTokens? before, HeldTokens renewed) async {
+    try {
+      if (await _anothersIsSaved(before)) return;
+      await _storage.write(key: _accessTokenKey, value: renewed.access);
+      if (!await _anothersIsSaved(before)) {
+        await _storage.write(key: _refreshTokenKey, value: renewed.refresh);
+      }
+      await _putRight(renewed.owner);
+    } catch (e) {
+      logger.w('TokenStorage: a renewed sign-in is not saved: $e');
+    }
+  }
+
+  Future<void> _write(String accessToken, String refreshToken) async {
     try {
       await _storage.write(key: _accessTokenKey, value: accessToken);
     } catch (e, stack) {
@@ -149,14 +256,17 @@ class TokenStorage {
     }
   }
 
+  /// Lets go of this tab's player, saved too. Another player's saved session
+  /// stays, and is not held until this tab is to [follow] it: what the old
+  /// player's screen still sends is not signed as that one.
   Future<void> deleteTokens() async {
+    final mine = _held;
     _version++;
     _held = (access: null, refresh: null);
     try {
-      await Future.wait([
-        _storage.delete(key: _accessTokenKey),
-        _storage.delete(key: _refreshTokenKey),
-      ]);
+      if (await _anothersIsSaved(mine)) return;
+      await _delete();
+      await _putRight(null);
     } catch (_) {
       _forget();
       rethrow;
@@ -166,4 +276,17 @@ class TokenStorage {
 
   /// Stops reading other tabs' changes (a test's storage, thrown away).
   Future<void> dispose() => _otherTab.cancel();
+}
+
+extension SameSignIn on TokenStorage {
+  /// Whether this tab still holds the player of [refreshToken] (another tab
+  /// may have renewed it too: both work). A new name's account may have taken
+  /// its place while the server answered: what the server says of the old one
+  /// is not about it.
+  Future<bool> isStill(String refreshToken) async {
+    final held = await this.refreshToken;
+    if (held == null || held == refreshToken) return held != null;
+    final owner = tokenOwner(held);
+    return owner != null && owner == tokenOwner(refreshToken);
+  }
 }

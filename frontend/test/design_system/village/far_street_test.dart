@@ -17,6 +17,12 @@ List<double> _lights(WidgetTester tester) => [
     light.opacity!.value,
 ];
 
+/// How much of each friend's house shows, in seat order.
+List<double> _houses(WidgetTester tester) => [
+  for (final house in tester.widgetList<ArtPicture>(_pictures('house_')))
+    house.opacity?.value ?? 1,
+];
+
 Future<void> _pump(
   WidgetTester tester,
   Animation<double> clock,
@@ -24,6 +30,7 @@ Future<void> _pump(
   int friends = 5,
   List<HouseLight>? homes,
   Size size = const Size(360, 640),
+  bool homesGo = false,
   Key? key,
 }) async {
   tester.view.physicalSize = size;
@@ -38,6 +45,7 @@ Future<void> _pump(
         clock: clock,
         turn: turn,
         homes: homes ?? List.filled(friends, HouseLight.lit),
+        homesGo: homesGo,
       ),
     ),
   );
@@ -79,17 +87,85 @@ void main() {
     final clock = AnimationController(vsync: tester);
     addTearDown(clock.dispose);
     await _pump(tester, clock, SkyTurn.evening, friends: 10);
-    List<double> houses() => [
-      for (final house in tester.widgetList<ArtPicture>(_pictures('house_')))
-        house.opacity!.value,
-    ];
     clock.value = Motion.homesGo.begin;
     expect(_lights(tester), List.filled(10, 1.0));
-    expect(houses(), List.filled(10, 1.0));
+    expect(_houses(tester), List.filled(10, 1.0));
     clock.value = Motion.homesGo.end;
     expect(_lights(tester), List.filled(10, 0.0));
-    expect(houses(), List.filled(10, 0.0));
+    expect(_houses(tester), List.filled(10, 0.0));
     expect(_pictures('hill'), findsOneWidget);
+  });
+
+  testWidgets('the houses are drawn whole through every change but the one '
+      'they go out in', (tester) async {
+    for (final turn in [SkyTurn.nightfall, SkyTurn.dawn]) {
+      await _pump(tester, kAlwaysCompleteAnimation, turn, key: UniqueKey());
+      for (final house in tester.widgetList<ArtPicture>(_pictures('house_'))) {
+        expect(house.opacity, isNull);
+      }
+    }
+  });
+
+  testWidgets('the houses go out together, whoever is home, once every window '
+      'is dark', (tester) async {
+    final clock = AnimationController(vsync: tester);
+    addTearDown(clock.dispose);
+    await _pump(
+      tester,
+      clock,
+      SkyTurn.nightfall,
+      homes: [
+        HouseLight.lit,
+        HouseLight.dimmed,
+        HouseLight.out,
+        for (var seat = 3; seat < 10; seat++) HouseLight.dimmed,
+      ],
+      homesGo: true,
+    );
+    const goes = Motion.housesGo;
+    for (final (t, shown) in [
+      (0.0, 1.0),
+      (goes.begin, 1.0),
+      ((goes.begin + goes.end) / 2, 0.5),
+      (goes.end, 0.0),
+      (1.0, 0.0),
+    ]) {
+      clock.value = t;
+      expect(_houses(tester), hasLength(10));
+      for (final house in _houses(tester)) {
+        expect(house, closeTo(shown, 1e-6), reason: 'at $t');
+      }
+      if (t < goes.begin) continue;
+      for (final name in ['light_', 'ember']) {
+        for (final light in tester.widgetList<ArtPicture>(_pictures(name))) {
+          expect(light.opacity!.value, 0, reason: 'at $t');
+        }
+      }
+    }
+  });
+
+  testWidgets('a change that becomes another midway: houses that have begun to '
+      'go out go on out, others stay', (tester) async {
+    const goes = Motion.housesGo;
+    final middle = (goes.begin + goes.end) / 2;
+    for (final (becomes, middleShown, endShown) in [
+      (goes.begin / 2, 1.0, 1.0),
+      (middle, 0.5, 0.0),
+      (goes.end, 0.0, 0.0),
+    ]) {
+      final clock = AnimationController(vsync: tester)..value = becomes;
+      addTearDown(clock.dispose);
+      final key = UniqueKey();
+      await _pump(tester, clock, SkyTurn.nightfall, homesGo: true, key: key);
+      await _pump(tester, clock, SkyTurn.nightfall, key: key);
+      for (final (t, shown) in [(middle, middleShown), (1.0, endShown)]) {
+        if (t < becomes) continue;
+        clock.value = t;
+        for (final house in _houses(tester)) {
+          expect(house, closeTo(shown, 1e-6), reason: 'from $becomes at $t');
+        }
+      }
+    }
   });
 
   testWidgets('one house a friend, side by side, on the hill and on the stage, '
