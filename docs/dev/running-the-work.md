@@ -101,3 +101,5 @@ When they run: their descriptions. Their top issues are fixed or answered in one
 
 What needs the owner's eyes or a decision goes on the owner's board (`docs/dev/owner-board.md`).
 Their reports from the live app: `docs/claude-architecture.md`, "The owner's words and the lead's notes".
+
+A line of the rehearsal of a red group: this branch is never merged.
