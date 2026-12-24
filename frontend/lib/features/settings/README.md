@@ -1,0 +1,19 @@
+# This phone's settings (`frontend/lib/features/settings`)
+
+A cog at the bottom left of every screen opens a sheet of paper with what this phone is set to. It is the
+phone's, never the table's or the game's: nothing here is sent, and nothing of the game is shown.
+
+| Part | File |
+|---|---|
+| What is set, and kept on this phone | `frontend/lib/features/settings/phone_settings.dart` (`PhoneSettings`, read once at start) |
+| The one place movement is decided | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
+| The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
+| The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
+| The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |
+| The rows | `settingRows` in `frontend/lib/features/settings/presentation/settings_sheet.dart` |
+
+- **A new setting is one more row in `settingRows`**, there only where it does something on this phone.
+- **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
+  do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
+- **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
+- The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.

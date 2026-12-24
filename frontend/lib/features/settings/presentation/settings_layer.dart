@@ -1,0 +1,229 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/router/back_policy.dart';
+import '../../../design_system/copy/copy.dart';
+import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/clock_banner.dart';
+import '../../../design_system/primitives/foot_row.dart';
+import '../../../design_system/primitives/primary_button.dart';
+import '../../../design_system/primitives/screen_frame.dart';
+import '../../../design_system/primitives/square_foot.dart';
+import '../../../design_system/skin/dress.dart';
+import '../../../design_system/skin/ground.dart';
+import '../../../design_system/skin/ground_scope.dart';
+import '../../../design_system/skin/skin.dart';
+import 'settings_opener.dart';
+import 'settings_sheet.dart';
+
+/// This phone's settings, one layer over every screen ([child]): the cog at
+/// the bottom left, and the sheet it opens over the screen's board.
+///
+/// It is no route and no screen: the one under it goes on (its clock, its
+/// moves, a request on its way, what was picked or typed), may change into
+/// another, and none of that closes the sheet; nothing asked "which screen is
+/// this" sees it (`BackPolicy.place`, `mayReloadNow`). It shows nothing of the
+/// game. While it is open the screen's own foot is away ([FootTaken]) and
+/// "Close" stands there; Close, the cog, a touch anywhere beside the sheet,
+/// Back and a screen reader's dismiss all close it and do nothing else.
+class SettingsLayer extends ConsumerStatefulWidget {
+  const SettingsLayer({super.key, this.offered = true, required this.child});
+
+  /// Whether the cog is there (not while the app is still opening); a sheet
+  /// already open stays, with its cog.
+  final bool offered;
+  final Widget child;
+
+  @override
+  ConsumerState<SettingsLayer> createState() => _SettingsLayerState();
+}
+
+class _SettingsLayerState extends ConsumerState<SettingsLayer>
+    with SingleTickerProviderStateMixin {
+  final _cog = GlobalKey();
+  late final _rise = AnimationController(vsync: this)
+    ..addStatusListener((_) => setState(() {}));
+  var _open = false;
+
+  void _toggle() {
+    _rise.duration = Motion.within(context, Motion.settle);
+    setState(() => _open = !_open);
+    if (_open) {
+      _rise.forward();
+      return;
+    }
+    _rise.reverse();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _readCogNext());
+  }
+
+  void _close() {
+    if (_open) _toggle();
+  }
+
+  /// A screen reader goes on from the cog, where it was.
+  void _readCogNext() => _cog.currentContext
+      ?.findRenderObject()
+      ?.sendSemanticsEvent(const FocusSemanticEvent());
+
+  @override
+  void dispose() {
+    _rise.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => BackHandler(
+    open: _open,
+    onBack: _close,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        FootTaken(
+          taken: _open,
+          child: BackMute(
+            muted: _open,
+            child: ExcludeFocus(excluding: _open, child: widget.child),
+          ),
+        ),
+        DressScope(
+          dress: Dress.paper,
+          child: GroundScope(
+            ground: GroundKind.night,
+            fill: false,
+            child: Builder(builder: _over),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _over(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.viewPaddingOf(context).bottom;
+    final foot = safe + SquareFoot.edge;
+    final side = math.max(0, screen.width - ScreenFrame.maxWidth) / 2;
+    final button = (screen.width - FootRow.widthOf(context)) / 2;
+    final sheetFoot = foot + ButtonSize.large.primaryHeight + Space.mdPlus;
+    final sheetTop = ClockBanner.endOf(context) + Space.sm;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (!_rise.isDismissed)
+          IgnorePointer(
+            ignoring: !_open,
+            child: ExcludeSemantics(
+              excluding: !_open,
+              child: BlockSemantics(
+                blocking: _open,
+                child: Semantics(
+                  scopesRoute: true,
+                  namesRoute: true,
+                  explicitChildNodes: true,
+                  label: SettingsCopy.spoken,
+                  onDismiss: _close,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: _close,
+                      ),
+                      Positioned(
+                        top: sheetTop,
+                        bottom: foot + ButtonSize.large.primaryHeight,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: FadeTransition(
+                            opacity: _rise,
+                            child: const _Dimmed(),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: sheetFoot,
+                        left: side + Space.lg,
+                        right: side + Space.lg,
+                        child: _rising(
+                          SettingsSheet(
+                            rows: settingRows(context, ref),
+                            room: screen.height - sheetFoot - sheetTop,
+                          ),
+                        ),
+                      ),
+                      if (_open)
+                        Positioned(
+                          bottom: foot,
+                          left: button,
+                          right: button,
+                          child: PrimaryButton(
+                            label: RoleSheetCopy.close,
+                            size: ButtonSize.large,
+                            onPressed: _close,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.offered || _open)
+          Positioned(
+            left: side + FootRow.edge,
+            bottom: foot,
+            child: SettingsOpener(key: _cog, open: _open, onTap: _toggle),
+          ),
+      ],
+    );
+  }
+
+  /// The sheet comes up from the board's lower beam, and a touch on its bare
+  /// paper is not one beside it.
+  Widget _rising(Widget sheet) => FadeTransition(
+    opacity: _rise,
+    child: SlideTransition(
+      position: _rise
+          .drive(CurveTween(curve: Motion.curve))
+          .drive(Tween(begin: _below, end: Offset.zero)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: sheet,
+      ),
+    ),
+  );
+
+  static const _below = Offset(0, 0.2);
+}
+
+/// The screen's board under the sheet, dimmed by the kit's scrim with a soft
+/// edge, so no line is cut across the screen; its title, its clock and its foot
+/// stay as they are.
+class _Dimmed extends StatelessWidget {
+  const _Dimmed();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scrim = context.skin.scrim;
+      final none = scrim.withValues(alpha: 0);
+      final soft = math.min(0.5, Space.xxl / math.max(1, box.maxHeight));
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [none, scrim, scrim, none],
+            stops: [0, soft, 1 - soft, 1],
+          ),
+        ),
+      );
+    },
+  );
+}

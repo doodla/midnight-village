@@ -3,8 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../test/helpers/component_sheet.dart';
+import '../test/helpers/finger.dart';
+import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
@@ -31,6 +34,7 @@ part 'catalogue/pages_06.dart';
 part 'catalogue/pages_08.dart';
 part 'catalogue/pages_09.dart';
 part 'catalogue/pages_12.dart';
+part 'catalogue/pages_settings.dart';
 
 /// One screen, or one state of a screen, in the gallery.
 class ScreenEntry {
@@ -136,6 +140,7 @@ final screenCatalogue = <ScreenEntry>[
   ..._pages08,
   ..._pages09,
   ..._pages12,
+  ..._pagesSettings,
   ...endBoardEntries,
   ...endRevealEntries,
   ...endNightEntries,

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/pending.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
 import 'text_scale.dart';
 
 /// The end board on the results [results], for the player in seat [viewer]
@@ -47,25 +49,30 @@ Future<void> pumpEndBoardOn(
         ),
         child: app!,
       ),
-      home: EndBoardView(
-        outcome: outcome,
-        viewerId: outcome.seats[viewer].id,
-        isHost: host,
-        hostName: host || hostLeft
-            ? null
-            : hostName ?? outcome.seats.first.name,
-        newGame: newGame,
-        onPlayAgain: onPlayAgain ?? () {},
-        onLeave: onLeave ?? () {},
-        marks: marks ?? outcome.marks,
-        onMark: onMark,
-        scrollController: controller,
-        reveal: reveal,
-        stepTaught: stepTaught,
-        onStepTaught: onStepTaught,
-        busy: busy,
-        failure: failure,
-        onTryAgain: () {},
+      // As the app shows it: this phone's settings lie over it.
+      home: ProviderScope(
+        child: SettingsLayer(
+          child: EndBoardView(
+            outcome: outcome,
+            viewerId: outcome.seats[viewer].id,
+            isHost: host,
+            hostName: host || hostLeft
+                ? null
+                : hostName ?? outcome.seats.first.name,
+            newGame: newGame,
+            onPlayAgain: onPlayAgain ?? () {},
+            onLeave: onLeave ?? () {},
+            marks: marks ?? outcome.marks,
+            onMark: onMark,
+            scrollController: controller,
+            reveal: reveal,
+            stepTaught: stepTaught,
+            onStepTaught: onStepTaught,
+            busy: busy,
+            failure: failure,
+            onTryAgain: () {},
+          ),
+        ),
       ),
     ),
   );

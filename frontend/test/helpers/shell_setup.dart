@@ -38,6 +38,7 @@ import 'package:midnight_village/features/game/domain/screen_table.dart'
     show AppScreen;
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
+import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
 
 import 'component_sheet.dart' show SheetLearned;
 import 'contract/contract_samples.dart';
@@ -241,7 +242,8 @@ class ShellSetup {
               debugShowCheckedModeBanner: false,
               theme: ref.watch(appThemeProvider),
               builder: builder,
-              home: const TableShell(),
+              // As home shows it: this phone's settings lie over every screen.
+              home: const SettingsLayer(child: TableShell()),
             );
           }
           return MaterialApp.router(
