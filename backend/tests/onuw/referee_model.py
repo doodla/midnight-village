@@ -1,5 +1,6 @@
-"""A second reading of the rules, to judge the engine by. Follows docs/specs/onuw/index.md and the pages it names;
-a rule changed on purpose changes both. It imports nothing of the server's: a difference is settled by those pages.
+"""A second reading of the rules, to judge the engine by. Follows docs/specs/onuw/index.md, the pages it names and
+first-time-play.md, "How the server reads a choose": a rule changed on purpose changes its page and this file.
+It imports nothing of the server's.
 
 Seats are 0..n-1. A spot is ("p", seat) or ("c", center slot). The Doppelganger acts as the role she
 copied; whoever holds her card at the end wins and loses as that role.
@@ -20,6 +21,7 @@ class Night:
         self.cards, self.center, self.copied = list(dealt), list(center), None
         self.learned = {seat: [] for seat in range(len(dealt))}  # facts, in order
         self.moves = []  # (who, spot, spot)
+        self.asked = []  # {seat: role}, each time somebody is asked to choose
 
     def at(self, spot):
         return (self.cards if spot[0] == "p" else self.center)[spot[1]]
@@ -32,7 +34,7 @@ class Night:
 
 
 def read_pick(role, me, picks):
-    """The spots a choose means (first-time-play.md, "How the server reads a choose"); () is nothing."""
+    """The spots a choose means ; () is nothing."""
     others = [p for p in picks if p[0] == "p" and p[1] != me]
     centers = [p for p in picks if p[0] == "c"]
     two = tuple(picks[:2])
@@ -73,12 +75,15 @@ def play_night(dealt, center, picks1, picks2, server):
     awake = list(dealt)  # who wakes goes by the card dealt
     if DO in dealt:
         dop = dealt.index(DO)
+        night.asked.append({dop: DO})
         look = read_pick(DO, dop, picks1[0] if picks1 else [])
         target = look[0][1] if look else server("look", dop)
         night.copied = dealt[target]
         night.learned[dop].append(("copied", target, night.copied))
         if night.copied in (S, R, T, D):
             follow_up = picks1[1] if len(picks1) > 1 else []
+            if picks1:  # a look the clock made leaves no time for it
+                night.asked.append({dop: night.copied})
             act(night, dop, night.copied, follow_up, server)
         elif night.copied == MI:
             wolves = frozenset(i for i in seats if dealt[i] == W)
@@ -96,6 +101,11 @@ def play_night(dealt, center, picks1, picks2, server):
         (alone,) = wolves
         for spot in read_pick(W, alone, picks2.get(alone, [])):
             night.learned[alone].append(("saw_center", ((spot[1], night.at(spot)),)))
+    movers = {i: role for i, role in enumerate(dealt) if role in (S, R, T, D)}
+    if len(wolves) == 1:
+        movers |= dict.fromkeys(wolves, W)
+    if movers:
+        night.asked.append(movers)
     for role in (S, R, T, D):
         if role in dealt:
             seat = dealt.index(role)
