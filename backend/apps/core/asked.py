@@ -43,7 +43,7 @@ BAD_DETAIL = "asked must be a whole number (when the phone was tapped)."
 
 
 class StaleRequestError(Exception):
-    """A request tapped before one already applied: nothing changes. ``newest``
+    """A request tapped before one already judged: nothing changes. ``newest``
     is the stored ``asked`` it lost to (the requester's own, for its own lane)."""
 
     def __init__(self, newest: int) -> None:

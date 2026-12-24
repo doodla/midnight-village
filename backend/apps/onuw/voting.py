@@ -174,8 +174,9 @@ def submit_vote(
     request names its
     ``stage`` (compared under the Game lock: a vote for a stage that is over, a
     move after the reveal, raises ``WrongStageError`` and stores nothing), and a
-    given vote that repeats the stored one (a resend whose answer was lost)
-    succeeds again, only its ``asked`` noted. ``asked`` (the phone's tap time,
+    given vote that repeats the stored one succeeds again: with a newer ``asked`` it
+    is a tap like a moved vote (noted, a sign of life), else a copy that writes
+    nothing. ``asked`` (the phone's tap time,
     ``apps.core.asked``) is checked after every other refusal, under the same locks:
     a vote tapped before the newest one judged in this stage, a repeated one too,
     raises ``StaleRequestError`` and stores nothing.
@@ -207,10 +208,7 @@ def submit_vote(
         if newest is not None:
             raise ask.StaleRequestError(newest)
         entries = ask.noted(voter_pr.asked, ["vote"], stage, asked)
-        if repeated:
-            if entries != voter_pr.asked:
-                voter_pr.asked = entries
-                voter_pr.save(update_fields=["asked"])
+        if repeated and entries == voter_pr.asked:
             if told is not None:  # the same answer: the vote and the count
                 told["progress"] = readiness.vote_progress(game)
             return []
@@ -319,7 +317,7 @@ def set_ready(
     count. The request names its ``stage`` (compared under the lock: a tap for a
     stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
     time, ``apps.core.asked``) is checked last, under the same locks: a tap made
-    before the newest one applied in this stage raises ``StaleRequestError``.
+    before the newest one judged in this stage raises ``StaleRequestError``.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)

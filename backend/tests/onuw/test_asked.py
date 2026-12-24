@@ -3,7 +3,7 @@ A late, lost vote or ready must not overwrite a newer tap (issue #16).
 
 A phone may send ``"asked"`` (its tap time in ms, increasing per phone) with a
 vote or a ready. Per lane (``vote``, ``ready``) the server keeps the newest
-``asked`` it applied and the stage it was for (``PlayerRole.asked``). A request
+``asked`` it judged and the stage it was for (``PlayerRole.asked``). A request
 for the SAME stage with an OLDER ``asked`` changes nothing: ``409 stale_request``.
 That check comes last, after every refusal there was before (``wrong_stage``,
 ``vote_locked``, a bad target), so those answer as they always did. A request

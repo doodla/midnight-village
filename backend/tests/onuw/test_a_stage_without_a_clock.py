@@ -396,10 +396,13 @@ class TestAPickByAPlayerWhoWasGone:
         t.recorder.events.clear()
         return t, name
 
-    def vote_by_dov(self, t: Slow, name: str, target: str, *, lock: bool) -> None:
+    def vote_by_dov(
+        self, t: Slow, name: str, target: str, *, lock: bool, **asked: int
+    ) -> dict[str, Any]:
         said = {"target_player_id": t.people[target].id, "lock": lock, "stage": name}
-        sent = t.post("dov", t.url("vote"), said)
+        sent = t.post("dov", t.url("vote"), {**said, **asked})
         assert sent.status_code == 200, sent.data
+        return sent.data
 
     @pytest.mark.parametrize("how", ["a pick", "a read"])
     def test_the_table_is_told_they_are_back_and_nothing_else(
@@ -449,6 +452,38 @@ class TestAPickByAPlayerWhoWasGone:
         self.vote_by_dov(t, name, "ben", lock=True)
 
         assert [(told["done"], told["gone"]) for told in t.told()] == [(1, [])]
+
+    def gave_and_left(self, table: Any) -> tuple[Slow, str]:
+        t = table("vote")
+        t.open(*HERE)
+        reach(t, "vote")
+        name = t.me("dov")["stage"]
+        self.vote_by_dov(t, name, "ana", lock=True, asked=1000)
+        t.passes(READER_GONE + STEP)
+        assert t.told()[-1]["gone"] == [t.dov]
+        t.recorder.events.clear()
+        return t, name
+
+    def test_the_same_vote_tapped_again_tells_it_too(self, table: Any) -> None:
+        t, name = self.gave_and_left(table)
+
+        answer = self.vote_by_dov(t, name, "ana", lock=True, asked=3000)
+
+        assert answer["progress"]["gone"] == t.gone() == []
+        assert [(told["done"], told["gone"]) for told in t.told()] == [(1, [])]
+        self.vote_by_dov(t, name, "ana", lock=True, asked=4000)
+        assert len(t.recorder.events) == 1  # here already: nobody hears of it
+
+    @pytest.mark.parametrize("asked", [{"asked": 1000}, {}])
+    def test_a_copy_of_the_same_tap_is_no_sign_of_life(
+        self, table: Any, asked: dict[str, int]
+    ) -> None:
+        t, name = self.gave_and_left(table)
+
+        answer = self.vote_by_dov(t, name, "ana", lock=True, **asked)
+
+        assert answer["progress"]["gone"] == t.gone() == [t.dov]
+        assert t.recorder.events == []
 
     def test_a_pick_does_not_bring_back_a_phone_whose_socket_dropped(
         self, table: Any

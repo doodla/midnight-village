@@ -49,7 +49,8 @@ happen; "read" is from the code only. Ranked again after round 6; round 8 took o
    about 40 s, or by a read some cards make only after a failed or late request. Read; rare.
 11. **A tap without `asked` that arrives late still counts:** a first "leave" after its player sat down again takes them off
    the table; the same for sitting down, the "Play again" mark and Start. Run (round 9); rare. Idea: `asked` on them
-   too; it needs a place to keep it (a migration) and the app.
+   too; it needs a place to keep it (a migration) and the app. The host's "Play again" names no game either: a copy held
+   up for a whole game would reopen the table over the next end board. Read. Idea: name the game.
 12. **A second, different choose is answered 200 like the first, without saying it was not taken.** A page reloaded in the
    middle of a turn may then show the wrong picks as chosen. The answer does carry the player's own result, which names
    what was taken, but not as picks. Read. Idea: the 200 names the picks the server holds, to that player only.

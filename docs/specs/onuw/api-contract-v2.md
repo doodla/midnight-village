@@ -109,7 +109,9 @@ The phone acks how many results it has shown (`POST .../night-results/seen/`, mo
 at the deadline.
 
 **Vote.** `target_player_id` null is a vote for no one. `lock: false` picks (sends no event, or `progress` if the
-table had been told this player is gone), `lock: true` gives the vote (sends `progress`). Once given, another given vote replaces it silently; a pick is `409 vote_locked`. Votes are
+table had been told this player is gone), `lock: true` gives the vote (sends `progress`).
+Once given, another given vote replaces it silently (or that same `progress`, also when the same vote is tapped again);
+a pick is `409 vote_locked`. Votes are
 revealed when every present player has given one, at the deadline, or on the host's reveal. Every stored pick
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
