@@ -29,6 +29,8 @@ final _pages08 = <ScreenEntry>[
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay, back: true),
     ),
+    '-taking-back-not-sent': (tester) =>
+        pumpTalkTapped(tester, Sent.lost, back: true),
     '-3': pumpTalkThree,
     '-6-roles': pumpTalkSixRoles,
     '-8-roles': pumpTalkEightRoles,

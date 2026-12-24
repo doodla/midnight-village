@@ -62,6 +62,8 @@ final _pages06 = <ScreenEntry>[
       (tester) => pumpNightTapped(tester, Sent.onItsWay),
     ),
     '-not-sent': (tester) => pumpNightTapped(tester, Sent.lost),
+    '-center-not-sent': (tester) =>
+        pumpNightTapped(tester, Sent.lost, center: true),
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
     '-troublemaker': (tester) =>

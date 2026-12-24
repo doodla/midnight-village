@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
@@ -15,7 +16,8 @@ import '../test/helpers/shell_setup.dart';
 import 'shell_fixtures.dart';
 
 // 04, 06, 08 and 09 between a tap and the server's answer: on its way (the
-// button down under its own words) and lost ("Try again" in its place).
+// button down under its own words) and lost ("Try again" over what it sends or
+// the true count).
 
 /// What becomes of the tap.
 enum Sent { onItsWay, lost }
@@ -62,9 +64,23 @@ Future<void> pumpYourCardTapped(
   await _tap(tester, setup, '/ready/', sent);
 }
 
-/// 06 after "See Cleo".
-Future<void> pumpNightTapped(WidgetTester tester, Sent sent) async =>
-    _tap(tester, await pumpNightPicked(tester), '/action/', sent);
+/// 06 after "See Cleo"; [center]: after "See Middle, Right".
+Future<void> pumpNightTapped(
+  WidgetTester tester,
+  Sent sent, {
+  bool center = false,
+}) async {
+  final setup = center
+      ? await pumpNightBoard(tester)
+      : await pumpNightPicked(tester);
+  if (center) {
+    for (final card in [NightCopy.middle, NightCopy.right]) {
+      await pressLikeAFinger(tester, find.text(card).last);
+      await setup.settle(tester);
+    }
+  }
+  await _tap(tester, setup, '/action/', sent);
+}
 
 /// 08 after "Ready to vote"; [back]: after ready is taken back; [ten]: at ten
 /// with long names.
