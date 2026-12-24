@@ -5,8 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_picture.dart';
-import '../../../../design_system/primitives/paper_piece.dart';
-import '../../../../design_system/skin/dress_style.dart';
+import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
@@ -338,11 +337,11 @@ class NightMoon extends StatelessWidget {
 }
 
 /// While the night plays, until this phone has once reached a story's end:
-/// "Go on" on a small scrap of bone paper, at every step in the one place in
+/// "Go on", a loose scrap of the kit's, at every step in the one place in
 /// the foot: beside the way back where there is room (`EndFootBand.cueBeside`),
 /// else where the player's own line lies by day (that line is away then). A
-/// tap on it goes on, as one on the board does; a screen reader's way on is
-/// the banner.
+/// tap on it goes on, as one on the board does; for a screen reader it is a
+/// button beside the banner's.
 class NightCue extends StatelessWidget {
   const NightCue({super.key});
 
@@ -352,33 +351,11 @@ class NightCue extends StatelessWidget {
     if (night == null || !night.on || !night.cue) {
       return const SizedBox.shrink();
     }
-    final scrap = PaperPiece(
+    return PaperScrap(
       key: night.cueKey,
-      part: PaperPart.scrap,
-      id: StoryCopy.goOn,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.sm,
-          vertical: Space.xxs,
-        ),
-        child: Text(
-          StoryCopy.goOn,
-          maxLines: 1,
-          style: context.skin.typography.name.copyWith(
-            color: PaperPiece.inkOf(context, PaperPart.scrap),
-          ),
-        ),
-      ),
-    );
-    return ExcludeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: night.next,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: scrap,
-        ),
-      ),
+      label: StoryCopy.goOn,
+      pinned: false,
+      onTap: night.next,
     );
   }
 }

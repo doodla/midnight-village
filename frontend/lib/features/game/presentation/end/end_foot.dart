@@ -158,11 +158,22 @@ class EndFootBand extends StatelessWidget {
                 SizedBox(height: between),
               ],
               if (own != null) ...[
-                Align(
+                // At night the line is away, and "Go on" lies in its place
+                // where it has none beside the way back.
+                Stack(
                   alignment: Alignment.centerLeft,
-                  child: EndRead.own.part(
-                    EndOwnLine(line: own, onTell: onWhatHappened),
-                  ),
+                  children: [
+                    EndRead.own.part(
+                      EndOwnLine(line: own, onTell: onWhatHappened),
+                    ),
+                    if (EndNightScope.read(context)?.keepsLine ?? false)
+                      Positioned.fill(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: EndRead.foot.part(const NightCue()),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: Space.xs),
               ],
@@ -173,17 +184,6 @@ class EndFootBand extends StatelessWidget {
             ],
           ),
         ),
-        // The night's cue that it goes on: in the own line's place, where it
-        // has none beside the way back.
-        if (EndNightScope.read(context)?.keepsLine ?? false)
-          Positioned(
-            left: Space.sm,
-            top: ((own?.height ?? -Space.xxs) - EndMetrics.lip) / 2 + Space.xxs,
-            child: const FractionalTranslation(
-              translation: Offset(0, -0.5),
-              child: NightCue(),
-            ),
-          ),
       ],
     );
   }
@@ -228,7 +228,7 @@ class EndFootBand extends StatelessWidget {
         _beside(context, width) == null &&
         _wide(context, _under(context)) +
                 Space.sm +
-                2 * Space.sm +
+                2 * Space.md +
                 EndWords.of(
                   context,
                 ).width(context.skin.typography.name, StoryCopy.goOn) <=

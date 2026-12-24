@@ -13,7 +13,8 @@ import 'screen_catalogue.dart';
 // (strict at 360 and 390) and the pictures beside the mock's motion sheet: a
 // whole game's night (the cards turned to the deal, a look, a take, a swap in
 // mid-move, the last step, back to the result), the Doppelganger's game, ten
-// players in mid-step (the board scrolled to the step's cards) and large text.
+// players in mid-step (the board scrolled to the step's cards), the same on a
+// phone that has reached a story's end before, and large text.
 
 /// The night of the board on screen.
 EndNight nightOf(WidgetTester tester) =>
@@ -21,15 +22,17 @@ EndNight nightOf(WidgetTester tester) =>
 
 /// The board on [results], What happened tapped, played to step [step] (0 is
 /// the deal) and stopped [at] that step's motion (1: done); with [back], the
-/// scrap tapped again afterwards and the dawn come back.
+/// scrap tapped again afterwards and the dawn come back. [taught]: this phone
+/// has reached a story's end before, so no "Go on".
 Future<void> pumpEndNight(
   WidgetTester tester,
   Map<String, dynamic> results, {
   int step = 0,
   double at = 1,
   bool back = false,
+  bool taught = false,
 }) async {
-  await pumpEndBoard(tester, results);
+  await pumpEndBoard(tester, results, storyTaught: taught);
   await plainTap(
     tester,
     find.textContaining('happened').first,
@@ -71,7 +74,10 @@ Map<String, dynamic> nobodyActs() => offContractResults(
 );
 
 /// The pages: (name, results, step, at, text scale, back). Step 0 is the
-/// deal.
+/// deal. A name ending in [_taught] is a phone that has reached a story's end
+/// before: no "Go on", and a board that scrolls has the room of the player's
+/// own line too.
+const _taught = '-taught';
 final _nights =
     <(String, Map<String, dynamic> Function(), int, double, double, bool)>[
       ('game-0-dealing', () => recordedResults('results'), 0, 0.5, 1, false),
@@ -148,6 +154,7 @@ final _nights =
       ('ten-dealt', endTen, 0, 1, 1, false),
       ('ten-mid-step', endTen, 4, 0.7, 1, false),
       ('ten-drunk', endTen, 6, 1, 1, false),
+      ('ten-drunk$_taught', endTen, 6, 1, 1, false),
       ('text-1.6', () => recordedResults('results'), 4, 1, 1.6, false),
       (
         'eight-1.6-dealt',
@@ -182,7 +189,14 @@ final endNightEntries = <ScreenEntry>[
     ScreenEntry(
       '12-end-night-$name',
       mock: null,
-      build: (t) => pumpEndNight(t, results(), step: step, at: at, back: back),
+      build: (t) => pumpEndNight(
+        t,
+        results(),
+        step: step,
+        at: at,
+        back: back,
+        taught: name.endsWith(_taught),
+      ),
       playerScreen: true,
       // A page at larger text is the phone's text size (the gallery sets
       // it), the twin of its state at 1, which the sweep turns through every

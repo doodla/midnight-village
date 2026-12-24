@@ -8,7 +8,9 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/pending.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
@@ -18,8 +20,11 @@ import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
 import '../../../helpers/end_board_pump.dart';
-import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/end_cue.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/reach.dart';
+import '../../../helpers/settled_parts.dart';
 
 // What happened, on the board (docs/specs/frontend/end-board.md, section 8):
 // the scrap starts the night and becomes the way back; every card turns to
@@ -549,11 +554,56 @@ void main() {
       expect(told, hasLength(1));
     });
 
-    testWidgets('a tap on it goes on', (tester) async {
+    testWidgets('a tap anywhere on it goes on, and it sinks under the finger '
+        'like the way back', (tester) async {
       final (night, _) = await story(tester);
-      await pressLikeAFinger(tester, cue);
-      await tester.pump();
-      expect(night.step, 1);
+      final target = tester.getRect(find.byKey(night.cueKey));
+      expect(target.shortestSide, greaterThanOrEqualTo(Sizes.finger));
+      for (final (i, at) in [
+        target.center,
+        target.topLeft + const Offset(1, 1),
+        target.bottomRight - const Offset(1, 1),
+      ].indexed) {
+        await pressAtLikeAFinger(tester, at);
+        await _done(tester);
+        expect(night.step, i + 1, reason: '$at');
+      }
+      expect(await touchProblems(tester), isEmpty);
+    });
+
+    testWidgets('a refusal\'s words are never under it', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (size, scale, viewer, refused) in [
+        for (final size in const [Size(360, 640), Size(390, 844)])
+          for (final scale in const [1.0, 1.6])
+            for (final viewer in const [0, 1])
+              for (final refused in const [
+                RequestFailure(BannerCopy.cannotLeave, canRetry: false),
+                RequestFailure.notSent,
+              ])
+                (size, scale, viewer, refused),
+      ]) {
+        tester.view.physicalSize = size;
+        Future<void> board(RequestFailure? failure) => pumpEndBoardOn(
+          tester,
+          recordedResults('results'),
+          viewer: viewer,
+          host: viewer == 0,
+          scale: scale,
+          failure: failure,
+        );
+        await tester.pumpWidget(const SizedBox());
+        await board(null);
+        await pressLikeAFinger(tester, find.textContaining('happened').first);
+        await _done(tester);
+        await board(refused);
+        await _done(tester);
+        final why = '$size x$scale, seat $viewer, "${refused.words}"';
+        expect(find.byType(Notice), findsOneWidget, reason: why);
+        expect(cue, findsOneWidget, reason: why);
+        expect(cueFaults(tester), isEmpty, reason: why);
+      }
     });
 
     testWidgets('it moves nothing: the result comes back where it stood, as '
@@ -607,16 +657,22 @@ void main() {
       }
     });
 
-    testWidgets('a screen reader hears the step and goes on by it: no second, '
-        'dead "Go on"', (tester) async {
+    testWidgets('a screen reader hears the step and goes on by it, or by '
+        '"Go on", a button that says so', (tester) async {
       final handle = tester.ensureSemantics();
-      await story(tester);
-      expect(cue, findsOneWidget);
-      expect(find.bySemanticsLabel(StoryCopy.goOn), findsNothing);
+      final (night, _) = await story(tester);
       final line = tester.getSemantics(
         find.bySemanticsLabel(StoryCopy.dealt).last,
       );
       expect(line.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(StoryCopy.goOn)),
+        isSemantics(label: StoryCopy.goOn, isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(find.semantics.byLabel(StoryCopy.goOn));
+      await tester.pump();
+      expect(night.step, 1);
+      expect(reachProblems(tester), isEmpty);
       handle.dispose();
     });
   });

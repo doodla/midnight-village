@@ -652,7 +652,7 @@ final screens = <String, Screen>{
       // until a story's end was reached, the scrap that leads back.
       'what happened, the deal': [
         headline(StoryCopy.dealt),
-        text(StoryCopy.goOn),
+        button(StoryCopy.goOn),
         button(EndCopy.backToResult),
         button(EndCopy.leave),
         button(EndCopy.playAgain),
@@ -660,7 +660,7 @@ final screens = <String, Screen>{
       for (final line in _storyLines)
         'what happened, $line': [
           headline(line),
-          text(StoryCopy.goOn),
+          button(StoryCopy.goOn),
           text(StoryCopy.who),
           text(StoryCopy.loneWerewolf),
           button(EndCopy.backToResult),

@@ -136,10 +136,13 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
   never again (24 December 2026: gone after one step, it left players two steps in with nothing to say how to go on).
   One place in the foot at every step: beside the way back where that stands under the middle cards (on a low phone a
   guest's slip gives way to it), else where your own card's line lies by day, whose room the foot then keeps. It covers
-  no card, name, link or control (a thread to a middle card goes round it), moves nothing, and a tap on it goes on.
+  no card, name, link, control or refusal (a thread to a middle card goes round it) and moves nothing. It is a scrap
+  like the way back, 48 to touch, all of it in the foot (24 December 2026: it took the finger past its foot, showed no
+  press and was no button to a screen reader).
 - **A mover that moved nothing has its step:** `StoryCopy.passes`, or `StoryCopy.inMiddle`, one step for those whose
   cards lay in the middle. Passing and sending nothing read the same.
-- **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
+- **Every card the step is about is whole on screen before it plays** (`nightViewOf`), but
+  not yet on a guest's phone 360x640 at text 1.6, where a step in two rows ends 14 under the lip (`_guestTwoRows`).
 - **A center card a player touches is lifted onto the board for its step** (the owner: a thread to the foot swept a
   long way); never a bare "Left", "Right" or "Middle"; lifting covers no name, card, seal or tag.
 - **Links** are one part, `CardLink`, clear of every other card; a take and a swap solid, a look and a team gapped
@@ -167,4 +170,5 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 The banner first; then your own card's line as one plain sentence, though it lies under the board (`EndRead`); then
 the board row by row, each card one node of 8 words or fewer; then the center cards and the controls. A card also
 says when its player wants to play again or has left; a guest's Play again is a toggle. The decoration is out of
-semantics, and so is "Go on": a reader's way on is the banner, a button at every step. Text scales until a name would no longer fit a slot; past it, rows of one card.
+semantics. In What happened the banner is a button at every step and says each one as it comes; "Go on" is one too
+(24 December 2026: what a finger can press, a reader can). Text scales until a name would no longer fit a slot; past it, rows of one card.

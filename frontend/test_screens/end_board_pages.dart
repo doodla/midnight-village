@@ -38,6 +38,7 @@ Future<void> pumpEndBoard(
   bool top = false,
   EndAct? busy,
   bool hostLeft = false,
+  bool storyTaught = false,
 }) async {
   if (screen != null) {
     tester.view.physicalSize = screen * tester.view.devicePixelRatio;
@@ -50,6 +51,7 @@ Future<void> pumpEndBoard(
     scale: textScale,
     busy: busy,
     hostLeft: hostLeft,
+    storyTaught: storyTaught,
   );
   if (scrolled || top) {
     await tester.drag(
