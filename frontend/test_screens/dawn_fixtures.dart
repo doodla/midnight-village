@@ -8,28 +8,44 @@ import '../test/helpers/game_events.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
 
-/// 06 kept past the window's close: the Robber's Choose ended the window and
-/// the talk came before its answer. The board stays on her turn, its clock
-/// run out, her new card open by itself until her touch.
-Future<void> pumpNightRobberKeptAtDawn(WidgetTester tester) =>
-    _keptAtDawn(tester, _robber);
+/// 08 as the Robber's Choose ended the night and the talk came before its
+/// answer: her new card, out of My night, over the talk until it is read.
+Future<void> pumpTalkCardRobber(WidgetTester tester) =>
+    _cardAtDawn(tester, _robber);
 
 /// The same, with the phone's reduced motion on.
-Future<void> pumpNightRobberKeptAtDawnStill(WidgetTester tester) =>
-    _keptAtDawn(tester, _robber, disableAnimations: true);
+Future<void> pumpTalkCardRobberStill(WidgetTester tester) =>
+    _cardAtDawn(tester, _robber, disableAnimations: true);
 
 /// The same on the Drunk's phone: her swap with the middle card, and no card.
 /// No answer is recorded for the Drunk: hers stays out, behind a stand-in
 /// that is never served.
-Future<void> pumpNightDrunkKeptAtDawn(WidgetTester tester) =>
-    _keptAtDawn(tester, (
-      night: 'me_choose_prompt_drunk',
-      talk: 'me_discussion_choose_drunk',
-      answer: 'game/choose_submitted_villager',
-      pick: NightCopy.middle,
+Future<void> pumpTalkCardDrunk(WidgetTester tester) => _cardAtDawn(tester, (
+  night: 'me_choose_prompt_drunk',
+  talk: 'me_discussion_choose_drunk',
+  answer: 'game/choose_submitted_villager',
+  pick: NightCopy.middle,
+));
+
+/// The same on the Insomniac's phone, who chose nothing: her look.
+Future<void> pumpTalkCardInsomniac(WidgetTester tester) => _cardAtDawn(tester, (
+  night: 'me_choose_prompt_insomniac',
+  talk: 'me_discussion_choose_insomniac',
+  answer: 'game/choose_submitted_villager',
+  pick: null,
+));
+
+/// The longest card: a Doppelganger who copied the Seer and looked at two
+/// center cards.
+Future<void> pumpTalkCardDoppelgangerSeer(WidgetTester tester) =>
+    _cardAtDawn(tester, (
+      night: 'me_choose_doppelganger_followup',
+      talk: 'me_discussion_choose_doppelganger',
+      answer: 'game/choose_submitted_doppelganger_followup',
+      pick: null,
     ));
 
-typedef _Turn = ({String night, String talk, String answer, String pick});
+typedef _Turn = ({String night, String talk, String answer, String? pick});
 
 final _Turn _robber = (
   night: 'me_choose_prompt_robber',
@@ -38,7 +54,7 @@ final _Turn _robber = (
   pick: sheet.ana.name,
 );
 
-Future<void> _keptAtDawn(
+Future<void> _cardAtDawn(
   WidgetTester tester,
   _Turn turn, {
   bool disableAnimations = false,
@@ -52,16 +68,23 @@ Future<void> _keptAtDawn(
   await setup.settle(tester);
   setup
     ..answerPost('/action/', turn.answer)
+    ..answerPost('/ready/', 'game/ready_talk')
     ..answerPost('/night-results/seen/', 'game/night_results_seen');
   setup.http.hold(method: 'POST', path: '/onuw/games/${setup.gameId}/action/');
-  await pressLikeAFinger(tester, find.text(turn.pick).last);
-  await tester.pump();
-  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-  await tester.pump();
+  if (turn.pick case final pick?) {
+    await pressLikeAFinger(tester, find.text(pick).last);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await tester.pump();
+  }
   final day = sheet.recordedMe(turn.talk);
   setup.answerMe(day);
   setup.ws
     ..addServerEvent(GameEvents.ownView(day))
     ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
   await setup.settle(tester);
+  // The change ends, then the card is out and at rest.
+  await tester.pump(const Duration(seconds: 3));
+  await setup.settle(tester);
+  await tester.pump(const Duration(milliseconds: 700));
 }

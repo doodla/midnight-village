@@ -88,8 +88,8 @@ its line out.
   `screen_frame_layout`, `screen_lantern`, `sealed_note`, `secondary_button`, `sent_tap`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`,
   `swap_arrows`, `tag_chip`, `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`,
   `you_tag`
-- `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
-- `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
+- `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `reading_time`, `spoken_pieces`
+- `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_card`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
 - `feel/`: `ambient`, `card_flight`, `control_taps`, `double_press`, `foot_guard`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`,
   `press_layer`, `press_paint`, `sounds`

@@ -106,15 +106,6 @@ final _pages06 = <ScreenEntry>[
     ),
     '-chosen-seen': const _NoMain(_done, pumpNightChosenSeen),
     '-robber-chosen-seen': const _NoMain(_done, pumpNightRobberChosenSeen),
-    '-robber-kept-at-dawn': const _KeptAtDawn(pumpNightRobberKeptAtDawn),
-    '-robber-kept-at-dawn-x1.6': const _KeptAtDawn(
-      pumpNightRobberKeptAtDawn,
-      scale: 1.6,
-    ),
-    '-robber-kept-at-dawn-still': const _KeptAtDawn(
-      pumpNightRobberKeptAtDawnStill,
-    ),
-    '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     '-lone-werewolf-held-x1.6': _AtText(

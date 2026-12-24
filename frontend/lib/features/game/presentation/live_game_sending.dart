@@ -22,6 +22,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// counts for the held count only if none was applied since it left.
   int _viewsApplied = 0;
 
+  /// How many views of the server this phone has taken in ([BoardTurn.woke]).
+  int get viewsHeard => _viewsApplied;
+
   /// The sending of each lane's current tap, while it has no answer.
   final _sendings = <OutboxLane, TapSending>{};
 

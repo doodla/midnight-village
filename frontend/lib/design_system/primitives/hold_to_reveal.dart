@@ -88,6 +88,7 @@ class HoldToReveal extends StatefulWidget {
     this.away = false,
     this.open = false,
     this.clearOf,
+    this.faceKey,
   });
 
   /// The face is up by itself, on its first page, while this is true (a
@@ -102,6 +103,10 @@ class HoldToReveal extends StatefulWidget {
   /// The widget at the screen's top the face stays under (the clock), however
   /// small that makes it. Null: the face has the screen to its top.
   final GlobalKey? clearOf;
+
+  /// Where the face drawn over the screen is, for a screen that takes it over
+  /// as this one goes.
+  final GlobalKey? faceKey;
 
   final Widget cover;
 
@@ -570,6 +575,7 @@ class _HoldToRevealState extends State<HoldToReveal>
           maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
         ),
         child: HeldFace(
+          key: widget.faceKey,
           content: widget.face,
           page: math.max(0, _showings - 1),
           announce: _shown == _Shown.activated,

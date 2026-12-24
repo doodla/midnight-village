@@ -27,6 +27,7 @@ Future<(ShellSetup, Offset)> _picked(
   await s.settle(tester);
   s
     ..answerPost('/action/', 'game/choose_submitted_troublemaker')
+    ..answerPost('/night-results/seen/', 'game/night_results_seen')
     ..answerPost('/ready/', 'game/ready_talk');
   for (final name in ['Cleo', 'Esme']) {
     await pressLikeAFinger(tester, find.text(name).last);
@@ -56,16 +57,11 @@ void main() {
         'night\'s$how', (tester) async {
       final (s, confirm) = await _picked(tester, still: still);
       await pressAtLikeAFinger(tester, confirm);
-      s
-        ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
-        ..resume();
-      await tester.pump(_ms * 700);
+      await tester.pump(_ms * 100);
+      await _nightEnds(tester, s);
       expect(s.posts('/action/'), 1);
-      // What it did is up: a double tap there puts it away, and no more.
-      expect(find.byType(TalkScreen), findsNothing);
       await pressAtLikeAFinger(tester, confirm);
       await tester.pump(_ms * 20);
-      expect(find.byType(TalkScreen), findsOneWidget);
       await pressAtLikeAFinger(tester, confirm);
       await tester.pump(_ms * 100);
       expect(s.posts('/ready/'), 0);

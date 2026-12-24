@@ -15,7 +15,10 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
@@ -23,6 +26,8 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 
 import '../test/helpers/component_sheet.dart' show learnedOverrides;
+import '../test/helpers/finger.dart';
+import '../test/helpers/game_events.dart';
 import '../test/helpers/pump_skinned.dart' show skinsUnderTest;
 import '../test/helpers/shell_setup.dart';
 import '../test/helpers/sheet/sheet_data.dart' show selfIn;
@@ -81,6 +86,8 @@ class _Film {
 
   /// The frame as it is now, called [note].
   Future<void> frame(WidgetTester tester, [String note = '']) async {
+    // What the frame itself asked for (a change that ended) is drawn first.
+    if (tester.binding.hasScheduledFrame) await tester.pump();
     // The test binding turns blurred shadows into solid blocks as it paints;
     // the film shows the real glow.
     final png = await tester.runAsync(() async {
@@ -179,6 +186,50 @@ void main() {
       await film.frame(tester, '${left}s');
     }
     debugDisableShadows = true;
+  });
+
+  testWidgets('morning: the night ends while a Seer still reads; her card '
+      'stays while the day comes, then goes into My night by itself', (
+    tester,
+  ) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s
+      ..answerPost('/action/', 'game/choose_submitted_seer')
+      ..answerPost('/night-results/seen/', 'game/night_results_seen');
+    await pressLikeAFinger(tester, find.text('Cleo').last);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await s.settle(tester);
+    await _loadPictures(tester);
+    final film = _Film('morning');
+    await film.run(tester, const Duration(milliseconds: 170), 'reads');
+    final talk = recordedMe('me_discussion_choose_seer');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'dawn');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn, 'dawn');
+    await tester.pump(const Duration(milliseconds: 5000));
+    await film.frame(tester, 'reads');
+    for (
+      var t = 0;
+      t < 200 && find.byType(HeldFace).evaluate().isNotEmpty;
+      t++
+    ) {
+      await film.run(tester, _step, 'in');
+    }
+    await film.run(tester, const Duration(milliseconds: 500), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
   });
 }
 
