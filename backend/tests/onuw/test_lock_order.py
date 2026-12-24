@@ -58,6 +58,23 @@ def _goes_silent(t: Table, name: str) -> None:
     t.fire(presence.check_key("game", t.game_id, t.pid(name)))
 
 
+def _a_second_line_comes_and_goes(t: Table, name: str) -> None:
+    """On the lobby and on the game, beside the phone's open line."""
+    lines = (
+        (t.code, host.register_lobby_connection, host.unregister_lobby_connection),
+        (
+            t.game_id,
+            game_presence.register_connection,
+            game_presence.unregister_connection,
+        ),
+    )
+    for place, opens, closes in lines:
+        with t._capture_on_commit(execute=True):
+            opens(place, t.pid(name), "second")
+        with t._capture_on_commit(execute=True):
+            assert closes(place, t.pid(name), "second") is False
+
+
 def _in_the_lobby(t: Table, names: list[str]) -> None:
     """Practice players come and go, the host changes and comes back, a phone at the
     table goes silent and beats again."""
@@ -91,6 +108,7 @@ def _a_hand(t: Table, names: list[str], seed: int) -> None:
     t.start_random(seed)
     for name in names:
         t.connect(name)
+    _a_second_line_comes_and_goes(t, names[-1])
     _goes_silent(t, names[-1])
     t.connect(names[-1])
     for name in names:
