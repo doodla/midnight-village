@@ -15,6 +15,13 @@ class LostFingers extends StatefulWidget {
 
   final Widget child;
 
+  /// Lets go of every finger down now, wherever it is: what it was on is
+  /// going out of reach (`Upright`).
+  static void letGoAll(BuildContext context) {
+    final state = context.findAncestorStateOfType<_LostFingersState>();
+    state?._letGo(state._down);
+  }
+
   @override
   State<LostFingers> createState() => _LostFingersState();
 }

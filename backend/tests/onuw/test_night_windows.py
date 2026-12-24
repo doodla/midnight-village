@@ -39,6 +39,7 @@ from apps.onuw import (
     night_flow,
     night_results,
     night_window,
+    readiness,
     turns,
 )
 from apps.onuw.models import Game, Phase, PlayerRole
@@ -114,6 +115,11 @@ class Night:
     def committed(self) -> Any:
         """Run the block, then run its on-commit callbacks (a real commit)."""
         return self._capture_on_commit(execute=True)
+
+    def begin(self) -> None:
+        """The deal's own last step, as ``GameStartView._deal`` calls it."""
+        with self.committed():
+            night_flow.begin_night(self.game, readiness._player_roles(self.game))
 
     def start(self) -> None:
         with self.committed():
