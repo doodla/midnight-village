@@ -216,6 +216,44 @@ void main() {
     expect(_drawn(tester, 'b').top, 100);
   });
 
+  testWidgets('a finger down on one while another comes above it: its tap '
+      'still lands', (tester) async {
+    final taps = <String>[];
+    await tester.pumpWidget(_Page(names: const ['b'], onTap: taps.add));
+    final finger = await tester.startGesture(const Offset(50, 50));
+    await tester.pumpWidget(_Page(onTap: taps.add));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(taps, ['b']);
+  });
+
+  testWidgets('one just come shows only in the room already made, also when '
+      'they are changed again', (tester) async {
+    // What of 'a' is seen: its height, from its top.
+    double seen() {
+      final box = tester.renderObject(
+        find.byWidgetPredicate((w) => w is Glide && w.id == 'a'),
+      );
+      // ignore: invalid_use_of_protected_member
+      final first = box.debugLayer!.firstChild;
+      return first is ClipRectLayer ? first.clipRect!.height : 100;
+    }
+
+    await tester.pumpWidget(const _Page(names: ['b']));
+    await tester.pumpWidget(const _Page());
+    expect(seen(), 0);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(seen(), allOf(greaterThan(5), lessThan(95)));
+    expect(seen(), closeTo(_drawn(tester, 'b').top, 0.01));
+    await tester.pumpWidget(const _Page(names: ['a', 'b', 'c']));
+    expect(seen(), closeTo(_drawn(tester, 'b').top, 0.01));
+    await tester.pumpWidget(const _Page(names: ['a', 'b', 'c'], tall: 120));
+    expect(seen(), lessThan(100), reason: 'still new, on the second change');
+    await tester.pumpAndSettle();
+    expect(seen(), 100);
+  });
+
   for (final (what, page) in [
     ('reduced motion', const _Page(gap: 90, still: true)),
     ('another width', const _Page(gap: 90, width: 300)),

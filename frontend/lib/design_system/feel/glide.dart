@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -45,11 +47,14 @@ class _GlideGroundState extends State<GlideGround>
 /// One thing that moves as a whole to its new place on the [GlideGround]
 /// around it, known by its [id] whatever row it is in: drawn on its way, at one
 /// even size from the old place's to the new one's, never laid out again. A
-/// finger meets it where it is drawn. New on the ground, or with no ground, it
-/// just stands.
+/// finger meets it where it is drawn. With no ground it just stands; new on the
+/// ground it stands too, and shows only as the one under it makes the room.
 class Glide extends SingleChildRenderObjectWidget {
-  Glide({super.key, required this.id, required Widget child})
-    : super(child: RepaintBoundary(child: child));
+  Glide({required this.id, required Widget child})
+    : super(
+        key: ValueKey(id),
+        child: RepaintBoundary(child: child),
+      );
 
   final Object id;
 
@@ -86,6 +91,7 @@ class _Places {
   final glides = <_RenderGlide>{};
   var _stands = <Object, Rect>{};
   var _from = <Object, Rect>{};
+  var _new = <Object>{};
 
   void _drawAgain() {
     for (final glide in glides) {
@@ -97,6 +103,20 @@ class _Places {
     final to = _stands[id], from = _from[id];
     if (to == null || from == null || !time.isAnimating) return to;
     return Rect.lerp(from, to, Motion.curve.transform(time.value));
+  }
+
+  /// How much of the height of a thing just come there is room for by now: its
+  /// foot keeps from the next one under it as far as when all stand. Null: all.
+  double? room(Object id) {
+    final at = _stands[id];
+    if (at == null || !time.isAnimating || !_new.contains(id)) return null;
+    double? room;
+    for (final MapEntry(key: under, value: to) in _stands.entries) {
+      if (to.top < at.bottom || _new.contains(under)) continue;
+      final now = at.height - (to.top - drawn(under)!.top);
+      if (room == null || now < room) room = now;
+    }
+    return room == null || room >= at.height ? null : math.max(0, room);
   }
 
   /// The ground was laid out: each thing now stands at [stands].
@@ -112,6 +132,11 @@ class _Places {
       (e) => _stands[e.key] != null && !_near(_stands[e.key]!, e.value),
     );
     if (moved) {
+      _new = {
+        for (final id in stands.keys)
+          if (_stands[id] == null || (time.isAnimating && _new.contains(id)))
+            id,
+      };
       _from = {for (final id in stands.keys) id: ?drawn(id)};
     }
     _stands = stands;
@@ -228,6 +253,16 @@ class _RenderGlide extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final room = _places?.room(id);
+    if (room != null) {
+      context.pushClipRect(
+        true,
+        offset,
+        Rect.fromLTWH(0, 0, stands.width, room),
+        super.paint,
+      );
+      return;
+    }
     final way = _way;
     if (way == null) return super.paint(context, offset);
     context.pushTransform(true, offset, way, super.paint);
