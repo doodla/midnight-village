@@ -112,8 +112,8 @@ Whichever of the three it is, it is as tall and ends in the small card you have 
 - **While What happened plays it is away:** the banner tells the steps, and the threads to the middle cards cross its
   place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the
   middle cards and the buttons stay where they are.
-- **What it may cost:** no hanged card is ever hidden by it. On the shortest phones and at text 1.6 it can push the
-  votes under the edge; the games are listed in `end_own_line_test.dart`.
+- **What it may cost:** in no recorded game does it hide a hanged card; ten players, two hanged and text 1.6 can. On the
+  shortest phones and at text 1.6 it can push votes under the edge; the games are listed in `end_own_line_test.dart`.
 
 ## 4. Copy
 
