@@ -12,7 +12,8 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    commit happens on release, on the same frame. A touch that is ignored still answers (it presses and returns);
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
-   rest: a touch finishes the motion and is that control's press. Every stage length is the table's setting.
+   rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
+   screen's (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some

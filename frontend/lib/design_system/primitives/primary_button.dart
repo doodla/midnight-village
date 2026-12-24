@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
@@ -277,7 +278,17 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       widget.phase == ButtonPhase.quiet ||
       widget.phase == ButtonPhase.on;
 
-  VoidCallback? get _onTap => switch (widget.phase) {
+  /// Its tap, once it has done something, told to the screen's [FootGuard].
+  VoidCallback? get _onTap {
+    final tap = _tap;
+    if (tap == null || !_acts) return tap;
+    return () {
+      FootGuardScope.of(context)?.acted();
+      tap();
+    };
+  }
+
+  VoidCallback? get _tap => switch (widget.phase) {
     ButtonPhase.ready => widget.busy ? null : widget.onPressed,
     ButtonPhase.quiet || ButtonPhase.on => widget.onPressed,
     ButtonPhase.locked => widget.onLockedTap,
