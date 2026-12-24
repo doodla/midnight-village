@@ -91,6 +91,9 @@ class RoleText {
   /// then "Wins".
   final List<RolePart> parts;
 
+  /// The "Wins" row, the last of [parts].
+  RolePart get wins => parts.last;
+
   /// The role's tag: its team, as the card in hand would play it, never the
   /// role's own name.
   String get tag => switch (role) {

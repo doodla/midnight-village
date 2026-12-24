@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_story.dart';
 
 import '../../helpers/contract/contract_samples.dart';
+import '../../helpers/sheet/became_samples.dart';
 import '../../helpers/sheet/night_record.dart';
 import '../../helpers/sheet/story_samples.dart';
 
@@ -20,10 +21,13 @@ extension on RoleId {
   String get canonical => name[0].toUpperCase() + name.substring(1);
 }
 
-NightStory _story(String night) =>
-    NightStory.of(NightReport.fromMe(allNights[night]!()));
+/// Every recorded night, and hers joined from recorded entries.
+final _told = {...allNights, ...joinedNights};
 
-NightRecord _record(String night) => NightRecord(allNights[night]!());
+NightStory _story(String night) =>
+    NightStory.of(NightReport.fromMe(_told[night]!()));
+
+NightRecord _record(String night) => NightRecord(_told[night]!());
 
 /// A card as the record writes it: "Ben:Seer", "Left:down".
 String _card(StoryCard c) => card(c.label, c.role?.canonical);
@@ -39,12 +43,16 @@ List<StoryCard> _othersOf(NightStory s) => [
 /// would pass for ever).
 List<String> _nights(bool Function(NightRecord r) test) {
   final nights = [
-    for (final n in allNights.keys)
+    for (final n in _told.keys)
       if (test(_record(n))) n,
   ];
   if (nights.isEmpty) throw StateError('a rule with no night to hold it');
   return nights;
 }
+
+/// One of a role, in a sentence: "a Seer", "an Insomniac".
+String _one(String role) =>
+    '${RegExp('^[AEIOU]').hasMatch(role) ? 'an' : 'a'} $role';
 
 bool _acts(NightRecord r, String type) => r.acts.any((e) => e.type == type);
 
@@ -72,7 +80,7 @@ void main() {
     expect(nightSamples.values.toSet().containsAll(recorded), isTrue);
   });
 
-  for (final night in allNights.keys) {
+  for (final night in _told.keys) {
     test('$night: this phone is on top as dealt, the other cards are what '
         'the record shows', () {
       final story = _story(night);
@@ -164,7 +172,14 @@ void main() {
         final copy = story.rows.first[1];
         expect(copy.label, record.copiedName);
         expect(copy.role?.canonical, record.copiedRole);
-        expect(story.line.text, startsWith('You copied ${record.copiedName}'));
+        expect(
+          story.line.text,
+          startsWith(
+            record.copyWentOn
+                ? 'You became ${_one(record.copiedRole!)}'
+                : 'You copied ${record.copiedName}',
+          ),
+        );
       });
 
       test('$night: then her copy\'s own rule: its entries show the cards '
@@ -176,6 +191,75 @@ void main() {
         expect(shown..sort(), rest..sort());
       });
     }
+
+    for (final night in _nights((r) => r.isDoppelganger && r.copy != null)) {
+      test('$night: her own card is the role she copied over her strip, as '
+          'the end board draws it', () {
+        final you = _story(night).cardAt(NightStory.youRef);
+        expect(you.role, RoleId.doppelganger);
+        expect(you.face?.canonical, _record(night).copiedRole);
+      });
+    }
+
+    test('one whose copy did nothing else reads that she became the role', () {
+      final quiet = _nights(
+        (r) => r.isDoppelganger && r.copy != null && r.acts.isEmpty,
+      );
+      for (final night in quiet) {
+        final record = _record(night);
+        expect(
+          _story(night).line.text,
+          'You copied ${record.copiedName} and became '
+          '${_one(record.copiedRole!)}.',
+          reason: night,
+        );
+      }
+    });
+
+    test('one who copied the Insomniac: still her card plays as the '
+        'Insomniac, or the card she has now by its own name', () {
+      final night = _nights(
+        (r) => r.isDoppelganger && _acts(r, 'insomniac'),
+      ).first;
+      Map<String, dynamic> endingAs(String role) {
+        final me = _told[night]!();
+        for (final e in (me['night_results'] as List).cast<Map>()) {
+          if (e['action_type'] == 'insomniac') {
+            (e['revealed_info'] as Map)['current_role'] = role;
+          }
+        }
+        return me;
+      }
+
+      final name = _record(night).copiedName;
+      NightStory story(String role) =>
+          NightStory.of(NightReport.fromMe(endingAs(role)));
+      StoryCard now(NightStory s) =>
+          _othersOf(s).singleWhere((c) => c.who == StoryWho.now);
+
+      final kept = story('Doppelganger');
+      expect(kept.line.text, 'You copied $name and are still an Insomniac.');
+      expect(now(kept).face, RoleId.insomniac);
+      expect(now(kept).role, RoleId.doppelganger);
+
+      final moved = story('Seer');
+      expect(moved.line.text, 'You copied $name; your card now: Seer.');
+      expect(now(moved).face, RoleId.seer);
+      expect(now(moved).role, RoleId.seer);
+    });
+
+    test('no other card in any night has a face that is not its role', () {
+      for (final night in _told.keys) {
+        final story = _story(night);
+        for (final c in _othersOf(story)) {
+          if (c.who == StoryWho.now) continue;
+          expect(c.face, c.role, reason: '$night: $c');
+        }
+        if (_record(night).isDoppelganger) continue;
+        final you = story.cardAt(NightStory.youRef);
+        expect(you.face, you.role, reason: night);
+      }
+    });
 
     test(
       'one whose look timed out has the story of the copy the server made',
@@ -238,7 +322,7 @@ void main() {
   });
 
   group('the one sentence', () {
-    for (final night in allNights.keys) {
+    for (final night in _told.keys) {
       test('$night: one sentence, with the names and roles the record '
           'gives it, and no one else', () {
         final story = _story(night);
@@ -293,7 +377,7 @@ void main() {
     });
 
     test('threads join cards the story has', () {
-      for (final night in allNights.keys) {
+      for (final night in _told.keys) {
         final story = _story(night);
         for (final link in story.links) {
           for (final ref in [link.from, link.to, ?link.pair]) {
