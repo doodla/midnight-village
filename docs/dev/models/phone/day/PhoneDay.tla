@@ -379,6 +379,11 @@ ScreenConverges == <>[](Screen = Truth)
 OutcomeLoads == (snap.st = 2 /\ table.game = 1 /\ table.status = "finished") ~> (outcome = "loaded" \/ table.status # "finished" \/ table.game # 1)
 \* a lane's taps are stored by then: a run that asks only for their order stops here
 BeforeResults == sv < 2
+\* one Ready, one pick, the vote given: the taps an evening without a clock needs (no tap is
+\* fair, so leaving the others out hides nothing of what must happen)
+OnePick == taps' # taps =>
+  /\ snap.st = 0 => ~Me.ready
+  /\ snap.st = 1 /\ Me.vote # "none" => \E r \in {cur'["vote"].req, que'["vote"]} : r # NoReq /\ r.lock
 \* no tap that a table without a clock waits for is lost: the game goes on by itself
 GivenVoteEnds == (snap.st = 1 /\ Me.locked) ~> (sv = 2)
 ReadyEnds == (snap.st = 0 /\ Me.ready) ~> (sv >= 1 \/ ~Me.ready)
