@@ -19,8 +19,8 @@ contact sheets of the ones that changed (frontend/tool/handover_sheet.py).
   another run holds. A killed run's `.drawing-<pid>` folder goes on the next run.
 - This change's side is kept the same way, under a key of its own (`own_key`: the same
   files at its commit, and the tools that draw), so a new commit that touches nothing the
-  pictures are drawn from draws none of them again. It is kept only when the worktree held
-  exactly that commit before and after the drawing, and never serves as main's side.
+  pictures are drawn from draws none of them again. It never serves as main's side.
+- Both sides are drawn from checkouts of their commits (`checkout`), not the worktree.
 - A part of this change's side that failed is drawn again on the next run.
 - Each side is drawn by the Flutter its frontend/pubspec.yaml pins (tool/drawn_from.py's
   `flutter_for`), so a change that moves Flutter shows what the new one draws differently.
@@ -56,7 +56,8 @@ SIZES = ((412, 915), (360, 640))
 WORKERS = 2
 # Fewer states than this to a process and its start costs more than sharing saves.
 MIN_SHARD = 20
-KEEP = 2  # of main's keys, and as many of changes' own
+KEEP = 2
+KEEP_OWN = 3  # changes' own: several branches are built on one machine
 OWN = "own-"
 START_SECONDS = 12
 STATE_SECONDS = {412: 0.97, 360: 0.6}
@@ -153,10 +154,13 @@ def store() -> Path:
     )
 
 
-def main_key(base: str) -> str:
-    look = (ROOT / drawn_from.LOOK).read_text()
+def look_at(head: str) -> str:
+    return git("show", f"{head or 'HEAD'}:{drawn_from.LOOK}").stdout
+
+
+def main_key(base: str, head: str = "") -> str:
     how = " ".join(command(["<states>"], 0, 0, Path("<out>")))
-    return drawn_from.main_key(ROOT, base, look, how)
+    return drawn_from.main_key(ROOT, base, look_at(head), how)
 
 
 def own_key(head: str) -> str:
@@ -164,14 +168,8 @@ def own_key(head: str) -> str:
     by this change's); a change to them must draw its own side again."""
     files = drawn_from.tree(ROOT, head)
     tools = " ".join(files.get(t, "") for t in drawn_from.TOOLS)
-    return f"{OWN}{main_key(head)}-{hashlib.sha256(tools.encode()).hexdigest()[:8]}"
-
-
-def holds_exactly(head: str) -> bool:
-    """The worktree is `head`: nothing edited, nothing git does not know."""
-    now = git("rev-parse", "HEAD", check=False).stdout.strip()
-    differs = git("status", "--porcelain", "--untracked-files=all", check=False)
-    return bool(head) and now == head and not (differs.returncode or differs.stdout)
+    key = main_key(head, head)
+    return f"{OWN}{key}-{hashlib.sha256(tools.encode()).hexdigest()[:8]}"
 
 
 @contextlib.contextmanager
@@ -215,20 +213,32 @@ def clean_killed(folder: Path) -> None:
             shutil.rmtree(drawing, ignore_errors=True)
 
 
-def base_checkout(base: str) -> Path:
-    """main, as this branch left it, checked out once and reused (as `just look`)."""
-    held = ROOT / "frontend" / "build" / "look" / "base"
+def checkout(name: str, commit: str) -> Path:
+    """`commit`'s own files, checked out once and reused: a picture is drawn from these,
+    never from the worktree, which can be edited while it is drawn."""
+    held = ROOT / "frontend" / "build" / "look" / name
     at = subprocess.run(
         ["git", "-C", str(held), "rev-parse", "HEAD"], capture_output=True, text=True
     )
-    if at.stdout.strip() != base:
+    if at.stdout.strip() != commit:
         git("worktree", "remove", "--force", str(held), check=False)
         git("worktree", "prune", check=False)
         held.parent.mkdir(parents=True, exist_ok=True)
-        git("worktree", "add", "-q", "--detach", str(held), base)
-    look = drawn_from.LOOK
-    (held / look).write_text((ROOT / look).read_text())
+        git("worktree", "add", "-q", "--detach", str(held), commit)
+    for undo in (["reset", "-q", "--hard"], ["clean", "-fdq"]):
+        subprocess.run(["git", "-C", str(held), *undo], check=True)
     return held
+
+
+def base_checkout(base: str, head: str) -> Path:
+    """main, as this branch left it, drawn by this change's own drawing."""
+    held = checkout("base", base)
+    (held / drawn_from.LOOK).write_text(look_at(head))
+    return held
+
+
+def head_checkout(head: str) -> Path:
+    return checkout("head", head)
 
 
 def command(
@@ -346,6 +356,10 @@ def keep_main(drawing: Path, folder: Path) -> None:
     shutil.rmtree(drawing, ignore_errors=True)
 
 
+def filled(key: Path) -> bool:
+    return any(key.glob("*/*.png"))
+
+
 def link(source: Path, target: Path) -> None:
     try:
         os.link(source, target)
@@ -354,18 +368,19 @@ def link(source: Path, target: Path) -> None:
 
 
 def prune(keep: Path) -> None:
-    """The newest KEEP keys of `keep`'s kind (main's, or changes' own) stay, by when a run
-    last used them; `keep`, and any key another hand-over holds (`hold`), always do."""
+    """The newest KEEP keys of main's (KEEP_OWN of changes' own, when `keep` is one) stay,
+    by when a run last used them, one with no picture last; `keep`, and any key another
+    hand-over holds (`hold`), always do."""
     own = keep.name.startswith(OWN)
     used = {}
     for p in store().iterdir():
         if p.is_dir() and p != keep and p.name.startswith(OWN) == own:
             try:
-                used[p] = p.stat().st_mtime
+                used[p] = (filled(p), p.stat().st_mtime)
             except FileNotFoundError:  # another hand-over's prune just removed it
                 continue
-    keys = sorted(used, key=lambda p: -used[p])
-    for old in keys[max(0, KEEP - 1) :]:
+    keys = sorted(used, key=used.__getitem__, reverse=True)
+    for old in keys[max(0, (KEEP_OWN if own else KEEP) - 1) :]:
         lock = old.parent / f"{old.name}.lock"
         fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
         try:
@@ -385,10 +400,11 @@ def seconds(states: list[str], base: str, head: str = "") -> int:
     """How long the drawing takes: the states of each side not kept yet (all of a
     side whose commit is not here yet)."""
     sides = []
-    for key_of, commit in ((own_key, head), (main_key, base)):
+    for key_of in (lambda: own_key(head), lambda: main_key(base, head)):
         try:
-            sides.append(store() / key_of(commit))
-        except subprocess.CalledProcessError:
+            sides.append(store() / key_of())
+        # no such commit here; or its Flutter is not, which the drawing step says
+        except subprocess.CalledProcessError, RuntimeError:
             sides.append(store() / "unknown")
     work = 0.0
     for width, height in SIZES:
@@ -400,7 +416,7 @@ def seconds(states: list[str], base: str, head: str = "") -> int:
     return round(work / (SPEEDUP if WORKERS > 1 else 1) + sheets)
 
 
-def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
+def pictures(states: list[str], base: str, out: Path, head: str) -> dict:
     """Draws `states` from this change, and from main those not kept yet, at each size;
     then the sheets. {"changed": [...], "missing": [...], "sheets": [...], "new": [...]}
 
@@ -408,17 +424,16 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
     is stopped part way (a shell that ends a command after ten minutes) does not draw it
     again. Main's key is held while in use, so another hand-over's prune never takes it;
     a state main has whose picture is not in the key is a failure, never "new"."""
-    run = out / f"run-{head[:12] or 'now'}"
+    run = out / f"run-{head[:12]}"
     for other in out.glob("run*"):
         if other != run:
             subprocess.run(["rm", "-rf", str(other)])
-    key = store() / main_key(base)
-    own = store() / own_key(head) if holds_exactly(head) else None
-    with hold(key), hold(own) if own else contextlib.nullcontext():
+    key, own = store() / main_key(base, head), store() / own_key(head)
+    with hold(key), hold(own):
         shots, lost = draw_beside_main(states, base, run, key, own, head)
-        prune(key)
-        if own:
-            prune(own)
+        for held in (key, own):
+            if filled(held):  # a run that drew nothing costs no other its pictures
+                prune(held)
     for state, size in lost:
         print(
             f"{key / size / state}.png: main has {state} but its picture is not kept."
@@ -431,14 +446,14 @@ def pictures(states: list[str], base: str, out: Path, head: str = "") -> dict:
     return shots
 
 
-def take_own(own: Path | None, after: Path, size: str, states: list[str]) -> list[str]:
+def take_own(own: Path, after: Path, size: str, states: list[str]) -> list[str]:
     """Puts this change's pictures that are kept into `after`; the states still to draw."""
     shutil.rmtree(after, ignore_errors=True)
     after.mkdir(parents=True)
     left = []
     for state in states:
-        png = own / size / f"{state}.png" if own else None
-        if png is None or not png.is_file():
+        png = own / size / f"{state}.png"
+        if not png.is_file():
             left.append(state)
             continue
         for source in (png, png.with_suffix(".words")):
@@ -462,25 +477,25 @@ def keep_own(own: Path, after: Path, size: str, states: list[str]) -> None:
 
 
 def draw_beside_main(
-    states: list[str], base: str, run: Path, key: Path, own: Path | None, head: str
+    states: list[str], base: str, run: Path, key: Path, own: Path, head: str
 ) -> tuple[dict, list[tuple[str, str]]]:
     """The sheets, and (state, size) for each state main has but whose picture is not
     in the key."""
     # each side's Flutter found before anything is drawn: one missing says how to get it
-    drawn_from.flutter_for(drawn_from.pin_in(ROOT))
+    drawn_from.flutter_for(drawn_from.pin_at(ROOT, head))
     drawn_from.flutter_for(drawn_from.pin_at(ROOT, base))
     passes, mains, kept_count = [], [], 0
     fresh: dict[str, list[str]] = {}
     for width, height in SIZES:
         size = f"{width}x{height}"
-        done = run / size / "after.done"
+        done = run / size / "after.drawn"
         if done.is_file() and done.read_text() == ",".join(states):
             print(f"   this change at {size}: drawn on this commit already", flush=True)
         else:
             dest, what = run / size / "after", f"this change at {size}"
             fresh[size] = take_own(own, dest, size, states)
             if fresh[size]:
-                passes.append((ROOT, fresh[size], width, height, dest, what, False))
+                passes.append((None, fresh[size], width, height, dest, what, False))
         folder = key / size
         folder.mkdir(parents=True, exist_ok=True)
         clean_killed(folder)
@@ -497,9 +512,10 @@ def draw_beside_main(
         f" {sum(map(len, fresh.values()))}; drawing the rest, {WORKERS} at once",
         flush=True,
     )
-    if mains:
-        held = base_checkout(base)
-        passes = [(p[0] or held, *p[1:]) for p in passes]
+    # (a pass whose parts have folders of their own is main's)
+    main = base_checkout(base, head) if mains else None
+    ours = head_checkout(head) if len(passes) > len(mains) else None
+    passes = [(main if p[6] else ours, *p[1:]) for p in passes]
     drew = draw_all(passes)
     for drawing, folder in mains:
         keep_main(drawing, folder)
@@ -507,11 +523,10 @@ def draw_beside_main(
     for width, height in SIZES:
         size = f"{width}x{height}"
         (run / size).mkdir(parents=True, exist_ok=True)
-        ours = [ok for part, ok in drew if part[0] == ROOT and part[2] == width]
-        if size in fresh and all(ours):
-            (run / size / "after.done").write_text(",".join(states))
-            if own and fresh[size] and holds_exactly(head):
-                keep_own(own, run / size / "after", size, fresh[size])
+        whole = all(ok for part, ok in drew if not part[6] and part[2] == width)
+        if size in fresh and whole:
+            (run / size / "after.drawn").write_text(",".join(states))
+            keep_own(own, run / size / "after", size, fresh[size])
         before = run / size / "before"
         shutil.rmtree(before, ignore_errors=True)
         before.mkdir(parents=True)
