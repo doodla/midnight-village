@@ -45,7 +45,8 @@ usage: tool/deployed_check.py --api https://<server> [--app https://<app>]
 With --deep (the watch between merges) it also asks /api/health/?deep=1
 (deployed_deep.py: asked twice before it is red).
 Without --app the app steps are skipped (a local server, the backend's test).
-Exit 0 when everything holds; 1 with one line per failed step.
+Exit 0 when everything holds; 1 with one line per failed step. A step's line ends
+with its seconds.
 """
 
 import argparse
@@ -513,12 +514,13 @@ def run(
         )
     failures = []
     for name, step in steps:
+        began = time.monotonic()
         try:
             step()
-            print(f"ok    {name}")
+            print(f"ok    {name} ({time.monotonic() - began:.1f} s)")
         except Exception as e:  # noqa: BLE001 (however it breaks, it is this step's failure)
             said = e if isinstance(e, Failed) else repr(e)
-            print(f"FAIL  {name}: {said}")
+            print(f"FAIL  {name}: {said} ({time.monotonic() - began:.1f} s)")
             failures.append(f"{name}: {said}")
             if name == "the merged commit is live":
                 # No deploy arrived (Vercel skipped it, or it failed): the rest

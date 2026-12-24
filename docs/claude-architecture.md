@@ -86,6 +86,7 @@ Dart off PATH, so a guardrail test that needs them fails here too; a test that n
 It also gives the tests git settings that sign nothing: signing a throwaway commit takes 80 ms in a cloud session.
 The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
+Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
