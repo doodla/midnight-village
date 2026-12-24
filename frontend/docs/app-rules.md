@@ -92,7 +92,9 @@ touch the thing its rule is about.
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **Taps change what others can see at once, never on the response, through the one `Outbox`; a choose is never sent twice for a turn.**
+- **Taps change what others can see at once, never on the response, through the one `Outbox`;
+  without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
+  one choose a turn, however many copies.**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
@@ -109,7 +111,7 @@ touch the thing its rule is about.
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
 - **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
   Art for secrets is readied at start so a reveal fetches nothing: at once on a phone that had a seat, else behind 01,
-  one picture a frame, 02's strip first, the rest at once on Start, Join or a table named (`SkinLoader`).
+  one picture a frame, 02's strip first, the rest at once on Start, Join or a table named, before its game is read (`SkinLoader`).
   "My night" on 08 is held too, and shows on the board, from its top, only while held.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover

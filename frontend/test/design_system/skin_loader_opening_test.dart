@@ -4,12 +4,14 @@
 // has them at once.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/opening_pace.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -21,15 +23,22 @@ import '../helpers/drawn_frames.dart';
 final _skin = SkinId.fallback.skin;
 final _door = _skin.art.streetDoor;
 
-/// The app's files, noting each picture asked for; [lost] never comes.
+/// The app's files, noting each picture asked for; [lost] never comes, [bad]
+/// comes as a page of a Wi-Fi's sign-in, and the list of them all
+/// ([AssetManifest], behind every picture's key) fails while [listLost].
 class _Files extends AssetBundle {
   final asked = <String>[];
   String? lost;
+  String? bad;
+  var listLost = false;
 
   @override
   Future<ByteData> load(String key) async {
     if (key.contains('/skins/')) asked.add(key);
     if (key == lost) throw Exception('lost');
+    if (key == bad) {
+      return ByteData.sublistView(utf8.encode('<html>Sign in</html>'));
+    }
     return rootBundle.load(key);
   }
 
@@ -37,14 +46,17 @@ class _Files extends AssetBundle {
   Future<T> loadStructuredBinaryData<T>(
     String key,
     FutureOr<T> Function(ByteData data) parser,
-  ) => rootBundle.loadStructuredBinaryData(key, parser);
+  ) async {
+    if (listLost) throw Exception('the list is lost');
+    return rootBundle.loadStructuredBinaryData(key, parser);
+  }
 }
 
 class _Start {
-  _Start(this.tester);
+  _Start(this.tester, [_Files? files]) : files = files ?? _Files();
 
   final WidgetTester tester;
-  final files = _Files();
+  final _Files files;
   late final bundle = LoadOnceBundle(files);
   late final loader = SkinLoader(bundle: bundle, devicePixelRatio: () => 1);
   var isIn = false;
@@ -52,10 +64,25 @@ class _Start {
 
   late final DrawnFrames _frames;
 
-  Future<void> open({bool behindOpening = true}) async {
+  /// [first]: done with the key of 01's picture, before anything draws it.
+  /// Without [shown] no screen draws it at all.
+  Future<void> open({
+    bool behindOpening = true,
+    bool shown = true,
+    void Function(Object key)? first,
+  }) async {
     imageCache
       ..clear()
       ..clearLiveImages();
+    if (first != null) {
+      final box = _door.decodeSteps(1).first;
+      final config = ImageConfiguration(bundle: bundle, devicePixelRatio: 1);
+      first(
+        (await tester.runAsync(
+          () => _door.decodedFor(box, 1).obtainKey(config),
+        ))!,
+      );
+    }
     await tester.runAsync(() async {
       loader
           .prepare(_skin, behindOpening: behindOpening)
@@ -67,7 +94,10 @@ class _Start {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: DefaultAssetBundle(bundle: bundle, child: ArtPicture(_door)),
+        child: DefaultAssetBundle(
+          bundle: bundle,
+          child: shown ? ArtPicture(_door) : const SizedBox(),
+        ),
       ),
     );
   }
@@ -87,6 +117,22 @@ class _Start {
       await frames(1);
     }
     expect(done(), isTrue);
+  }
+
+  /// The frames asked for, drawn as fast as they can be, until the app has
+  /// been at rest a while, or [most]; how many there were.
+  Future<int> framesAsked({required int most}) async {
+    var asked = 0;
+    for (var still = 0; asked < most && still < 100; still++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 2)),
+      );
+      if (!tester.binding.hasScheduledFrame) continue;
+      still = 0;
+      asked++;
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    return asked;
   }
 
   /// The engine's word that the frames so far have been drawn.
@@ -136,6 +182,30 @@ void main() {
     expect(start.isIn, isFalse, reason: 'the install would run beside 01');
 
     start.drawn();
+    await start.until(() => start.allDecoded);
+    expect(await start.secrets(), all);
+  });
+
+  testWidgets('01\'s picture is decoded before the first secret\'s is, 01\'s '
+      'frames drawn meanwhile or not', (tester) async {
+    final start = _Start(tester);
+    final picture = Completer<ImageInfo>();
+    await start.open(
+      first: (key) => imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(picture.future),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await start.frames(10);
+      start.drawn();
+    }
+    expect(await start.secrets(), 0, reason: 'decoded beside 01\'s picture');
+    expect(start.isIn, isFalse);
+
+    final image = await tester.runAsync(() => createTestImage());
+    picture.complete(ImageInfo(image: image!));
+    await start.behind01();
     await start.until(() => start.allDecoded);
     expect(await start.secrets(), all);
   });
@@ -262,4 +332,56 @@ void main() {
     expect(start.isIn, isTrue);
     expect(await start.secrets(), all);
   });
+
+  for (final back in [true, false]) {
+    testWidgets('the list of the app\'s files lost, '
+        '${back ? 'then there again' : 'for good'}: at a table the preparation '
+        'still ends${back ? ', the secrets\' pictures in' : ''}', (
+      tester,
+    ) async {
+      final start = _Start(tester)..files.listLost = true;
+      await start.open(shown: false);
+      await start.frames(10);
+      if (back) start.files.listLost = false;
+      await start.frames(10);
+      expect(start.allDecoded, isFalse);
+
+      SkinLoader.hurry();
+      await start.until(() => start.allDecoded && start.isIn);
+      start.files.listLost = false;
+      expect(await start.secrets(), back ? all : 0);
+    });
+  }
+
+  testWidgets('the list lost while the secrets\' pictures come, one a frame: '
+      'the preparation still ends', (tester) async {
+    final start = _Start(tester);
+    await start.open();
+    await start.behind01();
+    start.files.listLost = true;
+    await start.until(() => start.allDecoded);
+    expect(start.isIn, isTrue);
+  });
+
+  for (final (what, files) in [
+    ('the engine never says what it has drawn', _Files()),
+    ('01\'s picture is no picture', _Files()..bad = _door.path),
+  ]) {
+    testWidgets('$what: the frames asked for end, the secrets\' pictures '
+        'come, and the install', (tester) async {
+      ArtPicture.debugOnError = null;
+      final start = _Start(tester, files);
+      await start.open();
+      final asked = await start.framesAsked(most: 2 * framesForReport);
+      tester.takeException();
+      expect(
+        asked,
+        inInclusiveRange(framesForReport, framesForReport + 2 * all),
+      );
+      expect(start.isIn, isTrue);
+      expect(start.allDecoded, isTrue);
+      expect(await start.secrets(), all);
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+    });
+  }
 }

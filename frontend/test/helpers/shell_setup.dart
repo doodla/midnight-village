@@ -48,7 +48,7 @@ import 'mock_websocket.dart';
 import 'live_game_setup.dart'
     show httpDate, sampleClockStart, stopwatchOf, tableOf, testHealTiming;
 
-export 'live_game_setup.dart' show recordedMe, sampleClockStart;
+export 'live_game_setup.dart' show recordedMe, sampleClockStart, testHealTiming;
 
 /// The rebuilt shell ([TableShell]) on one phone of a recorded game, in the
 /// app's theme, every answer a recorded server payload: the strict HTTP mock

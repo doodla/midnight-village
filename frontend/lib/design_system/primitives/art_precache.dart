@@ -160,8 +160,9 @@ Future<void> precacheArt(
 }
 
 /// Waits for [image] as the screen up now is decoding it, at whichever of its
-/// sizes; false, at once, when no screen has asked for it yet. True once it
-/// is in, or cannot be decoded.
+/// sizes; false, at once, when no screen has asked for it yet, or when the
+/// list of the app's files, behind every picture's key, cannot be read. True
+/// once it is in, or cannot be decoded.
 Future<bool> decodedByScreen(
   ArtImage image, {
   required double devicePixelRatio,
@@ -173,14 +174,30 @@ Future<bool> decodedByScreen(
   );
   for (final box in image.decodeSteps(devicePixelRatio)) {
     final provider = image.decodedFor(box, devicePixelRatio);
-    final key = await provider.obtainKey(config);
-    if (!PaintingBinding.instance.imageCache.statusForKey(key).tracked) {
+    final key = await _keyOf(provider, config);
+    if (key == null ||
+        !PaintingBinding.instance.imageCache.statusForKey(key).tracked) {
       continue;
     }
     await _resolve(provider, config, image.path);
     return true;
   }
   return false;
+}
+
+/// [provider]'s key in the image cache; null when the list of the app's
+/// files it is made from cannot be read now. The picture's own key is asked
+/// for first: a [ResizeImage] never answers when that one fails.
+Future<Object?> _keyOf(
+  ImageProvider provider,
+  ImageConfiguration config,
+) async {
+  try {
+    if (provider is ResizeImage) await provider.imageProvider.obtainKey(config);
+    return await provider.obtainKey(config);
+  } on Object {
+    return null;
+  }
 }
 
 /// Test hook: told the cache key of each picture a [precacheArt] `paced` run
@@ -195,27 +212,23 @@ Future<void> _oneByOne(
   bool Function() stop,
 ) async {
   final cache = PaintingBinding.instance.imageCache;
-  final later = <(ImageProvider, String, Object)>[];
+  final later = <(ImageProvider, String)>[];
   for (final (provider, path) in decodes) {
     if (stop()) return;
-    final Object key;
-    try {
-      key = await provider.obtainKey(config);
-    } on Object {
-      continue;
-    }
-    final status = cache.statusForKey(key);
-    if (status.pending) {
+    final key = await _keyOf(provider, config);
+    final status = key == null ? null : cache.statusForKey(key);
+    if (key != null && status!.pending) {
       debugPacedDecode?.call(key);
       await _resolve(provider, config, path);
-    } else if (!status.tracked) {
-      later.add((provider, path, key));
+    } else if (status == null || !status.tracked) {
+      later.add((provider, path));
     }
   }
-  for (final (provider, path, key) in later) {
+  for (final (provider, path) in later) {
     if (before != null) await before();
     if (stop()) return;
-    if (cache.statusForKey(key).tracked) continue;
+    final key = await _keyOf(provider, config);
+    if (key == null || cache.statusForKey(key).tracked) continue;
     debugPacedDecode?.call(key);
     await _resolve(provider, config, path);
     await SchedulerBinding.instance.endOfFrame;
@@ -227,8 +240,24 @@ Future<void> _resolve(
   ImageConfiguration config,
   String path,
 ) {
+  final source = provider is ResizeImage ? provider.imageProvider : provider;
   final done = Completer<void>();
-  final stream = provider.resolve(config);
+  // Without its key ([_keyOf]) it costs that picture.
+  source
+      .obtainKey(config)
+      .then<void>(
+        (_) => _listen(provider.resolve(config), config, path, done),
+        onError: (Object _) => done.complete(),
+      );
+  return done.future;
+}
+
+void _listen(
+  ImageStream stream,
+  ImageConfiguration config,
+  String path,
+  Completer<void> done,
+) {
   late final ImageStreamListener listener;
   void finish() {
     if (done.isCompleted) return;
@@ -249,5 +278,4 @@ Future<void> _resolve(
     },
   );
   stream.addListener(listener);
-  return done.future;
 }

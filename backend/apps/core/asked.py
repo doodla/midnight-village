@@ -5,19 +5,23 @@ A phone may put ``"asked": <int>`` in a request: when the tap was made on that
 phone, in milliseconds since the Unix epoch by the phone's own clock (never a
 count from app start, which would start again with the app), strictly increasing
 per phone, at most 2**53 - 1 (what every phone's JSON number holds exactly). The server never compares
-it with its own clock, only with the newest ``asked`` it applied for the same
+it with its own clock, only with the highest ``asked`` it judged for the same
 thing (a lane), kept as an entry ``[scope, asked]``:
 
 - a lobby settings key or practice: ``Lobby.asked[key] = [user_id, asked]``;
 - a game lane (``vote``, ``ready``): ``PlayerRole.asked[lane] = [stage, asked]``.
 
 ``PlayerRole.asked["gone"]`` is no lane of taps: the drop the table was told of
-(``apps/onuw/readiness.GONE_TOLD``). ``noted`` keeps it like any other entry.
+(``apps/onuw/readiness.GONE_TOLD``); nor is ``["read"]``: the stamp of a phone heard
+without a socket (``ONLY_READ`` there), and ``["left"]``: when a phone waited for again
+had left (``LEFT``). ``noted`` keeps them like any other entry.
 
 A request is STALE when the stored entry has the same scope (the same user; the
-same stage) and a GREATER ``asked``: it was tapped before a tap already applied,
+same stage) and a GREATER ``asked``: it was tapped before a tap already judged,
 so it changes nothing and is answered ``409 stale_request``. An equal ``asked``
-is the same tap sent again (not stale). Another scope is never compared: a host
+is the same tap sent again (not stale). A request that changes nothing (a given vote
+given again) is judged and noted like any other; one refused for another reason
+is not noted. Another scope is never compared: a host
 handover, or a new stage, starts afresh. A request without ``asked`` (an older
 phone) is never stale and leaves the entries as they are.
 
@@ -39,7 +43,7 @@ BAD_DETAIL = "asked must be a whole number (when the phone was tapped)."
 
 
 class StaleRequestError(Exception):
-    """A request tapped before one already applied: nothing changes. ``newest``
+    """A request tapped before one already judged: nothing changes. ``newest``
     is the stored ``asked`` it lost to (the requester's own, for its own lane)."""
 
     def __init__(self, newest: int) -> None:

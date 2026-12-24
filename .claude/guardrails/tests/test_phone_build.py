@@ -410,7 +410,7 @@ class AsTheLiveHost(unittest.TestCase):
         for one in asked:
             one.join(BOUND)
         took = time.monotonic() - began
-        lines = [json.loads(x) for x in self.log.read_text().splitlines()]
+        lines = self.logged(2)
         self.assertEqual([x[2:4] for x in lines], [["/assets/art.webp", 200]] * 2)
         sent = sum(x[4] for x in lines)
         self.assertGreater(sent, 2 * len(self.WORDS))

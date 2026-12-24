@@ -515,6 +515,7 @@ void main() {
         ..answer('GET', '/me/table/', tableOf(_me))
         ..answer('GET', _mePath, _me);
       final table = phone.http.hold(method: 'GET', path: '/me/table/');
+      final game = phone.http.hold(method: 'GET', path: _mePath);
       final loader = SkinLoader(devicePixelRatio: () => 1);
       var ready = false;
       await tester.runAsync(() async {
@@ -539,14 +540,16 @@ void main() {
       expect(ready, isFalse, reason: 'nothing named a table yet');
 
       table.releaseAll();
+      for (var i = 0; i < 100 && !ready; i++) {
+        await frames(1);
+      }
+      expect(ready, isTrue, reason: 'before its game is read');
+      expect(find.byType(YourCardScreen), findsNothing);
+      game.releaseAll();
       await _until(
         tester,
         () => find.byType(YourCardScreen).evaluate().isNotEmpty,
       );
-      for (var i = 0; i < 100 && !ready; i++) {
-        await frames(1);
-      }
-      expect(ready, isTrue);
       await phone.close(tester);
     });
 

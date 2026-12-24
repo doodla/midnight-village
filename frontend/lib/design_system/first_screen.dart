@@ -14,9 +14,10 @@ abstract final class FirstScreen {
 
   /// Completes once the first screen is drawn, by the engine's report: 01 or
   /// the opening wait with [picture] in it (or without, when it is lost), or
-  /// a screen that can be used without it ([shown]). The first touch or key
-  /// on a screen completes it at once, whatever is still to come, so nothing
-  /// that never arrives keeps a screen covered.
+  /// a screen that can be used without it ([shown]). An engine that reports
+  /// nothing is waited for no longer than [framesForReport] frames. The first
+  /// touch or key on a screen completes it at once, whatever is still to
+  /// come, so nothing that never arrives keeps a screen covered.
   static Future<void> opening(
     ArtImage picture, {
     required AssetBundle bundle,

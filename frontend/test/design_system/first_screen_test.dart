@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/first_screen.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
+import 'package:midnight_village/design_system/opening_pace.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
@@ -178,6 +179,26 @@ void main() {
     await opening.drawn();
     expect(opening.gone, isTrue);
   });
+
+  for (final usable in [false, true]) {
+    testWidgets('an engine that never says what it has drawn: the mark still '
+        'goes from ${usable ? 'a table\'s screen' : '01'}, after a count of '
+        'frames', (tester) async {
+      final opening = _Opening(tester);
+      await opening.open();
+      opening.files.answer.complete();
+      await opening.show(usable: usable);
+      await opening.frames(30);
+      expect(opening.gone, isFalse, reason: 'the engine may still be drawing');
+
+      for (var i = 0; i < 2 * framesForReport && !opening.gone; i++) {
+        await tester.runAsync(() async {});
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(opening.gone, isTrue);
+      expect(opening.failed, isNull);
+    });
+  }
 
   testWidgets('later screens say nothing to anyone', (tester) async {
     FirstScreen.shown(usable: true);

@@ -159,6 +159,11 @@ def whole(key, **values):
     return words().whole(key, **values)
 
 
+def ready_shows(table):
+    """04 and 08 once this phone alone is ready: a check and the count."""
+    return [say("CommonCopy.readyDone"), say("CommonCopy.progress", d=1, n=table.seats)]
+
+
 @contextlib.contextmanager
 def keys_only():
     _KEYS_ONLY.append(True)
