@@ -253,7 +253,8 @@ class AtTableView extends StatelessWidget {
         child: const SizedBox.shrink(),
       ),
     );
-    if ((leave ?? false) && context.mounted) onLeave?.call();
+    if (!context.mounted) return;
+    (leave ?? false) ? onLeave?.call() : ControlTaps.instance.other();
   }
 
   /// The deal button's words, from the server's verdict ([DealState]): a

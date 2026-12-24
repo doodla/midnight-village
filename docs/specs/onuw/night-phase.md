@@ -98,11 +98,6 @@ The Insomniac (and Doppelganger-as-Insomniac) peek at their own card to see if i
 - **Insomniac** wakes first, peeks own card
 - **Doppelganger-as-Insomniac** wakes second, peeks own card
 
-## Narrator Script
-
-Not used: the app has no narrator (`docs/specs/frontend/design-brief.md`, section 7), and what each role does when it
-wakes is `roles.md`. The physical game's script is in the official rules.
-
 ## Action Types
 
 | Action Type | Description | Roles |

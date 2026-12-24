@@ -330,6 +330,20 @@ class LiveGameSetup {
     await settle();
   }
 
+  /// Waits until [there], in real time, then [settle]s: for a value that
+  /// will come, however busy the machine. Never there: the wait ends after
+  /// [atMost], and the test's own expectation says what is missing.
+  Future<void> until(
+    bool Function() there, {
+    Duration atMost = const Duration(seconds: 20),
+  }) async {
+    final waited = Stopwatch()..start();
+    while (!there() && waited.elapsed < atMost) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await settle();
+  }
+
   void dispose() {
     container.dispose();
     _resumes.close();
