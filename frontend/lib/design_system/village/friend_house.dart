@@ -63,6 +63,11 @@ class FriendHouse extends StatefulWidget {
 
   static const shapes = 3;
 
+  /// The front of the friend in [seat] (from 0), wherever their house stands:
+  /// at the table and on the hill. No two neighbours alike.
+  static int shapeOf(int seat) => _street[seat % _street.length];
+  static const _street = [0, 1, 2, 0, 1, 2, 1, 0, 2, 0];
+
   /// How tall the house of [shape] is over its foot.
   static double heightFor(double width, int shape) =>
       HousePiece.houses[shape].pixels.height * width / _wall;
@@ -79,6 +84,13 @@ class FriendHouse extends StatefulWidget {
     for (final sign in skin.art.signs)
       (sign, const Size.square(_sign) * (width / _wall)),
   ];
+
+  /// The box of [piece] on a house [width] wide, and how high its foot is
+  /// over the house's.
+  static Size boxOf(HousePiece piece, double width) =>
+      piece.pixels * (width / _wall);
+  static double footOf(HousePiece piece, double width) =>
+      HousePiece.houses.contains(piece) ? 0 : _sill * width / _wall;
 
   /// The master's measures, in its pixels (`tool/village_art.py`).
   static const _wall = 300.0;

@@ -24,7 +24,6 @@ from django.test.utils import CaptureQueriesContext
 import pytest
 from rest_framework import status
 
-from apps.onuw import night_flow
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
 from tests.onuw.pending import all_but
@@ -341,8 +340,7 @@ class TestReady:
         """The look's ready is not compared with the talk's: a phone whose clock
         went back between them is not refused."""
         night = make_table(card_look_seconds=30)
-        with night.committed():
-            night_flow.begin_night(night.game)
+        night.begin()
         for name in NAMES:
             assert ready(night, name, True, 50_000).status_code == 200
         assert night.refresh().current_wave == 2  # everyone looked: the night
