@@ -79,7 +79,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     LayeredArt.precache(
       context,
       LayeredSceneId.nightVillage,
-      Size(width, TopArtLayout.backdrop.height + top),
+      Size(width, ScreenFrame.standingHeight(size, top)),
     );
   }
 

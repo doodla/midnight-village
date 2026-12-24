@@ -3,6 +3,61 @@ part of 'screen_frame.dart';
 // How `ScreenFrame` lays its body out: the fading scroll, the slot above the rest, and
 // the art drawn over or above the body. Part of screen_frame.dart.
 
+/// How a picture sits across the top of a screen, from the mocks. All three
+/// grow by the status bar's height, so on a phone with a notch the picture
+/// still reaches the top and the body still starts below the bar.
+enum TopArtLayout {
+  /// A scene (S01 Join, S05 the village sleeps): 330 tall, the body from 282,
+  /// fading from 160.
+  scene(height: 330, bodyTop: 282, fadeFrom: 160),
+
+  /// A strip (S02 the table): 180 tall, the body from 118, fading from 80.
+  banner(height: 180, bodyTop: 118, fadeFrom: 80),
+
+  /// A backdrop behind the whole top of the screen (S04 your card): 520 tall,
+  /// the body from 52, fading from 300.
+  backdrop(height: 520, bodyTop: 52, fadeFrom: 300, edge: 322),
+
+  /// A scene placed by the page alone (S01 Join and the opening wait): the
+  /// whole picture at the page's width, its foot [artFoot] above the body's
+  /// foot, so 01's title stands in its grass (the owner's pick, 29 November
+  /// 2026), and its top off the page where that leaves no room. It never
+  /// moves with the body's height or the keyboard; the body sits at the
+  /// page's foot (by its held shape, `HeldBox`, where it has one) and
+  /// scrolls over it when it cannot fit.
+  fill(height: 330, bodyTop: 230, fadeFrom: 160, artFoot: 295),
+
+  /// A quiet strip behind a title (S06 the night board): 170 tall, the body
+  /// from the top margin (where a screen with no picture starts it), the
+  /// picture under a veil of the ground so the title is the loudest thing,
+  /// fading from 100.
+  strip(height: 170, bodyTop: Space.screenTop, fadeFrom: 100, veil: 0.5);
+
+  const TopArtLayout({
+    required this.height,
+    required this.bodyTop,
+    required this.fadeFrom,
+    this.veil = 0,
+    this.artFoot = 0,
+    this.edge = 0,
+  });
+
+  final double height;
+  final double bodyTop;
+  final double fadeFrom;
+
+  /// [fill]: how far above the body's foot the picture's foot stands.
+  final double artFoot;
+
+  /// How much of the ground lies over the whole picture (0 none), for a
+  /// picture that must stay behind what is written on it.
+  final double veil;
+
+  /// Where the picture's lower edge stands, below the body's top (0: it has
+  /// none): a lantern hung there hangs from it (`LanternEdge`).
+  final double edge;
+}
+
 /// A part of a body that scrolls only when it cannot fit.
 ///
 /// A part of a `fitsHeight` body (the vote's rows at ten long names on a small phone at large text), with the

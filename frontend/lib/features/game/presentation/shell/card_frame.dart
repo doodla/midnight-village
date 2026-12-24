@@ -38,6 +38,7 @@ class CardFrame extends StatelessWidget {
     dress: dress,
     topScene: LayeredSceneId.nightVillage,
     topArtLayout: TopArtLayout.backdrop,
+    topStands: true,
     fitsHeight: true,
     bodyOver: true,
     topSlot: ClockBanner(title: CardCopy.headline, countdown: countdown),

@@ -11,7 +11,7 @@ import '../skin/skin.dart';
 import 'art_picture.dart';
 import 'layered_art.dart' show SceneGeometry, SceneLead;
 import 'mood.dart';
-import 'screen_frame.dart' show TopArtLayout;
+import 'screen_frame.dart' show ScreenFrame;
 
 part 'sky_stage_drift.dart';
 part 'sky_stage_dusk.dart';
@@ -47,7 +47,7 @@ enum MoonHome {
   ground,
 
   /// The moon of the village backdrop 04 and its waiting frame draw
-  /// ([TopArtLayout.backdrop]).
+  /// ([ScreenFrame.topStands]).
   backdrop,
 }
 
@@ -192,7 +192,8 @@ class SkyStage extends StatelessWidget {
       MoonHome.covered => null,
       MoonHome.ground => Mood.sceneBox(MoodKind.night, size),
       MoonHome.backdrop =>
-        Offset.zero & Size(size.width, TopArtLayout.backdrop.height + safeTop),
+        Offset.zero &
+            Size(size.width, ScreenFrame.standingHeight(size, safeTop)),
     };
     if (box == null) return null;
     return SceneGeometry.cover(
