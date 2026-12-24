@@ -249,7 +249,7 @@ class Gates(unittest.TestCase):
         self.assertIn("test_parts.py files", recipe)
         self.assertIn("test_parts.py ran", recipe)
         lines = recipe.split("\ntest-widgets ")[1].split("\n\n")[0]
-        self.assertNotRegex(lines, r"\|\| *(true|:)|; *(true|exit 0)")
+        self.assertNotRegex(lines, r"(?m)\|\| *(true|:|exit 0)|; *(true|exit 0)|^ *@?-")
 
 
 class FlutterPin(unittest.TestCase):

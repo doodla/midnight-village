@@ -128,7 +128,7 @@ class ACutFileLosesNothing(unittest.TestCase):
 
     NAME = re.compile(r"(.+)_(\d+)of(\d+)_test\.dart")
     COUNT = re.compile(r"^const (?:int )?\w+(?:Parts|Shards) = (\d+);$", re.M)
-    MAIN = re.compile(r"^void main\(\) => run\w+\((\d+)\);$", re.M)
+    MAIN = re.compile(r"^void main\(\) => (run\w+)\((\d+)\);$", re.M)
 
     def wrong(self, files: dict[str, str]) -> list[str]:
         """What is wrong with these cut files ({path: text}, each `_run.dart` too)."""
@@ -140,8 +140,12 @@ class ACutFileLosesNothing(unittest.TestCase):
                 if part in parts.setdefault(cut, {}):
                     found.append(f"{path}: part {part} has two files")
                 parts[cut][part] = of, text
+        for path, text in files.items():  # a count whose files are all gone
+            if path.endswith("_run.dart") and self.COUNT.search(text):
+                parts.setdefault(path.removesuffix("_run.dart"), {})
         for cut, mine in parts.items():
-            counts = self.COUNT.findall(files.get(f"{cut}_run.dart", ""))
+            cases = files.get(f"{cut}_run.dart", "")
+            counts = self.COUNT.findall(cases)
             if len(counts) != 1:
                 found.append(f"{cut}_run.dart: no one `const ...Parts = <n>;`")
                 continue
@@ -149,7 +153,13 @@ class ACutFileLosesNothing(unittest.TestCase):
             if sorted(mine) != list(range(1, count + 1)):
                 found.append(f"{cut}: {count} parts, files for {sorted(mine)}")
             for part, (of, text) in sorted(mine.items()):
-                if of != count or self.MAIN.findall(text) != [str(part)]:
+                calls = self.MAIN.findall(text)
+                own = (
+                    f"import '{Path(cut).name}_run.dart';" in text
+                    and len(calls) == 1
+                    and f"\nvoid {calls[0][0]}(" in f"\n{cases}"
+                )
+                if not own or of != count or int(calls[0][1]) != part:
                     found.append(
                         f"{cut}_{part}of{of}: does not run part {part}/{count}"
                     )
@@ -171,17 +181,21 @@ class ACutFileLosesNothing(unittest.TestCase):
         self.assertEqual(self.wrong(files), [])
 
     def test_a_part_with_no_file_two_files_or_another_parts_is_named(self):
+        cases = "void runA(int part) {}\n"
+        part = "import '{}_run.dart';\n\nvoid main() => run{}({});\n"
         good = {
-            "t/a_run.dart": "const aParts = 2;\n",
-            "t/a_1of2_test.dart": "void main() => runA(1);\n",
-            "t/a_2of2_test.dart": "void main() => runA(2);\n",
+            "t/a_run.dart": f"const aParts = 2;\n{cases}",
+            "t/a_1of2_test.dart": part.format("a", "A", 1),
+            "t/a_2of2_test.dart": part.format("a", "A", 2),
         }
         self.assertEqual(self.wrong(good), [])
         for what, change in {
-            "one more part": {"t/a_run.dart": "const aParts = 3;\n"},
-            "another part": {"t/a_2of2_test.dart": "void main() => runA(1);\n"},
-            "no count": {"t/a_run.dart": ""},
-            "a part of three": {"t/a_2of3_test.dart": "void main() => runA(2);\n"},
+            "one more part": {"t/a_run.dart": f"const aParts = 3;\n{cases}"},
+            "another part": {"t/a_2of2_test.dart": part.format("a", "A", 1)},
+            "another test's part": {"t/a_2of2_test.dart": part.format("b", "B", 2)},
+            "no count": {"t/a_run.dart": cases},
+            "a part of three": {"t/a_2of3_test.dart": part.format("a", "A", 2)},
+            "a test with no files": {"t/b_run.dart": "const bParts = 1;\n"},
         }.items():
             with self.subTest(what):
                 self.assertNotEqual(self.wrong(good | change), [])
