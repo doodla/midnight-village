@@ -98,6 +98,10 @@ class TypeCheckExemptions(unittest.TestCase):
             [],
             "ty.toml excludes code from the type check. Fix: check the code.",
         )
+        folders = {"backend", "tool", ".claude", "frontend/tool", "docs"}
+        self.assertLessEqual(
+            folders, set(config["src"]["include"]), "ty.toml: a folder is left out"
+        )
 
 
 class EnsureEnv(unittest.TestCase):

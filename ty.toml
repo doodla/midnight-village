@@ -13,7 +13,7 @@ unused-type-ignore-comment = "error"
 
 [analysis]
 respect-type-ignore-comments = false
-allowed-unresolved-imports = ["PIL.**", "numpy.**", "cv2.**", "scipy.**", "playwright.**", "httpx.**", "matplotlib.**"]
+allowed-unresolved-imports = ["PIL.**", "numpy.**", "scipy.**", "playwright.**", "httpx.**", "matplotlib.**"]
 
 [terminal]
 error-on-warning = true

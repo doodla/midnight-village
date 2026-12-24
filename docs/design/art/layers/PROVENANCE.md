@@ -15,7 +15,7 @@ All of it is original to this app. Every piece was cut from the two flat picture
 same art, with Pillow, numpy and OpenCV (scipy for one median filter). One image-model call was made
 (`gpt-image-2`, images/edits, to fill the hills behind the gallows); its result repainted the whole
 crop and was discarded, so no pixel of it is in any layer. The scripts are in git's
-history only (commit a5100d5b): the PNGs are the record, and `flat.jpg` is the check.
+history only (commit 470ca106): the PNGs are the record, and `flat.jpg` is the check.
 
 | Piece | Made by | Texture / content came from |
 |---|---|---|
