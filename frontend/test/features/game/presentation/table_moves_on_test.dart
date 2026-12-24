@@ -8,7 +8,7 @@ import 'package:midnight_village/features/game/presentation/live_game.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart'
-    show askWhereIn;
+    show myTableProvider;
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -266,7 +266,7 @@ void main() {
       // A read of where it sits goes out (the app coming back, the socket
       // back) and its answer is held: it was served before the deal.
       final held = setup.http.hold(method: 'GET', path: '/me/table/');
-      askWhereIn(setup.container(tester));
+      setup.container(tester).invalidate(myTableProvider);
       await tester.pump(const Duration(milliseconds: 60));
       expect(held.length, greaterThan(0));
 

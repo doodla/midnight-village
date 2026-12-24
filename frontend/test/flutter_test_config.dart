@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 
 import 'helpers/contract/contract_shape.dart';
@@ -41,6 +42,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   };
 
   installFingerRule();
+
+  // The screens as the web draws them: with the sound's switch.
+  Sounds.available = true;
 
   // `--dart-define=FIELD_QUIET=true`: every test with the live app's quiet
   // field recorder and its beacon on (what every live phone runs), to show
