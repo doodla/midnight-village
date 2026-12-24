@@ -32,7 +32,6 @@ abstract final class RoleCopy {
   /// the name twice.
   static const werewolfTeam = Template('{role} team');
 
-  // Tonight.
   static const werewolfNight = Words._(
     'See who the other Werewolves are. Alone? '
     'You may look at 1 of the 3 cards in the center.',
@@ -80,10 +79,8 @@ abstract final class RoleCopy {
   static const otherMason = Words._('The other Mason.');
   static const minionUnseen = Words._("They don't see you.");
 
-  // If the vote kills you.
   static const hunterVote = Words._('The player you voted for dies too.');
 
-  // You win.
   static const villageWins = Words._(
     'A Werewolf dies. Or nobody dies, if no player is a Werewolf.',
   );
@@ -113,7 +110,6 @@ abstract final class RoleCopy {
     'You die. So get the others to vote for you.',
   );
 
-  // By morning.
   static const maySwap = Words._(
     'Someone may swap your card. '
     'Then you are your new card, and win as it does. Nobody tells you.',

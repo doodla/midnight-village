@@ -7,8 +7,9 @@ import 'role_steps.dart';
 // What a role's card is made of once it is laid out (`RoleStepsPlan`): each
 // thing with its place, and the type it is set in.
 
-/// How the words of a role's card are set.
-enum StepWords { over, name, label, line, sleep, card, word }
+/// How the words of a role's card are set: on a small card's strip a player's
+/// name is a [card], and "Player" or "You" a [mark].
+enum StepWords { over, name, label, line, sleep, card, mark, word }
 
 /// Something on a role's card, and where.
 @immutable
@@ -76,28 +77,40 @@ final class PlacedThread extends Placed {
   Placed down(double by) => PlacedThread(at.translate(0, by));
 }
 
-/// The type a card is set in: the skin's styles, the gap between its parts
-/// and the width of the art on its small cards.
+/// The type a card is set in: the skin's styles, the gap between its parts,
+/// the least width of the art on its small cards and on the three in the
+/// center, the moon, and the paper round a small card's art. The role's name
+/// is not set by it: that is one size on a phone (`RoleStepsPlan`).
 enum StepType {
-  large(gap: Space.md, art: 46),
-  regular(gap: Space.smPlus, art: 42),
-  compact(gap: Space.sm, art: 34),
-  least(gap: Space.xs, art: 28);
+  large(gap: Space.md, art: 46, center: 28, moon: 60, rim: 3),
+  regular(gap: Space.smPlus, art: 42, center: 26, moon: 54, rim: 3),
+  compact(gap: Space.sm, art: 34, center: 26, moon: 44, rim: 2),
+  least(gap: Space.xs, art: 28, center: 24, moon: 28, rim: 2);
 
-  const StepType({required this.gap, required this.art});
+  const StepType({
+    required this.gap,
+    required this.art,
+    required this.center,
+    required this.moon,
+    required this.rim,
+  });
 
   final double gap;
   final double art;
+  final double center;
+  final double moon;
+  final double rim;
 
   TextStyle style(StepWords how, SkinType type) => switch (how) {
     StepWords.over => type.tag,
     StepWords.card => type.nameSmall,
-    StepWords.word => type.name,
-    StepWords.name => switch (this) {
-      large => type.heroRole,
-      regular || compact => type.display,
-      least => type.headline,
+    StepWords.mark => switch (this) {
+      large || regular => type.nameSmall,
+      compact ||
+      least => type.nameSmall.copyWith(fontSize: ReadingFloor.caption),
     },
+    StepWords.word => type.name,
+    StepWords.name => type.heroRole,
     StepWords.label => switch (this) {
       large || regular => type.heading,
       compact || least => type.name,

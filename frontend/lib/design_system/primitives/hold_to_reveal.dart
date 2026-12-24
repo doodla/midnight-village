@@ -521,11 +521,10 @@ class _HoldToRevealState extends State<HoldToReveal>
     ),
   );
 
-  /// The face, in the overlay, above the touch point, as tall as its words
-  /// and portrait need and the room there allows (below it, clear of the
-  /// thumb, when there is more room below). Placed at layout, from where the
-  /// held card is in that frame, and never past the screen's edges: the face
-  /// is always whole on screen.
+  /// The face, in the overlay, above the touch point, as tall as it needs and
+  /// the room there allows (below it, clear of the thumb, with more room
+  /// there). Placed at layout, from where the held card is in that frame,
+  /// always whole on screen.
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
     // Hidden (the frame the finger lifts): nothing, and the portal closes.
     if (!_visible) return const SizedBox.shrink();
@@ -548,24 +547,26 @@ class _HoldToRevealState extends State<HoldToReveal>
     // each kept inside the screen.
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // No finger is on a card that opened by itself: short of room above the
-    // held card it reaches down over it, as far as its lower edge. On the
-    // night board a role's card also reaches down under a finger, as 04's lies
-    // under it, where its words would else be under the reading floor.
-    final least = widget.clearOf == null
-        ? 0.0
-        : HeldFace.leastTall(widget.face!);
-    final reaches = widget.clearOf == null || _shown == _Shown.held
-        ? math.max(aboveEnds, math.min(bottom, top + least))
-        : math.min(
-            MatrixUtils.transformPoint(
-              info.childPaintTransform,
-              Offset(0, info.childSize.height),
-            ).dy,
-            math.max(aboveEnds, top + width * HeldFace.openShape),
-          );
+    // On the night board a role's card is one height, and no finger is on a
+    // card that opened by itself: short of room above the held card it reaches
+    // down over it, as far as its lower edge.
+    final board = widget.clearOf == null
+        ? null
+        : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
+    final reaches =
+        board ??
+        (widget.clearOf == null || _shown == _Shown.held
+            ? aboveEnds
+            : math.min(
+                MatrixUtils.transformPoint(
+                  info.childPaintTransform,
+                  Offset(0, info.childSize.height),
+                ).dy,
+                math.max(aboveEnds, top + width * HeldFace.openShape),
+              ));
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
+    final above = board != null || roomAbove >= roomBelow;
     final double x = (touch.dx - width / 2).clamp(
       Space.gutter,
       math.max(Space.gutter, screen.width - Space.gutter - width),
@@ -573,7 +574,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     final face = IgnorePointer(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: math.max(0.0, math.max(roomAbove, roomBelow)),
+          maxHeight: math.max(0, above ? roomAbove : roomBelow),
         ),
         child: HeldFace(
           content: widget.face!,
@@ -584,7 +585,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     );
     return Stack(
       children: [
-        if (roomAbove >= roomBelow)
+        if (above)
           Positioned(
             left: x,
             width: width,

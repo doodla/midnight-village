@@ -12,11 +12,10 @@ import '../skin/werewolf_portrait.dart';
 import '../models/role.dart';
 import 'role_steps.dart';
 import 'step_places.dart';
+import 'step_rows.dart';
 
-/// Where everything on a role's card goes (`RoleStepsCard` draws it): worked
-/// out from the words as they measure, in one go, and kept ([KeptMeasures]),
-/// so what a phone worked out when the card was dealt is only looked up when
-/// the finger comes down.
+/// Where everything on a role's card goes (`RoleStepsCard` draws it), from the
+/// words as they measure, kept ([KeptMeasures]) from when the card was dealt.
 ///
 /// The portrait is a card with its art whole, as wide as the height and the
 /// words beside it allow. Short of room, in this order: the type steps down
@@ -31,7 +30,8 @@ class RoleStepsPlan {
     required this.placed,
     required this.scale,
     required this.type,
-    required this.cardStrip,
+    required this.nameStrip,
+    required this.markStrip,
     required this.portraitStrip,
   });
 
@@ -65,35 +65,49 @@ class RoleStepsPlan {
   final double scale;
   final StepType type;
 
-  /// The strip over the art of a small card, and of the portrait.
-  final double cardStrip;
+  /// The strip over the art of a small card with a player's name, of one with
+  /// "Player" or "You", and of the portrait.
+  final double nameStrip;
+  final double markStrip;
   final double portraitStrip;
 
-  /// The paper of a small card, and of the portrait, round its art.
-  static const rim = 3.0;
-  static const portraitRim = 5.0;
+  double stripOf(String label) =>
+      labelHow(label) == StepWords.mark ? markStrip : nameStrip;
 
-  /// A card's words are this far in from its sides.
+  static StepWords labelHow(String label) =>
+      label == RoleCopy.player || label == NightCopy.you
+      ? StepWords.mark
+      : StepWords.card;
+
+  /// The paper of the portrait, and of a center card, round its art.
+  static const portraitRim = 5.0;
+  static const centerRim = 2.0;
+
+  /// How far in a card's words are: a player's name; "Player" or "You".
   static const stripPad = 5.0;
+  static const markPad = 3.0;
 
   /// The ribbon on a card that dies: its width, how far it hangs over the
-  /// card's right and top edges, and the end of the strip the name leaves it.
+  /// card's right and top edges, and what the name leaves it.
   static const ribbon = 18.0;
-  static const ribbonOver = Offset(12, 9);
+  static const ribbonOver = Offset(12, 5);
   static const ribbonRoom = 5.0;
 
-  /// A center card's art beside a player's, and between two of them.
-  static const centerShare = 0.62;
+  /// Between the ribbon and what is over it.
+  static const ribbonClear = Space.xs;
+
+  /// Between two of the center cards.
   static const centerGap = 3.0;
+
+  /// The role's name, of the card's height, between the skin's headline and
+  /// its hero size: one size for every role.
+  static const nameShare = 0.063;
 
   /// The art of a card whose name stands beside it.
   static const asideArt = 20.0;
 
   static const look = Size(24, 12);
   static const swap = Size(28, 16);
-
-  /// The moon, over a small card's art.
-  static const moonShare = 1.3;
 }
 
 class _Planner {
@@ -110,16 +124,15 @@ class _Planner {
   double scale = 1;
   StepType type = StepType.large;
 
-  /// How large the whole is drawn. Under 1 it is laid out in as much more
-  /// room, so what is set smaller still takes the card's whole width.
+  /// How large the whole is drawn: under 1 it is laid out in more room.
   double fit = 1;
 
   double get width => room.width / fit;
   double get height => room.height / fit;
 
   /// The portrait's width, as shares of the card's: at most; what it keeps
-  /// while the type can still step down, then a little less, then the least
-  /// beside words, and under them (three partners with long names); and the most where the card is as tall as it likes.
+  /// while the type can still step down; less; the least beside words; the
+  /// least of all; and the most where the card is as tall as it likes.
   static const _most = 0.6;
   static const _good = 0.42;
   static const _fair = 0.35;
@@ -127,13 +140,18 @@ class _Planner {
   static const _smallest = 0.22;
   static const _free = 0.42;
 
+  /// The least portrait on any phone, its art large enough to tell a face.
+  static const _face = 56.0 + 2 * RoleStepsPlan.portraitRim;
+
   /// The least of the card's width the words beside the portrait keep.
   static const _column = 0.36;
 
   /// The least of its size a name is set at before its tag goes under it.
   static const _nameLeast = 0.6;
 
-  /// What the portrait and the text give up at a time.
+  /// The most a small card's art grows to fill it, and what the portrait and
+  /// the text give up at a time.
+  static const _artMost = 1.2;
   static const _step = 4.0;
   static const _scaleStep = 0.05;
   static const _fitStep = 0.02;
@@ -151,13 +169,13 @@ class _Planner {
     (StepType.least, _fair, false),
     (StepType.compact, _least, false),
     (StepType.least, _least, false),
+    (StepType.least, _smallest, false),
     (StepType.least, _least, true),
     (StepType.least, _smallest, true),
   ];
 
-  /// The best plan at the largest text size, [asked] at most, with which the
-  /// whole is in the room. Less text, and less of a portrait, never take more
-  /// height, so both are found by halves.
+  /// The best plan at the largest text size, [asked] at most, that is in the
+  /// room. Less text or portrait never takes more height: found by halves.
   RoleStepsPlan best(double asked) {
     final sizes = [
       for (var s = asked; s > 1; s -= _scaleStep) s,
@@ -195,7 +213,7 @@ class _Planner {
     for (final way in _ways) {
       final (kind, least, under) = way;
       type = kind;
-      if (least == _smallest && !steps.act.any(_aside)) continue;
+      if (under && least == _smallest && !steps.act.any(_aside)) continue;
       if (_fits(_draw(least * width, under: under))) return way;
     }
     return null;
@@ -220,9 +238,14 @@ class _Planner {
     return best;
   }
 
-  SetWords _words(String words, StepWords how, {bool line = false}) => SetWords(
+  SetWords _words(
+    String words,
+    StepWords how, {
+    bool line = false,
+    double size = 1,
+  }) => SetWords(
     TextSpan(text: words, style: type.style(how, skin)),
-    scaler: TextScaler.linear(scale),
+    scaler: TextScaler.linear(scale * size),
     direction: direction,
     maxLines: line ? 1 : null,
   );
@@ -230,10 +253,10 @@ class _Planner {
   double _wide(String words, StepWords how) =>
       _words(words, how, line: true).width.ceilToDouble();
 
-  double _line(StepWords how) =>
-      _words(NightCopy.you, how, line: true).lineHeight.ceilToDouble();
+  double _line(StepWords how, {double size = 1}) =>
+      _words(NightCopy.you, how, size: size).lineHeight.ceilToDouble();
 
-  double get _cardStrip => _line(StepWords.card) + Space.xxs;
+  double _stripOf(StepWords how) => _line(how) + Space.xxs;
   double get _portraitStrip => _line(StepWords.word) + Space.xs;
 
   double _portraitTall(double wide) =>
@@ -241,19 +264,32 @@ class _Planner {
       (wide - 2 * RoleStepsPlan.portraitRim) / artShape +
       RoleStepsPlan.portraitRim;
 
-  Size _cardSize(double art, {String? label, bool dead = false}) => Size(
-    math.max(
-      art + 2 * RoleStepsPlan.rim,
-      label == null
-          ? 0
-          : _wide(label, StepWords.card) +
-                2 * RoleStepsPlan.stripPad +
-                (dead ? RoleStepsPlan.ribbonRoom : 0),
-    ),
-    (label == null ? RoleStepsPlan.rim : _cardStrip) +
-        art / artShape +
-        RoleStepsPlan.rim,
-  );
+  double _labelWide(String label, {bool dead = false}) {
+    final how = RoleStepsPlan.labelHow(label);
+    return _wide(label, how) +
+        2 *
+            (how == StepWords.mark
+                ? RoleStepsPlan.markPad
+                : RoleStepsPlan.stripPad) +
+        (dead ? RoleStepsPlan.ribbonRoom : 0);
+  }
+
+  /// A small card. The art of "Player" and "You" fills a card as wide as
+  /// "Player" asks for, or nearly, so the two are one size and neither has a
+  /// wide frame.
+  Size _cardSize(String label, {bool dead = false}) {
+    final how = RoleStepsPlan.labelHow(label);
+    final art = how == StepWords.mark
+        ? (_labelWide(RoleCopy.player) - 2 * type.rim).clamp(
+            type.art,
+            type.art * _artMost,
+          )
+        : type.art;
+    return Size(
+      math.max(art + 2 * type.rim, _labelWide(label, dead: dead)),
+      (_stripOf(how) + art / artShape + type.rim).ceilToDouble(),
+    );
+  }
 
   Size _sizeOf(StepPiece piece, double room, {required bool squeeze}) {
     switch (piece) {
@@ -262,18 +298,21 @@ class _Planner {
       case SwapPiece():
         return RoleStepsPlan.swap;
       case MoonPiece():
-        return Size.square(type.art * RoleStepsPlan.moonShare);
+        return Size.square(type.moon);
       case WordPiece(:final word):
         final size = _words(word, StepWords.word).sizeIn(room);
         return Size(size.width.ceilToDouble() + 1, size.height.ceilToDouble());
       case CardPiece(:final label, :final dead):
         final size = _aside(piece)
             ? _asideSize(label)
-            : _cardSize(type.art, label: label, dead: dead);
+            : _cardSize(label, dead: dead);
         return squeeze ? Size(math.min(size.width, room), size.height) : size;
       case CenterPiece():
-        final one = _cardSize(type.art * RoleStepsPlan.centerShare);
-        return Size(one.width * 3 + RoleStepsPlan.centerGap * 2, one.height);
+        const rims = 2 * RoleStepsPlan.centerRim;
+        return Size(
+          (type.center + rims) * 3 + RoleStepsPlan.centerGap * 2,
+          type.center / artShape + rims,
+        );
     }
   }
 
@@ -282,72 +321,30 @@ class _Planner {
   bool _aside(StepPiece piece) =>
       piece is CardPiece &&
       type == StepType.least &&
+      RoleStepsPlan.labelHow(piece.label) == StepWords.card &&
       _wide(piece.label, StepWords.card) > 2 * type.art;
 
   Size _asideSize(String label) => Size(
     RoleStepsPlan.asideArt +
         _wide(label, StepWords.card) +
-        2 * RoleStepsPlan.rim +
+        2 * type.rim +
         2 * RoleStepsPlan.stripPad,
-    RoleStepsPlan.asideArt / artShape + 2 * RoleStepsPlan.rim,
+    RoleStepsPlan.asideArt / artShape + 2 * type.rim,
   );
 
-  static bool _arrow(StepPiece piece) =>
-      piece is LookPiece || piece is SwapPiece;
-
-  /// Stays with what follows it: an arrow, an "or".
-  static bool _joins(StepPiece piece) =>
-      _arrow(piece) || (piece is WordPiece && !piece.alone);
-
-  /// The picture in rows no wider than [room], from zero, and its height: a
-  /// first arrow starts at the portrait, [back] to the left. Null where a
-  /// piece is wider than [room], unless it is to [squeeze] its name into it.
-  (List<PlacedPiece>, double)? _picture(
-    double room,
-    double back, {
-    required bool squeeze,
-  }) {
-    const gap = Space.xs;
-    final rows = <List<(StepPiece, Size)>>[];
-    var used = double.infinity;
-    var group = <(StepPiece, Size)>[];
-    for (final piece in steps.act) {
-      group.add((piece, _sizeOf(piece, room, squeeze: squeeze)));
-      if (_joins(piece)) continue;
-      final starts = rows.isEmpty && _arrow(group.first.$1);
-      final wide =
-          group.fold(0.0, (sum, one) => sum + one.$2.width) +
-          gap * (group.length - 1) -
-          (starts ? back : 0);
-      if (wide > room && !squeeze) return null;
-      if (used + gap + wide > room) {
-        rows.add(group);
-        used = wide;
-      } else {
-        rows.last.addAll(group);
-        used += gap + wide;
-      }
-      group = [];
-    }
-    final placed = <PlacedPiece>[];
-    var top = 0.0;
-    for (final (i, row) in rows.indexed) {
-      final tall = row.fold(0.0, (most, one) => math.max(most, one.$2.height));
-      var left = i == 0 && _arrow(row.first.$1) ? -back : 0.0;
-      for (final (piece, size) in row) {
-        placed.add(
-          PlacedPiece(
-            Offset(left, top + (tall - size.height) / 2) & size,
-            piece,
-            aside: _aside(piece),
-          ),
-        );
-        left += size.width + gap;
-      }
-      top += tall + gap;
-    }
-    return (placed, rows.isEmpty ? 0 : top - gap);
-  }
+  /// The picture in [room], and its height ([StepRows]).
+  (List<PlacedPiece>, double)? _picture(double room, {required bool squeeze}) =>
+      StepRows.place(
+        [
+          for (final piece in steps.act)
+            (piece, _sizeOf(piece, room, squeeze: squeeze)),
+        ],
+        room: room,
+        most: width - math.max(_smallest * width, _face) - Space.md,
+        back: Space.sm,
+        squeezed: squeeze,
+        aside: _aside,
+      );
 
   static StepWords _how(String line) =>
       line == RoleCopy.sleep ? StepWords.sleep : StepWords.line;
@@ -388,6 +385,18 @@ class _Planner {
     return top;
   }
 
+  /// The size the role's name is set at, of its style as [scale] and [fit]
+  /// leave it: one size for every role in a [room].
+  double get _nameSize {
+    final hero = skin.heroRole.fontSize!;
+    if (!room.height.isFinite) return 1;
+    final wanted = (room.height * RoleStepsPlan.nameShare).clamp(
+      skin.headline.fontSize!,
+      hero,
+    );
+    return wanted / (hero * scale * fit);
+  }
+
   /// "You are now", the name and the tag.
   (List<Placed>, double) _head() {
     final placed = <Placed>[];
@@ -404,8 +413,9 @@ class _Planner {
       _line(StepWords.over) + 2 * Space.xs,
     );
     final words = steps.role.displayName;
-    final nameTall = _line(StepWords.name);
-    final wide = _wide(words, StepWords.name) + 1;
+    final size = _nameSize;
+    final nameTall = _line(StepWords.name, size: size);
+    final wide = _wide(words, StepWords.name) * size + 1;
     final beside = width - tag.width - Space.sm;
     final apart = beside < wide * _nameLeast;
     final row = apart ? nameTall : math.max(nameTall, tag.height);
@@ -419,7 +429,7 @@ class _Planner {
         ),
         words,
         StepWords.name,
-        size: math.min(1, (apart ? width : beside) / wide),
+        size: size * math.min(1, (apart ? width : beside) / wide),
       ),
     );
     final tagTop = apart ? top + row + Space.xxs : top + (row - tag.height) / 2;
@@ -445,7 +455,7 @@ class _Planner {
       ].reduce(math.max);
       if (side < math.max(widest, _column * width)) return null;
     }
-    final picture = _picture(side, Space.sm, squeeze: force);
+    final picture = _picture(side, squeeze: force);
     if (picture == null) return null;
     final (pieces, tall) = picture;
     final portrait = _portraitTall(p);
@@ -465,24 +475,29 @@ class _Planner {
     return (placed, math.max(portrait, end));
   }
 
-  /// A small card at the left and its words beside it.
+  /// A small card at the left and its words beside it. The ribbon on a card
+  /// that dies is clear of the row over it.
   (List<Placed>, double) _row(
     CardPiece card,
     String label,
     List<String> lines,
   ) {
-    final size = _cardSize(type.art, label: card.label, dead: card.dead);
+    final size = _cardSize(card.label, dead: card.dead);
+    final over = card.dead
+        ? RoleStepsPlan.ribbonOver.dy + RoleStepsPlan.ribbonClear
+        : 0.0;
     final left =
-        _cardSize(type.art, label: RoleCopy.player, dead: true).width +
+        _cardSize(RoleCopy.player, dead: true).width +
         RoleStepsPlan.ribbonOver.dx +
-        Space.sm;
+        math.min(type.gap, Space.sm);
     final words = <Placed>[];
     final end = _part(words, label, lines, Offset(left, 0), width - left);
-    final tall = math.max(end, size.height);
+    final tall = math.max(end, size.height + over);
+    final top = math.max(over, ((tall - size.height) / 2).floorToDouble());
     return (
       [
-        PlacedPiece(Offset(0, (tall - size.height) / 2) & size, card),
-        for (final one in words) one.down((tall - end) / 2),
+        PlacedPiece(Offset(0, top) & size, card),
+        for (final one in words) one.down(((tall - end) / 2).floorToDouble()),
       ],
       tall,
     );
@@ -490,7 +505,8 @@ class _Planner {
 
   RoleStepsPlan? _draw(double p, {required bool under, bool force = false}) {
     final text = steps.text;
-    final act = _act(p.floorToDouble(), under: under, force: force);
+    final wide = math.max(p, _face).ceilToDouble();
+    final act = _act(wide, under: under, force: force);
     if (act == null) return null;
     final morning = <Placed>[];
     final morningTall = _part(
@@ -513,7 +529,7 @@ class _Planner {
         type.gap * (parts.length - 1);
     // What the portrait could not take goes between the parts.
     final spare = room.height.isFinite ? math.max(0.0, height - least) : 0.0;
-    final gap = type.gap + spare / (parts.length - 1);
+    final gap = type.gap + spare ~/ (parts.length - 1);
     final placed = <Placed>[];
     var top = 0.0;
     for (final (part, tall) in parts) {
@@ -535,7 +551,8 @@ class _Planner {
       placed: placed,
       scale: scale,
       type: type,
-      cardStrip: _cardStrip,
+      nameStrip: _stripOf(StepWords.card),
+      markStrip: _stripOf(StepWords.mark),
       portraitStrip: _portraitStrip,
     );
   }

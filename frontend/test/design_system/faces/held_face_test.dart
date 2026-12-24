@@ -165,14 +165,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final face = FaceContent([
-        FaceContent.myNight(
-          dealt: RoleId.seer,
-          saw: NightResult.fromEntry(
-            ((recordedMe('me_discussion_choose_seer')['night_results'] as List)
-                    .last
-                as Map<String, dynamic>),
-          ),
-        ).pages.first,
+        NightReport.fromMe(
+          recordedMe('me_discussion_choose_seer'),
+        ).myNight.pages.first,
       ]);
       Future<Size> pumpIn(double room) async {
         await pumpSkinned(

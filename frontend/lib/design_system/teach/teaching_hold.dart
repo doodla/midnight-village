@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,8 +64,7 @@ class TeachingHold extends ConsumerStatefulWidget {
 
 class _TeachingHoldState extends ConsumerState<TeachingHold> {
   /// The words of a role's card are measured here, once, while it is still
-  /// closed: not in the frame the finger opens it in. As that frame would have
-  /// it for a touch in the cover's middle.
+  /// closed: not in the frame the finger opens it in.
   void _warm() {
     final face = widget.face;
     final box = context.findRenderObject();
@@ -77,17 +78,24 @@ class _TeachingHoldState extends ConsumerState<TeachingHold> {
       );
     }
     final clock = widget.clearOf?.currentContext?.findRenderObject();
-    final top = clock is RenderBox && clock.hasSize
-        ? clock.localToGlobal(Offset(0, clock.size.height)).dy + Space.sm
-        : MediaQuery.paddingOf(context).top + HeldFace.topRoom(context, face);
-    final touch = box.localToGlobal(box.size.center(Offset.zero)).dy;
+    if (clock is! RenderBox || !clock.hasSize) return;
+    final screen = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final top = math.max(
+      padding.top + HeldFace.topRoom(context, face),
+      clock.localToGlobal(Offset(0, clock.size.height)).dy + Space.sm,
+    );
+    final foot = HeldFace.footOver(
+      context,
+      face,
+      top: top,
+      bottom: screen.height - padding.bottom - Space.sm,
+    );
+    if (foot == null) return;
     HeldFace.warm(
       context,
       face,
-      Size(
-        HeldFace.widthFor(MediaQuery.sizeOf(context).width),
-        touch - HoldToReveal.gap - top,
-      ),
+      Size(HeldFace.widthFor(screen.width), foot - top),
       fill: false,
     );
   }

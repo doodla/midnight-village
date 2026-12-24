@@ -422,7 +422,6 @@ void main() {
     expect(board.sent, isEmpty);
     expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
 
-    // Holding "You" still shows the card, which says that she sleeps.
     final press = await tester.startGesture(tester.getCenter(you));
     await tester.pump(HoldToReveal.holdDelay);
     expect(find.text(RoleCopy.sleep), findsOneWidget);

@@ -113,10 +113,24 @@ class HeldFace extends StatelessWidget {
       _readable *
       MediaQuery.textScalerOf(context).scale(1).clamp(1, maxTextScale);
 
-  /// The least height a face drawn over a screen has for [content], the finger
-  /// on its foot or not: a role's card the same for every role, others none.
-  static double leastTall(FaceContent content) =>
-      content.pages.first.steps == null ? 0 : _readable;
+  /// A role's card over the night board is this tall, of the screen: about as
+  /// far down as a finger on "You" leaves clear on a tall phone.
+  static const _overBoard = 0.56;
+
+  /// The foot of a role's card over the night board from [top] down, not past
+  /// [bottom]; null for any other [content]. The phone alone sets its height:
+  /// the same for every role, wherever the finger is, and never too low to
+  /// read, so on a short phone it lies under the finger.
+  static double? footOver(
+    BuildContext context,
+    FaceContent content, {
+    required double top,
+    required double bottom,
+  }) {
+    if (content.pages.first.steps == null) return null;
+    final tall = MediaQuery.sizeOf(context).height * _overBoard;
+    return math.min(bottom, top + math.max(_readable, tall));
+  }
 
   /// The paper around the card's content (S04: 12, 12 and 20 below).
   static const padding = EdgeInsets.fromLTRB(

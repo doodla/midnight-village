@@ -27,7 +27,7 @@ class StepCard extends StatelessWidget {
     this.label,
     this.strip = 0,
     this.style,
-    this.rim = RoleStepsPlan.rim,
+    required this.rim,
     this.dead = false,
     this.aside = false,
   });
@@ -168,15 +168,19 @@ class StepPicture extends StatelessWidget {
       CardPiece(:final role, :final label, :final dead) => StepCard(
         role,
         label: label,
-        strip: plan.cardStrip,
-        style: plan.type.style(StepWords.card, type),
+        strip: plan.stripOf(label),
+        style: plan.type.style(RoleStepsPlan.labelHow(label), type),
+        rim: plan.type.rim,
         dead: dead,
         aside: aside,
       ),
       CenterPiece(:final cards) => Row(
         spacing: RoleStepsPlan.centerGap,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final role in cards) Expanded(child: StepCard(role))],
+        children: [
+          for (final role in cards)
+            Expanded(child: StepCard(role, rim: RoleStepsPlan.centerRim)),
+        ],
       ),
     };
   }

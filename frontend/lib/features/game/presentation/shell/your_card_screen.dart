@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
@@ -18,6 +19,7 @@ import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
+import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_choice.dart';
 import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/teach/teach_once.dart';
@@ -199,14 +201,28 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   static const _actionGap = Space.xs;
 
-  /// How far the held card comes down: to the button, and into its room and the
-  /// tags' where the room above is too low to read a role in; never past them.
+  /// How far the held card comes down: to the button, and into its room (its
+  /// two lines), the tags' and the margin under them where the room above is too low to read a
+  /// role in; as clear of the screen's edge as a face over the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
     if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
     final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
-    return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
+    final type = context.skin.typography;
+    final button = [
+      for (final style in [type.buttonLabelLarge, type.caption])
+        SetWords.of(context, CardCopy.ready, style).lineHeight,
+    ].fold(0.0, (sum, line) => sum + line);
+    const margin = Space.screenBottom - Space.sm;
+    return math.min(
+      lacks,
+      toButton +
+          math.max(ButtonSize.large.primaryHeight, button) +
+          _actionGap +
+          tags +
+          margin,
+    );
   }
 
   Widget _notSent() => Notice(
