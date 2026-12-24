@@ -7,7 +7,7 @@ Tests: `backend/tests/README.md`.
 
 ## Where the code is
 
-The game service is split by what each part is about. The first eight are layers: a part
+The game service is split by what each part is about. The first nine are layers: a part
 imports only the ones before it (`backend/tests/onuw/test_module_directions.py`).
 
 | Module | What it holds |
@@ -15,7 +15,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `basics.py` | the table's lengths and their defaults, the after-commit helpers, the engine's view of a game |
 | `turns.py` | whose turn it is in a window: the acting role, how often a phone has chosen, whether a choose is still owed |
 | `readiness.py` | who is here, who is gone, who is done; when a stage may move on |
-| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the look stage, the move to the talk |
+| `look_stage.py` | the look stage: its length, clock and start |
+| `night_window.py` | one window of the night: who acts, timeouts, resolving, storing, the move to the talk |
 | `night_flow.py` | the night's loop: when a window opens and when it closes |
 | `voting.py` | the talk and the vote, "ready", revealing the votes |
 | `game_presence.py` | phones coming and going during a game, the grace period |
@@ -98,12 +99,4 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
 
 ## Debug affordances (DEBUG only)
 
-For the integration harness there are `DEBUG`-gated affordances (all 403 in production, each with a rejection test):
-a forced-assignment / seed override on game start (`GameStartView`), a `debug-state` full-state oracle
-(its `connected` is real socket presence; `pending_timers` lists the armed timers), and a `debug-fire-timer` hook
-(`wave:1` / `wave:2` close that night window now; `current` ignores grace timers) — see `backend/apps/onuw/debug.py` + `debug_views.py`.
-Game timers are per-game settings, so the harness and `backend/tools/game_driver.py` set `night_min_window_seconds`, `night_doppelganger_window_seconds`
-(and the other timers) to 0 for speed. Boot the harness backend with `just harness-serve`
-(`config.settings.harness`: `DEBUG=True`, throwaway DB `midnight_village_harness`, `127.0.0.1:$HARNESS_PORT` or a free port it prints).
-`backend/tools/game_driver.py` is a CLI that drives a whole ONUW game through these.
-Full docs: `docs/dev/debug-harness/`.
+`debug.py` and `debug_views.py`, all 403 in production, each with a rejection test. Full docs: `docs/dev/debug-harness/`.

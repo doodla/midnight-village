@@ -190,7 +190,6 @@ final _lost = <(Size, double, bool), Set<String>>{
   },
   (const Size(360, 640), 1.3, false): {
     'results_doppelganger_troublemaker: the votes on Esme',
-    'results_five: the votes on Cleo',
     'results_minion_no_werewolves: the votes on Cleo',
     'results_practice: the votes on Scarecrow',
     'results_tanner_alone: the votes on Dev',

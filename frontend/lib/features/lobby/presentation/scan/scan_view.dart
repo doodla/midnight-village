@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/busy_glow.dart';
-import '../../../../design_system/primitives/faint_art.dart';
 import '../../../../design_system/primitives/fit_line.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -18,8 +17,8 @@ import 'code_scanner.dart';
 /// the camera has one).
 ///
 /// - The camera is made by [makeScanner], started when this is built and
-///   stopped the moment a code is read or this goes. The village stands
-///   faintly behind the empty upper half ([FaintArt]).
+///   stopped the moment a code is read or this goes. Behind it is the night's
+///   own village (the frame's), and no second picture.
 /// - A code that is a table's link or a bare code ([tableCodeFrom]) is
 ///   "found": the camera stops, the code stands in the window at once and the
 ///   corners snap in round it (no fade through an empty window), and [onCode]
@@ -136,8 +135,6 @@ class _ScanViewState extends State<ScanView> {
     return ScreenFrame(
       ground: GroundKind.night,
       fitsHeight: true,
-      // The village stands faintly behind the empty upper half.
-      backdrop: FaintArt(skin.art.streetDoor),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.xl,

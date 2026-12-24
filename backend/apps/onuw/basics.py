@@ -92,6 +92,9 @@ _send_after_commit = effects.send_after_commit
 _schedule_after_commit = effects.schedule_after_commit
 
 
+_schedule_all_after_commit = effects.schedule_all_after_commit
+
+
 _cancel_after_commit = effects.cancel_after_commit
 
 
