@@ -8,6 +8,7 @@ import '../../../../core/wakelock/wakelock_service.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/night/night_board.dart' show BoardKeep;
 import '../../../../design_system/primitives/art_precache.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
@@ -69,13 +70,12 @@ import 'your_card_screen.dart';
 ///   it succeeds). Over a screen that is shown, the screen's own lantern,
 ///   out, whenever the fetches that keep it true fail (the socket down or
 ///   not); the seat and the screen stay.
-/// - The night board stays on its turn while it keeps something for the
-///   player ([NightBoard.onKeep]) and the table has moved on (the next
-///   window, or the talk): a result open by itself until the touch, or a
-///   Choose whose result has not come yet. It is drawn from the turn's own
-///   view with the night's latest results; the touch lets the screen the
-///   table names come, the dawn with it. A later view with nothing to read
-///   for that turn lets it go at once.
+/// - The night board stays on its turn past the turn's window (into the next
+///   one, or the talk) exactly while a card is open on it, or the results its
+///   Choose waits for have come and will open one ([NightBoard.onKeep]). It is
+///   drawn from the turn's own view with the night's latest results; the
+///   touch lets the screen the table names come, the dawn with it. Results
+///   with nothing new for that turn (a pass) let it go at once.
 /// - The screen is kept awake while the shell is shown.
 class TableShell extends ConsumerStatefulWidget {
   const TableShell({super.key});
@@ -103,9 +103,9 @@ class _TableShellState extends ConsumerState<TableShell>
   AppScreen? _boardScreen;
 
   /// What the board last said through [NightBoard.onKeep].
-  var _boardKeeps = false;
+  var _boardKeeps = BoardKeep.nothing;
 
-  void _keep(bool keeps) {
+  void _keep(BoardKeep keeps) {
     if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
   }
 
@@ -115,23 +115,27 @@ class _TableShellState extends ConsumerState<TableShell>
     final board = _board;
     final turn = board?.prompt;
     final me = game?.me;
-    if (!_boardKeeps || board == null || turn == null || me == null) {
+    if (_boardKeeps == BoardKeep.nothing ||
+        board == null ||
+        turn == null ||
+        me == null) {
       return null;
     }
     if (me.gameId != board.gameId || me.playerId != board.playerId) {
       return null;
     }
-    final sameTurn =
-        me.inWindow &&
-        me.prompt?.stage == turn.stage &&
-        me.prompt?.turn == turn.turn;
+    // Her follow-up is a new turn of the same window: the live board's own.
+    final sameWindow = me.inWindow && me.prompt?.stage == turn.stage;
     final kept = board.withNightOf(me);
+    final stays =
+        _boardKeeps == BoardKeep.open ||
+        kept.report.opensAfter(board.report, turn);
     return switch (shown.screen) {
-      AppScreen.yourCard || AppScreen.nightBoard when sameTurn => null,
-      AppScreen.talk when sameTurn => kept,
+      AppScreen.yourCard || AppScreen.nightBoard when sameWindow => null,
+      AppScreen.talk when sameWindow => kept,
       AppScreen.yourCard ||
       AppScreen.nightBoard ||
-      AppScreen.talk when kept.report.readsOn(turn) => kept,
+      AppScreen.talk when stays => kept,
       _ => null,
     };
   }
@@ -145,10 +149,10 @@ class _TableShellState extends ConsumerState<TableShell>
     if (!live) {
       _board = null;
       _boardKey = null;
-      _boardKeeps = false;
+      _boardKeeps = BoardKeep.nothing;
       return;
     }
-    if (_boardKey != key) _boardKeeps = false;
+    if (_boardKey != key) _boardKeeps = BoardKeep.nothing;
     _board = game!.me;
     _boardKey = key;
     _boardScreen = shown.screen;

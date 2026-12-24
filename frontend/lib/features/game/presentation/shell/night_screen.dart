@@ -42,7 +42,7 @@ class NightScreen extends ConsumerWidget {
   /// The turn the board is kept on, with the night's latest results.
   final GameMe? kept;
 
-  final ValueChanged<bool>? onKeep;
+  final ValueChanged<BoardKeep>? onKeep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,7 +65,8 @@ class NightScreen extends ConsumerWidget {
       selfId: me.playerId,
       prompt: prompt,
       face: me.report.you(prompt),
-      told: me.report.readsOn(prompt),
+      told: me.report.toldOn(prompt),
+      became: me.report.became,
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,
