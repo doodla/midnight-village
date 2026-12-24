@@ -9,21 +9,21 @@ The speed spec is issue #268; the real phones' own numbers come from `just field
 All of it is headless Chrome on this machine: a phone-sized screen (411 or 412 wide, 2.625 device
 pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms added, 9 Mbit/s down, 3 up).
 
-- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json` (it existed).
+- **A whole game, every moment timed**: `just phone-frames --cpu 4 --games 1 --out f.json`.
   A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
   players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
   **An opening ends at its last change**: its last working frame or the last change of the picture, the later one
-  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted; a file still
-  coming, or a picture owed for longer than a caret's beat, starts the two seconds again).
-  The JavaScript build draws a caret in the page's own frame, 230 to 390 ms at 4x: such frames are told by their half-second
-  beat (checked on one saved run's two openings, not on a live one).
+  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted).
+  The JavaScript build's caret frames are told by their half-second beat (checked on one saved run).
   A wait that ran out of time instead is said, with the pictures owed, and marked in the table ("the wait gave up").
   The run ends without a number when the phone ran another build than the one asked for (the app falls back to
-  JavaScript by itself), or drew the WebAssembly one on the page's own thread though `PHONE_FRAMES_HEADERS` did not change
-  the headers; the build that ran is printed and is `ran` in the JSON.
+  JavaScript by itself), or drew the WebAssembly one on the page's own thread with the usual headers; the JSON's `ran` says which ran.
+- **What a screen costs while a player only looks at it**: `just phone-frames --at-rest --out f.json`
+  (`tool/phone_frames/at_rest.py`): one game, each screen then left alone for 30 s. Its output says
+  what it cannot tell apart or does not watch. What a change adds: a run before it and one after.
 - **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
   `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
-  It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
+  It ends with every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text
   layout, picture decoding), dearest first. Phases overlap (a LayoutBuilder builds inside layout): never add them up.
   Without names a phase is a dash.
   It reads Chrome's own trace (a trace Chrome cut short is said, and a moment past its end has no numbers): the page's main thread by kind of work and by part of the app, the
@@ -35,7 +35,7 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   table's link, bytes, processor time, long tasks; `--trace <folder>`). An app already served, the live one too: `tool/chrome_bench/start.py`.
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
 - **The words it looks for** are the measured app's own, by copy key (`tool/phone_frames/app_words.py`).
-  A reworded control needs no bench edit; a key the app lacks stops the run before the build, with one line naming the key and its file.
+  A key the app lacks stops the run before the build, named.
 
 ### Other builds
 
@@ -97,8 +97,18 @@ then waited 18 s more on a screen at rest); `content_ms` and the worst frames do
 One untraced run and two traced ones, one game each, at 4x; the untraced and one traced run stopped at the
 night pick, so what comes after it rests on one traced run (a trace slows the phone).
 
-- **Every screen rests.** 0 frames in 3 s on the table, set-up and end board; 2 to 6 on 01, join, card,
-  night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
+- **Every screen rests** (`--at-rest`, 24 Dec, main at `40df1e2a`, 4x, one run). Every frame came on a caret's half second
+  (01) or a clock's second (04 to 09), one or two at a time. The network took 1.1 ms/s at most:
+
+| 30 s on | frames | their work, ms/s | dearest, ms | unsorted, ms/s |
+|---|---|---|---|---|
+| 01 | 60 | 38 to 39 | 29 | 8 to 9 |
+| 02, 03, end board | 0 | 0 | 0 | 0.3 to 3.4 |
+| 04 | 38 | 26 | 41 | 3.5 |
+| 06 | 35 | 27 | 42 | 5.4 |
+| 08 | 40 | 31 | 50 | 4.9 |
+| 09 | 36 | 27 | 46 | 3.7 |
+
 - **The main thread does not wait on graphics in a game**: the drawing thread does (nine tenths of its time, the lab's software drawing).
 - **What a step costs the main thread** (traced, ms of work; paint = issuing the drawing, torn = torn paper's share of it),
   measured before a torn piece at rest was kept as one drawing (round 1 of `docs/dev/loop-perf.md`).
@@ -120,8 +130,7 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 | a friend joins (each) | 140 to 206 | 47 to 77 | 44 to 85 | 44 to 50 | 38 to 44 |
 
 - **Frames over 50 ms**: 1 to 7 in every step above. A step's worst frame is 56 to 285 ms untraced, 71 to 383 ms
-  traced (openings aside); the longest are Start a table (195, 218 and 383 ms), set-up's add a role (200, 267 and 329) and
-  Edit to set-up (226, 285 and 299). A fourth run, untraced, a whole game later that day: 57 to 278 ms, and one of 549 ms (Edit to set-up).
+  traced (openings aside); the longest are Start a table, set-up's add a role and Edit to set-up.
 - **A touch to the first change on screen**: 0.3 to 0.75 s on most taps at 4x. Part is the lab's drawing: not a phone's number.
 - **Memory**: the script heap peaks at 50 MB in one game; skwasm's own memory and several games in a row are not measured yet.
 
