@@ -94,31 +94,33 @@ class VoteRows extends StatefulWidget {
     final skin = context.skin;
     final scaler = MediaQuery.textScalerOf(context);
     final style = size.nameStyle(skin.typography);
-    final nameRoom =
+    double nameRoom({bool practice = false}) =>
         width -
         Space.sm -
         size.token.size -
         size.gap -
-        VoteSlip.signRoomOf(context, size) -
+        VoteSlip.signRoomOf(context, size, practice: practice) -
         size.endPadding;
+    final forName = nameRoom();
+    final forPractice = nameRoom(practice: true);
     var total = 0.0;
     final names = [
       for (final seat in seats)
         // A practice player's tag sits on the name's line: measured as one
         // more word in the name's face (wider than the tag's own).
         practice.contains(seat.id)
-            ? '${seat.name} ${TableCopy.practice}'
-            : seat.name,
-      VoteCopy.noOne,
+            ? ('${seat.name} ${TableCopy.practice}', forPractice)
+            : (seat.name, forName),
+      (VoteCopy.noOne, forName),
     ];
-    for (final name in names) {
+    for (final (name, room) in names) {
       measured++;
       final painter = TextPainter(
         text: TextSpan(text: name, style: style),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
         maxLines: 2,
-      )..layout(maxWidth: math.max(1, nameRoom));
+      )..layout(maxWidth: math.max(1, room));
       final content = math.max(size.token.size, painter.height);
       painter.dispose();
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;

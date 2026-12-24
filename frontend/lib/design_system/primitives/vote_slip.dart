@@ -41,8 +41,9 @@ import 'you_tag.dart';
 /// - [practice]: "Practice" after the name, on its line.
 /// - [state]: a player still to vote has the hourglass ([WaitingMark]) at the
 ///   row's end, one who left the game "Left"; one who has voted, nothing. The
-///   room for either is kept in every row but No one's ([signRoomOf]), so no
-///   name moves when one votes.
+///   room for either is kept in every row ([signRoomOf]), so no name moves
+///   when one votes; No one and a practice player, whom the server plays, are
+///   never waited for and have none.
 ///
 /// [VoteSlip.noOne] is the board's last row: night-blue paper with bone
 /// words, "No one", and a [CoiledRope] where the sigil sits.
@@ -104,7 +105,12 @@ class VoteSlip extends StatefulWidget {
 
   /// The room kept at a row's end for the hourglass or "Left", with the gap
   /// before it.
-  static double signRoomOf(BuildContext context, PlayerRowSize size) {
+  static double signRoomOf(
+    BuildContext context,
+    PlayerRowSize size, {
+    bool practice = false,
+  }) {
+    if (practice) return 0;
     final left = TextPainter(
       text: TextSpan(text: CommonCopy.left, style: _leftStyle(context)),
       textDirection: TextDirection.ltr,
@@ -243,7 +249,7 @@ class _VoteSlipState extends State<VoteSlip> {
                   )
                 : Align(alignment: Alignment.centerLeft, child: name),
           ),
-          if (!w.noOne) _sign(context, ink),
+          if (!w.noOne && !w.practice) _sign(context, ink),
         ],
       ),
     );

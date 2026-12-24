@@ -566,15 +566,15 @@ void main() {
       });
       final progress = me['progress'] as Map<String, dynamic>;
       final [dev, esme] = progress['pending'] as List;
-      GameMe told({required bool left}) => GameMe.fromJson({
-        ...me,
-        'progress': {
-          ...progress,
-          'needed': (progress['needed'] as int) - (left ? 1 : 0),
-          'pending': [dev, if (!left) esme],
-          'gone': [if (left) esme],
-        },
-      });
+      GameMe told({required bool left}) => GameMe.fromJson(
+        withValues(me, {
+          'progress': withValues(progress, {
+            'needed': (progress['needed'] as int) - (left ? 1 : 0),
+            'pending': [dev, if (!left) esme],
+            'gone': [if (left) esme],
+          }),
+        }),
+      );
       Future<Map<String, TagState>> states({required bool left}) async {
         await pumpSkinned(
           tester,

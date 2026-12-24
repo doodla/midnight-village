@@ -49,9 +49,9 @@ class SealedNote extends StatefulWidget {
   /// The note's size at text 1: it grows with its words.
   static const size = Size(200, 74);
 
-  /// The same, [low]: as low as a finger's target may be, and wider, since the
-  /// seal stands beside the words.
-  static const lowSize = Size(232, Sizes.finger);
+  /// The same, [low]: as low as a finger's target may be inside its torn edge,
+  /// and wider, since the seal stands beside the words.
+  static const lowSize = Size(232, Sizes.finger + Space.hairline);
 
   /// The flap's depth, of the note's height at rest.
   static const flapShare = 0.5;
