@@ -225,6 +225,32 @@ test('the words: never rounded up to 100, and a table a person can paste', async
   assert.match(lines.at(-1), /^whole /);
 });
 
+test('the words: a freeze after the last picture is told, a short one is not', async () => {
+  const p = page();
+  await p.rested();
+  for (const [name, freeze] of [['deal', 50], ['hold', 400]]) {
+    p.meter.start(name);
+    p.pictures(10, 10);
+    p.pass(freeze);
+    p.meter.end(name);
+  }
+  const lines = p.meter.text().split('\n');
+  assert.match(lines.find((l) => l.startsWith('hold')), / 400 ms from the last picture to the end$/);
+  assert.doesNotMatch(lines.find((l) => l.startsWith('deal')), /last picture/);
+});
+
+test('the words: a run at another rate than at rest says so, from a fifth on', async () => {
+  for (const [gap, said] of [[12, false], [8, false], [13, true], [7, true], [20, true]]) {
+    const p = page();
+    await p.rested();
+    p.meter.start('deal');
+    p.pictures(gap, gap, gap);
+    p.meter.end('deal');
+    assert.equal(p.meter.result().rate.changed, said, `${gap} ms`);
+    assert.equal(p.meter.text().includes(`Pictures came every ${gap} ms`), said, `${gap} ms`);
+  }
+});
+
 test('at rest it asks the page for no frame', async () => {
   const p = page();
   await p.rested();

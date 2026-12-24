@@ -11,8 +11,8 @@
 //
 // Each moment, in periods of the screen: a gap runs from one picture to the next, the first
 // from start(). missed = max(0, round(gap / period) - 1); on time = shown / (shown + missed).
-// The gap from the last picture to end() is not judged but told (tail), so call end() where
-// the movement ends. Two pictures within half a period reach the screen as one.
+// The gap from the last picture to end() is not judged but told (tail; text() prints one over
+// 50 ms), so call end() where the movement ends. Two pictures within half a period reach the screen as one.
 // 'whole' is every moment together (moments that overlap count once) and every touch; it is
 // always in the result, and start('whole') / end('whole') do nothing.
 // A touch is a pointerdown, from the event's own timeStamp to the first picture after it; one
@@ -32,6 +32,7 @@
   const MOVING = 100;
   const LONG = 50;
   const NO_ANSWER = 1000;
+  const RATE_CHANGED = 0.2;
   const WHOLE = 'whole';
 
   const now = () => page.performance.now();
@@ -226,7 +227,12 @@
     const all = [...moments].map(([name, moment]) => judged(name, moment, beat));
     return {
       rate: {
-        period, hz: period && Math.round(1000 / period), measured: period !== null, disturbed: restDisturbed, running,
+        period,
+        hz: period && Math.round(1000 / period),
+        measured: period !== null,
+        disturbed: restDisturbed,
+        running,
+        changed: period !== null && running !== null && Math.abs(running - period) > RATE_CHANGED * period,
       },
       moments: all.slice(1),
       whole: all[0],
@@ -241,20 +247,27 @@
     ? 'Nothing moved.' : `Smooth: ${share(r.whole)} of 100 frames on time`);
 
   function text(r = result()) {
-    const rows = [['moment', 'on time %', 'missed', 'over 50 ms', 'worst gap ms', 'touch ms (worst)', 'script ms (worst)']];
+    const rows = [['moment', 'on time %', 'missed', 'over 50 ms', 'worst gap ms', 'touch ms (worst)', 'script ms (worst)', '']];
     for (const m of [...r.moments, r.whole]) {
       rows.push([
-        m.name + (m.hidden ? ' (page was hidden)' : ''), share(m), String(m.missed), String(m.over50), ms(m.worst),
+        m.name + (m.hidden ? ' (page was hidden)' : ''),
+        share(m), String(m.missed), String(m.over50), ms(m.worst),
         `${ms(m.touch.median)} (${ms(m.touch.worst)})`, `${ms(m.script.median)} (${ms(m.script.worst)})`,
+        m.tail > LONG ? `${ms(m.tail)} ms from the last picture to the end` : '',
       ]);
     }
     const wide = rows[0].map((_, i) => Math.max(...rows.map((row) => row[i].length)));
     const rate = r.rate.measured
       ? `Screen at rest: ${r.rate.hz} a second (${r.rate.period.toFixed(2)} ms)${r.rate.disturbed ? ', measured while something moved' : ''}`
       : 'Screen at rest: not measured';
+    const changed = r.rate.changed
+      ? [`Pictures came every ${ms(r.rate.running)} ms, but the screen at rest runs at ${ms(r.rate.period)} ms:`
+        + ' it changed its rate, or most frames were late. Read the shares with care.']
+      : [];
     return [
       line(r),
       `${rate}; the run's median gap: ${r.rate.running === null ? '-' : `${r.rate.running.toFixed(2)} ms`}`,
+      ...changed,
       ...rows.map((row) => row.map((cell, i) => cell.padEnd(wide[i])).join('  ').trimEnd()),
     ].join('\n');
   }

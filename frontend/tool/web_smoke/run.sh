@@ -3,7 +3,7 @@
 # compiled by Vercel's own `@vercel/routing-utils`) and bootstrap.test.cjs (web/flutter_bootstrap.js:
 # a WebAssembly build that fails to start starts the JavaScript one) and web_worker/fill.test.cjs
 # (our service worker, filled into each build), and hung_socket.test.cjs (the app's own socket, closed
-# while it opens, lets the next one open) and phone_truth/meter.test.cjs (the meter). Then, with no argument,
+# while it opens, lets the next one open) and phone_truth/*.test.cjs (the meter and what it counts). Then, with no argument,
 # tool/vercel_build.sh run as Vercel runs it, with the real Flutter
 # (.claude/guardrails/tests/test_vercel_build.py, VERCEL_BUILD_REAL_FLUTTER=1: both builds carry
 # the server and the commit, the toolbar check finds a debug build), against a server that is not
@@ -26,7 +26,7 @@ if ! node -e "require('@vercel/routing-utils')" 2>/dev/null \
   exit 2
 fi
 node --test "$here/routes.test.cjs" "$here/bootstrap.test.cjs" "$here/hung_socket.test.cjs" web_worker/fill.test.cjs \
-  tool/phone_truth/meter.test.cjs
+  tool/phone_truth/*.test.cjs
 out="${1:-}"
 if [ -z "$out" ]; then
   (cd .. && VERCEL_BUILD_REAL_FLUTTER=1 uv run --no-project python -m unittest discover \
