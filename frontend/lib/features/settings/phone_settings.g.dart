@@ -8,18 +8,21 @@ part of 'phone_settings.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// This phone's settings. Each is obeyed at one place: [Haptics.on], and
-/// `LessMovement` round the whole app.
+/// This phone's settings. Vibration is obeyed at one place, [Haptics.on]; less
+/// movement by all the app draws (`LessMovement`, round the whole app) and by
+/// Flutter's own animations ([ChosenMovement]).
 
 @ProviderFor(PhoneSettingsStore)
 final phoneSettingsProvider = PhoneSettingsStoreProvider._();
 
-/// This phone's settings. Each is obeyed at one place: [Haptics.on], and
-/// `LessMovement` round the whole app.
+/// This phone's settings. Vibration is obeyed at one place, [Haptics.on]; less
+/// movement by all the app draws (`LessMovement`, round the whole app) and by
+/// Flutter's own animations ([ChosenMovement]).
 final class PhoneSettingsStoreProvider
     extends $NotifierProvider<PhoneSettingsStore, PhoneSettings> {
-  /// This phone's settings. Each is obeyed at one place: [Haptics.on], and
-  /// `LessMovement` round the whole app.
+  /// This phone's settings. Vibration is obeyed at one place, [Haptics.on]; less
+  /// movement by all the app draws (`LessMovement`, round the whole app) and by
+  /// Flutter's own animations ([ChosenMovement]).
   PhoneSettingsStoreProvider._()
     : super(
         from: null,
@@ -48,10 +51,11 @@ final class PhoneSettingsStoreProvider
 }
 
 String _$phoneSettingsStoreHash() =>
-    r'88aee635d19758f2b9bed1ca77b249c35b136c5a';
+    r'e2a34035f0e18019231060004e55b9dade25ae0a';
 
-/// This phone's settings. Each is obeyed at one place: [Haptics.on], and
-/// `LessMovement` round the whole app.
+/// This phone's settings. Vibration is obeyed at one place, [Haptics.on]; less
+/// movement by all the app draws (`LessMovement`, round the whole app) and by
+/// Flutter's own animations ([ChosenMovement]).
 
 abstract class _$PhoneSettingsStore extends $Notifier<PhoneSettings> {
   PhoneSettings build();
