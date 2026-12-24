@@ -307,6 +307,12 @@ abstract class LobbyState with _$LobbyState {
   }
 }
 
+extension MemberNames on LobbyState {
+  /// The name of member [id]; null when they are not at the table.
+  String? nameOf(int id) =>
+      players.where((p) => p.id == id).firstOrNull?.displayName;
+}
+
 /// Practice players as this phone shows them (03's Practice row): the
 /// server's, with this phone's change not answered yet taken over it.
 extension PracticeSeats on LobbyState {

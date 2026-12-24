@@ -11,10 +11,8 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
-import '../../../design_system/primitives/hanging_lantern.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
-import '../../../design_system/primitives/nudge.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
 import '../../../design_system/primitives/secondary_button.dart';
@@ -29,6 +27,7 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import 'home_numbers.dart';
 import 'join_flow.dart';
+import 'name_field.dart';
 import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
 import 'scan/scan_view.dart';
@@ -202,28 +201,6 @@ class OpeningWait extends ConsumerWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// A name as the server takes it: letters, digits and single spaces, no
-/// space first.
-class _NameFormatter extends TextInputFormatter {
-  static final _unwanted = RegExp(r'[^\p{L}\p{N} ]', unicode: true);
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text
-        .replaceAll(_unwanted, '')
-        .replaceAll(RegExp(' {2,}'), ' ')
-        .replaceFirst(RegExp('^ '), '');
-    if (text == newValue.text) return newValue;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

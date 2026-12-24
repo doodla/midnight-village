@@ -1,0 +1,408 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/primitives/secondary_button.dart';
+import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
+import 'package:midnight_village/features/auth/domain/auth_state.dart';
+import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
+import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/home_gate.dart';
+import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/name_field.dart';
+import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
+import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
+
+import '../../../../test_screens/table_fixtures.dart' show longNames;
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/live_game_setup.dart' show recordedMe;
+import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/said.dart';
+import '../../../helpers/screen_sweep.dart';
+import '../../../helpers/table_setup.dart';
+
+// The sheet a player changes their own name on, over the waiting table: what
+// Done, Enter, a tap beside it, a refusal, a lost line and the deal do to it.
+
+const _keyboard = 336.0;
+
+Map<String, dynamic> _named(String name) =>
+    v2Lobby('detail_auto_deck_5', rename: {'Ana': name});
+
+String _path(TableSetup s) => '/lobbies/${s.code}/rename/';
+
+/// Ana at her waiting table of five on the smallest phone, the sheet open,
+/// the keyboard up.
+Future<TableSetup> _open(WidgetTester tester, {String name = 'Ana'}) async {
+  tester.view.devicePixelRatio = 1;
+  sweepPhone(tester, sweepSizes.first);
+  addTearDown(tester.view.reset);
+  final s = await TableSetup.pump(
+    tester,
+    lobby: _named(name),
+    viewer: name,
+    keyboard: _keyboard,
+    realAuth: true,
+  );
+  unawaited(
+    showRenameSheet(tester.element(find.text(TableCopy.start)), code: s.code),
+  );
+  await s.settle(tester);
+  return s;
+}
+
+void _takes(TableSetup s, String name) =>
+    s.http.answer('POST', _path(s), _named(name));
+
+Future<void> _type(WidgetTester tester, String name) async {
+  await tester.enterText(find.byType(EditableText), name);
+  await tester.pump();
+}
+
+Future<void> _done(WidgetTester tester, TableSetup s) async {
+  await pressLikeAFinger(tester, find.text(DeckCopy.done));
+  await s.settle(tester);
+}
+
+final _sheet = find.byType(SheetScaffold);
+
+String _typed(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+String? _signedInAs(WidgetTester tester, TableSetup s) =>
+    switch (s.container(tester).read(authProvider)) {
+      AuthAuthenticated(:final user) => user.displayName,
+      _ => null,
+    };
+
+List<Object?> _asked(TableSetup s) => [
+  for (final r in s.http.requests)
+    if (r.path == _path(s)) (r.data as Map)['display_name'],
+];
+
+void main() {
+  testWidgets('it opens on the name the player has, the cursor in it, with '
+      'Done and nothing else', (tester) async {
+    final s = await _open(tester);
+
+    expect(_typed(tester), 'Ana');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(of: _sheet, matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .where((t) => t != JoinCopy.nameHint),
+      [DeckCopy.done],
+    );
+    await s.close(tester);
+  });
+
+  for (final (how, send) in <(String, Future<void> Function(WidgetTester))>[
+    ('Done', (t) => pressLikeAFinger(t, find.text(DeckCopy.done))),
+    ('Enter', (t) => t.testTextInput.receiveAction(TextInputAction.go)),
+  ]) {
+    testWidgets('$how: the table and this phone have the new name, and '
+        'nothing of the table starts again', (tester) async {
+      final s = await _open(tester);
+      _takes(s, 'Anna');
+      final shell = tester.element(find.byType(TableShell));
+      final table = tester.element(find.byType(AtTableScreen));
+      final sockets = s.lobbyConnections.length;
+      final before = s.count('GET', '/lobbies/${s.code}/');
+
+      await _type(tester, 'Anna');
+      await send(tester);
+      await s.settle(tester);
+
+      expect(_sheet, findsNothing);
+      expect(_asked(s), ['Anna']);
+      expect(find.text('Anna'), findsOneWidget);
+      expect(find.text('Ana'), findsNothing);
+      expect(_signedInAs(tester, s), 'Anna');
+      expect(s.saved['display_name'], 'Anna');
+      expect(s.saved['user_id'], '${s.viewerId}');
+      expect(s.saved['access_token'], 'saved-access');
+      expect(s.saved['refresh_token'], 'saved-refresh');
+      expect(tester.element(find.byType(TableShell)), same(shell));
+      expect(tester.element(find.byType(AtTableScreen)), same(table));
+      expect(s.lobbyConnections, hasLength(sockets));
+      expect(s.count('GET', '/lobbies/${s.code}/'), before);
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('back at 01 the renamed player has the new name in the field', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    _takes(s, 'Anna');
+    await _type(tester, 'Anna');
+    await _done(tester, s);
+    s.http.answer(
+      'POST',
+      '/lobbies/${s.code}/leave/',
+      ContractSamples.map('http/lobby/left'),
+    );
+    s.offTheTableOnceLeft(s.code);
+    unawaited(
+      s.container(tester).read(tableSendingsProvider.notifier).leave(s.code),
+    );
+    await s.settle(tester);
+    await s.settle(tester);
+    expect(find.byType(JoinScreen), findsOneWidget);
+    expect(_typed(tester), 'Anna');
+    await s.close(tester);
+  });
+
+  testWidgets('a new name that lands at 01 leaves the screen and what '
+      'is typed there', (tester) async {
+    final s = await TableSetup.pump(tester, signedInAs: 'Ana', realAuth: true);
+    final screen = tester.element(find.byType(JoinScreen));
+    await tester.enterText(find.byType(EditableText).first, 'Annie');
+    await s.settle(tester);
+    final gate = tester.element(find.byType(HomeGate));
+
+    await s.container(tester).read(authProvider.notifier).renamed(900, 'Anna');
+    await tester.pump();
+
+    expect(_signedInAs(tester, s), 'Anna');
+    expect(find.byType(OpeningWait), findsNothing);
+    expect(tester.element(find.byType(JoinScreen)), same(screen));
+    expect(tester.element(find.byType(HomeGate)), same(gate));
+    expect(find.text('Annie'), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('the name of a friend at the table is taken like any other', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    _takes(s, 'Ben');
+    await _type(tester, 'Ben');
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+    expect(find.text('Ben'), findsNWidgets(2));
+    await s.close(tester);
+  });
+
+  testWidgets('the same name, or a tap beside the sheet, closes it and asks '
+      'nothing', (tester) async {
+    final s = await _open(tester);
+    await _type(tester, 'Ana ');
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+
+    unawaited(
+      showRenameSheet(tester.element(find.text(TableCopy.start)), code: s.code),
+    );
+    await s.settle(tester);
+    await _type(tester, 'Anna');
+    await pressAtLikeAFinger(tester, const Offset(180, 20));
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    expect(_asked(s), isEmpty);
+    expect(_signedInAs(tester, s), 'Ana');
+    await s.close(tester);
+  });
+
+  testWidgets('no name: the sheet stays, the cursor in the field', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    await _type(tester, '');
+    await _done(tester, s);
+    expect(_sheet, findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    expect(_asked(s), isEmpty);
+    await s.close(tester);
+  });
+
+  testWidgets('no answer: the name stays in the field, the lantern is out, '
+      'and it lands by itself once the line is back', (tester) async {
+    final s = await _open(tester);
+    s.http.answer('POST', _path(s), 'Server Error', status: 503);
+    await _type(tester, 'Anna');
+    await _done(tester, s);
+    expect(_typed(tester), 'Anna');
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(_signedInAs(tester, s), 'Ana');
+
+    _takes(s, 'Anna');
+    s.networkBack();
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(find.text('Anna'), findsOneWidget);
+    expect(_signedInAs(tester, s), 'Anna');
+    await s.close(tester);
+  });
+
+  testWidgets('while it is on its way Done is busy and one is sent; closed '
+      'meanwhile, the name that lands is still the player\'s', (tester) async {
+    final s = await _open(tester);
+    _takes(s, 'Anna');
+    final held = s.http.hold(method: 'POST', path: _path(s));
+    await _type(tester, 'Anna');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pump();
+    expect(held.length, 1);
+    expect(
+      tester
+          .widget<SecondaryButton>(
+            find.descendant(of: _sheet, matching: find.byType(SecondaryButton)),
+          )
+          .busy,
+      isTrue,
+    );
+    await pressAtLikeAFinger(tester, const Offset(180, 20));
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    held.release();
+    await s.settle(tester);
+    expect(find.text('Anna'), findsOneWidget);
+    expect(_signedInAs(tester, s), 'Anna');
+    await s.close(tester);
+  });
+
+  for (final (what, sample, status) in [
+    ('playing at another table', 'http/lobby/rename_in_another_game', 409),
+    ('the table is dealt', 'http/lobby/rename_in_game', 409),
+    ('not at this table', 'http/lobby/rename_not_member', 403),
+    ('no such table', 'http/lobby/not_found', 404),
+    ('not a name', 'http/lobby/rename_no_name', 400),
+  ]) {
+    testWidgets('refused ($what): the sheet closes with no words, the table '
+        'is read again, the name is as it was', (tester) async {
+      final s = await _open(tester);
+      s.http.answer(
+        'POST',
+        _path(s),
+        ContractSamples.map(sample),
+        status: status,
+        offContract: status == 404,
+      );
+      final reads = s.count('GET', '/lobbies/${s.code}/');
+      await _type(tester, 'Anna');
+      await _done(tester, s);
+      expect(_sheet, findsNothing);
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(s.count('GET', '/lobbies/${s.code}/'), greaterThan(reads));
+      expect(_asked(s), hasLength(1));
+      expect(_signedInAs(tester, s), 'Ana');
+      expect(s.saved['display_name'], 'Ana');
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('an older server without the route: the sheet closes, the table '
+      'stays', (tester) async {
+    final s = await _open(tester);
+    s.http.answer(
+      'POST',
+      _path(s),
+      '<h1>Not Found</h1>',
+      status: 404,
+      offContract: true,
+    );
+    await _type(tester, 'Anna');
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    expect(find.text('Ana'), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('the cards are dealt while it is open: it closes and the night '
+      'begins', (tester) async {
+    final s = await _open(tester);
+    await _type(tester, 'Anna');
+    s.http
+      ..answer(
+        'GET',
+        '/lobbies/${s.code}/',
+        withValues(_named('Ana'), {'status': 'in_game'}),
+      )
+      ..answer(
+        'GET',
+        '/me/table/',
+        serverMyTable(
+          code: s.code,
+          status: 'in_game',
+          gameId: recordedMe('me_look_stage')['game_id'] as String,
+        ),
+      );
+    s
+      ..answerGame(recordedMe('me_look_stage'))
+      ..event(
+        withValues(ContractSamples.map('ws/lobby/game_started'), {
+          'game_id': recordedMe('me_look_stage')['game_id'],
+        }),
+      );
+    await s.settle(tester);
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(find.byType(AtTableScreen), findsNothing);
+    expect(said(BannerCopy.notSent), findsNothing);
+    expect(_asked(s), isEmpty);
+    await s.close(tester);
+  });
+
+  testWidgets('the keyboard covers neither the field, Done nor the lantern\'s '
+      'line, on any phone at any text size, the longest name in it', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final s = await _open(tester, name: longNames['Cleo']!);
+    s.http.answer('POST', _path(s), 'Server Error', status: 503);
+
+    void clear(Finder what, String at) {
+      final height = tester.view.physicalSize.height;
+      final box = tester.getRect(what);
+      expect(box.bottom, lessThanOrEqualTo(height - _keyboard), reason: at);
+      expect(box.top, greaterThanOrEqualTo(0), reason: at);
+    }
+
+    Future<void> everywhere(List<Finder> seen) async {
+      for (final scale in sweepScales) {
+        for (final size in sweepSizes) {
+          sweepPhone(tester, size);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          for (final what in seen) {
+            clear(what, '$what at ${sizeLabel(size)} text x$scale');
+          }
+        }
+      }
+      sweepPhone(tester, sweepSizes.last);
+      tester.platformDispatcher.textScaleFactorTestValue = 1;
+      await tester.pump();
+    }
+
+    final done = find.descendant(
+      of: _sheet,
+      matching: find.byType(SecondaryButton),
+    );
+    await everywhere([find.byType(NameField), done]);
+    await _type(tester, 'Rosalind Fairweathe');
+    await _done(tester, s);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    await everywhere([find.byType(NameField), done]);
+    await s.close(tester);
+  });
+}

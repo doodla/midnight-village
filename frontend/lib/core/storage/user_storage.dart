@@ -83,6 +83,14 @@ class UserStorage {
     logger.d('UserStorage.saveUser: id=$id');
   }
 
+  /// Writes the new name of the account saved here, if that is still [id]:
+  /// another tab may have saved another player since. Only the name: a write
+  /// that fails leaves the account as it was.
+  Future<void> correctName(String name, {required int id}) async {
+    if (await _storage.read(key: _userIdKey) != '$id') return;
+    await _storage.write(key: _displayNameKey, value: name);
+  }
+
   Future<void> clear() async {
     await Future.wait([
       _storage.delete(key: _userIdKey),

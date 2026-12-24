@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../test/helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,7 @@ import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
+import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
@@ -372,6 +375,46 @@ Future<void> pumpTableHost(WidgetTester tester, {double textScale = 1}) =>
       viewer: 'Ana',
       textScale: textScale,
     );
+
+/// 02, the host's, the sheet she changes her own name on open over it, the
+/// phone's keyboard up.
+Future<void> pumpTableRename(WidgetTester tester) => _rename(tester);
+
+/// The same with the longest name the field takes.
+Future<void> pumpTableRenameLong(WidgetTester tester) =>
+    _rename(tester, name: longNames['Cleo']!);
+
+/// The same, the new name sent and not answered: the lantern is out.
+Future<void> pumpTableRenameNotSent(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  setup.http.answer(
+    'POST',
+    '/lobbies/${setup.code}/rename/',
+    'Server Error',
+    status: 503,
+  );
+  await tester.enterText(find.byType(EditableText), 'Anna');
+  await pressLikeAFinger(tester, find.text(DeckCopy.done));
+  await setup.settle(tester);
+}
+
+Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
+  final setup = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('detail_auto_deck_5', rename: {'Ana': name}),
+    viewer: name,
+    keyboard: 336,
+    realAuth: true,
+  );
+  unawaited(
+    showRenameSheet(
+      tester.element(find.text(TableCopy.start)),
+      code: setup.code,
+    ),
+  );
+  await setup.settle(tester);
+  return setup;
+}
 
 /// 02, the host's: Kai's table of four, the Simple chip's cards.
 Future<void> pumpTableHostFour(WidgetTester tester) => TableSetup.pump(

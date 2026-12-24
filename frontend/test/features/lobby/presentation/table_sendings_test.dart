@@ -36,6 +36,8 @@ class _Account extends AuthNotifier {
       AuthState.authenticated(User(id: id, displayName: 'P$id'));
 
   void become(int id) => state = _as(id);
+  void rename(String name) =>
+      state = AuthState.authenticated(User(id: 1, displayName: name));
   void signOut() => state = const AuthState.unauthenticated();
 }
 
@@ -172,6 +174,16 @@ void main() {
     _on((phone) {
       unawaited(phone.sendings.leave(_code).then((_) {}, onError: (_) {}));
       expect(phone.leaves, [0]);
+    });
+  });
+
+  test('a new name for the same player stops nothing and sends nothing '
+      'more', () {
+    _on((phone) {
+      phone.leave();
+      (phone.container.read(authProvider.notifier) as _Account).rename('Anna');
+      phone.pass(20);
+      expect(phone.leaves, [0, 1, 3, 7, 15]);
     });
   });
 
