@@ -106,6 +106,9 @@ Future<void> pumpVoteTapped(
     );
     await pressLikeAFinger(tester, voteRow(longest));
     await setup.settle(tester);
+  } else {
+    // A poll finds the pick where the player left it.
+    setup.answerMe(sheet.recordedMe('me_voting_picked'));
   }
   await _tap(tester, setup, '/vote/', sent);
 }
