@@ -32,7 +32,8 @@ import '../table_screen.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
-import 'standin/standin_board.dart';
+import 'standin/standin_board.dart' show standinLayoutOf;
+import 'standin/standin_live.dart';
 import 'table_changes.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
@@ -228,8 +229,7 @@ class _TableShellState extends ConsumerState<TableShell>
     final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
     final uses = [
       ...ArtAhead.of(shown.screen, me, context.skin, wolf),
-      if (boardStandin && shown.screen != AppScreen.end)
-        ...standinLayoutOf(context, me).art(context.skin, wolf),
+      if (boardStandin) ...standinLayoutOf(context, me).art(context.skin, wolf),
     ];
     if (uses.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -329,10 +329,10 @@ class _TableShellState extends ConsumerState<TableShell>
       _ => _screen(shown, game, failing: failing, onRetry: readNow),
     };
     if (shown != null && kept == null) _boardShown(shown, game, key);
-    final onStandin = boardStandin && screen is StandinBoard;
+    final onStandin = boardStandin && screen is StandinLive;
     final stage = (
       key: key,
-      // One stage for the talk and the vote, so the board is never taken down
+      // One stage from the talk to the end, so the board is never taken down
       // between them.
       screen: kept != null
           ? _boardScreen
@@ -353,11 +353,9 @@ class _TableShellState extends ConsumerState<TableShell>
             _missedDeal(gameId)
         ? PhaseChange.crossfade
         : TableChanges.between(
-            // The stand-in's one stage is left for the end board as the vote.
-            boardStandin &&
-                    from.screen == AppScreen.talk &&
-                    to.screen == AppScreen.end
-                ? AppScreen.vote
+            // The stand-in's one stage is left as the end board is.
+            boardStandin && from.screen == AppScreen.talk
+                ? AppScreen.end
                 : from.screen,
             to.screen,
             held: held,
@@ -473,15 +471,20 @@ class _TableShellState extends ConsumerState<TableShell>
     final talk = at(GamePhase.discussion);
     final vote = at(GamePhase.voting);
     final end = at(GamePhase.results);
-    if (boardStandin &&
-        gameId != null &&
-        (shown.screen == AppScreen.talk || shown.screen == AppScreen.vote)) {
+    final phase = switch (shown.screen) {
+      _ when !boardStandin => null,
+      AppScreen.talk => StandinPhase.talk,
+      AppScreen.vote => StandinPhase.vote,
+      AppScreen.end => StandinPhase.end,
+      _ => null,
+    };
+    if (phase != null && gameId != null) {
       return (
         ['board', gameId, _phoneOf(game?.me.playerId)].join('|'),
-        StandinBoard(
+        StandinLive(
           gameId: gameId,
           game: game,
-          vote: shown.screen == AppScreen.vote,
+          phase: phase,
           failing: failing,
           onRetry: onRetry,
         ),

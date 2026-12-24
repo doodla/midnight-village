@@ -9,9 +9,9 @@ import '../../../../../design_system/primitives/clock_banner.dart';
 import '../../../../../design_system/skin/skin.dart';
 import '../../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../../../design_system/standin/standin_art.dart';
-import '../talk_square.dart';
 import '../../../../../design_system/standin/standin_layout.dart';
 import '../../../../../design_system/standin/standin_paint.dart';
+import '../talk_square.dart';
 
 /// The title and the time, each on its own slip over the sky.
 class StandinHead extends StatefulWidget {
@@ -98,9 +98,12 @@ class _StandinHeadState extends State<StandinHead> {
                 painter: SlipPaint(torn: _paper, paper: paper),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                  child: ClockNumber(
-                    countdown: widget.clock,
-                    style: _style(context),
+                  // Its own layer: a second passing paints the digits alone.
+                  child: RepaintBoundary(
+                    child: ClockNumber(
+                      countdown: widget.clock,
+                      style: _style(context),
+                    ),
                   ),
                 ),
               ),

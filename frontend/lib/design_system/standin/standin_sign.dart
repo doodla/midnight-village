@@ -8,8 +8,8 @@ import 'standin_art.dart';
 import 'standin_layout.dart';
 import 'standin_paint.dart';
 
-/// One friend on the stand-in board, in one place through the talk and the
-/// vote: their name is measured once, as they come onto the board, and only
+/// One friend on the stand-in board, in one place from the night to the
+/// end: their name is measured once, as they come onto the board, and only
 /// the mark on their sign and the paper of their name ever change.
 class StandinSign extends StatefulWidget {
   const StandinSign({

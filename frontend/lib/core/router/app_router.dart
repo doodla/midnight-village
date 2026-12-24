@@ -4,7 +4,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/auth/domain/auth_state.dart';
 import '../../features/auth/presentation/auth_notifier.dart';
+import '../../design_system/standin/standin_art.dart';
 import '../../features/debug/presentation/debug_toolbar_screen.dart';
+import '../../features/game/presentation/shell/standin/standin_demo.dart';
 import '../config/env.dart';
 import 'back_policy.dart';
 import 'routes.dart';
@@ -43,6 +45,20 @@ GoRouter appRouter(Ref ref) {
             child: BackHandler(
               onBack: () => context.go('/'),
               child: const DebugToolbarScreen(),
+            ),
+          ),
+        ),
+      // The stand-in board at one moment, with no server (`BOARD_STANDIN`).
+      if (boardStandin)
+        GoRoute(
+          path: '/standin',
+          builder: (context, state) => BackPolicy(
+            rule: BackRule.staysPut,
+            child: StandinDemo(
+              moment:
+                  StandinMoment.values
+                      .asNameMap()[state.uri.queryParameters['moment']] ??
+                  StandinMoment.talk,
             ),
           ),
         ),

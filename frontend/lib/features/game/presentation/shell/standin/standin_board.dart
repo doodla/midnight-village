@@ -1,40 +1,40 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../design_system/copy/copy.dart';
 import '../../../../../design_system/feel/haptics.dart';
 import '../../../../../design_system/feel/phase_change.dart';
 import '../../../../../design_system/night/night_story.dart';
+import '../../../../../design_system/primitives/art_precache.dart';
+import '../../../../../design_system/primitives/countdown.dart';
 import '../../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../../design_system/primitives/name_tag.dart' show TagState;
 import '../../../../../design_system/primitives/notice.dart';
 import '../../../../../design_system/primitives/primary_button.dart';
 import '../../../../../design_system/primitives/screen_frame.dart';
 import '../../../../../design_system/primitives/waiting_sign.dart' as sign;
+import '../../../../../design_system/skin/art_set.dart';
+import '../../../../../design_system/skin/card_back_scope.dart';
 import '../../../../../design_system/skin/dress.dart';
 import '../../../../../design_system/skin/ground.dart';
 import '../../../../../design_system/skin/ground_scope.dart';
 import '../../../../../design_system/skin/skin.dart';
 import '../../../../../design_system/skin/werewolf_portrait.dart';
-import '../../../../../design_system/teach/learned_store.dart';
-import '../../../data/stage_requests.dart';
-import '../../../domain/game_me.dart';
-import '../../end/end_board_art.dart';
-import '../../live_game.dart';
-import '../../stage_seconds.dart';
-import '../talk_square.dart';
-import '../vote_screen.dart' show VoteView;
-import '../waiting_tags.dart';
+import '../../../../../design_system/standin/standin_art.dart';
+import '../../../../../design_system/standin/standin_end.dart';
 import '../../../../../design_system/standin/standin_layout.dart';
-import 'standin_middle.dart';
 import '../../../../../design_system/standin/standin_paint.dart';
 import '../../../../../design_system/standin/standin_rope.dart';
 import '../../../../../design_system/standin/standin_sign.dart';
+import '../../../domain/game_me.dart';
+import '../../../domain/game_outcome.dart';
+import '../talk_square.dart';
+import '../vote_screen.dart' show VoteView;
+import '../waiting_tags.dart';
+import 'standin_middle.dart';
 
-/// The stand-in's layout for this phone at [me]'s table.
 StandinLayout standinLayoutOf(BuildContext context, GameMe me) => StandinLayout(
   MediaQuery.sizeOf(context),
   MediaQuery.devicePixelRatioOf(context),
@@ -45,81 +45,148 @@ StandinLayout standinLayoutOf(BuildContext context, GameMe me) => StandinLayout(
   piles: pilesOf(me.deck),
 );
 
-/// 08 and 09 as one board that stays up (`BOARD_STANDIN`): the picture, the
-/// signs and the names are the same widgets from the talk to the vote. Only
-/// the middle (the role cards or the rope), the head and the button are one
-/// phase's own. Rough, and only for measuring: see [boardStandin].
-class StandinBoard extends ConsumerStatefulWidget {
-  const StandinBoard({
-    super.key,
-    required this.gameId,
-    required this.game,
-    required this.vote,
-    required this.failing,
-    required this.onRetry,
-  });
+/// What a touch on the board asks for, and the time left: the live game's
+/// (`StandinLive`) or the samples' (`StandinDemo`).
+abstract interface class StandinActions {
+  void pick(int? playerId);
+  void give(int? playerId);
+  void ready({required bool on});
 
-  final String gameId;
+  /// "My night" is held; it was read.
+  void nightShown();
+  void nightRead();
 
-  /// The game as the shell has it, which may still be of the phase before:
-  /// the board's names are drawn from it, nothing else.
-  final LiveGame? game;
-
-  /// 09, else 08.
-  final bool vote;
-  final bool failing;
-  final VoidCallback onRetry;
-
-  @override
-  ConsumerState<StandinBoard> createState() => StandinBoardState();
+  /// The last touch that never reached the server.
+  void sendAgain();
+  Future<void> again();
+  Countdown? clockOf(GameMe me);
 }
 
-class StandinBoardState extends ConsumerState<StandinBoard> {
+/// The night, the talk, the vote and the end as one board that stays up
+/// (`BOARD_STANDIN`): the picture, the signs and the names are the same
+/// widgets through all of them, and the phase is only told to it. Only the
+/// middle (the role cards, the rope, the end's cards), the head and the button
+/// are one phase's own. It knows no screen, no server and no provider. Rough,
+/// and only for measuring: see [boardStandin].
+class StandinBoard extends StatefulWidget {
+  const StandinBoard({
+    super.key,
+    required this.phase,
+    required this.me,
+    required this.outcome,
+    required this.unsent,
+    required this.failing,
+    required this.onRetry,
+    required this.actions,
+  });
+
+  final StandinPhase phase;
+
+  /// The game as this phone has it, which may still be of the phase before:
+  /// the board's names are drawn from it, nothing else.
+  final GameMe? me;
+
+  /// The results the server sent; null until they are here.
+  final GameOutcome? outcome;
+
+  /// A touch of this phase never reached the server.
+  final bool unsent;
+  final bool failing;
+  final VoidCallback onRetry;
+  final StandinActions actions;
+
+  @override
+  State<StandinBoard> createState() => StandinBoardState();
+}
+
+class StandinBoardState extends State<StandinBoard> {
   final pictures = StandinPictures();
 
   StandinLayout? _layout;
   var _places = const <Offset>[];
-  Widget? _board;
+  var _cards = const <Rect>[];
 
   /// The row picked after the vote was given, not yet given.
   VoteChoice? _changing;
 
-  /// "My night" is held.
+  /// The vote as it was when it ended: the results' `/me/` has none, and the
+  /// rope stands until the end's cards are made.
+  MyVote? _voted;
+
   var _held = false;
 
-  LiveGameNotifier get _notifier =>
-      ref.read(liveGameProvider(widget.gameId).notifier);
+  /// The end's cards are made; then its light is up ([_lit]), and they turn.
+  var _made = false;
 
-  /// The game while it is this phase's own.
-  LiveGame? get _now {
-    final phase = widget.vote ? GamePhase.voting : GamePhase.discussion;
-    return widget.game?.me.phase == phase ? widget.game : null;
+  /// Heard by the rope and the cards alone: the stage is not built again as
+  /// the turn begins.
+  final _lit = ValueNotifier(false);
+
+  bool get _vote => widget.phase == StandinPhase.vote;
+  bool get _end => widget.phase == StandinPhase.end;
+
+  /// This phone's `/me/` while it is this phase's own.
+  GameMe? get _now {
+    final phase = switch (widget.phase) {
+      StandinPhase.night => GamePhase.night,
+      StandinPhase.talk => GamePhase.discussion,
+      StandinPhase.vote => GamePhase.voting,
+      StandinPhase.end => GamePhase.results,
+    };
+    return widget.me?.phase == phase ? widget.me : null;
   }
+
+  ArtImage get _art => switch (widget.phase) {
+    StandinPhase.night => StandinArt.night,
+    StandinPhase.end when _made => StandinArt.end,
+    _ => StandinArt.board,
+  };
 
   @override
   void initState() {
     super.initState();
-    if (widget.vote) _warmEnd();
+    if (_vote || _end) _warmEnd();
   }
 
   @override
   void didUpdateWidget(StandinBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.vote && !oldWidget.vote) {
+    if (oldWidget.phase != widget.phase) {
       _held = false;
-      _warmEnd();
+      if (_vote) _voted = null;
+      if (!_end) _made = _lit.value = false;
+      if (_vote || _end && oldWidget.phase != StandinPhase.vote) _warmEnd();
     }
-    if (oldWidget.game?.me.myVote != widget.game?.me.myVote) _changing = null;
+    if (_vote && oldWidget.me?.myVote != widget.me?.myVote) _changing = null;
+    if (_now case GameMe(:final myVote?) when _vote) _voted = myVote;
   }
 
   @override
   void dispose() {
     pictures.dispose();
+    _lit.dispose();
     super.dispose();
   }
 
-  void _warmEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) EndBoardArt.warm(context);
+  /// The end's picture and the cards' back, decoded one at a time while the
+  /// vote is up, then held.
+  void _warmEnd() => WidgetsBinding.instance.addPostFrameCallback((_) async {
+    final layout = _layout;
+    if (!mounted) return;
+    if (layout == null) return _warmEnd();
+    final uses = [
+      (StandinArt.end, layout.size),
+      (context.cardBack, layout.endBox),
+    ];
+    final configuration = createLocalImageConfiguration(context);
+    await precacheArt(
+      uses,
+      devicePixelRatio: layout.ratio,
+      bundle: DefaultAssetBundle.of(context),
+      paced: true,
+      stop: () => !mounted,
+    );
+    if (mounted) pictures.ask(uses, configuration);
   });
 
   /// The layout for this phone and table, kept while they are the same.
@@ -138,32 +205,18 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
     }
     final style = next.nameStyle(context.skin);
     _places = next.signsWith(style.fontSize! * style.height!);
-    pictures.ask(
-      next.art(context.skin, WerewolfPortraitScope.of(context)),
-      createLocalImageConfiguration(context),
-    );
-    _board = RepaintBoundary(
-      child: CustomPaint(
-        size: Size.infinite,
-        painter: BoardPaint(pictures, next.slices),
-      ),
-    );
+    _cards = next.endCards(_places);
+    pictures.ask([
+      (_art, next.size),
+      ...next.art(context.skin, WerewolfPortraitScope.of(context)),
+    ], createLocalImageConfiguration(context));
     return _layout = next;
   }
 
-  static bool _lockTaken(LiveGame game) {
-    final item = game.outbox.current(OutboxLane.vote);
-    final request = item?.request;
-    return item?.leg == Leg.confirming &&
-            request is VoteRequest &&
-            request.lock ||
-        (game.server.myVote?.locked ?? false);
-  }
-
   void _pick(VoteChoice choice) {
-    final vote = widget.game?.me.myVote;
+    final vote = widget.me?.myVote;
     if (vote == null || !vote.locked) {
-      unawaited(_notifier.pickVote(choice.playerId));
+      widget.actions.pick(choice.playerId);
       return;
     }
     setState(() => _changing = choice == vote.choice ? null : choice);
@@ -171,12 +224,6 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(liveGameProvider(widget.gameId), (_, next) {
-      final game = next.value;
-      if (widget.vote && game != null && _lockTaken(game)) {
-        ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
-      }
-    });
     return DressScope(
       dress: Dress.paper,
       child: FrameMark(
@@ -194,7 +241,7 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
   }
 
   Widget _stage(BuildContext context) {
-    final me = widget.game?.me;
+    final me = widget.me;
     if (me == null) {
       return ColoredBox(
         color: context.skin.parts.boardFelt,
@@ -208,19 +255,22 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
       );
     }
     final layout = _layoutOf(context, me);
-    final now = _now;
-    final current = now?.me;
+    final current = _now;
     final skin = context.skin;
-    final targets = widget.vote && current != null
+    final targets = _vote && current != null
         ? {for (final seat in VoteView.votable(current)) seat.id}
         : const <int>{};
-    final vote = widget.vote ? current?.myVote : null;
+    final vote = _vote
+        ? current?.myVote
+        : _end
+        ? _voted
+        : null;
     final given = vote != null && vote.locked ? vote.choice : null;
-    final pick = widget.vote ? _changing ?? vote?.choice : null;
+    final pick = (_vote ? _changing : null) ?? vote?.choice;
     final picked = layout.others.indexWhere((s) => s.id == pick?.playerId);
     final style = layout.nameStyle(skin).copyWith(color: skin.paper.text);
     final givenStyle = style.copyWith(color: skin.paper.onDanger);
-    final loose = now != null && widget.vote;
+    final loose = current != null && _vote;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -229,39 +279,57 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              KeyedSubtree(key: const ValueKey('board'), child: _board!),
-              if (!widget.vote)
+              StandinLight(
+                key: const ValueKey('board'),
+                pictures: pictures,
+                slices: layout.slices,
+                art: _art,
+                onLit: () => _lit.value = _end,
+              ),
+              if (widget.phase == StandinPhase.talk)
                 TalkCards(
                   key: const ValueKey('cards'),
                   layout: layout,
                   pictures: pictures,
                 )
-              else ...[
-                VoteCoil(
-                  key: const ValueKey('coil'),
-                  layout: layout,
-                  pictures: pictures,
-                  own: me.seats
-                      .where((s) => s.id == me.playerId)
-                      .firstOrNull
-                      ?.token
-                      ?.index,
-                  out: picked >= 0,
-                  picked: pick == VoteChoice.noOne,
-                  given: given != null,
-                  givenNoOne: given == VoteChoice.noOne,
-                  onNoOne: loose ? () => _pick(VoteChoice.noOne) : null,
-                ),
-                if (picked >= 0)
-                  StandinRope(
-                    key: const ValueKey('rope'),
-                    layout: layout,
-                    pictures: pictures,
-                    to: _places[picked],
-                    side: layout.sideOf(picked),
-                    given: given == pick,
+              else if (_vote || _end)
+                RepaintBoundary(
+                  key: const ValueKey('line'),
+                  child: ValueListenableBuilder(
+                    valueListenable: _lit,
+                    builder: (context, lit, line) =>
+                        lit ? const SizedBox.shrink() : line!,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        VoteCoil(
+                          key: const ValueKey('coil'),
+                          layout: layout,
+                          pictures: pictures,
+                          own: me.seats
+                              .where((s) => s.id == me.playerId)
+                              .firstOrNull
+                              ?.token
+                              ?.index,
+                          out: picked >= 0,
+                          picked: pick == VoteChoice.noOne,
+                          given: given != null,
+                          givenNoOne: given == VoteChoice.noOne,
+                          onNoOne: loose ? () => _pick(VoteChoice.noOne) : null,
+                        ),
+                        if (picked >= 0)
+                          StandinRope(
+                            key: const ValueKey('rope'),
+                            layout: layout,
+                            pictures: pictures,
+                            to: _places[picked],
+                            side: layout.sideOf(picked),
+                            given: given == pick,
+                          ),
+                      ],
+                    ),
                   ),
-              ],
+                ),
               RepaintBoundary(
                 key: const ValueKey('signs'),
                 child: Stack(
@@ -292,21 +360,38 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
                   ],
                 ),
               ),
+              if (_vote || _end)
+                RepaintBoundary(
+                  key: ObjectKey(layout),
+                  child: ValueListenableBuilder(
+                    valueListenable: _lit,
+                    builder: (context, lit, _) => StandinCards(
+                      layout: layout,
+                      pictures: pictures,
+                      seats: [
+                        ...layout.others,
+                        for (final seat in me.seats)
+                          if (seat.id == me.playerId) seat,
+                      ],
+                      boxes: _cards,
+                      faces: _end ? _faces : null,
+                      go: lit,
+                      onReady: () => setState(() => _made = _end),
+                    ),
+                  ),
+                ),
               if (_held) _night(layout, me),
-              if (!widget.vote && now != null) _note(layout, me),
+              if (widget.phase == StandinPhase.talk && current != null)
+                _note(layout, me),
               StandinHead(
-                key: ValueKey(('head', widget.vote)),
+                key: ValueKey(_title),
                 layout: layout,
-                title: widget.vote ? VoteCopy.headline : TalkCopy.headline,
-                clock: current == null
+                title: _title,
+                clock: current == null || _end
                     ? null
-                    : stageCountdown(
-                        _notifier,
-                        deadline: current.deadline,
-                        startedAt: current.stageStartedAt,
-                      ),
+                    : widget.actions.clockOf(current),
               ),
-              if (now == null && widget.failing)
+              if (current == null && widget.failing)
                 Center(
                   child: sign.Waiting(
                     failing: true,
@@ -325,12 +410,30 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (now != null) ?_notSent(now),
+              if (current != null && widget.unsent)
+                Notice(
+                  message: BannerCopy.notSent,
+                  action: BannerCopy.tryAgain,
+                  onAction: widget.actions.sendAgain,
+                ),
               ChangePart(
                 name: ScreenPart.foot,
-                child: widget.vote
-                    ? _voteButton(layout, current, pick, given)
-                    : _talkButton(current),
+                child: switch (widget.phase) {
+                  StandinPhase.night => const SizedBox.shrink(),
+                  StandinPhase.talk => _talkButton(current),
+                  StandinPhase.vote => _voteButton(
+                    layout,
+                    current,
+                    pick,
+                    given,
+                  ),
+                  StandinPhase.end => PrimaryButton(
+                    label: EndCopy.playAgain,
+                    roomForDetail: true,
+                    roomForMark: true,
+                    onPressed: () => unawaited(widget.actions.again()),
+                  ),
+                },
               ),
             ],
           ),
@@ -339,14 +442,29 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
     );
   }
 
-  Widget? _notSent(LiveGame game) {
-    final lane = widget.vote ? OutboxLane.vote : OutboxLane.ready;
-    if (!game.unsent.contains(lane)) return null;
-    return Notice(
-      message: BannerCopy.notSent,
-      action: BannerCopy.tryAgain,
-      onAction: () => unawaited(_notifier.retry(lane)),
-    );
+  Map<int, EndFace>? get _faces => widget.outcome == null
+      ? null
+      : {
+          for (final player in widget.outcome!.result.players)
+            int.parse(player.id): (
+              role: player.finalRole,
+              hanged: player.isEliminated,
+            ),
+        };
+
+  String get _title {
+    if (widget.phase == StandinPhase.night) return NightCopy.chooseNone;
+    if (widget.phase == StandinPhase.talk) return TalkCopy.headline;
+    if (!_made) return VoteCopy.headline;
+    final hanged = [
+      for (final player in widget.outcome!.result.players)
+        if (player.isEliminated) player.displayName,
+    ];
+    return switch (hanged) {
+      [] => EndCopy.nobodyHanged,
+      [final one] => EndCopy.hanged.fill({'names': one}),
+      _ => EndCopy.hangedCount.fill({'n': hanged.length}),
+    };
   }
 
   Widget _talkButton(GameMe? me) {
@@ -355,7 +473,7 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
     final count = progress == null
         ? null
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    void ready() => unawaited(_notifier.setReady(!(me.ready ?? false)));
+    void ready() => widget.actions.ready(on: !(me.ready ?? false));
     return me.ready ?? false
         ? PrimaryButton.on(
             label: count ?? CommonCopy.readyDone,
@@ -402,17 +520,12 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
         ? VoteCopy.noOneInLine
         : layout.others.firstWhere((s) => s.id == pick.playerId).name;
     final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
-    return Builder(
-      builder: (context) => PrimaryButton(
-        label: words.fill({'name': name}),
-        detail: count,
-        roomForDetail: true,
-        roomForMark: true,
-        onPressed: () {
-          if (_notifier.voteDeclined == null) Haptics.light(context);
-          unawaited(_notifier.lockVote(pick.playerId));
-        },
-      ),
+    return PrimaryButton(
+      label: words.fill({'name': name}),
+      detail: count,
+      roomForDetail: true,
+      roomForMark: true,
+      onPressed: () => widget.actions.give(pick.playerId),
     );
   }
 
@@ -430,11 +543,9 @@ class StandinBoardState extends ConsumerState<StandinBoard> {
         face: me.report.myNight,
         onRevealChanged: (shown) {
           setState(() => _held = shown);
-          if (shown) unawaited(_notifier.acknowledgeNightResults());
+          if (shown) widget.actions.nightShown();
         },
-        onRevealed: () => unawaited(
-          ref.read(learnedCuesProvider.notifier).learn(Cue.myNight),
-        ),
+        onRevealed: widget.actions.nightRead,
         cover: ExcludeSemantics(
           child: NightNote(
             layout: layout,

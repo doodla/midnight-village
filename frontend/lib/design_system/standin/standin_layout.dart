@@ -18,7 +18,7 @@ typedef BoardSlice = ({Rect from, Rect to});
 typedef StandinPile = ({RoleId role, int count, String label});
 
 /// Where everything on the stand-in board is, for one phone and one table: the
-/// same in the talk and the vote.
+/// same from the night to the end.
 class StandinLayout {
   StandinLayout(
     this.size,
@@ -73,7 +73,7 @@ class StandinLayout {
     ];
   }();
 
-  /// A sign across, the same in the talk and the vote.
+  /// A sign across, the same from the night to the end.
   late final double sign = least
       ? 40
       : small
@@ -120,6 +120,31 @@ class StandinLayout {
         ),
     ];
   }
+
+  /// The end's cards, over the signs at [places] and this phone's own at the
+  /// foot, all one size: a step high at most, and as wide as a name where that
+  /// is low. The last row stands on the cloth's foot, the others a step apart
+  /// above it, so none covers another.
+  List<Rect> endCards(List<Offset> places) {
+    final step = _rows < 2 ? size.height : places[1].dy - places[0].dy;
+    final height = math.min(step - 4, endBox.height);
+    final width = math.min(endBox.width, height * 1.5);
+    Rect card(double x, double y) =>
+        Rect.fromCenter(center: Offset(x, y), width: width, height: height);
+    final last = foot - height / 2;
+    final down = math.min(
+      (height - sign) / 2,
+      last - places.map((at) => at.dy).reduce(math.max),
+    );
+    return [
+      for (final at in places) card(at.dx, at.dy + down),
+      card(middle, last),
+    ];
+  }
+
+  /// The most room a card of the end takes, and what its pictures are decoded
+  /// for.
+  late final Size endBox = Size(size.width * 0.29, size.width * 0.36);
 
   /// -1 on the left side, 1 on the right.
   double sideOf(int index) => index < _rows ? -1 : 1;
@@ -233,7 +258,15 @@ class StandinLayout {
     (StandinArt.hank, hankBox),
     (StandinArt.rope, ropeBox),
     ...portraitsAt(skin, [
-      for (final (i, pile) in piles.indexed) (pile.role, cards[i].size),
+      for (final (i, pile) in piles.indexed)
+        // One decoded copy for the talk's card and the end's larger one.
+        (
+          pile.role,
+          Size(
+            math.max(cards[i].width, endBox.width),
+            math.max(cards[i].height, endBox.height),
+          ),
+        ),
     ], wolf),
   ];
 }

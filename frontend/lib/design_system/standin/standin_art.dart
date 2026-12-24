@@ -2,16 +2,31 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/art_set.dart';
 
-/// Whether 08 and 09 are drawn as the stand-in board: a build made to be
+/// Whether 08, 09 and the end are drawn as the stand-in board: a build made to be
 /// measured beside today's (`--dart-define=BOARD_STANDIN=true`), never merged.
 const boardStandin = bool.fromEnvironment('BOARD_STANDIN');
 
+/// What the one board is told to be.
+enum StandinPhase { night, talk, vote, end }
+
 /// The stand-in's pictures (`assets/standin/`).
 abstract final class StandinArt {
+  static const night = ArtImage(
+    'assets/standin/board-night.webp',
+    pixels: Size(720, 1603),
+  );
   static const board = ArtImage(
     'assets/standin/board.webp',
     pixels: Size(720, 1603),
   );
+  static const end = ArtImage(
+    'assets/standin/board-end.webp',
+    pixels: Size(720, 1603),
+  );
+  static const sample = 'assets/standin/sample.json';
+
+  /// The sample's clock: longer than anyone measures for.
+  static const sampleClock = Duration(minutes: 5);
   static const hank = ArtImage(
     'assets/standin/hank.webp',
     pixels: Size(172, 663),

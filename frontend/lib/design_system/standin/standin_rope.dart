@@ -105,7 +105,7 @@ class RopeRun {
 /// new shape or curve in any.
 class RopePaint extends CustomPainter {
   RopePaint(this.pictures, this.run, this.out)
-    : super(repaint: Listenable.merge([pictures, out]));
+    : super(repaint: Listenable.merge([pictures.of(StandinArt.rope), out]));
 
   final StandinPictures pictures;
   final RopeRun run;

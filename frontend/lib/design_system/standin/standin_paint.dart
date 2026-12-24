@@ -19,6 +19,12 @@ class StandinPictures extends ChangeNotifier {
 
   ui.Image? operator [](ArtImage art) => _images[art.path]?.image;
 
+  final _arrivals = <String, _Arrival>{};
+
+  /// Tells when [art] is here, and of no other picture: one decoded during the
+  /// vote for the end must not paint the board anew.
+  Listenable of(ArtImage art) => _arrivals[art.path] ??= _Arrival();
+
   void ask(Iterable<(ArtImage, Size)> uses, ImageConfiguration configuration) {
     for (final (art, box) in uses) {
       final width = art.decodeWidth(box, configuration.devicePixelRatio!);
@@ -28,6 +34,7 @@ class StandinPictures extends ChangeNotifier {
       final listener = ImageStreamListener((image, _) {
         _images.remove(art.path)?.dispose();
         _images[art.path] = image;
+        _arrivals[art.path]?.tell();
         notifyListeners();
       }, onError: (_, _) {});
       providers.add(provider);
@@ -53,6 +60,10 @@ class StandinPictures extends ChangeNotifier {
   }
 }
 
+class _Arrival extends ChangeNotifier {
+  void tell() => notifyListeners();
+}
+
 /// [share] of [image], in its own pixels.
 Rect _of(ui.Image image, Rect share) => Rect.fromLTRB(
   share.left * image.width,
@@ -64,28 +75,33 @@ Rect _of(ui.Image image, Rect share) => Rect.fromLTRB(
 final _picture = Paint()..filterQuality = FilterQuality.medium;
 
 /// The board itself: three slices of one opaque picture, each a plain
-/// rectangle on whole device pixels.
+/// rectangle on whole device pixels. With a [light] it is as see-through as
+/// that says: the slices never overlap, so it needs no layer.
 class BoardPaint extends CustomPainter {
-  const BoardPaint(this.pictures, this.slices) : super(repaint: pictures);
+  BoardPaint(this.pictures, this.slices, this.art, {this.light})
+    : super(repaint: Listenable.merge([pictures.of(art), light]));
 
   final StandinPictures pictures;
   final List<BoardSlice> slices;
-
-  static final _plain = Paint()
-    ..isAntiAlias = false
-    ..filterQuality = FilterQuality.low;
+  final ArtImage art;
+  final Animation<double>? light;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final image = pictures[StandinArt.board];
+    final image = pictures[art];
     if (image == null) return;
+    final plain = Paint()
+      ..isAntiAlias = false
+      ..filterQuality = FilterQuality.low
+      ..color = Color.fromRGBO(0, 0, 0, light?.value ?? 1);
     for (final slice in slices) {
-      canvas.drawImageRect(image, _of(image, slice.from), slice.to, _plain);
+      canvas.drawImageRect(image, _of(image, slice.from), slice.to, plain);
     }
   }
 
   @override
-  bool shouldRepaint(BoardPaint old) => old.slices != slices;
+  bool shouldRepaint(BoardPaint old) =>
+      old.slices != slices || old.art != art || old.light != light;
 }
 
 final _shadow = Paint()..color = const Color(0x8C000000);
@@ -190,7 +206,7 @@ class SlipPaint extends CustomPainter {
 /// One friend's place: their round sign, their name, whole, and the mark of
 /// where they are. The round is cut in the sheet, so nothing is clipped here.
 class SignPaint extends CustomPainter {
-  const SignPaint({
+  SignPaint({
     required this.pictures,
     required this.cell,
     required this.across,
@@ -201,7 +217,7 @@ class SignPaint extends CustomPainter {
     required this.seal,
     required this.sealAt,
     required this.sealAcross,
-  }) : super(repaint: pictures);
+  }) : super(repaint: pictures.of(StandinArt.signs));
 
   final StandinPictures pictures;
 
@@ -261,6 +277,57 @@ void drawSign(
   );
 }
 
+/// A card in [box]: its shadow, its [sheet] of paper, [image] cut to the
+/// window at [focus], and words on strips at its head ([above]) and its foot
+/// ([below]), made smaller only when they are wider than the card.
+void drawCard(
+  Canvas canvas,
+  Rect box,
+  ui.Image? image,
+  Alignment focus,
+  Color sheet, {
+  TextPainter? above,
+  TextPainter? below,
+}) {
+  const round = StandinArt.cardRound;
+  final paper = Paint()..color = sheet;
+  canvas
+    ..drawRRect(RRect.fromRectAndRadius(box.translate(0, 4), round), _shadow)
+    ..drawRRect(RRect.fromRectAndRadius(box, round), paper);
+  final window = box.deflate(3);
+  if (image != null) {
+    final whole = Size(image.width.toDouble(), image.height.toDouble());
+    final fit = applyBoxFit(BoxFit.cover, whole, window.size);
+    canvas.drawImageRect(
+      image,
+      focus.inscribe(fit.source, Offset.zero & whole),
+      window,
+      _picture,
+    );
+  }
+  void strip(TextPainter words, {required bool head}) {
+    final fits = math.min(1.0, (box.width - 6) / words.width);
+    final wide = words.width * fits + 6;
+    final high = words.height * fits + 2;
+    final strip = Rect.fromLTWH(
+      box.center.dx - wide / 2,
+      head ? box.top + 1 : box.bottom - high - 1,
+      wide,
+      high,
+    );
+    canvas
+      ..drawRect(strip, paper)
+      ..save()
+      ..translate(strip.left + 3, strip.top + 1)
+      ..scale(fits);
+    words.paint(canvas, Offset.zero);
+    canvas.restore();
+  }
+
+  if (above != null) strip(above, head: true);
+  if (below != null) strip(below, head: false);
+}
+
 /// A role card of the talk as it is drawn.
 typedef CardFace = ({ArtImage art, Rect box, TextPainter words, bool red});
 
@@ -271,53 +338,28 @@ class CardsPaint extends CustomPainter {
     this.cards, {
     required this.paper,
     required this.red,
-  }) : super(repaint: pictures);
+  }) : super(
+         repaint: Listenable.merge([
+           for (final card in cards) pictures.of(card.art),
+         ]),
+       );
 
   final StandinPictures pictures;
   final List<CardFace> cards;
   final Color paper;
   final Color red;
 
-  static const _round = StandinArt.cardRound;
-  static const _edge = 3.0;
-
   @override
   void paint(Canvas canvas, Size size) {
     for (final (:art, :box, :words, red: isRed) in cards) {
-      final sheet = Paint()..color = isRed ? red : paper;
-      canvas
-        ..drawRRect(
-          RRect.fromRectAndRadius(box.translate(0, 4), _round),
-          _shadow,
-        )
-        ..drawRRect(RRect.fromRectAndRadius(box, _round), sheet);
-      final window = box.deflate(_edge);
-      if (pictures[art] case final image?) {
-        final whole = Size(image.width.toDouble(), image.height.toDouble());
-        final fit = applyBoxFit(BoxFit.cover, whole, window.size);
-        canvas.drawImageRect(
-          image,
-          art.focus.inscribe(fit.source, Offset.zero & whole),
-          window,
-          _picture,
-        );
-      }
-      final fits = math.min(1.0, (box.width - 6) / words.width);
-      final wide = words.width * fits + 6;
-      final high = words.height * fits + 2;
-      final strip = Rect.fromLTWH(
-        box.center.dx - wide / 2,
-        box.bottom - high - 1,
-        wide,
-        high,
+      drawCard(
+        canvas,
+        box,
+        pictures[art],
+        art.focus,
+        isRed ? red : paper,
+        below: words,
       );
-      canvas
-        ..drawRect(strip, sheet)
-        ..save()
-        ..translate(strip.left + 3, strip.top + 1)
-        ..scale(fits);
-      words.paint(canvas, Offset.zero);
-      canvas.restore();
     }
   }
 
@@ -328,7 +370,7 @@ class CardsPaint extends CustomPainter {
 /// The vote's middle at rest: the coil on its nail, "No one" on it, and this
 /// phone's own sign.
 class CoilPaint extends CustomPainter {
-  const CoilPaint({
+  CoilPaint({
     required this.pictures,
     required this.layout,
     required this.noOne,
@@ -339,7 +381,12 @@ class CoilPaint extends CustomPainter {
     required this.own,
     required this.ring,
     required this.given,
-  }) : super(repaint: pictures);
+  }) : super(
+         repaint: Listenable.merge([
+           pictures.of(StandinArt.hank),
+           pictures.of(StandinArt.signs),
+         ]),
+       );
 
   final StandinPictures pictures;
   final StandinLayout layout;
@@ -406,12 +453,8 @@ class CoilPaint extends CustomPainter {
 
 /// "My night": a slip with this phone's own sign before its words.
 class NotePaint extends CustomPainter {
-  const NotePaint(
-    this.pictures,
-    this.words, {
-    required this.own,
-    required this.paper,
-  }) : super(repaint: pictures);
+  NotePaint(this.pictures, this.words, {required this.own, required this.paper})
+    : super(repaint: pictures.of(StandinArt.signs));
 
   final StandinPictures pictures;
   final SlipWords words;
