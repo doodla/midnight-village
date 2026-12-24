@@ -55,6 +55,7 @@ READ_WHILE_DRAWING = (
 )
 TOOLS = (
     "tool/handover_pictures.py",
+    "tool/handover_checkouts.py",
     "tool/drawn_from.py",
     "frontend/tool/handover_sheet.py",
     "frontend/tool/look_compare.py",

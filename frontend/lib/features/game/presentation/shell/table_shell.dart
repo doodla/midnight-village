@@ -136,9 +136,11 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// What the nightfall draws, decoded before it, at the size it draws it,
   /// so it never plays over an empty sky and the same decoded pictures are
-  /// found: its stage ([SkyStage.art]) and 04's village. Not awaited: the
-  /// app does not start slower for it. When the shell first shows, since the
-  /// deal comes to every phone (the table has no game to decode ahead for).
+  /// found: its stage ([SkyStage.art]) and 04's village, which decodes to the
+  /// same pictures as the one behind 05 and 06 (an app opened mid-night shows
+  /// it first). Not awaited: the app does not start slower for it. When the
+  /// shell first shows, since the deal comes to every phone (the table has no
+  /// game to decode ahead for).
   void _warmVillage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

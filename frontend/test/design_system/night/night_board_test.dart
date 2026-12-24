@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
@@ -821,9 +821,9 @@ void main() {
           .renderObject<RenderParagraph>(find.text(text).first)
           .textScaler
           .scale(1);
-      expect(scaleOf(NightCopy.you), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.drunkTitle), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.chooseNone), NightBoard.buttonScale);
+      expect(scaleOf(NightCopy.you), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.drunkTitle), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.chooseNone), NightFrame.buttonScale);
       expect(tester.takeException(), isNull);
     });
   });

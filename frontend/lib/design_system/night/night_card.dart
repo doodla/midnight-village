@@ -16,7 +16,7 @@ import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
-import 'night_board.dart' show NightBoard;
+import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
 /// begins: the [face], [place] on the screen where the night board had it
@@ -322,7 +322,7 @@ class _NightCardOverState extends State<NightCardOver>
               child: MediaQuery.withClampedTextScaling(
                 maxScaleFactor: place == null
                     ? HeldFace.maxTextScale
-                    : NightBoard.labelScale,
+                    : NightFrame.labelScale,
                 child: HeldFace(
                   content: card.face,
                   page: 0,

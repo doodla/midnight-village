@@ -248,7 +248,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pass: "Hold the card."
 
 **05 Night, between**
-- Shown only while `/me` loads (section 7). Pass: "Wait."
+- Shown only while `/me` loads (section 7): 06 with no cards. Pass: "Wait."
 
 **06 Night board**
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).
@@ -273,7 +273,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
   the night has open stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
-  keeps it. News the night's end brings (the Insomniac's look) comes out of My night and goes back. Ready answers
+  keeps it. News the night's end brings (the Insomniac's look, the last one to choose) opens as the day begins
+  to come, the sunrise behind it, and goes the same way. While the card goes, its place takes late taps. Ready answers
   all the while. A phone that slept or was offline as 08 opened plays no card.
 - **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
