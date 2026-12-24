@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
+import 'package:midnight_village/design_system/primitives/clock_candle.dart';
 import 'package:midnight_village/design_system/primitives/mood.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
@@ -22,6 +23,11 @@ void main() {
   final village = [
     for (final layer in night.files)
       skin.art.layer(LayeredSceneId.nightVillage, layer).path,
+  ];
+
+  final cut = skin.art.candleCut;
+  final candleFiles = [
+    for (final c in [cut.wax, cut.flame]) skin.art.candleSprite(c).path,
   ];
 
   /// Every file the engine is asked for: on the web, each is a request.
@@ -40,6 +46,7 @@ void main() {
 
   void ground(BuildContext context) {}
   void header(BuildContext context) => SceneSwitcher.precacheHeader(context);
+  void candle(BuildContext context) => ClockCandle.precache(context);
   void stage(BuildContext context) => unawaited(
     precacheArt(
       SkyStage.art(skin),
@@ -48,13 +55,15 @@ void main() {
     ),
   );
 
-  /// The [askers] ask for the night's village in one frame, as when a player
-  /// sits down; [ground]: 02 itself is up, its [Mood] the first to ask.
+  /// The [askers] ask for the [wanted] files (or the night's village) in one
+  /// frame, as when a player sits down; [ground]: 02 itself is up, its [Mood]
+  /// the first to ask.
   Future<void> sitDown(
     WidgetTester tester,
     AssetBundle bundle,
-    List<void Function(BuildContext)> askers,
-  ) async {
+    List<void Function(BuildContext)> askers, [
+    List<String>? wanted,
+  ]) async {
     await tester.pumpWidget(
       DefaultAssetBundle(
         bundle: bundle,
@@ -73,11 +82,11 @@ void main() {
     await untilReal(
       tester,
       () =>
-          village.every(asked.contains) &&
+          (wanted ?? village).every(asked.contains) &&
           imageCache.pendingImageCount == 0 &&
           (!askers.contains(ground) ||
               find.byType(RawImage).evaluate().isNotEmpty),
-      what: 'the village, for each that asks for it',
+      what: 'the pictures, for each that asks for them',
     );
   }
 
@@ -109,18 +118,22 @@ void main() {
     );
   });
 
-  for (final (name, asker) in [('ground', ground), ('header', header)]) {
-    testWidgets('a sign-in page in place of the village is not kept: the '
+  for (final (name, asker, files) in [
+    ('ground', ground, village),
+    ('header', header, village),
+    ('candle', candle, candleFiles),
+  ]) {
+    testWidgets('a sign-in page in place of a picture is not kept: the '
         '$name asks again', (tester) async {
       listen(tester);
       final bundle = LoadOnceBundle(rootBundle);
       signedIn = false;
-      await sitDown(tester, bundle, [asker]);
+      await sitDown(tester, bundle, [asker], files);
 
       await tester.pumpWidget(const SizedBox());
       forget();
       signedIn = true;
-      await sitDown(tester, bundle, [asker]);
+      await sitDown(tester, bundle, [asker], files);
     });
   }
 
