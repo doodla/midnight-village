@@ -382,7 +382,7 @@ async def play(args):
             await route.continue_(post_data=json.dumps(body))
 
         await page.route("**/onuw/lobbies/*/start/", start_route)
-        await run.cold("01", "/", ["Start a table"])  # another build ends it here
+        await run.cold("01", "/", ["Start a table"])
         print(f"[tap-hold] {build_ran.said(run.ran)}", flush=True)
         await run.type_name("Host")
         await run.tap("start", "^Start a table$", ["Scan to join"])
