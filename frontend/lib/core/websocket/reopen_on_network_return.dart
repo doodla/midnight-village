@@ -14,6 +14,13 @@ final networkReturnsProvider = Provider<Stream<void>>(
   (ref) => platform.networkReturns(),
 );
 
+/// Whether the phone itself says it is on no network now. Believed only when
+/// it says so: a phone on a network may still reach nothing, and the Android
+/// app never says. Tests give it.
+final noNetworkProvider = Provider<bool Function()>(
+  (ref) => platform.noNetwork,
+);
+
 /// [ws] is opened again the moment the network [returns]
 /// ([ReconnectingWebSocket.networkReturned]), not when its silence is noticed
 /// two beats later. Held for the socket's life.
