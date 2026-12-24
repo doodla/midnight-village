@@ -11,6 +11,8 @@ full moon, the gable under it and its lit lantern. Its dark tones are pressed to
 the night ground so the bone moon reads first at 48 px, and the amber window is the
 one warm point. Nothing is drawn by hand: every pixel is the original art, cropped,
 toned within the palette and masked.
+The lantern token was tried and not shipped: it is a seat token, so the app would look
+like a player's badge.
 
 ## The files
 
