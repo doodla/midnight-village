@@ -159,8 +159,9 @@ def queue_topic() -> str:
 
 def _send_to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
     """The real sender: Vercel Queues (the package is imported only here)."""
-    from asgiref.sync import async_to_sync
     from vercel.queue import send
+
+    from apps.core.loop_calls import async_to_sync
 
     async_to_sync(send)(topic, payload, delay=max(0, math.ceil(delay_seconds)))
 
@@ -255,6 +256,7 @@ def schedule(
     key is now stale), then arms the backend. Callers run this after their
     transaction commits.
     """
+    from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
 
     load_jobs()
@@ -275,6 +277,8 @@ def schedule(
     )
     try:
         _arm(key, token, delay)
+    except LoopEndedError:
+        raise  # this server is stopping, not the queue: another's sweep sends the row
     except Exception:
         # Nothing will ever fire this row (the message could not be sent): drop
         # it, so the lazy repair sees the timer as missing and schedules it again.
