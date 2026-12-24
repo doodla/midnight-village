@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'field_recorder.dart';
+import 'perf.dart';
 import 'perf_records.dart';
 
 /// The quiet recorder's summary of a game's end (or of the play before the
@@ -81,6 +82,8 @@ Map<String, Object?>? fieldSummary(
   };
 
   final env = environment ?? r.environment;
+  final failed = asked.where((q) => q.unanswered || q.serverFailed);
+  final lost = r.lostTaps;
   return {
     'v': fieldSummaryVersion,
     'cause_within_ms': FieldRecorder.busyFor.round(),
@@ -158,6 +161,27 @@ Map<String, Object?>? fieldSummary(
           'wait': list.map((q) => q.wait),
         }),
     },
+    // Apart from `requests`, which keeps only the commonest paths.
+    if (failed.isNotEmpty)
+      'failed': {
+        for (final (path, list) in _grouped(
+          failed,
+          (q) => '${q.method} ${q.path}',
+        ).take(entries))
+          path: {
+            if (list.where((q) => q.unanswered).length case final n when n > 0)
+              'no_answer': n,
+            if (list.where((q) => q.serverFailed).length case final n
+                when n > 0)
+              'server_error': n,
+          },
+      },
+    if (lost.lost.isNotEmpty || lost.landed.isNotEmpty)
+      'lost_taps': {
+        for (final kind in PlayerTap.values)
+          if (lost.lost[kind] != null || lost.landed[kind] != null)
+            kind.name: {'lost': ?lost.lost[kind], 'landed': ?lost.landed[kind]},
+      },
     'cold': coldStarts(asked),
     'socket': {
       'events': r.sockets.where((s) => !s.state).length,
