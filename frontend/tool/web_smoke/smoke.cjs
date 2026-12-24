@@ -326,7 +326,8 @@ async function liveBuild(page, want, ms = 30000) {
     check(offline.painted === true && offline.build === 'A', `...and it opens with no network (${offline.why ?? offline.build})`);
     await Promise.all(context.pages().map((page) => page.close()));
     unreachable = false;
-    asked = [];
+    const listed = fs.readFileSync(path.join(root, 'A', 'flutter_service_worker.js'), 'utf8');
+    const loaded = new Set(asked.splice(0).filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`)));
 
     // 2. A return: the worker serves it.
     const back = await open(context, url, 'return');
@@ -334,8 +335,9 @@ async function liveBuild(page, want, ms = 30000) {
     check(back.controlled, 'a return is served by the service worker');
     onItsThread(back, 'a return through the worker');
     check(back.errors.length === 0, `no page errors on the return ${back.errors.join(' | ')}`);
-    const reasked = asked.filter((file) => firstKept.has(file) && !['/', '/index.html'].includes(file));
-    check(reasked.length === 0, `a return asks again for nothing the phone has (${reasked.join(', ')})`);
+    const reasked = asked.filter((file) => loaded.has(file));
+    check(loaded.has(engine) && reasked.length === 0,
+      `a return asks again for none of the ${loaded.size} files the first visit loaded (${reasked.join(', ')})`);
     await back.page.close();
 
     // 3. A deploy: B served in A's place. Its first open runs B.
