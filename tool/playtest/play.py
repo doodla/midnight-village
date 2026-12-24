@@ -16,7 +16,9 @@ import sys
 import time
 import traceback
 
+import big_tables  # noqa: F401 (its evenings)
 import evenings
+import gone_home  # noqa: F401 (its evenings)
 import holds
 import night_ends  # noqa: F401 (its evenings)
 import own_taps

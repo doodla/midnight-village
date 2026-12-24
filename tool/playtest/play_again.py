@@ -90,7 +90,9 @@ async def again_together(t):
         await p.tap("^What happened")
     spot = {p.name: await p.wait("^Play again", 20) for p in t.phones}
     went = time.time() + 3
-    after = random.sample((-0.3, -0.1, 0.0, 0.1, 0.2, 0.3, 0.5), len(guests))
+    after = random.sample(
+        (-2.0, -0.5, -0.3, -0.1, 0.0, 0.1, 0.2, 0.3, 0.5), len(guests)
+    )
 
     async def tap(p, wait):
         box = spot[p.name]

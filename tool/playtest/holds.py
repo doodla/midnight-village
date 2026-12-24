@@ -335,8 +335,16 @@ async def into_the_night(t, watched=True, down_for=2, lifts=(0.2, 1, 3, 5.5, 8, 
         touch = (await p.ctx.new_cdp_session(page)).send
         at = {"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2}
         point = [at | {"radiusX": 6, "radiusY": 6, "force": 1}]
+
+        async def still():
+            """A picture at full speed: one of a phone 8 times slowed took over 30 s."""
+            await cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+            picture = await look(page)
+            await cdp.send("Emulation.setCPUThrottlingRate", {"rate": p.cpu})
+            return picture
+
         await asyncio.sleep(max(0, ends - 50 - time.time()))
-        rest, drawn = await look(page), ends - time.time()
+        rest, drawn = await still(), ends - time.time()
         await asyncio.sleep(max(0, ends - down_for - time.time()))
         down = ends - time.time()
         await touch(
@@ -352,7 +360,7 @@ async def into_the_night(t, watched=True, down_for=2, lifts=(0.2, 1, 3, 5.5, 8, 
         up = time.time() - ends
         await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         await asyncio.sleep(5)
-        (await look(page)).save(f"{name}-2-let-go-after-{after}.png")
+        (await still()).save(f"{name}-2-let-go-after-{after}.png")
         t.verdicts.append(
             f"{p.name} ({roles[p.name]}): finger down {down:.1f} s before the end, up "
             f"{up:.1f} s after; pictures {drawn:.1f} and {held:.1f} s before it, "

@@ -3,6 +3,7 @@ its way to a button that is another one by then.
 """
 
 import asyncio
+import random
 import re
 import time
 from datetime import datetime
@@ -36,13 +37,8 @@ async def at_dawn(t):
     roles = dict(zip(names, kinds, strict=True))
     ends = await to_the_night(t, roles, ["Werewolf", "Villager", "Drunk"])
     picked = {ada: [bea], bea: [eve], cal: [ada, dan], eve: ["Left"]}
-    after = {
-        ada: 0.1,
-        bea: 0.3,
-        cal: None,
-        dan: 0.6,
-        eve: 0.45,
-    }  # None: finger down before
+    late_by = (0.1, 0.3, 0.45, 0.6, 1.2, None)  # None: the finger is down before
+    after = dict(zip(names, random.sample(late_by, len(names)), strict=True))
     spot = {}
     for name, cards in picked.items():
         for card in cards:

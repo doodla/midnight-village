@@ -6,6 +6,7 @@ table changed or the phone slept meanwhile.
 import asyncio
 import re
 import time
+from collections.abc import Callable
 
 from evenings import EVENINGS, FIVE, g, small
 from lost import confirm, table_tap
@@ -407,7 +408,7 @@ async def leave_dealt(t, end_board, kept, socket_wait=0):
         t.fault(f"{guest.name} was dealt in, and the old Leave went out {sent}")
 
 
-ACTS = {
+ACTS: dict[str, Callable] = {  # other files add their own
     "deck_closes": deck_closes,
     "host_back": host_back,
     "leave_dealt": leave_dealt,
@@ -474,13 +475,6 @@ EVENINGS["leave_stays_former"] = {
 }
 EVENINGS["deck_host_back"] = EVENINGS["leave_stays_former"] | {
     "tables": ("host_back", False)
-}
-EIGHT = [*FIVE, "Fay", "Gil", "Hal"]
-roles, _, acts, votes = small(EIGHT, "Bea", "Cal")
-roles |= {"Dan": "Hunter", "Gil": "Tanner"}  # no more than three Villagers in a deck
-EVENINGS["eight"] = {
-    "players": EIGHT,
-    "games": [g(roles, ["Werewolf", "Drunk", "Troublemaker"], acts, votes)],
 }
 for how in ("told", "cut", "unsaved", "refused"):
     EVENINGS[f"deck_closes_{how}"] = EVENINGS["leave_stays_former"] | {
