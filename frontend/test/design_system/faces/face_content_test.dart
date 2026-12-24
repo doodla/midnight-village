@@ -73,10 +73,29 @@ void main() {
       );
     });
 
-    test('06: one page without a window 1, two in window 2 after one; '
+    test('06: one page, with a window 1 or without; '
         'a team told at waking is on the first page, never a page (#341)', () {
       expect({for (final name in _game7Prompts) _you(name).pages.length}, {1});
-      expect({for (final name in _game8Prompts) _you(name).pages.length}, {2});
+      expect({for (final name in _game8Prompts) _you(name).pages.length}, {1});
+    });
+
+    test('06: no phone is told "You slept." of the window before its own', () {
+      var turns = 0;
+      for (final sample in ContractSamples.index) {
+        if (!sample.name.startsWith('http/game/me_')) continue;
+        final me = ContractSamples.map(sample.name);
+        if (me['phase'] != 'night' || me['action_prompt'] == null) continue;
+        final face = NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
+        turns++;
+        for (final page in face.pages) {
+          expect(
+            page.lines,
+            isNot(contains(NightCopy.slept)),
+            reason: sample.name,
+          );
+        }
+      }
+      expect(turns, greaterThan(10));
     });
 
     test('08: the result, window 1 when it ran, then the dealt card', () {
