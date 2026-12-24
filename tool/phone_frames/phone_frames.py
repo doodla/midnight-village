@@ -404,6 +404,12 @@ def options():
         help="the build the phone must run (run.sh gives it): another ends the run",
     )
     a.add_argument(
+        "--thread",
+        default="any",
+        choices=["own", "any"],
+        help="where the WebAssembly build must draw (run.sh gives it, as --build)",
+    )
+    a.add_argument(
         "--cpu", type=float, default=4, help="CPU slowdown (4: a mid-range Android)"
     )
     a.add_argument("--out", default="", help="write every number here (JSON)")

@@ -92,6 +92,23 @@ class Still(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
+class Slow(unittest.TestCase):
+    """The last picture owed for longer than a caret's beat, by when it was drawn."""
+
+    SLOW = "() => window.__pfOwed.slow"
+
+    def test_only_a_picture_owed_past_a_beat_is_kept(self):
+        caret = ("asks(1000);", "drawn(1300);")
+        self.assertEqual(said(self.SLOW, *caret), 0)
+        long = ("asks(2010);", "drawn(4240);")
+        self.assertEqual(said(self.SLOW, *long, "asks(4400);", "drawn(4600);"), 4240)
+
+    def test_pictures_are_answered_in_the_order_they_were_asked(self):
+        steps = ("asks(1000);", "asks(1400);", "drawn(1450);", "drawn(1850);")
+        self.assertEqual(said(self.SLOW, *steps), 0)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node runs the page's scripts")
 class Memory(unittest.TestCase):
     def test_the_drawing_librarys_memory_is_read_in_either_build(self):
         skwasm = "window._flutter_skwasmInstance = {wasmMemory: new WebAssembly.Memory({initial: 2})};"

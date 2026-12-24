@@ -13,10 +13,14 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   A tap's first change is the picture on the screen (Chrome's own frames of it), not the page's frame: in the build
   players get, the drawing thread's time is in it. A step is over once its last picture is on the screen.
   **An opening ends at its last change**: its last working frame or the last change of the picture, the later one
-  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted).
+  (`tool/phone_frames/stillness.py`; two seconds of a blinking caret alone tell it, and are not counted; a file still
+  coming, or a picture owed for longer than a caret's beat, starts the two seconds again).
+  The JavaScript build draws a caret in the page's own frame, 230 to 390 ms at 4x: such frames are told by their half-second
+  beat (checked on one saved run's two openings, not on a live one).
   A wait that ran out of time instead is said, with the pictures owed, and marked in the table ("the wait gave up").
   The run ends without a number when the phone ran another build than the one asked for (the app falls back to
-  JavaScript by itself); the build that ran is printed and is `ran` in the JSON.
+  JavaScript by itself), or drew the WebAssembly one on the page's own thread though `PHONE_FRAMES_HEADERS` did not change
+  the headers; the build that ran is printed and is `ran` in the JSON.
 - **What each moment was spent on**: run it with `PHONE_FRAMES_FLAGS=--no-strip-wasm` (the build keeps its functions' names) and
   `--trace t.json`, then `tool/chrome_bench/causes.py f.raw.json t.json --wasm-symbols <build>/canvaskit/skwasm.js.symbols`.
   It ends with the ranking: every moment's main-thread ms by phase of a frame (build, layout, paint, torn edges, text

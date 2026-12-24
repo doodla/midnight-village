@@ -108,6 +108,7 @@ PRETEND = {
     "uv": """case "$*" in
   *"import socket"*) echo 4322 ;;
   *"app_server.py serve"*) exec sleep 60 ;;
+  */phone_frames.py*) until grep -q "app_server.py serve" "$SAID"; do sleep 0.02; done ;;
 esac""",
     "flutter": """while [ $# -gt 1 ]; do [ "$1" = --output ] && mkdir -p "$2"; shift; done""",
     "just": ":",
@@ -166,9 +167,10 @@ class RunSh(unittest.TestCase):
             text=True,
             timeout=BOUND,
         )
+        self.printed = done.stdout + done.stderr
         if done.returncode:
-            raise AssertionError(done.stdout + done.stderr)
-        lines = said.read_text().splitlines()
+            raise AssertionError(self.printed)
+        self.lines = lines = said.read_text().splitlines()
         (played,) = [x for x in lines if "/phone_frames.py" in x]
         return " ".join(x for x in lines if x.startswith("flutter ")), played
 
@@ -182,6 +184,23 @@ class RunSh(unittest.TestCase):
     def test_the_phone_is_told_which_build_it_must_run(self):
         self.assertIn("--build wasm ", self.run_it()[1])
         self.assertIn("--build js ", self.run_it(PHONE_FRAMES_BUILD="js")[1])
+
+    def served(self):
+        """The headers the app's file server was started with."""
+        (line,) = [x for x in self.lines if "app_server.py serve" in x]
+        return app_server.headers(line.split(" serve ")[1].split(" ", 2)[2])
+
+    def test_the_app_is_served_with_the_live_headers(self):
+        played = self.run_it()[1]
+        self.assertEqual(self.served(), live_headers())
+        self.assertIn("--thread own ", played)
+
+    def test_changed_headers_are_served_and_may_draw_on_the_pages_thread(self):
+        for said, sent in (("A: b", [("A", "b")]), ("", [])):
+            with self.subTest(said=said):
+                played = self.run_it(PHONE_FRAMES_HEADERS=said)[1]
+                self.assertEqual(self.served(), sent)
+                self.assertIn("--thread any ", played)
 
     def test_the_same_app_is_built_once(self):
         self.assertTrue(self.run_it()[0])
@@ -211,11 +230,32 @@ class RunSh(unittest.TestCase):
                 self.assertTrue(self.run_it()[0])
                 self.assertEqual(self.run_it()[0], "")
 
+    def test_a_new_entry_that_cannot_be_read_is_built_every_time(self):
+        def dangling(at):
+            at.symlink_to("nowhere")
+
+        def nested(at):
+            at.mkdir()
+            self.git("init", "-q", str(at))
+            (at / "b.dart").write_text("one\n")
+
+        for make in (dangling, nested):
+            with self.subTest(make=make.__name__):
+                at = self.app / "lib" / make.__name__
+                make(at)
+                self.assertTrue(self.run_it()[0])
+                self.assertTrue(self.run_it()[0])
+                self.assertIn("cannot be read", self.printed)
+                at.unlink() if at.is_symlink() else shutil.rmtree(at)
+        self.run_it()
+        self.assertEqual(self.run_it()[0], "")
+
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's script")
 class TheBuildThatRan(unittest.TestCase):
     CANVASKIT = "window.flutterCanvasKit = {};"
     SKWASM = "window._flutter_skwasmInstance = {}; window.__pfOwed.asked = 3;"
+    ONE_THREAD = "window._flutter_skwasmInstance = {};"
 
     def ran(self, page, *files):
         entries = [
@@ -257,6 +297,21 @@ class TheBuildThatRan(unittest.TestCase):
                 self.assertIn("measure the WebAssembly build, but the JavaScript", why)
                 self.assertIsNone(build_ran.other(ran, "js"))
                 self.assertIsNone(build_ran.other(ran, ""))
+
+    def test_webassembly_on_the_pages_thread_is_not_what_players_get(self):
+        for isolated, reason in (
+            ("", "headers"),
+            ("window.crossOriginIsolated = true;", "OWING"),
+        ):
+            with self.subTest(isolated=isolated):
+                ran = self.ran(isolated + self.ONE_THREAD, "main.dart.wasm")
+                why = build_ran.other(ran, "wasm", "own")
+                self.assertIn("drawing on the page's thread", why)
+                self.assertIn(reason, why)
+                self.assertIsNone(build_ran.other(ran, "wasm", "any"))
+                self.assertIsNone(build_ran.other(ran, "", "own"))
+        js = self.ran(self.CANVASKIT, "main.dart.js")
+        self.assertIsNone(build_ran.other(js, "js", "own"))
 
     def test_a_page_with_no_drawing_library_is_no_build(self):
         self.assertIn("an unknown build ran", build_ran.other(self.ran(""), "wasm"))

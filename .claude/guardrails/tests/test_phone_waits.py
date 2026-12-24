@@ -21,6 +21,7 @@ import moments  # noqa: E402
 import page_probe  # noqa: E402
 import report  # noqa: E402
 import stillness  # noqa: E402
+from page_probe import CARET  # noqa: E402
 
 
 class Clock:
@@ -57,6 +58,10 @@ class Phone:
                 return {
                     "now": now,
                     "owed": int(any(a <= now < b for a, b in phone.owing)),
+                    "slow": max(
+                        (b for a, b in phone.owing if b <= now and b - a >= CARET),
+                        default=0,
+                    ),
                     "frames": [f for f in phone.frames if f[0] <= now],
                 }
 
@@ -69,12 +74,16 @@ class Phone:
     def loading(self):
         return {r for r in self.requests if r[0] <= self.ms() < r[1]}
 
+    @property
+    def ended(self):
+        return sum(r[1] <= self.ms() for r in self.requests)
+
     def changed(self):
         return max((c for c in self.changes if c <= self.ms()), default=0)
 
 
-def caret(start, end):
-    return [[t, 5, 6] for t in range(start, end, 500)]
+def caret(start, end, long=6):
+    return [[t, 5, long] for t in range(start, end, CARET)]
 
 
 def opening(first=0, most=20, **page):
@@ -112,11 +121,50 @@ class AnOpening(unittest.TestCase):
         frames = self.MOTION + caret(2500, 3500) + [[3500, 300, 320]]
         self.assertEqual(opening(frames=frames + caret(4300, 30000))[0], 3820)
 
-    def test_a_file_still_coming_holds_it(self):
+    def test_a_file_still_coming_holds_it_until_it_is_drawn(self):
         frames = self.MOTION + caret(2400, 30000)
-        end, _, known = opening(frames=frames, requests=[(1500, 9000)])
-        self.assertEqual(end, 2022)
-        self.assertGreaterEqual(known, 9000)
+        for ends in (9000, 9010, 9240):
+            with self.subTest(ends=ends):
+                end, gave_up, known = opening(
+                    frames=frames, requests=[(1500, ends)], changed=[9300]
+                )
+                self.assertEqual((end, gave_up), (9300, None))
+                self.assertGreaterEqual(known, 9300 + stillness.REST)
+
+    def test_a_file_that_comes_and_goes_between_two_looks_holds_it_too(self):
+        end, *_ = opening(
+            frames=self.MOTION + caret(2400, 30000),
+            requests=[(3810, 3990)],
+            changed=[5200],
+        )
+        self.assertEqual(end, 5200)
+
+    def test_a_picture_long_owed_holds_it_until_it_is_on_the_screen(self):
+        end, gave_up, _ = opening(
+            frames=self.MOTION + caret(2400, 30000),
+            owing=[(2010, 4240)],
+            changed=[4280],
+        )
+        self.assertEqual((end, gave_up), (4280, None))
+
+    def test_the_carets_own_pictures_do_not_hold_it(self):
+        # At 4x its picture is owed for 0.14 to 0.3 s of every 0.5 s.
+        end, gave_up, _ = opening(
+            frames=self.MOTION + caret(2400, 30000),
+            owing=[(t + 5, t + 300) for t in range(2400, 30000, CARET)],
+        )
+        self.assertEqual((end, gave_up), (2022, None))
+
+    def test_the_javascript_builds_long_caret_frames_are_a_beat(self):
+        # That build draws in the page's own frame: 230 to 390 ms for a caret at 4x.
+        busy = [[2400, 300, 600], [3100, 300, 440]]
+        frames = self.MOTION + busy + caret(3800, 40000, long=300)
+        end, gave_up, _ = opening(frames=frames)
+        self.assertEqual((end, gave_up), (4100, None))
+
+    def test_long_frames_off_the_beat_are_work(self):
+        frames = self.MOTION + [[t, 5, 300] for t in range(2400, 60000, 700)]
+        self.assertIsNotNone(opening(frames=frames)[1])
 
     def test_an_app_that_never_rests_gives_up_and_says_what_it_owes(self):
         end, gave_up, _ = opening(
@@ -197,23 +245,72 @@ class Requests(unittest.TestCase):
             for f in heard["request"]:
                 f(req)
         self.assertEqual((phone.loading, phone.inflight), ({art, code}, 0))
+        self.assertEqual(phone.ended, 0)
         for f in heard["requestfinished"]:
             f(art)
         for f in heard["requestfailed"]:
             f(code)
-        self.assertEqual(phone.loading, set())
+        self.assertEqual((phone.loading, phone.ended), (set(), 2))
+
+
+WASM = {"build": "wasm", "own_thread": True, "isolated": True, "files": {"a.wasm": {}}}
+JS = {**WASM, "build": "js", "own_thread": False}
+
+
+class AColdOpening(unittest.TestCase):
+    """moments.Run.cold, both passes, on a page that answers at once."""
+
+    def opened(self, ran, measuring, gave_up=None):
+        answers = {moments.build_ran.RAN: ran, "window.__pf.first": 900}
+        phone = mock.AsyncMock(film=None, width=412, shots=[])
+        phone.page.evaluate = mock.AsyncMock(side_effect=answers.get)
+        phone.origin.return_value = 0
+        args = mock.Mock(build="wasm", thread="own", app="http://a", slow_at="")
+        run = moments.Run(args, phone, None, {}, measuring)
+        run.check = run.record = run.note = run.quiet = mock.AsyncMock()
+        with (
+            mock.patch.object(
+                stillness, "opened", mock.AsyncMock(return_value=(1234, gave_up))
+            ),
+            mock.patch.object(moments, "changes", lambda *_: [(1.2, 0.5)]),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            asyncio.run(run.cold("first screen", "/", ["words"]))
+        return run
+
+    def test_its_end_and_its_give_up_are_the_openings_own(self):
+        lost = {"name": "first screen", "after_s": 20, "owed": 1, "requests": 0}
+        run = self.opened(WASM, True, {**lost, "last_frame_ms": 5})
+        self.assertEqual([m["t1"] for m in run.moments], [1234])
+        self.assertEqual([g["owed"] for g in run.gave_up], [1])
+
+    def test_each_pass_reads_the_build_and_ends_on_another(self):
+        for measuring in (False, True):
+            with self.subTest(measuring=measuring):
+                self.assertEqual(self.opened(WASM, measuring).ran, WASM)
+                with self.assertRaisesRegex(RuntimeError, "JavaScript build ran"):
+                    self.opened(JS, measuring)
 
 
 class AnotherBuild(unittest.TestCase):
     def test_an_opening_of_another_build_ends_the_run(self):
-        run = moments.Run(mock.Mock(build="wasm"), mock.Mock(), None, {}, True)
-        ran = {"build": "js", "own_thread": False, "files": {"main.dart.js": {}}}
-        run.P.page.evaluate = mock.AsyncMock(return_value=ran)
+        args = mock.Mock(build="wasm", thread="own")
+        run = moments.Run(args, mock.Mock(), None, {}, True)
+        run.P.page.evaluate = mock.AsyncMock(return_value=JS)
         with self.assertRaisesRegex(RuntimeError, "but the JavaScript build ran"):
             asyncio.run(run._built())
         run.args.build = "js"
         asyncio.run(run._built())
-        self.assertEqual(run.ran, ran)
+        self.assertEqual(run.ran, JS)
+
+    def test_the_pages_own_thread_ends_it_unless_the_headers_were_changed(self):
+        args = mock.Mock(build="wasm", thread="own")
+        run = moments.Run(args, mock.Mock(), None, {}, True)
+        run.P.page.evaluate = mock.AsyncMock(return_value={**WASM, "own_thread": False})
+        with self.assertRaisesRegex(RuntimeError, "drawing on the page's thread"):
+            asyncio.run(run._built())
+        run.args.thread = "any"
+        asyncio.run(run._built())
 
 
 if __name__ == "__main__":

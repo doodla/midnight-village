@@ -572,7 +572,7 @@ class Run:
     async def _built(self):
         """What build the phone ran; RuntimeError when the run is to measure another."""
         self.ran = ran = await self.P.page.evaluate(build_ran.RAN)
-        why = build_ran.other(ran, getattr(self.args, "build", ""))
+        why = build_ran.other(ran, self.args.build, self.args.thread)
         if why:
             raise RuntimeError(why)
         return ran
