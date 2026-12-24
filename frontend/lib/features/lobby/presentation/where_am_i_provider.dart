@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show Provider, ProviderContainer, ProviderSubscription;
+    show Provider, ProviderSubscription;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/healing/healing.dart';
@@ -168,39 +168,43 @@ void seatFromServer(Ref ref, int userId, MyTable seat) {
 /// heal costs one `/me/table/` request before the screen moves, in
 /// whichever order its asks come. It never restarts a read that already
 /// answers the question:
-/// - [settledBy] (a lobby saying the table is in a game): the answer
+/// - [settledBy] (a lobby saying the table is in a game, or who hosts): the answer
 ///   held, or the read out when it lands (it is no slower than a new one),
 ///   is judged; asked again only when it does not settle it (a read that
 ///   names the game is enough, an older poll that says "waiting" is not).
-///   One that failed and waits for its next try is not out: it is sent now.
+///   With [justMoved] (the host changed this moment) the read out was asked
+///   before it and cannot know: unless the answer held settles it, a new one
+///   replaces it, so a slow one never keeps the new host from the deck.
+///   One that failed and only waits for its next try is not out: it is sent
+///   now, whatever the answer held says.
 /// Otherwise (the end board, a game: nothing else covers a missed event)
 /// the read out is replaced by a new one (Riverpod keeps only the newest).
 /// Nothing holds `/me/table/`: nothing is asked.
-void askWhere(Ref ref, {bool Function(MyTable? table)? settledBy}) {
+void askWhere(
+  Ref ref, {
+  bool Function(MyTable? table)? settledBy,
+  bool justMoved = false,
+}) {
   if (!ref.read(myTableProvider.exists)) return;
   final now = ref.read(myTableProvider);
-  if (ref.read(_readFailedProvider).now) settledBy = null;
-  if (now.isLoading && settledBy != null) {
-    final settled = settledBy;
+  final waits = ref.read(_readFailedProvider).now;
+  final tooOld =
+      justMoved && settledBy != null && now.hasValue && !settledBy(now.value);
+  if (now.isLoading && settledBy != null && !tooOld && !waits) {
     late final ProviderSubscription<AsyncValue<MyTable?>> out;
     out = ref.listen(myTableProvider, (_, next) {
       if (next.isLoading) return;
       out.close();
-      if (next.hasValue && !settled(next.value)) {
+      if (next.hasValue && !settledBy(next.value)) {
         ref.invalidate(myTableProvider);
       }
     });
     return;
   }
-  if (settledBy != null && now.hasValue && settledBy(now.value)) return;
-  ref.invalidate(myTableProvider);
-}
-
-/// [askWhere] from a widget (no question to compare with: a host change).
-void askWhereIn(ProviderContainer container) {
-  if (container.read(myTableProvider.exists)) {
-    container.invalidate(myTableProvider);
+  if (!waits && settledBy != null && now.hasValue && settledBy(now.value)) {
+    return;
   }
+  ref.invalidate(myTableProvider);
 }
 
 /// [seatFromServer] where nothing may hold `/me/table/` yet (01 signed out,

@@ -256,6 +256,45 @@ void main() {
         expect(_face, findsNothing);
       });
 
+      testWidgets('turned in place with reduced motion: face up at once, one '
+          'whole look, then gone', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        final h = _Harness();
+        await tester.pumpWidget(h.build(inPlace: true));
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        expect(_face, findsOneWidget, reason: 'the first frame is the face');
+        await tester.pump(HoldToReveal.flip - _ms1);
+        expect(h.changes, [true], reason: 'a look, not a flash');
+        await tester.pump(_ms1);
+        expect(h.changes, [true, false]);
+        await tester.pump();
+        expect(_face, findsNothing);
+      });
+
+      testWidgets('a dialog over the screen in a late face\'s last moment: '
+          'gone at once, told once, and not back after it', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        expect(_face, findsOneWidget);
+        showDialog<void>(
+          context: tester.element(find.text('Elsewhere')),
+          builder: (_) => const Text('A dialog'),
+        );
+        await tester.pump();
+        expect(_face, findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        Navigator.of(tester.element(find.text('A dialog'))).pop();
+        await tester.pumpAndSettle();
+        expect(_face, findsNothing);
+        expect(h.changes, [true, false]);
+        expect(h.revealed, 1);
+      });
+
       testWidgets('a result that opens by itself in a late face\'s last moment '
           'stays up', (tester) async {
         final h = _Harness();

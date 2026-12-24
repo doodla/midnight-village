@@ -9,6 +9,9 @@ abstract final class CommonCopy {
   /// no count to say there ([progress]).
   static const readyDone = Words._('Ready ✓');
 
+  /// The one line over the whole app while the phone lies on its side.
+  static const upright = Words._('Turn your phone');
+
   /// Back to the start (02 guest, 11 guest).
   static const leave = Words._('Leave');
 
