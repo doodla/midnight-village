@@ -207,7 +207,7 @@ class RevealStamp extends StatelessWidget {
   Matrix4? _round(Size size) {
     final v = RevealTurn.landed(_beat(RevealBeat.turn));
     if (v <= 0 || v >= 1) return null;
-    return RevealTurn.turned(size, v, face: PaperFlip.isFaceUp(v));
+    return RevealTurn.turned(size, v, flat: true, face: PaperFlip.isFaceUp(v));
   }
 
   @override

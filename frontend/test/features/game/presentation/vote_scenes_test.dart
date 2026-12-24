@@ -3,7 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/domain/end_reveal.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_cards.dart';
+import 'package:midnight_village/features/game/presentation/end/end_reveal.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
@@ -359,13 +362,8 @@ void main() {
       }
       expect(
         homeAt,
-        greaterThan(1700),
-        reason: 'the band took over at $homeAt ms, before home',
-      );
-      expect(
-        homeAt,
-        lessThan(1900),
-        reason: 'the band took over at $homeAt ms, after home',
+        closeTo(Motion.duskHome.end * Motion.voteEnds.inMilliseconds, 40),
+        reason: 'the band took over at $homeAt ms, not as the village is home',
       );
       expect(
         between,
@@ -378,13 +376,44 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('the board stood up in it: its reveal goes on from the '
-        'scene, its held beat skipped', (tester) async {
+    testWidgets('the board\'s reveal runs in it from its first frame: the '
+        'news is out before the sky is done', (tester) async {
       final (s, results) = await _atVote(tester);
       _endVote(s, results);
       await _begun(tester, find.byType(EndBoardView));
-      await tester.pump(Motion.voteEnds - _ms * 99);
-      await _movesEveryFrame(tester, Motion.settle + _ms * 99);
+      EndRevealDriver driver() => tester
+          .widget<EndRevealScope>(
+            find.byType(EndRevealScope, skipOffstage: false),
+          )
+          .driver!;
+      expect(driver().played, Duration.zero);
+      await tester.pump(Motion.newsFrom);
+      expect(driver().played, Motion.newsFrom);
+      await tester.pump(_ms * 30);
+      expect(driver().at(RevealBeat.lift), greaterThan(0));
+      expect(find.byType(SkyStage), findsOneWidget, reason: 'still setting');
+      await s.close(tester);
+    });
+
+    testWidgets('the end of it builds nothing of the board again', (
+      tester,
+    ) async {
+      final (s, results) = await _atVote(tester);
+      _endVote(s, results);
+      await _begun(tester, find.byType(EndBoardView));
+      final again = <String>[];
+      debugOnRebuildDirtyWidget = (e, _) {
+        if (e.widget is EndCardView ||
+            e.findAncestorWidgetOfExactType<EndBoardWindow>() != null) {
+          again.add('${e.widget}');
+        }
+      };
+      for (var at = 0; at < Motion.voteEnds.inMilliseconds + 300; at += 17) {
+        await tester.pump(_ms * 17);
+      }
+      debugOnRebuildDirtyWidget = null;
+      expect(find.byType(SkyStage), findsNothing, reason: 'over');
+      expect(again, isEmpty);
       await s.close(tester);
     });
 

@@ -242,18 +242,20 @@ class RevealTurn extends StatelessWidget {
       ? 1.0
       : PaperFlip.landing.transform(t);
 
-  /// The turn at [v], about the middle of [size].
+  /// The turn at [v], about the middle of [size]: its near edge larger, or
+  /// [flat], for a small piece going round with a card.
   static Matrix4 turned(
     Size size,
     double v, {
     double growth = 1,
+    bool flat = false,
     required bool face,
   }) {
     final angle = v * math.pi;
     final edgeOn = math.sin(angle.clamp(0.0, math.pi));
     final scale = (1 + PaperFlip.grow * edgeOn) * growth;
     final m = Matrix4.translationValues(0, -PaperFlip.lift * edgeOn, 0)
-      ..setEntry(3, 2, PaperFlip.perspective)
+      ..setEntry(3, 2, flat ? 0 : PaperFlip.perspective)
       ..scaleByDouble(scale, scale, scale, 1)
       ..rotateY(face ? angle - math.pi : angle);
     return about(size.center(Offset.zero), m);

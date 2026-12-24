@@ -165,8 +165,19 @@ Size _twinOnScreen(WidgetTester tester, int id) => _onScreen(
       .first,
 );
 
-/// Where the twin of [id] is on the screen, turned as it is.
-Rect _twinRect(WidgetTester tester, int id) => tester.getRect(
+/// The box round [f] on the screen, turned as it is (`tester.getRect` takes
+/// two of its corners only).
+Rect _around(WidgetTester tester, Finder f) {
+  final box = tester.renderObject<RenderBox>(f);
+  return MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+}
+
+/// Where the twin of [id] is on the screen.
+Rect _twinRect(WidgetTester tester, int id) => _around(
+  tester,
   find
       .descendant(
         of: find.byWidget(_twin(tester, id)),
@@ -495,7 +506,7 @@ void main() {
                     matching: find.byType(DecoratedBox),
                   )
                   .first;
-              final at = tester.getRect(plate);
+              final at = _around(tester, plate);
               expect(
                 window.expandToInclude(at),
                 window,

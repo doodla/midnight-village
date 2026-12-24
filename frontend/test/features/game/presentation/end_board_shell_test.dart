@@ -58,7 +58,7 @@ Future<ShellSetup> _late(
 }
 
 /// The shell at the vote; then voting ends and [viewer]'s phone goes on to
-/// the end board through the dusk, its reveal just begun as the dusk ends.
+/// the end board, its reveal playing on as the change of screen ends.
 Future<ShellSetup> _fromVote(
   WidgetTester tester,
   Map<String, dynamic> results, {
