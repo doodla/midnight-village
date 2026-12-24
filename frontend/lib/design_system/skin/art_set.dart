@@ -72,6 +72,44 @@ enum DawnPiece {
   final Size pixels;
 }
 
+/// The friends' street (`FriendHouse`): three houses with their windows dark,
+/// one wall width, five lit glasses and an ember, any of which lies over any of
+/// them. Sizes in pixels.
+enum HousePiece {
+  low('house_low', Size(380, 347)),
+  tall('house_tall', Size(380, 372)),
+  broad('house_broad', Size(380, 296)),
+  light1('light_1', Size(184, 178)),
+  light2('light_2', Size(184, 178)),
+  light3('light_3', Size(184, 178)),
+  light4('light_4', Size(184, 178)),
+  light5('light_5', Size(184, 178)),
+  ember('ember', Size(184, 178));
+
+  const HousePiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
+
+  /// The houses, in the order a street takes them.
+  static const houses = [low, tall, broad];
+
+  /// The lit glasses.
+  static const lights = [light1, light2, light3, light4, light5];
+}
+
+/// The far street of the sky's stage (`SkyStage`): the hill the friends'
+/// houses stand on, and the roofs it is seen over. Two pixels a point there.
+enum FarPiece {
+  hill('hill', Size(780, 240)),
+  roofs('roofs', Size(780, 812));
+
+  const FarPiece(this.file, this.pixels);
+
+  final String file;
+  final Size pixels;
+}
+
 /// The two header pictures that are drawn in layers, each cut of paper laid
 /// on its own (the stage of a turn of the sky draws some of them alone).
 enum LayeredSceneId {
@@ -445,6 +483,23 @@ class ArtSet {
   /// A piece of the dawn's stage (`dawn/`).
   ArtImage dawn(DawnPiece piece) =>
       ArtImage('$folder/dawn/${piece.file}.webp', pixels: piece.pixels);
+
+  /// A piece of the friends' street (`village/`).
+  ArtImage house(HousePiece piece) =>
+      ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
+
+  /// A piece of the far street (`village/`).
+  ArtImage far(FarPiece piece) =>
+      ArtImage('$folder/village/${piece.file}.webp', pixels: piece.pixels);
+
+  /// [token]'s emblem alone, one dark shape: the sign in a friend's window.
+  ArtImage sign(TokenId token) => ArtImage(
+    '$folder/village/sign_${token.name}.webp',
+    pixels: const Size.square(128),
+  );
+
+  /// Every sign there is, to decode ahead: a friend's own is the server's.
+  List<ArtImage> get signs => [for (final token in TokenId.values) sign(token)];
 
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);

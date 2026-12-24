@@ -18,13 +18,18 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/friend_house.dart' show HouseLight;
+import '../../../../design_system/village/village_scope.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
+import '../../../lobby/domain/lobby_state.dart';
+import '../../../lobby/presentation/lobby_notifier.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../../domain/game_me.dart' show GameMe, GamePhase;
 import '../../domain/screen_table.dart';
+import '../../domain/stage_progress.dart' show ProgressStage;
 import '../card_back_provider.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
@@ -347,28 +352,31 @@ class _TableShellState extends ConsumerState<TableShell>
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
+            child: VillageScope(
+              homes: _homesNow(shown, game),
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    // Every card of the game, on every screen of it, has the
+                    // game's one back; the screens that are not a game's (01 to
+                    // 03) the fallback.
+                    child: CardBackScope(
+                      back: gameId == null
                           ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
+                          : ref.watch(gameCardBackProvider(gameId)),
+                      child: WerewolfPortraitScope(
+                        portrait: gameId == null
+                            ? null
+                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                        child: screen,
+                      ),
                     ),
                   ),
                 ),
@@ -380,6 +388,43 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  /// Who is home, for the houses on the hill: at 02 and 03 the list they
+  /// show, followed without building the shell again as it changes; from the
+  /// talk on everyone but who has left ([StageProgress.gone]). Through the
+  /// night the lobby's last word stays: the night says nothing of anyone.
+  List<HouseLight> _homesNow(TableScreen? shown, LiveGame? game) {
+    if (game != null) {
+      final GameMe(:seats, :progress) = game.me;
+      final day = progress != null && progress.stage != ProgressStage.look;
+      if (!day && _homes.length == seats.length) return _homes;
+      return _homes = [
+        for (final seat in seats)
+          day && progress.gone.contains(seat.id)
+              ? HouseLight.out
+              : HouseLight.lit,
+      ];
+    }
+    if (shown?.screen case AppScreen.table || AppScreen.deck) {
+      final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
+      if (code == null) return _homes;
+      final lobby = lobbyProvider(code);
+      ref.listen(lobby, (_, now) => _homes = _seated(now.value) ?? _homes);
+      _homes = _seated(ref.read(lobby).value) ?? _homes;
+    }
+    return _homes;
+  }
+
+  List<HouseLight>? _seated(LobbyState? lobby) => lobby == null
+      ? null
+      : [
+          for (var seat = 0; seat < lobby.seatedCount; seat++)
+            lobby.players.elementAtOrNull(seat)?.connected ?? true
+                ? HouseLight.lit
+                : HouseLight.dimmed,
+        ];
+
+  var _homes = const <HouseLight>[];
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

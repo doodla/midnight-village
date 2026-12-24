@@ -7,6 +7,7 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
@@ -393,10 +394,18 @@ abstract final class TableChanges {
   ];
 
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.dawn);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.dawn,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.nightfall);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.nightfall,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.afternoon);
@@ -411,12 +420,22 @@ abstract final class TableChanges {
   static Widget _nightSkyOnBoard(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.ground);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.ground,
+    homes: VillageScope.homesOf(context),
+  );
 
   static Widget _nightSkyOnWait(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.backdrop);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.backdrop,
+    homes: VillageScope.homesOf(context),
+  );
 
   static const all = <TableChange>[
     TableChange(
