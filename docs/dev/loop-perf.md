@@ -17,7 +17,10 @@ of the game and every test about hidden information stay.
 4. Screen changes: 1.0 to 1.7 s each; the parts not built, laid out or painted are not named yet.
 5. Text measured again on each rebuild (75 to 200 ms of most steps).
 6. A tap's first visible change is 0.3 to 0.75 s at 4x: how much is the lab's drawing is not known.
-7. Not measured: scrolling, a repeat visit of the WebAssembly build, skwasm's memory over several games.
+7. Pictures drawn late, seen in two films of the JavaScript build at 4x: blank portraits in the talk's deck, its wooden frame and cobbles,
+   the card back on 04 plain before its stars, the player's own seal missing after Ready (perhaps state, not speed).
+   Not checked on the WebAssembly build.
+8. Not measured: scrolling, a repeat visit of the WebAssembly build, skwasm's memory over several games.
 
 ## Log
 
