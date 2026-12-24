@@ -42,6 +42,18 @@ class Table:
         return [g[0] for g in self.games + ([self.guest] if self.guest else [])]
 
 
+async def bots_open(bots, game, names):
+    """Each bot opens the game just dealt, before the next moment begins: the server
+    stops waiting for a player who has not, 25 s after the deal
+    (backend/apps/onuw/game_presence.py)."""
+    for n in names:
+        r = await bots.call("GET", f"/onuw/games/{game}/me/", n)
+        if r.status_code >= 400:
+            raise RuntimeError(
+                f"{n} could not open the game: {r.status_code} {r.text[:200]}"
+            )
+
+
 class _NoTable:
     """The bots and the server, doing nothing."""
 
@@ -64,6 +76,9 @@ class _NoTable:
         return None
 
     def force(self, *_a):
+        return None
+
+    async def all_open(self):
         return None
 
     async def all_ready(self, *_a, **_k):

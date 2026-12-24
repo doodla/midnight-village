@@ -56,6 +56,10 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    Seen in four random widget-test runs. Idea: a default beat until the server has told its own.
 12. **With a server that ignores `at`, a second deal can be missed**: `_askWhereIfMoved` asks once per table status.
    Seen in one such run.
+13. **A second, different choose can be shown as taken** (a reload while the first is still on its way): the server
+   answers a repeat 200 without saying which picks it holds. Nothing acts twice. Seen in a random widget-test run.
+14. **Leave, then back from a second phone, while the first phone's Leave has no answer**: the first can stand on 02
+   until `/me/table/` answers. Read.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms

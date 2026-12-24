@@ -208,7 +208,9 @@ class AsAJob(Job):
         path = jobs.jobs_dir() / "piece-check-1" / "state.json"
         self.assertEqual(jobs.verdict(self.ended(path)), "PASSED")
         again = run()
-        self.assertIn("== 1 kept", again, "jobs.py run: piece_kept.after_job records")
+        self.assertIn(
+            "== 1 kept", again, "jobs.py publish: piece_kept.after_job records"
+        )
         self.assertNotIn(
             "This is the fast check",
             again,
@@ -216,6 +218,31 @@ class AsAJob(Job):
             " Fix: kept.closing()",
         )
         self.assertIn("All 1 steps were kept", again)
+
+    def test_whoever_reads_that_a_step_passed_finds_it_kept(self):
+        """The state file says "passed" first of all; a rerun may come at that moment."""
+        (self.root / "f.txt").write_text("x\n")
+        kept = piece_kept.Kept(self.root)
+        steps = [
+            {"what": name, "folder": ".", "command": [name], "status": status}
+            | {"kept_as": kept.before(".", [name])[1], "seconds": 1}
+            for name, status in (("one", "passed"), ("two", "running"))
+        ]
+        path = self.tmp / "state.json"
+        found = []
+
+        def save(state, _path):
+            fresh = piece_kept.Kept(self.root)
+            found.append([fresh.before(".", [s["what"]])[0] for s in state["steps"]])
+
+        with (
+            unittest.mock.patch.object(jobs, "save", save),
+            unittest.mock.patch.object(jobs, "write_result"),
+        ):
+            jobs.publish({"steps": steps}, path)
+            steps[1]["status"] = "passed"
+            jobs.publish({"steps": steps}, path)
+        self.assertEqual(found, [[True, False], [True, True]])
 
 
 if __name__ == "__main__":
