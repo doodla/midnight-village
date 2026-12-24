@@ -8,9 +8,11 @@ moving the live branches and playing a game on them (tool/deployed_check.py), so
 that sends nothing to players does not wake the live server.
 
 It says no (`look=no` in $GITHUB_OUTPUT, one line in the log) only when what BOTH live branches
-hold has already passed a look: the last "Deployed Check" to finish on main passed, at a
+hold has already passed a look: the last "Deployed Check" to end on main passed, at a
 commit that contains them. So a release this run made, one whose own look was cut off by the
-next merge, and one whose look failed are all looked at. A green run therefore always means
+next merge, and one whose look failed are all looked at. A run that was cut off counts as one
+that did not pass, whatever it was doing: GitHub keeps one row for a run, so a failure that
+was repeated and cut off is no longer to be seen. A green run therefore always means
 that what was live then has passed a look, in that run or before it: tool/live_proof.py, the
 release tool and "main is red" read it so.
 
@@ -22,6 +24,7 @@ usage: tool/live_look.py --server <sha> --app <sha>     (what each live branch h
 
 import os
 import sys
+from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -35,8 +38,9 @@ def looked_at(proof: Proof, live: list[str]) -> str:
         # a run by hand may have skipped its waits: its failure counts, its success does not
         (
             r
-            for r in proof.ended_on_main(LIVE_CHECK)
-            if r.get("event") == "push" or r.get("conclusion") != "success"
+            for r in proof.on_main(LIVE_CHECK)
+            if r.get("status") == "completed"
+            and (r.get("event") == "push" or r.get("conclusion") != "success")
         ),
         key=lambda r: _text(r, "updated_at"),  # one repeated later ended later
         default=None,
@@ -64,12 +68,22 @@ def why_look(live: list[str], event: str, attempt: str) -> str:
         return body
 
     try:
+        # (an older merge's run that came late moves a branch to a commit an earlier pass holds)
+        if promote_live.git("rev-parse", "HEAD").stdout.strip() in live:
+            return "this run sent it out"
         repo = os.environ.get("GITHUB_REPOSITORY", "")
         at = looked_at(Proof(promote_live.git, get, repo, []), live)
     except (Doubt, promote_live.Refused) as why:
         return str(why)
-    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as error:
-        return f"GitHub's answer was not understood ({error!r})"
+    except (
+        HTTPException,
+        OSError,
+        LookupError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as e:
+        return f"GitHub's answer was not understood ({e!r})"
     print(
         "This merge sent nothing to players, and what is live passed its look at"
         f" {at[:10]}: no request is made to the live game."

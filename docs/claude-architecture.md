@@ -87,7 +87,7 @@ After editing a break or a test it names, run `just prove-guards <name>`.
 **As GitHub's backend job runs it.** That job has no Flutter and no Pillow. `tool/guardrail_run.py` takes Flutter and
 Dart off PATH, so a guardrail test that needs them fails here too; a test that needs Pillow is skipped.
 The release tools' tests judge from a clone that holds only what a real one would (`release_repo.py`), so a missing fetch fails.
-The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
+The live watch's test reads the real `tool/deployed_check.py` and `deployed_deep.py`: a failure worded anew is still named. `test_live_look.py`: when no look is made.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just

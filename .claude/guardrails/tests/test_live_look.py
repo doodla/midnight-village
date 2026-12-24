@@ -9,6 +9,7 @@ import io
 import os
 import sys
 import unittest
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest import mock
 
@@ -52,9 +53,10 @@ class WhenItLooks(ReleaseRepo):
     def merge(self, number: int, files: dict) -> str:
         return self.squash(self.pull(number, files))
 
-    def look(self) -> tuple[str, str]:
-        """What the step answers for the live branches as they stand, and what it says."""
-        self.checkout()
+    def look(self, at: str | None = None) -> tuple[str, str]:
+        """What the step answers for the live branches as they stand, and what it says, in
+        the run of the merge `at` (the newest)."""
+        self.checkout(*([at] if at else []))
         self.output.write_text("")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -103,7 +105,28 @@ class WhenItLooks(ReleaseRepo):
         self.merge(2, {"tool/x.py": "1\n"})
         self.assertEqual(self.look()[0], "look=yes")
 
+    def test_a_failure_whose_repeat_was_cut_off_is_not_forgotten(self):
+        self.merge(1, {"tool/x.py": "1\n"})
+        self.looked(self.first)
+        for event, attempt in (("workflow_dispatch", 1), ("push", 2)):
+            with self.subTest(event):
+                failed = self.looked(self.first, "failure", event=event)
+                self.assertEqual(self.look()[0], "look=yes")
+                failed.update(conclusion="cancelled", run_attempt=attempt)
+                self.assertEqual(self.look()[0], "look=yes")
+                self.looked(self.first)
+
+    def test_an_older_merge_s_run_that_comes_late_looks_at_what_it_sent_out(self):
+        self.looked(self.first)
+        late = self.merge(1, {"backend/apps/a.py": "2\n"})
+        back = self.merge(2, {"backend/apps/a.py": "1\n"})
+        self.looked(back)  # moved nothing: what is live was the same again
+        self.assertEqual(self.look()[0], "look=no")
+        self.go_live(late, "server")
+        self.assertEqual(self.look(late)[0], "look=yes")
+
     def test_after_a_failed_look_every_merge_looks_until_one_passes(self):
+        self.merge(1, {"tool/x.py": "1\n"})
         for conclusion in ("failure", "timed_out", "startup_failure", None):
             with self.subTest(conclusion):
                 self.looked(self.first)
@@ -114,12 +137,14 @@ class WhenItLooks(ReleaseRepo):
         self.assertEqual(self.look()[0], "look=no")
 
     def test_an_older_run_repeated_later_that_failed_counts(self):
+        self.merge(1, {"tool/x.py": "1\n"})
         old = self.looked(self.first)
         self.looked(self.first)
         old.update(conclusion="failure", updated_at="2026-03-01T00:00:00Z")
         self.assertEqual(self.look()[0], "look=yes")
 
     def test_a_pass_by_hand_is_not_gone_by_and_a_failure_by_hand_is(self):
+        self.merge(1, {"tool/x.py": "1\n"})
         self.looked(self.first, event="workflow_dispatch")
         self.assertEqual(self.look()[0], "look=yes")
         self.looked(self.first)
@@ -128,6 +153,7 @@ class WhenItLooks(ReleaseRepo):
         self.assertEqual(self.look()[0], "look=yes")
 
     def test_a_run_a_person_started_or_repeated_always_looks(self):
+        self.merge(1, {"tool/x.py": "1\n"})
         self.looked(self.first)
         for name, value in (
             ("GITHUB_EVENT_NAME", "workflow_dispatch"),
@@ -139,6 +165,7 @@ class WhenItLooks(ReleaseRepo):
                     self.assertEqual(self.look()[0], "look=yes")
 
     def test_whatever_github_answers_wrongly_means_looking(self):
+        self.merge(1, {"tool/x.py": "1\n"})
         self.looked(self.first)
         ended = {"status": "completed", "conclusion": "success", "event": "push"}
         for answer in (
@@ -168,6 +195,15 @@ class WhenItLooks(ReleaseRepo):
         ):
             with self.subTest(answer=answer):
                 self.answer = answer
+                self.assertEqual(self.look()[0], "look=yes")
+
+    def test_an_answer_cut_off_half_way_means_looking(self):
+        self.merge(1, {"tool/x.py": "1\n"})
+        for broken in (IncompleteRead(b""), ConnectionResetError()):
+            with (
+                self.subTest(repr(broken)),
+                mock.patch.object(promote_live, "ask_github", side_effect=broken),
+            ):
                 self.assertEqual(self.look()[0], "look=yes")
 
     def test_a_live_branch_it_was_not_told_of_means_looking(self):
