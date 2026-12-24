@@ -8,6 +8,7 @@ import importlib.util
 import json
 import multiprocessing
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -15,7 +16,9 @@ from django.test import override_settings
 import pytest
 from channels.testing import ChannelsLiveServerTestCase
 
+from apps.core import timers
 from apps.core.models import Lobby
+from apps.onuw.consumers import GameConsumer
 
 TOOL = Path(__file__).resolve().parents[3] / "tool"
 
@@ -122,17 +125,17 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
         assert len([line for line in said if "heard" in line]) == 4, said
         assert Lobby.objects.count() == 0
 
-    def test_a_timer_that_never_fires_is_told_apart_from_a_deaf_socket(self):
+    def test_a_closed_game_socket_is_not_called_a_dead_timer(self):
         original = deployed_sockets.Listener.hear
 
-        def no_next_stage(listener, wanted, within):
+        def closed(listener, wanted, within):
             if wanted({"type": "game_started"}):
                 return original(listener, wanted, within)
-            raise deployed_sockets.SocketFailed("not heard within 9 s")
+            raise deployed_sockets.SocketFailed("the server closed the socket")
 
-        deployed_sockets.Listener.hear = no_next_stage
+        deployed_sockets.Listener.hear = closed
         try:
-            with pytest.raises(deployed_check.Failed, match="did not end by itself"):
+            with pytest.raises(deployed_check.Failed, match=r"^the server closed"):
                 deployed_check.deal_is_heard(
                     self.live_server_url, say=lambda _: None, timers=True
                 )
@@ -158,3 +161,65 @@ class TheSocketLeg(ChannelsLiveServerTestCase):
 
         # the abandoned game ended by its own short timers, and the guests left
         assert Lobby.objects.count() == 0
+
+
+class ABrokenServer(ChannelsLiveServerTestCase):
+    """A server broken before it is started (the fork takes the patch with it)."""
+
+    __test__ = False
+    broken: tuple[object, str, object]
+    said: str
+
+    @classmethod
+    def setUpClass(cls):
+        multiprocessing.set_start_method("fork", force=True)
+        with patch.object(*cls.broken):
+            super().setUpClass()
+
+    def test_it_is_named_and_no_table_is_left(self):
+        with pytest.raises(deployed_check.Failed, match=self.said) as failed:
+            deployed_check.deal_is_heard(
+                self.live_server_url, patience=5, say=lambda _: None, timers=True
+            )
+        assert ("did not end by itself" in str(failed.value)) is (
+            "socket" not in self.said
+        )
+        assert Lobby.objects.count() == 0, "a table was left on the live server"
+
+
+@override_settings(ONUW_ALLOW_UNTIMED_NIGHT=False)
+class ATimerThatNeverFires(ABrokenServer):
+    __test__ = True
+    broken = (timers, "_thread_fire", lambda *_a, **_k: None)
+    said = "of 5 s did not end by itself"
+
+
+_schedule = timers.schedule
+_dropped = multiprocessing.get_context("fork").Value("i", 0)
+
+
+def _drops_the_first_look(key, delay_seconds, job, params=None):
+    if job == "card_look" and not _dropped.value:
+        _dropped.value = 1
+        return None
+    return _schedule(key, delay_seconds, job, params)
+
+
+@override_settings(ONUW_ALLOW_UNTIMED_NIGHT=False)
+class ATimerThatWasNeverMade(ABrokenServer):
+    """The check's own first read has the server repair it: no proof that it works."""
+
+    __test__ = True
+    broken = (timers, "schedule", _drops_the_first_look)
+    said = "timer was missing"
+
+
+async def _says_nothing(_consumer, _event):
+    return None
+
+
+@override_settings(ONUW_ALLOW_UNTIMED_NIGHT=False)
+class AGameSocketThatSaysNothing(ABrokenServer):
+    __test__ = True
+    broken = (GameConsumer, "own_view", _says_nothing)
+    said = "game's socket did not say so"

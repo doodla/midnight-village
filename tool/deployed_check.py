@@ -465,7 +465,7 @@ def deal_is_heard(api, origin=None, patience=90, say=print, timings=None, timers
                         raise Failed(
                             f"table {table['lobby_code']} is still in a game after {patience} s: a guest is left seated"
                         )
-                    time.sleep(2)  # the game ends by its own short timers
+                    time.sleep(2)  # the game ends by its short timers, if they fire
             except Failed as e:
                 problems.append(str(e))
         if kept is not None:

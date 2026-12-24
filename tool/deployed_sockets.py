@@ -22,6 +22,7 @@ reader, and the check must run anywhere with no install.
 """
 
 import base64
+import contextlib
 import json
 import os
 import socket
@@ -52,6 +53,10 @@ LENGTHS = {
 
 class SocketFailed(Exception):
     pass
+
+
+class NotHeard(SocketFailed):
+    """The socket is open, and what was waited for did not come."""
 
 
 class Listener:
@@ -150,7 +155,7 @@ class Listener:
         while True:
             event = self.next_event(within - (time.monotonic() - started))
             if event is None:
-                raise SocketFailed(
+                raise NotHeard(
                     f"not heard within {within:.0f} s (heard instead: {seen or 'nothing'})"
                 )
             if wanted(event):
@@ -257,7 +262,10 @@ def ends_by_itself(
 ) -> None:
     """Nobody taps: each stage must give way to the next by its timer, until the
     results. A stage's length is the server's own two times, and what passed is counted
-    here from when the stage was heard, so a clock that is wrong here changes nothing."""
+    here from when the stage was heard, so a clock that is wrong here changes nothing.
+    A stage said to be longer than any we set had lost its timer: the server's repair,
+    which reading the game sets off, made it anew and gave it more time."""
+    longest = max(LENGTHS.values()) + 2
     listener = Listener(socket_url(api, f"/ws/game/{game}/", token), origin or api)
     try:
         path = f"/api/onuw/games/{game}/me/"
@@ -269,6 +277,10 @@ def ends_by_itself(
                 for at in ("deadline", "stage_started_at")
             )
             length = (ends - began).total_seconds()
+            if length > longest:
+                raise SocketFailed(
+                    "a stage did not end by itself: its timer was missing, and repaired"
+                )
             try:
                 event, waited = listener.hear(
                     lambda e, now=stage: (
@@ -276,7 +288,12 @@ def ends_by_itself(
                     ),
                     length + LATE,
                 )
-            except SocketFailed as e:
+            except NotHeard as e:
+                me = call("read the game", "GET", path, (200,), token)[1]
+                if me["stage"] != stage:
+                    raise SocketFailed(
+                        f"a stage ended, and the game's socket did not say so: {e}"
+                    ) from None
                 raise SocketFailed(
                     f"a stage of {length:.0f} s did not end by itself: {e}"
                 ) from None
@@ -366,7 +383,13 @@ def deal_is_heard(
             # nobody reads (so answers the pings of) these two meanwhile: opened anew
             while listeners:
                 listeners.pop().close()
-            ends_by_itself(call, api, origin, game, tokens[1], say)
+            try:
+                ends_by_itself(call, api, origin, game, tokens[1], say)
+            except Exception:
+                # with its timers dead the game never ends, and nobody could leave
+                with contextlib.suppress(Exception):
+                    play_to_results(call, game, tokens)
+                raise
             listen()
         else:
             play_to_results(call, game, tokens)
