@@ -530,9 +530,13 @@ class FaceContent {
     final mates = alone || result is LoneWerewolfResult
         ? const FaceTeam.werewolves([])
         : result?.told;
-    final now = result == null && prompt != NightPrompt.noChoice
-        ? prompt.instruction
-        : null;
+    // Her look's answer comes before the prompt that follows it: until then
+    // the prompt still asks for the look, which is made.
+    final asks = switch (prompt) {
+      NightPrompt.noChoice || NightPrompt.doppelgangerLook => false,
+      _ => true,
+    };
+    final now = result == null && asks ? prompt.instruction : null;
     // Which of the Minion's two lines is hers: Werewolves to win with, or none.
     final wins = result is MinionResult
         ? RolePart(text.wins.label, [

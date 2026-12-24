@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -143,6 +144,48 @@ void main() {
       },
     );
   }
+
+  testWidgets('her new card never asks again for the look she made: the '
+      'answer comes before the prompt that follows it', (tester) async {
+    void asksNothing(String when) {
+      expect(_youAreNow, findsOneWidget, reason: when);
+      expect(
+        find.descendant(
+          of: _held,
+          matching: find.text(NightCopy.doppelgangerLook),
+        ),
+        findsNothing,
+        reason: when,
+      );
+    }
+
+    final (s, held) = await _looked(tester);
+    s.answerMe(recordedMe(_followUp));
+    final me = s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/');
+    held.releaseAll();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(_board(tester).prompt.kind, NightPrompt.doppelgangerLook);
+    asksNothing('the answer in, her next view not yet');
+    me.releaseAll();
+    await s.settle(tester);
+    expect(
+      find.descendant(of: _held, matching: find.text(NightCopy.seer)),
+      findsOneWidget,
+      reason: 'her own turn leads once it is there',
+    );
+    await s.close(tester);
+
+    for (final role in copiedNights.keys) {
+      final (s, held) = await _looked(tester);
+      _windowTwoOpens(s, afterLook(role, window: 2));
+      held.releaseAll();
+      await s.settle(tester);
+      asksNothing('${role.name}, the window closed on her look');
+      await s.close(tester);
+    }
+  });
 
   for (final screen in const [Size(412, 844), Size(360, 640)]) {
     testWidgets('on a ${sizeLabel(screen)} phone her card never covers the '
