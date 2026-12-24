@@ -364,10 +364,6 @@ final shadowPaper = Skin(
     stroke: 2,
     edgeWidth: 0,
     pressKeep: 0.2,
-    pip: Size.square(12),
-    pipRoundness: 1,
-    pipEmptyStroke: 0,
-    pipStretch: false,
     archRoundness: 1,
   ),
   tilt: const SkinTilt(

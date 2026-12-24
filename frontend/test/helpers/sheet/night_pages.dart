@@ -8,7 +8,6 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
@@ -25,7 +24,7 @@ import 'sheet_data.dart';
 
 /// 04: the dealt card, face down; the whole role card while held; "Ready"
 /// locked until the card has been turned (a tap on it replays the hold cue);
-/// plain pips.
+/// the count on it.
 class CardPage extends StatefulWidget {
   const CardPage({super.key, required this.viewer, this.look});
 
@@ -41,9 +40,12 @@ class CardPage extends StatefulWidget {
 
 class _CardPageState extends State<CardPage> {
   /// Game 7's look stage: who has looked, as the server counts it.
-  late final _look =
-      (widget.look ?? recordedMe('me_look_stage'))['progress']
-          as Map<String, dynamic>;
+  late final _count = _countOf(
+    (widget.look ?? recordedMe('me_look_stage'))['progress']
+        as Map<String, dynamic>,
+  );
+  static String _countOf(Map<String, dynamic> look) =>
+      CommonCopy.progress.fill({'d': look['done'], 'n': look['needed']});
   late final _face = widget.look == null
       ? widget.viewer.card
       : NightReport.fromMe(widget.look!).card;
@@ -87,24 +89,17 @@ class _CardPageState extends State<CardPage> {
         if (_revealed)
           PrimaryButton(
             label: CardCopy.ready,
+            detail: _count,
             onPressed: () {},
             size: ButtonSize.large,
           )
         else
           PrimaryButton.locked(
             label: CardCopy.readyLocked,
+            detail: _count,
             onLockedTap: _replay.replay,
             size: ButtonSize.large,
           ),
-        ProgressPips(
-          done: _look['done'] as int,
-          total: _look['needed'] as int,
-          label: CommonCopy.progress.fill({
-            'd': _look['done'],
-            'n': _look['needed'],
-          }),
-          centred: true,
-        ),
       ],
     );
   }
