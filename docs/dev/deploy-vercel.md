@@ -199,6 +199,8 @@ then how long after the deal and play again were sent the other guests' sockets 
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
+The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
+says why the database failed: `slow`, `refused` or `error`.
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 The run also says which changes the release carried, which went live before it without a passed
 check, and the one command that undoes it.

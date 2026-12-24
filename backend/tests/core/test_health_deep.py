@@ -140,33 +140,80 @@ class TestDeepHealth:
         assert deep(api_client).json()["redis"] == "ok"
 
 
-class FakeServer:
-    def __init__(self, status, body):
-        self.answer = (status, {}, body)
+OK = (200, b'{"status": "ok", "commit": "", "database": "ok", "redis": "ok"}')
+OLD_FAILED = (
+    503,
+    b'{"status": "failed", "commit": "", "database": "failed", "redis": "ok"}',
+)
+SLOW = (503, OLD_FAILED[1].replace(b"}", b', "database_why": "slow"}'))
+IGNORES_DEEP = (200, b'{"status": "ok", "commit": "abc"}')
+deep_step = deployed_check.beside("deployed_deep")
 
-    def __call__(self, method, url, **kwargs):
-        assert url.endswith("/api/health/?deep=1")
-        return self.answer
+
+@pytest.fixture
+def server(monkeypatch):
+    """Answers the deep check with these, in order; what was asked and slept."""
+
+    def answers(*given):
+        left, seen = list(given), []
+
+        def call(method, url, **limit):
+            assert url.endswith("/api/health/?deep=1")
+            seen.append(limit)
+            answer = left.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer[0], {}, answer[1]
+
+        monkeypatch.setattr(deployed_check, "call", call)
+        monkeypatch.setattr(deep_step.time, "sleep", seen.append)
+        return seen
+
+    return answers
+
+
+def said(_answers):
+    with pytest.raises(deployed_check.Failed) as failed:
+        deployed_check.check_deep("https://server.test")
+    return str(failed.value)
 
 
 class TestTheWatchReadsIt:
-    def test_ok_passes(self, monkeypatch):
-        body = b'{"status": "ok", "commit": "", "database": "ok", "redis": "ok"}'
-        monkeypatch.setattr(deployed_check, "call", FakeServer(200, body))
+    def test_ok_passes_and_is_asked_once(self, server):
+        seen = server(OK)
         deployed_check.check_deep("https://server.test")
+        assert seen == [{}]
 
-    def test_a_failed_part_says_which_and_where_to_look(self, monkeypatch):
-        body = (
-            b'{"status": "failed", "commit": "", "database": "failed", "redis": "ok"}'
+    @pytest.mark.parametrize(
+        "first", [SLOW, OLD_FAILED, deployed_check.Failed("no answer")]
+    )
+    def test_one_failure_is_asked_again_and_is_no_red(self, server, first, capsys):
+        seen = server(first, OK)
+        deployed_check.check_deep("https://server.test")
+        assert seen == [{}, deep_step.AGAIN, {"timeout": deep_step.LIMIT}]
+        assert "failed once" in capsys.readouterr().out
+
+    def test_two_failures_in_a_row_are_red_and_say_the_word(self, server):
+        text = said(server(SLOW, SLOW))
+        assert "database failed (slow), redis ok" in text
+
+    def test_a_server_from_before_the_word_is_read_as_it_was(self, server):
+        text = said(server(OLD_FAILED, OLD_FAILED))
+        assert "database failed, redis ok" in text
+        assert "Neon" in text
+
+    def test_a_word_not_on_the_list_is_not_repeated(self, server):
+        odd = (503, SLOW[1].replace(b"slow", b"db.example.com"))
+        assert "example" not in said(server(odd, odd))
+
+    def test_both_sides_have_the_same_words(self):
+        assert deep_step.WHY == health.WHY
+
+    def test_a_build_that_ignores_deep_is_not_taken_for_healthy(self, server):
+        assert "does not answer the deep check" in said(
+            server(IGNORES_DEEP, IGNORES_DEEP)
         )
-        monkeypatch.setattr(deployed_check, "call", FakeServer(503, body))
-        with pytest.raises(deployed_check.Failed, match=r"database failed.*Neon"):
-            deployed_check.check_deep("https://server.test")
 
-    def test_a_build_that_ignores_deep_is_not_taken_for_healthy(self, monkeypatch):
-        body = b'{"status": "ok", "commit": "abc"}'
-        monkeypatch.setattr(deployed_check, "call", FakeServer(200, body))
-        with pytest.raises(
-            deployed_check.Failed, match="does not answer the deep check"
-        ):
-            deployed_check.check_deep("https://server.test")
+    def test_a_look_is_at_most_twenty_seconds_longer(self):
+        """The watch looks twice inside its step's limit (live-watch.yml)."""
+        assert deep_step.AGAIN + deep_step.LIMIT <= 20
