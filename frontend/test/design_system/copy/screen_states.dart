@@ -795,6 +795,8 @@ final spoken = [
   TableCopy.share,
   // The settings' opener and sheet.
   SettingsCopy.spoken,
+  // 02's sound switch.
+  SpokenCopy.sound,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

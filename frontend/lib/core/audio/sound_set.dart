@@ -64,8 +64,7 @@ final class LoopPoints {
   final double end;
 }
 
-/// Every cue and theme variant of a look, by name. Empty today: the owner is
-/// choosing them by ear (24 November 2026).
+/// Every cue and theme variant of a look, by name (`Sounds.catalogue`).
 final class SoundSet {
   const SoundSet({this.cues = const {}, this.theme = const {}});
 
