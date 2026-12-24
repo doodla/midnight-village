@@ -10,9 +10,8 @@ sends), the rows it locked
 (``SELECT ... FOR UPDATE``) and how many round trips the lock was then held for
 (``lock_span``), the socket messages it handed to the channel layer (``sends``) and
 the Redis round trips they cost on the live server before the answer leaves
-(``redis_trips``: two per batch of messages sent together, ``apps/core/channel_layer.py``;
-the direct sends of the lobby views, join, leave, settings and the deal's
-``game_started``, still cost four each live and are not counted), the timer
+(``redis_trips``: two per batch of messages sent together,
+``apps/core/channel_layer.py``), the timer
 messages it published (``publishes``: a Vercel Queue send each there, also before the
 answer), and how long it took here. The deal is forced (``DEALT``) so that every seat
 holds a card that wakes and is told something: work done once per actor grows with the
