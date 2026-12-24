@@ -205,30 +205,33 @@ def counted(me, stage):
 
 async def landed(t, p, stage):
     """Whether the tap that ends `stage` reached the server; if not, what the player is
-    shown, and their second tap on whatever the screen offers then."""
+    shown at each change, and their second tap on what the screen offers then (never, in
+    a game with `taps_again` False)."""
     began, shown, tapped = time.time(), None, False
-    while time.time() - began < 60:
+    offers = ("Try again", "Ready", "Vote", "Change")
+    while time.time() - began < 130:
         if counted(await t.me(p), stage):
             if shown:
-                t.note(f"{p.name}: {stage} counted after {time.time() - began:.0f} s")
+                t.note(
+                    f"{p.name}: {stage} over or counted, {time.time() - began:.0f} s"
+                )
             return
         seen = await p.text()
-        offers = ("again", "Ready", "Vote", "Voted", "Change")
-        words = next((w for r in offers for w in seen if r in w), "?")
-        if words != shown:
-            t.note(
-                f"{p.name}: {time.time() - began:.0f} s, not counted, sees {words!r}"
-            )
-            shown = words
+        said = [w for w in seen if w.startswith((*offers, "Not sent"))]
+        if said != shown:
+            clock = next((w for w in seen if re.fullmatch(r"\d+ s|\d+:\d\d", w)), "?")
+            t.note(f"{p.name}: {time.time() - began:.0f} s, clock {clock}, sees {said}")
+            shown = said
             await p.shot(f"{stage} not counted")
-        if "✓" not in words and not re.search("off]$", words):
+        word = next((w for r in offers for w in said if w.startswith(r)), "✓")
+        if t.taps_again and not tapped and not re.search("✓|off]$", word):
             await asyncio.sleep(2)
-            if not tapped and await p.says(button := f"^{re.escape(words)}$"):
+            if await p.says(button := f"^{re.escape(word)}$"):
                 await p.tap(button)
                 tapped = True
-                t.note(f"{p.name}: taps {words!r} at {time.time() - began:.0f} s")
+                t.note(f"{p.name}: taps {word!r} at {time.time() - began:.0f} s")
         await asyncio.sleep(0.5)
-    t.fault(f"{p.name}: {stage} never counted in 60 s, sees {shown!r}")
+    t.fault(f"{p.name}: {stage} never counted in 130 s, sees {shown}")
 
 
 async def vote(t, p, target):
@@ -244,6 +247,12 @@ async def vote(t, p, target):
     await asyncio.sleep(0.5)
     if (p.name, "vote") in t.plan:
         await landed(t, p, "vote")
+        if not any(
+            "/vote/ 200" in k and k.startswith("POST") and '"locked":true' in b
+            for _, k, b in p.heard[p.dealt :]
+        ):
+            t.unvoted.add(p.name)
+            t.note(f"{p.name}: the server never took the vote")
     await t.at(p, "voted")
 
 
@@ -268,7 +277,7 @@ async def ended(t, game):
         t.fault(f"final cards {cards}, by the rules {want}")
     if truth["center_cards"] != centre:
         t.fault(f"center {truth['center_cards']}, by the rules {centre}")
-    away = {p.name for p in t.phones if p.absent}
+    away = {p.name for p in t.phones if p.absent} | t.unvoted
     votes = {n: v for n, v in game["votes"].items() if n not in away}
     dead = reckon.deaths(votes, want, copied)
     teams, won = reckon.winners(want, copied, dead)
@@ -302,7 +311,9 @@ async def ended(t, game):
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
     t.plan, t.pace, t.missed = g.get("plan", {}), g.get("pace", 0), set()
+    t.taps_again, t.unvoted = g.get("taps_again", True), set()
     for p in t.phones:
+        p.dealt = len(p.heard)
         await t.at(p, "lobby")
         if (p.name, "deal") in t.plan:
             await t.do(p, t.plan[p.name, "deal"])

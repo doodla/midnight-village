@@ -64,7 +64,7 @@ class Phone:
         self.heard, self.shots, self.errors = [], 0, []
         self.round = 1
         self.patience, self.back, self.back_at = 0, None, 0.0
-        self.absent = False
+        self.absent, self.dealt = False, 0  # dealt: how much was heard before this game
         self._listen(page)
 
     def _listen(self, page):
@@ -302,6 +302,7 @@ class Table:
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
         self.plan, self.pace, self.missed = {}, 0, set()
+        self.taps_again, self.unvoted = True, set()
 
     def since_back(self, phone):
         """How long after its network came back; before it, how long it still has to go."""

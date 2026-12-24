@@ -303,3 +303,17 @@ for word, how in (
             )
         ],
     }
+
+# The vote lost the same way, and nobody taps "Try again": is it there at the count?
+for word, how in (("told", ()), ("moved", (True, False, True))):
+    EVENINGS[f"vote_left_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={("Cal", "vote"): ("cut", (5,), *how)},
+                taps_again=False,
+                lengths={"voting_seconds": 60},
+            )
+        ],
+    }
