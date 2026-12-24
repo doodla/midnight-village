@@ -84,6 +84,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       id: tap.id,
       request: tap.request,
       timing: _timing,
+      before: before,
       unanswered: before == null
           ? const []
           : [...before.unanswered, before.request],
@@ -276,6 +277,12 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     for (final MapEntry(key: lane, value: sending) in [..._sendings.entries]) {
       if (left.current(lane)?.id != sending.id) {
         _sendings.remove(lane);
+        // The Doppelganger's copy, stored, opens a new turn of its stage. No
+        // other request can be read once its stage is over.
+        if (sending.request case final ChooseRequest choose
+            when _landed(choose, me)) {
+          sending.stored();
+        }
         sending.drop(DeclineReason.notThisStage);
       } else if (left.beneath(lane) == null &&
           !sending.mayBeUndone &&

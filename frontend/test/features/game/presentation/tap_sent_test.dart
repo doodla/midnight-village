@@ -476,6 +476,26 @@ void main() {
         });
       }
 
+      for (final (what, at) in const [
+        ('that carry no time', Duration.zero),
+        ('that all carry the same time', Duration(seconds: 9)),
+      ]) {
+        testWidgets('touches $what are each a tap, never a double', (
+          tester,
+        ) async {
+          final s = await openSent(tester, screen);
+          s.answerPost('/ready/', screen.answer);
+          await press(tester, at);
+          await tester.pump(const Duration(seconds: 1));
+          expect(plaqueOf(tester).phase, ButtonPhase.on);
+          await press(tester, at);
+          expect((s.lastBody('/ready/') as Map)['ready'], isFalse);
+          expect(s.posts('/ready/'), 2);
+          await s.settle(tester);
+          await s.close(tester);
+        });
+      }
+
       testWidgets('a screen reader takes it back at once', (tester) async {
         final reader = tester.ensureSemantics();
         final s = await openSent(tester, screen);

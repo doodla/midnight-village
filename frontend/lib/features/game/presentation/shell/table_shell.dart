@@ -113,6 +113,10 @@ class _TableShellState extends ConsumerState<TableShell>
   /// What the board last said through [NightBoard.onKeep].
   var _boardKeeps = BoardKeep.nothing;
 
+  /// The board was up past its turn with a card open: only the player's touch
+  /// puts that away, and it brings the next screen.
+  var _keptOpen = false;
+
   void _keep(BoardKeep keeps) {
     if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
   }
@@ -304,6 +308,9 @@ class _TableShellState extends ConsumerState<TableShell>
     }
 
     final kept = shown == null ? null : _kept(shown, game);
+    final putAway =
+        _keptOpen && kept == null && _boardKeeps == BoardKeep.nothing;
+    _keptOpen = kept != null && _boardKeeps == BoardKeep.open;
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
         _boardKey!,
@@ -362,8 +369,9 @@ class _TableShellState extends ConsumerState<TableShell>
                     landed: (played, to) =>
                         TableChanges.landed(played, to.screen),
                     changeBetween: changeBetween,
-                    byHand: (from, to) =>
-                        TableChanges.byHand(from.screen, to.screen),
+                    byHand: (from, to) => putAway
+                        ? true
+                        : TableChanges.byHand(from.screen, to.screen),
                     // Every card of the game, on every screen of it, has the
                     // game's one back; the screens that are not a game's (01 to
                     // 03) the fallback.

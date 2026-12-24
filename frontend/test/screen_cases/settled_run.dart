@@ -4,6 +4,9 @@
 // later, its landmarks (the scene's picture, the cut title) stay where they
 // were first drawn across the swap from one screen to the next, and a finger
 // down presses and moves only the part under it.
+//
+// The states and phones are dealt over [settledParts] parts, one test file
+// each (`settled_1of4_test.dart` ...), so they run side by side.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,12 +22,20 @@ import 'sweep_run.dart';
 /// each, and fails none.
 const _all = bool.fromEnvironment('SWEEP_ALL');
 
-void main() {
+/// How many parts the settled check runs in.
+const settledParts = 4;
+
+/// The `main` of part [part] (1 to [settledParts]): every [settledParts]th
+/// test, counted over all of them.
+void runSettled(int part) {
+  var dealt = 0;
+  bool mine() => dealt++ % settledParts == part - 1;
   for (final entry in sweptEntries()) {
     final notYet = settledNotYet.keys.any(entry.id.startsWith);
     if (notYet && !_all) continue;
     for (final size in sweepSizes) {
       if (settledWidenedWaits(entry.id, sizeLabel(size)) && !_all) continue;
+      if (!mine()) continue;
       testWidgets('${entry.id} opens in place and a touch moves only its '
           'part, at ${sizeLabel(size)}', (tester) async {
         final problems = await _problemsOf(tester, entry, size);
@@ -37,7 +48,7 @@ void main() {
           problems,
           isEmpty,
           reason:
-              'frontend/test/screen_cases/settled_test.dart: ${entry.id} at '
+              'frontend/test/screen_cases/settled_run.dart: ${entry.id} at '
               '${sizeLabel(size)}: something on the screen moved that nobody '
               'touched (each line says what, from where to where, and the '
               'fix). Fix: keep the room of what arrives late from the first '
@@ -54,6 +65,7 @@ void main() {
   final entries = {for (final e in sweptEntries()) e.id: e};
   final phones = {for (final s in sweepSizes) sizeLabel(s): s};
   for (final key in settledWidenedNotYet.keys) {
+    if (!mine()) continue;
     testWidgets('$key still moves, or it leaves the to-do', (tester) async {
       final [id, ...at] = key.split('@');
       final entry = entries[id];
