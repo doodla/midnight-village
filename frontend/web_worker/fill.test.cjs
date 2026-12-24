@@ -195,6 +195,17 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
       activate: () => fire('activate', {}),
       say: (data) => fire('message', { data }),
       open: (name, cache = 'default') => fire('fetch', { request: { method: 'GET', url: at(name), cache } }),
+      // The same, with what the browser is asked to stay up for once the answer is out.
+      openAndHold: async (name) => {
+        const held = [];
+        let answered;
+        handlers.fetch({
+          request: { method: 'GET', url: at(name) },
+          respondWith: (w) => { answered = w; },
+          waitUntil: (w) => { held.push(w); },
+        });
+        return { text: (await answered).text, held };
+      },
     };
   };
   const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
@@ -242,6 +253,28 @@ test('one the page refused on a first visit gives its place to the plain one, th
   p.stores.set('flutter-app-cache', new Map([[`${ORIGIN}/main.dart.wasm.br`, { text: 'small' }]]));
   await w.say({ keep: ['main.dart.mjs', 'main.dart.wasm'] });
   assert.deepEqual(p.kept(), { 'main.dart.mjs': 'm', 'main.dart.wasm': 'plain' });
+});
+
+test('a refused one and its plain one named apart, whichever comes first: the plain one alone is kept', async () => {
+  for (const order of [['main.dart.wasm.br', 'main.dart.wasm'], ['main.dart.wasm', 'main.dart.wasm.br']]) {
+    const p = phone({ held: PACKED });
+    const w = p.run(built(PACKED));
+    await w.activate();
+    for (const name of order) await w.say({ keep: [name] });
+    assert.deepEqual(p.kept(), { 'main.dart.wasm': 'plain' });
+  }
+});
+
+test('a refused one named while the plain one is still being written is not kept', async () => {
+  let written;
+  const p = phone({ held: { 'main.dart.wasm.br': 'small' }, server: PACKED, writing: new Promise((done) => { written = done; }) });
+  const w = p.run(built(PACKED));
+  await w.open('main.dart.wasm', 'no-cache');
+  const keeping = w.say({ keep: ['main.dart.wasm.br'] });
+  await new Promise((done) => setImmediate(done));
+  written();
+  await keeping;
+  assert.deepEqual(p.kept(), { 'main.dart.wasm': 'plain' });
 });
 
 test('one the page refuses on a later visit is dropped, even while its copy is still being written', async () => {
@@ -327,4 +360,28 @@ test('stopped half-way, what is in is whole and the next visit fetches and keeps
   for (const name of Object.keys(ART)) assert.equal((await next.open(name)).text, ART[name]);
   assert.deepEqual(p.asked, ['assets/b.webp', 'assets/c.webp']);
   assert.deepEqual(p.kept(), ART);
+});
+
+test('the answer never waits for the keeping, and the worker stays up until it is done', async () => {
+  for (const name of ['', 'assets/a.webp']) {
+    let written;
+    const p = phone({ server: { '/': '<html>', ...ART }, writing: new Promise((done) => { written = done; }) });
+    const { text, held } = await p.run(built()).openAndHold(name);
+    assert.equal(text, name ? 'a' : '<html>');
+    assert.deepEqual(p.kept(), {}, 'answered while the copy is still being written');
+    assert.equal(held.length, 1, 'a page closed now would cut the keeping off');
+    written();
+    await Promise.all(held);
+    assert.deepEqual(p.kept(), { [name || '/']: text });
+  }
+});
+
+test('a phone with no room left still gets the file, the page too', async () => {
+  for (const [name, text] of [['', '<html>'], ['assets/a.webp', 'a']]) {
+    const p = phone({ server: { '/': '<html>', ...ART }, full: [name] });
+    const answer = await p.run(built()).openAndHold(name);
+    assert.equal(answer.text, text);
+    await assert.doesNotReject(Promise.all(answer.held));
+    assert.deepEqual(p.kept(), {});
+  }
 });

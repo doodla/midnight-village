@@ -17,18 +17,22 @@ import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../features/auth/domain/auth_state.dart';
 import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
+import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
 import '../domain/lobby_state.dart';
+import '../domain/same_deal.dart';
 import '../domain/settings_lane.dart';
 import '../domain/where_am_i.dart';
 import 'deal_heard.dart';
 import 'deal_refusal.dart';
+import 'table_sendings.dart';
 import 'where_am_i_provider.dart';
 
 part 'lobby_notifier.g.dart';
 part 'lobby_taps.dart';
 part 'lobby_off_table.dart';
 part 'lobby_seat.dart';
+part 'lobby_seed.dart';
 
 /// A leave the server refused, with the words to show ([why]): never "Not
 /// sent.", which is only for a leave that did not reach the server.
@@ -44,32 +48,6 @@ class LeaveRefused extends RequestRefused {
 LobbyService lobbyService(Ref ref) {
   return LobbyService(client: ref.watch(authenticatedClientProvider));
 }
-
-/// The lobby the server just answered a start or a join with, so the
-/// table's first read uses it instead of asking again (one slot: the table
-/// this phone just sat down at). [settled]: nobody else can have changed it
-/// since (a table just opened: only its host knows the code); otherwise it
-/// is read once more as soon as its socket is up, for anything said before
-/// the socket listened.
-class LobbySeed {
-  ({LobbyState lobby, bool settled})? _seed;
-
-  void put(LobbyState lobby, {required bool settled}) =>
-      _seed = (lobby: lobby, settled: settled);
-
-  /// The seed for table [code], once.
-  ({LobbyState lobby, bool settled})? take(String code) {
-    final seed = _seed;
-    if (seed == null || seed.lobby.code != code) return null;
-    _seed = null;
-    return seed;
-  }
-
-  void clear() => _seed = null;
-}
-
-@Riverpod(keepAlive: true)
-LobbySeed lobbySeed(Ref ref) => LobbySeed();
 
 /// Factory for creating WebSocket connections to a lobby.
 ///
@@ -184,6 +162,7 @@ class LobbyNotifier extends _$LobbyNotifier
     if (_me case final me?) _lane = _lane.hosting(isHost: base.hostId == me);
     state = AsyncData(_lane.over(base));
     _askWhereIfMoved(base);
+    _followHost(base);
   }
 
   /// Whether a lobby the server sent is shown: not older than the newest
@@ -242,6 +221,7 @@ class LobbyNotifier extends _$LobbyNotifier
     if (!ref.mounted) return read;
     final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
+    _followHost(_base ?? lobbyState);
     return lobbyState;
   }
 
@@ -275,7 +255,7 @@ class LobbyNotifier extends _$LobbyNotifier
       final factory = ref.read(lobbyWebSocketFactoryProvider);
       _webSocket = factory(code);
       _wsSubscription = _webSocket!.stream.listen(
-        _handleWebSocketEvent,
+        _hear,
         onError: (Object error) {
           logger.w('Lobby WebSocket error', error: error);
         },
@@ -309,6 +289,11 @@ class LobbyNotifier extends _$LobbyNotifier
       logger.w('Failed to connect lobby WebSocket', error: e);
       // Non-fatal: lobby still works via HTTP, just without real-time updates.
     }
+  }
+
+  void _hear(dynamic rawMessage) {
+    _handleWebSocketEvent(rawMessage);
+    if (ref.mounted) ref.read(socketHealthProvider).spoke();
   }
 
   void _handleWebSocketEvent(dynamic rawMessage) {
@@ -400,7 +385,10 @@ class LobbyNotifier extends _$LobbyNotifier
       _healTimer?.cancel();
     } on NotFoundException {
       // The table is gone (its last member left).
-      if (ref.mounted) _applyHeld(closed: true);
+      if (ref.mounted) {
+        ref.read(tableSendingsProvider.notifier).tableGone(code);
+        _applyHeld(closed: true);
+      }
     } catch (e, stack) {
       logger.e(
         'Error re-fetching lobby after player change',

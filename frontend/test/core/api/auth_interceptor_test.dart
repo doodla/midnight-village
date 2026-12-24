@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_client.dart';
 import 'package:midnight_village/core/api/auth_interceptor.dart';
+import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -127,6 +130,32 @@ void main() {
         expect(captured.headers['Authorization'], 'Bearer my_access_token');
       });
 
+      test('a write its player took back while storage was read does not '
+          'leave', () async {
+        when(() => mockStorage.held).thenReturn(null);
+        final read = Completer<String?>();
+        when(() => mockStorage.accessToken).thenAnswer((_) => read.future);
+        final handler = MockRequestInterceptorHandler();
+        var wanted = true;
+
+        buildInterceptor().onRequest(
+          RequestOptions(
+            path: '/api/resource/',
+            extra: {AuthInterceptor.door: Door.forTest(() => wanted)},
+          ),
+          handler,
+        );
+        wanted = false;
+        read.complete('my_access_token');
+        await pumpEventQueue();
+
+        verifyNever(() => handler.next(any()));
+        final refusal =
+            verify(() => handler.reject(captureAny())).captured.single
+                as DioException;
+        expect(refusal.error, isA<NoLongerWanted>());
+      });
+
       test('a storage that cannot be read refuses the request', () async {
         when(() => mockStorage.held).thenReturn(null);
         when(
@@ -144,6 +173,42 @@ void main() {
     });
 
     group('onError', () {
+      test('a write its player took back while the sign-in was renewed is '
+          'not sent again', () async {
+        when(
+          () => mockStorage.accessToken,
+        ).thenAnswer((_) async => 'old_access');
+        when(
+          () => mockStorage.refreshToken,
+        ).thenAnswer((_) async => 'old_refresh');
+        http.answer('POST', '/auth/token/refresh/', _refreshed);
+        final renewal = http.hold(method: 'POST', path: '/auth/token/refresh/');
+        var wanted = true;
+        var retried = 0;
+        final err = make401(headers: {'Authorization': 'Bearer old_access'});
+        err.requestOptions.extra[AuthInterceptor.door] = Door.forTest(
+          () => wanted,
+        );
+        final handler = MockErrorInterceptorHandler();
+        final done = buildInterceptor(
+          retryFetch: (options) async {
+            retried++;
+            return Response(requestOptions: options, statusCode: 200);
+          },
+        ).onError(err, handler);
+        await pumpEventQueue();
+        wanted = false;
+        renewal.release();
+        await done;
+
+        expect(retried, 0);
+        final refusal =
+            verify(() => handler.next(captureAny())).captured.single
+                as DioException;
+        expect(refusal.error, isA<NoLongerWanted>());
+        expect(authFailureCount, 0);
+      });
+
       test('passes through non-401 errors unchanged', () async {
         final err = DioException(
           requestOptions: RequestOptions(path: '/api/resource/'),

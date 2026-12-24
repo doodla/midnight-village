@@ -33,10 +33,13 @@ function storage(blocked) {
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
-  phone = {}, opened = 'https://x.test/', loaded = [], tells = false,
+  phone = {}, opened = 'https://x.test/', loaded = [], tells = false, observes = true, beforeStart = () => {},
 } = {}) {
   const told = [];
   let takesOver;
+  let observer;
+  const site = 'https://x.test/';
+  const list = [`${site}main.dart.${wasm ? 'mjs' : 'js'}`, ...loaded].map((name) => ({ name, workerStart: 0 }));
   const asked = [];
   const started = [];
   let failing = fails;
@@ -65,9 +68,17 @@ async function open({
     },
     location: { origin: 'https://x.test' },
     performance: {
-      getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }]
-        : [wasm ? 'https://x.test/main.dart.mjs' : 'https://x.test/main.dart.js', ...loaded].map((name) => ({ name }))),
+      getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }] : [...list]),
     },
+    PerformanceObserver: observes ? class {
+      constructor(run) { this.run = run; }
+      observe({ type, buffered }) {
+        assert.deepStrictEqual([type, buffered], ['resource', true]);
+        observer = (entries) => this.run({ getEntries: () => entries });
+        const before = [...list];
+        setImmediate(() => observer(before));
+      }
+    } : undefined,
     URL,
     document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
     navigator: {
@@ -100,19 +111,29 @@ async function open({
   surfaced.length = 0;
   vm.runInContext(built(version), page);
   const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((done) => setImmediate(done)); };
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  // What the page tells its worker. A file's [workerStart] is over 0 when the worker served it.
+  const visit = {
+    said: () => plain(told.splice(0)),
+    arrives: (...files) => {
+      const entries = files.map((file) => ({ workerStart: 0, ...(typeof file === 'string' ? { name: site + file } : file) }));
+      list.push(...entries);
+      observer?.(entries);
+      return entries;
+    },
+    empties: () => { list.length = 0; },
+    taken: () => {
+      assert.deepStrictEqual(told, [], 'nothing is said to a worker before it holds the page');
+      page.navigator.serviceWorker.controller = { postMessage: (said) => told.push(said) };
+      takesOver?.();
+    },
+    letGo: () => { page.navigator.serviceWorker.controller = null; },
+  };
   await settle();
+  beforeStart(visit);
   page.mvStarted?.();
   await settle();
-  const plain = (x) => JSON.parse(JSON.stringify(x));
-  // The worker's `activate` has ended and it holds the page.
-  const held = (late = []) => {
-    assert.deepStrictEqual(told, [], 'nothing is said to a worker before it holds the page');
-    loaded.push(...late);
-    page.navigator.serviceWorker.controller = { postMessage: (said) => told.push(said) };
-    takesOver?.();
-    return plain(told);
-  };
-  return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true, ...(tells ? { held } : {}) };
+  return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true, ...(tells ? { visit } : {}) };
 }
 
 const JS = { config: { renderer: 'canvaskit' } };
@@ -225,26 +246,87 @@ test('a phone that keeps no caches still registers the worker', async () => {
 const ART = 'https://x.test/assets/a.webp';
 
 test('a first visit names what it loaded once the worker holds the page, up to that moment', async () => {
-  const { held } = await open({ tells: true, loaded: [ART, 'https://api.test/api/me/', 'https://x.test.evil/b.js'] });
-  assert.deepStrictEqual(held(['https://x.test/assets/late.webp']),
-    [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/late.webp'] }]);
+  const { visit } = await open({ tells: true, loaded: [ART, 'https://api.test/api/me/', 'https://x.test.evil/b.js'] });
+  visit.arrives('assets/late.webp');
+  assert.deepStrictEqual(visit.said(), [], 'no worker to tell yet');
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/late.webp'] }]);
+});
+
+test('a file still on its way as the worker takes the page is named when it arrives', async () => {
+  const { visit } = await open({ tells: true });
+  visit.taken();
+  visit.said();
+  visit.arrives('assets/a.webp');
+  assert.deepStrictEqual(visit.said(), [{ keep: ['assets/a.webp'] }]);
+  visit.arrives('assets/b.webp', 'c');
+  assert.deepStrictEqual(visit.said(), [{ keep: ['assets/b.webp', 'c'] }], 'several at once, whatever their names end in');
+});
+
+test('an evening with no worker keeps names, each once, not the records of every request', async () => {
+  const { visit } = await open({ tells: true });
+  const records = [];
+  for (let i = 0; i < 500; i++) records.push(...visit.arrives('commit.txt', { name: 'https://api.test/api/me/' }));
+  for (const record of records) record.name = 'https://x.test/read-from-the-record';
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'commit.txt'] }]);
+});
+
+test("the browser's list emptied before the worker takes the page loses no name", async () => {
+  const { visit } = await open({ tells: true, loaded: [ART] });
+  visit.empties();
+  visit.arrives('assets/b.webp');
+  visit.empties();
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/b.webp'] }]);
+});
+
+test("a worker that takes the page before the app's start is in is told at once", async () => {
+  let said;
+  const { visit } = await open({ tells: true, loaded: [ART], beforeStart: (early) => { early.taken(); said = early.said(); } });
+  assert.deepStrictEqual(said, [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp'] }]);
+  assert.deepStrictEqual(visit.said(), [], 'and not again as the start comes in');
+  visit.arrives('assets/late.webp');
+  assert.deepStrictEqual(visit.said(), [{ keep: ['assets/late.webp'] }]);
+});
+
+test('one the worker served, or of another site, is not named, nor anything to no worker', async () => {
+  const { visit } = await open({ tells: true });
+  visit.taken();
+  visit.said();
+  visit.arrives({ name: ART, workerStart: 12.5 }, { name: 'https://api.test/api/me/' });
+  visit.letGo();
+  visit.arrives('assets/b.webp');
+  assert.deepStrictEqual(visit.said(), []);
+});
+
+test('a browser that cannot say what arrives names what its list holds then, with no error', async () => {
+  const { visit } = await open({ tells: true, observes: false, loaded: [ART] });
+  visit.arrives('assets/b.webp');
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/b.webp'] }]);
+  assert.deepStrictEqual(surfaced, []);
 });
 
 test('a compressed file is named as it came; one the page refused is not, the plain one is', async () => {
-  const site = 'https://x.test/';
-  const { held } = await open({ tells: true, loaded: [`${site}main.dart.wasm.br`, `${site}canvaskit/skwasm.wasm.br`] });
-  assert.deepStrictEqual(held([`${site}canvaskit/skwasm.wasm`]),
-    [{ keep: ['/', 'main.dart.mjs', 'main.dart.wasm.br', 'canvaskit/skwasm.wasm'] }]);
+  const { visit } = await open({ tells: true });
+  visit.arrives('main.dart.wasm.br', 'canvaskit/skwasm.wasm.br');
+  visit.arrives('canvaskit/skwasm.wasm');
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['/', 'main.dart.mjs', 'main.dart.wasm.br', 'canvaskit/skwasm.wasm'] }]);
 });
 
 test("a table's link is named as it was opened, which no worker keeps", async () => {
-  const { held } = await open({ tells: true, opened: 'https://x.test/join/ABCD' });
-  assert.deepStrictEqual(held(), [{ keep: ['join/ABCD', 'main.dart.mjs'] }]);
+  const { visit } = await open({ tells: true, opened: 'https://x.test/join/ABCD' });
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), [{ keep: ['join/ABCD', 'main.dart.mjs'] }]);
 });
 
 test('a return names nothing: its files came through the worker', async () => {
-  const { held } = await open({ tells: true, worker: true, loaded: [ART] });
-  assert.deepStrictEqual(held(), []);
+  const { visit } = await open({ tells: true, worker: true, loaded: [ART] });
+  visit.arrives('assets/b.webp');
+  visit.taken();
+  assert.deepStrictEqual(visit.said(), []);
 });
 
 test('nothing waits: no timer is set', () => {

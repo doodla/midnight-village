@@ -90,15 +90,45 @@ async function mvNoteBuild() {
   } catch (e) {}
 }
 
-// The files of this site this visit has loaded, the page itself too, by the names the
-// service worker knows them by. The browser also lists a compressed file the page refused: with
-// the plain one beside it, it is left out.
-function mvLoaded() {
+// The files of this site among [entries], by the names the service worker knows them by.
+function mvNames(entries) {
   var site = location.origin + '/';
-  return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
+  return entries
     .filter(function (entry) { return entry.name.startsWith(site); })
-    .map(function (entry) { return entry.name.slice(site.length) || '/'; })
-    .filter(function (name, _, all) { return !name.endsWith('.br') || !all.includes(name.slice(0, -3)); });
+    .map(function (entry) { return entry.name.slice(site.length) || '/'; });
+}
+
+// A first visit's files pass no worker until one holds the page, so the page names them for the
+// worker's `keep`: those in as it takes the page, then each still on its way, as it arrives.
+// Listened for from the start, since the browser's own list is no record: the app empties it
+// (lib/core/perf/perf_env_web.dart), and a refreshed page may be taken before its start is in.
+function mvKeepVisit(workers) {
+  var names = [];
+  var listening = true;
+  function add(entries) {
+    mvNames(entries).forEach(function (name) { if (names.indexOf(name) < 0) names.push(name); });
+  }
+  function tell() {
+    if (!workers.controller || !names.length) return;
+    // The browser also lists a compressed file the page refused: the plain one beside it was used.
+    workers.controller.postMessage({ keep: names.filter(function (name) {
+      return !name.endsWith('.br') || names.indexOf(name.slice(0, -3)) < 0;
+    }) });
+    names = [];
+  }
+  try {
+    new PerformanceObserver(function (list) {
+      add(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
+      tell();
+    }).observe({ type: 'resource', buffered: true });
+  } catch (e) {
+    listening = false;
+  }
+  workers.addEventListener('controllerchange', function () {
+    if (!listening) add(performance.getEntriesByType('resource'));
+    names = mvNames(performance.getEntriesByType('navigation')).concat(names);
+    tell();
+  }, { once: true });
 }
 
 function mvLoad(settings, version) {
@@ -148,15 +178,12 @@ function mvLoad(settings, version) {
   // A first visit: the app loads at once, nothing waited for. The worker,
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
-  // calls this), since its install would compete with that start. Once it holds the
-  // page, it keeps what this visit loaded without it (its `keep`).
+  // calls this), since its install would compete with that start.
   mvLoad(settings, version);
   if (workers && version) {
+    mvKeepVisit(workers);
     window.mvStarted = function () {
       window.mvStarted = undefined;
-      workers.addEventListener('controllerchange', function () {
-        if (workers.controller) workers.controller.postMessage({ keep: mvLoaded() });
-      }, { once: true });
       mvNoteBuild().then(function () {
         workers.register('flutter_service_worker.js?v=' + version)
           .catch(function () {});

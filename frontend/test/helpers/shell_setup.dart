@@ -12,7 +12,10 @@ import 'package:midnight_village/core/router/back_policy.dart';
 import 'package:midnight_village/core/router/routes.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
+import 'package:midnight_village/design_system/feel/lost_fingers.dart';
+import 'package:midnight_village/design_system/feel/upright.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
@@ -70,6 +73,13 @@ class ShellSetup {
   final FakeWakelockService wakelock;
   final _resumes = StreamController<int>.broadcast();
   final _connection = StreamController<WebSocketConnectionState>.broadcast();
+  final _network = StreamController<void>.broadcast();
+
+  /// How long the phone has slept: its wall clock moved, no timer ran.
+  Duration slept = Duration.zero;
+
+  /// The phone itself says it is on no network (the browser's word).
+  bool noNetwork = false;
   var _resumeCount = 0;
 
   String get gameId => me['game_id'] as String;
@@ -89,6 +99,8 @@ class ShellSetup {
   /// unless given); [before] changes the answers before the first frame.
   /// [appRoutes] opens the app's own routes at home (`HomeGate`, its back
   /// policy, the browser history the app keeps) instead of the shell alone.
+  /// [upright] puts the app's own cover for a phone held sideways over it
+  /// ([Upright], inside [LostFingers], as `App` does).
   static Future<ShellSetup> pump(
     WidgetTester tester,
     Map<String, dynamic> me, {
@@ -98,8 +110,12 @@ class ShellSetup {
     bool holdMe = false,
     bool disableAnimations = false,
     bool sameDevice = false,
+
+    /// A held answer times out after the app's own wait ([MockHttpClient]).
+    bool timesOut = false,
     bool entry = false,
     bool appRoutes = false,
+    bool upright = false,
     int? userId,
     FakeWakelockService? wakelock,
     HealTiming healTiming = testHealTiming,
@@ -114,7 +130,7 @@ class ShellSetup {
     if (sameDevice) await restoreLocalSteps();
     final setup = ShellSetup._(
       me,
-      MockHttpClient(),
+      MockHttpClient(timesOut: timesOut),
       MockWebSocketChannel(),
       wakelock ?? FakeWakelockService(),
     );
@@ -135,6 +151,7 @@ class ShellSetup {
         disableAnimations: disableAnimations,
         entry: entry,
         appRoutes: appRoutes,
+        upright: upright,
         userId: userId ?? me['player_id'] as int,
         healTiming: healTiming,
       ),
@@ -174,6 +191,7 @@ class ShellSetup {
     required bool disableAnimations,
     required bool entry,
     required bool appRoutes,
+    required bool upright,
     required int userId,
     required HealTiming healTiming,
   }) {
@@ -202,7 +220,9 @@ class ShellSetup {
         ),
         appResumesProvider.overrideWith((ref) => _resumes.stream),
         healTimingProvider.overrideWithValue(healTiming),
-        clockProvider.overrideWithValue(() => clock),
+        networkReturnsProvider.overrideWithValue(_network.stream),
+        noNetworkProvider.overrideWithValue(() => noNetwork),
+        clockProvider.overrideWithValue(() => clock.add(slept)),
         phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
         wakelockServiceProvider.overrideWithValue(wakelock),
         // The screen gallery pins the back so its pictures are stable.
@@ -222,6 +242,7 @@ class ShellSetup {
               ground: GroundKind.night,
               child: switch (pinnedDress) {
                 final dress? => DressScope(dress: dress, child: child!),
+                null when upright => LostFingers(child: Upright(child: child!)),
                 null => child!,
               },
             ),
@@ -397,6 +418,8 @@ class ShellSetup {
   /// The app comes back to the foreground.
   void resume() => _resumes.add(++_resumeCount);
 
+  void networkBack() => _network.add(null);
+
   /// The game's socket drops ([connected] false) or is back.
   void socket({required bool connected}) => _connection.add(
     connected
@@ -431,6 +454,7 @@ class ShellSetup {
     await tester.pump(const Duration(seconds: 1));
     await _resumes.close();
     await _connection.close();
+    await _network.close();
   }
 }
 

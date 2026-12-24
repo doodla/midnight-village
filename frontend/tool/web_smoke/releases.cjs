@@ -6,8 +6,28 @@
 // is the deploy that landed. Then a host that spoils the compressed copies: the plain files run
 // and are the ones kept.
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
+
+// The phone asks for a WebAssembly file by its compressed copy (packed.test.cjs); the rows name the file.
+const unpacked = (name) => name.replace(/\.wasm\.br$/, '.wasm');
+const pack = (bytes) => zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } });
+const contentOf = (file) => (file.endsWith('.br') ? zlib.brotliDecompressSync(fs.readFileSync(file)) : fs.readFileSync(file));
+
+// A deploy changed [file]: its compressed copy too, if it has one, and that copy's hash in the
+// worker's [text].
+function packAgain(file, name, text) {
+  if (!fs.existsSync(`${file}.br`)) return text;
+  const small = pack(fs.readFileSync(file));
+  fs.writeFileSync(`${file}.br`, small);
+  return text.replace(new RegExp(`"${name.replace(/\./g, '\\.')}\\.br": "[0-9a-f]+"`), `"${name}.br": "${crypto.createHash('md5').update(small).digest('hex')}"`);
+}
+
+// The host compresses the compressed copies once more: they do not arrive as WebAssembly.
+let spoils = false;
+const asSent = (file, body) => (spoils && file.endsWith('.br') ? pack(body) : body);
 
 const files = (dir) => fs.readdirSync(dir, { recursive: true }).map(String);
 
@@ -27,11 +47,11 @@ function asPlain(dir) {
 
 // The WebAssembly files the phone keeps: one of each, compressed or plain.
 async function wasmKept(kept, seen, build, main) {
-  const files = [...await kept(seen.page, main, build)].filter(([name]) => /\.wasm/.test(name));
+  const files = [...await kept(seen.page, () => [main], build)].filter(([name]) => /\.wasm/.test(name));
   return { names: files.map(([name]) => name).sort().join(), whole: files.every(([, same]) => same) };
 }
 
-async function rows({ browser, url, open, check, kept, codeSent, deployed, asked, network }) {
+async function rows({ browser, url, open, check, kept, codeSent, deployed, asked, gone, slowed }) {
   const mains = { P: '/main.dart.wasm', B: '/main.dart.wasm.br' };
   const engines = { P: '/canvaskit/skwasm.wasm', B: '/canvaskit/skwasm.wasm.br' };
   for (const [old, next, what] of [['P', 'B', 'the release that compresses'], ['B', 'P', 'that release undone']]) {
@@ -43,24 +63,27 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     deployed(old);
     const first = await visit('the phone before it');
     runs(first, old, 'before it');
-    check((await kept(first.page, engines[old], old)).has(engines[old]), `...and the phone holds build ${old}`);
+    check((await kept(first.page, () => [engines[old]], old)).has(engines[old]), `...and the phone holds build ${old}`);
     const before = await wasmKept(kept, first, old, mains[old]);
     check(before.whole && before.names === `${engines[old]},${mains[old]}`, `...one copy of each WebAssembly file (${before.names})`);
     await first.page.close();
 
     deployed(next);
-    network.holdWorker(true);
+    let comes;
+    const itComes = new Promise((done) => { comes = done; });
+    slowed((file) => (file === '/flutter_service_worker.js' ? itComes : undefined));
     codeSent();
     const beside = await visit('its worker does not come');
     const sent = codeSent();
     runs(beside, old, 'beside the old worker');
     check(sent.length === 0, `...all of it from the phone, never half of each build (${sent.join(', ')})`);
     await beside.page?.close();
-    network.gone(true);
+    gone(true);
     runs(await visit('and no network'), old, 'beside the old worker with no network');
     await Promise.all(phone.pages().map((page) => page.close()));
-    network.gone(false);
-    network.holdWorker(false);
+    gone(false);
+    slowed(null);
+    comes();
 
     asked();
     const well = await visit('all well again');
@@ -74,7 +97,7 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
 
   const what = 'a host that spoils the compressed files';
   const phone = await browser.newContext();
-  network.spoil(true);
+  spoils = true;
   const visits = [['A', 'a first visit'], ['A', 'a return'], ['P', 'after a deploy that compresses nothing'],
     ['A', 'after a deploy that left the app as it was'], ['B', 'after a deploy that changed it']];
   for (const [build, when] of visits) {
@@ -89,8 +112,8 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     if (when === 'a return' || when.endsWith('as it was')) check(again.length === 0, `...and asks for none of them again (${again.join(', ')})`);
     await seen.page.close();
   }
-  network.spoil(false);
+  spoils = false;
   await phone.close();
 }
 
-module.exports = { asPlain, rows };
+module.exports = { asPlain, asSent, contentOf, packAgain, rows, unpacked };

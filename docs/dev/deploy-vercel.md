@@ -169,7 +169,7 @@ of instances: good enough for its job, and no shared store is needed.
   `fill.cjs` (`vercel_build.sh`, the smoke). Its install differs: it downloads the
   build that phone runs (WebAssembly or JavaScript, noted by the page; both when nothing is noted), a file
   the phone holds unchanged is not sent again, and it starts from an empty temporary cache. It keeps a first visit's
-  files whose ETag is the MD5 (Vercel). An engine change can start one open with the new
+  files whose ETag is the MD5 (Vercel), those still arriving as it takes the page too. An engine change can start one open with the new
   bootstrap and the old cached `main.dart.js`: check it with `just web-smoke` and a slow
   `main.dart.js` before shipping.
 * **Android**: `API_ORIGIN=<server> PUBLIC_ORIGIN=<web app> tool/build_android.sh`

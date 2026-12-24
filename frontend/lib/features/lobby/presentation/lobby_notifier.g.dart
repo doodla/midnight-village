@@ -54,47 +54,6 @@ final class LobbyServiceProvider
 
 String _$lobbyServiceHash() => r'307575c4fc9b15e2c921330c7fc21ef299e7cd8a';
 
-@ProviderFor(lobbySeed)
-final lobbySeedProvider = LobbySeedProvider._();
-
-final class LobbySeedProvider
-    extends $FunctionalProvider<LobbySeed, LobbySeed, LobbySeed>
-    with $Provider<LobbySeed> {
-  LobbySeedProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'lobbySeedProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$lobbySeedHash();
-
-  @$internal
-  @override
-  $ProviderElement<LobbySeed> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  LobbySeed create(Ref ref) {
-    return lobbySeed(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(LobbySeed value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<LobbySeed>(value),
-    );
-  }
-}
-
-String _$lobbySeedHash() => r'0b9b07556d7a756e1fc73b64d7d3dbe9b71ffe77';
-
 /// Provider for the WebSocket factory. Override in tests with a mock.
 
 @ProviderFor(lobbyWebSocketFactory)
@@ -250,7 +209,7 @@ final class LobbyNotifierProvider
   }
 }
 
-String _$lobbyNotifierHash() => r'67b392944600d1cef38f28e469f192690ca48041';
+String _$lobbyNotifierHash() => r'b228787ddd2a88a4a18152caa19a2174baf00a46';
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -360,3 +319,44 @@ abstract class _$LobbyNotifier extends $AsyncNotifier<LobbyState> {
     return element.handleCreate(ref, () => build(_$args));
   }
 }
+
+@ProviderFor(lobbySeed)
+final lobbySeedProvider = LobbySeedProvider._();
+
+final class LobbySeedProvider
+    extends $FunctionalProvider<LobbySeed, LobbySeed, LobbySeed>
+    with $Provider<LobbySeed> {
+  LobbySeedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'lobbySeedProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$lobbySeedHash();
+
+  @$internal
+  @override
+  $ProviderElement<LobbySeed> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  LobbySeed create(Ref ref) {
+    return lobbySeed(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LobbySeed value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LobbySeed>(value),
+    );
+  }
+}
+
+String _$lobbySeedHash() => r'0b9b07556d7a756e1fc73b64d7d3dbe9b71ffe77';
