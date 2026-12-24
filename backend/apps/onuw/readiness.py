@@ -147,7 +147,6 @@ def deal_stamp(game: Game, group: int) -> datetime:
 
 
 def deal_stamps(game: Game) -> dict[datetime, int]:
-    """Each stamp of the deal and its group."""
     return {deal_stamp(game, group): group for group in DEAL_GROUPS}
 
 
