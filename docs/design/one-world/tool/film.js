@@ -27,6 +27,6 @@ await p.waitForFunction(()=>trial.targets.some(t=>t.id.startsWith('look')));awai
 for(const id of await p.evaluate(()=>trial.targets.filter(t=>t.id.startsWith('look')).map(t=>t.id)))await hold(id,'look');await tap('main');await strip('dawn',process.env.STRIP?7:4,200);
 await has('night');await nap(900);await shot('talk');await hold('night','mynight');await tap('main');
 await has(await p.evaluate(()=>'p1'));await nap(400);await shot('vote');const last=await p.evaluate(()=>trial.targets.at(-1).id);await slide(last,process.env.VOTE||'p2','rope');await shot('voted');await tap('main');await nap(900);await shot('given');
-await until(()=>!document.getElementById('end').hidden);await nap(600);await shot('end');
+await has('main');await nap(400);await shot('board');await tap('main');await until(()=>!document.getElementById('end').hidden);await nap(600);await shot('end');
 if(process.env.BENCH){await p.click('#test');await p.waitForFunction(()=>!document.getElementById('end').hidden,null,{timeout:80000});await nap(500);await shot('bench');console.log(await p.innerText('#fine'))}
 console.log(await p.evaluate(()=>trial.details()+'\nrunning at rest: '+trial.running));await b.close();srv.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

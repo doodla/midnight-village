@@ -404,7 +404,7 @@ async function play() {
     await to(mine, h, 1450, E.io, 60);
   })());
   // your card
-  phase('hold'); head('Your card'); seen = false; quiet('Look first'); to(ui, { hold: 1 }, 250);
+  phase('hold'); head('Your card'); seen = false; show('Hold the card', false); to(ui, { hold: 1 }, 250);
   const main = button(); main.locked = () => { to(ui, { hold: 1 }, 150); };
   await choose([main, holder(mine, () => { if (!seen) { seen = true; show('Ready'); } })]);
   // down to the board
@@ -432,7 +432,7 @@ async function play() {
   const two = looks.length > 1, w = two ? 176 : handW();
   await travel(Promise.all(looks.map((i, j) => to(cards[i], near(two ? view.w / 2 + (j - 0.5) * 190 : view.w / 2, 130 + handW() * 0.67, w)({ pick: 0 }), 520, E.io, j * 70))));
   const words = looks.map((i) => (i < K ? NAMES[i] + "'s card" : SPOTS[i - K]));
-  head(words.join(' and ')); const sawAll = new Set(); quiet('Look first');
+  head(words.join(' and ')); const sawAll = new Set(); show('Hold the card', false);
   const done = button(); done.locked = () => {};
   await choose([done, ...looks.map((i) => { const h = holder(cards[i], () => { sawAll.add(i); if (sawAll.size === looks.length) show('Ready'); }); h.id = 'look' + i; h.say = () => words[looks.indexOf(i)] + ', hidden. Activate to show.'; return h; })]);
   saw = looks.map((i) => cards[i].role); story = [two ? 'Center cards' : `${NAMES[looks[0]]}'s card`, saw.map((r) => ROLE[r]).join(', ')];
@@ -467,7 +467,7 @@ async function play() {
   cards.forEach((c, i) => { Object.assign(c, { ...W0(205, view.h + 120), z: 0, ry: 0, rz: 0.3, turned: 0, a: 1 }); if (i < K) { Object.assign(c, { s: spot(i).s }); to(c, { ...spot(i), rz: 0 }, 420, E.out, 260 + i * 40); to(friends[i], { m: 1 }, 260, E.io, 300 + i * 40); } });
   await travel((async () => { await tie(0, 520); await wait(300); { const p = lay.places[0].side; to(rope, { tx: p.x, ty: p.y, r: p.d / 2 + 4 }, 300, E.io); } await Promise.all(NAMES.map((_, i) => { to(friends[i], { m: 2 }, 300, E.io, i * 70); return to(cards[i], { ry: Math.PI / 2 }, 170, E.lin, i * 70).then(() => { cards[i].turned = 1; return to(cards[i], { turned: 2 }, 220, E.out); }); })); })());
   head(`${NAMES[0]} hanged`);
-  await wait(1400); await rested; await meter.finish(); finish();
+  await wait(1400); await rested; await meter.finish(); const ran = meter.result(); played = details(); show('How it ran'); await choose([button()]); hide(); finish(ran);
 }
 // The others go one by one; you when you like. No wait is added: with your tap the rest follow quickly.
 async function everyone(label, after, verb, more) {
@@ -495,12 +495,11 @@ async function bench() {
 }
 let tested = '';
 let played = '';
-function finish() {
-  const r = meter.result(); played = details();
-  $('line').textContent = meter.line(r); $('fine').textContent = `Longest wait ${Math.round(r.whole.worst)} ms. Screen ${r.rate.hz} a second. ${K + 1} players.${r.rate.sound ? '' : ' This rate is not to be trusted.'}`;
+function finish(r) {
+  $('line').textContent = r.rate.sound ? `${Math.floor(r.whole.onTime)} of 100 frames on time` : meter.line(r); $('fine').textContent = `Longest wait ${Math.round(r.whole.worst)} ms. Screen ${r.rate.hz} a second. ${K + 1} players.${r.rate.sound ? '' : ' This rate is not to be trusted.'}`;
   $('end').hidden = false; $('raw').hidden = true; $('copy').textContent = 'Copy details'; $('again').focus({ preventScroll: true });
 }
-const first = (r, n) => `page: One World | version: round 2B | players: ${n} | drawn: page's thread | screen: ${r.rate.hz} a second${r.rate.sound ? '' : ' (not to be trusted)'} | longest wait: ${Math.round(r.whole.worst)} ms | on time: ${r.whole.onTime === null ? 'not known' : Math.floor(r.whole.onTime) + ' of 100'}`;
+const first = (r, n) => `page: One World | version: round 2C | players: ${n} | drawn: page's thread | screen: ${r.rate.hz} a second${r.rate.sound ? '' : ' (not to be trusted)'} | longest wait: ${Math.round(r.whole.worst)} ms | on time: ${r.whole.onTime === null ? 'not known' : Math.floor(r.whole.onTime) + ' of 100'}`;
 const details = () => [first(meter.result(), K + 1), 'one village, lively board, friends at the sides', meter.text(), `page ${innerWidth}x${innerHeight} at ${devicePixelRatio}, canvas ${canvas.width}x${canvas.height}`, `drawn by: WebGL2, one thread, ${P.chip()}`, `pieces drawn in the last picture: ${P.quads}`, `reduced motion: ${still.matches ? 'on' : 'off'}`, navigator.userAgent].join('\n');
 $('copy').onclick = async () => { const s = [played, tested].filter(Boolean).join('\n\n'); try { await navigator.clipboard.writeText(s); $('copy').textContent = 'Copied'; } catch { $('raw').hidden = false; $('raw').value = s; $('raw').select(); } };
 $('again').onclick = () => { $('end').hidden = true; play(); };
