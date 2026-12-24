@@ -38,6 +38,9 @@ Close the issue when it is on main or answered.
 - **The try on the live server runs once every 10 to 20 commits** (#594). Not after every release, and no release waits for it: nobody plays live yet. No other check runs against the live server.
 - **An empty table goes to sleep after 15 minutes without a touch** (#595). One tap wakes it. Never while a game's clock runs.
 - **Cards behave like paper in the hand** (#596). Yes in principle; three tests come first.
+- **A secret shows on a tap or a hold, and covers itself again** (#598).
+  What a player expects to see, such as the result of their own night action, may open by itself.
+  The partners never stand on the night board without a tap or a hold.
 
 ## Waits for the owner
 
