@@ -149,6 +149,9 @@ class GitHub:
 
 
 class ReleaseRepo(unittest.TestCase):
+    """`root` is where the others work: it holds every commit. The tools judge from `seen`,
+    a clone that holds only what a real one would, so a step that forgets to fetch shows."""
+
     start: tempfile.TemporaryDirectory | None = None
 
     def setUp(self):
@@ -157,7 +160,9 @@ class ReleaseRepo(unittest.TestCase):
         base = Path(self.tmp.name)
         self.remote, self.root = base / "remote.git", base / "work"
         shutil.copytree(self.template(), base, dirs_exist_ok=True)
-        self.sh("remote", "set-url", "origin", str(self.remote))
+        self.seen = base / "seen"
+        for clone in (self.root, self.seen):
+            self.sh("remote", "set-url", "origin", str(self.remote), at=clone)
         self.first = self.sh("rev-parse", "HEAD")
         ruleset = json.loads((REPO / RULESET).read_text())
         self.required = [
@@ -176,9 +181,10 @@ class ReleaseRepo(unittest.TestCase):
         self.github.check(self.first, "push", "main")
         self.github.live_check(self.first)
         self.addCleanup(setattr, promote_live, "ROOT", promote_live.ROOT)
-        promote_live.ROOT = self.root
+        promote_live.ROOT = self.seen
         self.addCleanup(setattr, promote_live, "git", promote_live.git)
         promote_live.git = read_once(promote_live.git, self.remote)
+        READ.clear()  # what another test's clone held says nothing about this one's
 
     def template(self) -> str:
         """The start of every test, made once: a main with the real workflows, live."""
@@ -197,6 +203,9 @@ class ReleaseRepo(unittest.TestCase):
             first = self.commit("the start")
             self.sh("push", "-q", "origin", "HEAD:main")
             self.go_live(first)
+            self.sh("clone", "-q", str(self.remote), str(base / "seen"), at=base)
+            for name, value in (("user.email", "t@t"), ("user.name", "t")):
+                self.sh("config", name, value, at=base / "seen")
             self.remote, self.root = kept
         return ReleaseRepo.start.name
 
@@ -225,6 +234,12 @@ class ReleaseRepo(unittest.TestCase):
     def go_live(self, commit: str, *sides: str) -> None:
         for side in sides or ("server", "app"):
             self.sh("push", "-q", "origin", f"{commit}:refs/heads/live-{side}")
+
+    def checkout(self, commit: str = "origin/main") -> None:
+        """What the release job starts with (actions/checkout, `fetch-depth: 0`): every
+        branch as it is now, no pull request's own commits."""
+        self.sh("fetch", "-q", "origin", at=self.seen)
+        self.sh("switch", "-q", "--detach", commit, at=self.seen)
 
     def main(self) -> str:
         return heads(self.remote, "refs/heads/main").split()[0]
