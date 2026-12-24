@@ -70,11 +70,16 @@ class FieldBeacon {
 
   /// The tab is being hidden (switched away, locked, closed). A phone locked
   /// and opened again while nothing but polls went out sends nothing: they
-  /// go with the next summary (phones lock often in a game).
+  /// go with the next summary (phones lock often in a game). A failure or a
+  /// lost tap is worth sending by itself.
   void hidden() => quietly(() {
     final something =
         recorder.taps.any((t) => t.done) ||
-        recorder.requests.any((q) => !q.isPoll);
+        recorder.lostTaps.lost.isNotEmpty ||
+        recorder.requests.any(
+          (q) =>
+              q.doneAt != null && (!q.isPoll || q.unanswered || q.serverFailed),
+        );
     if (something) flush('hidden');
   });
 

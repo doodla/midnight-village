@@ -60,6 +60,16 @@ def _evaluate_presence(
     )
 
 
+def _asked_with(entry: dict[str, str]) -> CombinedExpression:
+    """``asked`` with ``entry`` added by the database: the phone's taps stay."""
+    return CombinedExpression(
+        F("asked"),
+        "||",
+        Value(entry, output_field=JSONField()),
+        output_field=JSONField(),
+    )
+
+
 def _note_drop_told(pr: PlayerRole) -> None:
     """Remember that this drop's grace period is dealt with, so ``ensure_timers``
     does not plan its timer again. One statement on one row, no Game lock: it adds
@@ -68,12 +78,7 @@ def _note_drop_told(pr: PlayerRole) -> None:
     if pr.disconnected_at is None:
         return
     PlayerRole.objects.filter(pk=pr.pk, disconnected_at=pr.disconnected_at).update(
-        asked=CombinedExpression(
-            F("asked"),
-            "||",
-            Value(readiness.drop_mark(pr.disconnected_at), output_field=JSONField()),
-            output_field=JSONField(),
-        )
+        asked=_asked_with(readiness.drop_mark(pr.disconnected_at))
     )
 
 
@@ -102,7 +107,10 @@ def _grace_expired(game_id: Any, user_id: int) -> None:
             if not drops:
                 return
             pr = drops[0]
-            away = readiness._seconds_disconnected(game, pr, timezone.now())
+            now = timezone.now()
+            if readiness.heard_lately(pr, now):
+                return  # It reads: ``ensure_timers`` times it once it has stopped.
+            away = readiness._seconds_disconnected(game, pr, now)
             if away is None:
                 return  # Reconnected (or never dropped): keep waiting for them.
             remaining = readiness._grace_seconds(game) - away
@@ -155,11 +163,11 @@ def register_connection(
 
     Inserts the socket's row under row locks. If the player had no fresh row
     before, this is "coming back": it cancels any grace timer, tells the table
-    the player is back, and (at night or in the vote) re-checks whether the game
-    can now proceed (the player holding a night window open by being inside
-    their grace period no longer does). Also makes sure a presence check is
-    pending for this player. Returns True if the player just went from offline
-    to online.
+    the player is back, and re-checks whether the game can now proceed (at night
+    the player no longer holds the window open by being inside their grace period;
+    in the talk only one who was gone changes who it waits for). Also makes sure a
+    presence check is pending for this player. Returns True if the player just went
+    from offline to online.
     """
     channel_name = channel_name or _new_channel_name()
     with transaction.atomic():
@@ -186,13 +194,7 @@ def register_connection(
         if was_connected:
             return False
 
-        grace = readiness._grace_seconds(game)
-        was_gone = (
-            pr.disconnected_at is not None
-            and grace > 0
-            and readiness.seconds_away(game, pr.disconnected_at, timezone.now())
-            >= grace
-        )
+        was_gone = readiness.grace_is_over(game, pr.disconnected_at)
         # A timer of the deal's is for everyone in its group: it stays.
         own_timer = not readiness._never_opened(game, pr)
         if pr.disconnected_at is not None:
@@ -212,47 +214,85 @@ def register_connection(
                 )
             ]
         )
-        if game.phase == Phase.DISCUSSION and was_gone:
-            basics._send_after_commit(
-                [
-                    (
-                        f"game_{game.id}",
-                        {"type": "progress", **readiness.talk_progress(game)},
-                    )
-                ]
-            )
-        if game.phase in (Phase.NIGHT, Phase.VOTING):
+        if game.phase in (Phase.NIGHT, Phase.VOTING) or (
+            game.phase == Phase.DISCUSSION and was_gone
+        ):
             try:
                 with transaction.atomic():  # a savepoint: never costs the connect
-                    _evaluate_presence(game, announce=was_gone)
+                    if game.phase == Phase.DISCUSSION:
+                        _back_at_the_talk(game)
+                    else:
+                        _evaluate_presence(game, announce=was_gone)
             except Exception:
                 logger.exception("Presence check failed for game %s", game_id)
         return True
 
 
+def _back_at_the_talk(game: Game) -> None:
+    """A phone that was gone from the talk is back: end it if everyone it waits for is
+    ready, else tell the table the count. Caller holds the Game lock."""
+    count = _count_for_one_back(game)
+    if not voting._advance_if_counted_ready(game, count):
+        basics._send_after_commit([(f"game_{game.id}", {"type": "progress", **count})])
+
+
+def _count_for_one_back(game: Game) -> dict[str, Any]:
+    """The talk's count as a phone that was gone comes back.
+
+    The first phone back at a talk every phone had left may already be ready, with
+    the others seconds behind it. So when that would end the talk, everyone gone who
+    had opened the game gets one more grace period first: the talk waits for those who
+    are not ready, and a vote that opens waits for them all."""
+    count = readiness.talk_progress(game)
+    if voting._counted_ready(count) and _wait_again_for_those_behind(game):
+        return readiness.talk_progress(game)
+    return count
+
+
+def _wait_again_for_those_behind(game: Game) -> bool:
+    """Start the grace period again for everyone gone whose phone had opened the game.
+    Returns whether there was anyone."""
+    now = timezone.now()
+    behind = [
+        pr
+        for pr in game.player_roles.select_for_update()
+        if not readiness._never_opened(game, pr)
+        and readiness.grace_is_over(game, pr.disconnected_at)
+    ]
+    if behind:
+        for pr in behind:
+            readiness.wait_again(pr, now)
+        PlayerRole.objects.bulk_update(behind, ["disconnected_at", "asked"])
+        readiness._schedule_grace_timers_after_commit(game)
+    return bool(behind)
+
+
 def opened_by_reading(game: Game, pr: PlayerRole) -> None:
-    """The player's phone read the game (``GET /me/``): it has opened it, whether or
-    not its socket ever does. Writes once per player and deal. If the table had
-    stopped waiting for them, it is told the count again.
+    """The player's phone read the game (``GET /me/``) and has not opened its socket: it
+    is here for now, as after a socket's beat (``readiness.note_life``); its socket ends
+    the wait. If the table had stopped waiting for them, it is told the count again (a
+    talk that can end now is ended by its timer, not inside this read).
 
     The write takes no Game lock, so the grace timer can run around it. Whether they
     were gone is therefore asked AFTER the write: a timer that still saw them away saw
     it before the write, when their grace period was over."""
     stamp = pr.disconnected_at
-    if stamp is None or not readiness._never_opened(game, pr):
+    if stamp is None or not readiness.note_life(game, pr):
         return
     opened = PlayerRole.objects.filter(id=pr.id, disconnected_at=stamp).update(
-        disconnected_at=None
+        disconnected_at=pr.disconnected_at,
+        asked=_asked_with({readiness.ONLY_READ: pr.asked[readiness.ONLY_READ]}),
     )
     if not opened:
         return  # Their socket, or another read, came first and told the table.
-    pr.disconnected_at = None
-    grace = readiness._grace_seconds(game)
-    if grace <= 0 or readiness.seconds_away(game, stamp, timezone.now()) < grace:
+    if not readiness.grace_is_over(game, stamp):
         return
     with transaction.atomic():
         locked = Game.objects.select_for_update().filter(id=game.id).first()
-        count = None if locked is None else readiness.stage_progress(locked)
+        if locked is None:
+            return
+        talking = locked.phase == Phase.DISCUSSION
+        count = (_count_for_one_back if talking else readiness.stage_progress)(locked)
         if count is not None:
             basics._send_after_commit(
                 [(f"game_{game.id}", {"type": "progress", **count})]

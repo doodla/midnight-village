@@ -199,6 +199,8 @@ then how long after the deal and play again were sent the other guests' sockets 
 The same numbers are kept 30 days as the run's `deployed-timings` file, to compare two merges:
 `uv run tool/deployed_timing.py compare <before.json> <after.json>` sets two runs side by side.
 A report only: no number fails the check (the runner's network is noisy; a budget waits for a week of numbers).
+The database and Redis are asked twice, seconds apart, before that step is red (`tool/deployed_deep.py`); red, it
+says why the database failed: `slow` (no connection in time), `slow_query` (connected, no answer in time), `refused` or `error`.
 It leaves five guest accounts per run (`Deploy check A`, `B`, `C`, ...; no table, no game).
 The run also says which changes the release carried, which went live before it without a passed
 check, and the one command that undoes it.
@@ -265,7 +267,7 @@ Nobody copies a report by hand: the live app measures itself, and the numbers la
   limited per address, stamped to the hour, cleared after 30 days or beyond the newest 2,000. Every label is made of
   the closed lists' words (`vocabulary.py`: the app's screens, controls, socket events, this server's routes with ids
   as `·`), so no name, role, code or id can be kept; of the phone only "android chrome" and the like, pixel ratio,
-  cores, memory, renderer, `isolated` and `fallback`, and how often it froze or its page died mid-game.
+  cores, memory, renderer, `isolated` and `fallback`, how often it froze or its page died mid-game, and what failed or was lost, as counts.
 - **Reading them is the owner's only**: a summary sent mid-game says which screens and controls one phone used, which
   can tell what it did at night, so `GET /api/observe/report/` answers 404 unless the request carries the server's
   `FIELD_REPORT_KEY` (an environment variable; unset, the report is closed to everyone and the summaries are kept).

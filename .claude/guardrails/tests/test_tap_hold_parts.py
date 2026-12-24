@@ -79,6 +79,19 @@ class PlayedWithPhoneFramesRun(unittest.TestCase):
             " (tool/tap_hold/check.py) may not have. Fix: give it a value in UNSAID",
         )
 
+    def test_every_value_filled_in_is_an_option_of_phone_frames(self):
+        # Else phone-frames could lose an option and play on with the value filled in.
+        absent = ("playwright", "playwright.async_api", "httpx")
+        with mock.patch.dict(sys.modules, {n: mock.MagicMock() for n in absent}):
+            import phone_frames
+        options = vars(phone_frames.options().parse_args([]))
+        self.assertEqual(
+            set(moments.UNSAID) - set(options),
+            set(),
+            "tool/phone_frames/moments.py: UNSAID fills in what phone_frames.py's own"
+            " options() does not have. Fix: give the option back, or drop it from UNSAID",
+        )
+
 
 class TapHoldParts(unittest.TestCase):
     def test_every_hold_in_the_app_is_a_part(self):

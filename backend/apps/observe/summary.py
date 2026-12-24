@@ -20,13 +20,16 @@ and one of the play before its tab was hidden. This keeps only:
   ``frames`` lasted a second or more (whole numbers, at most ``MOST_STALLS``) and the
   ``worst`` (a time); ``restart``: one word of ``RESTARTS``, the last time this page
   was in a game it did not end normally.
+* ``failed``: per request, how many got ``no_answer`` and how many a ``server_error``
+  (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
+  ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
+  may land in this one). Never what was picked.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Callable
 from typing import Any
@@ -40,6 +43,7 @@ MOST_COLD = 8
 MOST_MS = 3_600_000.0
 # An hour of stalls of one second each.
 MOST_STALLS = 3_600
+MOST_FAILED = 1_000
 
 _COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
@@ -56,6 +60,8 @@ RENDERERS = ("canvaskit", "skwasm")
 FALLBACKS = ("wasm_start_failed",)
 RESTARTS = ("died", "reloaded", "discarded")
 STALL_COUNTS = ("tasks", "frames")
+FAILED_COUNTS = ("no_answer", "server_error")
+LOST_COUNTS = ("lost", "landed")
 ENV_NUMBERS = (
     "pixel_ratio",
     "cores",
@@ -69,7 +75,7 @@ ENV_NUMBERS = (
 def _number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    if not math.isfinite(value) or value < 0 or value > MOST_MS:
+    if not 0 <= value <= MOST_MS:  # no NaN, no infinity; a whole number of any size
         return None
     return round(float(value), 3)
 
@@ -116,6 +122,16 @@ def _legs(names: tuple[str, ...], counts: tuple[str, ...] = ()) -> Any:
             if values:
                 kept[name] = values
         return kept
+
+    return entry
+
+
+def _tally(names: tuple[str, ...]) -> Any:
+    def entry(value: Any) -> dict[str, int] | None:
+        if not isinstance(value, dict):
+            return None
+        counts = {name: _count(value.get(name)) for name in names}
+        return {name: min(n, MOST_FAILED) for name, n in counts.items() if n}
 
     return entry
 
@@ -214,6 +230,10 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
             for name in ("events", "opened", "dropped")
         },
     }
+    if failed := _map(raw.get("failed"), vocabulary.request, _tally(FAILED_COUNTS)):
+        summary["failed"] = failed
+    if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
+        summary["lost_taps"] = lost
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:
