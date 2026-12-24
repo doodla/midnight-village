@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_story.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/domain/my_card.dart';
+import 'package:midnight_village/features/game/domain/night_timeline.dart';
 import 'package:midnight_village/features/game/domain/own_line.dart';
 
 import '../../../helpers/end_board_plans.dart';
@@ -61,10 +63,11 @@ void main() {
           _ => OwnLineKind.folded,
         }, reason: why);
         expect(line.count, n > 1 ? '$n swaps' : null, reason: why);
-        if (n == 0) continue;
+        expect(line.now, n > 1, reason: why);
         final cards = outcome.timeline!.cards;
-        expect(line.dealt!.face.strip, cards[served.first]!.role, reason: why);
         expect(line.held!.face.strip, cards[served.last]!.role, reason: why);
+        if (n == 0) continue;
+        expect(line.dealt!.face.strip, cards[served.first]!.role, reason: why);
       }
     }
     expect(kinds, OwnLineKind.values.toSet());
@@ -79,7 +82,12 @@ void main() {
             final line = lineOf(outcome, seat: i, width: width, scale: scale);
             final why = '$name, seat $i, $width at $scale: ${line.kind}';
             expect(line.width, lessThanOrEqualTo(width - 16), reason: why);
-            // No taller than one small card and the paper round it.
+            // As tall as one small card and the paper round it, all three.
+            expect(
+              line.height,
+              line.held!.size.height + 2 * OwnLineMetrics.down,
+              reason: why,
+            );
             expect(
               line.height,
               lessThanOrEqualTo(48 + _roleLine * (scale - 1)),
@@ -106,6 +114,29 @@ void main() {
     expect(ana.other!.lines, ['Ben']);
   });
 
+  test('"swapped" stands with a third player alone, who did swap', () {
+    final by = <RoleId>{};
+    for (final MapEntry(key: name, value: body) in _told.entries) {
+      final outcome = outcomeOf(body);
+      for (final (i, seat) in outcome.seats.indexed) {
+        final line = lineOf(outcome, seat: i);
+        final why = '$name, ${seat.name}';
+        expect(line.swapped, line.doer != null, reason: why);
+        if (line.doer == null) continue;
+        by.add(line.role!);
+        // The recording's own word for the step that moved this card.
+        final cards = [
+          for (final step in outcome.timeline!.steps)
+            (step.action, step.positionsAfter.players[seat.id]),
+        ];
+        final dealt = outcome.timeline!.dealt.players[seat.id];
+        final moved = cards.firstWhere((c) => c.$2 != dealt);
+        expect(moved.$1, TimelineAction.swapOthers, reason: why);
+      }
+    }
+    expect(by, {RoleId.troublemaker, RoleId.doppelganger});
+  });
+
   test(
     'long names are whole, your own dealt face gives way to them at most, whoever did it',
     () {
@@ -120,6 +151,34 @@ void main() {
     },
   );
 
+  // 20 letters is the longest name a player may have (`display_name`).
+  test('the longest names stay whole at text 1.6: only the word gives way '
+      'to them', () {
+    final ten = outcomeOf(recordedResults('results_ten_moved'));
+    final ids = {for (final s in ten.seats) s.name: s.id};
+    OwnLine line(String doer, String other) => lineOf(
+      ten,
+      name: 'Maximiliano',
+      scale: 1.6,
+      named: {ids['Christopher']!: doer, ids['Rosalind Fairweather']!: other},
+    );
+    for (final (doer, other, swapped, faced) in [
+      ('Ana', 'Rosalind Fairweather', true, true),
+      ('Maximilian Alexander', 'Ben', true, true),
+      ('Maximilian Alexander', 'Rosalind Fairweather', false, true),
+      ('Bartholomewsonington', 'Ben', true, true),
+    ]) {
+      final why = '$doer, $other';
+      expect([doer.length, other.length], everyElement(lessThanOrEqualTo(20)));
+      final own = line(doer, other);
+      expect(own.kind, OwnLineKind.swap, reason: why);
+      expect(own.doer!.lines.join(' '), doer, reason: why);
+      expect(own.other!.lines.join(' '), other, reason: why);
+      expect(own.width, lessThanOrEqualTo(344), reason: why);
+      expect((own.swapped, own.doerFaced), (swapped, faced), reason: why);
+    }
+  });
+
   test('names no line can hold fold it: one swap, never a second line', () {
     final ten = outcomeOf(recordedResults('results_ten_moved'));
     final line = lineOf(
@@ -130,6 +189,7 @@ void main() {
     );
     expect(line.kind, OwnLineKind.folded);
     expect(line.count, EndCopy.oneSwap);
+    expect(line.now, isFalse);
     expect(line.width, lessThanOrEqualTo(344));
   });
 
@@ -137,20 +197,32 @@ void main() {
     final five = outcomeOf(recordedResults('results'));
     expect(
       lineOf(five, name: 'Ana').spoken,
-      endsWith(': you are now the Troublemaker.'),
+      'Troublemaker Dev swapped you and Ben: you are now the Troublemaker.',
+    );
+    expect(
+      lineOf(five, name: 'Dev').spoken,
+      'Robber Ben swapped with you: you are now the Robber.',
     );
     expect(
       lineOf(five, name: 'Ben').spoken,
-      'You went from Robber to Seer in 2 swaps.',
+      'You were Robber, now Seer: 2 swaps.',
     );
     expect(
       lineOf(outcomeOf(recordedResults('results_five')), name: 'Dev').spoken,
-      EndCopy.cardStayed,
+      'Your card stayed: you are still the Troublemaker.',
     );
     for (final body in _told.values) {
       final outcome = outcomeOf(body);
       for (var i = 0; i < outcome.seats.length; i++) {
-        expect(lineOf(outcome, seat: i).spoken, isNot(contains('..')));
+        final spoken = lineOf(outcome, seat: i).spoken;
+        expect(spoken, isNot(contains('..')));
+        // You are "you", never your own name.
+        expect(
+          spoken,
+          isNot(
+            matches(RegExp('\\b${RegExp.escape(outcome.seats[i].name)}\\b')),
+          ),
+        );
       }
     }
   });

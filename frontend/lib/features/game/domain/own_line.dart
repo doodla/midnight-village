@@ -65,6 +65,9 @@ class OwnLine {
     this.dealt,
     this.held,
     this.faced = true,
+    this.swapped = false,
+    this.doerFaced = true,
+    this.now = false,
     this.count,
   });
 
@@ -81,21 +84,27 @@ class OwnLine {
 
   /// Who did the one swap ([role] the face they did it with): a third player
   /// ([doer]), the one your card changed places with ([otherDid]), or you
-  /// (neither).
+  /// (neither). A third player's name has [EndCopy.swapped] under it, and
+  /// their face beside it; the word, then the face, gives way to long names
+  /// ([swapped], [doerFaced]).
   final RoleId? role;
   final OwnName? doer;
+  final bool swapped;
+  final bool doerFaced;
   final OwnName? other;
   final bool otherDid;
 
   /// The card you were dealt, and the one you ended with. A swap shows the
   /// face alone of the dealt one, and none where its names need the room
-  /// ([faced]).
+  /// ([faced]); a card that stayed is shown once, as [held].
   final OwnCard? dealt;
   final OwnCard? held;
   final bool faced;
 
-  /// "2 swaps", on the folded line.
+  /// "2 swaps", on the folded line, and whether [EndCopy.now] stands before
+  /// [held] (two swaps or more) or an arrow.
   final String? count;
+  final bool now;
 }
 
 /// The line for [card] in [room] across. [nameLine] and [roleLine] are how
@@ -114,15 +123,22 @@ OwnLine ownLineOf(
   final words = _Words(measure, nameLine, roleLine);
   if (card.moves.isEmpty) {
     return _firstThatFits(least, room, (share) {
+      final held = words.card(card.last, share);
       return OwnLine._(
         kind: OwnLineKind.stayed,
-        spoken: EndCopy.cardStayed,
+        spoken: EndCopy.spokenStayed.fill({
+          'stayed': EndCopy.cardStayed,
+          'held': card.last.strip.displayName,
+        }),
         width:
             words.name(EndCopy.cardStayed) * share +
+            OwnLineMetrics.air +
+            held.size.width +
             2 * OwnLineMetrics.across +
             OwnLineMetrics.slack,
-        height: nameLine * share + 2 * OwnLineMetrics.down,
+        height: held.size.height + 2 * OwnLineMetrics.down,
         share: share,
+        held: held,
       );
     });
   }
@@ -139,6 +155,7 @@ OwnLine ownLineOf(
     if (line != null) return line;
   }
   final n = card.moves.length;
+  final now = n > 1;
   final count = n == 1 ? EndCopy.oneSwap : EndCopy.swapCount.fill({'n': '$n'});
   return _firstThatFits(least, room, (share) {
     final dealt = words.card(card.dealt, share);
@@ -154,7 +171,9 @@ OwnLine ownLineOf(
           (words.name(NightCopy.you) + words.name(count)) * share +
           dealt.size.width +
           held.size.width +
-          OwnLineMetrics.next.width +
+          (now
+              ? words.name(EndCopy.now) * share + OwnLineMetrics.slack
+              : OwnLineMetrics.next.width) +
           4 * OwnLineMetrics.air +
           2 * (OwnLineMetrics.across + OwnLineMetrics.slack),
       height: dealt.size.height + 2 * OwnLineMetrics.down,
@@ -162,6 +181,7 @@ OwnLine ownLineOf(
       dealt: dealt,
       held: held,
       count: count,
+      now: now,
     );
   });
 }
@@ -193,7 +213,10 @@ OwnLine _firstThatFits(
 
 /// One swap on one line: its names in their own face, then broken over two
 /// lines, then in the tag face; then without your dealt face; and all of it
-/// set smaller only after that. Null when even the least does not fit.
+/// set smaller only after that. A third player's name has "swapped" under it
+/// and their face beside it for as long as that fits: the word goes first (a
+/// name on two lines leaves it no room), then the face in its place, then
+/// both. Null when even that does not fit.
 OwnLine? _swapLine(
   MyCard card,
   MyMove move, {
@@ -211,11 +234,27 @@ OwnLine? _swapLine(
   };
   final otherDid = place == PlayerPlace(move.doer);
   final third = move.doer == viewerId || otherDid ? null : names(move.doer);
+  final by = StoryCopy.who.fillIn([move.role.displayName, names(move.doer)]);
+  final swap = switch (place) {
+    _ when otherDid => EndCopy.swappedWithYou.fillIn([by]),
+    _ when third != null => EndCopy.swappedYouAnd.fillIn([by, other]),
+    PlayerPlace() => EndCopy.youSwapped.fillIn([other]),
+    CenterPlace() => EndCopy.youSwappedMiddle,
+  };
   const m = OwnLineMetrics.tie;
   final faceWide = OwnLineMetrics.face.width + m;
-  for (final (faced, share) in [
-    for (final share in _shares(least))
-      for (final faced in const [true, false]) (faced, share),
+  for (final (swapped, doerFaced, faced, share) in [
+    for (final (swapped, doerFaced) in [
+      (third != null, true),
+      if (third != null) ...const [
+        (false, true),
+        (true, false),
+        (false, false),
+      ],
+    ])
+      for (final share in _shares(least))
+        for (final faced in const [true, false])
+          (swapped, doerFaced, faced, share),
   ]) {
     final held = words.card(move.held, share);
     final tall = held.size.height;
@@ -231,17 +270,21 @@ OwnLine? _swapLine(
         OwnLineMetrics.air +
         OwnLineMetrics.next.width +
         held.size.width +
-        (third == null ? 0 : 2 * m + faceWide + OwnLineMetrics.air);
+        (third == null
+            ? 0
+            : 2 * m + (doerFaced ? faceWide : 0) + OwnLineMetrics.air);
     final within = tall - (otherDid ? 2 * m : 0);
     for (final (otherSmall, otherBroken, doerBroken) in const [
       (false, false, false),
       (false, true, false),
+      (false, false, true),
       (false, true, true),
       (true, false, false),
       (true, true, false),
+      (true, false, true),
       (true, true, true),
     ]) {
-      if (third == null && doerBroken) continue;
+      if (doerBroken && (third == null || swapped)) continue;
       final o = words.set(
         other,
         share,
@@ -259,15 +302,16 @@ OwnLine? _swapLine(
               within: tall - 2 * m,
             );
       if (o == null || (third != null && d == null)) continue;
-      final width = rest + o.width + (d?.width ?? 0);
+      final under = swapped ? words.small(EndCopy.swapped, share) : 0.0;
+      if (swapped && words.twoLines(share, small: true) > tall - 2 * m) {
+        continue;
+      }
+      final width = rest + o.width + math.max(d?.width ?? 0, under);
       if (width > room) continue;
-      final line = move.line;
       return OwnLine._(
         kind: OwnLineKind.swap,
         spoken: EndCopy.spokenSwap.fill({
-          'swap': line.endsWith('.')
-              ? line.substring(0, line.length - 1)
-              : line,
+          'swap': swap,
           'held': move.held.strip.displayName,
         }),
         width: width,
@@ -275,6 +319,8 @@ OwnLine? _swapLine(
         share: share,
         role: move.role,
         doer: d,
+        swapped: swapped,
+        doerFaced: doerFaced,
         other: o,
         otherDid: otherDid,
         dealt: words.card(card.dealt, share),
@@ -295,6 +341,13 @@ class _Words {
   final double roleLine;
 
   double name(String text) => measure(EndText.name, text);
+
+  double small(String text, double share) =>
+      measure(EndText.role, text) * share + OwnLineMetrics.slack;
+
+  /// Two lines of words as drawn: each a whole number of points tall.
+  double twoLines(double share, {required bool small}) =>
+      2 * ((small ? roleLine : nameLine) * share).ceilToDouble();
 
   OwnCard card(StoryFace face, double share) {
     final strip = EndMetrics.stripFor(roleLine * share);
@@ -331,7 +384,7 @@ class _Words {
         measure(small ? EndText.role : EndText.name, t) * share +
         OwnLineMetrics.slack;
     if (!broken) return OwnName([text], wide(text), small: small);
-    if (2 * (small ? roleLine : nameLine) * share > within) return null;
+    if (twoLines(share, small: small) > within) return null;
     OwnName? best;
     for (var at = text.indexOf(' '); at >= 0; at = text.indexOf(' ', at + 1)) {
       final lines = [text.substring(0, at), text.substring(at + 1)];

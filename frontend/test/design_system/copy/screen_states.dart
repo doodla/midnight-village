@@ -586,22 +586,25 @@ final screens = <String, Screen>{
           button(EndCopy.playAgain),
         ],
       },
-      // The night moved your card: once ("You", names and faces, but for the
-      // middle), or folded with how many swaps there were.
-      'your card moved once': [
-        text(EndCopy.hanged),
-        headline(EndCopy.youWinVillage),
-        text(NightCopy.you),
-        text(EndCopy.middleCard),
-        button(EndCopy.whatHappened),
-        button(EndCopy.leave),
-        button(EndCopy.playAgain),
-      ],
+      // The night moved your card: once ("You", names and faces, with one
+      // word: the middle's, or a third player's), or folded with how many
+      // swaps there were.
+      for (final word in [EndCopy.middleCard, EndCopy.swapped])
+        'your card moved once, $word': [
+          text(EndCopy.hanged),
+          headline(EndCopy.youWinVillage),
+          text(NightCopy.you),
+          text(word),
+          button(EndCopy.whatHappened),
+          button(EndCopy.leave),
+          button(EndCopy.playAgain),
+        ],
       for (final count in [EndCopy.oneSwap, EndCopy.swapCount])
         'your card moved, folded, $count': [
           text(EndCopy.hanged),
           headline(EndCopy.youWinVillage),
           text(NightCopy.you),
+          if (count == EndCopy.swapCount) text(EndCopy.now),
           text(count),
           button(EndCopy.whatHappened),
           button(EndCopy.leave),
@@ -719,7 +722,12 @@ final spoken = [
   EndCopy.cardYou,
   EndCopy.cardPicked,
   EndCopy.wasRole,
+  EndCopy.spokenStayed,
   EndCopy.spokenSwap,
+  EndCopy.youSwapped,
+  EndCopy.youSwappedMiddle,
+  EndCopy.swappedWithYou,
+  EndCopy.swappedYouAnd,
   EndCopy.spokenSwaps,
   EndCopy.hangedWord,
   EndCopy.diedWord,

@@ -80,25 +80,30 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    board, that air would only stand open between two rows. Where the hanged,
    their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. The line
    over the foot (3a) takes its height from the window: with it, a few boards of five and six scroll a little.
-10. **The same places on every phone,** but for the room the line leaves: one that says your card stayed is lower
-   than one with cards on it, so a small table may close up a step more on one phone than on another.
+10. **The same places on every phone:** the line over the foot (3a) is as tall on all of them.
 
 ## 3a. Your own card's line
 
 One paper line just over the foot, on every phone about its own player (`ownLineOf`, `EndOwnLine`). The hanged, who
 voted for them and who won come first; this comes second. **Always one line,** at every size and text size.
 
-- **Your card never moved:** `EndCopy.cardStayed`. You get it too when you swapped two others.
+Whichever of the three it is, it is as tall and ends in the small card you have now (or, folded, how many swaps).
+
+- **Your card never moved:** `EndCopy.cardStayed` and that card. You get it too when you swapped two others.
 - **One swap:** who did it, "You", a pair of arrows, the other place, an arrow, the card you got. The doer's face stands
-  with the doer's name, wherever that is: before "You", or as the other place. A middle card is `EndCopy.middleCard`.
-- **Two swaps or more:** folded: the card you began with, an arrow, the card you ended with, and how many
+  with the doer's name, wherever that is: before "You", or as the other place. A third player's name has
+  `EndCopy.swapped` under it, so their face is not taken for yours; only a Troublemaker or a Doppelganger who copied
+  one moves your card from outside, so the word is true. A middle card is `EndCopy.middleCard`.
+- **Two swaps or more:** folded: the card you began with, `EndCopy.now`, the card you ended with, and how many
   (`EndCopy.swapCount`). Began and ended alike: the same, never "stayed". What happened, right under it, has the
   steps; a tap on the line plays it. It is no button to look at, nor to a screen reader.
+- **You are "you",** here and to a screen reader, never your own name.
 - **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **A Doppelganger who copied a mover** is the doer of her swap, under her own face.
 - **Names are whole.** Where one swap is too wide, in this order: a name breaks on two lines or stands in the tags'
-  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), and last it folds
-  as one swap.
+  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), `EndCopy.swapped`
+  goes, then the third player's face, and last it folds as one swap, with an arrow. At 360 and text 1.6 that is where
+  one name is a very long single word beside another long name.
 - **It never moves the board:** its room is there from the first frame, and it comes in as the reveal ends.
 - **While What happened plays it is away:** the banner tells the steps, and the threads to the middle cards cross its
   place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the

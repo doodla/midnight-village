@@ -152,7 +152,7 @@ class EndOwnLine extends StatelessWidget {
         ),
       ),
     );
-    Widget doer(OwnName by) => DecoratedBox(
+    Widget doer(OwnName by, {bool faced = true}) => DecoratedBox(
       decoration: BoxDecoration(
         color: ink.withValues(alpha: skin.parts.doerTint),
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
@@ -161,7 +161,17 @@ class EndOwnLine extends StatelessWidget {
         padding: const EdgeInsets.all(OwnLineMetrics.tie),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [face(line.role!), tie, name(by)],
+          children: [
+            if (faced) ...[face(line.role!), tie],
+            if (line.swapped)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [name(by), words(EndCopy.swapped, small: true)],
+              )
+            else
+              name(by),
+          ],
         ),
       ),
     );
@@ -179,20 +189,24 @@ class EndOwnLine extends StatelessWidget {
       painter: SwapArrows(ink, across: true),
     );
     return switch (line.kind) {
-      OwnLineKind.stayed => [words(EndCopy.cardStayed)],
+      OwnLineKind.stayed => [
+        words(EndCopy.cardStayed),
+        air,
+        card(line.held!, held: true),
+      ],
       OwnLineKind.folded => [
         words(NightCopy.you),
         air,
         card(line.dealt!, held: false),
         air,
-        next,
+        line.now ? words(EndCopy.now) : next,
         air,
         card(line.held!, held: true),
         air,
         words(line.count!),
       ],
       OwnLineKind.swap => [
-        if (line.doer case final by?) ...[doer(by), air],
+        if (line.doer case final by?) ...[doer(by, faced: line.doerFaced), air],
         if (line.faced) ...[face(line.dealt!.face.face), tie],
         words(NightCopy.you),
         air,

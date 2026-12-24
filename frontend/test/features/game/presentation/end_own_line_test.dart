@@ -21,6 +21,7 @@ import '../../../helpers/finger.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/said.dart';
 import '../../../helpers/test_fonts.dart';
+import '../../../helpers/truncated_text.dart';
 
 // The one line over the foot about this phone's own card, drawn
 // (`EndOwnLine`; docs/specs/frontend/end-board.md, section 3a), on every
@@ -152,6 +153,58 @@ void main() {
     }
   }
 
+  // Ana, whom Dev swapped with Ben; 20 letters is the longest name there is.
+  testWidgets('the longest names are drawn whole at 360 and text 1.6: only '
+      'the word and the doer\'s face give way', (tester) async {
+    for (final size in [endShort, endPhone]) {
+      _phone(tester, size);
+      for (final (doer, other, swapped, faced) in [
+        ('Dev', 'Rosalind Fairweather', true, true),
+        ('Christopher', 'Rosalind Fairweather', true, false),
+        ('Maximilian Alexander', 'Ben', false, true),
+        ('Maximilian Alexander', 'Rosalind Fairweather', false, true),
+        ('Rosalind Fairweather', 'Christopher', false, false),
+        ('Bartholomewsonington', 'Ben', true, false),
+        ('Dev', 'Bartholomewsonington', false, false),
+      ]) {
+        final why = '$size, $doer, $other';
+        await tester.pumpWidget(const SizedBox());
+        await pumpEndBoardOn(
+          tester,
+          widened(
+            recordedResults('results'),
+            rename: {'Dev': doer, 'Ben': other},
+          ),
+          scale: 1.6,
+        );
+        final line = _line(tester);
+        expect(line.kind, OwnLineKind.swap, reason: why);
+        Finder inLine(String text) => find.descendant(
+          of: find.byType(EndOwnLine),
+          matching: find.text(text),
+        );
+        expect(line.doer!.lines.join(' '), doer, reason: why);
+        expect(line.other!.lines.join(' '), other, reason: why);
+        for (final part in [...line.doer!.lines, ...line.other!.lines]) {
+          expect(inLine(part), findsOneWidget, reason: why);
+        }
+        expect(
+          inLine(EndCopy.swapped),
+          swapped ? findsOneWidget : findsNothing,
+          reason: why,
+        );
+        expect(line.doerFaced, faced, reason: why);
+        expect(truncatedText(tester), isEmpty, reason: why);
+        expect(tester.takeException(), isNull, reason: why);
+        expect(
+          tester.getRect(_paper.first).right,
+          lessThanOrEqualTo(size.width - Space.sm + 0.01),
+          reason: why,
+        );
+      }
+    }
+  });
+
   testWidgets('its room is there from the first frame, and it comes in as the '
       'reveal ends without moving anything', (tester) async {
     _phone(tester, endPhone);
@@ -276,8 +329,8 @@ void main() {
     final semantics = tester.ensureSemantics();
     _phone(tester, endPhone);
     for (final (sample, seat, words) in [
-      ('results_five', 3, EndCopy.cardStayed as String),
-      ('results_five', 0, 'You went from Seer to Seer in 2 swaps.'),
+      ('results_five', 3, 'Your card stayed: you are still the Troublemaker.'),
+      ('results_five', 0, 'You were Seer, now Seer: 2 swaps.'),
       ('results_practice', 0, null),
     ]) {
       await tester.pumpWidget(const SizedBox());
@@ -383,13 +436,19 @@ final _lost = <(Size, double), Set<String>>{
   (const Size(360, 640), 1.6): {
     'results_doppelganger: the votes on Cleo',
     'results_five: the votes on Cleo',
+    'results_no_one_ties: the votes on Dev',
     'results_practice: the votes on Scarecrow',
+    'results_three_players: the votes on Ana',
   },
   (const Size(360, 780), 1.6): {
     'results: the votes on Fin',
     'results_left: the votes on Fin',
     'results_marked: the votes on Fin',
     'results_tanner: the votes on Dev',
+    'results_tanner_alone: the votes on Dev',
   },
-  (const Size(390, 844), 1.6): {'results_ten_moved: the votes on Jo'},
+  (const Size(390, 844), 1.6): {
+    'results_hunter_chain: the votes on Fin',
+    'results_ten_moved: the votes on Jo',
+  },
 };

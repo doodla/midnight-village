@@ -10,7 +10,7 @@ import 'night_timeline.dart';
 // last role: a card can move away and come back. Pure.
 
 /// One step that moved the card: who did it and the two places that changed
-/// cards, in the order the step's line names them.
+/// cards, in the order the step names them.
 @immutable
 class MyMove {
   const MyMove({
@@ -19,7 +19,6 @@ class MyMove {
     required this.first,
     required this.second,
     required this.held,
-    required this.line,
   });
 
   /// The role that acted, as the step's line says it ([StoryStep.role]).
@@ -29,14 +28,8 @@ class MyMove {
   final CardPlace first;
   final CardPlace second;
 
-  /// Whether the doer is one of the two places, by who they are, not by name.
-  bool get byOneOfTheTwo =>
-      first == PlayerPlace(doer) || second == PlayerPlace(doer);
-
   /// The card it left before the player.
   final StoryFace held;
-
-  final String line;
 }
 
 /// The card dealt to a player and every step that moved what lay before them.
@@ -69,7 +62,6 @@ MyCard? myCardOf(EndStory story, int playerId) {
                 first: t.from,
                 second: t.to,
                 held: step.after.players[playerId]!,
-                line: step.line,
               ),
     ],
   );
