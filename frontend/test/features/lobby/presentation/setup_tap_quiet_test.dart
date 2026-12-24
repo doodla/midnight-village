@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
@@ -11,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/drawn_place.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
@@ -249,6 +251,64 @@ void main() {
     await setup.settle(tester);
 
     expect((setup.patches.single! as Map)['seats'], 8);
+    await setup.close(tester);
+  });
+
+  testWidgets('03: the count comes with the first card of an open table: what '
+      'is under it glides down to make room, it does not jump', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester, sample: 'detail_auto_deck_5');
+    expect(find.byType(DeckCount), findsNothing);
+    final chip = find.text(DeckCopy.chips.first);
+    final under = {
+      'a card': _card(RoleId.seer),
+      'a length': find.text(DeckCopy.talk),
+    };
+    double top(Finder finder) => drawnPlace(tester, finder).top;
+    final chipAt = top(chip);
+    final from = under.map((what, finder) => MapEntry(what, top(finder)));
+
+    final finger = await tester.startGesture(
+      tester.getCenter(_card(RoleId.hunter)),
+    );
+    for (var i = 0; i < fingerFrames; i++) {
+      await tester.pump(fingerFrame);
+    }
+    await finger.up();
+    await tester.pump();
+    expect(find.byType(DeckCount), findsOneWidget);
+    final to = under.map(
+      (what, finder) => MapEntry(what, tester.getRect(finder).top),
+    );
+    final last = {...from};
+    for (final MapEntry(key: what, value: finder) in under.entries) {
+      expect(to[what], greaterThan(from[what]! + 20), reason: 'room for it');
+      expect(
+        top(finder),
+        closeTo(from[what]!, 0.01),
+        reason: '$what: no jump in the first frame',
+      );
+    }
+    final onTheWay = <String>{};
+    const frame = Duration(milliseconds: 16);
+    for (var t = Duration.zero; t <= Motion.settle; t += frame) {
+      await tester.pump(frame);
+      for (final MapEntry(key: what, value: finder) in under.entries) {
+        final at = top(finder);
+        expect(at, inInclusiveRange(last[what]! - 0.01, to[what]! + 0.01));
+        if (at > from[what]! + 1 && at < to[what]! - 1) onTheWay.add(what);
+        last[what] = at;
+      }
+    }
+    expect(onTheWay, under.keys.toSet(), reason: 'seen between the two');
+    await setup.settle(tester);
+    for (final MapEntry(key: what, value: finder) in under.entries) {
+      expect(top(finder), closeTo(to[what]!, 0.01));
+    }
+    expect(top(chip), closeTo(chipAt, 0.01), reason: 'above it: it stays');
     await setup.close(tester);
   });
 
