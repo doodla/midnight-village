@@ -8,12 +8,17 @@ same (`onTap: f, onLongPress: f`), where a quick touch taken for a hold does wha
 the tap would.
 
 The check plays the game with phone-frames' Run, which must find every option it reads
-though this tool's own parser does not know them."""
+though this tool's own parser does not know them. Two checks at once play on two
+servers (port.sh)."""
 
 import asyncio
 import contextlib
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -122,6 +127,43 @@ class TapHoldParts(unittest.TestCase):
         other = "RoleCard(\n  onTap: () => onAdd(role),\n  onLongPress: () => open(role),\n)"
         self.assertTrue(parts.same_both_ways(same, same.index("onLongPress")))
         self.assertFalse(parts.same_both_ways(other, other.index("onLongPress")))
+
+
+@unittest.skipUnless(
+    shutil.which("flock"), "without flock every check takes a free port"
+)
+class TwoChecksAtOnce(unittest.TestCase):
+    """The second played on the first one's server, and lost it when the first ended."""
+
+    # `free` and `taken` answer as on a machine where no server is up yet.
+    CHOOSE = (
+        "uv() { case $* in *connect_ex*) return 1;; *) echo 40404;; esac; };"
+        ' . "$1"; echo "$api_port"; read -r _'
+    )
+
+    def choosing(self, tmp, **env):
+        env = {k: v for k, v in os.environ.items() if k != "TAP_HOLD_PORT"} | env
+        port_sh = str(ROOT / "tool" / "tap_hold" / "port.sh")
+        run = subprocess.Popen(
+            ["bash", "-euo", "pipefail", "-c", self.CHOOSE, "bash", port_sh],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            env=env | {"TMPDIR": tmp},
+        )
+        assert run.stdin and run.stdout
+        self.addCleanup(run.communicate)
+        return run, run.stdout.readline().strip()
+
+    def test_each_has_its_own_port_and_the_usual_one_comes_free_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, port = self.choosing(tmp)
+            self.assertEqual(port, "18777")
+            self.assertEqual(self.choosing(tmp)[1], "40404", "port.sh: the lock")
+            self.assertEqual(self.choosing(tmp, TAP_HOLD_PORT="5")[1], "5")
+            first.stdin.close()
+            first.wait(10)
+            self.assertEqual(self.choosing(tmp)[1], "18777")
 
 
 if __name__ == "__main__":
