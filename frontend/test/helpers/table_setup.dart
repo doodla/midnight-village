@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:midnight_village/core/api/api_client.dart';
+import 'package:midnight_village/core/api/ask_again_on_return.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/host/app_download.dart';
@@ -30,7 +31,6 @@ import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
-import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
@@ -143,6 +143,9 @@ class TableSetup {
   void answerGame(Map<String, dynamic> me) =>
       http.answer('GET', '/onuw/games/${me['game_id']}/me/', me);
 
+  /// How long the phone has slept: its wall clock moved, no timer ran.
+  Duration slept = Duration.zero;
+
   /// The links handed to the share sheet.
   final shared = <Uri>[];
 
@@ -253,7 +256,10 @@ class TableSetup {
             : AuthState.authenticated(
                 User(id: viewerId ?? userId ?? 900, displayName: name),
               ));
-    final client = AuthenticatedClient.forTesting(dio: http.dio);
+    final client = AuthenticatedClient.forTesting(
+      dio: http.dio,
+      now: () => tester.binding.clock.now().add(setup.slept),
+    );
     // The real sign-in: this device's storage (empty: never signed in), the
     // guest account made through the mock server.
     final storage = _MemoryStorage();
@@ -295,8 +301,9 @@ class TableSetup {
             apiClientProvider.overrideWithValue(ApiClient(dio: http.dio)),
           ] else
             authProvider.overrideWithValue(auth),
-          authenticatedClientProvider.overrideWithValue(client),
-          lobbyServiceProvider.overrideWithValue(LobbyService(client: client)),
+          authenticatedClientProvider.overrideWith(
+            (ref) => askAgainOnReturn(ref, client),
+          ),
           homeServiceProvider.overrideWithValue(
             HomeService(client: ApiClient(dio: http.dio)),
           ),
