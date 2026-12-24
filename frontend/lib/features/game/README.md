@@ -28,6 +28,11 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   with the wait. A guest's end board holds the lobby: play again and a deal after it land with
   no read (`play_again_guest_test.dart`). A guest in What happened stays in it after play
   again (`LocalSteps.finishingStory`) until it ends, or the deal comes.
+- The phone's own view on its socket is a read's equal: the first load too, and never put over a
+  later stage (`live_game_first_view_test.dart`). The socket's address says the stage held (`at=`).
+- The night falls only for a deal this phone was there for (`DealHeard`); a phone told of its game
+  late keeps the screen it has until `/me/`, then opens on the stage the game is at
+  (`coming_back_to_a_game_test.dart`).
 - The end board's marks (who wants another game, who has left) live on the held results
   (`EndMarks` on `GameOutcome`), outside its equality: a mark never lays the board again. A
   guest's own mark (`setAgain`) is a lobby request, not an `Outbox` lane: shown on the tap, one

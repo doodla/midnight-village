@@ -112,7 +112,6 @@ final _stages = <String, (_Json Function(), String, Set<_Seen>)>{
   ),
 };
 
-/// Where each stage ends up.
 const _lands = {
   'the look': _Seen.card,
   'the night, first turn': _Seen.night,
@@ -160,7 +159,6 @@ void main() {
     return setup;
   }
 
-  /// The lobby's socket opens with the word of the game [me] is in.
   void toldAtOpening(TableSetup setup, _Json me) => setup
     ..event({
       ...ContractSamples.map('ws/lobby/game_started'),

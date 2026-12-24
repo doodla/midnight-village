@@ -13,5 +13,4 @@ class DealHeard {
   bool of(String gameId) => _games.contains(gameId);
 }
 
-/// The one [DealHeard] of this run.
 final dealHeardProvider = Provider<DealHeard>((ref) => DealHeard());

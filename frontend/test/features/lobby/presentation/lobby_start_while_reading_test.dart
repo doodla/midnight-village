@@ -85,7 +85,6 @@ class _Phone {
     expect(reads, hasLength(1));
   }
 
-  /// At 02, its lobby loaded.
   Future<void> atTheTable() async {
     await open();
     reads.single.complete(_lobby());
@@ -233,5 +232,4 @@ void main() {
   });
 }
 
-/// The `Ref` an event's handler has.
 final _refProvider = Provider<Ref>((ref) => ref);
