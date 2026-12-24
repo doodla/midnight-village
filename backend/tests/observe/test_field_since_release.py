@@ -109,10 +109,13 @@ def test_failed_requests_are_named_when_many_more_summaries_had_one(
     failed: dict[str, Any] = {"failed": {READY: {"no_answer": 50}}}
     new = phones("bbb", n=9 - more) + phones("bbb", n=1 + more, **failed)
     printed = said(new, phones("aaa", n=9) + phones("aaa", n=1, **failed))
-    words = "a request failed: in 1 of 10 summaries, now in 5 of 10\n"
+    words = "a request failed: in 1 of 10 summaries, now in 5 of 10 (one evening's bad wifi can do this)\n"
     assert (words in printed + "\n") is named
     first = said(phones("bbb", **failed), phones("aaa"))
-    assert "now in 10 of 10 (unless the build before did not count them)" in first
+    assert (
+        "now in 10 of 10 (one evening's bad wifi can do this) (unless the build before did not count them)"
+        in first
+    )
 
 
 def test_twice_as_slow_and_still_quick_is_not_named() -> None:
