@@ -281,7 +281,7 @@ class _Planner {
     );
   }
 
-  Size _sizeOf(StepPiece piece, double room, {required bool squeeze}) {
+  Size _sizeOf(StepPiece piece, double room) {
     switch (piece) {
       case LookPiece():
         return RoleStepsPlan.look;
@@ -293,10 +293,7 @@ class _Planner {
         final size = _words(word, StepWords.word).sizeIn(room);
         return Size(size.width.ceilToDouble() + 1, size.height.ceilToDouble());
       case CardPiece(:final label, :final dead):
-        final size = _aside(piece)
-            ? _asideSize(label)
-            : _cardSize(label, dead: dead);
-        return squeeze ? Size(math.min(size.width, room), size.height) : size;
+        return _aside(piece) ? _asideSize(label) : _cardSize(label, dead: dead);
       case CenterPiece():
         const rims = 2 * RoleStepsPlan.centerRim;
         return Size(
@@ -325,10 +322,7 @@ class _Planner {
   /// The picture in [room], and its height ([StepRows]).
   (List<PlacedPiece>, double)? _picture(double room, {required bool squeeze}) =>
       StepRows.place(
-        [
-          for (final piece in steps.act)
-            (piece, _sizeOf(piece, room, squeeze: squeeze)),
-        ],
+        [for (final piece in steps.act) (piece, _sizeOf(piece, room))],
         room: room,
         most: width - math.max(_smallest * width, _face) - Space.md,
         back: Space.sm,

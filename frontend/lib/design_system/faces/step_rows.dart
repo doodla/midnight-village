@@ -14,7 +14,8 @@ abstract final class StepRows {
   /// "or" stay with what follows them, and a swap between two cards with both,
   /// where they are no wider than [most], the most room any picture gets. A
   /// first arrow starts at the portrait, [back] to the left. Null where
-  /// something is wider than [room], unless the sizes are [squeezed].
+  /// something is wider than [room], unless the cards are [squeezed]: a card
+  /// then has what the arrow before it leaves, its name whole but smaller.
   static (List<PlacedPiece>, double)? place(
     List<(StepPiece, Size)> pieces, {
     required double room,
@@ -25,10 +26,14 @@ abstract final class StepRows {
   }) {
     final rows = <List<(StepPiece, Size)>>[];
     var used = double.infinity;
-    for (final group in _groups(pieces, squeezed ? room : most)) {
+    for (var group in _groups(pieces, squeezed ? room : most)) {
       final starts = rows.isEmpty && _arrow(group.first.$1);
-      final wide = _wide(group) - (starts ? back : 0);
-      if (wide > room && !squeezed) return null;
+      var wide = _wide(group) - (starts ? back : 0);
+      if (wide > room) {
+        if (!squeezed) return null;
+        group = _narrower(group, wide - room);
+        wide = room;
+      }
       if (used + _gap + wide > room) {
         rows.add(group);
         used = wide;
@@ -74,6 +79,20 @@ abstract final class StepRows {
       }
     }
     return groups;
+  }
+
+  static List<(StepPiece, Size)> _narrower(
+    List<(StepPiece, Size)> group,
+    double by,
+  ) {
+    final each = by / group.where((one) => one.$1 is CardPiece).length;
+    return [
+      for (final (piece, size) in group)
+        (
+          piece,
+          piece is CardPiece ? Size(size.width - each, size.height) : size,
+        ),
+    ];
   }
 
   static double _wide(List<(StepPiece, Size)> group) =>

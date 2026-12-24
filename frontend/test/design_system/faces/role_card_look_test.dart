@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/faces/role_steps_card.dart';
 import 'package:midnight_village/design_system/faces/step_pictures.dart';
 import 'package:midnight_village/design_system/layout/set_words.dart';
 import 'package:midnight_village/design_system/models/role.dart';
@@ -346,6 +347,37 @@ void main() {
       expect(places, hasLength(1));
     });
   }
+
+  testWidgets('320 wide: partners with the longest names stay on the paper, '
+      'their names whole', (tester) async {
+    _phone(tester, const Size(320, 568));
+    for (final (role, names) in const [
+      (RoleId.werewolf, ['Christopherina Woods', 'Bartholomew Longname']),
+      (
+        RoleId.minion,
+        ['Christopherina Woods', 'Philippa Ravenscroft', 'Bartholomew L.'],
+      ),
+    ]) {
+      final team = role == RoleId.minion
+          ? FaceTeam.minion(names)
+          : FaceTeam.werewolves(names);
+      await _pumpFace(
+        tester,
+        FaceContent([FacePage.role(team.steps(RoleText.of(role)))]),
+        const Size(272, 420),
+      );
+      expect(truncatedText(tester), isEmpty);
+      expect(brokenWords(tester), isEmpty);
+      final right = tester.getRect(find.byType(RoleStepsCard)).right;
+      for (final name in names) {
+        final card = find.ancestor(
+          of: _inFace(find.text(name)),
+          matching: find.byType(StepCard),
+        );
+        expect(tester.getRect(card).right, lessThanOrEqualTo(right + 0.5));
+      }
+    }
+  });
 
   testWidgets('a card too tall for its room stays at the reading floor, fades '
       'at its foot, and slides with the finger that holds it', (tester) async {
