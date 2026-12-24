@@ -470,22 +470,32 @@
     var c = eye.getImageData(0, 0, 1, 1).data;
     return c[0] > 205 && c[1] > 200;
   }
+  function brightestIn(canvas, x, y, w, h) {
+    var box = canvas.getBoundingClientRect(), k = canvas.width / box.width, most = 0;
+    eye.clearRect(0, 0, 8, 8);
+    eye.drawImage(canvas, (x - box.left) * k, (y - box.top) * k, w * k, h * k, 0, 0, 8, 8);
+    var all = eye.getImageData(0, 0, 8, 8).data;
+    for (var i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
+    return most;
+  }
+  function brightest(canvas, x, y, side) { return brightestIn(canvas, x - side / 2, y - side / 2, side, side); }
   function tableUnder() {
     var canvas = canvasIn(document.querySelector('flutter-view') || document.createElement('i'));
     var card = page.querySelector('.join'), row = page.querySelector('.you');
     if (!canvas || !card || !row) return false;
     card = card.getBoundingClientRect(); row = row.closest('.row').getBoundingClientRect();
-    return lightAt(canvas, card.left + 12, card.top + card.height / 2) && lightAt(canvas, row.right - 16, row.top + row.height / 2);
+    if (!lightAt(canvas, card.left + 12, card.top + card.height / 2) || !lightAt(canvas, row.right - 16, row.top + row.height / 2)) return false;
+    // The app decodes its pictures after its paper: the player's mark, and the lit window.
+    var village = front.querySelector('.box div').getBoundingClientRect(), mark = page.querySelector('.you').parentNode.querySelector('.tok').getBoundingClientRect();
+    var lit = brightest(canvas, village.left + village.width * .369, village.top + village.width * .807, 10);
+    return lit > 110 && brightest(canvas, mark.left + mark.width / 2, mark.top + mark.height / 2, mark.width * .7) > 130;
   }
   // The app's opening is dark above its title; every screen of the game has its picture there.
   function gameUnder() {
     var canvas = canvasIn(document.querySelector('flutter-view') || document.createElement('i'));
     if (!canvas) return false;
-    eye.clearRect(0, 0, 8, 8);
-    eye.drawImage(canvas, 0, 0, canvas.width, canvas.height * .4, 0, 0, 8, 8);
-    var all = eye.getImageData(0, 0, 8, 8).data, most = 0;
-    for (var i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
-    return most > 80;
+    var box = canvas.getBoundingClientRect();
+    return brightestIn(canvas, 0, 0, box.width, box.height * .4) > 80;
   }
   function giveWay(place) {
     if (gone || (started && !place)) return;
