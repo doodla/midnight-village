@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -212,6 +213,23 @@ void main() {
         _app(const Mood(kind: MoodKind.day, scene: false)),
       );
       expect(Mood.composed, 2);
+    });
+
+    testWidgets('under a screen\'s own picture the night has no beam: no hard '
+        'edge anywhere on its ground', (tester) async {
+      const size = Size(390, 844);
+      final pixels = await _paint(tester, MoodKind.night);
+      final width = size.width.toInt();
+      var step = 0;
+      for (var y = 0; y < size.height.toInt(); y++) {
+        for (var x = 1; x < width; x++) {
+          final at = (y * width + x) * 4;
+          for (var c = 0; c < 3; c++) {
+            step = math.max(step, (pixels[at + c] - pixels[at - 4 + c]).abs());
+          }
+        }
+      }
+      expect(step, lessThanOrEqualTo(4));
     });
 
     testWidgets('what a frame draws is one image, with no blend over the '

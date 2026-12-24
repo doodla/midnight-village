@@ -22,8 +22,12 @@ import 'card_frame.dart';
 // the screen's content will be. The screen's data lands on it
 // (`SceneSwitcher.landed`).
 
-/// A game screen the table names with no game to draw it from (the screen
-/// table never says so): the night's ground and the wait.
+/// How far left of the middle the lantern of [GameWait] and [CardWait] hangs:
+/// clear of the night village's spire, its swing included.
+const _besideTheSpire = 40.0;
+
+/// A night this phone missed the deal of, or a game of no known stage, that
+/// cannot be read: the night's ground and the wait.
 class GameWait extends StatelessWidget {
   const GameWait({super.key, required this.failing, required this.onRetry});
 
@@ -36,7 +40,12 @@ class GameWait extends StatelessWidget {
     dress: Dress.paper,
     body: Align(
       alignment: Alignment.topCenter,
-      child: Waiting(failing: failing, onRetry: onRetry, centred: true),
+      child: Waiting(
+        failing: failing,
+        onRetry: onRetry,
+        centred: true,
+        aside: _besideTheSpire,
+      ),
     ),
   );
 }
@@ -54,8 +63,12 @@ class CardWait extends StatelessWidget {
   Widget build(BuildContext context) => CardFrame(
     dress: Dress.paper,
     countdown: null,
-    board: (context, room) =>
-        Waiting(failing: failing, onRetry: onRetry, centred: true),
+    board: (context, room) => Waiting(
+      failing: failing,
+      onRetry: onRetry,
+      centred: true,
+      aside: _besideTheSpire,
+    ),
   );
 }
 

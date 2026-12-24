@@ -36,6 +36,7 @@ class Waiting extends StatefulWidget {
     this.failing = false,
     this.onRetry,
     this.centred = false,
+    this.aside = 0,
   });
 
   /// The fetch is failing and being made again.
@@ -47,6 +48,10 @@ class Waiting extends StatefulWidget {
   /// The lantern in the middle (hung from a band or a picture's edge), else
   /// at the start (under a headline).
   final bool centred;
+
+  /// How far left of its place the lantern hangs, clear of what the picture
+  /// behind it has there; "Try again" stays where it is.
+  final double aside;
 
   @override
   State<Waiting> createState() => _WaitingState();
@@ -92,7 +97,10 @@ class _WaitingState extends State<Waiting> with LostRegistration {
             child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
           )
         : null;
-    final lantern = HangingLantern(lit: !failing, down: _signed || failing);
+    final lantern = Transform.translate(
+      offset: Offset(-widget.aside, 0),
+      child: HangingLantern(lit: !failing, down: _signed || failing),
+    );
     return Semantics(
       container: true,
       liveRegion: true,
