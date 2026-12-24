@@ -80,9 +80,9 @@ Object? _shown(Object? held) => switch (held) {
       return queued == null ? withCurrent : withCurrent.withQueued(queued);
     }),
   ),
-  LobbyState(:final table) => (
-    held.copyWith(table: TableSettings.none),
-    jsonEncode(table.raw),
+  final LobbyState lobby => (
+    lobby.copyWith(table: TableSettings.none),
+    jsonEncode(lobby.table.raw),
   ),
   _ => held,
 };
