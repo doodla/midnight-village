@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_client.dart';
@@ -73,6 +74,8 @@ AuthenticatedClient authenticatedClient(Ref ref) {
       baseUrl: Env.apiUrl,
       interceptor: interceptor,
       now: ref.watch(clockProvider),
+      browserAsksFirst:
+          kIsWeb && browserAsksFirst(Uri.base, Uri.parse(Env.apiUrl)),
     ),
   );
 }

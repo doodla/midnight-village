@@ -91,18 +91,35 @@ class LiveGameSetup {
   /// game's socket, for a test of what the notifier does with it (a resume
   /// verifying it); otherwise [ws] is the socket's stream and the connection
   /// is driven by hand ([drop], [back], ...).
+  ///
+  /// [browserAsksFirst]: a browser on another host than the server's, whose
+  /// asking ahead is answered.
   factory LiveGameSetup.create(
     Map<String, dynamic> me, {
     DateTime Function()? clock,
     Duration Function()? stopwatch,
     HealTiming timing = testHealTiming,
     ReconnectingWebSocket? socket,
+    bool browserAsksFirst = false,
   }) {
     final userId = me['player_id'] as int;
     final http = MockHttpClient();
     final ws = MockWebSocketChannel();
-    final client = AuthenticatedClient.forTesting(dio: http.dio);
+    final client = AuthenticatedClient.forTesting(
+      dio: http.dio,
+      browserAsksFirst: browserAsksFirst,
+    );
     final gameId = me['game_id'] as String;
+    if (browserAsksFirst) {
+      for (final endpoint in ['action', 'ready', 'vote']) {
+        http.answer(
+          'OPTIONS',
+          '/onuw/games/$gameId/$endpoint/',
+          null,
+          offContract: true,
+        );
+      }
+    }
     final resumes = StreamController<int>.broadcast();
     final connection = StreamController<WebSocketConnectionState>.broadcast();
     final setup = LiveGameSetup._(
