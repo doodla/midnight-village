@@ -108,7 +108,7 @@ class PlayerNameSize extends InheritedWidget {
 /// - [sealed]: the vote locked on this player: a [PaperSeal] is stamped on
 ///   the token's lower corner (it lands once, unless the row opened already
 ///   sealed), and the paper turns dried-blood red with its words in bone
-///   (owner, 22 November 2026: "red row and seal"), cut in on the frame of
+///   (the owner's choice, 22 November 2026), cut in on the frame of
 ///   the lock (a tween would pass through a grey no ink reads on). Never a fill of the screen's
 ///   amber.
 /// - [stretch]: how much taller than its size the row stands, where the

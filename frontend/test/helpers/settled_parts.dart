@@ -12,10 +12,9 @@ import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
     show RenderRevealPaint;
 
 // Nothing that is on the screen moves unless it is the thing being touched
-// (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
-// name field also drops" and "things jump when the page loads and settles").
-// Two rules, which the screen sweep holds every catalogue state to
-// (sweep_run.dart):
+// (28 November 2026, on 01 in Chrome on a Pixel: a tap elsewhere moved the name
+// field, and parts shifted while the page was opening). Two rules, which the
+// screen sweep holds every catalogue state to (sweep_run.dart):
 // - [touchProblems]: a finger down anywhere presses at most one part, the one
 //   under it, never a text field, and moves no other part on the screen in
 //   the frames it is down; and a finger on anything that takes a tap or a

@@ -1,8 +1,8 @@
 // Guard file: a change here needs its line in the pull request (tool/guard_edits.py).
-// The one clock (the owner, 28 November 2026: "The timers up top are all
-// different styles and widths"). Every state the screen sweep holds (from the
-// catalogue, sweptEntries()) is pumped at the owner's phone's size and two
-// text sizes, and:
+// The one clock (28 November 2026: one style and one width on every timed
+// screen). Every state the screen sweep holds (from the catalogue,
+// sweptEntries()) is pumped at the owner's phone's size and two text sizes,
+// and:
 // - a state the server times (its /me/ has a deadline) shows a ClockBanner;
 // - no clock is drawn but the ClockBanner (every ClockTick is inside one);
 // - the banner runs edge to edge from the top of the screen, and is the size

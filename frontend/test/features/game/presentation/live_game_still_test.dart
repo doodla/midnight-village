@@ -1,9 +1,8 @@
-// A game state that did not change tells nobody (the owner, 24 November
-// 2026: "it felt like I was watching a ppt"; measured, every poll of an
-// unchanged `/me/` past a deadline drew the whole screen again). The state is
-// set only when it differs (`LiveGameNotifier._set`, `LiveGame.==`,
-// `GameMe.==`), so a poll, a heal, a failed retry or a known presence asks
-// for no frame.
+// A game state that did not change tells nobody (24 November 2026: needless
+// redraws made the game look jerky; measured, every poll of an unchanged `/me/`
+// past a deadline drew the whole screen again). The state is set only when it
+// differs (`LiveGameNotifier._set`, `LiveGame.==`, `GameMe.==`), so a poll, a
+// heal, a failed retry or a known presence asks for no frame.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/domain/game_event.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';

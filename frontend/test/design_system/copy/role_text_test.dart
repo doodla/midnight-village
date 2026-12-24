@@ -8,10 +8,9 @@ import 'package:midnight_village/design_system/primitives/role_rules.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/truncated_text.dart';
 
-// The role text's shape (owner, 24 November 2026, on 04: "There's a double
-// label as well" and "different formatting so it's easier to parse"): a tag
-// that never repeats the name, then the same rows for every role, then the
-// shared line.
+// The role text's shape (24 November 2026, on 04: laid out to be read at a
+// glance, with nothing said twice): a tag that never repeats the name, then the
+// same rows for every role, then the shared line.
 
 void main() {
   test('no role\'s tag is its own name; red only for the Werewolf team', () {

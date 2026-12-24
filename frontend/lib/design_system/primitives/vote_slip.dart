@@ -31,7 +31,7 @@ import 'you_tag.dart';
 /// - [picked]: lifted, with the paper mark on its corner (in a picked tag's
 ///   navy wax, so it stands off the bone): chosen, not yet final (the amber
 ///   plaque under the board still asks to give it).
-/// - [sealed]: the vote given to this row (the owner's red row and seal,
+/// - [sealed]: the vote given to this row (the owner's choice,
 ///   22 November 2026): the slip is cut in dried-blood red with bone words,
 ///   and a [PaperSeal] lands on the sigil's lower corner (in place at once on
 ///   a slip that opened sealed). The one red here that is not the Werewolf

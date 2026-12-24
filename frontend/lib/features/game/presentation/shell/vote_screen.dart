@@ -99,7 +99,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// another moves it. On the cobbles the one plaque: "Pick a name" in the kit's
 /// locked form while there is no pick (a tap nudges the slips), then "Vote for
 /// {name}" in amber. Given, the row turns dried-blood red with a seal stamped
-/// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
+/// on its sigil (the owner's choice, 22 November 2026) and the plaque
 /// rests as a check and how many have voted (this phone's own counted at once;
 /// the count is under the plaque's words in every other state). A player still
 /// to vote has the hourglass at their row's end, one who left "Left", one who

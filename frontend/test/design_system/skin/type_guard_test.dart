@@ -4,11 +4,12 @@ import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import '../../helpers/lib_scan.dart';
 
-// The type scale is the owner's choice of 23 November 2026 ("Tight sizes, but
-// keep the serif names"; docs/design/type-audit.md). It has one home: the skin's
-// type roles. This guard fails when a text size, weight or face is set anywhere
-// else in lib/, so a number cannot sneak back in; the caps per role are in
-// skin_contract_test.dart ("every type role is inside the scale's caps").
+// The type scale is the owner's choice of 23 November 2026 (few sizes, all
+// small, names in the serif; docs/design/type-audit.md). It has one home: the
+// skin's type roles. This guard fails when a text size, weight or face is set
+// anywhere else in lib/, so a number cannot sneak back in; the caps per role
+// are in skin_contract_test.dart ("every type role is inside the scale's
+// caps").
 
 /// The one file that defines the tokens: the only place a text size, weight or
 /// face is a number.

@@ -14,7 +14,7 @@ Nobody reads twenty answers to trust them, so this does:
   and its file is to be sorted again;
 - a comment the change added that no kept row covers is missing, and its file too;
 - a deletion of a line that is always kept (a Guard file marker, a generated header,
-  a link to the specs, the design or the owner's feedback, a licence) becomes a keep,
+  a link to the specs, the design, a licence) becomes a keep,
   and a deletion of a lint suppression becomes a review: removing one changes the code.
 - the same words in one change get one verdict, the most careful one given (keep, then
   review, then delete);

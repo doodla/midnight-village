@@ -194,13 +194,14 @@ TextStyle _figtree(
   letterSpacing: em * size,
 );
 
-// The type scale: the owner's choice of 23 November 2026 ("Tight sizes, but keep
-// the serif names"; `docs/design/type-audit.md`). Names 16, screen questions
-// 24, body 14, buttons 15, labels 12; nine sizes besides the timers and the
-// role on a held face, which stay as big as the mocks drew them (they are read
-// across the table). A mock's bigger number is never copied: the cap per role
-// is in `test/design_system/skin/type_guard_test.dart`. Names stay in the
-// display serif (the paper's voice); buttons and small text are the text face.
+// The type scale: the owner's choice of 23 November 2026 (few sizes, all
+// small, and names in the serif; `docs/design/type-audit.md`). Names 16, screen
+// questions 24, body 14, buttons 15, labels 12; nine sizes besides the timers
+// and the role on a held face, which stay as big as the mocks drew them (they
+// are read across the table). A mock's bigger number is never copied: the cap
+// per role is in `test/design_system/skin/type_guard_test.dart`. Names stay in
+// the display serif (the paper's voice); buttons and small text are the text
+// face.
 final _type = SkinType(
   heroTitle: _gloock(36, height: 1, em: -0.02), // S01 (mock 46)
   heroCode: _gloock(28, height: 1, em: 0.08), // S02 (mock 46)

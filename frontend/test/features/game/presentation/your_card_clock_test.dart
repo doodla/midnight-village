@@ -9,12 +9,11 @@ import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart';
 
-// 04's clock (the owner, 24 November 2026: "there's no timer in some stages,
-// even though there's one under the hood"): the look stage's time left, by
-// the server's deadline, in every state of the screen. A table that sets
-// no look length has no look stage (the night opens at its first window),
-// so 04 always has a deadline (stage_clock_test.dart holds the samples to
-// it).
+// 04's clock (24 November 2026: a stage the server times is a stage the phone
+// counts down): the look stage's time left, by the server's deadline, in every
+// state of the screen. A table that sets no look length has no look stage (the
+// night opens at its first window), so 04 always has a deadline
+// (stage_clock_test.dart holds the samples to it).
 
 /// The seconds the 04 clock reads, or null when there is none.
 int? _shown(WidgetTester tester) {

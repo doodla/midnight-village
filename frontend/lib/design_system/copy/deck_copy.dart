@@ -36,9 +36,8 @@ abstract final class DeckCopy {
   static const off = Words._('Off');
 
   /// Back to 02: an action, always. With the wrong number of cards the first
-  /// "Done" (or Back) stays and nudges the count; the second leaves (the
-  /// owner, 23 November 2026, left this page with 12 cards for 8 and found a
-  /// button she could not press on the page after it).
+  /// "Done" (or Back) stays and nudges the count; the second leaves.
+  /// So nobody reaches a table that cannot start without having seen why.
   static const done = Words._('Done');
 
   /// By the count, in the player's words: the cards in the deck of the cards

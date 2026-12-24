@@ -16,7 +16,7 @@ This game's type has been too big. Fix hierarchy with fewer sizes and bigger jum
 The decided scale: names 16, questions 24, body 14, labels 12;
 only the timer and your own role name are large.
 
-The bar is a game that could win game-of-the-year awards.
+Hold it to the standard of the best phone games.
 Judge what a player sees, cold: open the contact sheet first, single pictures only when you need a closer look.
 Never open code, specs or docs, except the list of what blocks below.
 

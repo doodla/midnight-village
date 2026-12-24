@@ -9,14 +9,13 @@ import '../skin/skin.dart';
 import 'fit_line.dart';
 
 /// A role's text under its name, the one layout on the 04 face, the role
-/// sheet (03b) and every card that tells a role (owner, 24 November 2026: "I'd
-/// like the copy updated with different formatting so it's easier to
-/// parse"): each part a row, its small label ("Night", "Vote", "Wins") in a
-/// column of its own and its short lines beside it, one line per case; then,
-/// after more room and across the whole width, the shared line ("You are
-/// your last card."), a rule of the game rather than of this role. Form, not
-/// words, parts them: the labels' column, the room between rows, the label's
-/// small bold type.
+/// sheet (03b) and every card that tells a role (24 November 2026: laid
+/// out so each part is found at a glance): each part a row, its small label
+/// ("Night", "Vote", "Wins") in a column of its own and its short lines beside
+/// it, one line per case; then, after more room and across the whole width, the
+/// shared line ("You are your last card."), a rule of the game rather than of
+/// this role. Form, not words, parts them: the labels' column, the room between
+/// rows, the label's small bold type.
 ///
 /// The lines are in [body] (its colour is the ink of everything here); the
 /// labels in the skin's tag type, level with their first line. Where the

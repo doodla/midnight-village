@@ -80,8 +80,7 @@ void main() {
       reason: 'the poll did ask, again and again',
     );
     // A frame is drawn whole on the web (CanvasKit): an answer that changed
-    // nothing draws none (the owner, 24 November 2026: "it felt like I was
-    // watching a ppt").
+    // nothing draws none (24 November 2026).
     expect(frames, 0);
     await setup.close(tester);
   });

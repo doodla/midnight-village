@@ -9,8 +9,7 @@ import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
 import '../../../helpers/said.dart';
 
-// Leaving 02, every answer a recorded server payload. The owner's report
-// ("If I leave the game it says 'Not sent, try again.'"): a leave that
+// Leaving 02, every answer a recorded server payload. A leave that
 // reached the server is never "Not sent.": an answer slower than the phone
 // waits is checked with the server (`/me/table/`), a second
 // leave that finds the phone gone counts as left, and with no answer at all

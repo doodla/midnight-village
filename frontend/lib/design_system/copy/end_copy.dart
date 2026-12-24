@@ -93,7 +93,7 @@ abstract final class EndCopy {
 
   /// The stamp on a card whose player has marked "Play again" (and on their
   /// Play again, once marked), and on one whose player has left the table:
-  /// the owner's words, read across a table.
+  /// short enough to read across a table.
   static const againTag = Words._('Go again');
   static const leftTag = Words._('Left the game');
 

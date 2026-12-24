@@ -28,8 +28,8 @@ class DeckView extends StatefulWidget {
   final Dress? dress;
 
   /// The dress the live screen has: the host steps from the table (paper) to
-  /// here, so it is paper too (the owner, 23 November 2026: "some are paper,
-  /// some are not").
+  /// here, so it is paper too (23 November 2026: the look never changes
+  /// between one step and the next).
   static const defaultDress = Dress.paper;
 
   final LobbyState lobby;

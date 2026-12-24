@@ -459,8 +459,7 @@ class _Portrait extends StatelessWidget {
         },
       ),
     );
-    // A role's art is never cropped (owner, 24 November 2026: "scale the
-    // image so the whole thing sits and showed in the frame"): its window
+    // A role's art is never cropped (24 November 2026): its window
     // takes the art's own shape, as large as the room allows, the paper
     // showing beside it. The moon is a scene, cut around its moon.
     return switch (portrait) {

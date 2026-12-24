@@ -62,7 +62,7 @@ List<Color> _colours(Ground g) => [
 ];
 
 /// The type scale's caps, one per kind of text: the owner's choice of 23
-/// November 2026 ("Tight sizes, but keep the serif names"; the audit is
+/// November 2026 (few sizes, all small, names in the serif; the audit is
 /// `docs/design/type-audit.md`). A role may not grow past its kind's max, so
 /// a mock's bigger number is converted at the cap, never copied ("the mock
 /// says 26; the cap says 16"); nor shrink under its min.

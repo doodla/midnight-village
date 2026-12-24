@@ -12,11 +12,11 @@ import '../../helpers/finger.dart';
 import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 
-/// A screen's main action never sits silently disabled (the owner, 23
-/// November 2026: a dimmed "Deal to 5" and no word of why). The buttons do not
-/// take an `onPressed` of null (a type error), and this test is the second
-/// lock: it reads every call of the two button classes in `lib/` and fails on
-/// a null, or a choice that can come out null, handed to `onPressed`.
+/// A screen's main action never sits silently disabled (23 November 2026: a
+/// button that cannot be taken yet says the reason). The buttons do not take an
+/// `onPressed` of null (a type error), and this test is the second lock: it
+/// reads every call of the two button classes in `lib/` and fails on a null, or
+/// a choice that can come out null, handed to `onPressed`.
 void main() {
   group('no main button is bare-disabled', () {
     final calls = RegExp(r'\b(PrimaryButton|SecondaryButton)(\.\w+)?\(');

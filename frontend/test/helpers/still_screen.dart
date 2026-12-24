@@ -7,11 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 
-// A still screen asks for no frames (the owner, 24 November 2026: "The game
-// was very choppy", "it felt like I was watching a ppt"; measured, a screen
-// waiting on a player kept the phone 25 to 100% busy drawing itself whole,
-// and a tap's first frame waited behind those). Two rules, which the screen
-// sweep holds every catalogue state to (sweep_run.dart):
+// A still screen asks for no frames (24 November 2026: the game did not
+// run smoothly; measured, a screen waiting on a player kept the phone 25 to
+// 100% busy drawing itself whole, and a tap's first frame waited behind those).
+// Two rules, which the screen sweep holds every catalogue state to
+// (sweep_run.dart):
 // - [watchAtRest]: the state at rest, pumped for [restWindow] (with the
 //   tests' fast healing timings, so a poll of an unchanged answer that
 //   redraws anything shows many times), asks for frames only from a source

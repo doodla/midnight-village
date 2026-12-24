@@ -17,8 +17,8 @@ import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/table_setup.dart';
 
-// The owner, 24 November 2026: "Someone starts the game and it takes forever
-// for my screen to update. Same with restarts as well." ("5-7 seconds ish").
+// The other phones used to follow the host's tap 5 to 7 seconds late
+// (24 November 2026).
 //
 // Every phone at the table is in the game about a second after the host's
 // tap, on the deal and on play again:

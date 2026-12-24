@@ -12,7 +12,7 @@ import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/table_setup.dart';
 import '../../../helpers/said.dart';
 
-// The owner's report ("If I leave the game it says 'Not sent, try again.'"):
+// Leaving a table once showed "Not sent." on 01, though the leave had worked:
 // a failure of 01's own request is 01's. Once the phone is at a table it is
 // gone, so it can never show up after a Leave as a failure of something
 // that worked. (The other cause, a seat taken but reported as "Not sent."

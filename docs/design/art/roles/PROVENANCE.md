@@ -12,8 +12,8 @@ round each night role's face (`frontend/tool/skin_art.py`, FACES: centre and sid
 
 ## The owner's choice (23 November 2026)
 
-The first Werewolf portrait was not dangerous enough. Shown five redraws (A to E), the owner chose the lunging one,
-liked the cold stare and the snarl too, and wanted them randomised in the game, as the card backs are. So C is `werewolf_lunge`,
+The first Werewolf portrait lacked menace. Of five redraws (A to E) he chose the lunging one, and kept the cold
+stare and the snarl too: the game picks among the three at random, as it does the card backs. So C is `werewolf_lunge`,
 B is `werewolf_stare`, A is `werewolf_snarl`; D (the turning) and E (the
 moon silhouette) were not kept, and the old werewolf.jpg is gone.
 

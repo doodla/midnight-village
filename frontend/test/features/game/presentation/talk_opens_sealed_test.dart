@@ -1,8 +1,8 @@
-// The talk opens with My night sealed, for every role (owner, 29 November
-// 2026: "Hide it until I hold"): from the dawn's first frame to rest, nobody
-// beside the phone can read its night from it. Held, it shows; let go, it
-// hides; the first hold is the ack. Nothing on it at rest tells a role that
-// woke from one that slept: the seal stirs for the unlearned hold alone.
+// The talk opens with My night sealed, for every role (29 November
+// 2026): from the dawn's first frame to rest, nobody beside the phone can read
+// its night from it. Held, it shows; let go, it hides; the first hold is the
+// ack. Nothing on it at rest tells a role that woke from one that slept: the
+// seal stirs for the unlearned hold alone.
 
 import 'dart:math' as math;
 
@@ -79,8 +79,7 @@ Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;
 
 /// 08 before a hold, under each recorded night against another seat at its
 /// table (one that slept, when the table has one): the same in every frame,
-/// and after a short tap or a hold on any part (owner, 29 November 2026:
-/// "Hide it until I hold").
+/// and after a short tap or a hold on any part (29 November 2026).
 final _sealed = SameForEveryRole(
   what: '08 before a hold',
   slept: (role) => (recordedMe(role)['night_results'] as List).isEmpty,

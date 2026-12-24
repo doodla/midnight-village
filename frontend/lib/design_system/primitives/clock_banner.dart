@@ -23,11 +23,10 @@ export 'countdown.dart' show Countdown, StageShare;
 /// The one clock of the game, across the top of every timed screen (put it
 /// in `ScreenFrame.topSlot`): the screen's [title] at the left, the time
 /// left at the right, and, dressed up, a candle after it that burns down
-/// with the share of the stage left (the owner, 28 November 2026:
-/// "The timers up top are all different styles and widths"; 29 November:
-/// "Drop the underlines. Why is the candle gone?"). Dressed up it is a torn
-/// paper banner, pinned, over whatever the screen has behind it; plain, a
-/// strip of night with no candle.
+/// with the share of the stage left (28 November 2026: one style and one width
+/// on every screen; 29 November: no line under it, and the candle stays).
+/// Dressed up it is a torn paper banner, pinned, over whatever the screen has
+/// behind it; plain, a strip of night with no candle.
 ///
 /// Only the words of [title] change from screen to screen. The banner is as
 /// wide as the screen and as high as two lines of a title at the text size

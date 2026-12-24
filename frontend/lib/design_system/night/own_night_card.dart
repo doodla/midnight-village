@@ -8,8 +8,8 @@ import '../skin/dress.dart';
 
 /// The player's own card on the night board, "You": face down, the same card
 /// back 04 shows, in the place and at the size of a table card. Nothing on it
-/// or in what it says to a screen reader names the role (owner, 28 November
-/// 2026: "the own role card should be hidden as well"); the role is seen only
+/// or in what it says to a screen reader names the role (28 November
+/// 2026: no card on the board shows a role at rest); the role is seen only
 /// while the card is held (the board's `TeachingHold`, 04's hold), and the
 /// ring is on it only on a device that has never held a face, as on 04.
 class OwnNightCard extends StatelessWidget {

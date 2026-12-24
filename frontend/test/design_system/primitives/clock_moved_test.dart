@@ -6,8 +6,7 @@ import '../../helpers/pump_skinned.dart';
 
 /// When the server's clock is read again and moves, the clocks on screen
 /// read again at once, not at their own next tick. A clock never counts back
-/// up for the same deadline (owner, 28 November 2026: "Keeps jumping
-/// around"): only a new deadline shows more.
+/// up for the same deadline (28 November 2026): only a new deadline shows more.
 void main() {
   testWidgets('a clock reads again at once when the server clock moves, '
       'never counts up, and counts again when the deadline moves', (

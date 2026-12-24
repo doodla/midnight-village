@@ -1,2 +1,2 @@
 ## Directions
-The owner's lasting directions and what he ruled out, in his words, each dated.
+The owner's lasting directions and what they ruled out, as plain rules, each dated.

@@ -218,8 +218,7 @@ void main() {
         // So is a face-up Werewolf-team card of a night's story (08, held),
         // and a Werewolf-team face on the night order's rail (08).
         // And the owner's one other red: a vote's slip once it is LOCKED
-        // (22 November 2026, "red row and seal"), never a slip at rest,
-        // picked or dimmed.
+        // (22 November 2026), never a slip at rest, picked or dimmed.
         if (w is TagChip ||
             (w is VoteSlip && w.sealed) ||
             (w is DeckPile && w.role.team == TeamId.werewolf) ||

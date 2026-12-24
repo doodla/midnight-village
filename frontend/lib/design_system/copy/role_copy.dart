@@ -3,8 +3,8 @@ part of 'copy.dart';
 /// The role text (single source for the 04 face, 03b and the role name on
 /// faces): a tag; rows of a small label and short lines (at most two, one
 /// per case: "Night", the Hunter's "Vote", "Wins"); then the shared line,
-/// set apart as a rule of the game (owner, 24 November 2026: "different
-/// formatting so it's easier to parse").
+/// set apart as a rule of the game (24 November 2026: the layout, not more
+/// words, makes it quick to read).
 abstract final class RoleCopy {
   static const nightLabel = DeckCopy.night;
   static const voteLabel = DeckCopy.vote;
@@ -13,8 +13,8 @@ abstract final class RoleCopy {
   static const villageWins = Words._('A Werewolf dies.');
   static const villageNoWerewolf = Words._('No Werewolf player: nobody dies.');
 
-  // Tags. Never a role's own name (owner, 24 November 2026: "a double
-  // label"): the Werewolf team's is "Werewolf team" (`RoleCopy.werewolfTeam`).
+  // Tags. Never a role's own name, which is already under the tag: the
+  // Werewolf team's is "Werewolf team" (`RoleCopy.werewolfTeam`).
   static const village = Words._('Village');
   static const alone = Words._('Alone');
   static const copies = Words._('Copies');

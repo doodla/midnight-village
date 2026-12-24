@@ -21,10 +21,10 @@ import '../../../helpers/said.dart';
 // or a recorded refusal, with this table's values.
 //
 // What it catches:
-// - The owner's decision: "hidden enable so it's not visible to everyone".
-//   An ordinary host sees no word of it on 02 or 03; a tap on "Players"
-//   does nothing; only a hold on the word itself switches them on (not the
-//   room beside it), and the Practice row answers the hold at once.
+// - The switch is hidden (the owner's decision). An ordinary host sees no word
+//   of it on 02 or 03; a tap on "Players" does nothing; only a hold on the word
+//   itself switches them on (not the room beside it), and the Practice row
+//   answers the hold at once.
 // - A hold switches them off only with none seated: a resting thumb never
 //   removes everyone.
 // - Once on, plain controls: the stepper seats them one at a time, each

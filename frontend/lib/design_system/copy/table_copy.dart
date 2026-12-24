@@ -13,8 +13,8 @@ abstract final class TableCopy {
   /// words for a budget of 7; the strip it sits on names the deck.
   static const editDeck = Words._('Edit');
 
-  /// The table's one primary button (owner, 23 November 2026: "Just say
-  /// 'Start the game' or whatever"; it said "Deal to {n}"). When it cannot be
+  /// The table's one primary button, in plain words (23 November 2026: never a
+  /// term of the app's own, such as "Deal to {n}"). When it cannot be
   /// taken it says what to do, and tapping it does it: [needPlayers],
   /// [needMore] (the friends are the way in: the code is above), or the deck's
   /// fix ([DeckCopy.addCard] and its kin, which opens 03). Never the same

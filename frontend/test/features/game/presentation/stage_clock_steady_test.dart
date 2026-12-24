@@ -15,8 +15,7 @@ import '../../../helpers/live_game_setup.dart';
 // the app coming back, and the phone's own clock set 20 s forward and later
 // 20 s back (automatic time sync, a hand on the settings). After each, the
 // clock the phone shows must be within a second of the true time left and
-// never more than it showed before (owner, 28 November 2026: "The timer is
-// fucked. Keeps jumping around").
+// never more than it showed before (28 November 2026).
 
 void main() {
   final night = ContractSamples.map('ws/game/me_night')['me'] as Map;

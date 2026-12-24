@@ -13,9 +13,8 @@ import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 
 import 'screen_sweep.dart';
 
-// A stage the server times is a stage the phone counts down (the owner, 24
-// November 2026: "there's no timer in some stages, even though there's one
-// under the hood"; 04 had a deadline and no clock). Two halves:
+// A stage the server times is a stage the phone counts down (24
+// November 2026: 04 had a deadline and no clock). Two halves:
 // - [stageClockProblems], a rule the screen sweep holds every catalogue state
 //   to (sweep_run.dart): a game screen the shell shows from a `/me/` that
 //   carries a `deadline` draws a clock with its number, on the screen, and

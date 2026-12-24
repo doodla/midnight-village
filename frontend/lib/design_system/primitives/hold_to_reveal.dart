@@ -39,8 +39,7 @@ class HoldPress extends InheritedWidget {
 /// shows until the player presses; [face] is drawn as a role card
 /// ([HeldFace]). [inPlace] (04, the card in your hand): the card turns over
 /// where it is, filling the cover's own frame, like a piece of paper
-/// ([PaperFlip]: a cut with reduce motion; product owner: a friendly game,
-/// the card flips under the thumb), with a light vibration as the face
+/// ([PaperFlip]: a cut with reduce motion), with a light vibration as the face
 /// lands. Otherwise the face is drawn above the touch point,
 /// as large as fits there (below it, clear of the thumb, when above has
 /// less room).
@@ -48,8 +47,8 @@ class HoldPress extends InheritedWidget {
 /// - The face shows [holdDelay] after the press and hides on release, however
 ///   long it is held (no cap: spec section 8).
 /// - [onRevealed] fires the moment the face shows: a reveal counts then (it
-///   learns the `hold` cue and opens gates), with no minimum time up (owner,
-///   8 December 2026: once they see it, allow them to ready up). The face is
+///   learns the `hold` cue and opens gates), with no minimum time up
+///   (8 December 2026: one look is enough to be ready). The face is
 ///   timed from the finger, by the pointer events' own times
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still shows it, and counts it, for a hold of [holdDelay].

@@ -11,7 +11,7 @@ import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart';
 
 /// A result settled at the choose opens on the night board by itself, once
-/// (owner, 25 November 2026: "It should show when the person selects").
+/// (25 November 2026: at the choice, not at the close of the window).
 
 Finder get _held => find.byType(HeldFace);
 

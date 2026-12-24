@@ -1,11 +1,11 @@
-// The deck's portraits outrank the night rail (#340; the owner, 28 November
-// 2026: "The images are all gone dude"). Every `/me/` the server recorded in
-// the talk, on every phone of the sweep at every text size: at rest the rail
-// is drawn exactly where its width costs no pile the portrait the board's
-// whole width draws and pushes no pile the whole width shows out of view
-// (under the board's fade), and where it is whole over the players' tags (they
-// stand pinned under the deck and outrank it too); held, it is drawn, where
-// it stands at rest.
+// The deck's portraits outrank the night rail (#340; 28 November
+// 2026: a deck never loses its pictures to make room). Every `/me/` the server
+// recorded in the talk, on every phone of the sweep at every text size: at rest
+// the rail is drawn exactly where its width costs no pile the portrait the
+// board's whole width draws and pushes no pile the whole width shows out of
+// view (under the board's fade), and where it is whole over the players' tags
+// (they stand pinned under the deck and outrank it too); held, it is drawn,
+// where it stands at rest.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

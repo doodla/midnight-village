@@ -32,8 +32,8 @@ import 'waiting_tags.dart';
 /// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this
 /// phone's taps on it), the clock counting to the stage's deadline
 /// ([stageCountdown]: a second going by redraws the clock alone), "Ready to vote" sent through the game's outbox as a
-/// toggle. The talk opens with My night sealed (owner, 29 November 2026:
-/// "Hide it until I hold"); its results are acknowledged the first time it
+/// toggle. The talk opens with My night sealed, shown only by a hold
+/// (29 November 2026); its results are acknowledged the first time it
 /// is held. The talk ends
 /// on the server (everyone ready, or its deadline); this screen never
 /// decides it.
@@ -72,16 +72,16 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 }
 
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
-/// banner (the owner chose A on the board, 28 November 2026: "A. The banner
-/// from the other screens (adds "The village wakes")"); on the board, the
-/// deck in play (a tap or a hold on a pile opens the role; it alone scrolls
-/// where it must), under it every player's name on a tag
-/// ([BoardTags]: with the hourglass while still to go, flat and dim once
-/// ready, torn and dark for one who left), then "My night" sealed at the
-/// board's foot, its night shown on the board, from the top, only while it is
-/// held ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
-/// how many are ready under its words; once tapped, one line on quiet paper,
-/// a check and the count, tapped again to take it back; never locked.
+/// banner (the other screens' banner, titled [TalkCopy.headline]: the
+/// owner's choice, 28 November 2026); on the board, the deck in play (a tap or
+/// a hold on a pile opens the role; it alone scrolls where it must), under it
+/// every player's name on a tag ([BoardTags]: with the hourglass while still to
+/// go, flat and dim once ready, torn and dark for one who left), then "My
+/// night" sealed at the board's foot, its night shown on the board, from the
+/// top, only while it is held ([MyNightPanel]); on the cobbles the one amber
+/// "Ready to vote" with how many are ready under its words; once tapped, one
+/// line on quiet paper, a check and the count, tapped again to take it back;
+/// never locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck's

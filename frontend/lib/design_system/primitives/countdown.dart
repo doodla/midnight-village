@@ -11,9 +11,9 @@ import '../skin/dress.dart';
 /// clock held still (a picture, a test page). A screen hands one to its clock
 /// and never reads the seconds itself: only [ClockTick], inside a clock
 /// primitive (`ClockBanner`), does, so a second
-/// going by rebuilds and repaints the clock and nothing else (the owner, 24
-/// November 2026: "it felt like I was watching a ppt"; every screen with a
-/// clock drew itself whole once a second). `clock_users_test.dart` holds
+/// going by rebuilds and repaints the clock and nothing else (24
+/// November 2026: every screen with a clock used to draw itself whole once a
+/// second, and the game looked jerky). `clock_users_test.dart` holds
 /// [ClockTick] to the clock primitives; the screen sweep's rest rule
 /// (`test/helpers/still_screen.dart`) holds every screen to it at rest.
 @immutable

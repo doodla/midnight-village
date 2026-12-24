@@ -34,8 +34,7 @@ part 'same_for_every_role_frames.dart';
 // two-deals test. [sameForEveryRole] records a state under each recorded
 // role's `/me/` and fails on any difference from another seat at its table.
 // [ownCardProblems] holds the night board's own card to its face down rule
-// (owner, 28 November 2026: "I remember saying the own role card should be
-// hidden as well").
+// (28 November 2026).
 
 /// The recorded `/me/` samples whose name starts with [prefix]
 /// (`me_discussion_`: one per role and night the server records), by name.

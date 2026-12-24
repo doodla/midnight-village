@@ -1,10 +1,10 @@
 import '../../../core/update/new_build.dart' show Moment;
 import 'screen_table.dart';
 
-/// THE rule for when the app reloads itself to run a newer build (owner,
-/// 23 November 2026: an open app must not go on running old code; 24 November
-/// 2026: "Reload only when nobody waits"). One place; `NewBuild` asks it and
-/// nothing else decides.
+/// THE rule for when the app reloads itself to run a newer build (23
+/// November 2026: an app left open moves to the new code; 24 November 2026: but
+/// never at a moment that holds up the table). One place; `NewBuild` asks it
+/// and nothing else decides.
 ///
 /// Never while the player has something on its way or half done: [busy] (a
 /// night action, a vote or any `playerRequest` in flight, a tap not sent yet)

@@ -1,10 +1,10 @@
-// The talk's deck shows its portraits (the owner, 28 November 2026: "The
-// images are all gone dude"). Every `/me/` the server recorded in the talk,
-// whatever its deck, on every phone of the sweep from 360 x 780 up (the
+// The talk's deck shows its portraits (28 November 2026: a deck of eight
+// kinds of role had lost them all). Every `/me/` the server recorded in the
+// talk, whatever its deck, on every phone of the sweep from 360 x 780 up (the
 // owner's Pixel in Chrome, 411.43 x 784, among them) at the phone's own text
 // size: every pile has its portrait, and none is left alone on a row of its
-// own. The words alone are for a short phone
-// or large text, never for a deck whose words are wider than four to a row.
+// own. The words alone are for a short phone or large text, never for a deck
+// whose words are wider than four to a row.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

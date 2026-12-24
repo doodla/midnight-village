@@ -7,12 +7,12 @@ import 'theme_player.dart';
 /// All the logic of the game's sound, over a thin [AudioBackend], so it is
 /// tested without a browser (`docs/design/feel.md`, section 6).
 ///
-/// Performance first (the owner, 24 November 2026: "Every tap was delayed"):
-/// nothing here awaits on a tap's path. A cue fires in the same call as the
-/// tap or not at all; a theme variant that is not decoded yet is decoded on
-/// its first need and switched to when it is ready, while the music already
-/// playing goes on. Nothing throws: a failing backend is logged and skipped.
-/// The theme's voices and memory are [ThemePlayer]'s.
+/// Performance first (24 November 2026): nothing here awaits on a tap's path. A
+/// cue fires in the same call as the tap or not at all; a theme variant that is
+/// not decoded yet is decoded on its first need and switched to when it is
+/// ready, while the music already playing goes on. Nothing throws: a failing
+/// backend is logged and skipped. The theme's voices and memory are
+/// [ThemePlayer]'s.
 class SoundEngine {
   SoundEngine(
     this._backend,

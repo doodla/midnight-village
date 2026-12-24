@@ -100,8 +100,8 @@ class MyVote {
 ///
 /// Two are equal when they were read from the same body and carry the same
 /// taps and counts on it ([==]): a poll or a heal that brings back the
-/// `/me/` already shown changes nothing, so it redraws nothing (the owner,
-/// 24 November 2026: "it felt like I was watching a ppt").
+/// `/me/` already shown changes nothing, so it redraws nothing (24
+/// November 2026: needless redraws made the game look jerky).
 @immutable
 class GameMe {
   const GameMe._({

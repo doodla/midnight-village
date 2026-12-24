@@ -10,10 +10,10 @@ import '../../../helpers/art_decoded.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/table_setup.dart';
 
-// The owner (23 November 2026, the live app): on 03, the deck set-up page, with
-// no game yet, the Werewolf's tile and its card sheet showed an empty red
-// frame. Every role's portrait is painted from a real file here, with the real
-// asset bundle, on every page a player sees before any game.
+// On 03, the deck set-up page, with no game yet, the Werewolf's tile and its
+// card sheet once drew a frame with no picture in it (23 November 2026, the
+// live app). Every role's portrait is painted from a real file here, with the
+// real asset bundle, on every page a player sees before any game.
 
 final _lunge = SkinId.fallback.skin.art.role(RoleId.werewolf).path;
 

@@ -1,8 +1,9 @@
 # How the game feels: motion, touch, vibration and sound
 
-The principles every polish pass and every new screen keeps, and the owner's rulings behind them. The owner's bar
-(22 November 2026): a game that can win awards, where micro interactions matter; prettier and better to feel, without
-costing usability; with vibration. What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
+The principles every polish pass and every new screen keeps, and the owner's rulings behind them. The standard
+(22 November 2026): the finish of the best phone games, down to the smallest touch. Looks and feel never
+make it harder to use; touches may vibrate (section 3).
+What moves and how is the code (`Motion`, `Pressable`, `Ambient`,
 `PhaseChange`; their doc comments) and its pictures (`just look`); where this page and
 `docs/specs/frontend/first-time-play.md` differ, the spec wins.
 
@@ -29,7 +30,7 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
 
 `Motion` in `frontend/lib/design_system/layout/space.dart`; read them, never write a literal. A pass that needs a
 new timing adds it to `Motion` first. Every loop goes through `Ambient`, every press through `Pressable`. The moon
-at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: the moon felt much bigger than the sun).
+at dawn is drawn at 0.85 of its cut (owner, 4 December 2026: so the two look alike in size).
 `Motion.nightfall` (2200 ms) is the dawn the other way: no sun, the table's own evening, the moon alone.
 `Motion.voteOpens` and `Motion.voteEnds` (2000 ms each) are the day going on and the dusk on the same stage.
 
@@ -41,8 +42,8 @@ neighbour who acted or what role someone holds.
 
 - Three strengths only: `tick` (a vote pick moving, taking back Ready), `light` (Ready to vote, giving a vote,
   nobody hanged), `thud` (each HANGED stamp; the one medium). No `heavyImpact`, no long vibrate.
-- Nothing vibrates when a card is held, turned or revealed. The owner, 23 November 2026: the vibration
-  after a reveal was disliked and went.
+- Nothing vibrates when a card is held, turned or revealed. The owner's
+  decision, 23 November 2026, a reveal included.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
@@ -82,8 +83,8 @@ owner sees them before the pass merges. A reviewer checks, yes or no:
 
 ## 6. Sound
 
-The owner asked for sound on 24 November 2026: a nice, eerie loopable main theme and proper effects. The same day he asked
-for a focus on performance, as every tap was delayed. So the rule: **sound never delays a start, a tap or a frame.**
+The game is to have sound (owner, 24 November 2026): an eerie main theme that loops, and effects. Speed comes
+first. So the rule: **sound never delays a start, a tap or a frame.**
 
 `Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; the theme has
 one owner, the shell; a cue starts in the same call as its tap or is dropped; hidden is silent. The engine's doc

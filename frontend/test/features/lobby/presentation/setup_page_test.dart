@@ -23,16 +23,16 @@ import '../../../helpers/table_setup.dart';
 // (`detail_seats_8_*`) with the values this table has: what the test checks
 // is that the screen shows the answer, never its own arithmetic.
 //
-// What it catches (the owner's confusions, 21 November 2026):
-// - "the card target followed whoever happened to be at the table and was
-//   never shown": at every tap the counter is the server's `have / need`
-//   for the number chosen, and the number is on screen.
-// - "the only feedback was a greyed button flipping between 'Add N cards'
-//   and 'Remove N cards'": no words of direction are ever on screen, and the
-//   button's label never changes, greyed or live.
-// - "I need to be able to edit everything and then wait for the number of
-//   people": the number is set with nobody else there; back on 02 "Deal to
-//   {n}" keeps its words and is live exactly when the server says `ok`.
+// What it catches (21 November 2026):
+// - a card target that moves with who is at the table, or is not shown: at
+//   every tap the counter is the server's `have / need` for the number chosen,
+//   and the number is on screen.
+// - a greyed button whose changing label is all that tells what to do: no words
+//   of direction are ever on screen, and the button's label never changes,
+//   greyed or live.
+// - a page that can only be finished once the players have come: the number is
+//   set with nobody else there; back on 02 "Deal to {n}" keeps its words and is
+//   live exactly when the server says `ok`.
 
 /// The table the stand-in server keeps: Tia's, with [present] here.
 class _Table {

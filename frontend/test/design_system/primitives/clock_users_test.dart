@@ -7,11 +7,10 @@ import '../../helpers/pump_skinned.dart';
 import '../../helpers/lib_scan.dart';
 import '../../helpers/still_screen.dart';
 
-/// Only a clock reads the seconds (the owner, 24 November 2026: "it felt
-/// like I was watching a ppt"; a screen that took the seconds was built,
-/// laid out and painted whole every second). A screen hands its clock a
-/// `Countdown`; `ClockTick`, which turns it into seconds, is used by the
-/// clock primitives and nothing else in `lib/`.
+/// Only a clock reads the seconds (24 November 2026: a screen that took the
+/// seconds was built, laid out and painted whole every second). A screen hands
+/// its clock a `Countdown`; `ClockTick`, which turns it into seconds, is used
+/// by the clock primitives and nothing else in `lib/`.
 const clockPrimitives = {
   'lib/design_system/primitives/countdown.dart':
       'the clock: turns a deadline into seconds',

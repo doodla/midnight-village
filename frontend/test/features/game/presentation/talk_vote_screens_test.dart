@@ -342,8 +342,8 @@ void main() {
 
     testWidgets('a night that told something opens the talk with My night '
         'sealed, nothing sent; the first hold shows it and acknowledges; let '
-        'go, it is gone; held again, the same night, no second ack (owner, 29 '
-        'November 2026: "Hide it until I hold")', (tester) async {
+        'go, it is gone; held again, the same night, no second ack (29 '
+        'November 2026)', (tester) async {
       final me = recordedMe('me_discussion_choose_seer');
       final s = await ShellSetup.pump(
         tester,
@@ -385,8 +385,7 @@ void main() {
     });
 
     testWidgets('My night shows in the same place wherever the note is held, '
-        "from the board's top (the owner, 23 Nov 2026: \"it shows up in a "
-        'different spot"; "the empty space up top")', (tester) async {
+        "from the board's top, with no gap over it", (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_talk_results_seen'),

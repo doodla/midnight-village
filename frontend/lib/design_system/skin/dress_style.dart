@@ -8,8 +8,8 @@ import 'dress.dart';
 /// paper component's body. A component declares its part and never draws its
 /// own fill, edge, shadow or border on a paper screen.
 ///
-/// **The one language for paper** (the owner, 23 November 2026: "the paper look
-/// is so inconsistent"): paper pieces are flat matte paper with a deckled edge
+/// **The one language for paper** (23 November 2026: every paper piece on every
+/// screen follows it): paper pieces are flat matte paper with a deckled edge
 /// and the paper shadow of the screen's one light; NO strokes, outlines, inset
 /// lines or borders anywhere (the paper's shape and its shadow are its edge);
 /// no pin on a button (pins only where something is pinned to a board: a
