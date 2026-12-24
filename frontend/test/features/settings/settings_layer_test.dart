@@ -39,7 +39,7 @@ import '../../helpers/table_setup.dart';
 
 const _phones = [Size(360, 560), Size(411, 915)];
 
-/// The tallest status bar there is, and the tag 02 keeps under it.
+/// A tall status bar, and the height of a tag under it on 02.
 const _statusBar = 48.0;
 const _tag = 32.0;
 
@@ -261,7 +261,7 @@ void main() {
     await s.close(tester);
   });
 
-  // 02 keeps a small tag at its top middle, right under the status bar.
+  // The strip right under 02's status bar is kept for a small tag.
   for (final phone in _phones) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('02: the sheet with every row leaves the strip at the top '
