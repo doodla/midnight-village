@@ -439,10 +439,12 @@ for word, how in (("told", ()), ("kept", (False, True))):
 # Nobody there to end a talk with no clock: the ready ones' lines go, then Cal's, who is
 # not ready; Ada is back first, Cal last or never. And everyone gone in one moment; and
 # a phone that read the game and died before its socket.
-for word, cal in (
-    ("last_back", (12, 99)),
-    ("last_never", (12, None)),
-    ("at_once", (0, 99)),
+# The server's ping notices a dead line after 30 to 52 s: 25 s later is surely the last.
+for word, cal, ada in (
+    ("last_back", (12, 99), 87),
+    ("last_never", (12, None), 87),
+    ("later_never", (25, None), 90),
+    ("at_once", (0, 99), 87),
 ):
     EVENINGS[f"all_gone_{word}"] = {
         "players": FOUR,
@@ -450,9 +452,9 @@ for word, cal in (
             g(
                 *SAT,
                 all_gone={
-                    "Ada": (0, 87),
-                    "Bea": (0, 92),
-                    "Dan": (0, 95),
+                    "Ada": (0, ada),
+                    "Bea": (0, ada + 5),
+                    "Dan": (0, ada + 8),
                     "Cal": cal,
                 },
                 lengths={"discussion_seconds": 0, "disconnect_grace_seconds": 15},
@@ -558,6 +560,7 @@ SETS = {
     "no_clock": [
         "all_gone_last_back",
         "all_gone_last_never",
+        "all_gone_later_never",
         "all_gone_at_once",
         "reads_and_dies",
         "no_clock_vote",

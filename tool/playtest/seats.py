@@ -524,8 +524,9 @@ class Table:
         raise Fault(f"{who.name} left twice, and is still at the table 60 s later")
 
     async def stays_out(self, who):
-        """A phone that left shows the door, and nothing of the table's next game."""
-        end = time.time() + 45
+        """A phone that left shows the door, nothing of the table's next game, and does not
+        go after it either: a game it never read before it left."""
+        end, known = time.time() + 45, " ".join(k for _, k, _ in who.heard)
         while time.time() < end and who.absent:
             seen = await who.text()
             if any(
@@ -535,6 +536,12 @@ class Table:
                 await who.shot("in the next game")
                 self.fault(f"{who.name} left, and is shown the next game: {seen[:6]}")
                 return
+            for _, k, _ in who.heard:
+                asked = re.match(r"asked GET /onuw/games/([0-9a-f-]{36})/", k)
+                if asked and asked[1] not in known:
+                    self.fault(f"{who.name} left, and the phone asks for the next game")
+                    await who.shot("asks for the next game")
+                    return
             await asyncio.sleep(0.2)
 
     async def deal(self, roles, centre, lengths):

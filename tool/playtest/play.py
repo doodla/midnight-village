@@ -23,6 +23,8 @@ from lost import all_gone, gone, just_before, landed, last, still_open, table_ta
 from playwright.async_api import async_playwright
 from seats import Fault, Phone, Table
 
+READY = r"^Ready( \d+ of \d+ ready)?$"  # the count is read out with the button
+
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
@@ -95,6 +97,13 @@ async def choose(t, p, act):
     named = ", ".join(words)
     button = "Skip|Keep my card|Choose for me" if act is None else f"\\w[\\w ]* {named}"
     await p.tap(f"^({button})$")
+    if t.plan.get((p.name, "choice")) == ("hold_choose", False):
+        await p.wait("^Try again$", 30)  # offered while the app's own copy is out
+        await p.tap("^Try again$")
+        p.heard.append((time.time(), "bench", "Try again tapped"))
+        await asyncio.sleep(1)
+        t.note(f"{p.name}: Try again tapped, sees {(await p.text())[-3:]}")
+        await p.shot("tried again")
     if refused := getattr(p, "refused", None):
         await asyncio.wait_for(refused.wait(), 90)
         p.refused = None
@@ -189,7 +198,7 @@ async def look(t, p):
     await t.at(p, "card down")
     await p.shot("card down")
     await p.tap("Your card, hidden")
-    await p.wait("^Ready$", 20, on=True)
+    await p.wait(READY, 20, on=True)
     await p.shot("card up")
     if (p.name, "card up") in t.plan:
         await t.at(p, "card up")
@@ -199,7 +208,7 @@ async def look(t, p):
         await asyncio.sleep(t.pace)
     await last(t, p, "look")
     await just_before(t, p, "ready")
-    await p.tap("^Ready$")
+    await p.tap(READY)
     await asyncio.sleep(2)
     await p.shot("waiting")
     if (p.name, "ready") in t.plan:
@@ -219,8 +228,12 @@ async def talk(t, p):
     await p.shot("my night")
     await p.tap("My night|^You ")
     await last(t, p, "talk")
-    await p.tap("^Ready to vote")
-    await t.at(p, "ready to vote")
+    if (t.plan.get((p.name, "ready to vote")) or [""])[0] == "cut":
+        await just_before(t, p, "ready to vote")  # after it, a quick tap is through
+        await p.tap("^Ready to vote")
+    else:
+        await p.tap("^Ready to vote")
+        await t.at(p, "ready to vote")
     await landed(t, p, "talk")
     await gone(t, p, "talk over")
 

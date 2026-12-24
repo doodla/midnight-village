@@ -20,6 +20,16 @@ if [ "$(cat "$out/.stamp" 2>/dev/null)" != "$stamp" ]; then
     --dart-define=BUILD_COMMIT= --output "$out")
   echo "$stamp" > "$out/.stamp"
 fi
+# As frontend/tool/vercel_build.sh and then the live host: the app's own service worker, and
+# every file packed for app_server.py. A checkout from before either goes without.
+app="$out"
+if [ -f "$root/tool/phone_frames/pack.cjs" ]; then
+  app="$root/frontend/build/playtest_packed"
+  [ ! -d "$root/frontend/web_worker" ] || node "$root/frontend/web_worker/fill.cjs" "$out"
+  rm -f "$out/.stamp"
+  node "$root/tool/phone_frames/pack.cjs" "$out" "$root/frontend/vercel.json" "$app"
+  echo "$stamp" > "$out/.stamp"
+fi
 backend="" servers=()
 # Stops what this run started: the backend's whole process group, hard after a grace.
 cleanup() {
@@ -42,7 +52,7 @@ set +m
 iso="Cross-Origin-Opener-Policy: same-origin; Cross-Origin-Embedder-Policy: credentialless"
 app_server="$root/tool/phone_frames/app_server.py"
 for port in "$wasm" "$js"; do
-  uv run --quiet --no-project python -I "$app_server" serve "$out" "$port" "$iso" &
+  uv run --quiet --no-project python -I "$app_server" serve "$app" "$port" "$iso" &
   servers+=($!)
 done
 if [ -n "$h2" ]; then

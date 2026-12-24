@@ -149,7 +149,11 @@ async def landed(t, p, stage):
             verdict(t, p, stage, ends, tapped)
             return shown is None or me["phase"] == during
         seen = await p.text()
-        said = [w for w in seen if w.startswith((*offers, "Not sent"))]
+        # The count once the button is a check, and what is said at the player's own name.
+        more = r"\d+ of \d+ |.*\bYou\b.*(Still to go|Voted|Your vote)"
+        said = [
+            w for w in seen if w.startswith((*offers, "Not sent")) or re.match(more, w)
+        ]
         if said != shown:
             clock = next((w for w in seen if re.fullmatch(r"\d+ s|\d+:\d\d", w)), "?")
             t.note(f"{p.name}: {time.time() - began:.0f} s, clock {clock}, sees {said}")
@@ -237,7 +241,7 @@ async def all_gone(t, away):
         t.fault(
             f"{last.name} is gone for good, the others ready, and the talk stays open"
         )
-        await here[0].tap("^Ready ✓")
+        await here[0].tap(r"^Ready ✓|^\d+ of \d+ ready")
         await tap_ready(t, here[0])
     word = "ended it" if await over(time.time() - began + 20) else "did not end it"
     t.verdicts.append(
