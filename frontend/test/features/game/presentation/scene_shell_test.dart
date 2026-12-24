@@ -445,8 +445,11 @@ void main() {
       expect(find.byType(NightBoard), findsNothing);
       expect(find.byType(SkyStage), findsNothing);
       expect(find.byType(TalkScreen), findsOneWidget);
-      // The seal stirs as it opens (a night not yet seen), then all is still.
+      // The seal stirs as it opens (a night not yet seen) and the horn swings
+      // once (a strip not yet opened), then all is still.
       await tester.pump(SealedNote.stirTime);
+      await tester.pump(Motion.beat);
+      await tester.pump();
       expect(tester.hasRunningAnimations, isFalse);
       await s.close(tester);
     });
