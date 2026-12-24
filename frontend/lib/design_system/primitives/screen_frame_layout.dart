@@ -86,14 +86,10 @@ class _ScrollBodyState extends State<_ScrollBody> {
           onNotification: (note) => _measure(
             ScrollMetricsNotification(metrics: note.metrics, context: context),
           ),
-          child: ClipRect(
-            clipper: const _EndsOnly(),
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: EdgeInsets.only(bottom: widget.bottom),
-              clipBehavior: Clip.none,
-              child: widget.child,
-            ),
+          child: SingleChildScrollView(
+            controller: _scroll,
+            padding: EdgeInsets.only(bottom: widget.bottom),
+            child: widget.child,
           ),
         ),
       ),
@@ -117,22 +113,6 @@ class _ScrollBodyState extends State<_ScrollBody> {
         ),
     ],
   );
-}
-
-/// Cuts a scrolling body at its top and foot, never at its sides: a picked
-/// paper's mark hangs over its edge there.
-class _EndsOnly extends CustomClipper<Rect> {
-  const _EndsOnly();
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(-Space.gutter, 0, size.width + Space.gutter, size.height);
-
-  @override
-  Rect getApproximateClipRect(Size size) => getClip(size);
-
-  @override
-  bool shouldReclip(_EndsOnly old) => false;
 }
 
 /// A top slot at its own height, then the rest of [viewport] for the

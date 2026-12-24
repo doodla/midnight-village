@@ -295,34 +295,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the mark on a picked slip is whole where the rows scroll: it '
-        'hangs over the side, and they are cut at top and foot only', (
-      tester,
-    ) async {
-      final second = VoteView.votable(me)[1];
-      await pump(
-        tester,
-        const Size(360, 640),
-        1,
-        pick: VoteChoice.player(second.id),
-      );
-      expect(find.byType(FadingScroll), findsOneWidget);
-      final mark = tester.renderObject<RenderBox>(find.byType(PaperMark));
-      final drawn = mark.localToGlobal(Offset.zero) & mark.size;
-      final slip = tester.getRect(find.widgetWithText(VoteSlip, second.name));
-      expect(drawn.right, greaterThan(slip.right));
-      for (RenderObject at = mark; at.parent != null; at = at.parent!) {
-        final cut = at.parent!.describeApproximatePaintClip(at);
-        if (cut == null) continue;
-        final seen = MatrixUtils.transformRect(
-          at.parent!.getTransformTo(null),
-          cut,
-        );
-        expect(
-          seen.expandToInclude(drawn),
-          seen,
-          reason: '${at.parent.runtimeType} cuts the mark',
-        );
+    testWidgets('the mark on a picked slip is whole where the rows scroll, '
+        'whichever slip it is', (tester) async {
+      final choices = [
+        for (final seat in VoteView.votable(me)) VoteChoice.player(seat.id),
+        VoteChoice.noOne,
+      ];
+      for (final pick in choices) {
+        await pump(tester, const Size(360, 640), 1, pick: pick);
+        expect(find.byType(FadingScroll), findsOneWidget);
+        await tester.ensureVisible(find.byType(PaperMark));
+        await tester.pumpAndSettle();
+        final mark = tester.renderObject<RenderBox>(find.byType(PaperMark));
+        final drawn = mark.localToGlobal(Offset.zero) & mark.size;
+        for (RenderObject at = mark; at.parent != null; at = at.parent!) {
+          final cut = at.parent!.describeApproximatePaintClip(at);
+          if (cut == null) continue;
+          final seen = MatrixUtils.transformRect(
+            at.parent!.getTransformTo(null),
+            cut,
+          ).inflate(0.01);
+          expect(
+            seen.expandToInclude(drawn),
+            seen,
+            reason: '${at.parent.runtimeType} cuts the mark of $pick',
+          );
+        }
       }
     });
   });
