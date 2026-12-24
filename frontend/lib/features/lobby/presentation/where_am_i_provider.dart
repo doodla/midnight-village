@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show ProviderContainer, ProviderSubscription;
+    show ProviderSubscription;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/healing/healing.dart';
@@ -148,7 +148,7 @@ void seatFromServer(Ref ref, int userId, MyTable seat) {
 /// heal costs one `/me/table/` request before the screen moves, in
 /// whichever order its asks come. It never restarts a read that already
 /// answers the question:
-/// - [settledBy] (a lobby saying the table is in a game): the answer
+/// - [settledBy] (a lobby saying the table is in a game, or who hosts): the answer
 ///   held, or the read out when it lands (it is no slower than a new one),
 ///   is judged; asked again only when it does not settle it (a read that
 ///   names the game is enough, an older poll that says "waiting" is not).
@@ -171,13 +171,6 @@ void askWhere(Ref ref, {bool Function(MyTable? table)? settledBy}) {
   }
   if (settledBy != null && now.hasValue && settledBy(now.value)) return;
   ref.invalidate(myTableProvider);
-}
-
-/// [askWhere] from a widget (no question to compare with: a host change).
-void askWhereIn(ProviderContainer container) {
-  if (container.read(myTableProvider.exists)) {
-    container.invalidate(myTableProvider);
-  }
 }
 
 /// [seatFromServer] where nothing may hold `/me/table/` yet (01 signed out,

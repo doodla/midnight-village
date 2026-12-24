@@ -40,6 +40,35 @@ mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
     });
   }
 
+  /// The host, and the lobby's `rev`, [_followHost] last looked at.
+  (int, int?)? _hostSeen;
+
+  /// THE rule for who is host, however the lobby learnt it (`host_changed`, a
+  /// `lobby_update`, a read, an answer) and whichever screen shows. Another
+  /// player: 03 closes at once and for good, asking nobody. This phone's own
+  /// part is not what `/me/table/` told it: that is asked again, once per
+  /// `rev`, so a table of ten hears one change and only the phones whose part
+  /// changed ask.
+  void _followHost(LobbyState lobby) {
+    final me = _me;
+    if (me == null) return;
+    final isHost = lobby.hostId == me;
+    if (!isHost) ref.read(localStepsProvider.notifier).closeDeck();
+    final seen = (
+      lobby.hostId,
+      _lane.heldRev(table: LobbyNotifier._tableOf(lobby)),
+    );
+    if (_hostSeen == seen) return;
+    _hostSeen = seen;
+    askWhere(
+      ref,
+      settledBy: (table) =>
+          table == null ||
+          table.lobbyCode != lobby.code ||
+          table.isHost == isHost,
+    );
+  }
+
   /// Coming back to the app: the lobby is read again (and `/me/table/`,
   /// which listens to the resume itself).
   void _readOnResume() => ref.listen(appResumesProvider, (_, next) {
