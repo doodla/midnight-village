@@ -128,65 +128,89 @@ class DeckViewState extends State<DeckView> {
     dress: widget.dress ?? DeckView.defaultDress,
     // Everything the page reads or opens (the type, a card's sheet) is read
     // from a context UNDER the dress: this State's own is above it.
-    child: Builder(builder: _page),
+    child: _PageScope(view: widget, state: this, child: _page),
   );
 
-  Widget _page(BuildContext context) {
-    final type = context.skin.typography;
-    final table = lobby.table;
-    final seats = table.seats;
-    final picked = lobby.pickedCards;
-    final need = lobby.cardsNeeded;
-    return ScreenFrame(
+  /// The page, built once: a change of the lobby reaches the [_Part]s that
+  /// show it and nothing else.
+  late final Widget _page = _Part(
+    read: (page) => (
+      counted: page.lobby.cardsNeeded != null,
+      notSent: page.lobby.changesNotSent,
+    ),
+    build: (context, shows) => ScreenFrame(
       ground: GroundKind.night,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.lg,
+        // Each on its own layer: one that changes does not paint the others.
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Semantics(
-              header: true,
-              child: FitLine(DeckCopy.headline, style: type.headline),
+          RepaintBoundary(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                header: true,
+                child: FitLine(
+                  DeckCopy.headline,
+                  style: context.skin.typography.headline,
+                ),
+              ),
             ),
           ),
-          _Players(
-            seats: seats,
-            present: _present,
-            range: _seatsRange,
-            // "Any" never quietly drops a deck of the host's own.
-            open: table.autoDeck,
-            onSeats: widget.onSeats,
-            practice: lobby.practiceOn
-                ? (count: lobby.practiceCount, most: lobby.practiceLimit)
-                : null,
-            onPracticeSwitch: widget.onPracticeSwitch,
-            onPractice: widget.onPractice,
+          RepaintBoundary(
+            child: _Part(read: _Players.read, build: _players),
           ),
-          _Chips(
-            labels: DeckCopy.chips,
-            selected: table.autoDeck ? table.deckChip?.index : null,
-            onTap: (i) => widget.onChip(DeckChip.values[i]),
+          RepaintBoundary(
+            child: _Part(
+              read: (page) => switch (page.lobby.table) {
+                final table when table.autoDeck => table.deckChip?.index,
+                _ => null,
+              },
+              build: (context, selected) => _Chips(
+                labels: DeckCopy.chips,
+                selected: selected,
+                onTap: (i) => widget.onChip(DeckChip.values[i]),
+              ),
+            ),
           ),
-          if (need != null)
-            Nudge(
-              key: _nudge,
-              child: DeckCount(key: _count, picked: picked, need: need),
+          if (shows.counted)
+            RepaintBoundary(
+              child: Nudge(
+                key: _nudge,
+                child: _Part(
+                  read: (page) => (
+                    picked: page.lobby.pickedCards,
+                    need: page.lobby.cardsNeeded ?? 0,
+                  ),
+                  build: (context, count) => DeckCount(
+                    key: _count,
+                    picked: count.picked,
+                    need: count.need,
+                  ),
+                ),
+              ),
             ),
           _Grid(
-            deck: lobby.tableCards,
             onAdd: (role) => _change(role, RoleConfig.stepSize(role)),
             onRemove: (role) => _change(role, -RoleConfig.stepSize(role)),
           ),
-          _Lengths(lobby: lobby, onLength: widget.onLength),
+          RepaintBoundary(
+            child: _Part(
+              read: _Lengths.read,
+              build: (context, rows) => _Lengths(
+                rows: rows,
+                onLength: (length, seconds) => widget.onLength(length, seconds),
+              ),
+            ),
+          ),
         ],
       ),
       actions: [
-        if (lobby.changesNotSent)
+        if (shows.notSent)
           Notice(
             message: BannerCopy.notSent,
             action: BannerCopy.tryAgain,
-            onAction: widget.onRetry,
+            onAction: () => widget.onRetry?.call(),
           ),
         // An action, always "Done": a host who only changed a timer leaves
         // at once. With the wrong number of cards the first tap shows the
@@ -194,6 +218,81 @@ class DeckViewState extends State<DeckView> {
         // accident), the second leaves.
         PrimaryButton(label: DeckCopy.done, onPressed: leave),
       ],
-    );
+    ),
+  );
+
+  Widget _players(BuildContext context, _PlayersRead shows) => _Players(
+    seats: shows.seats,
+    present: shows.present,
+    range: shows.range,
+    open: shows.open,
+    onSeats: (seats) => widget.onSeats(seats),
+    practice: shows.practice,
+    onPracticeSwitch: shows.canSwitch
+        ? () => widget.onPracticeSwitch?.call()
+        : null,
+    onPractice: shows.canPractise
+        ? (count) => widget.onPractice?.call(count)
+        : null,
+  );
+}
+
+/// The [DeckView] as it is now, for the [_Part]s of its page.
+class _PageScope extends InheritedWidget {
+  const _PageScope({
+    required this.view,
+    required this.state,
+    required super.child,
+  });
+
+  final DeckView view;
+  final DeckViewState state;
+
+  @override
+  bool updateShouldNotify(_PageScope old) => !identical(view, old.view);
+}
+
+/// A part of 03 that is built again only when what it shows changes: [read]
+/// says what that is (compared by value, a list item by item), and [build]
+/// draws it from that and nothing else of the lobby.
+class _Part<T> extends StatefulWidget {
+  const _Part({required this.read, required this.build});
+
+  final T Function(DeckViewState page) read;
+  final Widget Function(BuildContext context, T shows) build;
+
+  @override
+  State<_Part<T>> createState() => _PartState<T>();
+}
+
+class _PartState<T> extends State<_Part<T>> {
+  (T,)? _shows;
+  late Widget _drawn;
+
+  static bool _same(Object? a, Object? b) =>
+      a is List && b is List ? listEquals(a, b) : a == b;
+
+  @override
+  void didUpdateWidget(_Part<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _shows = null;
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    _shows = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.dependOnInheritedWidgetOfExactType<_PageScope>()!;
+    final now = widget.read(page.state);
+    if (_shows case (final before,) when _same(before, now)) return _drawn;
+    _shows = (now,);
+    final build = widget.build;
+    // The same widget is not built again; its own context keeps it true to
+    // the skin and the text size.
+    return _drawn = Builder(builder: (context) => build(context, now));
   }
 }
