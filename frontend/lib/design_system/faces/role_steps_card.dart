@@ -112,7 +112,7 @@ class RoleStepsCard extends StatelessWidget {
         return const StepThread();
       case PlacedPortrait():
         return StepCard(
-          steps.role,
+          steps.unseen == null ? steps.role : null,
           label: NightCopy.you,
           strip: plan.portraitStrip,
           style: plan.type.style(StepWords.word, type),

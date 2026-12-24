@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../copy/role_text.dart';
 import '../copy/win_text.dart';
 import '../models/role.dart';
 import '../night/choose_prompt.dart';
@@ -76,8 +77,10 @@ class NightReport {
   FaceContent get card => FaceContent.roleText(dealt, inGame: inGame);
 
   /// "You" on the board for [prompt]: once the Doppelganger's look is back,
-  /// for the rest of the night, the role she is now; else the prompt.
-  FaceContent you(ChoosePrompt prompt) {
+  /// for the rest of the night, the role she is now; else the prompt. [talk]:
+  /// the same card once the night is over, where her card may have moved
+  /// since: it says whom she copied, not who she is now.
+  FaceContent you(ChoosePrompt prompt, {bool talk = false}) {
     final told = prompt.window == 2 ? saw : null;
     return switch (windowOne) {
       final CopiedResult look => FaceContent.became(
@@ -85,6 +88,7 @@ class NightReport {
         prompt.kind,
         saw: told,
         inGame: inGame,
+        talk: talk,
       ),
       _ => FaceContent.nightYou(
         dealt: dealt,
@@ -147,13 +151,6 @@ class NightReport {
     };
   }
 
-  /// The roles that move other players' cards.
-  static const _movers = {
-    RoleId.robber,
-    RoleId.troublemaker,
-    RoleId.doppelganger,
-  };
-
   /// How this player wins, by the last card they know they have.
   WinText get wins {
     final copy = switch (windowOne) {
@@ -164,8 +161,7 @@ class NightReport {
     // The Insomniac looks last; nobody moves the Drunk's card after his own
     // turn, but a Doppelganger who copied him took hers before the others.
     final settled = played == RoleId.insomniac || dealt == RoleId.drunk;
-    final mayHaveMoved =
-        !settled && inGame.any((r) => r != dealt && _movers.contains(r));
+    final mayHaveMoved = !settled && RoleText.maySwap(dealt, inGame);
     final act = [
       ?saw,
       ?copy?.followUp,

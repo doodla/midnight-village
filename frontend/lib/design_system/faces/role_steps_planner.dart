@@ -111,7 +111,7 @@ class _Planner {
     final shared = KeptMeasures.of((
       #roleType,
       _place,
-      steps.over,
+      steps.over == null,
       asked,
     ), () => _shared(asked));
     scale = shared.scale;
@@ -144,7 +144,7 @@ class _Planner {
           RoleSteps(
             RoleText.of(role),
             act: RoleSteps.actOf(role),
-            over: steps.over,
+            over: steps.over == null ? null : NightCopy.youAreNow,
           ),
           room,
           skin,
@@ -412,12 +412,26 @@ class _Planner {
       ) /
       (skin.heroRole.fontSize! * scale);
 
-  /// "You are now", the name and the tag.
+  /// What stands over the name, the name and the tag; or the one line of a
+  /// card taken unseen.
   (List<Placed>, double) _head() {
     final placed = <Placed>[];
     var top = 0.0;
+    if (steps.unseen case final unseen?) {
+      final tall = _words(
+        unseen,
+        StepWords.sleep,
+      ).sizeIn(width).height.ceilToDouble();
+      placed.add(
+        PlacedWords(Rect.fromLTWH(0, 0, width, tall), unseen, StepWords.sleep),
+      );
+      return (placed, tall);
+    }
     if (steps.over case final over?) {
-      final tall = _line(StepWords.over);
+      final tall = _words(
+        over,
+        StepWords.over,
+      ).sizeIn(width).height.ceilToDouble();
       placed.add(
         PlacedWords(Rect.fromLTWH(0, 0, width, tall), over, StepWords.over),
       );
@@ -464,10 +478,10 @@ class _Planner {
     final side = width - x;
     if (!under) {
       final widest = [
-        _wide(night.label, StepWords.label),
+        if (night.lines.isNotEmpty) _wide(night.label, StepWords.label),
         for (final line in night.lines)
           _words(line, _how(line)).widestWord.ceilToDouble(),
-      ].reduce(math.max);
+      ].fold(0.0, math.max);
       if (side < math.max(widest, _column * width)) return null;
     }
     final picture = _picture(side, squeeze: force);
@@ -478,6 +492,7 @@ class _Planner {
       PlacedPortrait(Rect.fromLTWH(0, 0, p, portrait)),
       for (final piece in pieces) piece.moved(x, 0),
     ];
+    if (night.lines.isEmpty) return (placed, math.max(portrait, tall));
     final end = _part(
       placed,
       night.label,

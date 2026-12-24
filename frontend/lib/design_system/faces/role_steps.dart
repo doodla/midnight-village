@@ -96,7 +96,13 @@ final class CenterPiece extends StepPiece {
 /// beside each of its other rows. Every role's card has the same places.
 @immutable
 class RoleSteps {
-  const RoleSteps(this.text, {required this.act, this.over, this.told});
+  const RoleSteps(
+    this.text, {
+    required this.act,
+    this.over,
+    this.told,
+    this.unseen,
+  });
 
   /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]);
   /// [live]: on the night board ([actOf]).
@@ -115,8 +121,12 @@ class RoleSteps {
   /// Beside the portrait, starting at it.
   final List<StepPiece> act;
 
-  /// Small, over the name: "You are now".
+  /// Small, over the name: "You are now", or what the turn did.
   final String? over;
+
+  /// The card was taken without a look: this line stands where the role's
+  /// name and team do, and the player's own card lies face down.
+  final String? unseen;
 
   /// What [act] adds that the words do not say, for a screen reader: the
   /// partners by name.
@@ -130,6 +140,7 @@ class RoleSteps {
     act: act,
     over: over,
     told: told,
+    unseen: unseen,
   );
 
   /// What [role] does at night. The cards shown are ordinary roles: an
@@ -206,9 +217,8 @@ class RoleSteps {
   /// Every word on the card, in reading order, for a screen reader.
   List<String> get spoken => [
     ?over,
-    role.displayName,
-    text.tag,
-    text.night.label,
+    ...unseen == null ? [role.displayName, text.tag] : [unseen!],
+    if (text.night.lines.isNotEmpty || told != null) text.night.label,
     ?told,
     ...text.night.lines,
     for (final part in text.parts.skip(1)) ...[part.label, ...part.lines],
@@ -220,6 +230,7 @@ class RoleSteps {
       other.role == role &&
       other.over == over &&
       other.told == told &&
+      other.unseen == unseen &&
       listEquals(other.act, act) &&
       listEquals(other.text.lines, text.lines);
 
@@ -228,6 +239,7 @@ class RoleSteps {
     role,
     over,
     told,
+    unseen,
     Object.hashAll(act),
     Object.hashAll(text.lines),
   );

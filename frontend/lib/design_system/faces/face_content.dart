@@ -49,8 +49,10 @@ class FacePage {
 
   /// A role's whole card.
   FacePage.role(RoleSteps this.steps)
-    : portrait = RoleFacePortrait(steps.role),
-      name = steps.role.displayName,
+    : portrait = steps.unseen == null
+          ? RoleFacePortrait(steps.role)
+          : const MoonFacePortrait(),
+      name = steps.unseen == null ? steps.role.displayName : null,
       lines = steps.text.lines;
 
   final FacePortrait portrait;
@@ -426,8 +428,11 @@ class FaceContent {
     NightResult? saw,
     Set<RoleId>? inGame,
   }) => FaceContent([
-    FacePage.role(switch (saw ?? _alone(prompt)) {
+    FacePage.role(switch (saw) {
       final result? => FaceReport.steps(dealt, result, inGame: inGame),
+      null when prompt == NightPrompt.loneWerewolf => const FaceTeam.werewolves(
+        [],
+      ).steps(RoleText.of(dealt, inGame: inGame)),
       null => RoleSteps.of(dealt, inGame: inGame, live: true),
     }),
   ]);
@@ -436,33 +441,44 @@ class FaceContent {
   /// back: the card of the role she is now, "You are now" over its name. Once
   /// her turn has shown or done something ([saw]: window 2's result, else her
   /// follow-up's) it says that, and whom she copied ([FaceReport]); until then
-  /// whom is said only when she did not pick them.
+  /// whom is said only when she did not pick them. [talk]: the night is over,
+  /// and the line over the name is whom she copied.
   factory FaceContent.became(
     CopiedResult look,
     NightPrompt prompt, {
     NightResult? saw,
     Set<RoleId>? inGame,
+    bool talk = false,
   }) {
-    final result = saw ?? look.followUp ?? _alone(prompt);
-    final steps = result == null
-        ? RoleSteps(
-            RoleText.copied(look.role, inGame: inGame),
-            act: RoleSteps.actOf(look.role, live: true),
-            over: NightCopy.youAreNow,
-          )
-        : FaceReport.steps(look.role, result, copy: look, inGame: inGame);
+    final result = saw ?? look.followUp;
+    final text = RoleText.copied(look.role, inGame: inGame);
+    final over = talk
+        ? SawCopy.youCopied.fill({'name': look.name})
+        : NightCopy.youAreNow;
+    final steps = switch (result) {
+      final result? => FaceReport.steps(
+        look.role,
+        result,
+        copy: look,
+        inGame: inGame,
+        talk: talk,
+      ),
+      null when prompt == NightPrompt.loneWerewolf => const FaceTeam.werewolves(
+        [],
+      ).steps(text, over: over),
+      null => RoleSteps(
+        text,
+        act: RoleSteps.actOf(look.role, live: true),
+        over: over,
+      ),
+    };
     final copied = NightCopy.copied.fill({'name': look.name});
     // A team told, or nothing yet: the card does not name whom she copied.
-    final said = result != null && result.told == null;
+    final said = talk || (result != null && result.told == null);
     return FaceContent([
       FacePage.role(look.chose || said ? steps : steps.also(copied)),
     ]);
   }
-
-  static NightResult? _alone(NightPrompt prompt) =>
-      prompt == NightPrompt.loneWerewolf
-      ? const LoneWerewolfResult._(null)
-      : null;
 
   /// 08's My night: what window 2 told this phone first (the page most
   /// wanted), window 1's page when it ran, then the dealt card; the same

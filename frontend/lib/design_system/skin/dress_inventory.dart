@@ -522,6 +522,9 @@ const notAComponent = <String, String>{
   'primitives/pending.dart':
       'what a tapped control is doing (busy, done, its own words): the control '
       'draws it with BusyGlow, it draws nothing of its own',
+  'primitives/hold_press.dart':
+      'what a held cover tells the cue and the face over it (held, how far it '
+      'has slid): HoldToReveal draws, it draws nothing of its own',
   'primitives/countdown.dart':
       'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
       'primitives draw it, it draws nothing of its own',

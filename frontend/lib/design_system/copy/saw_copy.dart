@@ -18,6 +18,12 @@ abstract final class SawCopy {
   /// The Robber's: whose card it took, and what it was.
   static const robbed = Template("You took {name}'s card: {role}.");
 
+  /// The small line over a role's name on a card once the turn is over: what
+  /// happened, which stays true whoever moves the card later.
+  static const youTook = Template("You took {name}'s card");
+  static const youCopied = Template('You copied {name}');
+  static const cardNow = Words._('Your card now');
+
   /// The Insomniac's, at the end of the night: no card moves after it.
   static const newCard = Template('Your card now: {role}.');
   static const swapped = Template('You swapped {a} and {b}.');

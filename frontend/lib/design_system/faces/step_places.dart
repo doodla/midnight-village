@@ -104,10 +104,6 @@ enum StepType {
   final double moon;
   final double rim;
 
-  /// A sleeper's words beside its heading: the moon says it, not the type.
-  static TextStyle _larger(TextStyle heading) =>
-      heading.copyWith(fontSize: heading.fontSize! * 1.15);
-
   TextStyle style(StepWords how, SkinType type) => switch (how) {
     StepWords.over => type.tag,
     StepWords.card => type.nameSmall,
@@ -126,6 +122,10 @@ enum StepType {
       large || regular => type.bodyLarge,
       compact || least => type.body,
     },
-    StepWords.sleep => _larger(style(StepWords.label, type)),
+    // One step over its heading, so the two never read as one line.
+    StepWords.sleep => switch (this) {
+      large || regular => type.headline,
+      compact || least => type.heading,
+    },
   };
 }

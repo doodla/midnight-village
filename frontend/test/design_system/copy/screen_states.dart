@@ -92,6 +92,7 @@ final _team = <String, (RoleId, String, FaceTeam)>{
 
 List<Object> _stepsShown(RoleSteps steps) => [
   ?steps.over,
+  ?steps.unseen,
   for (final piece in steps.act)
     if (piece case CardPiece(label: final word) || WordPiece(:final word)) word,
   steps.winCard.label,
@@ -124,6 +125,16 @@ final _you = <String, (NightPrompt, List<Object>)>{
         ),
       ),
     ),
+  'became Drunk, nobody swaps': (
+    _followUpOf(RoleId.drunk),
+    _stepsShown(
+      RoleSteps(
+        RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
+        act: RoleSteps.actOf(RoleId.drunk),
+        over: NightCopy.youAreNow,
+      ),
+    ),
+  ),
   for (final (key, role, lines) in const [
     ('looked for by the server', RoleId.villager, [NightCopy.copied]),
     ('Seer', RoleId.seer, [SawCopy.seerPlayer]),
@@ -142,28 +153,40 @@ final _you = <String, (NightPrompt, List<Object>)>{
         ),
       ),
     ),
-  // The turn over (FaceReport): the card taken or found, and the Drunk's.
-  for (final (key, text, lines) in [
-    for (final role in RoleId.values)
+  // The turn over (FaceReport): what happened over the role, or in the place
+  // of a role not known; at the talk, whom she copied.
+  for (final (key, text, over, lines) in [
+    for (final role in RoleId.values) ...[
       (
         'took ${role.name}',
-        _taken(role),
-        [NightCopy.copiedCard, SawCopy.robbed],
+        RoleText.taken(role, by: RoleId.robber),
+        '${SawCopy.youTook}',
+        [NightCopy.copiedCard],
       ),
-    (
-      'the Drunk',
-      RoleText.copied(RoleId.drunk),
-      [NightCopy.copied, SawCopy.drunk],
-    ),
+      (
+        'took ${role.name}, nobody swaps',
+        RoleText.taken(role, by: RoleId.robber, inGame: const {}),
+        '${SawCopy.youTook}',
+        [NightCopy.copiedCard],
+      ),
+      (
+        'found ${role.name}',
+        RoleText.taken(role, by: RoleId.insomniac),
+        SawCopy.cardNow,
+        [NightCopy.copiedCard],
+      ),
+      (
+        'copied ${role.name}, at the talk',
+        RoleText.copied(role),
+        '${SawCopy.youCopied}',
+        [SawCopy.didNothing],
+      ),
+    ],
     (
       'the Insomniac, still',
       RoleText.copied(RoleId.insomniac),
+      NightCopy.youAreNow,
       [NightCopy.copied, NightStoryCopy.still],
-    ),
-    (
-      'the Insomniac, changed',
-      _taken(RoleId.werewolf),
-      [NightCopy.copiedCard, NightStoryCopy.now],
     ),
   ])
     'turn over, $key': (
@@ -172,10 +195,20 @@ final _you = <String, (NightPrompt, List<Object>)>{
         RoleSteps(
           text.tonight([for (final l in lines) '$l']),
           act: const [],
-          over: NightCopy.youAreNow,
+          over: over,
         ),
       ),
     ),
+  'turn over, the Drunk': (
+    _promptOf('villager'),
+    _stepsShown(
+      RoleSteps(
+        RoleText.copied(RoleId.drunk).tonight(['${NightCopy.copiedCard}']),
+        act: const [],
+        unseen: '${NightStoryCopy.drunk}',
+      ),
+    ),
+  ),
   for (final MapEntry(key: name, value: (role, prompt, team))
       in _team.entries) ...{
     'team, $name': (
@@ -188,8 +221,6 @@ final _you = <String, (NightPrompt, List<Object>)>{
     ),
   },
 };
-
-RoleText _taken(RoleId role) => RoleText.taken(role, morning: RoleCopy.maySwap);
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
@@ -543,15 +574,20 @@ final screens = <String, Screen>{
               text(CommonCopy.progress),
               ...lines,
             ],
-      // With no other role in the game to name.
-      for (final (role, lines) in _roleTexts(inGame: const {}))
-        'held, ${role.name}, alone in its game': [
-          headline(CardCopy.headline),
-          cue(CommonCopy.hold),
-          button(CardCopy.ready),
-          text(CommonCopy.progress),
-          ...lines,
-        ],
+      // The words that go by tonight's set.
+      for (final (name, set) in const [
+        ('alone in its game', <RoleId>{}),
+        ('no Tanner', {RoleId.werewolf, RoleId.troublemaker}),
+        ('no Werewolf', {RoleId.tanner}),
+      ])
+        for (final (role, lines) in _roleTexts(inGame: set))
+          'held, ${role.name}, $name': [
+            headline(CardCopy.headline),
+            cue(CommonCopy.hold),
+            button(CardCopy.ready),
+            text(CommonCopy.progress),
+            ...lines,
+          ],
       'face down, before the hold': [
         headline(CardCopy.headline),
         cue(CommonCopy.hold),

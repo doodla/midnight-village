@@ -114,11 +114,9 @@ void main() {
   test('a card taken wins on the report card as it does in My night', () {
     for (final role in RoleId.values) {
       if (role == RoleId.minion) continue;
-      expect(
-        RoleText.taken(role, inGame: all, morning: RoleCopy.maySwap).wins.lines,
-        [holding(role).cases.single.then],
-        reason: role.name,
-      );
+      expect(RoleText.taken(role, by: RoleId.robber, inGame: all).wins.lines, [
+        holding(role).cases.single.then,
+      ], reason: role.name);
     }
   });
 
@@ -126,10 +124,11 @@ void main() {
       'since the player last knew it, and only there', () {
     for (final MapEntry(key: night, value: me) in allNights.entries) {
       final report = NightReport.fromMe(me());
+      // A Doppelganger moves a card only as a copy of one of the other two.
+      const swappers = {RoleId.robber, RoleId.troublemaker};
       final movers = report.inGame.intersection({
-        RoleId.robber,
-        RoleId.troublemaker,
-        RoleId.doppelganger,
+        ...swappers,
+        if (swappers.contains(report.dealt)) RoleId.doppelganger,
       })..remove(report.dealt);
       expect(
         report.wins.askAround,

@@ -110,6 +110,13 @@ abstract final class RoleCopy {
     'As your new card wins. '
     'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
   );
+  // With neither a Werewolf nor a Minion in the set.
+  static const robberWinsNoWerewolf = RoleLine(
+    'As the card you end with wins.[tanner: It may be Village or Tanner.]',
+  );
+  static const drunkWinsNoWerewolf = RoleLine(
+    'As your new card wins.[tanner: It may be Village or Tanner.]',
+  );
   static const doppelgangerWins = Words._(
     'As that role wins. Your phone shows you its card, with all it does.',
   );
@@ -163,6 +170,18 @@ abstract final class RoleCopy {
     'You are the card from the center, not the Drunk. '
     'Nobody swaps it after you. Nobody tells you which card it is.',
   );
+
+  // The same mornings in a set where no other card can swap this one.
+  static const nobodySwaps = Words._('No other player can swap your card.');
+  static const robberMorningUnswapped = Words._(
+    'You are the card you took, if you took one. '
+    'No other player can swap your card.',
+  );
+  static const copiedDrunkMorningUnswapped = Words._(
+    'You are the card from the center, not the Drunk. '
+    'No other player can swap your card. Nobody tells you which card it is.',
+  );
+
   static const insomniacMorning = Words._(
     "You win as the card you saw. It won't change again.",
   );

@@ -46,11 +46,11 @@ class FaceTeam {
 
   /// The card of [text]'s role with this team told on it. A lone Werewolf has
   /// the three cards she may look at pictured ([center]), and once she has
-  /// looked, what she [saw] in place of the words that let her.
+  /// looked or let it be, what she [saw] in place of the words that let her.
   RoleSteps steps(
     RoleText text, {
     String? over,
-    CenterPiece center = const CenterPiece(),
+    CenterPiece? center,
     List<String>? saw,
   }) {
     if (alone case final nobody?) {
@@ -58,9 +58,10 @@ class FaceTeam {
         saw == null ? text.answered(nobody) : text.tonight([nobody, ...saw]),
         over: over,
         act: [
-          if (withYou && role == RoleId.werewolf) ...[
+          // Nothing looked at is nothing to picture once the turn is over.
+          if (withYou && role == RoleId.werewolf && saw?.isEmpty != true) ...[
             const LookPiece(),
-            center,
+            center ?? const CenterPiece(),
           ],
         ],
       );

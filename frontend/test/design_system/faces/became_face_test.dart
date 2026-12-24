@@ -18,6 +18,9 @@ import '../../helpers/sheet/story_samples.dart';
 FaceContent _you(Map<String, dynamic> me) =>
     NightReport.fromMe(me).you(ChoosePrompt.fromMe(me));
 
+/// The roles in the set [me] was recorded with: her card's words go by it.
+Set<RoleId> _set(Map<String, dynamic> me) => NightReport.fromMe(me).inGame;
+
 void main() {
   test('the recordings hold a copy of every role but her own', () {
     expect(copiedNights.keys.toSet(), {
@@ -30,7 +33,8 @@ void main() {
     test('${role.displayName} copied: in both windows one page says the role '
         'she is by its own card and text', () {
       for (final window in [1, 2]) {
-        final page = _you(afterLook(role, window: window)).pages.single;
+        final me = afterLook(role, window: window);
+        final page = _you(me).pages.single;
         expect(page.name, role.displayName, reason: 'window $window');
         expect(page.portrait, RoleFacePortrait(role));
         final steps = page.steps!;
@@ -38,7 +42,7 @@ void main() {
         expect(steps.text.tag, RoleText.of(role).tag);
         expect(
           steps.text.lines,
-          RoleText.copied(role).lines,
+          RoleText.copied(role, inGame: _set(me)).lines,
           reason:
               'she never had this card to read: all its words; not whom '
               'she copied, she picked them a second ago',
@@ -52,12 +56,13 @@ void main() {
     }
     test('${role.displayName} copied, the night over: the role she is still '
         'leads, with how it wins', () {
-      final face = _you(nightOver(role));
+      final me = nightOver(role);
+      final face = _you(me);
       final shown = resultOf(role);
       final page = face.pages.first;
       expect(page.name, role.displayName);
       final steps = page.steps!;
-      final usual = RoleText.copied(role);
+      final usual = RoleText.copied(role, inGame: _set(me));
       expect(steps.over, NightCopy.youAreNow);
       expect(steps.text.wins.lines, usual.wins.lines);
       expect(steps.text.morning.lines, usual.morning.lines);
@@ -81,7 +86,7 @@ void main() {
     final took = resultOf(RoleId.robber)! as RobbedResult;
     final steps = page.steps!;
     expect(page.name, took.role.displayName);
-    expect(steps.over, NightCopy.youAreNow);
+    expect(steps.over, "You took ${took.name}'s card");
     expect(steps.act, [
       const LookPiece(),
       CardPiece(RoleId.robber, label: copiedName(RoleId.robber)),
@@ -90,7 +95,6 @@ void main() {
     ]);
     expect(steps.text.night.lines, [
       "You copied ${copiedName(RoleId.robber)}'s Robber card.",
-      ...took.lines,
     ]);
     expect(steps.text.morning.lines, [RoleCopy.maySwap]);
   });
@@ -104,13 +108,24 @@ void main() {
       const LookPiece(),
       CardPiece(RoleId.drunk, label: copiedName(RoleId.drunk)),
       const SwapPiece(),
-      CardPiece(null, label: centerName(took.center)),
+      CardPiece(RoleId.doppelganger, label: centerName(took.center)),
     ]);
+    expect(page.name, isNull, reason: 'she does not know the card');
+    expect(steps.over, isNull);
+    expect(
+      steps.unseen,
+      'You took the ${centerName(took.center).toLowerCase()} card, unseen.',
+    );
     expect(steps.text.night.lines, [
-      'You copied ${copiedName(RoleId.drunk)}.',
-      ...took.lines,
+      "You copied ${copiedName(RoleId.drunk)}'s Drunk card.",
     ]);
-    expect(steps.text.morning.lines, [RoleCopy.copiedDrunkMorning]);
+    expect(
+      steps.text.morning.lines,
+      RoleText.copied(
+        RoleId.drunk,
+        inGame: _set(nightOver(RoleId.drunk)),
+      ).morning.lines,
+    );
   });
 
   test('a copied Insomniac at dawn: still the Insomniac while her card is '
@@ -133,12 +148,33 @@ void main() {
     ]);
     final other = atDawn('doppelganger-insomniac-changed');
     expect(other.role, RoleId.werewolf);
-    expect(other.over, NightCopy.youAreNow);
-    expect(other.text.night.lines, [
-      "You copied Ben's Insomniac card.",
-      'Your card is now the Werewolf.',
-    ]);
+    expect(other.over, SawCopy.cardNow);
+    expect(other.text.night.lines, ["You copied Ben's Insomniac card."]);
     expect(other.text.morning.lines, [RoleCopy.insomniacMorning]);
+  });
+
+  test('at the talk the line over the role says what happened, never who she '
+      'is now', () {
+    for (final role in copiedNights.keys) {
+      final me = nightOver(role);
+      final page = NightReport.fromMe(
+        me,
+      ).you(ChoosePrompt.fromMe(me), talk: true).pages.single;
+      final steps = page.steps!;
+      final said = 'You copied ${copiedName(role)}';
+      switch (resultOf(role)) {
+        case RobbedResult(:final name):
+          expect(steps.over, "You took $name's card");
+        case DrunkResult():
+          expect(steps.unseen, endsWith('card, unseen.'));
+        case NewCardResult(:final role) when role != RoleId.doppelganger:
+          expect(steps.over, SawCopy.cardNow);
+        default:
+          expect(steps.over, said, reason: role.name);
+          expect(steps.text.night.lines, isNot(contains('$said.')));
+      }
+      expect(page.spoken, isNot(contains(NightCopy.youAreNow)));
+    }
   });
 
   test('the cards she saw or swapped are in the picture, each named as the '
@@ -231,7 +267,10 @@ void main() {
       ),
       (RoleId.robber, RoleCopy.robberMorning, RoleCopy.robberMorning),
     ]) {
-      final became = _you(afterLook(role)).pages.single;
+      // In a set where another player may still swap her card.
+      final me = afterLook(role);
+      (me['roles_in_game'] as List).add({'role': 'Troublemaker', 'count': 1});
+      final became = _you(me).pages.single;
       expect(became.steps!.text.morning.lines, [copied], reason: role.name);
       final card = FaceContent.roleText(role).pages.single;
       expect(card.steps!.text.morning.lines, [dealt], reason: role.name);

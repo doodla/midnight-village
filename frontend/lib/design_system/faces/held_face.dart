@@ -162,7 +162,7 @@ class HeldFace extends StatelessWidget {
     final steps = content.pages.first.steps;
     if (steps == null) return Space.sm;
     final words = ScreenLantern.wordsTop(
-      steps.over ?? steps.role.displayName,
+      steps.over ?? steps.unseen ?? steps.role.displayName,
       context.skin.typography.display,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
     );

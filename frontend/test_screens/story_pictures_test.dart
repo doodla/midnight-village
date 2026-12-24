@@ -13,6 +13,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -151,6 +154,32 @@ void main() {
         );
         await _save(tester, 'cards/$folder', name);
       });
+      // A Doppelganger's card once the talk is on: whom she copied.
+      if (NightReport.fromMe(body()).became) {
+        testWidgets('$name, the card at the talk, $folder', (tester) async {
+          tester.view.physicalSize = size * _ratio;
+          tester.view.devicePixelRatio = _ratio;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final me = turnOver(body());
+          await pumpSkinned(
+            tester,
+            Center(
+              child: SizedBox(
+                width: HeldFace.widthFor(size.width),
+                child: HeldFace(
+                  page: 0,
+                  content: NightReport.fromMe(
+                    me,
+                  ).you(ChoosePrompt.fromMe(me), talk: true),
+                ),
+              ),
+            ),
+          );
+          await _save(tester, 'cards/$folder', '$name-talk');
+        });
+      }
     }
   }
 }

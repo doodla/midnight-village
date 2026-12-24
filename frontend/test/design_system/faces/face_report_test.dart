@@ -25,12 +25,12 @@ void main() {
       'it with its new owner', () {
     final card = _card('robber');
     expect(card.role, RoleId.seer);
-    expect(card.over, NightCopy.youAreNow);
+    expect(card.over, "You took Ana's card");
     expect(card.act, const [
       SwapPiece(),
       CardPiece(RoleId.robber, label: 'Ana'),
     ]);
-    expect(card.text.night.lines, ["You took Ana's card: Seer."]);
+    expect(card.text.night.lines, isEmpty, reason: 'the heading said it');
     expect(card.text.wins.lines, [RoleCopy.villageWins]);
     expect(card.text.morning.lines, [RoleCopy.maySwap]);
   });
@@ -56,23 +56,36 @@ void main() {
     ]);
   });
 
-  test('the Drunk\'s card stays the Drunk, the card taken face down', () {
+  test('the Drunk does not know his card: no role over it, his own where he '
+      'took it from', () {
     final card = _card('drunk');
-    expect(card.role, RoleId.drunk);
+    expect(card.unseen, 'You took the middle card, unseen.');
     expect(card.over, isNull);
-    expect(card.act, const [SwapPiece(), CardPiece(null, label: 'Middle')]);
+    expect(card.spoken, isNot(contains(RoleId.drunk.displayName)));
+    expect(card.act, const [
+      SwapPiece(),
+      CardPiece(RoleId.drunk, label: 'Middle'),
+    ]);
   });
 
   test('the Insomniac who stayed is shown once; who changed is the card she '
       'has', () {
     final same = _card('insomniac-same');
     expect(same.role, RoleId.insomniac);
-    expect(same.over, isNull);
+    expect(same.over, SawCopy.cardNow);
     expect(same.act, isEmpty);
     final changed = _card('insomniac-changed');
     expect(changed.role, RoleId.werewolf);
-    expect(changed.over, NightCopy.youAreNow);
+    expect(changed.over, SawCopy.cardNow);
+    expect(changed.text.night.lines, isEmpty);
     expect(changed.text.morning.lines, [RoleCopy.insomniacMorning]);
+  });
+
+  test('a lone Werewolf who looked at nothing is told no more than that he was '
+      'alone', () {
+    final card = _card('werewolf-lone');
+    expect(card.act, isEmpty);
+    expect(card.text.night.lines, [NightCopy.onlyYou]);
   });
 
   test('no card gives the night\'s order once the turn is over', () {
