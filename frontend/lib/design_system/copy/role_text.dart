@@ -25,6 +25,7 @@ class RoleText {
     required this.wins,
     required this.morning,
     this.vote,
+    this.taken = false,
   });
 
   /// The text for [role]: the one table every screen reads. [inGame]: the
@@ -79,6 +80,30 @@ class RoleText {
     );
   }
 
+  /// The text of a card taken or found tonight: [role] with its turn over, so
+  /// a night role wins as its team, and with a [morning] of its own.
+  factory RoleText.taken(
+    RoleId role, {
+    Set<RoleId>? inGame,
+    required String morning,
+  }) {
+    final text = RoleText.of(role, inGame: inGame);
+    return RoleText._(
+      role,
+      night: text.night,
+      vote: text.vote,
+      wins: switch (role) {
+        RoleId.robber || RoleId.drunk => _wins(RoleId.villager, inGame),
+        RoleId.doppelganger => const RolePart(RoleCopy.wins, [
+          RoleCopy.doppelgangerCardWins,
+        ]),
+        _ => text.wins,
+      },
+      morning: RolePart(text.morning.label, [morning]),
+      taken: true,
+    );
+  }
+
   /// The same with [lines] under "Tonight": what this night has already told.
   RoleText tonight(List<String> lines) =>
       _nightAs(RolePart(night.label, lines));
@@ -97,8 +122,14 @@ class RoleText {
 
   static const _question = '? ';
 
-  RoleText _nightAs(RolePart night) =>
-      RoleText._(role, night: night, vote: vote, wins: wins, morning: morning);
+  RoleText _nightAs(RolePart night) => RoleText._(
+    role,
+    night: night,
+    vote: vote,
+    wins: wins,
+    morning: morning,
+    taken: taken,
+  );
 
   static List<String> _night(RoleId role) => switch (role) {
     RoleId.werewolf => const [RoleCopy.werewolfNight],
@@ -122,7 +153,10 @@ class RoleText {
     RoleId.tanner => const RolePart(RoleCopy.winsIf, [RoleCopy.tannerWins]),
     RoleId.minion => RolePart(RoleCopy.wins, [
       RoleCopy.minionWins.among(inGame),
-      RoleCopy.minionNoWerewolf.among(inGame),
+      (inGame == null || inGame.contains(RoleId.doppelganger)
+              ? RoleCopy.minionNoWerewolfOrCopy
+              : RoleCopy.minionNoWerewolf)
+          .among(inGame),
     ]),
     RoleId.robber => RolePart(RoleCopy.wins, [
       RoleCopy.robberWins.among(inGame),
@@ -147,6 +181,9 @@ class RoleText {
 
   /// "By morning".
   final RolePart morning;
+
+  /// Whether the card was taken or found tonight ([RoleText.taken]).
+  final bool taken;
 
   /// The steps, in reading order.
   List<RolePart> get parts => [night, ?vote, wins, morning];

@@ -123,13 +123,14 @@ void main() {
           [
             'If a player is a Werewolf: when no Werewolf and no Tanner dies. '
                 "Your own death doesn't matter.",
-            'If no player is a Werewolf: when someone else dies. '
-                "The Tanner doesn't count.",
+            'If no player is a Werewolf: when someone other than a Minion or '
+                'the Tanner dies.',
           ],
           [
             'If a player is a Werewolf: when no Werewolf dies. '
                 "Your own death doesn't matter.",
-            'If no player is a Werewolf: when someone else dies.',
+            'If no player is a Werewolf: when someone other than a Minion '
+                'dies.',
           ],
         ),
         RoleId.robber: (
@@ -157,6 +158,22 @@ void main() {
           );
         }
       }
+    });
+
+    test('without the Doppelganger the Minion is the only one there is', () {
+      final lone = all.difference({RoleId.doppelganger});
+      expect(
+        RoleText.of(RoleId.minion, inGame: lone).wins.lines.last,
+        'If no player is a Werewolf: when someone else dies. '
+        "The Tanner doesn't count.",
+      );
+      expect(
+        RoleText.of(
+          RoleId.minion,
+          inGame: lone.difference({RoleId.tanner}),
+        ).wins.lines.last,
+        'If no player is a Werewolf: when someone else dies.',
+      );
     });
 
     test('with the Insomniac and without: the Doppelganger\'s morning', () {

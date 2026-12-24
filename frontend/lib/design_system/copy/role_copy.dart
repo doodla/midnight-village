@@ -95,6 +95,13 @@ abstract final class RoleCopy {
     'If no player is a Werewolf: when someone else dies.'
     "[tanner: The Tanner doesn't count.]",
   );
+
+  /// The same in a set with a Doppelganger: one who copied the Minion is a
+  /// Minion too, and her death does not count either.
+  static const minionNoWerewolfOrCopy = RoleLine(
+    'If no player is a Werewolf: when someone other than a Minion'
+    '[tanner: or the Tanner] dies.',
+  );
   static const robberWins = RoleLine(
     'As the card you end with wins. '
     'It may be Village[tanner:, Werewolf or Tanner| or Werewolf].',
@@ -108,6 +115,34 @@ abstract final class RoleCopy {
   );
   static const tannerWins = Words._(
     'You die. So get the others to vote for you.',
+  );
+
+  // How you win now, at the talk (My night): the card you know you have. The
+  // Minion's two cases are a row each under one heading.
+  static const minionHeading = Template('As the {role}, you win');
+  static const minionIfWerewolf = Words._('If a player is a Werewolf:');
+  static const minionThenSpared = RoleLine(
+    'no Werewolf[tanner: or Tanner] dies. You may die.',
+  );
+  static const minionIfNone = Words._('If no player is:');
+  static const minionThenOther = RoleLine(
+    'someone other than you[tanner: or the Tanner| (a Minion)] dies.',
+  );
+
+  /// [minionThenOther] in a set with a Doppelganger.
+  static const minionThenOtherOrCopy = RoleLine(
+    'someone other than a Minion[tanner: or the Tanner] dies.',
+  );
+
+  /// Her card in another's hand: it plays as whatever she copied.
+  static const doppelgangerCardWins = Words._(
+    'As the role the Doppelganger copied. Nobody tells you which.',
+  );
+
+  /// Where a card may have moved after you last knew it.
+  static const askAround = Words._(
+    "Your phone won't say if your card was swapped. Ask around. "
+    'The new one counts.',
   );
 
   static const maySwap = Words._(
