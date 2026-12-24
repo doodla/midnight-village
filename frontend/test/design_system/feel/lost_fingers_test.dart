@@ -172,6 +172,22 @@ void main() {
     expect(_shown(tester), isFalse);
   });
 
+  testWidgets('a finger just landed as the page goes to the back never '
+      'becomes a hold there', (tester) async {
+    _held.clear();
+    await tester.pumpWidget(_app(inPlace: true));
+    await tester.startGesture(tester.getCenter(find.byType(RoleCard)));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(_long);
+    await tester.pump();
+    await tester.pump(_long);
+    expect(_held, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(_long);
+    await tester.pump();
+    expect(_held, isEmpty);
+  });
+
   testWidgets('the tap that brings the focus back is a tap', (tester) async {
     _tapped = 0;
     await tester.pumpWidget(_app(inPlace: true));
