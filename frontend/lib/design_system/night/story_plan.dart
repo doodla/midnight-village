@@ -12,8 +12,7 @@ import 'night_story.dart';
 
 /// The measures of a story's picture.
 abstract final class StoryMetrics {
-  /// A portrait's shape, height over width (the held face's).
-  static const portraitShape = 1.1;
+  static const portraitShape = StoryCardFace.portraitShape;
 
   /// The widest a portrait gets, and the narrowest before the picture
   /// scrolls.

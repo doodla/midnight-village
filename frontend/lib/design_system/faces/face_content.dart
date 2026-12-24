@@ -49,6 +49,10 @@ class FacePage {
     this.team,
     this.told,
     this.rules,
+    this.rows,
+    this.now,
+    this.mates,
+    this.notes = const [],
   });
 
   final FacePortrait portrait;
@@ -71,9 +75,30 @@ class FacePage {
   /// (which carry the same words, for a screen reader).
   final RoleText? rules;
 
+  /// The rows of [rules] shown, when some are past, said elsewhere on the
+  /// screen, or said by [now]. Null: all of them, and the shared line.
+  final List<RolePart>? rows;
+
+  /// What to do now, while a clock runs: first under the name, and larger.
+  final String? now;
+
+  /// The others of the team told for the role [name] says, under its text.
+  final FaceTeam? mates;
+
+  /// Plain lines under everything about the role.
+  final List<String> notes;
+
   /// Everything on the page, in reading order: what is read aloud when the
   /// player asks for it.
-  String get spoken => [?told?.spoken, ?name, ?tag, ...lines].join('. ');
+  String get spoken => [
+    ?told?.spoken,
+    ?tag,
+    ?name,
+    ?now,
+    ...lines,
+    ?mates?.spoken,
+    ...notes,
+  ].join('. ');
 }
 
 /// A center card by its index: "Left", "Middle", "Right".
@@ -144,9 +169,6 @@ sealed class NightResult {
   /// The team a role is told when it wakes, shown while it is still night
   /// as cards; null for every other result.
   FaceTeam? get told => null;
-
-  /// What it says while it is still night: a team is its cards.
-  List<String> get nightLines => told == null ? lines : const [];
 
   FacePage get page => FacePage(portrait: portrait, lines: lines);
 }
@@ -365,52 +387,43 @@ sealed class WindowOneResult {
   /// everyone else.
   factory WindowOneResult.fromEntries(List<Map<String, dynamic>> entries) {
     if (entries.isEmpty) return const WindowOneSlept._();
-    // Her look held no other player: she copied nothing.
-    if (entries.first['action_type'] == 'skip') {
-      return const WindowOneDidNothing._();
-    }
     final look = entries.first['revealed_info'] as Map<String, dynamic>;
     return CopiedResult._(
       name: look['target_name'] as String,
       role: serverRole(look['copied_role']),
+      chose: look['nothing_chosen'] != true,
       followUp: entries.length > 1 ? NightResult.fromEntry(entries[1]) : null,
     );
   }
 
   /// Its page on My night.
   FacePage get page;
-
-  /// Its page while it is still night (window 2's "You").
-  FacePage get nightPage => page;
-
-  /// The team its follow-up told, shown on window 2's first page.
-  FaceTeam? get told => null;
 }
 
 final class CopiedResult extends WindowOneResult {
-  const CopiedResult._({required this.name, required this.role, this.followUp});
+  const CopiedResult._({
+    required this.name,
+    required this.role,
+    required this.chose,
+    this.followUp,
+  });
 
   final String name;
   final RoleId role;
+
+  /// She picked whom to copy; false when the server did, out of time.
+  final bool chose;
 
   /// A one-line result: window 1's follow-ups are the Seer's, the Robber's,
   /// the Troublemaker's and the Drunk's.
   final NightResult? followUp;
 
   @override
-  FacePage get page => _page(followUp?.lines);
-
-  @override
-  FacePage get nightPage => _page(followUp?.nightLines);
-
-  @override
-  FaceTeam? get told => followUp?.told;
-
-  FacePage _page(List<String>? followed) => FacePage(
+  FacePage get page => FacePage(
     portrait: RoleFacePortrait(role),
     lines: [
       NightCopy.copied.fill({'name': name}),
-      ...?followed,
+      ...?followUp?.lines,
     ],
   );
 }
@@ -420,14 +433,6 @@ final class WindowOneSlept extends WindowOneResult {
 
   @override
   FacePage get page => SleptResult.none.page;
-}
-
-/// The Doppelganger's look held no other player: she copied nothing.
-final class WindowOneDidNothing extends WindowOneResult {
-  const WindowOneDidNothing._();
-
-  @override
-  FacePage get page => const DidNothingResult._().page;
 }
 
 /// A held face's pages, in the order holds show them.
@@ -453,24 +458,21 @@ class FaceContent {
   }
 
   /// "You" on the night board: the dealt role's name and what the prompt
-  /// asks; in window 2, after a window 1, what window 1 told this phone on a
-  /// second page (every phone has one). A role told its team when it woke
-  /// ([saw]'s, or window 1's for a copied Minion; a lone Werewolf, by its
-  /// prompt, is alone) has it on the first page, drawn larger than the
-  /// role's name, and a sleeper's card leaves its instruction to the foot,
-  /// which says it. Once the choose's answer has brought a result already
-  /// settled ([saw]: the Seer's look, the Robber's new card, the
-  /// Troublemaker's swap, the Drunk's slot, a lone Werewolf's look), it is
-  /// the first page, as on My night.
+  /// asks. Another window is never told here: "You slept." under the result of
+  /// a turn just taken reads as wrong. A role told its team when it woke
+  /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
+  /// page, drawn larger than the role's name, and a sleeper's card leaves its
+  /// instruction to the foot, which says it. Once the choose's answer has
+  /// brought a result already settled ([saw]: the Seer's look, the Robber's
+  /// new card, the Troublemaker's swap, the Drunk's slot, a lone Werewolf's
+  /// look), it is the first page, as on My night.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
-    WindowOneResult? windowOne,
     NightResult? saw,
   }) {
     final told =
         saw?.told ??
-        windowOne?.told ??
         (saw == null && prompt == NightPrompt.loneWerewolf
             ? const FaceTeam.werewolves([])
             : null);
@@ -485,26 +487,93 @@ class FaceContent {
             prompt.instruction,
         ],
       ),
-      ?windowOne?.nightPage,
     ]);
   }
 
-  /// "You" in window 1 once the Doppelganger's look has come back: whom she
-  /// copied, the copied role's portrait, and what her follow-up prompt asks;
-  /// once her follow-up's answer has brought what it showed, that instead
-  /// (the lines My night gives it).
-  factory FaceContent.copied(CopiedResult look, NightPrompt followUp) =>
-      FaceContent([
+  /// "You" for the rest of the night once the Doppelganger's look has come
+  /// back: the role she is now, one layout for every role: its art, "You are
+  /// now", its name, what she can do now while it is her turn, how she wins
+  /// (and what the role does later tonight; a sleeper's row is left out: the
+  /// board says it), the others of a team told for it, then what her turn
+  /// showed ([saw]: window 2's result, else her follow-up's). Whom she copied
+  /// is said only when she did not pick them; My night always says it. A card
+  /// her turn moved is no longer hers: the face is the result's, and names no
+  /// role as her own.
+  factory FaceContent.became(
+    CopiedResult look,
+    NightPrompt prompt, {
+    NightResult? saw,
+  }) {
+    final result = switch (saw ?? look.followUp) {
+      // A copied Insomniac's own card, still hers: nothing has changed.
+      NewCardResult(role: RoleId.doppelganger) => null,
+      final shown => shown,
+    };
+    if (result case RobbedResult() || DrunkResult() || NewCardResult()) {
+      return FaceContent([
         FacePage(
-          portrait: RoleFacePortrait(look.role),
-          name: look.role.displayName,
-          told: look.followUp?.told,
+          portrait: result!.portrait,
           lines: [
-            NightCopy.copied.fill({'name': look.name}),
-            ...look.followUp?.nightLines ?? [followUp.instruction],
+            ...result.lines,
+            NightCopy.copiedCard.fill({
+              'name': look.name,
+              'role': look.role.displayName,
+            }),
           ],
         ),
       ]);
+    }
+    final text = RoleText.of(look.role);
+    final alone = result == null && prompt == NightPrompt.loneWerewolf;
+    final mates = alone || result is LoneWerewolfResult
+        ? const FaceTeam.werewolves([])
+        : result?.told;
+    // Her look's answer comes before the prompt that follows it: until then
+    // the prompt still asks for the look, which is made.
+    final asks = switch (prompt) {
+      NightPrompt.noChoice || NightPrompt.doppelgangerLook => false,
+      _ => true,
+    };
+    final now = result == null && asks ? prompt.instruction : null;
+    // Which of the Minion's two lines is hers: Werewolves to win with, or none.
+    final wins = result is MinionResult
+        ? RolePart(text.wins.label, [
+            result.names.isEmpty ? text.wins.lines.last : text.wins.lines.first,
+          ])
+        : text.wins;
+    final later = now == null && mates == null && result == null;
+    final rows = [
+      if (later)
+        for (final part in text.parts)
+          if (part != text.wins && !part.lines.contains(RoleCopy.sleep)) part,
+      wins,
+    ];
+    // A card she saw has its portrait; anything else is a line.
+    final seen = result is SeerPlayerResult || result is SeerCenterResult;
+    return FaceContent([
+      FacePage(
+        portrait: RoleFacePortrait(look.role),
+        name: look.role.displayName,
+        tag: NightCopy.youAreNow,
+        team: text.team,
+        lines: [
+          for (final part in rows) ...[part.label, ...part.lines],
+        ],
+        rules: text,
+        rows: rows,
+        now: now,
+        mates: mates,
+        notes: [
+          if (!look.chose) NightCopy.copied.fill({'name': look.name}),
+          if (result is LoneWerewolfResult)
+            ...result.lines.skip(1)
+          else if (result != null && mates == null && !seen)
+            ...result.lines,
+        ],
+      ),
+      if (seen) result!.page,
+    ]);
+  }
 
   /// 08's My night: what window 2 told this phone first (the page most
   /// wanted), window 1's page when it ran, then the dealt card; the same

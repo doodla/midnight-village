@@ -29,6 +29,7 @@ from apps.core.lobbies import bump_rev, ensure_tokens
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
+from . import game_presence, readiness
 from .deal import deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
@@ -95,7 +96,7 @@ class GameStartView(APIView):
             )
 
         # All players, in join order (their seat order).
-        members = list(lobby.players.all())
+        members = list(lobby.players.select_related("user"))
         player_count = len(members)
 
         # Waiting, valid settings for this many players: the one rule the lobby
@@ -177,12 +178,13 @@ class GameStartView(APIView):
             dealt_center_cards=list(center_cards),
         )
 
-        _snapshot_player_roles(game, members, player_id_to_role)
+        dealt = _snapshot_player_roles(game, members, player_id_to_role)
 
         # Open the first window in the SAME transaction that creates the game,
         # so there is no committed night that never opened (an instance dying
         # between the two). Its sends and timers still run after the commit.
         begin_night(game)
+        readiness.schedule_deal_grace(game, dealt)
 
         return game
 
@@ -218,6 +220,8 @@ class GameMeView(APIView):
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+
+        game_presence.opened_by_reading(game, player_role)
 
         # Fetch all player roles for the players list (public info only)
         all_player_roles = list(game.player_roles.select_related("user").all())

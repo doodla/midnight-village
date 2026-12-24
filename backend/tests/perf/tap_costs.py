@@ -418,6 +418,11 @@ def _doppelganger_hand(t: MeteredTable, names: list[str]) -> None:
     t.clock.advance(30)
     dealt = dict(zip(names, roles, strict=True))
     t.start(dealt, centre)
+    # Each phone's first read comes before anyone's socket is open.
+    hand, t.tag = t.tag, " (before the sockets open)"
+    for name in names:
+        t.call("GET", name, ME)
+    t.tag = hand
     for name in names:
         t.connect(name)
     _everyone(t, names, READY, {"ready": True})

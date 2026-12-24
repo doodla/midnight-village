@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/live_game.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart'
@@ -101,6 +102,37 @@ Future<ShellSetup> _atTheEnd(WidgetTester tester) async {
   );
   await s.settle(tester);
   expect(s.screenOn(tester), AppScreen.end);
+  return s;
+}
+
+/// Ben's phone reloads at that end: `/me/table/` has said "finished", the
+/// game's socket is open, and its first `/me/` is out, or [failed] (a 5xx,
+/// tried again with backoff).
+Future<ShellSetup> _reloadedAtTheEnd(
+  WidgetTester tester, {
+  required bool failed,
+}) async {
+  final results = recordedResults('results');
+  final s = await ShellSetup.pump(
+    tester,
+    resultsMeFor(results, viewer: 'Ben', host: 'Ana'),
+    learned: const {...Cue.values},
+    healTiming: _phone,
+    holdMe: !failed,
+    before: (s) {
+      s.answerResults(results);
+      if (failed) s.failMe();
+    },
+  );
+  await tester.pump(const Duration(milliseconds: 100));
+  s.socket(connected: true);
+  await tester.pump(const Duration(milliseconds: 100));
+  expect(s.screenOn(tester), AppScreen.end);
+  final game = ProviderScope.containerOf(
+    tester.element(find.byType(TableShell)),
+  ).read(liveGameProvider(s.gameId));
+  expect(game.hasValue, isFalse, reason: 'the first /me/ has not answered');
+  expect(game.hasError, failed);
   return s;
 }
 
@@ -390,5 +422,26 @@ void main() {
       expect(s.screenOn(tester), AppScreen.table);
       await s.close(tester);
     });
+
+    for (final failed in [false, true]) {
+      testWidgets('a phone reloaded at the end is at 02 on the event with its '
+          'first /me/ ${failed ? 'failed' : 'still out'}, and stays there '
+          'when /me/ answers', (tester) async {
+        final s = await _reloadedAtTheEnd(tester, failed: failed);
+        s.answerMe(s.me, table: false); // from its next read on
+        _playAgainOnServer(s);
+
+        s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(s.screenOn(tester), AppScreen.table);
+
+        s.meReplies?.releaseAll();
+        await s.settle(tester);
+        expect(s.screenOn(tester), AppScreen.table);
+        await s.close(tester);
+      });
+    }
   });
 }

@@ -132,7 +132,8 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 ## Ranked causes
 
 1. **The deal's paint**: 1.3 of its 3.2 s, half of it torn paper sent again, call by call, on every frame. Since then a torn
-   piece that holds still is kept as one drawing (`TornPaper`); what that saves is not measured yet.
+   piece that holds still is kept as one drawing (`TornPaper`): the app's frame work in the deal went from
+   2419 ms (2184 to 2565) to 1052 ms (976 to 1185), 3 runs a side, 4x. The drawing thread's work and the time to a tap's first change did not move.
 2. **Opening**: on a first visit about 8 s of download in the bench (about 4 to 5 s for a player, by arithmetic: "Opening
    the app"), then about 2 s of processor work at 4x until the first screen is there.
 3. **A tap builds and draws its whole screen again**: set-up 0.7 to 0.9 s a tap, its worst frame 150 to 330 ms.

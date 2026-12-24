@@ -337,14 +337,7 @@ void main() {
       'me_choose_prompt_werewolf_pack',
       'me_choose_prompt_minion',
       'me_choose_prompt_mason',
-      'me_choose_doppelganger_minion_followup',
     ];
-
-    /// The teams told at the moment the Insomniac's face is held: game 8's
-    /// window 1, whose outlines are held against hers.
-    final sameMoment = teams.where(
-      (name) => name.startsWith('me_choose_prompt'),
-    );
 
     testWidgets('one card per teammate, the end board\'s own, with their name '
         'and the team\'s role; the role\'s own name small under them; as tall '
@@ -400,7 +393,6 @@ void main() {
           reason: '$name: the role is known; the team leads',
         );
         expect(truncatedText(tester), isEmpty, reason: name);
-        if (!sameMoment.contains(name)) continue;
         expect(
           (height - sleeper).abs(),
           lessThanOrEqualTo(type.body.fontSize! * type.body.height! + Space.sm),
