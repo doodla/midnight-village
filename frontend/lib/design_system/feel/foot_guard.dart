@@ -33,7 +33,7 @@ class FootGuard {
   Stopwatch? _seen;
   Duration? _sleeps;
   var _arrivals = 0;
-  int? _dropped;
+  static int? _dropped;
 
   static Stopwatch _start() =>
       GestureBinding.instance.samplingClock.stopwatch()..start();
@@ -46,7 +46,7 @@ class FootGuard {
 
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
-  /// a night, however soon after their choose); null: their last tap may have.
+  /// a night or a vote, however soon after their own tap); null: their last tap may have.
   void arrive({required bool? byHand}) {
     final arrival = ++_arrivals;
     final acted = _acted?.elapsed;
@@ -79,8 +79,9 @@ class FootGuard {
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
 
-  /// Whether the foot let [event]'s press go.
-  bool dropped(PointerDownEvent event) => event.pointer == _dropped;
+  /// Whether a foot let [event]'s press go: whoever hears every touch on the
+  /// screen asks this first (the foot hears it before they do).
+  static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
 }
 
 /// Hands a screen's [guard] to its foot and the button in it.

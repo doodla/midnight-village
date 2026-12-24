@@ -6,7 +6,7 @@ from django.urls import path
 
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from . import views
+from . import rename, views
 from .auth import AccountTokenRefreshView
 
 app_name = "core"
@@ -36,6 +36,11 @@ urlpatterns = [
         "lobbies/<str:code>/practice/",
         views.LobbyPracticeView.as_view(),
         name="lobby-practice",
+    ),
+    path(
+        "lobbies/<str:code>/rename/",
+        rename.LobbyRenameView.as_view(),
+        name="lobby-rename",
     ),
     path("stats/online/", views.OnlineStatsView.as_view(), name="online-stats"),
     path("me/table/", views.MyTableView.as_view(), name="my-table"),

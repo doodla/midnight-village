@@ -9,7 +9,10 @@ part of 'sky_stage.dart';
 /// Three layers: the houses, dark, and in front of their windows the hill
 /// and the roofs, are drawn once; between them only the lights repaint, and
 /// only while one of them changes.
-class _FarStreet extends StatelessWidget {
+///
+/// Who is home is read once a change: news of a friend that lands while the
+/// street is on screen waits for the next one, so no window jumps.
+class _FarStreet extends StatefulWidget {
   const _FarStreet({
     required this.clock,
     required this.turn,
@@ -51,17 +54,32 @@ class _FarStreet extends StatelessWidget {
     (skin.art.far(FarPiece.roofs), _roofsAt.size),
   ];
 
-  HousePiece _light(int seat) => homes[seat] == HouseLight.dimmed
+  @override
+  State<_FarStreet> createState() => _FarStreetState();
+}
+
+class _FarStreetState extends State<_FarStreet> {
+  late var _homes = widget.homes;
+
+  @override
+  void didUpdateWidget(_FarStreet old) {
+    super.didUpdateWidget(old);
+    if (widget.clock != old.clock) _homes = widget.homes;
+  }
+
+  HousePiece _light(int seat) => _homes[seat] == HouseLight.dimmed
       ? HousePiece.ember
       : HousePiece.lights[seat % HousePiece.lights.length];
 
   /// How much of [seat]'s light shows at [t].
   double _shown(int seat, double t) {
-    final lights = turn == SkyTurn.dawn;
+    final lights = widget.turn == SkyTurn.dawn;
     final all = lights ? Motion.windowsLight : Motion.windowsDark;
     final from =
         all.begin +
-        (all.end - all.begin) * seat / math.min(homes.length, _most);
+        (all.end - all.begin) *
+            seat /
+            math.min(_homes.length, _FarStreet._most);
     final length = lights ? Motion.dawn : Motion.nightfall;
     final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
@@ -71,20 +89,22 @@ class _FarStreet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final art = context.skin.art;
-    final count = math.min(homes.length, _most);
+    final count = math.min(_homes.length, _FarStreet._most);
     Widget piece(ArtImage image, Rect at, {Animation<double>? opacity}) =>
         Positioned.fromRect(
-          rect: place(at),
+          rect: widget.place(at),
           child: ArtPicture(image, decodeAt: at.size, opacity: opacity),
         );
     Rect box(int seat, HousePiece piece) {
       final middle =
-          _hillAt.width / 2 +
-          (seat - (count - 1) / 2) * _step(count) +
-          _aside[seat];
-      final size = FriendHouse.boxOf(piece, _wall);
+          _FarStreet._hillAt.width / 2 +
+          (seat - (count - 1) / 2) * _FarStreet._step(count) +
+          _FarStreet._aside[seat];
+      final size = FriendHouse.boxOf(piece, _FarStreet._wall);
       final foot =
-          _hill(middle) + _sunk[seat] - FriendHouse.footOf(piece, _wall);
+          _FarStreet._hill(middle) +
+          _FarStreet._sunk[seat] -
+          FriendHouse.footOf(piece, _FarStreet._wall);
       return Rect.fromLTWH(
         middle - size.width / 2,
         foot - size.height,
@@ -111,18 +131,18 @@ class _FarStreet extends StatelessWidget {
           Stack(
             children: [
               for (var seat = 0; seat < count; seat++)
-                if (homes[seat] != HouseLight.out)
+                if (_homes[seat] != HouseLight.out)
                   piece(
                     art.house(_light(seat)),
                     box(seat, _light(seat)),
-                    opacity: _Watch(clock, (t) => _shown(seat, t)),
+                    opacity: _Watch(widget.clock, (t) => _shown(seat, t)),
                   ),
             ],
           ),
         ),
         still([
-          piece(art.far(FarPiece.hill), _hillAt),
-          piece(art.far(FarPiece.roofs), _roofsAt),
+          piece(art.far(FarPiece.hill), _FarStreet._hillAt),
+          piece(art.far(FarPiece.roofs), _FarStreet._roofsAt),
         ]),
       ],
     );

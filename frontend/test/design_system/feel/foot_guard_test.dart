@@ -37,8 +37,20 @@ class _Table {
   final bool? byHand;
   final presses = <String>[];
 
+  /// What the next screen's first frame costs to build.
+  var slow = Duration.zero;
+
   Widget _screen(String stage) => Column(
     children: [
+      if (stage == 'next')
+        Builder(
+          builder: (_) {
+            (tester.binding as AutomatedTestWidgetsFlutterBinding)
+                .elapseBlocking(slow);
+            slow = Duration.zero;
+            return const SizedBox.shrink();
+          },
+        ),
       Expanded(
         child: ChangePart(
           name: ScreenPart.board,
@@ -160,8 +172,9 @@ void main() {
   ) async {
     final table = _Table(tester, change: TableChanges.dawn);
     await table.show('last');
-    await tester.pump(_ms * 900);
+    table.slow = _ms * 900;
     await table.show('next');
+    expect(table.slow, Duration.zero, reason: 'the frame was slow');
     await tester.pump(_ms * 300);
     await table.press(tester.getCenter(table.button));
     expect(table.presses, isEmpty);
