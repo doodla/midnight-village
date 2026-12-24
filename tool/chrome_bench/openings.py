@@ -28,7 +28,7 @@ nothing is waited for: compare the two rather than subtract the download, since 
 starts while it still loads. Opening a connection costs nothing here (no TLS), and files
 come over HTTP/1.1, six at a time, not over the live host's HTTP/2. The processor is
 slowed for the page's main thread only: the drawing thread's first picture takes the same
-0.16 to 0.21 s of processor at 1x and 4x.
+0.16 to 0.22 s of processor at 1x and 4x.
 """
 
 import argparse
