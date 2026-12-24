@@ -5,16 +5,74 @@ A file under frontend/lib that builds a hold primitive or hands one a hold
 so a new hold on a screen cannot go unchecked. Not counted (read from the code,
 `parts.uses`): a hold primitive's own file, and a call whose tap and hold do the
 same (`onTap: f, onLongPress: f`), where a quick touch taken for a hold does what
-the tap would."""
+the tap would.
 
+The check plays the game with phone-frames' Run, which must find every option it reads
+though this tool's own parser does not know them."""
+
+import asyncio
+import contextlib
+import re
 import sys
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "tap_hold"))
+sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+import moments  # noqa: E402
 import parts  # noqa: E402
+
+
+def check_args(*argv):
+    """The arguments tool/tap_hold/check.py plays with, from its own command line."""
+    played = {}
+
+    async def play(args):
+        played["args"] = args
+        return []
+
+    absent = ("playwright", "playwright.async_api", "httpx")
+    with mock.patch.dict(sys.modules, {n: mock.MagicMock() for n in absent}):
+        import check
+
+        with (
+            mock.patch.object(check, "play", play),
+            mock.patch.object(check, "verdicts", lambda _: ([], [])),
+            mock.patch.object(check, "print", create=True),
+            mock.patch.object(sys, "argv", ["check.py", *argv]),
+            contextlib.suppress(SystemExit),
+        ):
+            check.main()
+    return played["args"]
+
+
+class PlayedWithPhoneFramesRun(unittest.TestCase):
+    def test_an_opening_goes_through_with_this_tools_arguments(self):
+        args = check_args("--api", "http://a", "--app", "http://b")
+        phone = mock.AsyncMock(film=None, width=412)
+        ran = {"build": "js", "own_thread": False, "isolated": False, "files": {}}
+        phone.page.evaluate.return_value = ran
+        run = moments.Run(args, phone, None, {}, False)
+        run.quiet = run.record = mock.AsyncMock()
+        asyncio.run(run.cold("first screen", "/", ["words"]))
+        self.assertEqual(run.ran, ran)
+
+    def test_every_option_a_run_reads_has_a_value_for_a_caller_without_it(self):
+        read = set(
+            re.findall(
+                r"self\.args\.(\w+)",
+                (ROOT / "tool/phone_frames/moments.py").read_text(),
+            )
+        )
+        self.assertEqual(
+            read - set(moments.UNSAID),
+            {"app"},
+            "tool/phone_frames/moments.py: Run reads an option that another caller"
+            " (tool/tap_hold/check.py) may not have. Fix: give it a value in UNSAID",
+        )
 
 
 class TapHoldParts(unittest.TestCase):
