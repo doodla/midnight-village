@@ -505,7 +505,7 @@ const inventory = <PartEntry>[
     'village/friend_house.dart',
     plain: 'the same house: pictures of the art set',
     paper:
-        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm paper on its wall',
+        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
   ),
 ];
 

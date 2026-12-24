@@ -62,7 +62,7 @@ void main() {
     await _pump(tester, HouseLight.lit);
     expect(_light(tester), 0);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 160));
     expect(_light(tester), inExclusiveRange(0, 1));
     expect(_sign(TokenId.hare), findsOneWidget);
     await tester.pump(Motion.breath);
@@ -89,7 +89,8 @@ void main() {
     await _pump(tester, HouseLight.lit);
     await _pump(tester, HouseLight.dimmed);
     await tester.pumpAndSettle();
-    expect(_light(tester), HouseLight.dimmed.strength);
+    expect(_light(tester), 0);
+    expect(_shown(tester, 'ember.'), 1);
     expect(_shown(tester, 'sign_hare.'), 1);
   });
 
@@ -98,7 +99,7 @@ void main() {
     await _pump(tester, HouseLight.out);
     await _pump(tester, HouseLight.lit);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 160));
     final before = _light(tester);
     await _pump(tester, HouseLight.out);
     expect(_light(tester), closeTo(before, 0.001));
@@ -146,7 +147,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_wall, paintsNothing);
-    expect(_light(tester), HouseLight.dimmed.strength);
+    expect(_light(tester), 0);
+    expect(_shown(tester, 'ember.'), 1);
   });
 
   testWidgets('a friend back before their light is out keeps their sign', (
@@ -213,7 +215,8 @@ void main() {
         sign: light == HouseLight.out ? null : TokenId.hare,
         still: true,
       );
-      expect(_light(tester), light.strength);
+      expect(_light(tester), light.glass);
+      expect(_shown(tester, 'ember.'), light.ember);
       expect(tester.hasRunningAnimations, isFalse);
     }
     expect(_sign(TokenId.hare), findsNothing);

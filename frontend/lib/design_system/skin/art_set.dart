@@ -73,8 +73,8 @@ enum DawnPiece {
 }
 
 /// The friends' street (`FriendHouse`): three houses with their windows dark,
-/// one wall width, and five lit glasses, any of which lies over any of them.
-/// Sizes in pixels.
+/// one wall width, five lit glasses and an ember, any of which lies over any of
+/// them. Sizes in pixels.
 enum HousePiece {
   low('house_low', Size(380, 347)),
   tall('house_tall', Size(380, 372)),
@@ -83,7 +83,8 @@ enum HousePiece {
   light2('light_2', Size(184, 178)),
   light3('light_3', Size(184, 178)),
   light4('light_4', Size(184, 178)),
-  light5('light_5', Size(184, 178));
+  light5('light_5', Size(184, 178)),
+  ember('ember', Size(184, 178));
 
   const HousePiece(this.file, this.pixels);
 
@@ -471,6 +472,9 @@ class ArtSet {
     '$folder/village/sign_${token.name}.webp',
     pixels: const Size.square(128),
   );
+
+  /// Every sign there is, to decode ahead: a friend's own is the server's.
+  List<ArtImage> get signs => [for (final token in TokenId.values) sign(token)];
 
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);
