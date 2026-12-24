@@ -67,11 +67,15 @@ const _step = Duration(milliseconds: 100);
 /// The longest run of frames that counts as one moment, not a repeat.
 const _once = Duration(seconds: 1);
 
+/// A widget type's name, written once (`toString` spells it anew each time).
+String typeName(Type type) => _typeNames[type] ??= type.toString();
+final _typeNames = <Type, String>{};
+
 /// The widget names [element] stands inside (itself included).
 Set<String> _within(Element element, Set<String> names) {
   final found = <String>{};
   void look(Element e) {
-    final name = e.widget.runtimeType.toString();
+    final name = typeName(e.widget.runtimeType);
     if (names.contains(name)) found.add(name);
   }
 
