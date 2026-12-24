@@ -70,7 +70,6 @@ Future<void> _pumpFace(
   await tester.pump();
 }
 
-/// The size [words] are read at on the phone.
 double _readAt(WidgetTester tester, Finder words) {
   final paragraph = tester.renderObject<RenderParagraph>(
     find.descendant(of: words, matching: find.byType(RichText)),
