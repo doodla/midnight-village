@@ -513,6 +513,8 @@ const notAComponent = <String, String>{
       'primitives draw it, it draws nothing of its own',
   'primitives/card_link.dart':
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
+  'primitives/swap_arrows.dart':
+      'the mark of a swap, two cut arrows in the ink of the words beside them',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',

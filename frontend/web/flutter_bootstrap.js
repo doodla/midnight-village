@@ -46,6 +46,15 @@ async function mvNoteBuild() {
   } catch (e) {}
 }
 
+// The files of this site this visit has loaded, the page itself too, by the names the
+// service worker knows them by.
+function mvLoaded() {
+  var site = location.origin + '/';
+  return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
+    .filter(function (entry) { return entry.name.startsWith(site); })
+    .map(function (entry) { return entry.name.slice(site.length) || '/'; });
+}
+
 function mvLoad(settings, version) {
   var fellBack = false;
   function fallBack(error) {
@@ -93,11 +102,15 @@ function mvLoad(settings, version) {
   // A first visit: the app loads at once, nothing waited for. The worker,
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
-  // calls this), since its install would compete with that start.
+  // calls this), since its install would compete with that start. Once it holds the
+  // page, it keeps what this visit loaded without it (its `keep`).
   mvLoad(settings, version);
   if (workers && version) {
     window.mvStarted = function () {
       window.mvStarted = undefined;
+      workers.addEventListener('controllerchange', function () {
+        if (workers.controller) workers.controller.postMessage({ keep: mvLoaded() });
+      }, { once: true });
       mvNoteBuild().then(function () {
         workers.register('flutter_service_worker.js?v=' + version)
           .catch(function () {});

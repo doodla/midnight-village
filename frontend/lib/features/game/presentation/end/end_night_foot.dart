@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/card_link.dart';
+import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board_metrics.dart';
 import '../../domain/night_timeline.dart';
@@ -145,8 +147,12 @@ double _angleIn(BuildContext context) {
 }
 
 /// The middle cards the step shown is about that stay in the foot for it,
-/// raised there ([nightInFoot]); none before the board is planned.
+/// raised there ([nightInFoot]), or the cards of the roles nobody woke for
+/// ([StoryStep.asleep]); none before the board is planned.
 Set<int> nightFootRaised(EndNight night) {
+  if (night.current?.asleep case final asleep? when asleep.isNotEmpty) {
+    return asleep.toSet();
+  }
   final plan = night.laidOut.value, step = night.current;
   if (plan == null || !nightInFoot(plan, step, nightPlayersOf(plan, night))) {
     return const {};
@@ -155,4 +161,34 @@ Set<int> nightFootRaised(EndNight night) {
     for (final p in step!.places)
       if (p is CenterPlace) p.index,
   };
+}
+
+/// The scrap's words at night for its words [day] (on as many lines).
+Words nightBackOf(String day) =>
+    day.contains('\n') ? EndCopy.backToResultTwoLines : EndCopy.backToResult;
+
+/// "What happened" by day; while the night plays, the way back to the result,
+/// in the same place and the same paper.
+class NightScrap extends StatelessWidget {
+  const NightScrap({
+    super.key,
+    required this.day,
+    required this.width,
+    required this.onTap,
+  });
+
+  final Words day;
+  final double width;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = EndNightScope.maybeOf(context)?.on ?? false;
+    return PaperScrap(
+      label: on ? nightBackOf(day) : day,
+      id: EndCopy.whatHappened,
+      width: width,
+      onTap: onTap,
+    );
+  }
 }
