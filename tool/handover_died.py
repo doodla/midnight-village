@@ -16,6 +16,8 @@ the command that goes on from the steps already passed on that commit.
 
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,9 @@ import handover_file  # noqa: E402
 import handover_run  # noqa: E402
 
 WHY = "the run died with its machine or its session"
+# A state that does not say who began it (another version of the tool wrote it) may be the
+# fast steps of a hand-over that lives: it is left alone for this long.
+UNSIGNED = 3600
 
 
 def worktrees(root: Path) -> list[Path]:
@@ -36,42 +41,63 @@ def worktrees(root: Path) -> list[Path]:
     return [Path(n) for n in names if Path(n).is_dir()]
 
 
+def unfinished(state: dict | None) -> bool:
+    """Steps are left (a failed one ends nothing: the others go on) and nobody wrote down
+    that the run ended."""
+    if not state or state.get("tree") or (state.get("run") or {}).get("ended"):
+        return False
+    if (state.get("run") or {}).get("stopped"):
+        return False
+    left = (handover_file.RUNNING, handover_file.WAITING)
+    return any(s["status"] in left for s in state["steps"])
+
+
 def died(path: Path) -> bool:
     """Marks the hand-over at `path` as stopped when it died. The order matters: once the
     command that starts the run is gone, a run that is not there will not come."""
     state = handover_run.load(path)
-    if not state or handover_file.finished(state):
+    if not state or not unfinished(state):
+        return False
+    young = time.time() - path.stat().st_mtime < UNSIGNED
+    if not state.get("front") and not state.get("run") and young:
         return False
     if handover_run.alive(state.get("front")) or handover_run.holder():
         return False
     state = handover_run.state_at(path)
-    if handover_file.finished(state):
+    if not unfinished(state):
         return False
     state.setdefault("run", {})["stopped"] = WHY
     for step in state["steps"]:
         if step["status"] == handover_file.RUNNING:
             step["status"] = handover_file.WAITING
+    # the file before the state: cut off in between, the next look does it again
+    handover_file.write(state, handover_run.targets(path))
     handover_run.publish(state, path)
     return True
 
 
-def sweep(root: Path) -> list[str]:
-    said = []
+def sweep(root: Path) -> Iterator[str]:
+    """A line for each hand-over of a worktree's present commit that died, as it is found."""
     for tree in worktrees(root):
         handover_run.ROOT = tree
         head = handover_run.git("rev-parse", "HEAD").strip()
         for path in sorted(handover_run.home().glob("tips/*/state.json")):
-            if not died(path) or handover_run.state_at(path)["head"] != head:
+            try:
+                if not died(path) or handover_run.state_at(path)["head"] != head:
+                    continue
+            except (OSError, KeyError, TypeError, AttributeError) as error:
+                print(f"handover_died: {path}: {error!r}", file=sys.stderr)
                 continue
             files = handover_run.targets(path)
             name = files[-1] if files else "<file>"
-            said.append(
+            yield (
                 f"The hand-over in {tree} stopped with the machine or session it ran on."
                 f" Go on from the steps already passed: cd {tree} && just handover {name}"
             )
-    return said
 
 
 if __name__ == "__main__":
-    for line in sweep(ROOT):
-        print(line)
+    if sys.argv[1:]:
+        sys.exit("usage: tool/handover_died.py   (it takes nothing)")
+    for found in sweep(ROOT):
+        print(found, flush=True)

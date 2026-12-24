@@ -107,10 +107,16 @@ def targets(path: Path) -> list[Path]:
 
 def add_target(path: Path, target: Path) -> None:
     """Saves a place the file is written to on every later step; never one that is no
-    place for it (tool/handover_target.py)."""
+    place for it (tool/handover_target.py). A file speaks for the last tip handed over to
+    it: an older tip's run, or what tidies up after it, writes there no more."""
     if handover_target.refusal(target):
         return
     path.parent.mkdir(parents=True, exist_ok=True)
+    for older in home().glob("tips/*/targets.txt"):
+        names = older.read_text().splitlines()
+        if older.parent != path.parent and str(target) in names:
+            left = [n for n in names if n != str(target)]
+            job_run.whole(older, "".join(f"{n}\n" for n in left))
     with (path.parent / "targets.txt").open("a") as out:
         out.write(f"{target}\n")
 
