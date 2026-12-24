@@ -661,7 +661,7 @@ class NothingStartsABackendItDoesNotStop(unittest.TestCase):
     def test_no_script_starts_a_server_in_a_subshell_it_then_kills_by_pid(self):
         fault = re.compile(
             r"\(\s*cd (?![^\n]*\bexec\b)[^\n]*(&&|;)[^\n]*http\.server[^\n]*\)"
-            r"( *\d?>+ *(&\d|[^\s&;|]+))* *&(?!&)"
+            r"( *\d?>+ *(&\d|[^\s&;|>]+))* *&(?!&)"
         )
         server = 'uv run python -m http.server "$PORT"'
         for line in (
