@@ -90,6 +90,16 @@ DOCS = Docs()
 APP_RULES = "frontend/docs/app-rules.md"
 
 
+def today(status: str) -> str:
+    """What today's screens still get, while the bold board stands among the decisions
+    on the status page; nothing once its issue is closed and the page printed again."""
+    entry = re.search(r"^- \*\*([^*]+)\*\* \(#583\)", status, re.M)
+    if entry is None:
+        return ""
+    title = " ".join(entry[1].split())
+    return f"**{title} (#583). Until it is live, today's screens get fault fixes only, no new look.**\n"
+
+
 def app_rules(already: str = "") -> list[str]:
     """The app's rules to quote in a brief: every bold phrase of APP_RULES (each rule
     is in bold there, whole), once each, leaving out those `already` quotes."""

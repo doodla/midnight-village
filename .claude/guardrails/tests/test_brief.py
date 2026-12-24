@@ -345,6 +345,21 @@ class TheAppsRules(unittest.TestCase):
         for where in ("just look", "just copy-page", "contract_samples/"):
             self.assertIn(where, text)
 
+    def test_the_bold_board_is_said_first_while_it_is_decided_and_not_after(self):
+        line = self.areas.today
+        page = "- **The bold board: one\n  board** (#583). More.\n- **Sheep** (#585).\n"
+        self.assertIn("The bold board: one board (#583)", line(page))
+        self.assertIn("fault fixes only", line(page))
+        self.assertEqual(line("- **Sheep** (#585). Not the board (#583).\n"), "")
+        tool = self.tool
+        said = line(tool.DOCS.text("docs/dev/status.md"))
+        sections = tool.spec_sections(tool.DOCS.text(tool.SPEC))
+        for text in (
+            tool.screen_brief("09", tool.which_screens("09", [], sections), None),
+            self.areas.brief("design-system", None, code=False),
+        ):
+            self.assertIn(said, "\n".join(text.splitlines()[:4]))
+
     def test_every_brief_for_the_apps_code_quotes_every_rule_once(self):
         app = [
             name
