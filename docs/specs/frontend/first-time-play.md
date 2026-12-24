@@ -46,7 +46,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      who votes goes from there and no other tag moves. More
      than that: the rows and the count only (`vote_last_waited_for_test.dart`).
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
-     same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
+     same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words, no dots (names and count say it already). When the server does not say who is pending, the tags are plain
      and the count says it alone.
@@ -111,9 +111,9 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero); a
   timeout's Drunk gets the seeded swap. Then every phone goes to 08.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
-  names it; the server waits the grace period whatever the role. Back in the same window: the same screen,
-  picks kept. Back after a close: the current phase (08 sealed; the end board settled). A phone
-  fetches 2 s after its local deadline, then every 5 s until the stage changes.
+  names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
+  window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
+  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes.
 
 **How the server reads a `choose`.** It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
@@ -189,6 +189,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The scan glyph is not locked by an empty name (a guest told "scan to join" scans first; the name is asked after),
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
+- The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
+  Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)

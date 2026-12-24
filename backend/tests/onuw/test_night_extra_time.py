@@ -36,6 +36,7 @@ from apps.onuw.engine.validation import (
 from apps.onuw.models import Game, Phase, PlayerRole, SocketPresence
 from apps.onuw.protocol import stage_token
 from tests.onuw.test_beat_repair import _beat, _socket
+from tests.onuw.test_card_counts import WHOLE, _table
 from tests.onuw.test_night_windows import Night, _Recorder
 from tests.onuw.test_practice_players import LENGTHS, PracticeTable, _deck
 from tests.onuw.test_presence import connect, drop, fire_grace, me
@@ -560,6 +561,21 @@ class TestEveryPhoneHasTheTablesNumber:
             (Phase.VOTING, stages[5][1]),
             (Phase.RESULTS, stages[6][1]),
         ]
+
+
+@pytest.mark.django_db
+def test_what_the_host_sets_is_kept_told_to_the_table_and_dealt() -> None:
+    client, lobby = _table({"deck": "custom", "roles": WHOLE})
+    path = f"/api/lobbies/{lobby.code}/"
+
+    told = client.patch(path, {"settings": {KEY: 25}}, format="json")
+    assert told.status_code == 200
+    assert told.data["settings"][KEY] == 25
+    assert client.get(path).data["lengths"][KEY] == 25
+
+    dealt = client.post(f"/api/onuw/lobbies/{lobby.code}/start/", {}, format="json")
+    assert dealt.status_code == 201, dealt.data
+    assert client.get(f"/api/onuw/games/{dealt.data['game_id']}/me/").data[KEY] == 25
 
 
 class TestPhonesAreToldNothing:
