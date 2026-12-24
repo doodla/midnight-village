@@ -160,13 +160,14 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
   }
 
   /// The server refused the sign-in with [refreshToken] itself: signed out,
-  /// unless another has taken its place.
+  /// unless another has taken its place, the same player's renewed one too:
+  /// the next request asks with that.
   Future<void> _refused(
     DioException err,
     ErrorInterceptorHandler handler,
     String refreshToken,
   ) async {
-    if (!await _isStill(refreshToken)) {
+    if (await _tokenStorage.refreshToken != refreshToken) {
       return handler.next(_unanswered(err, 'another sign-in took its place'));
     }
     await _tokenStorage.deleteTokens();

@@ -179,4 +179,38 @@ void main() {
     expect(await tokens.refreshToken, _of('ann', 'refresh 3'));
     expect(signedOut, 0);
   });
+
+  test('an old renewal of Ann\'s refused after another tab renewed her: she '
+      'stays signed in', () async {
+    http.answer(
+      'POST',
+      _renew,
+      ContractSamples.load('http/auth/token_refresh_refused'),
+      status: 401,
+    );
+    final held = http.hold(method: 'POST', path: _renew);
+    final sender = _Sender();
+    final read = ann.onError(
+      refused(
+        RequestOptions(
+          path: '/me/table/',
+          headers: {'Authorization': 'Bearer ${_of('ann', 'access')}'},
+        ),
+      ),
+      sender,
+    );
+    while (held.length == 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await tokens.saveTokens(
+      accessToken: _of('ann', 'access 2'),
+      refreshToken: _of('ann', 'refresh 2'),
+    );
+    held.releaseAll();
+    await read;
+
+    verify(() => sender.next(any())).called(1);
+    expect(await tokens.refreshToken, _of('ann', 'refresh 2'));
+    expect(signedOut, 0);
+  });
 }
