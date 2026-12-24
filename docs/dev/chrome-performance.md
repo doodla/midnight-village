@@ -86,7 +86,8 @@ fetches after a first visit's start, and all it saves a repeat one, are in no nu
 **An opening's length, before and after 24 Dec.** Until then the wait for a gap never came on these two screens (their
 caret asks for a frame every 0.5 s), so each opening was 28 to 30 s long, about 18 s of it a screen at rest. The times on this page
 that say when a screen is there (`content_ms`) and the worst frames mean the same before and after; an opening's length,
-its frames and its share of frames over 16 ms do not compare across that day.
+its frames and its share of frames over 16 ms do not compare across that day. The first run with the new end
+(24 Dec, untraced): the join screen 11.3 s, screen 01 10.2 s, each as long as its `content_ms`.
 
 Repeat visits of this build: not measured yet. (The JavaScript build, 3 Dec, on the live app at 4x: 6.0 s to the first picture on a first
 visit, 3.4 s on a repeat one, all of it processor.)
