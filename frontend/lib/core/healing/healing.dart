@@ -29,6 +29,12 @@ class HealTiming {
     this.lostAfter = const Duration(seconds: 10),
     this.repeatFor = const Duration(minutes: 1),
     this.tablePoll = const Duration(seconds: 15),
+    this.doorPoll = const Duration(seconds: 5),
+    this.doorSlowAfter = const Duration(minutes: 5),
+    this.doorSlowPoll = const Duration(seconds: 10),
+    this.doorOpening = const Duration(milliseconds: 1500),
+    this.doorOpeningFor = const Duration(minutes: 1),
+    this.doorStopsAfter = const Duration(hours: 1),
   });
 
   /// After a stage's deadline (by the server's clock), one fetch: a close
@@ -62,6 +68,19 @@ class HealTiming {
   /// socket that looks open but has died counts as down once its beats stop
   /// (`ReconnectingWebSocket`), and coming back reads everything.
   final Duration tablePoll;
+
+  /// A friend who came while the game runs (`DoorWatch`): how often the table
+  /// is asked, slower from [doorSlowAfter] on, and not at all after
+  /// [doorStopsAfter] with the page left open (one tap asks again).
+  final Duration doorPoll;
+  final Duration doorSlowAfter;
+  final Duration doorSlowPoll;
+  final Duration doorStopsAfter;
+
+  /// From the game's end the seat is asked for this often, for
+  /// [doorOpeningFor]: the host may play again and deal at once.
+  final Duration doorOpening;
+  final Duration doorOpeningFor;
 
   /// The backoff before retry number [attempt] (0: the first).
   Duration retryAfter(int attempt) => Duration(
