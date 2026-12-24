@@ -11,6 +11,11 @@ opening, with no number.
 
 NAMES = {"wasm": "WebAssembly", "js": "JavaScript"}
 
+# The app's own file and all its program files, by name, in Python and in the page; `.br`: the
+# copy the build compressed (frontend/web/flutter_bootstrap.js, MV_PACKED).
+APP = r"^main\.dart\.(wasm(\.br)?|js)$"
+PROGRAM = r"\.wasm(\.br)?$|^main\.dart\.m?js$"
+
 # CanvasKit draws for the JavaScript build only, skwasm for the WebAssembly one only
 # (page_probe.LIBRARY_MEMORY); after a fall back both may be there, and CanvasKit draws.
 # `files`: when (ms) each of the app's program files was in, and its size as sent and
@@ -19,13 +24,13 @@ RAN = r"""() => {
   const D = window.__pfOwed, files = {};
   for (const e of performance.getEntriesByType('resource')) {
     const name = new URL(e.name).pathname.split('/').pop();
-    if (/\.wasm$|^main\.dart\.m?js$/.test(name))
+    if (/PROGRAM/.test(name))
       files[name] = {in_ms: Math.round(e.responseEnd), sent: e.encodedBodySize,
                      unpacked: e.decodedBodySize};
   }
   return {build: window.flutterCanvasKit ? 'js' : window._flutter_skwasmInstance ? 'wasm' : null,
           own_thread: !!D && D.asked > 0, isolated: !!window.crossOriginIsolated, files};
-}"""
+}""".replace("PROGRAM", PROGRAM)
 
 
 def said(ran):

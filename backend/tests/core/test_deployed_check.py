@@ -9,6 +9,7 @@ import hashlib
 import http.server
 import importlib.util
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -133,6 +134,7 @@ class AppStub(http.server.BaseHTTPRequestHandler):
     built: dict = {}  # the files every deploy has
     serve_page_for_files = False
     rewrite_app_routes = True
+    repacks = False  # a compressed file is compressed again for who takes gzip or zstd
     headers_for: dict = {}  # path prefix: the headers vercel.json gives it, the longest wins
     page = b""
 
@@ -147,6 +149,9 @@ class AppStub(http.server.BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
             return
+        takes = self.headers.get("Accept-Encoding", "")
+        if self.repacks and self.path.endswith(".br") and re.search("gzip|zstd", takes):
+            body = b"compressed again"
         self.send_response(200)
         page = body is self.page
         prefixes = [p for p in self.headers_for if self.path.startswith(p)]
@@ -203,6 +208,7 @@ def app_stub():
     AppStub.files = {}
     AppStub.serve_page_for_files = False
     AppStub.rewrite_app_routes = True
+    AppStub.repacks = False
     AppStub.headers_for = {
         "/": dict(drawing.ISOLATED),
         "/.well-known/": {},
@@ -349,21 +355,44 @@ def test_a_page_without_its_build_config_fails(app_stub):
         check(app_stub)
 
 
-def compressed(served=b"small", kind="application/wasm", encoding="br"):
+SMALL = hashlib.md5(b"small", usedforsecurity=False).hexdigest()
+
+
+def compressed(
+    served=b"small", kind="application/wasm", encoding="br", etag=f'W/"{SMALL}"'
+):
     """A deploy whose page asks for main.dart.wasm compressed, and what the host sends."""
     AppStub.page += b'<script>var MV_PACKED = ["main.dart.wasm"];</script>'
-    made = hashlib.md5(b"small", usedforsecurity=False).hexdigest()
     AppStub.built |= {
         "/main.dart.wasm.br": served,
-        "/flutter_service_worker.js": f'{{"main.dart.wasm.br": "{made}"}}'.encode(),
+        "/flutter_service_worker.js": f'{{"main.dart.wasm.br": "{SMALL}"}}'.encode(),
     }
-    said = {"Content-Type": kind, "Content-Encoding": encoding}
+    said = {"Content-Type": kind, "Content-Encoding": encoding, "ETag": etag}
     AppStub.headers_for["/main.dart.wasm.br"] = {k: v for k, v in said.items() if v}
 
 
-def test_the_compressed_copy_as_the_build_made_it_passes(app_stub):
+def test_the_compressed_copy_as_the_build_made_it_passes(app_stub, capsys):
     compressed()
     check(app_stub)
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("etag", ['"another"', None])
+def test_a_compressed_copy_a_phone_cannot_keep_is_said_and_passes(
+    app_stub, capsys, etag
+):
+    compressed(etag=etag)
+    check(app_stub)
+    said = capsys.readouterr().out
+    assert "main.dart.wasm.br" in said
+    assert "downloaded again at the second visit" in said
+
+
+def test_a_host_that_compresses_again_for_a_browser_fails(app_stub):
+    compressed()
+    AppStub.repacks = True
+    with pytest.raises(deployed_check.Failed, match="are not the build's file"):
+        check(app_stub)
 
 
 @pytest.mark.parametrize(

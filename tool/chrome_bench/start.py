@@ -18,8 +18,8 @@ latency, 9 Mbit/s down, 3 up) opens the app's first screen:
 
 For each open, from the page's own clock (0 = the navigation's start):
 `ttfb` the first byte of index.html; `fcp` the browser's first paint with content
-(the launch mark); `program` the app's own file it fetched (main.dart.wasm, or
-main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
+(the launch mark); `program` the app's own file it fetched (main.dart.wasm.br, or
+main.dart.wasm where the build has no compressed copy or it was refused, or main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
 1% before it held still for 1.5 s with no file coming (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
@@ -38,6 +38,7 @@ import glob
 import io
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -50,6 +51,7 @@ sys.path.insert(
 )
 from opening_times import ICON, Coming, empty, there
 
+import build_ran
 from app_server import NETS
 from capture import Capture
 
@@ -277,7 +279,7 @@ class Open:
                 ),
                 key=lambda f: -f["unpacked"],
             ),
-            "program": sorted(got_files & {"main.dart.wasm", "main.dart.js"}),
+            "program": sorted(f for f in got_files if re.search(build_ran.APP, f)),
         }
         if self.args.shot:
             await page.screenshot(path=self.args.shot)

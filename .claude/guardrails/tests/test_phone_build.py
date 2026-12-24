@@ -499,6 +499,11 @@ class TheBuildThatRan(unittest.TestCase):
         self.assertIsNone(build_ran.other(ran, "wasm"))
         self.assertIn("WebAssembly build ran, drawing on a thread", build_ran.said(ran))
 
+    def test_the_files_the_build_compressed_are_the_programs_too(self):
+        files = ("main.dart.wasm.br", "canvaskit/skwasm.wasm.br", "main.dart.mjs")
+        ran = self.ran(self.SKWASM, *files, "words.br")
+        self.assertEqual(set(ran["files"]), {f.split("/")[-1] for f in files})
+
     def test_a_fall_back_to_javascript_is_not_the_build_asked_for(self):
         for page in (self.CANVASKIT, self.SKWASM + self.CANVASKIT):
             with self.subTest(page=page):

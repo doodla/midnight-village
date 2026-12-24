@@ -288,6 +288,21 @@ class AnOpen(OnAPretendPhone):
         self.assertIsNone(start.refused(got))
         self.assertEqual(start.summary([got])["settled"]["median"], 1200)
 
+    def test_it_names_the_apps_own_file_compressed_by_the_build_or_not(self):
+        for name in ("main.dart.wasm.br", "main.dart.wasm", "main.dart.js"):
+            files = (name, "main.dart.mjs", "canvaskit/skwasm.wasm.br")
+            came = [
+                (0.1, does)
+                for f in files
+                for does in (
+                    asked(f, f"/{f}"),
+                    answered(f, f"/{f}", 200),
+                    finished(f),
+                )
+            ]
+            with self.subTest(name=name):
+                self.assertEqual(self.opened(*came, *HEALTHY)["program"], [name])
+
     def test_one_that_gave_up_has_no_number_and_says_why(self):
         # 24 Dec 2026: a page that never drew was kept as a first screen of 612 ms,
         # better than a healthy one.

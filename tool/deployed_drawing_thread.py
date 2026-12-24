@@ -8,8 +8,9 @@ its skwasm engine), and the JavaScript build a phone falls back to (main.dart.js
 CanvasKit), never the app's page in their place.
 
 The copies the page asks for compressed (`MV_PACKED`, frontend/web/flutter_bootstrap.js)
-arrive as the build made them. Otherwise the app still opens, on the plain files, and a
-first visit downloads more than it did without them.
+arrive as the build made them, asked for as a browser does. Otherwise the app still opens, on
+the plain files, and a first visit downloads more than it did without them. An ETag that is not
+the file's MD5 is only said: a phone then does not keep the copy its first visit loaded.
 """
 
 import hashlib
@@ -21,6 +22,7 @@ ISOLATED = {
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 WASM = b"\0asm"
+BROWSER = {"Accept": "*/*", "Accept-Encoding": "gzip, deflate, br, zstd"}
 CONFIG = "_flutter.buildConfig = "
 ENGINE = {
     "skwasm": ("skwasm", "skwasm_heavy"),
@@ -58,9 +60,7 @@ def check_packed(app, page, call, failed):
         made = re.search(
             rb'"' + re.escape(name).encode() + rb'\.br": "([0-9a-f]+)"', worker
         )
-        status, got, raw = call(
-            "GET", url, headers={"Accept": "*/*", "Accept-Encoding": "br"}
-        )
+        status, got, raw = call("GET", url, headers=BROWSER)
         said = (got.get("Content-Type"), got.get("Content-Encoding"))
         if status != 200 or said != ("application/wasm", "br"):
             raise failed(
@@ -74,6 +74,12 @@ def check_packed(app, page, call, failed):
             raise failed(
                 f"the compressed WebAssembly: GET {url} sent {len(raw)} bytes that are not the"
                 " build's file: the host compressed it again, or serves another build's"
+            )
+        if made[1].decode() not in (tag := got.get("ETag") or ""):
+            print(
+                f"note  {url} has the ETag {tag or 'none'}, not its MD5: the worker"
+                " (`keep`) does not keep a first visit's copy, so it is downloaded again at the"
+                " second visit"
             )
 
 
