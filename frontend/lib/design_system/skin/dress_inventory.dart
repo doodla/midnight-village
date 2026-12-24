@@ -49,7 +49,7 @@ const inventory = <PartEntry>[
     plain:
         'amber fill, hard offset shadow, ink edge by day; waiting, locked and quiet are a 2 px outline',
     paper:
-        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "Ready ✓"): navy paper laid lower where the amber was, its words bone; done: words and the paper mark, no paper',
+        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "2 of 5 ready"): bone paper laid lower where the amber was, its words ink; done: words and the paper mark, no paper',
   ),
   PartEntry(
     'SecondaryButton',

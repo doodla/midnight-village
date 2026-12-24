@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -171,12 +172,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     );
   }
 
-  /// The button and the tags, out of sight and of reach while the card is
-  /// held. A screen reader keeps them: moving on to them is how it puts the
-  /// card down.
+  /// The button and the tags, out of sight and out of a finger's reach while
+  /// the card is held. A screen reader keeps them and can press them: its card
+  /// stays up until it is put down, and in a browser nothing says it moved on.
   Widget _foot(BuildContext context, GameMe me, {required bool unsent}) =>
-      IgnorePointer(
-        ignoring: _held,
+      _OutOfReach(
+        when: _held,
         child: AnimatedOpacity(
           opacity: _held ? 0 : 1,
           duration: Motion.within(
@@ -270,4 +271,28 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       size: ButtonSize.large,
     );
   }
+}
+
+/// No finger reaches [child] while [when]; a screen reader still can, which
+/// [IgnorePointer] would refuse too.
+class _OutOfReach extends SingleChildRenderObjectWidget {
+  const _OutOfReach({required this.when, required super.child});
+
+  final bool when;
+
+  @override
+  _RenderOutOfReach createRenderObject(BuildContext context) =>
+      _RenderOutOfReach()..when = when;
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderOutOfReach box) =>
+      box.when = when;
+}
+
+class _RenderOutOfReach extends RenderProxyBox {
+  bool when = false;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      !when && super.hitTest(result, position: position);
 }

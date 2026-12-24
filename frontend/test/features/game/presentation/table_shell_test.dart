@@ -38,10 +38,10 @@ String _button(WidgetTester tester) =>
 ButtonPhase _phase(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).phase;
 
-/// Who 04 says is still to go: the names on its tags.
 /// This phone alone is ready at a table of five.
 const _oneReady = '1 of 5 ready';
 
+/// Who 04 says is still to go: the names on its tags.
 List<String> _waitsOn(WidgetTester tester) => [
   for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
     if (tag.state == TagState.pending) tag.name,

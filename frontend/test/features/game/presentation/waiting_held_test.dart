@@ -1,11 +1,14 @@
 // 04 while the card is held: the card has the foot of the screen to itself.
 // Ready and every tag are out of sight and take no press for as long as a
 // finger is on the card, on every phone and at every table; let go, they are
-// back where they were at once.
+// back where they were at once. A screen reader's card stays up until it is put
+// down, so to it Ready stays a button that can be pressed.
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_flip.dart';
@@ -96,6 +99,33 @@ void main() {
     await s.settle(tester);
     expect(s.posts('/ready/'), 1);
     await s.close(tester);
+  });
+
+  testWidgets('04: with the card shown by a screen reader, Ready can still be '
+      'pressed', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final s = await ShellSetup.pump(tester, _table(5));
+    await s.settle(tester);
+    s.answerPost('/ready/', 'game/ready_look');
+    final hidden = SpokenCopy.hidden.fill({'target': CardCopy.headline});
+    final card = find.semantics
+        .byPredicate((node) => node.label.startsWith(hidden))
+        .evaluate()
+        .single;
+    card.owner!.performAction(card.id, SemanticsAction.tap);
+    await s.settle(tester);
+    expect(find.byType(HeldFace), findsOneWidget);
+    final ready = tester.getSemantics(find.byType(PrimaryButton));
+    expect(
+      ready.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+      reason: 'Ready takes a tap while the card is shown',
+    );
+    ready.owner!.performAction(ready.id, SemanticsAction.tap);
+    await s.settle(tester);
+    expect(s.posts('/ready/'), 1);
+    await s.close(tester);
+    semantics.dispose();
   });
 }
 
