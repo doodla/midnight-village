@@ -26,6 +26,22 @@ enum Leg {
   confirming,
 }
 
+/// How far this phone's latest tap of a lane has come, for the screens
+/// ([LiveGame.tapOf]).
+enum TapState {
+  /// Nothing tapped in this stage (and turn) that a `/me/` does not hold.
+  none,
+
+  /// On its way: from the tap on, and again from every new sending.
+  sending,
+
+  /// No answer came: "Try again".
+  lost,
+
+  /// The server has it; a `/me/` read after its answer turns it to [none].
+  landed,
+}
+
 /// One tap's request in the [Outbox].
 @immutable
 class OutboxItem {
@@ -168,12 +184,38 @@ class Outbox {
     );
   }
 
+  /// How far the latest tap of [lane] has come, in [server]'s stage (and
+  /// turn).
+  TapState stateOf(OutboxLane lane, GameMe server) {
+    final item = shown(lane);
+    if (item == null || item.key != laneKey(lane, server)) return TapState.none;
+    return switch (item.leg) {
+      Leg.queued || Leg.inFlight => TapState.sending,
+      Leg.unsent => TapState.lost,
+      Leg.confirming => TapState.landed,
+    };
+  }
+
   /// [server] with this phone's taps on it, each only for its own stage
   /// (and turn).
-  GameMe on(GameMe server) {
+  GameMe on(GameMe server) => _with(server, shown);
+
+  /// [on], with a ready or a vote only once the server has it.
+  GameMe settledOn(GameMe server) => _with(
+    server,
+    (lane) => switch (lane) {
+      OutboxLane.ready || OutboxLane.vote => switch (current(lane)) {
+        final item? when item.leg == Leg.confirming => item,
+        _ => null,
+      },
+      OutboxLane.choose || OutboxLane.ack => shown(lane),
+    },
+  );
+
+  static GameMe _with(GameMe server, OutboxItem? Function(OutboxLane) of) {
     var me = server;
     for (final lane in OutboxLane.values) {
-      final item = shown(lane);
+      final item = of(lane);
       if (item == null || item.key != laneKey(lane, server)) continue;
       me = switch (item.request) {
         ChooseRequest() => switch (item.learned) {
