@@ -4,7 +4,8 @@ part of breaks_app.APP): nothing 08 draws, says or buzzes tells what the night d
 from breaks_kit import Break, Edit
 
 TALK = "frontend/lib/features/game/presentation/shell/talk_screen.dart"
-SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_test.dart"
+SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_all.dart"
+SEALED_RUN = SEALED_TEST.replace("_all.dart", "_run.dart")  # what it runs
 # One role that woke against the one that slept, the hold learned (same_for_every_role.dart).
 SEER_AS_VILLAGER = (
     f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_seer draws as"
@@ -297,7 +298,7 @@ ROLES: tuple[Break, ...] = (
         " a phone that wrote its role would pass",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "    'their seat': Volatile(\n",
                 "    'their card': Volatile(\n"
                 "      'the card they were dealt',\n"
@@ -306,7 +307,7 @@ ROLES: tuple[Break, ...] = (
                 "    'their seat': Volatile(\n",
             ),
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "import 'package:midnight_village/design_system/layout/space.dart';\n",
                 "import 'package:midnight_village/design_system/layout/space.dart';\n"
                 "import 'package:midnight_village/design_system/models/role.dart';\n",
@@ -320,7 +321,7 @@ ROLES: tuple[Break, ...] = (
         " the recorded roles, as the first sealed-talk test did and missed three leaks",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "final _talks = recordedRoles('me_discussion_');\n",
                 "final _talks = recordedRoles('me_discussion_');\n\n"
                 "String _seen(WidgetTester tester) {\n"
