@@ -43,8 +43,9 @@ import stillness
 import strip
 from app_server import PHONE as NET
 from capture import Capture
+from driven import CLOCK
 from film import Film
-from moments import Enough, Lost, Plan, Run
+from moments import Run
 from page_probe import (
     FILM_WIDTH,
     HEIGHT,
@@ -55,6 +56,7 @@ from page_probe import (
     Page,
     phone_width,
 )
+from plan import Enough, Lost, Plan
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
 from tables import bots_open
@@ -172,6 +174,8 @@ async def phone(browser, args, measuring, film=None):
     await page.add_init_script(OWING)
     if measuring and args.slow_at:
         await page.add_init_script(SLOW)
+    if measuring and getattr(args, "driven", False):
+        await page.add_init_script(CLOCK)
     cdp = await ctx.new_cdp_session(page)
     await cdp.send("Network.enable")
     if not measuring:
@@ -463,23 +467,18 @@ def options():
         help=f"the phone's width in CSS px ({WIDTH}; a film {FILM_WIDTH})",
     )
     a.add_argument(
+        "--driven",
+        action="store_true",
+        help="film every motion as designed: a picture each 1/60 s of the app's clock,"
+        " which waits for the drawing (driven.py; says nothing about speed)",
+    )
+    a.add_argument(
         "--slow-at",
         default="",
         help="film these moments' motion on the slowed clock (parts of names;"
         " not a cold load)",
     )
     return a
-
-
-def film_it(film, lost):
-    """The film's last line, its strips and its index (moments.json)."""
-    film.close()
-    pages = strip.draw(film.folder)
-    index = film.index(lost, pages)
-    print(
-        f"[phone-frames] film: {index['frames']} frames, {len(index['moments'])}"
-        f" moments, {sum(len(v) for v in pages.values())} strip pages in {film.folder}"
-    )
 
 
 def planned(args):
@@ -528,7 +527,7 @@ def main():
                 play(args, True, boxes, plan, legs, games, film)
             )
             if film:
-                film_it(film, lost)
+                strip.finish(film, lost)
         except (LookupError, RuntimeError) as e:
             print(f"[phone-frames] the game could not be played: {e}", file=sys.stderr)
             sys.exit(2)

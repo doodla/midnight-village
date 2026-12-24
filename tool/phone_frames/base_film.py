@@ -45,6 +45,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import beside  # noqa: E402
 import change_base  # noqa: E402
+import designed  # noqa: E402
 from speed_verdict import port_for  # noqa: E402
 
 # The branches' worktrees (about 300 MB each, with their builds) and main's films kept:
@@ -235,6 +236,7 @@ def key(args, main, tool):
         "table": args.table,
         "moments": args.moments,
         "slow_at": args.slow_at,
+        "driven": getattr(args, "driven", False),
         "games": args.games,
     }
 
@@ -374,5 +376,7 @@ def run(args, command):
         return 2
     facts["lost"] = {"change": code == 3, "main": main_code == 3}
     beside.write(out, out / "change", main_folder, facts)
+    if getattr(args, "driven", False):
+        designed.write(out, out / "change", main_folder, args.moments)
     print(f"{SAID} filmed beside main: {out / 'READ-ME-FIRST.md'}")
     return code or main_code

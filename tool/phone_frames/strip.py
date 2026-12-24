@@ -286,6 +286,17 @@ def draw(folder, beside=None, out=None, shown=None):
     return pages
 
 
+def finish(film, lost):
+    """The film's last line, its strips and its index (moments.json)."""
+    film.close()
+    pages = draw(film.folder)
+    index = film.index(lost, pages)
+    print(
+        f"[phone-frames] film: {index['frames']} frames, {len(index['moments'])}"
+        f" moments, {sum(len(v) for v in pages.values())} strip pages in {film.folder}"
+    )
+
+
 if __name__ == "__main__":
     got = draw(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
     print(f"{sum(len(v) for v in got.values())} pages in {sys.argv[1]}")

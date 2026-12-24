@@ -25,6 +25,7 @@ import time
 
 import build_ran
 import checks
+import driven
 import stillness
 from app_words import starts
 from clock_box import clock_box
@@ -40,6 +41,7 @@ from page_probe import (
     TYPING,
     changes,
 )
+from plan import Enough, Lost, Plan, named
 from tap_numbers import STEP, tapped
 
 # A slowed moment's motion takes SLOWER times as long: it may take this long (s) to
@@ -47,39 +49,9 @@ from tap_numbers import STEP, tapped
 SLOWED_MOST = 20.0
 
 
-def named(words, name):
-    """Does `words` (comma-separated, each a case-insensitive part of a name, as
-    `--moments` takes them) name this moment?"""
-    parts = [w.strip().lower() for w in (words or "").split(",") if w.strip()]
-    return any(w in name.lower() for w in parts)
-
-
-class Lost(Exception):
-    """The measured pass did not do what the map pass did at this step."""
-
-    def __init__(self, name, why):
-        super().__init__(f"{name}: {why}")
-        self.name, self.why = name, why
-
-
-class Enough(Exception):
-    """Every moment the plan asked for is measured."""
-
-
-class Plan:
-    """The moments to measure (None: all) and the last of them, where the run ends."""
-
-    def __init__(self, names=None, last=None):
-        self.names = None if names is None else set(names)
-        self.last = last
-
-    def wants(self, name):
-        return self.names is None or name in self.names
-
-
 # What an option Run reads is worth to a caller whose own parser does not have it
 # (tool/tap_hold/check.py): nothing asked for. `app` has no such value: every caller says it.
-UNSAID = {"dump": "", "slow_at": "", "build": "", "thread": "any"}
+UNSAID = {"dump": "", "slow_at": "", "build": "", "thread": "any", "driven": False}
 
 
 class Run:
@@ -116,6 +88,8 @@ class Run:
         """Until the app asks for no frame for `gap` seconds, its last picture is on the
         screen (page_probe.STILL) and no request of the app's is in flight. After `most`
         seconds it gives up, says so and keeps it (stillness.py)."""
+        if await driven.still(self.P, gap):
+            return
         if self.slowed:
             most = max(most, SLOWED_MOST)
         end = time.monotonic() + most
@@ -139,9 +113,13 @@ class Run:
             self.P.film.begin(name, "motion", self.slowed)
         if self.slowed:
             await self.P.page.evaluate("n => { window.__slow = n; }", SLOWER)
+        if self.args.driven and self.P.film and self.plan.wants(name):
+            await driven.start(self.P)
 
     async def filmed(self, name):
         """The clock at its own speed again, and still, before the step is checked."""
+        if await driven.stop(self.P):
+            await self.quiet(most=SLOWED_MOST, name=name)
         if self.slowed:
             await self.P.page.evaluate("() => { window.__slow = 1; }")
             self.slowed = False
@@ -296,6 +274,7 @@ class Run:
     async def _arrives(self, name, since, most, share=STEP):
         """Until the step's answer shows (or, for a step with no answer to picture,
         until `share` of the screen changes): False after `most` seconds."""
+        most = driven.most(self.P, most)
         if self._shows(name) is None:
             return await self.P.changed(since, share, most)
         end = time.monotonic() + most

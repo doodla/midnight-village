@@ -74,12 +74,20 @@ class Film:
         self.moments.append(self.moment)
         return self.moment
 
-    def frame(self, jpeg, page_ms, kind):
+    def again(self):
+        """A step of a driven film (driven.py) in which the app drew nothing."""
+        if self.last:
+            self.last[0]["count"] += 1
+
+    def frame(self, jpeg, page_ms, kind, ms=None):
+        """`ms`: a driven film's (driven.py), on the app's clock since the moment began:
+        every step is kept, its `count` the steps it stood for."""
         moment = self.moment or self.begin("before the first moment", kind)
         picture = grey(jpeg)
         last = self.last
         if (
-            last
+            ms is None
+            and last
             and last[0]["moment"] == moment["name"]
             and last[0]["kind"] == kind
             and differing(picture, last[1]) < SAME
@@ -95,7 +103,7 @@ class Film:
             "n": self.n,
             "file": name,
             "t": round(page_ms),
-            "ms": round((self.clock() - moment["began"]) * 1000),
+            "ms": round((self.clock() - moment["began"]) * 1000 if ms is None else ms),
             "moment": moment["name"],
             "kind": kind,
             "slowed": moment["slowed"],

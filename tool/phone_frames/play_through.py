@@ -30,7 +30,7 @@ that differs and that it does not name by its screen (`night Seer`) makes the ve
 "unexplained" (play_verdict.py).
 
 usage: tool/phone_frames/play_through.py [<branch>] [--always] [--table four]
-       [--moments a,b] [--slow-at a,b] [--games 1-3] [--intent <file or words>]
+       [--moments a,b] [--slow-at a,b | --driven] [--games 1-3] [--intent <file or words>]
 """
 
 import argparse
@@ -55,6 +55,12 @@ def options():
     a.add_argument("--table", default="four", help=f"one of {', '.join(script.TABLES)}")
     a.add_argument("--moments", default="", help="play to these (parts of names, a,b)")
     a.add_argument("--slow-at", default="", help="film these on the slowed clock")
+    a.add_argument(
+        "--driven",
+        action="store_true",
+        help="film --moments as designed: every 1/60 s of the app's clock, a clip each"
+        " (designed.py); says nothing about speed",
+    )
     a.add_argument("--games", type=int, default=1, help="games to play (1 to 3)")
     a.add_argument(
         "--intent",
@@ -80,6 +86,8 @@ def command(args, out):
         cmd += ["--moments", args.moments]
     if args.slow_at:
         cmd += ["--slow-at", args.slow_at]
+    if args.driven:
+        cmd += ["--driven"]
     return cmd
 
 
@@ -89,6 +97,12 @@ def main(argv=None):
         print(
             f"[play-through] no table {args.table!r}. The tables: "
             + "; ".join(f"{k} ({v})" for k, v in script.TABLES.items()),
+            file=sys.stderr,
+        )
+        return 2
+    if args.driven and (args.slow_at or not args.moments):
+        print(
+            "[play-through] --driven films the moments --moments names, without --slow-at",
             file=sys.stderr,
         )
         return 2

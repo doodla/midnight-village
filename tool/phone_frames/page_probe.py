@@ -247,6 +247,7 @@ class Page:
         self.cdp = cdp
         self.width = width
         self.film = film  # film.Film: every frame kept, or None
+        self.driver = None  # driven.Driver while a moment is filmed on our clock
         self.origin_ms = 0.0  # the page's time origin, for the film's page times
         self.requests = []  # (url, method, start epoch s, end epoch s)
         self.shots = []  # (epoch s, jpeg bytes) while a screencast runs
@@ -283,7 +284,7 @@ class Page:
     def _frame(self, f):
         at, jpeg = f["metadata"]["timestamp"], base64.b64decode(f["data"])
         self.shots.append((at, jpeg))
-        if self.film:
+        if self.film and not self.driver:
             self.film.frame(jpeg, at * 1000 - self.origin_ms, "motion")
         ack = asyncio.ensure_future(
             self.cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
@@ -292,7 +293,10 @@ class Page:
         ack.add_done_callback(_ACKS.discard)
 
     async def now(self):
-        return await self.page.evaluate("performance.now()")
+        """Real time, also while a moment runs on our clock: the screencast's is."""
+        return await self.page.evaluate(
+            "() => window.__pfClock ? window.__pfClock.real() : performance.now()"
+        )
 
     async def origin(self):
         return await self.page.evaluate("performance.timeOrigin")
@@ -352,12 +356,17 @@ class Page:
 
     async def touch(self, x, y, hold=0.07):
         point = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+        down, stamp = {}, {}
+        if self.driver:  # the finger's own times: a step of our clock is long in ours
+            at = time.time()
+            down, stamp = {"timestamp": at}, {"timestamp": at + hold}
         await self.cdp.send(
-            "Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": point}
+            "Input.dispatchTouchEvent",
+            {"type": "touchStart", "touchPoints": point, **down},
         )
-        await asyncio.sleep(hold)
+        await (self.driver.passes(hold * 1000) if self.driver else asyncio.sleep(hold))
         await self.cdp.send(
-            "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+            "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": [], **stamp}
         )
 
     async def put_down(self, pattern, box, at=(0.5, 0.5)):
