@@ -234,9 +234,12 @@ class BoardTags extends StatelessWidget {
 /// keeps its row: one who is done fades where they are and the rest of that
 /// row close up, once and slowly.
 class WaitingTags extends StatefulWidget {
-  const WaitingTags(this.me, {super.key});
+  const WaitingTags(this.me, {super.key, required this.planner});
 
   final GameMe me;
+
+  /// The screen's, which asks it for [heightOf] too.
+  final TagPlanner planner;
 
   /// Whether there is anything to draw: the server said who is still to go.
   static bool shows(GameMe me) => me.progress?.pending != null;
@@ -245,12 +248,47 @@ class WaitingTags extends StatefulWidget {
   /// smaller.
   static const share = 0.2;
 
+  static TagPlan _planOf(
+    BuildContext context,
+    GameMe me,
+    TagPlanner planner,
+    double width,
+  ) => planner.plan(
+    context,
+    me,
+    most: ReadingFloor.act,
+    width: width - 2 * NameTag.hangOf(ReadingFloor.act),
+    room: MediaQuery.sizeOf(context).height * share,
+  );
+
+  /// The height they take in [width], whoever is done.
+  static double heightOf(
+    BuildContext context,
+    GameMe me,
+    TagPlanner planner,
+    double width,
+  ) => math.max(
+    _planOf(context, me, planner, width).height,
+    _lineHeight(context),
+  );
+
+  static double _lineHeight(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: _EveryoneElse.styleOf(context)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final height = painter.height;
+    painter.dispose();
+    return math.max(height, PaperMarkCorner.size).ceilToDouble();
+  }
+
   @override
   State<WaitingTags> createState() => _WaitingTagsState();
 }
 
 class _WaitingTagsState extends State<WaitingTags> {
-  final _planner = TagPlanner();
   TagPlan? _last;
 
   /// Where each tag drawn so far is, or was when its player finished.
@@ -260,12 +298,11 @@ class _WaitingTagsState extends State<WaitingTags> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final me = widget.me;
-      final plan = _planner.plan(
+      final plan = WaitingTags._planOf(
         context,
         me,
-        most: ReadingFloor.act,
-        width: box.maxWidth - 2 * NameTag.hangOf(ReadingFloor.act),
-        room: MediaQuery.sizeOf(context).height * WaitingTags.share,
+        widget.planner,
+        box.maxWidth,
       );
       // A new phone or text size puts every tag in its place at once.
       final still = !identical(plan, _last);
@@ -276,7 +313,7 @@ class _WaitingTagsState extends State<WaitingTags> {
       final fade = Motion.within(context, Motion.settle);
       return SizedBox(
         width: box.maxWidth,
-        height: math.max(plan.height, _lineHeight(context)),
+        height: WaitingTags.heightOf(context, me, widget.planner, box.maxWidth),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -341,18 +378,6 @@ class _WaitingTagsState extends State<WaitingTags> {
     switchOutCurve: Motion.curve,
     child: child ?? const SizedBox.shrink(),
   );
-
-  static double _lineHeight(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: _EveryoneElse.styleOf(context)),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final height = painter.height;
-    painter.dispose();
-    return math.max(height, PaperMarkCorner.size).ceilToDouble();
-  }
 }
 
 /// "Waiting on everyone else", the hourglass before it.

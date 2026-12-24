@@ -2,9 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -21,7 +23,7 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import 'package:midnight_village/features/game/presentation/shell/waiting_tags.dart';
 
 import '../../../../test_screens/shell_fixtures.dart';
-import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
 import '../../../helpers/pump_skinned.dart';
@@ -90,6 +92,25 @@ Future<(Rect, Rect)> _placesOf(
   );
   await shell.close(tester);
   return places;
+}
+
+/// Every clip above [piece] that takes some of it away.
+List<String> _cutOff(WidgetTester tester, Finder piece) {
+  final box = tester.renderObject<RenderBox>(piece);
+  final cuts = <String>[];
+  RenderObject child = box;
+  for (var up = child.parent; up != null; up = up.parent) {
+    final clip = up.describeApproximatePaintClip(child);
+    if (clip != null) {
+      final drawn = MatrixUtils.transformRect(
+        box.getTransformTo(up),
+        Offset.zero & box.size,
+      );
+      if (clip.intersect(drawn) != drawn) cuts.add('${up.runtimeType} $clip');
+    }
+    child = up;
+  }
+  return cuts;
 }
 
 void main() {
@@ -306,6 +327,42 @@ void main() {
       }
       await shell.close(tester);
     });
+  }
+
+  // The tags leave the card low on a small phone: held, it comes down over them
+  // far enough to be read, and the page under it stays as it was.
+  for (final textScale in [1.0, 1.6]) {
+    testWidgets(
+      '04 at ten long names at 360x640 and text x$textScale: the held '
+      'card is tall enough to read, whole on the screen, one height whatever '
+      'the role, and moves nothing',
+      (tester) async {
+        _phone(tester, _small);
+        final heights = <double>{};
+        for (final role in ['Minion', 'Villager']) {
+          final me = _withPending('me_look_stage', 9);
+          (me['your_role'] as Map<String, dynamic>)['original_role'] = role;
+          final shell = await ShellSetup.pump(tester, me, textScale: textScale);
+          await shell.settle(tester);
+          final button = tester.getRect(find.byType(PrimaryButton));
+          final card = tester.getRect(find.byType(FaceDownCard));
+          final held = await holdDown(tester, find.byType(FaceDownCard));
+          final face = tester.getRect(find.byType(HeldFace));
+          expect(face.top, card.top);
+          expect(face.height, greaterThanOrEqualTo(344), reason: role);
+          expect((Offset.zero & _small).intersect(face), face, reason: role);
+          expect(tester.getRect(find.byType(PrimaryButton)), button);
+          expect(face.bottom, greaterThan(button.top));
+          expect(_cutOff(tester, find.byType(HeldFace)), isEmpty, reason: role);
+          heights.add(face.height);
+          await held.up();
+          await shell.settle(tester);
+          expect(find.byType(HeldFace), findsNothing);
+          await shell.close(tester);
+        }
+        expect(heights, hasLength(1));
+      },
+    );
   }
 
   // Your own tag says so, on the talk and under your card.

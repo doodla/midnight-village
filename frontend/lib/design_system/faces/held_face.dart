@@ -98,6 +98,16 @@ class HeldFace extends StatelessWidget {
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
 
+  /// The height at which the longest role's words are at the reading floor
+  /// under the least portrait, on the narrowest phone.
+  static const _readable = 344.0;
+
+  /// The least height a [fill]ed face should have to be read at this phone's
+  /// text size: a fixed one, whatever the role.
+  static double readable(BuildContext context) =>
+      _readable *
+      MediaQuery.textScalerOf(context).scale(1).clamp(1, maxTextScale);
+
   /// The paper around the card's content (S04: 12, 12 and 20 below).
   static const padding = EdgeInsets.fromLTRB(
     Space.md,

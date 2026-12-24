@@ -21,6 +21,7 @@ class TeachingHold extends ConsumerStatefulWidget {
     this.replay,
     this.onRevealed,
     this.inPlace = false,
+    this.reach = 0,
     this.open = false,
     this.onRevealChanged,
   });
@@ -39,6 +40,9 @@ class TeachingHold extends ConsumerStatefulWidget {
   /// The face turns over in the cover's own box ([HoldToReveal.inPlace]).
   final bool inPlace;
 
+  /// How much further down than the cover it comes ([HoldToReveal.reach]).
+  final double reach;
+
   /// The face is up by itself ([HoldToReveal.open]), and says when it hides.
   final bool open;
   final ValueChanged<bool>? onRevealChanged;
@@ -56,6 +60,7 @@ class _TeachingHoldState extends ConsumerState<TeachingHold> {
       target: widget.target,
       face: widget.face,
       inPlace: widget.inPlace,
+      reach: widget.reach,
       open: widget.open,
       onRevealChanged: widget.onRevealChanged,
       onRevealed: () {

@@ -128,6 +128,7 @@ class ScreenFrame extends StatelessWidget {
     this.moodLight = MoodLight.standard,
     this.bleed = false,
     this.actionsFollow = false,
+    this.bodyOver = false,
   }) : assert(
          topScene == null || topArt == null,
          'A screen has a top picture or a layered one, not both.',
@@ -222,6 +223,10 @@ class ScreenFrame extends StatelessWidget {
   /// "Get the app": quiet lines that must never take the room a button
   /// needs on a short phone or above the keyboard).
   final bool actionsFollow;
+
+  /// The body is painted over the [actions], where a part of it comes down
+  /// that far (04's card while it is held).
+  final bool bodyOver;
 
   @override
   Widget build(BuildContext context) => DressScope(
@@ -330,6 +335,7 @@ class ScreenFrame extends StatelessWidget {
     if (art != null || scene != null) {
       final layout = topArtLayout;
       top = Stack(
+        clipBehavior: bodyOver ? Clip.none : Clip.hardEdge,
         children: [
           SizedBox(
             height: layout.height + topArtExtra + safeTop,
@@ -485,6 +491,30 @@ class ScreenFrame extends StatelessWidget {
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
     final ink = ChangeScope.maybeOf(context)?.ground;
+    final parts = [
+      // A lost sign among the actions hangs from the foot of what
+      // the body shows, or where the body is cut off when it runs on.
+      Expanded(
+        child: ChangePart(
+          name: ScreenPart.body,
+          child: LanternEdge(child: main),
+        ),
+      ),
+      if (actions.isNotEmpty &&
+          !(actionsFollow && topArtLayout == TopArtLayout.fill))
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.xs,
+              Space.gutter,
+              Space.screenBottom,
+            ),
+            child: ChangePart(name: ScreenPart.foot, child: _actions),
+          ),
+        ),
+    ];
     final stack = ScreenLantern(
       child: Stack(
         fit: StackFit.expand,
@@ -514,33 +544,11 @@ class ScreenFrame extends StatelessWidget {
               // by itself (above).
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // A lost sign among the actions hangs from the foot of what
-                  // the body shows, or where the body is cut off when it runs on.
-                  Expanded(
-                    child: ChangePart(
-                      name: ScreenPart.body,
-                      child: LanternEdge(child: main),
-                    ),
-                  ),
-                  if (actions.isNotEmpty &&
-                      !(actionsFollow && topArtLayout == TopArtLayout.fill))
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
-                          Space.xs,
-                          Space.gutter,
-                          Space.screenBottom,
-                        ),
-                        child: ChangePart(
-                          name: ScreenPart.foot,
-                          child: _actions,
-                        ),
-                      ),
-                    ),
-                ],
+                // What is painted last lies on top.
+                verticalDirection: bodyOver
+                    ? VerticalDirection.up
+                    : VerticalDirection.down,
+                children: bodyOver ? parts.reversed.toList() : parts,
               ),
             ),
           ),

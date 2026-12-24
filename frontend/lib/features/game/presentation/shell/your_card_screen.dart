@@ -40,7 +40,10 @@ import 'waiting_tags.dart';
 /// (the server has none: a table set to 0 has no look stage).
 ///
 /// While held, the card turns over where it is (a friendly game: no popup,
-/// no moving it out from under the thumb).
+/// no moving it out from under the thumb). Where the tags leave it too low to
+/// read (a small phone, a big table), its face comes down over the button and
+/// the tags for as long as it is held (`HoldToReveal.reach`); nothing on the
+/// page moves.
 ///
 /// A phone that restarts in the look stage reads its own `ready` from `/me/`:
 /// ready, it opens at "Ready ✓". Not yet, but it had seen its card: this
@@ -75,6 +78,7 @@ class YourCardScreen extends ConsumerStatefulWidget {
 
 class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   final _replay = CueReplay();
+  final _tags = TagPlanner();
 
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
@@ -132,6 +136,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       topScene: LayeredSceneId.nightVillage,
       topArtLayout: TopArtLayout.backdrop,
       fitsHeight: true,
+      bodyOver: true,
       topSlot: ClockBanner(
         title: CardCopy.headline,
         countdown: stageCountdown(
@@ -151,17 +156,29 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
               me,
               math.min(room.maxWidth, HeldFace.maxWidth),
               room.maxHeight,
+              _reach(context, me, room),
             ),
           ),
         ),
       ),
-      actionGap: Space.md,
+      actionGap: _actionGap,
       actions: [
         if (unsent) _notSent(),
         _button(me),
-        if (WaitingTags.shows(me)) WaitingTags(me),
+        if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
       ],
     );
+  }
+
+  static const _actionGap = Space.md;
+
+  /// How far the held card comes down over the button and the tags, where the
+  /// room above them is too low to read a role in: never past them.
+  double _reach(BuildContext context, GameMe me, BoxConstraints room) {
+    final lacks = HeldFace.readable(context) - room.maxHeight;
+    if (lacks <= 0 || !WaitingTags.shows(me)) return 0;
+    final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
+    return math.min(lacks, Sizes.finger + _actionGap + tags);
   }
 
   Widget _notSent() => Notice(
@@ -172,25 +189,27 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.
-  Widget _card(GameMe me, double width, double height) => CardFlightFrom(
-    tag: CardFlightTag.own,
-    child: TeachingHold(
-      target: CardCopy.headline,
-      face: me.report.card,
-      replay: _replay,
-      inPlace: true,
-      onRevealed: () {
-        if (_revealedIn != me.stage) unawaited(_remember(me));
-        if (mounted) setState(() => _revealedIn = me.stage);
-      },
-      cover: (teaching) => FaceDownCard(
-        size: FaceDownSize.hero,
-        cardWidth: width,
-        cardHeight: height,
-        hold: teaching,
-      ),
-    ),
-  );
+  Widget _card(GameMe me, double width, double height, double reach) =>
+      CardFlightFrom(
+        tag: CardFlightTag.own,
+        child: TeachingHold(
+          target: CardCopy.headline,
+          face: me.report.card,
+          replay: _replay,
+          inPlace: true,
+          reach: reach,
+          onRevealed: () {
+            if (_revealedIn != me.stage) unawaited(_remember(me));
+            if (mounted) setState(() => _revealedIn = me.stage);
+          },
+          cover: (teaching) => FaceDownCard(
+            size: FaceDownSize.hero,
+            cardWidth: width,
+            cardHeight: height,
+            hold: teaching,
+          ),
+        ),
+      );
 
   Widget _button(GameMe me) {
     final progress = me.progress;

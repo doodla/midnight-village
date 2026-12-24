@@ -44,7 +44,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   `progress.pending` and `progress.gone`), with one sign: the hourglass on navy wax (`WaitingMark`).
   08: every player's `NameTag` on the board between the deck and My night (`BoardTags`), in seat
   order, bright with the hourglass, flat and dim when done, torn with "Left" for one who left. 04: a
-  tag for each player still to go under the button (`WaitingTags`). 09: the end of the player's own
+  tag for each player still to go under the button (`WaitingTags`); held, the card comes down over them
+  where they leave it low (`HeldFace.readable`, `ScreenFrame.bodyOver`). 09: the end of the player's own
   row (`VoteSlip.state`), your own on the plaque's corner.
 - `TagPlan` lays the tags out from the names, the room and the text size alone, never from who is
   done: no tag moves when one turns. Where the names need more room the deck yields, then My night (a

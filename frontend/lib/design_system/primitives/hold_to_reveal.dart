@@ -82,6 +82,7 @@ class HoldToReveal extends StatefulWidget {
     this.onRevealed,
     this.onRevealChanged,
     this.inPlace = false,
+    this.reach = 0,
     this.away = false,
     this.open = false,
   });
@@ -105,6 +106,11 @@ class HoldToReveal extends StatefulWidget {
   /// The face replaces the cover in its own box instead of being drawn over
   /// the screen.
   final bool inPlace;
+
+  /// [inPlace]: how much further down than the cover the face comes while it
+  /// shows, over what lies under the card ([HeldFace.readable]). The same
+  /// whatever the secret.
+  final double reach;
   final FaceContent face;
 
   /// What this is ("Your card", "You", "My night"): its spoken name.
@@ -416,6 +422,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   Widget _turned(BuildContext context, Animation<double> press) => PaperFlip(
     turned: _visible,
     press: press,
+    reach: widget.reach,
     back: widget.cover,
     face: (context) => IgnorePointer(
       child: HeldFace(
