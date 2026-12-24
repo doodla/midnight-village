@@ -190,6 +190,14 @@ void main() {
           ..remove(card(record.copiedName!, record.copiedRole));
         expect(shown..sort(), rest..sort());
       });
+
+      test('$night: a team she joined shows the one she copied once', () {
+        final record = _record(night);
+        if (!record.acts.any((e) => e.type == 'see_team')) return;
+        final shown = [for (final c in _othersOf(_story(night))) c.label];
+        expect(shown.where((n) => n == record.copiedName), hasLength(1));
+        expect(shown.toSet(), hasLength(shown.length));
+      });
     }
 
     for (final night in _nights((r) => r.isDoppelganger && r.copy != null)) {
@@ -214,6 +222,23 @@ void main() {
           reason: night,
         );
       }
+    });
+
+    test('two friends of one name on her team: only the one she copied is '
+        'left out of the team', () {
+      final me = _told['doppelganger-werewolf']!();
+      final team = [
+        for (final e in me['night_results'] as List)
+          if ((e as Map)['revealed_info'] case {
+            'teammate_names': final List<dynamic> names,
+          })
+            names,
+      ].single;
+      final copied = NightRecord(me).copiedName!;
+      expect(team, [copied], reason: 'the recording has her one mate');
+      team.add(copied);
+      final story = NightStory.of(NightReport.fromMe(me));
+      expect([for (final c in _othersOf(story)) c.label], [copied, copied]);
     });
 
     test('one who copied the Insomniac: still her card plays as the '

@@ -11,8 +11,10 @@ the page's main thread time by kind of work (chrome_trace.py's kinds), the funct
 script time was in (through `--map main.dart.js.map` when the build has one), the
 page's drawing thread (a --wasm build draws on a worker of the page's process: its busy
 time by kind and its functions; a build that draws on the main thread has none), the
-graphics process's busy time, and the same for the moment's worst frame. The clocks
-are tied by one mark the page makes and the trace holds.
+graphics process's busy time, the frame's phases (build, layout, paint, torn edges, text
+layout, picture decoding: phases.py) and the same for the moment's worst frame. It ends
+with the ranking: every moment's phases in one table, the dearest first. The clocks are
+tied by one mark the page makes and the trace holds.
 
 The trace slows the phone: read shares and names here, and times from an untraced run.
 """
@@ -22,6 +24,7 @@ import json
 import sys
 from collections import defaultdict
 
+import phases
 from chrome_trace import GPU_WAIT, SourceMap, Trace, wasm_symbols
 
 WORKER = "DedicatedWorker thread"
@@ -84,6 +87,7 @@ def cut(trace, top, zero, main, pid, tid, a_ms, b_ms):
         # cannot tell blocked from working inside the hand-over.
         "groups_ms": parts,
         "sampled_ms": sum(parts.values()),
+        "phases_ms": phases.spent(trace.stacks.get((pid, tid), []), a, b),
         "functions_ms": trace.functions(pid, tid, a, b, top),
         **drawing(trace, pid, a, b, top),
     }
@@ -183,6 +187,7 @@ def show(rows):
                 " apart): "
                 + "; ".join(f"{k} {v}" for k, v in part["groups_ms"].items())
             )
+            print(f"    by phase, overlapping: {phases.said(part['phases_ms'])}")
             for fn, ms in part["functions_ms"]:
                 print(f"      {ms:8.1f} ms  {fn}")
             print("    " + worker_said(part))
@@ -215,6 +220,7 @@ def main():
             "[causes] Chrome cut this trace short (its buffer filled): moments past its end have no numbers"
         )
     show(rows)
+    print("\n" + phases.ranking(rows))
     if args.out:
         with open(args.out, "w") as f:
             json.dump(rows, f, indent=1)

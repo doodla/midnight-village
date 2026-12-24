@@ -42,11 +42,6 @@ final _saw = <String, List<Object>>{
   'Chose, nothing happened': [SawCopy.didNothing],
 };
 
-/// Every window-1 page a phone that copied nobody carries into window 2.
-final _windowOne = <String, List<Object>>{
-  'slept': [NightCopy.slept],
-};
-
 /// The team a role is told when it wakes, drawn as the end board's cards at
 /// night (#341): the team's word over a card per other member (gaps: the
 /// players' names), under the prompt the server sent that role.
@@ -78,8 +73,7 @@ NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
 const _village = [RoleCopy.villageWins, RoleCopy.villageNoWerewolf];
 
 /// "You" on the board, with the board's title (the prompt's): each prompt's
-/// instruction, the role a Doppelganger became (its card, then its result),
-/// and window 2's second page under any prompt's title.
+/// instruction, and the role a Doppelganger became (its card, then its result).
 final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     prompt.name: (prompt, [prompt.instruction]),
@@ -139,17 +133,9 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _promptOf('villager'),
       [line, NightCopy.copiedCard],
     ),
-  for (final prompt in NightPrompt.values)
-    for (final MapEntry(:key, :value) in _windowOne.entries)
-      'window 2 page 2, $key, ${prompt.name}': (prompt, value),
   for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
     'team, $team': (_promptOf(role), [...told, ..._teamInstruction(role)]),
     'copied, then team, $team': (_promptOf(role), [NightCopy.copied, ...told]),
-    for (final MapEntry(:key, :value) in _windowOne.entries)
-      'team, $team, window 2 page 2, $key': (
-        _promptOf(role),
-        [...told, ..._teamInstruction(role), ...value],
-      ),
   },
 };
 
