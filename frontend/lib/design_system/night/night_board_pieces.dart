@@ -376,3 +376,37 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     return ChangePart(name: _bandPart(layout), child: hold);
   }
 }
+
+/// What a [BoardLayout] is worked out from.
+@immutable
+class _LayoutKey {
+  const _LayoutKey({
+    required this.names,
+    required this.room,
+    required this.scale,
+    required this.type,
+    required this.tilt,
+    required this.plate,
+  });
+
+  final List<String> names;
+  final Size room;
+  final double scale;
+  final SkinType type;
+  final double tilt;
+  final double plate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LayoutKey &&
+      other.plate == plate &&
+      listEquals(other.names, names) &&
+      other.room == room &&
+      other.scale == scale &&
+      identical(other.type, type) &&
+      other.tilt == tilt;
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(names), room, scale, tilt, plate);
+}
