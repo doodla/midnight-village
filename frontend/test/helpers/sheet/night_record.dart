@@ -107,7 +107,8 @@ class NightRecord {
         final looked = info['center_card'] as Map?;
         return [
           for (final n in (info['teammate_names'] as List).cast<String>())
-            card(n, team),
+            // The one she copied is up beside her card already.
+            if (n != copiedName) card(n, team),
           if (looked != null)
             ...centre(seen: {looked['index'] as int: looked['role'] as String}),
         ];

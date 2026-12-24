@@ -270,7 +270,7 @@ class NightStory {
     final picture = then != null
         ? _Piece.of(then, you.role!, base: 1, plays: copy.role)
         : tells
-        ? _Piece.of(saw, you.role!, base: 1, plays: copy.role)
+        ? _Piece.of(saw, you.role!, base: 1, plays: copy.role, shown: copy.name)
         : null;
     final role = {'role': _one(copy.role)};
     final whom = {'copied': copy.name};
@@ -350,16 +350,33 @@ class _Piece {
       StoryLink._(kind, NightStory.youRef, (row: base, col: col));
 
   /// [result] as a piece; [dealt] is your card as dealt (the Insomniac's
-  /// "still"), [plays] the role it is for a Doppelganger who has copied.
+  /// "still"), [plays] the role it is for a Doppelganger who has copied, and
+  /// [shown] the player she copied: their card is up already, so a team they
+  /// are in shows the others.
   static _Piece of(
     NightResult result,
     RoleId dealt, {
     required int base,
     RoleId? plays,
+    String? shown,
   }) {
     List<StoryLink> each(StoryLinkKind kind, int n) => [
       for (var i = 0; i < n; i++) _link(kind, base, i),
     ];
+    (List<List<StoryCard>>, List<StoryLink>) team(
+      List<String> names,
+      RoleId role,
+    ) {
+      final others = [
+        for (final n in names)
+          if (n != shown) _player(n, role),
+      ];
+      return (
+        [if (others.isNotEmpty) others],
+        each(StoryLinkKind.see, others.length),
+      );
+    }
+
     return switch (result) {
       SeerPlayerResult(:final name, :final role) => _Piece(
         [
@@ -431,10 +448,8 @@ class _Piece {
         }),
       ),
       WerewolvesResult(:final names) => _Piece(
-        [
-          [for (final n in names) _player(n, RoleId.werewolf)],
-        ],
-        each(StoryLinkKind.see, names.length),
+        team(names, RoleId.werewolf).$1,
+        team(names, RoleId.werewolf).$2,
         StoryLine._(NightStoryCopy.werewolves, {'names': names}),
       ),
       LoneWerewolfResult(:final look) => _Piece(
@@ -465,10 +480,8 @@ class _Piece {
         StoryLine._(NightStoryCopy.onlyMason),
       ),
       MasonsResult(:final names) => _Piece(
-        [
-          [for (final n in names) _player(n, RoleId.mason)],
-        ],
-        each(StoryLinkKind.see, names.length),
+        team(names, RoleId.mason).$1,
+        team(names, RoleId.mason).$2,
         StoryLine._(NightStoryCopy.masons, {'names': names}),
       ),
       DidNothingResult() => didNothing,

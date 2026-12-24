@@ -190,6 +190,14 @@ void main() {
           ..remove(card(record.copiedName!, record.copiedRole));
         expect(shown..sort(), rest..sort());
       });
+
+      test('$night: a team she joined shows the one she copied once', () {
+        final record = _record(night);
+        if (!record.acts.any((e) => e.type == 'see_team')) return;
+        final shown = [for (final c in _othersOf(_story(night))) c.label];
+        expect(shown.where((n) => n == record.copiedName), hasLength(1));
+        expect(shown.toSet(), hasLength(shown.length));
+      });
     }
 
     for (final night in _nights((r) => r.isDoppelganger && r.copy != null)) {
