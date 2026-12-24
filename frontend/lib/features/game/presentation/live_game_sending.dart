@@ -91,14 +91,17 @@ mixin _LiveGameSending on _$LiveGameNotifier {
         while (true) {
           final views = _viewsApplied;
           _readsBefore[lane] = _sentFetches;
+          final sentAs = asked;
           final reply = await playerRequest(
-            (door) => _service.send(door, gameId, tap.request, asked: asked),
+            (door) => _service.send(door, gameId, tap.request, asked: sentAs),
           );
           unread = views == _viewsApplied;
           final newest = reply.newest;
-          if (newest == null || raised || _sendings[lane]?.id != tap.id) {
-            return reply;
-          }
+          if (newest == null || _sendings[lane]?.id != tap.id) return reply;
+          // A copy from before the tap time was raised: its stale answer says
+          // nothing of the tap, which goes again as raised.
+          if (sentAs != asked) continue;
+          if (raised) return reply;
           // This tap is this phone's newest, so what the server holds came
           // from another phone of this player's, its clock ahead.
           raised = true;

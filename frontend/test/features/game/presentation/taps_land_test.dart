@@ -430,6 +430,54 @@ void main() {
     );
   });
 
+  for (final raised in ['answered', 'lost']) {
+    test('two copies out when the server holds a newer tap time, the one '
+        'raised above it is $raised: the other\'s stale answer does not end '
+        'the tap', () async {
+      final setup = await phone(recordedMe('me_voting_untimed'));
+      final path = '/onuw/games/${setup.gameId}/vote/';
+      final target = setup.game.server.seats.last.id;
+      final newest = sampleClockStart.millisecondsSinceEpoch + 600000;
+      setup.http.answerEach(
+        method: 'POST',
+        path: path,
+        answer: (request) {
+          final late = ((request.data as Map)['asked'] as int) < newest;
+          setup.http.answer(
+            'POST',
+            path,
+            late
+                ? withValues(answerOf('vote_stale'), {'newest': newest})
+                : withValues(answerOf('vote_locked'), {
+                    'target_player_id': target,
+                  }),
+            status: late ? 409 : 200,
+          );
+        },
+      );
+      final posts = hold(setup, 'vote');
+      unawaited(setup.notifier.lockVote(target));
+      await setup.settle();
+      setup.networkBack();
+      await setup.settle();
+      expect(posts.length, 2);
+
+      posts.release();
+      await setup.settle();
+      expect(bodies(setup, 'vote').last['asked'], greaterThan(newest));
+      posts.release();
+      await setup.settle();
+      expect(setup.game.tapOf(OutboxLane.vote), isNot(TapState.none));
+
+      setup.http.stopHolding(method: 'POST', path: path);
+      if (raised == 'lost') posts.lose();
+      posts.releaseAll();
+      await setup.wait(testHealTiming.maxRetry * 3);
+      expect(setup.game.tapOf(OutboxLane.vote), TapState.landed);
+      expect(setup.game.me.myVote, MyVote.local(target, locked: true));
+    });
+  }
+
   test('another player signs in on this phone while a tap is lost: it is '
       'never sent as them', () async {
     final setup = await phone(recordedMe('me_voting_untimed'));
