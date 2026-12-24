@@ -73,11 +73,14 @@ void main() {
     expect(find.byType(NotesLine), findsOneWidget);
   });
 
-  for (final (scale, start) in [(1.0, 498.5), (1.6, null)]) {
-    testWidgets('at text $scale nothing on 01 moves when the numbers land', (
-      tester,
-    ) async {
-      phone(tester, const Size(360, 640));
+  for (final (size, scale, start) in [
+    (const Size(360, 640), 1.0, 498.5),
+    (const Size(360, 640), 1.6, null),
+    (const Size(393, 852), 1.5, null),
+  ]) {
+    testWidgets('at ${size.width.round()} wide, text $scale, nothing on 01 '
+        'moves when the numbers land', (tester) async {
+      phone(tester, size);
       late HeldReplies online, last;
       final setup = await TableSetup.pump(
         tester,
@@ -104,12 +107,19 @@ void main() {
     });
   }
 
-  testWidgets('over the keyboard a link\'s Join stands on the margin, with no '
-      'line under it', (tester) async {
-    phone(tester, const Size(360, 560));
-    await TableSetup.pump(tester, route: '/join/V9YC2J', keyboard: 300);
-    expect(find.byType(NotesLine), findsNothing);
+  testWidgets('a link\'s keyboard comes up over the line: the form moves only '
+      'when it is reached, and stands on the margin over it', (tester) async {
+    Future<double> join(double keyboard) async {
+      await tester.pumpWidget(const SizedBox());
+      phone(tester, const Size(360, 560));
+      await TableSetup.pump(tester, route: '/join/V9YC2J', keyboard: keyboard);
+      expect(find.byType(NotesLine), findsOneWidget);
+      return tester.getTopLeft(find.byType(PrimaryButton)).dy;
+    }
+
+    final rest = await join(0);
+    expect(await join(1), rest);
     // Where it stood before 01 had the line.
-    expect(tester.getTopLeft(find.byType(PrimaryButton)).dy, 182);
+    expect(await join(300), 182);
   });
 }

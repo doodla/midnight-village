@@ -130,6 +130,7 @@ class ScreenFrame extends StatelessWidget {
     this.bleed = false,
     this.actionsFollow = false,
     this.footAir = 0,
+    this.actionsUnderKeyboard = false,
     this.bodyOver = false,
   }) : assert(
          topScene == null || topArt == null,
@@ -238,6 +239,10 @@ class ScreenFrame extends StatelessWidget {
   /// picture stands where it did.
   final double footAir;
 
+  /// With [actionsFollow]: the keyboard comes up over the [actions], which
+  /// are reached by scrolling, and moves the body only when it reaches it.
+  final bool actionsUnderKeyboard;
+
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
 
@@ -300,6 +305,7 @@ class ScreenFrame extends StatelessWidget {
       // Read above the frame's own scaffold, which takes the keyboard off
       // the height it gives the body: the page is the screen without it.
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      final under = follow && actionsUnderKeyboard;
       return _frame(
         context,
         colors,
@@ -318,8 +324,12 @@ class ScreenFrame extends StatelessWidget {
               _ScrollBody(
                 fadeTo: _fade(context, colors),
                 bottom: foot,
+                // The body stands on the margin: the fade keeps to it.
+                fade: under ? Space.screenBottom : _ScrollBody.fadeMost,
                 child: _AtFoot(
                   minHeight: box.maxHeight - foot,
+                  rest: under ? box.maxHeight + keyboard - foot : null,
+                  bodyMost: box.maxHeight - foot - footAir,
                   top: safeTop,
                   children: [
                     // With lines following it, the body keeps clear of the
@@ -329,7 +339,11 @@ class ScreenFrame extends StatelessWidget {
                           box.maxHeight -
                           safeTop -
                           foot -
-                          (follow ? _ScrollBody.fade : 0),
+                          (under
+                              ? footAir
+                              : follow
+                              ? _ScrollBody.fadeMost
+                              : 0),
                       keyboard: keyboard > 0,
                       child: Padding(padding: padded, child: body),
                     ),

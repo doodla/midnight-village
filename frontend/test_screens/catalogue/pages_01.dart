@@ -49,6 +49,7 @@ final _pages01 = <ScreenEntry>[
     '-code-open': pumpJoinCodeOpen,
     '-code': pumpJoinCode,
     '-link': pumpJoinLink,
+    '-link-keyboard': pumpJoinLinkKeyboard,
     '-link-named': pumpJoinLinkNamed,
     '-link-elsewhere': const _NoMain(_elsewhere, pumpJoinLinkElsewhere),
     '-closed': pumpJoinClosed,

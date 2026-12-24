@@ -284,10 +284,6 @@ class _JoinViewState extends State<JoinView> {
     final link = widget.code;
     final plaque = _plaque;
 
-    // A link's page is only the name and Join: the line about the notes is
-    // gone while the keyboard is up, or it would push them.
-    final notes = link == null || MediaQuery.viewInsetsOf(context).bottom == 0;
-
     final banner = widget.banner;
     final make = widget.scanner;
     final scan = make == null || link != null
@@ -326,7 +322,8 @@ class _JoinViewState extends State<JoinView> {
               // phone or above the keyboard they follow the form (reached by
               // scrolling) rather than take the room its buttons need.
               actionsFollow: true,
-              footAir: notes ? NotesLine.footAir : 0,
+              footAir: NotesLine.footAir,
+              actionsUnderKeyboard: link != null,
               body: Builder(
                 builder: (context) => CutTitle(
                   JoinCopy.title,
@@ -438,14 +435,12 @@ class _JoinViewState extends State<JoinView> {
                 ),
               ),
               actions: [
-                if (notes || widget.onGetApp != null)
-                  _JoinFoot(
-                    online: widget.online,
-                    lastWon: widget.lastWon,
-                    link: link,
-                    onGetApp: widget.onGetApp,
-                    notes: notes,
-                  ),
+                _JoinFoot(
+                  online: widget.online,
+                  lastWon: widget.lastWon,
+                  link: link,
+                  onGetApp: widget.onGetApp,
+                ),
               ],
             ),
     );

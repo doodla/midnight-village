@@ -179,6 +179,7 @@ class OpeningWait extends ConsumerWidget {
       topArtLayout: TopArtLayout.fill,
       actionsFollow: true,
       footAir: NotesLine.footAir,
+      actionsUnderKeyboard: link,
       body: CutTitle(
         JoinCopy.title,
         // The lanterns hang from the title, as from a sign.

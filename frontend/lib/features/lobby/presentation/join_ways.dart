@@ -136,14 +136,10 @@ class _JoinFoot extends StatelessWidget {
     required this.lastWon,
     required this.link,
     required this.onGetApp,
-    this.notes = true,
   });
 
   final int? online;
   final bool? lastWon;
-
-  /// The line that says notes are kept.
-  final bool notes;
 
   final String? link;
   final VoidCallback? onGetApp;
@@ -213,11 +209,10 @@ class _JoinFoot extends StatelessWidget {
         else if (getApp != null)
           Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
         // Every phone passes 01 before its first game, a link's guest too.
-        if (notes)
-          const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: NotesLine(),
-          ),
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NotesLine(),
+        ),
       ],
     );
   }
@@ -240,7 +235,7 @@ class _Numbers extends StatelessWidget {
 
   static final _widest = [
     [
-      JoinCopy.online.fill({'n': 9999}),
+      JoinCopy.online.fill({'n': 99999}),
     ],
     [JoinCopy.lastWon, JoinCopy.lastLost],
   ];
@@ -270,10 +265,10 @@ class _Numbers extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => _room(context) <= box.maxWidth
         ? Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: Space.md,
             children: [
-              Flexible(child: online),
-              Flexible(child: last),
+              Expanded(child: online),
+              last,
             ],
           )
         : Column(

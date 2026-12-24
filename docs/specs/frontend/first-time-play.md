@@ -192,7 +192,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
 - Its last line, small and quiet, always there (every phone passes 01 before its first game, a guest from a link
   too): notes are kept (`NotesCopy.line`). A tap opens a slip with what is in them and what never is.
-  On a link's page it is gone while the keyboard is up.
+  On a link's page the keyboard comes up over it.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
