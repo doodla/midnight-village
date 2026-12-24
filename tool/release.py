@@ -15,14 +15,17 @@ main has exactly the tree that was checked, so the release job need not check it
 
 **Turns.** A newer merge replaces main's running checks, so merges in a steady stream would
 leave main never checked and nothing would go live. Merging refuses while one of main's own
-runs (its checks, the live check) has been going for more than two minutes, and says whose
-it is and about how long is left. A way back (`just revert-release`) after a failed live
+runs (its checks, the live check) is going or about to begin, and says whose it is and
+about how long is left. A way back (`just revert-release`) after a failed live
 check does not wait.
 
 Joining refuses: more than four changes; one that is not open, ready, aimed at main and
-green; two that do not merge cleanly in that order; **any migration** (it goes alone); and
-any change to what checks or releases the game (it could vouch for itself). Those two merge
-one at a time with `--merge` and wait for main's own checks before they go live.
+green; two that do not merge cleanly in that order; **any migration**; any change to what the
+required checks or the release run (it could vouch for itself and for the others); and a tool
+beside a change that sends players something (tool/train.py). The first two merge one at a
+time with `--merge`; tools go together. All of these wait for main's own checks.
+
+When the joined checks are red nothing merges, and it says who steps out and how to go on.
 
 Merging refuses unless the same join, made again from main and the pull requests as they
 are now, is the very tree that was checked: a pull request that got a new commit, or a
@@ -41,13 +44,14 @@ from collections.abc import Callable
 from datetime import datetime
 
 import promote_live
+import train
 from change_base import MAIN
-from live_proof import LIVE_CHECK, MIGRATION, PROTECTED, RELEASE, Doubt, Proof
+from live_proof import LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
 
 REPO = "doodla/midnight-village"
 MOST = 4
 TRIES = 5  # GitHub needs a moment to see that main moved under the next pull request
-JUST_BEGUN = 120  # seconds: replacing a run this young costs main almost nothing
+STARTING = 120  # seconds GitHub may need to begin main's checks after a merge
 WAY_BACK = "revert-"  # the branches tool/revert_release.py makes
 sleep: Callable[[float], object] = time.sleep
 clock: Callable[[], float] = time.time
@@ -77,16 +81,23 @@ def proof() -> Proof:
     return Proof(git, github, REPO, promote_live.required_checks())
 
 
-def goes_alone(number: str, files: list[str]) -> str:
-    """Why the change may not be joined or take the short way; '' when it may."""
-    for name in files:
-        if MIGRATION.match(name):
-            return (
-                f"#{number} has a migration ({name}). A migration goes alone, once live is"
-                " level with main (docs/dev/deploy-vercel.md)"
-            )
-        if PROTECTED.match(name):
-            return f"#{number} changes what checks, builds or releases the game ({name}): it goes alone"
+def log_of(job: int) -> str:
+    """A job's log; '' when GitHub does not give it."""
+    done = subprocess.run(
+        ["gh", "api", f"repos/{REPO}/actions/jobs/{job}/logs"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    return done.stdout if done.returncode == 0 else ""
+
+
+def the_slow_way(number: str, files: list[str]) -> str:
+    """Why one change by itself waits for main's own checks; '' when it need not."""
+    if why := train.why_alone(number, files):
+        return why
+    if name := train.tool_in(files):
+        return f"#{number} changes a tool ({name})"
     return ""
 
 
@@ -102,10 +113,9 @@ def pull_of(number: str, proved: Proof, alone: bool = False) -> dict:
         raise Refused(f"#{number}: its head {head[:10]} cannot be fetched.")
     base = git("merge-base", MAIN, head).stdout.strip()
     files = proved.changed(base, head)
-    why = goes_alone(number, files)
-    if why and not alone:
+    if not alone and (why := train.why_alone(number, files)):
         raise Refused(f"{why}: just release --merge {number}")
-    pull["alone"] = why
+    pull["files"], pull["slow"] = files, the_slow_way(number, files)
     proved.green(head, "pull_request", pull["head"]["ref"], first_try=False)
     return pull
 
@@ -150,7 +160,13 @@ def joined(
     proved = proof()
     alone = merging and len(numbers) == 1
     pulls = [pull_of(n, proved, alone) for n in numbers]
+    if len(pulls) > 1 and (why := train.not_together(files_of(pulls))):
+        raise Refused(f"{why}.")
     return proved, pulls, join(pulls), branch_of(numbers)
+
+
+def files_of(pulls: list[dict]) -> dict[str, list[str]]:
+    return {str(p["number"]): p["files"] for p in pulls}
 
 
 def checked_by_itself(proved: Proof, pull: dict, merged: str) -> bool:
@@ -161,6 +177,11 @@ def checked_by_itself(proved: Proof, pull: dict, merged: str) -> bool:
 
 def start(numbers: list[str], say=print) -> None:
     proved, pulls, made, branch = joined(numbers, merging=False)
+    if len(pulls) == 1 and pulls[0]["slow"]:
+        raise Refused(
+            f"{pulls[0]['slow']}: by itself it needs no join, main's own checks run on it"
+            f" anyway: just release --merge {numbers[0]}"
+        )
     if len(pulls) == 1 and checked_by_itself(proved, pulls[0], made[0]):
         say("Its own checks already ran on all of main: no need to join it.")
         say(f"Now: just release --merge {numbers[0]}")
@@ -186,9 +207,13 @@ def seconds(at: str) -> float:
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
+    tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
     for path in (*proved.workflows(MAIN), LIVE_CHECK):
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
+        begun = {r["head_sha"] for r in runs if r["event"] == "push"}
+        if clock() - int(merged) <= STARTING and tip not in begun:
+            found.append(f"{name} of {tip[:10]}: about to begin")
         took = [
             seconds(r["updated_at"]) - seconds(r["run_started_at"])
             for r in runs
@@ -201,7 +226,6 @@ def in_the_way(proved: Proof) -> list[str]:
                 run["status"] == "completed"
                 or run["event"] == "pull_request"
                 or run["head_repository"]["full_name"] != REPO
-                or age <= JUST_BEGUN
             ):
                 continue
             left = (statistics.median(took) if took else 600) - age
@@ -225,6 +249,7 @@ def is_way_back(proved: Proof, pulls: list[dict]) -> bool:
 
 
 def take_turn(proved: Proof, pulls: list[dict]) -> None:
+    git("fetch", "-q", "origin", MAIN.split("/", 1)[1])  # someone may just have merged
     waiting = in_the_way(proved)
     if waiting and not is_way_back(proved, pulls):
         lines = "\n".join(f"  {line}" for line in waiting)
@@ -253,14 +278,46 @@ def merge_one(pull: dict) -> None:
     raise Refused(f"GitHub did not merge #{pull['number']}: {last}")
 
 
+def who_steps_out(proved: Proof, pulls: list[dict], tip: str, branch: str) -> str:
+    """What to do about a red group, in words."""
+    runs = [r for r in proved.runs_on(tip, "push") if r.get("head_branch") == branch]
+    if any(r.get("status") != "completed" for r in runs):
+        return "Its other checks still run: ask again when they have ended, to hear who steps out."
+    jobs = [job for run in runs for job in proved.jobs_of(run)]
+    red = [
+        test
+        for job in jobs
+        if job.get("conclusion") == "failure"
+        for test in train.red_files(log_of(job["id"]))
+    ]
+    cut_off = {"cancelled", "timed_out"} & {job.get("conclusion") for job in jobs}
+    if not red and (cut_off or not any(j.get("conclusion") == "failure" for j in jobs)):
+        return "No test failed, a job was cut off or never began: look at the run on GitHub."
+    tracked = git("ls-tree", "-r", "--name-only", tip).stdout.splitlines()
+
+    def text_of(test: str) -> str:
+        paths = [p for p in tracked if p == test or p.endswith(f"/{test}")]
+        return "\n".join(git("show", f"{tip}:{p}").stdout for p in paths)
+
+    numbers = [str(p["number"]) for p in pulls]
+    red = list(dict.fromkeys(red))
+    out, why = train.steps_out(numbers, files_of(pulls), red, text_of)
+    stay = [p for p in pulls if str(p["number"]) not in out]
+    how = "--merge " if len(stay) == 1 and stay[0]["slow"] else ""
+    return (
+        f"{', '.join(f'#{n}' for n in out)} steps out: {why}.\nGo on with the rest:"
+        f" just release {how}{' '.join(str(p['number']) for p in stay)}"
+    )
+
+
 def is_checked(
     proved: Proof, pulls: list[dict], made: list[str], branch: str, say
 ) -> bool:
     """Whether what main will be was checked: refuses a group that was not; one change
     alone may merge anyway, and then waits for main's own checks."""
     single = len(pulls) == 1
-    if single and pulls[0]["alone"]:
-        say(f"{pulls[0]['alone']}, and goes live once main's own checks pass.")
+    if single and pulls[0]["slow"]:
+        say(f"{pulls[0]['slow']}: it counts once main's own checks pass.")
         return False
     if single and checked_by_itself(proved, pulls[0], made[0]):
         return True
@@ -282,7 +339,19 @@ def is_checked(
             "a pull request changed after it was joined: what was checked is not what would"
             f" be merged. Join them again: just release {again}"
         )
-    proved.green(remote[0], "push", branch, first_try=False)
+    try:
+        proved.green(remote[0], "push", branch, first_try=False)
+    except NotYet:
+        raise
+    except Doubt as red:
+        if single:
+            raise
+        raise Refused(
+            f"{red}. Nothing was merged.\n{who_steps_out(proved, pulls, remote[0], branch)}"
+        ) from red
+    if slow := next((p["slow"] for p in pulls if p["slow"]), ""):
+        say(f"{slow}: the group counts once main's own checks pass.")
+        return False
     try:
         proved.green(remote[0], "push", branch, first_try=True)
     except Doubt as again:
