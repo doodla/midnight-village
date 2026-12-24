@@ -355,10 +355,14 @@ class AVisit(OnAPretendPhone):
         off = lost("s", canceled=True)
         self.visit((0.3, EMPTY), (0.5, asked("s", "/a")), (0.6, off), (1.2, SCREEN))
 
-    def test_a_file_the_worker_lost_is_read_from_the_servers_log(self):
-        line = [1000.5, 1000.6, "/main.dart.wasm", 404, 60, True, True]
+    def test_a_lost_answer_of_the_servers_is_not_a_lost_file(self):
+        api = asked("s", "/api/onuw/lobbies/CODE/")
+        self.visit((0.3, EMPTY), (0.5, api), (0.6, lost("s")), (1.2, SCREEN))
+
+    def served(self, line, *does):
+        """A visit after which the file server's log holds `line`."""
         self.log.write_text("")
-        phone = Phone(*HEALTHY)
+        phone = Phone(*does)
 
         async def work():
             said = (phone, self.args, "profile", str(self.log), "/", "cold-first-1")
@@ -371,8 +375,28 @@ class AVisit(OnAPretendPhone):
             ):
                 return await openings.visit(*said)
 
+        return self.on(phone, work)
+
+    def test_a_file_the_worker_lost_is_read_from_the_servers_log(self):
+        line = [1000.5, 1000.6, "/main.dart.wasm", 404, 60, True, True]
         with self.assertRaisesRegex(RuntimeError, r"main.dart.wasm \(404\)"):
-            self.on(phone, work)
+            self.served(line, *HEALTHY)
+
+    def test_a_file_the_page_called_off_part_way_is_not_dropped(self):
+        cut = [1000.5, 1000.6, "/a.webp", 200, 60, False, False]
+        workers = [*cut[:5], True, False]
+        does = [(0.3, EMPTY), (0.5, asked("s", "/a.webp?v=1")), (1.2, SCREEN)]
+        off = [*does[:2], (0.6, lost("s", canceled=True)), does[2]]
+        self.served(cut, *off)
+        for line, seen in (
+            (workers, off),
+            (cut, [*does[:2], (0.6, finished("s")), does[2]]),
+        ):
+            with (
+                self.subTest(line=line),
+                self.assertRaisesRegex(RuntimeError, "dropped"),
+            ):
+                self.served(line, *seen)
 
 
 if __name__ == "__main__":

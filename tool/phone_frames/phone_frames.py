@@ -57,6 +57,7 @@ from page_probe import (
 )
 from report import BUDGETS, markdown, measure, over_budget, save, table
 from seeded import SEED, Seeded, seeds
+from tables import bots_open
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -249,12 +250,16 @@ class Table:
             )
 
     def force(self, mine, theirs, centre):
+        self.seen.pop("game", None)
         self.forced.clear()
         self.forced["player_roles"] = {
             str(self.me["id"]): mine,
             **{str(self.bots.players[n][0]): r for n, r in theirs.items()},
         }
         self.forced["center"] = centre
+
+    async def all_open(self):
+        await bots_open(self.bots, self.seen["game"], self.names)
 
     async def all_ready(self, phase=None, look=False):
         for n in self.names:

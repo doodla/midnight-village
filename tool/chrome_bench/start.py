@@ -117,7 +117,7 @@ class Open:
     def __init__(self, ctx, args):
         self.ctx, self.args = ctx, args
         self.shots = []
-        self.files, self.failed = {}, []
+        self.files, self.failed, self.called_off = {}, [], set()
         self.acks = set()
         self.compared, self.last = 0, None
         self.coming = Coming()
@@ -133,8 +133,11 @@ class Open:
     def _lost(self, e):
         url = self.coming.now.get(e["requestId"])
         self.coming.came(e["requestId"], time.time())
-        if url and not e.get("canceled"):
-            self.failed.append(f"{urlsplit(url).path} (dropped)")
+        path = urlsplit(url or "").path
+        if e.get("canceled"):
+            self.called_off.add(path)
+        elif url and not path.startswith("/api/"):
+            self.failed.append(f"{path} (dropped)")
 
     def _response(self, e):
         r = e["response"]

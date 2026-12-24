@@ -197,7 +197,7 @@ async def visit(p, args, profile, log, path, name):
         raise RuntimeError(f"{name}: the app's service worker never started")
     await quiet(log)
     answered = read(log)[before:]
-    got["failed"] += times.failed(answered)
+    got["failed"] += times.failed(answered, opened.called_off)
     if refused(got):
         raise RuntimeError(f"{name}: {refused(got)}")
     await ctx.close()

@@ -74,12 +74,14 @@ def together(spans, start, end):
 ICON = "/favicon.ico"  # Chrome asks for it by itself; the app never does.
 
 
-def failed(log):
-    """Each file of the server's log (app_server.py) that was missing or cut short."""
+def failed(log, called_off=()):
+    """Each file of the server's log (app_server.py) that was missing or cut short, but
+    for the page's own requests for `called_off`: the page itself ended those."""
     return [
         f"{path} ({status if status >= 400 else 'dropped'})"
-        for _, _, path, status, _, _, whole in log
-        if path != ICON and (status >= 400 or not whole)
+        for _, _, path, status, _, workers, whole in log
+        if path != ICON
+        and (status >= 400 or not (whole or (path in called_off and not workers)))
     ]
 
 
