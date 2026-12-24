@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 
 import '../../../test_screens/shell_fixtures.dart';
 import '../../helpers/component_sheet.dart';
@@ -65,8 +66,16 @@ void main() {
       return found;
     }
 
-    for (final e in tester.elementList(find.byType(PlayerToken))) {
-      final token = (e.widget as PlayerToken).token;
+    // A sign is a token, or stands in a house's window (the table's street).
+    final signs = find.byWidgetPredicate(
+      (w) => w is PlayerToken || w is FriendHouse,
+    );
+    for (final e in tester.elementList(signs)) {
+      final token = switch (e.widget) {
+        PlayerToken(:final token) => token,
+        FriendHouse(:final sign) => sign,
+        _ => null,
+      };
       Set<String>? mine;
       e.visitAncestorElements((a) {
         final found = namesUnder(a);

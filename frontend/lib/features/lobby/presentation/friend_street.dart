@@ -552,11 +552,12 @@ class _Place extends StatelessWidget {
                                 ),
                               ),
                               if (friend.practice) PracticeTag(ink: ink),
+                              // On the slip: navy on the night has no edge.
+                              if (friend.own) YouTag(ink: ink),
                             ],
                           ),
                         ),
                       ),
-                      if (friend.own) YouTag(ink: ink),
                     ],
                   ),
                 ),
