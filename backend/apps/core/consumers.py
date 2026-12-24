@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import json
 import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -13,7 +14,7 @@ from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from . import frames
+from . import failures, frames
 from .channel_layer import hurry
 from .middleware import query_values
 from .serializers import without_usernames
@@ -43,6 +44,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
     leaves, so ``__call__``, which every ending passes, sees to the others. After a
     cancelled one (a server stopping) a silent Redis is waited for briefly (``hurry``).
+    One that ends by an error of ours is told to ``failures``; a phone that left as we
+    wrote to it, or sent what is no JSON, is none.
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -55,10 +58,24 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         return []
 
     async def __call__(self, scope, receive, send):
+        phone_gone = False
+
+        async def to_phone(message):
+            nonlocal phone_gone
+            try:
+                await send(message)
+            except Exception:
+                phone_gone = True
+                raise
+
         try:
-            return await super().__call__(scope, receive, send)
+            return await super().__call__(scope, receive, to_phone)
         except asyncio.CancelledError:
             hurry()
+            raise
+        except Exception as error:
+            if not phone_gone and not isinstance(error, json.JSONDecodeError):
+                failures.tell_beside("socket_failed", error)
             raise
         finally:
             await self._tidied()

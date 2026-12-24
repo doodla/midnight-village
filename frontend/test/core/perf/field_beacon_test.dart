@@ -197,10 +197,18 @@ void main() {
       'choose': {'lost': 1},
     });
 
+    // else a tap that landed after all is reported as one that never did
+    final landed = await recorderWithRequests(polls)
+      ..tapLanded(PlayerTap.choose);
+    _beacon(landed, sent).hidden();
+    expect((jsonDecode(sent.last) as Map)['lost_taps'], {
+      'choose': {'landed': 1},
+    });
+
     final failed = await recorderWithRequests(polls);
     failed.requests.single.status = 503;
     _beacon(failed, sent).hidden();
-    expect(sent, hasLength(2));
+    expect(sent, hasLength(3));
   });
 
   test('sends what was recorded when the tab is hidden', () async {

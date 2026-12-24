@@ -531,5 +531,8 @@
     }
   ],
   "filter": {},
-  "server": {}
+  "server": {
+    "last_day": {},
+    "last_30_days": {}
+  }
 }
