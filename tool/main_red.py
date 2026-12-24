@@ -133,6 +133,10 @@ def main() -> int:
         weekly=workflow == WEEKLY,
     )
     line = f"**{workflow}** failed on main at {merge}: {url}"
+    if (
+        workflow == "Deployed Check"
+    ):  # the live game is tried once in ten changes or more
+        line += " (the run's summary lists every change since the last try that passed)"
     if action == "open":
         gh(
             "issue",

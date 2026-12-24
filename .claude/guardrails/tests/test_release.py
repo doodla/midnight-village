@@ -200,11 +200,7 @@ class Groups(ReleaseRepo):
 
     def test_nobody_cuts_off_what_main_is_still_checking(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
-        for workflow in (
-            "backend-tests.yml",
-            "flutter-tests.yml",
-            "deployed-check.yml",
-        ):
+        for workflow in ("backend-tests.yml", "flutter-tests.yml"):
             for status in ("in_progress", "pending", "queued"):
                 with self.subTest(workflow, status=status):
                     run = self.running(3, workflow)
@@ -218,6 +214,19 @@ class Groups(ReleaseRepo):
         self.assertIn("about 7 min left", str(raised.exception))
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
+
+    def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
+        most = mock.patch.object(release, "AT_MOST", 2)
+        most.start()
+        self.addCleanup(most.stop)
+        for number in (1, 2):
+            self.pull(number, {"backend/apps/b.py": f"{number}\n"})
+            self.running(3, "deployed-check.yml")
+            release.finish([str(number)], say=self.said.append)
+            self.assertEqual(self.github.pulls[-1]["state"], "closed")
+            self.github.check(self.main(), "push", "main")
+        self.pull(3, {"backend/apps/b.py": "3\n"})
+        self.refuses("deployed-check.yml of", "3", step=release.finish)
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})

@@ -15,8 +15,8 @@ main has exactly the tree that was checked, so the release job need not check it
 
 **Turns.** A newer merge replaces main's running checks, so merges in a steady stream would
 leave main never checked and nothing would go live. Merging refuses while one of main's own
-runs (its checks, the live check) is going or about to begin, and says whose it is and
-about how long is left. A way back (`just revert-release`) after a failed live
+check runs is going or about to begin, and says whose it is and about how long is left. It
+waits for the live check only when 20 changes went in without a try of the live game. A way back (`just revert-release`) after a failed live
 check does not wait.
 
 Joining refuses: more than four changes; one that is not open, ready, aimed at main and
@@ -46,7 +46,7 @@ from datetime import datetime
 import promote_live
 import train
 from change_base import MAIN
-from live_proof import LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
+from live_proof import AT_MOST, LIVE_CHECK, RELEASE, Doubt, NotYet, Proof
 
 REPO = "doodla/midnight-village"
 MOST = 4
@@ -204,11 +204,21 @@ def seconds(at: str) -> float:
     return datetime.fromisoformat(at).timestamp()
 
 
+def overdue(proved: Proof) -> bool:
+    """So many changes without a try of the live game that the next one may not be cut off."""
+    try:
+        run, _ = next(proved.tries())
+        return proved.since(run["head_sha"], MAIN) >= AT_MOST
+    except Doubt, StopIteration:
+        return True
+
+
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
     tip, merged = git("show", "-s", "--format=%H %ct", MAIN).stdout.split()
-    for path in (*proved.workflows(MAIN), LIVE_CHECK):
+    paths = [*proved.workflows(MAIN), *([LIVE_CHECK] if overdue(proved) else [])]
+    for path in paths:
         name = path.rsplit("/", 1)[-1]
         runs = proved.on_main(name)
         begun = {r["head_sha"] for r in runs if r["event"] == "push"}
@@ -244,7 +254,7 @@ def is_way_back(proved: Proof, pulls: list[dict]) -> bool:
     """A revert, while the newest live check on main failed."""
     return (
         all(p["head"]["ref"].startswith(WAY_BACK) for p in pulls)
-        and proved.ended_on_main(LIVE_CHECK)[0]["conclusion"] != "success"
+        and next(proved.tries(), (None, True))[1] is False
     )
 
 

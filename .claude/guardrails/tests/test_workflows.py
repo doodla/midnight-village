@@ -44,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 import by_path  # noqa: E402
+import live_proof  # noqa: E402
 
 PUBLISHING = ["android-download.yml"]
 ALL_WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -1027,7 +1028,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         self.assertNotRegex(self.code, r"(?m)^  pull_request(_target)?:")
         self.assertRegex(self.code, r'(?m)^  push:\s*\n    branches: \["main"\]')
         self.assertRegex(self.code, r"(?m)^  workflow_dispatch:")
-        # every merge deploys, so every merge is checked: no paths filter
+        # every merge may deploy: no paths filter
         self.assertNotRegex(self.code, r"(?m)^\s*paths(-ignore)?:")
 
     def test_is_not_a_required_check(self):
@@ -1064,21 +1065,40 @@ class WorkflowAfterMerge(unittest.TestCase):
                 config["git"]["deploymentEnabled"], {branch: True, "**": False}, folder
             )
 
-    def test_its_one_job_has_a_name_a_time_limit_and_runs_only_on_main(self):
+    def test_its_two_jobs_have_a_name_a_time_limit_and_run_only_on_main(self):
         jobs = jobs_of(self.text)
-        self.assertEqual(len(jobs), 1)
-        (job,) = jobs.values()
-        self.assertRegex(job, r"(?m)^    name:\s*\S")
-        self.assertRegex(job, r"(?m)^    timeout-minutes:\s*\d+")
-        self.assertRegex(job, r"(?m)^    if:\s*github\.ref == 'refs/heads/main'\s*$")
+        self.assertEqual(list(jobs), ["promote", "live-game"])
+        for job in jobs.values():
+            self.assertRegex(job, r"(?m)^    name:\s*\S")
+            self.assertRegex(job, r"(?m)^    timeout-minutes:\s*\d+")
+            self.assertRegex(job, r"(?m)^    if:\s*github\.ref == 'refs/heads/main'")
+
+    def test_the_live_game_is_tried_by_a_job_of_its_own_only_when_it_is_due(self):
+        """A try that was not due must show as skipped, never as a passed step: the release
+        tools read this job by its name (tool/live_proof.py)."""
+        promote, live = jobs_of(self.text).values()
+        self.assertIn(f"    name: {live_proof.LIVE_JOB}\n", live)
+        self.assertRegex(live, r"(?m)^    needs: promote$")
+        self.assertRegex(
+            live, r"(?m)^    if: .+ && needs\.promote\.outputs\.due == 'true'$"
+        )
+        self.assertIn("run: uv run tool/live_due.py", promote)
+        self.assertIn("due: ${{ steps.due.outputs.due }}", promote)
+        self.assertNotIn("deployed_check.py", promote)
+        # it needs no right and no key: the only job with either moves the branches
+        for word in ("permissions:", "secrets.", "environment:", "continue-on-error"):
+            self.assertNotIn(word, live)
+        self.assertIn("persist-credentials: false", live)
+        self.assertLess(live.index("$SUSPECTS"), live.index("tool/deployed_check.py"))
 
     def test_moves_the_branches_then_checks_each_side_against_its_own_commit(self):
         self.assertTrue((ROOT / "tool" / "deployed_check.py").is_file())
         moved = self.code.index("tool/promote_live.py")
         checked = self.code.index("tool/deployed_check.py")
         self.assertLess(moved, checked)
-        self.assertIn("steps.live.outputs.server", self.code)
-        self.assertIn("steps.live.outputs.app", self.code)
+        for side in ("server", "app"):
+            self.assertIn(f"{side}: ${{{{ steps.live.outputs.{side} }}}}", self.code)
+            self.assertIn(f'"${{{{ needs.promote.outputs.{side} }}}}"', self.code)
         # the deal and a restart reach the other phones only by socket: the one
         # check that opens one against the live server stays switched on
         self.assertIn("--sockets", self.code)
@@ -1095,7 +1115,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         """tool/promote_live.py waits for main's checks (it needs `checks: read` and the
         token), for the server (it needs its address), and proves the floor (it needs the
         whole history); skipping the waits is a person's choice on a manual run only."""
-        (job,) = jobs_of(self.text).values()
+        job = jobs_of(self.text)["promote"]
         self.assertRegex(job, r"(?m)^      checks: read\b")
         self.assertRegex(job, r"(?m)^          fetch-depth: 0\b")
         step = self.code[self.code.index("id: live") :].split("\n      - name:")[0]

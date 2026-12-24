@@ -1,5 +1,5 @@
-# After every merge to main: move the branches Vercel deploys from, then prove the
-# live server and the live app work together, from outside.
+# After every merge to main: move the branches Vercel deploys from; once in ten changes or
+# more, also prove the live server and the live app work together, from outside.
 #
 # 1. tool/promote_live.py moves `live-server` and `live-app` to the merged commit,
 #    each only when the files that side ships changed (tests, docs and tooling cost
@@ -10,8 +10,10 @@
 #    a red run with the reason. This is the job's one write: a push to those two branches.
 #    If the gate itself is broken: "Run workflow" on main with skip_waits ticked (the
 #    two waits are skipped, loudly; forward-only and the floor still hold).
-# 2. tool/deployed_check.py waits until each live address serves the commit its
-#    branch holds, then does a real Start and Join through the deployed routing.
+# 2. tool/live_due.py says whether the live game is tried this time. When it is not due the
+#    second job shows as skipped, which nothing reads as passed.
+# 3. When it is due, tool/deployed_check.py waits until each live address serves the commit
+#    its branch holds, then does a real Start and Join through the deployed routing.
 #    A red run here means players may be looking at a broken game: read the failed
 #    step's line in the log (docs/dev/deploy-vercel.md, "The check after each merge").
 #
@@ -49,11 +51,11 @@ env:
   PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
 
 jobs:
-  live-game:
-    name: Live game works after the merge
+  promote:
+    name: Put main live
     runs-on: ubuntu-latest
-    # main's checks (up to 45 minutes), the server's build (15), the app's (15), the game
-    timeout-minutes: 90
+    # main's checks (up to 45 minutes), the server's build (15)
+    timeout-minutes: 70
     # Only main is promoted.
     if: github.ref == 'refs/heads/main'
     # The release job's key (LIVE_DEPLOY_KEY) lives in this environment, which only main
@@ -65,6 +67,11 @@ jobs:
       actions: read  # ... or the runs that prove they passed on exactly its tree
       pull-requests: read  # ... and the pull requests those runs were for
       issues: read  # ... whose base never changed (their events)
+    outputs:
+      server: ${{ steps.live.outputs.server }}
+      app: ${{ steps.live.outputs.app }}
+      due: ${{ steps.due.outputs.due }}
+      suspects: ${{ steps.due.outputs.suspects }}
 
     steps:
       - name: Checkout
@@ -87,14 +94,6 @@ jobs:
           SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
         run: uv run tool/promote_live.py --api "$API_ORIGIN" $SKIP_WAITS
 
-      - name: Wait for each side's build, then Start, Join and a deal heard on the live game
-        run: >
-          uv run tool/deployed_check.py
-          --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
-          --commit "${{ steps.live.outputs.server }}"
-          --app-commit "${{ steps.live.outputs.app }}" --wait 900 --sockets --deep
-          --timings deployed-timings.json
-
       # Which changes to look at first, and the one command that undoes them.
       - name: What this release carried
         if: ${{ always() && steps.live.outputs.carries }}
@@ -103,6 +102,47 @@ jobs:
         run: |
           echo "$CARRIES"
           echo "$CARRIES" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Say whether the live game is tried this time
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run tool/live_due.py
+
+  live-game:
+    name: Live game works after the merge
+    needs: promote
+    if: github.ref == 'refs/heads/main' && needs.promote.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    # each side's build (15 minutes), the game
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      # First, so a failure below is read beside it.
+      - name: Which changes to look at if this fails
+        env:
+          SUSPECTS: ${{ needs.promote.outputs.suspects }}
+        run: |
+          echo "$SUSPECTS"
+          echo "$SUSPECTS" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait for each side's build, then Start, Join and a deal heard on the live game
+        run: >
+          uv run tool/deployed_check.py
+          --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN"
+          --commit "${{ needs.promote.outputs.server }}"
+          --app-commit "${{ needs.promote.outputs.app }}" --wait 900 --sockets --deep
+          --timings deployed-timings.json
 
       # How long each kind of request took on the live server (also in the job's
       # summary): a report to compare two merges by, never a failure.

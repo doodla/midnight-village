@@ -29,20 +29,24 @@ A proof holds only when ALL of this is true (each has a deliberate break in
 5. **No migration** in any merge since what the server serves, not even one taken out
    again: those always wait.
 6. **Every change carried came by a pull request** whose own "PR description" passed.
-7. **Nothing new on a broken game.** The newest live check ("Deployed Check") passed, on
-   what is live now. When it failed, or was cut off, only a way back is proved: a tree
-   main had before that passed its live check, not older than the rollback floor, with no
-   migration since. Anything else waits.
+7. **Nothing new on a broken game.** The live game is not tried after every release
+   (tool/live_due.py). The newest try passed, and at most `AT_MOST` changes went live after
+   it. When it failed, only a way back is proved: a tree main had before that passed its
+   live check, not older than the rollback floor, with no migration since. Anything else
+   waits. A release whose try was not due, or was cut off, counts as no try, never as passed.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from change_base import MAIN
 
 WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
+LIVE_JOB = "Live game works after the merge"  # the job of it that tries the live game
+DUE_AFTER = 10  # changes on main since the last try, and the next is due
+AT_MOST = 20  # changes without one; then a release waits for it
 DESCRIPTION = "PR description"
 # What decides which checks run, how, and what is built and goes live.
 PROTECTED = re.compile(
@@ -239,21 +243,41 @@ class Proof:
             raise Doubt(f"no finished run of {workflow} on main")
         return sorted(ended, key=lambda r: r["id"], reverse=True)
 
+    def tries(self) -> Iterator[tuple[dict, bool]]:
+        """The finished live checks that say something of the live game, newest first, and
+        whether each passed. One whose try was not due only moved the branches."""
+        for run in self.ended_on_main(LIVE_CHECK):
+            if run.get("conclusion") != "success":
+                yield run, False
+            elif run.get("event") == "push":  # by hand its waits may have been skipped
+                ended = [
+                    j.get("conclusion")
+                    for j in self.jobs_of(run)
+                    if j.get("name") == LIVE_JOB
+                ]
+                if ended == ["success"]:
+                    yield run, True
+                elif ended != ["skipped"]:
+                    raise Doubt(f"{LIVE_JOB}: {ended or 'did not run'}")
+
+    def since(self, older: str, newer: str) -> int:
+        """How many changes main took after `older`, up to `newer`."""
+        return int(
+            self.out("rev-list", "--first-parent", "--count", f"{older}..{newer}")
+        )
+
     # ---- the conditions ----
 
     def the_live_game_works(self, commit: str, live: str, floor: str) -> None:
         """What is live passed its live check, or `commit` brings back a tree that did."""
-        # a run by hand may have skipped its waits: its failure counts, its success does not
-        checks = [
-            r
-            for r in self.ended_on_main(LIVE_CHECK)
-            if r.get("event") == "push" or r["conclusion"] != "success"
-        ]
-        if not checks:
+        tries = self.tries()
+        newest = next(tries, None)
+        if newest is None:
             raise Doubt("no live check to go by")
-        newest = checks[0]
-        if newest["conclusion"] == "success" and self.holds(
-            live, _text(newest, "head_sha")
+        tried = _text(newest[0], "head_sha")
+        if newest[1] and (
+            self.holds(live, tried)
+            or (self.holds(tried, live) and self.since(tried, live) <= AT_MOST)
         ):
             return
         want = self.tree(commit)
@@ -262,9 +286,9 @@ class Proof:
         ).splitlines()
         # run again later it tests what is live then, not the tree it began with
         passed = {
-            r.get("head_sha")
-            for r in checks
-            if r["conclusion"] == "success" and r.get("run_attempt") == 1
+            run.get("head_sha")
+            for run, works in (newest, *tries)
+            if works and run.get("run_attempt") == 1
         }
         for older in before:
             if older in passed and self.tree(older) == want:
@@ -398,9 +422,10 @@ class Proof:
             raise Doubt("a newer merge is already on main")
         if self.migrated(live_server, commit):
             raise Doubt("it carries a migration: those wait for main's own checks")
-        self.the_live_game_works(commit, live, floor)
         self.main_is_not_red(commit)
         checked = self.caught_up(commit, live)
+        # after the waiting: it asks GitHub once for each release since the last try
+        self.the_live_game_works(commit, live, floor)
         itself = [p for p in self.changed(checked, commit) if PROTECTED.match(p)]
         if itself:
             raise Doubt(f"it changes what checks or releases it ({itself[0]})")
