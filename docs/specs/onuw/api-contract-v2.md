@@ -147,6 +147,9 @@ socket alone, and is a message it knows already.
 | game | `none`: no game loaded | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
 
+This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
+start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.
+
 Anything else (no `at`, an unknown one, two of them) is answered with nothing: the socket opens as it does without it.
 The socket has joined its groups before it looks, so a stage or a deal that comes meanwhile is heard as an event; the
 phone keeps the later of two views (section 4), whatever order they come in. A view that cannot be built is left out,

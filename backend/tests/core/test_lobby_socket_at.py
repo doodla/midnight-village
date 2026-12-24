@@ -20,9 +20,19 @@ from apps.onuw.hooks import OnuwHooks
 from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_play_again import Table
-from tests.sockets import Trips, dialled, signed, up_to_the_beat
+from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named above the tests)
+    Trips,
+    dialled,
+    no_session_left,
+    signed,
+    up_to_the_beat,
+)
 
-pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("no_session_left"),
+]
 
 in_db = database_sync_to_async
 THREE = {"Ana": "Werewolf", "Ben": "Seer", "Cleo": "Robber"}
@@ -100,6 +110,32 @@ async def test_no_game_running_no_news(settings) -> None:
     lobby = await in_db(table.lobby)()
     [news, _beat] = await _opened(lobby, user, WAITING)
     assert news == {"type": "game_started", "game_id": dealt.data["game_id"]}
+
+
+async def test_play_again_while_the_socket_opens_never_names_the_finished_game(
+    settings,
+) -> None:
+    """The game ends and the table reopens between the two looks at the lobby."""
+    settings.DEBUG = True  # lets the deal take a fixed seed
+    table = await in_db(Table)()
+    game_id = (await in_db(table.start)()).data["game_id"]
+    lobby = await in_db(table.lobby)()
+    user = await in_db(User.objects.get)(id=table.ids[1])
+    read = LobbyConsumer._read_table
+    seen = []
+
+    def then_play_again(consumer: LobbyConsumer) -> tuple[int | None, str | None]:
+        out = read(consumer)
+        if not seen:
+            seen.append(out[1])
+            table.finish_game(game_id)
+            assert table.play_again().status_code == 200
+        return out
+
+    with patch.object(LobbyConsumer, "_read_table", then_play_again):
+        frames = await _opened(lobby, user, WAITING)
+    assert seen == [Lobby.Status.IN_GAME]
+    assert "game_started" not in [f["type"] for f in frames]
 
 
 async def test_a_member_who_is_not_in_the_game_hears_nothing_of_it() -> None:

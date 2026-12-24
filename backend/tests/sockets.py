@@ -7,16 +7,32 @@ skips those.
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection
+from django.db import connection, connections
 
+import pytest
+from asgiref.sync import SyncToAsync
 from channels.db import database_sync_to_async
 from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.testing import WebsocketCommunicator
 from rest_framework_simplejwt.tokens import AccessToken
+
+# Imported as the tests load, not as one dials: it sets the logging up anew, which would
+# take ``caplog`` out of the first test that dials.
+from config.asgi import application
+
+
+@pytest.fixture
+def no_session_left() -> Generator[None]:
+    """Closes the database session a test socket's work leaves on its thread, which
+    would keep the run's database in use as it is dropped: while a communicator sends
+    or waits, channels' test client turns off the closing the live server does."""
+    yield
+    SyncToAsync.single_thread_executor.submit(connections.close_all).result()
 
 
 async def heard(communicator: Any, timeout: float = 2) -> dict[str, Any]:
@@ -39,8 +55,6 @@ def signed(user: Any, *, lasts: timedelta | None = None) -> str:
 def dialled(path: str, token: str, query: bytes = b"") -> WebsocketCommunicator:
     """A socket to the whole server (origin check, sign-in, routes), as a phone dials
     it: ``token`` in its address, and ``query`` after it as given, byte for byte."""
-    from config.asgi import application
-
     communicator = WebsocketCommunicator(application, path)
     communicator.scope["headers"] = [(b"origin", b"http://testserver")]
     communicator.scope["query_string"] = b"token=" + token.encode() + query

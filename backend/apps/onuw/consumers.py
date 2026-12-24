@@ -254,14 +254,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         from . import me, own_view, protocol
 
         token = self._beat_token
-        if token is None or not protocol.is_later(
-            token["phase"], token["window"], than=self._at()
-        ):
-            return None
         # The HTTP door refuses an account that was switched off; this one is asked.
-        if not self.scope["user"].is_active:
+        if token is None or not self.scope["user"].is_active:
             return None
         try:
+            # Inside the try: the row may hold a stage this build does not know.
+            if not protocol.is_later(token["phase"], token["window"], than=self._at()):
+                return None
             return own_view.as_http(me.read_me(self.game_id, self.scope["user"]))
         except me.NoSuchGameError, me.NotAPlayerError:
             return None

@@ -262,6 +262,9 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         if status != Lobby.Status.IN_GAME or self._at() != "waiting":
             return None
         lobby = Lobby.objects.get(code=self.lobby_code)
+        # Asked again: play again since ``status`` was read leaves the ended game the newest.
+        if lobby.status != Lobby.Status.IN_GAME:
+            return None
         return hooks_for(lobby).member_game(lobby, self.scope["user"].id)
 
     async def _send_beat(self):

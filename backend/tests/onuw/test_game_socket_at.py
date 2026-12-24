@@ -30,9 +30,20 @@ from apps.onuw.models import Game, Phase, PlayerRole
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_play_again import Table
 from tests.onuw.test_stage_order import IN_ORDER, UNREADABLE
-from tests.sockets import Trips, dialled, signed, up_to_a_mark, up_to_the_beat
+from tests.sockets import (  # noqa: F401  (no_session_left: a fixture, named above the tests)
+    Trips,
+    dialled,
+    no_session_left,
+    signed,
+    up_to_a_mark,
+    up_to_the_beat,
+)
 
-pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("no_session_left"),
+]
 
 in_db = database_sync_to_async
 FOUR = {"Ana": "Werewolf", "Ben": "Seer", "Cleo": "Robber", "Dev": "Insomniac"}
@@ -163,6 +174,19 @@ async def test_a_view_that_cannot_be_built_costs_the_socket_nothing(caplog) -> N
     assert [r.name for r in failures] == ["apps.onuw.consumers"]
     assert "SECRET" not in caplog.text and signed(ana)[:20] not in caplog.text
     await socket.disconnect()
+
+
+async def test_a_stage_this_server_does_not_know_costs_the_socket_nothing(
+    caplog,
+) -> None:
+    game, users, _host = await in_db(_seat)(FOUR, Phase.VOTING, 0)
+    await in_db(Game.objects.filter(pk=game.pk).update)(phase="dusk")
+    plain = await _opened(game, users["Ben"])
+    assert _kinds(plain) == ["beat", "player_presence"]
+    assert plain[0]["phase"] == "dusk"
+    assert await _opened(game, users["Ben"], b"&at=night.2") == plain
+    failures = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert [r.name for r in failures] == ["apps.onuw.consumers"]
 
 
 async def _refused(game: Game, user: User, token: str | None = None) -> int | None:
