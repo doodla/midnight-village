@@ -142,7 +142,9 @@ def test_a_key_that_is_not_named_is_dropped_wherever_it_is(secret: str) -> None:
     assert secret not in json.dumps(_kept(sent))
 
 
-@pytest.mark.parametrize("bad", [-1, float("inf"), float("nan"), 3_600_001, True, "12"])
+@pytest.mark.parametrize(
+    "bad", [-1, float("inf"), float("nan"), 3_600_001, 10**400, True, "12"]
+)
 def test_a_number_that_is_not_a_time_is_dropped(bad: object) -> None:
     sent = summary()
     sent["taps"][TAP]["screen"] = [12.0, bad, 30.0]
