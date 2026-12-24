@@ -162,7 +162,7 @@ class GameMe {
       stageStartedAt: stageStartedAt == null
           ? null
           : DateTime.parse(stageStartedAt),
-      nightExtraSeconds: me['night_extra_seconds'] as int? ?? 0,
+      nightExtraSeconds: me['night_extra_seconds'] as int,
       stage: me['stage'] as String?,
       dealt: serverRole(role['original_role']),
       finalRole: finalRole == null ? null : serverRole(finalRole),
@@ -231,8 +231,7 @@ class GameMe {
 
   /// The table's extra time (`night_extra_seconds`), the same on every phone
   /// and in every stage: how long the night's second turn stays open past its
-  /// [deadline] for those who still owe a choice. 0: none, and so from an
-  /// older server, which does not send it.
+  /// [deadline] for those who still owe a choice. 0: none.
   final int nightExtraSeconds;
 
   /// The opaque name of the stage the game is in, which every stage-scoped

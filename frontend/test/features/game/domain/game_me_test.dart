@@ -246,12 +246,6 @@ void main() {
       expect(at(10).hashCode, at(10).hashCode);
       expect(at(10), isNot(at(0)));
     });
-
-    test('from an older server, which does not send it, is none', () {
-      final json = withExtraTime(recordedMe('me_choose_prompt_seer'), null);
-      expect(json, isNot(contains(extraTimeKey)));
-      expect(GameMe.fromJson(json).nightExtraSeconds, 0);
-    });
   });
 
   test("this phone's own id is /me/'s player_id", () {

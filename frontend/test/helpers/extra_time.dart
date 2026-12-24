@@ -13,21 +13,15 @@ import 'table_setup.dart';
 /// on a player's own `/me/`.
 const extraTimeKey = 'night_extra_seconds';
 
-/// [me] from a server whose table gives [seconds] of extra time; null: from
-/// a server that does not know the key.
+/// [me] at a table that gives [seconds] of extra time; 0: none.
 Map<String, dynamic> withExtraTime(
   Map<String, dynamic> me, [
-  int? seconds = 10,
-]) {
-  final body = {...me}..remove(extraTimeKey);
-  if (seconds != null) body[extraTimeKey] = seconds;
-  return body;
-}
+  int seconds = 10,
+]) => {...me, extraTimeKey: seconds};
 
-/// `/me/` answers [me], a body with [extraTimeKey]: the recorded ones do not
-/// have it yet, so the answer is marked off contract.
-void answerExtraTime(ShellSetup setup, Map<String, dynamic> me) => setup.http
-    .answer('GET', '/onuw/games/${setup.gameId}/me/', me, offContract: true);
+/// `/me/` answers [me].
+void answerExtraTime(ShellSetup setup, Map<String, dynamic> me) =>
+    setup.http.answer('GET', '/onuw/games/${setup.gameId}/me/', me);
 
 /// The table [setup] is at, as a server that knows the night's extra time
 /// sends it: [seconds] among the lengths, 0 to 60 among their ranges; null:

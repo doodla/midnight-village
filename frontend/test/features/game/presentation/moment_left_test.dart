@@ -27,12 +27,12 @@ const _card = 'A moment left. Choose a card.';
 const _more = 'A moment left. Choose 1 more.';
 
 /// The shell on the phone of [sample], [left] before its turn's deadline, at
-/// a table with [extra] seconds of extra time (null: an older server).
+/// a table with [extra] seconds of extra time (0: none).
 Future<ShellSetup> _night(
   WidgetTester tester,
   String sample, {
   Duration left = Duration.zero,
-  int? extra = 10,
+  int extra = 10,
 }) async {
   final me = recordedMe(sample);
   final s = await ShellSetup.pump(
@@ -101,7 +101,6 @@ Future<void> _sleepsAndWakes(
               if (dated) 'date': [httpDate(now)],
             }),
           ),
-          offContract: true,
         );
   }
 
@@ -320,28 +319,19 @@ void main() {
       });
     }
 
-    for (final (table, extra) in [
-      ('a table with no extra time', 0),
-      ('a server that has none', null),
-    ]) {
-      testWidgets('at 0 at $table: the turn is over, and the taps work until '
-          'the server says so', (tester) async {
-        final s = await _night(
-          tester,
-          'me_choose_prompt_troublemaker',
-          extra: extra,
-        );
-        expect(_seconds(tester), 0);
-        for (final name in ['Ana', 'Ben']) {
-          _noLine();
-          await _pick(tester, name);
-        }
+    testWidgets('at 0 at a table with no extra time: the turn is over, and '
+        'the taps work until the server says so', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_troublemaker', extra: 0);
+      expect(_seconds(tester), 0);
+      for (final name in ['Ana', 'Ben']) {
         _noLine();
-        expect(_title(NightCopy.troublemakerTitle), findsOneWidget);
-        expect(_button(tester).onPressed, isNotNull);
-        await s.close(tester);
-      });
-    }
+        await _pick(tester, name);
+      }
+      _noLine();
+      expect(_title(NightCopy.troublemakerTitle), findsOneWidget);
+      expect(_button(tester).onPressed, isNotNull);
+      await s.close(tester);
+    });
 
     testWidgets('while the clock still runs', (tester) async {
       final s = await _night(
