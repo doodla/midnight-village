@@ -30,18 +30,24 @@ void answerExtraTime(ShellSetup setup, Map<String, dynamic> me) => setup.http
     .answer('GET', '/onuw/games/${setup.gameId}/me/', me, offContract: true);
 
 /// The table [setup] is at, as a server that knows the night's extra time
-/// sends it: [seconds] among the lengths, 0 to 60 among their ranges. The
-/// recorded lobbies are of a server that does not know the key yet, so the
-/// answer is marked off contract; once a recorded lobby carries it, that
-/// sample takes this helper's place.
+/// sends it: [seconds] among the lengths, 0 to 60 among their ranges; null:
+/// as a server that does not know it. The recorded lobbies are of one server
+/// or the other, so the answer is marked off contract.
 Future<void> serveExtraTime(
   WidgetTester tester,
   TableSetup setup, {
-  int seconds = 10,
+  int? seconds = 10,
 }) async {
   final body = setup.lobby!;
-  (body['lengths'] as Map<String, dynamic>)[extraTimeKey] = seconds;
-  (body['length_ranges'] as Map<String, dynamic>)[extraTimeKey] = [0, 60];
+  final lengths = body['lengths'] as Map<String, dynamic>;
+  final ranges = body['length_ranges'] as Map<String, dynamic>;
+  if (seconds == null) {
+    lengths.remove(extraTimeKey);
+    ranges.remove(extraTimeKey);
+  } else {
+    lengths[extraTimeKey] = seconds;
+    ranges[extraTimeKey] = [0, 60];
+  }
   final code = setup.code;
   setup.http.answer('GET', '/lobbies/$code/', body, offContract: true);
   final container = ProviderScope.containerOf(

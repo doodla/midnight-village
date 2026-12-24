@@ -10,20 +10,21 @@ import '../../../helpers/finger.dart';
 import '../../../helpers/table_setup.dart';
 
 // 03's row for the seconds the night's second turn gives those who still owe
-// a choice. The server's lobby carries the length beside the others once it
-// knows it; the recorded lobbies are an older server's (`serveExtraTime`).
+// a choice. The server's lobby carries the length beside the others; an older
+// server's has none (`serveExtraTime`).
 
 const _name = 'Extra time';
 const _caption = 'To finish choosing';
 
+/// 03 at a server whose table gives [extra] seconds; null: one that does not
+/// know the length.
 Future<TableSetup> _openDeck(WidgetTester tester, {int? extra}) async {
-  // An older server's lobby, whatever the recorded one has.
-  final lobby = v2Lobby('created_with_defaults');
-  for (final part in ['lengths', 'length_ranges']) {
-    (lobby[part] as Map<String, dynamic>).remove(extraTimeKey);
-  }
-  final setup = await TableSetup.pump(tester, lobby: lobby, viewer: 'Ana');
-  if (extra != null) await serveExtraTime(tester, setup, seconds: extra);
+  final setup = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('created_with_defaults'),
+    viewer: 'Ana',
+  );
+  await serveExtraTime(tester, setup, seconds: extra);
   // A wrong deck hides "Edit": the main button is the way in.
   final edit = find.text(TableCopy.editDeck);
   final way = edit.evaluate().isNotEmpty ? edit : find.byType(PrimaryButton);
