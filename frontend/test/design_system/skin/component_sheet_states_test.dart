@@ -30,7 +30,7 @@ void main() {
     ComponentPage.talkLoneWerewolf: ['You are the only Werewolf.'],
     ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
     ComponentPage.talkDoppelganger: [
-      'You copied Ben, then saw 2 center cards.',
+      'You became a Seer, then saw 2 center cards.',
     ],
     ComponentPage.actionFollowUpHeld: [NightCopy.youAreNow, 'You copied Ben.'],
     ComponentPage.voteLocked: [VoteCopy.voted],
