@@ -1,8 +1,9 @@
 """The deep health step of tool/deployed_check.py: the live server reaches its database
 and its Redis (`/api/health/?deep=1`, backend/apps/core/health.py).
 
-Asked again after `AGAIN` seconds when it fails, and red only when it fails both times: a
-database that is slow to answer once is no outage. The second ask waits `LIMIT` seconds at
+Asked again after `AGAIN` seconds when it fails in any way, and red only when it fails both
+times: a database that is slow to answer once is no outage. When the first ask named a
+part and the second had no answer, both are said. The second ask waits `LIMIT` seconds at
 most, so a watch (two looks) takes at most 2 x (`AGAIN` + `LIMIT`) = 40 seconds longer.
 
 tool/live_watch.py reads "database failed" and "redis failed" in what it says: the words
@@ -18,12 +19,18 @@ LIMIT = 15
 WHY = ("slow", "slow_query", "refused", "error")
 
 
+def names_a_part(said):
+    return "database failed" in said or "redis failed" in said
+
+
 def ask(api, call, failed, **limit):
     status, _, raw = call("GET", f"{api}/api/health/?deep=1", **limit)
     try:
         body = json.loads(raw)
     except ValueError:
-        body = {}
+        body = None
+    if not isinstance(body, dict):
+        raise failed(f"the server answered {status} and no JSON object")
     parts = {k: body.get(k) for k in ("database", "redis")}
     if status == 200 and body.get("status") == "ok" and None not in parts.values():
         return
@@ -42,8 +49,15 @@ def ask(api, call, failed, **limit):
 
 def check(api, call, failed):
     try:
-        ask(api, call, failed)
-    except failed as first:
-        print(f"      failed once, asked again in {AGAIN} s: {first}", flush=True)
-        time.sleep(AGAIN)
+        return ask(api, call, failed)
+    except Exception as error:  # noqa: BLE001 (whatever broke the first ask, the second decides)
+        first = str(error) if isinstance(error, failed) else repr(error)
+    print(f"      failed once, asked again in {AGAIN} s: {first}", flush=True)
+    time.sleep(AGAIN)
+    try:
         ask(api, call, failed, timeout=LIMIT)
+    except Exception as error:
+        second = str(error) if isinstance(error, failed) else repr(error)
+        if names_a_part(first) and not names_a_part(second):
+            raise failed(f"{second}. The first ask: {first}") from error
+        raise
