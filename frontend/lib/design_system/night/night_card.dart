@@ -16,6 +16,7 @@ import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
+import 'night_board.dart' show NightBoard;
 
 /// What a phone's own night action told it, still to be read as the talk
 /// begins: the [face], [place] on the screen where the night board had it
@@ -124,6 +125,9 @@ class _NightCardOverState extends State<NightCardOver>
   var _due = false;
   var _done = false;
   late DateTime _opened;
+
+  /// The screen the card lay on as the talk came.
+  Size? _screen;
 
   /// The one it was built with: a card is over the talk once.
   late final NightCard? _own = widget.card;
@@ -255,12 +259,21 @@ class _NightCardOverState extends State<NightCardOver>
     final card = _card;
     if (card == null) return const SizedBox.shrink();
     final note = _rectOf(widget.note);
-    final place = card.place;
+    final screen = info.overlaySize;
+    // Where the board had it, while the screen is the one it was there on: a
+    // phone turned since shows it as one that came out of the envelope.
+    _screen ??= screen;
+    final was = card.place;
+    final place =
+        was != null &&
+            screen.width == _screen!.width &&
+            was.bottom <= screen.height
+        ? was
+        : null;
     // One still to come waits for the envelope to stand.
-    if (place == null && (!_stands || note == null)) {
+    if (was == null && (!_stands || note == null)) {
       return const SizedBox.shrink();
     }
-    final screen = info.overlaySize;
     final width = place?.width ?? HeldFace.widthFor(screen.width);
     final room = _rectOf(widget.room);
     final top = (room?.top ?? 0) + Space.lg;
@@ -275,7 +288,18 @@ class _NightCardOverState extends State<NightCardOver>
             ground: GroundKind.night,
             child: DressScope(
               dress: Dress.paper,
-              child: HeldFace(content: card.face, page: 0),
+              // Carried over from the board, its words stay as large as they
+              // were there.
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: place == null
+                    ? HeldFace.maxTextScale
+                    : NightBoard.labelScale,
+                child: HeldFace(
+                  content: card.face,
+                  page: 0,
+                  announce: MediaQuery.accessibleNavigationOf(context),
+                ),
+              ),
             ),
           ),
           Positioned.fill(
@@ -358,10 +382,14 @@ class _NightCardOverState extends State<NightCardOver>
               Positioned(
                 left: 0,
                 top: 0,
-                child: OverlayPortal.overlayChildLayoutBuilder(
-                  controller: _portal,
-                  overlayChildBuilder: _over,
-                  child: const SizedBox.shrink(),
+                width: 0,
+                height: 0,
+                child: RepaintBoundary(
+                  child: OverlayPortal.overlayChildLayoutBuilder(
+                    controller: _portal,
+                    overlayChildBuilder: _over,
+                    child: const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ],

@@ -253,7 +253,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    // One opened by a tap may be on its way out as the hold takes it.
+    if (!wasVisible || widget.open) widget.onRevealChanged?.call(true);
   }
 
   void _hide() {

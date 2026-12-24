@@ -22,8 +22,26 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// counts for the held count only if none was applied since it left.
   int _viewsApplied = 0;
 
-  /// How many views of the server this phone has taken in ([BoardTurn.woke]).
-  int get viewsHeard => _viewsApplied;
+  /// This phone was not there as the stage it is at opened: it slept, showed
+  /// another app or was offline, and found the stage open as it came back.
+  bool get missedOpening => _missedOpening;
+  var _missedOpening = false;
+  var _asleep = false;
+
+  /// No view was taken in since the phone slept.
+  var _away = false;
+
+  void wentAway() => _asleep = _away = true;
+  void cameBack() => _asleep = false;
+
+  /// [me] is taken in, after [last] (null: the first).
+  void _viewTaken(GameMe me, LiveGame? last) {
+    _viewsApplied++;
+    if (last != null && me.phase != last.server.phase) {
+      _missedOpening = _away || last.fetchFailing;
+    }
+    _away = _asleep;
+  }
 
   /// The sending of each lane's current tap, while it has no answer.
   final _sendings = <OutboxLane, TapSending>{};

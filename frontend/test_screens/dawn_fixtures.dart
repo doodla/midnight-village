@@ -13,6 +13,11 @@ import '../test/helpers/shell_setup.dart';
 Future<void> pumpTalkCardRobber(WidgetTester tester) =>
     _cardAtDawn(tester, _robber);
 
+/// The same, her card open on the night board before the day came: it lies
+/// where it lay there.
+Future<void> pumpTalkCardCarried(WidgetTester tester) =>
+    _cardAtDawn(tester, _robber, answered: true);
+
 /// The same, with the phone's reduced motion on.
 Future<void> pumpTalkCardRobberStill(WidgetTester tester) =>
     _cardAtDawn(tester, _robber, disableAnimations: true);
@@ -58,6 +63,7 @@ Future<void> _cardAtDawn(
   WidgetTester tester,
   _Turn turn, {
   bool disableAnimations = false,
+  bool answered = false,
 }) async {
   final setup = await ShellSetup.pump(
     tester,
@@ -70,12 +76,19 @@ Future<void> _cardAtDawn(
     ..answerPost('/action/', turn.answer)
     ..answerPost('/ready/', 'game/ready_talk')
     ..answerPost('/night-results/seen/', 'game/night_results_seen');
-  setup.http.hold(method: 'POST', path: '/onuw/games/${setup.gameId}/action/');
+  final held = setup.http.hold(
+    method: 'POST',
+    path: '/onuw/games/${setup.gameId}/action/',
+  );
   if (turn.pick case final pick?) {
     await pressLikeAFinger(tester, find.text(pick).last);
     await tester.pump();
     await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
     await tester.pump();
+  }
+  if (answered) {
+    held.releaseAll();
+    await setup.settle(tester);
   }
   final day = sheet.recordedMe(turn.talk);
   setup.answerMe(day);

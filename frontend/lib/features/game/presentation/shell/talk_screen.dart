@@ -90,8 +90,8 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// where it must), under it every player's name on a tag
 /// ([BoardTags]: with the hourglass while still to go, flat and dim once
 /// ready, torn and dark for one who left), then "My night" sealed at the
-/// board's foot, its night shown on the board, from the top, only while it is
-/// held ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
+/// board's foot, its night shown on the board, from the top, while it is held
+/// or a moment after a tap ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
 /// how many are ready under its words; once tapped, one line on quiet paper,
 /// a check and the count, tapped again to take it back; never locked.
 ///
@@ -180,15 +180,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
   void _cover() {
     _covers?.cancel();
     if (mounted && _tapped) setState(() => _tapped = _held = false);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.card == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onMyNightSeen?.call();
-    });
   }
 
   @override
@@ -296,7 +287,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
       note: _noteKey,
       room: _boardKey,
       onOut: () => setState(() => _out = true),
-      onIn: () => setState(() => _out = false),
+      // Read once it is in, not as the day comes: the news of it draws the
+      // whole screen again.
+      onIn: () {
+        setState(() => _out = false);
+        widget.onMyNightSeen?.call();
+      },
       child: Listener(
         onPointerDown: (_) {
           _putAway = _tapped;

@@ -58,6 +58,8 @@ def _tag_leak(
     )
 
 
+TAP = "    if (_tapped || _putAway) return;\n"
+
 ROLES: tuple[Break, ...] = (
     _talk_leak(
         "talk_note_words_by_night",
@@ -105,8 +107,9 @@ ROLES: tuple[Break, ...] = (
         ),
         Edit(
             NOTE,
-            "painter: _FlapPainter(fold: fold, face: face)",
-            "painter: _FlapPainter(fold: fold, face: widget.woke ? fold : face)",
+            "                          face: face,\n                          inside: inside,\n",
+            "                          face: widget.woke ? fold : face,\n"
+            "                          inside: inside,\n",
         ),
     ),
     _talk_leak(
@@ -127,11 +130,10 @@ ROLES: tuple[Break, ...] = (
         "                  ),\n",
     ),
     _talk_leak(
-        "talk_tap_stirs_by_night",
-        "a short tap on the note stirs the seal for a player whose night told them something,"
-        " though the hold is learned",
-        "          if (!_learned) setState(() => _stirs++);",
-        "          if (!_learned || widget.me.hasUnseenResults) setState(() => _stirs++);",
+        "talk_tap_opens_by_night",
+        "a tap on the note shows My night only to a player whose night told them something",
+        TAP,
+        TAP.replace(")", " || !widget.me.hasUnseenResults)"),
     ),
     _talk_leak(
         "talk_note_selected_by_night",
@@ -209,10 +211,10 @@ ROLES: tuple[Break, ...] = (
     ),
     _talk_leak(
         "talk_untaught_tap_by_night",
-        "before the hold is learned, a short tap stirs the seal only for a player whose night"
-        " told them nothing",
-        "          if (!_learned) setState(() => _stirs++);",
-        "          if (!_learned && !widget.me.hasUnseenResults) setState(() => _stirs++);",
+        "before My night was ever opened, a tap on the note shows it only to a player whose"
+        " night told them nothing",
+        TAP,
+        TAP.replace(")", " || !_learned && widget.me.hasUnseenResults)"),
         test=SEER_UNTAUGHT,
     ),
     _talk_leak(

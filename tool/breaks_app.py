@@ -69,10 +69,10 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 BOARD_PIECES,
-                "      open: _opened,\n      onRevealChanged: (shown) {\n",
+                "      open: _opened,\n      faceKey: widget.link?.face,\n",
                 "      open: _opened || (MediaQuery.sizeOf(context).width < 380 &&"
                 " MediaQuery.textScalerOf(context).scale(1) > 1.5),\n"
-                "      onRevealChanged: (shown) {\n",
+                "      faceKey: widget.link?.face,\n",
             ),
         ),
         tests=sweep_state("06-night-board-4"),

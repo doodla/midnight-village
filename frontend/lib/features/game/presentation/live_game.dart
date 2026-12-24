@@ -308,7 +308,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       return;
     }
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current);
     final outbox = _afterRead(
       (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
       me,

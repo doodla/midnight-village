@@ -39,6 +39,8 @@ final _pages08 = <ScreenEntry>[
     // The night's own card over it, until it was read.
     '-card': pumpTalkCardRobber,
     '-card-x1.6': const _AtText(1.6, pumpTalkCardRobber),
+    '-card-carried': pumpTalkCardCarried,
+    '-card-carried-x1.6': const _AtText(1.6, pumpTalkCardCarried),
     '-card-still': pumpTalkCardRobberStill,
     '-card-drunk': pumpTalkCardDrunk,
     '-card-insomniac': pumpTalkCardInsomniac,

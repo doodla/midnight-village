@@ -251,8 +251,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _tellKeep() {
-    final keep = _opened || _lifting
+    final keep = _opened
         ? BoardKeep.open
+        : _lifting
+        ? BoardKeep.lifting
         : _awaiting && _chosen && widget.choose != ChooseState.lost
         ? BoardKeep.coming
         : BoardKeep.nothing;
@@ -473,8 +475,11 @@ enum BoardKeep {
   /// close brings it, or shows that there is none (a pass).
   coming,
 
-  /// A card is open, or the finger that put it away is still down.
+  /// A card is open.
   open,
+
+  /// The finger that put the card away is still down.
+  lifting,
 }
 
 /// What a [BoardLayout] is worked out from.

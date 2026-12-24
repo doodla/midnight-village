@@ -285,7 +285,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
-- Pass: "Talk; hold My night."
+- Pass: "Talk; tap or hold My night."
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
