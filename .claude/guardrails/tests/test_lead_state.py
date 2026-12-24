@@ -617,19 +617,26 @@ class TheInbox(unittest.TestCase):
 
     def test_the_hook_is_cheap(self):
         """It runs at every prompt. Its own work is counted, not the clock a busy machine
-        stretches: processor time, and nothing it would wait on."""
+        stretches: processor time, and no call that waits (a sleep, a lock, a program, the
+        network). Not seen: a wait inside opening, reading or writing a file, a lock taken
+        by `with`, and one in a thread of its own."""
         self.co.write("state.md", "x")
         waits = self.co.root / "waits"
         waits.touch()
         self.co.hook = self.co.root / "watched.py"
         self.co.hook.write_text(
             "import runpy, sys\n"
-            "WAITS = ('time.sleep', 'subprocess.Popen', 'os.system', 'os.fork',"
-            " 'os.posix_spawn', 'socket.connect', 'socket.getaddrinfo')\n"
-            "def heard(event, args):\n"
-            "    if event in WAITS:\n"
-            f"        with open({str(waits)!r}, 'a') as out: out.write(event + ' ')\n"
-            "sys.addaudithook(heard)\n"
+            "WAITS = {'sleep', 'select', 'poll.poll', 'epoll.poll', 'lock.acquire',"
+            " '_ThreadHandle.join', 'flock', 'lockf', 'fork',"
+            " 'fork_exec', 'posix_spawn', 'system', 'waitpid', 'getaddrinfo',"
+            " 'socket.connect', 'socket.recv'}\n"
+            "def heard(frame, event, called):\n"
+            "    if event != 'c_call' or frame.f_code.co_name == '_is_owned':\n"
+            "        return  # threading asks there whose a lock is, and does not wait\n"
+            "    if called.__qualname__ in WAITS:\n"
+            f"        with open({str(waits)!r}, 'a') as out:\n"
+            "            out.write(called.__qualname__ + ' ')\n"
+            "sys.setprofile(heard)\n"
             f"sys.path[0], sys.argv[0] = {str(HOOK.parent)!r}, {str(HOOK)!r}\n"
             "runpy.run_path(sys.argv[0], run_name='__main__')\n"
         )

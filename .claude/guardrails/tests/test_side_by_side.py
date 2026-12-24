@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from heavy_uses import clash, uses  # noqa: E402
-from test_heavy import HEAVY, Heavy  # noqa: E402
+from test_heavy import HEAVY, Heavy, runs  # noqa: E402
 from waits import BOUND, until  # noqa: E402
 
 
@@ -70,9 +70,9 @@ class TheQueue(Heavy):
         return held, go
 
     def looked_again(self, name: str) -> None:
-        """Returns once the waiting job has tried for a slot again, from now: it says it
-        waits before each try, so between its next two notices lies a whole one. Also
-        returns when it got in."""
+        """Returns once the waiting job, the last one started, has tried for a slot again,
+        from now: it says it waits before each try, so between its next two notices lies
+        a whole one. Also returns when it got in."""
 
         def notices() -> int:
             return self.said(name).count("heavy: waiting")
@@ -82,6 +82,7 @@ class TheQueue(Heavy):
         until(
             lambda: held.exists() or notices() >= before + 2,
             f"{name} tried for a slot again",
+            runs(self.started[-1]),
         )
 
     def test_two_plain_flutter_tests_run_at_once_and_a_build_waits_for_both(self):
@@ -95,12 +96,17 @@ class TheQueue(Heavy):
         jobs = {}
         for name in ("a", "b"):
             jobs[name] = self.job(name, "test")
-            until(jobs[name][0].exists, f"{name} runs, beside any before it")
+            until(
+                jobs[name][0].exists,
+                f"{name} runs, beside any before it",
+                runs(self.started[-1]),
+            )
         ending = self.started[-2 if first == "a" else -1]
         c_held, c_go = self.job("c", "build", "web")
         until(
             lambda: "waiting 1: `c`" in self.status() or c_held.exists(),
             "c waits for the folders",
+            runs(self.started[-1]),
         )
         self.assertFalse(c_held.exists(), "c never ran beside a and b")
         jobs[first][1].write_text("x")
@@ -108,7 +114,7 @@ class TheQueue(Heavy):
         self.looked_again("c")
         self.assertFalse(c_held.exists(), f"c never ran beside {last}")
         jobs[last][1].write_text("x")
-        until(c_held.exists, "c runs once both are done")
+        until(c_held.exists, "c runs once both are done", runs(self.started[-1]))
         c_go.write_text("x")
         for process in self.started[-3:]:
             self.assertEqual(process.wait(timeout=BOUND), 0)
