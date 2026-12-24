@@ -287,25 +287,9 @@ clean:
 # Frontend justfile delegation helper
 frontend_just := "just --justfile frontend/justfile --working-directory frontend"
 
-# Run Flutter app (web)
-flutter-run:
-    {{frontend_just}} run
-
-# Run Flutter code generation
-flutter-build-runner:
-    {{frontend_just}} gen
-
-# Run Flutter code generation (watch mode)
-flutter-watch:
-    {{frontend_just}} watch
-
 # Run Flutter tests
 flutter-test:
     {{frontend_just}} flutter-test
-
-# Analyze Flutter code
-flutter-analyze:
-    {{frontend_just}} analyze
 
 # Render every app screen to PNG next to its mock (see frontend/test/README.md)
 screens *args:
@@ -327,10 +311,6 @@ playtest-pack *args:
 # Uses flutter drive because flutter test does not support web devices
 flutter-test-integration:
     {{frontend_just}} flutter-test-integration
-
-# Run Flutter integration tests in headless mode (CI)
-flutter-test-integration-ci:
-    {{frontend_just}} test-integration-ci
 
 # --- Every recipe from the root ---
 #

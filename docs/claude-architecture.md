@@ -164,7 +164,6 @@ here. A spec, skill, agent or doc keeps each of the owner's rules in plain words
 | `frontend-code-reviewer` | opus, high | Read, Grep, Glob, Bash |
 | `frontend-developer` | opus, high | Read, Edit, Write, Grep, Glob, Bash |
 | `play-tester` | opus, high | Read, Glob |
-| `player-experience` | opus, high | Read, Grep, Glob, Bash, Write |
 | `researcher` | sonnet, medium | Read, Grep, Glob, Bash, WebFetch, WebSearch |
 | `worker` | sonnet, medium | Read, Edit, Write, Grep, Glob, Bash |
 <!-- end generated -->
