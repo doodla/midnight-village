@@ -32,8 +32,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    never red. It never covers a letter, and a name is never cut.
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass at its end. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
-     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; where it saves a line, a
-     short name goes up into an earlier line's gap. Where names need more room the deck's portraits are smaller, then My night is
+     `CommonCopy.left` at its end, smaller than the name. The lines are filled in seat order; to save a line, a
+     short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
    - **04:** under the button, a tag for each player still to go.
@@ -53,7 +53,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back.
    - **Done is what the server has** (04, 06, 08, 09): the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down, its words the same, and takes no second tap; lost, it says
+     gone. Until then the button stays down with its words and takes no second tap; lost, it says
      `BannerCopy.tryAgain` over what it sends ("Vote for Cleo") or the count, until it lands, tapped or not.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
@@ -286,7 +286,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
   A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
-- Who is still to vote is rule 8's. A row stays tappable whoever has voted, also of a player who left. At rest the
+- Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
 
