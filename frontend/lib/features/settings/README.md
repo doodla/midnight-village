@@ -6,7 +6,8 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 | Part | File |
 |---|---|
 | What is set, and kept on this phone | `frontend/lib/features/settings/phone_settings.dart` (`PhoneSettings`, read once at start) |
-| The one place movement is decided | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
+| Movement: what the app draws | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
+| Movement: Flutter's own animations | `ChosenMovement` in `frontend/lib/core/host/app_binding.dart`, the app's binding: they ask it and never the page; the same choice |
 | The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
 | The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
 | The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |

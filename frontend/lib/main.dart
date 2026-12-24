@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/host/app_binding.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
@@ -24,7 +25,7 @@ import 'features/lobby/presentation/last_seat.dart';
 import 'features/settings/phone_settings.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding.ensureInitialized();
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();

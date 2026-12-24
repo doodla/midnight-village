@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/host/app_binding.dart';
 import '../../core/storage/device_preferences.dart';
 import '../../design_system/feel/haptics.dart';
 import '../../design_system/skin/skin_choice.dart';
@@ -66,14 +67,16 @@ Future<void> restorePhoneSettings({DevicePreferences? preferences}) async {
 @visibleForTesting
 void forgetRestoredPhoneSettings() => _restored = null;
 
-/// This phone's settings. Each is obeyed at one place: [Haptics.on], and
-/// `LessMovement` round the whole app.
+/// This phone's settings. Vibration is obeyed at one place, [Haptics.on]; less
+/// movement by all the app draws (`LessMovement`, round the whole app) and by
+/// Flutter's own animations ([ChosenMovement]).
 @Riverpod(keepAlive: true, name: 'phoneSettingsProvider')
 class PhoneSettingsStore extends _$PhoneSettingsStore {
   @override
   PhoneSettings build() {
     final now = _restored ?? const PhoneSettings();
     Haptics.on = now.vibration;
+    ChosenMovement.less = now.lessMovement;
     return now;
   }
 
@@ -85,6 +88,7 @@ class PhoneSettingsStore extends _$PhoneSettingsStore {
 
   Future<void> setLessMovement({required bool on}) {
     state = PhoneSettings(vibration: state.vibration, lessMovement: on);
+    ChosenMovement.less = on;
     return _keep(PhoneSettings._lessMovementKey, on);
   }
 
