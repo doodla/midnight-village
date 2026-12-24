@@ -169,22 +169,20 @@ class RowTops {
 /// card's foot is only as wide as the card (what it holds up and its seal
 /// never reach it), and a hanged card slides along its slot, as far as the
 /// card beside it and the board's edge let it, while that brings its row up;
-/// each slide is written into [slides]. [head]: how low the board's head
-/// reaches (`EndHead.bottom`), over every row.
+/// each slide is written into [slides].
 RowTops rowTopsOf(
   Rows rows,
   List<SizedCard> cards,
   double boardWidth, {
   EndFit fit = EndFit.loose,
   Map<int, double>? slides,
-  double head = 0,
 }) {
   final slid = slides ?? <int, double>{};
   final tops = <double>[];
   final heights = <double>[];
   // What stands on the board so far: its width across and how low it reaches.
   final floors = <(double, double, double)>[
-    (0, boardWidth, math.max(EndMetrics.insetTop - EndMetrics.gap, head)),
+    (0, boardWidth, EndMetrics.insetTop - EndMetrics.gap),
     // The lantern hangs from the top right.
     (
       boardWidth - EndMetrics.lanternLeftFromRight + 8,
@@ -356,21 +354,17 @@ double cutByTheEdge(
   double extent(int r) => rows.rows[r]
       .map((i) => cards[i].height + cards[i].under)
       .fold(0.0, math.max);
-  // Far enough above the edge to be seen at all.
-  bool begins(double top) => top < seen - EndMetrics.clear - 2;
   bool cuts(double top, double height) =>
-      begins(top) && top + height > seen + 4;
-  double hungAt(int r, int i) => tops[r] + EndMetrics.jitterOf(cards[i].id);
+      top < seen - EndMetrics.clear - 2 && top + height > seen + 4;
   // A card of the row, or a tag of its strands, lies across the edge.
   bool straddles(int r) {
     for (final i in rows.rows[r]) {
       final c = cards[i];
-      final hung = hungAt(r, i);
-      if (cuts(hung, c.height)) return true;
+      if (cuts(tops[r], c.height)) return true;
       final rowsOfTags = (c.tagNames.length / c.tagColumns).ceil();
       for (var t = 0; t < rowsOfTags; t++) {
         final top =
-            hung +
+            tops[r] +
             c.height +
             c.lean.height +
             EndMetrics.tagFirst +
@@ -386,8 +380,7 @@ double cutByTheEdge(
     if (straddles(r)) return 0;
     // Row r is not cut: either it begins under the edge (the row before is the
     // one to cut) or the edge falls between its card and its tags.
-    final under = !rows.rows[r].any((i) => begins(hungAt(r, i)));
-    final k = under && r > 0 ? r - 1 : r;
+    final k = tops[r] + EndMetrics.clear >= seen && r > 0 ? r - 1 : r;
     final extra = seen - EndMetrics.cutShows * card(k) - tops[k];
     if (extra <= 0) return 0;
     // Shared between the gaps above row k (above the first row when that is

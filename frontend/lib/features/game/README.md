@@ -18,7 +18,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
 | The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is pending on 04, 08 and 09 (`pending_names.dart`) |
-| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, what the night did to your card (`my_card.dart`, `end_board_head.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
+| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, what the night did to your card (`my_card.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
 
 ## Rules that bite here
 

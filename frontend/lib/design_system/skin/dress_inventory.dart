@@ -455,21 +455,6 @@ const inventory = <PartEntry>[
         'a player\'s card pinned on the board: bone paper for a winner, dull for a loser (portrait darkened and drained), the Werewolf team\'s red, No one\'s night blue with the coiled rope for a portrait and no strip, a name header, a 4:3 portrait with the role on a strip across its foot, a little darker the further it is from the lantern, its shadow away from it and bigger when raised; the small older sepia card tucked behind its corner; the lantern\'s warm pool on the living winners (screen blend) with the two darkenings; the cobbles with a torn lip and a shadow thrown up onto the board',
   ),
   PartEntry(
-    'SwapSlip',
-    'primitives/swap_slip.dart',
-    part: PaperPart.scrap,
-    plain: 'its words, face and arrows, no paper',
-    paper:
-        'one swap of the night on a strip of bone paper: the face of the role that did it, their name where they are not one of the two, a cut arrow up and one down, the two whose cards changed one over the other; taller for a long name, never cut; the card that never moved, three words on a quiet navy tag',
-  ),
-  PartEntry(
-    'CardChain',
-    'primitives/card_chain.dart',
-    plain: 'its roles as words, an arrow between them',
-    paper:
-        'the cards a player held, first to last: small bone board cards, each its portrait over its role, a cut arrow in the ground\'s ink between each and the next',
-  ),
-  PartEntry(
     'PlayerSeal',
     'primitives/player_seal.dart',
     part: PaperPart.disc,

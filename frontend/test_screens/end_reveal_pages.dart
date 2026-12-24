@@ -46,19 +46,18 @@ final revealMoments = <String, RevealMoment>{
   'settled': (r) => r.total,
 };
 
-/// The reveal of [results] for seat [viewer], stopped at [moment]; false
+/// The reveal of [results] for the first seat, stopped at [moment]; false
 /// when the reveal has no such moment (and nothing is pumped past the start).
 Future<bool> pumpEndReveal(
   WidgetTester tester,
   Map<String, dynamic> results,
   RevealMoment moment, {
-  int viewer = 0,
   Size? screen,
 }) async {
   if (screen != null) {
     tester.view.physicalSize = screen * tester.view.devicePixelRatio;
   }
-  await pumpEndBoardOn(tester, results, viewer: viewer, reveal: true);
+  await pumpEndBoardOn(tester, results, reveal: true);
   final driver = tester
       .widget<EndRevealScope>(find.byType(EndRevealScope))
       .driver!;

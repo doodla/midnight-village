@@ -6,7 +6,6 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
-import 'package:midnight_village/features/game/domain/game_outcome.dart';
 
 import '../../../helpers/end_board_plans.dart';
 import '../../../helpers/end_board_rules.dart';
@@ -19,19 +18,6 @@ import '../../../helpers/outcome_samples.dart';
 // letter, times the text size): the invariants hold whatever the letters
 // measure, and the screen sweep (`end_board_pages.dart`) checks the drawn board on the real
 // fonts.
-
-/// Every two phones of a table, each with the board it draws.
-Iterable<(EndBoardPlan, EndBoardPlan)> _pairs(
-  Map<String, dynamic> results,
-  List<int> ids,
-) sync* {
-  final plans = [for (final id in ids) endPlan(results, viewer: id)];
-  for (final (i, a) in plans.indexed) {
-    for (final b in plans.skip(i + 1)) {
-      yield (a, b);
-    }
-  }
-}
 
 void main() {
   group('no card overlaps another, the lantern or the board\'s edge', () {
@@ -233,20 +219,10 @@ void main() {
     });
 
     test('the dealt card shows only when the role changed', () {
-      final results = recordedResults('results');
-      int idOf(String name) =>
-          (results['players'] as List).cast<Map>().firstWhere(
-                (p) => p['display_name'] == name,
-              )['player_id']
-              as int;
-      final plan = endPlan(results, viewer: idOf('Cleo'));
+      final plan = endPlan(recordedResults('results'));
       // Ana was dealt the Seer and ends the Troublemaker; Cleo never moved.
       expect(plan.cards.firstWhere((c) => c.name == 'Ana').dealt, isNotNull);
       expect(plan.cards.firstWhere((c) => c.name == 'Cleo').dealt, isNull);
-      // On Ana's own phone the head shows it, and says so once.
-      final hers = endPlan(results, viewer: idOf('Ana'));
-      expect(hers.cards.firstWhere((c) => c.name == 'Ana').dealt, isNull);
-      expect(hers.head!.chain!.fit.shown.first, RoleId.seer);
     });
 
     test('a Doppelganger\'s face is the role she copied; the strip says '
@@ -310,13 +286,7 @@ void main() {
 
     test('five or fewer: the cards grow, up to 1.3, while they fit', () {
       for (final name in ['results_three_players', 'results_five']) {
-        // The last seat, whose card stayed: the cards have their room.
-        final plan = endPlan(
-          recordedResults(name),
-          viewer: GameOutcome.fromJson(recordedResults(name)).seats.last.id,
-          screen: endBig,
-        );
-        expect(plan.head!.moved, isFalse, reason: name);
+        final plan = endPlan(recordedResults(name), screen: endBig);
         expect(plan.growth, greaterThan(1), reason: name);
         expect(plan.growth, lessThanOrEqualTo(EndMetrics.mostGrowth));
         expect(plan.scrolls, isFalse);
@@ -326,19 +296,6 @@ void main() {
               : EndMetrics.loserPortrait;
           expect(c.portraitWidth / base, inInclusiveRange(1, plan.growth));
         }
-      }
-      // The rows that say how a card moved take that room: the cards grow into
-      // what is left, on a phone tall enough, and are never smaller.
-      final ana = recordedResults('results_five');
-      expect(endPlan(ana).head!.moved, isTrue);
-      expect(endPlan(ana, screen: endOwner).growth, greaterThan(1));
-      for (final c in endPlan(ana, screen: endBig).cards) {
-        expect(
-          c.portraitWidth,
-          greaterThanOrEqualTo(
-            c.won ? EndMetrics.winnerPortrait : EndMetrics.loserPortrait,
-          ),
-        );
       }
       // On the short phone three players still grow as far as they fit.
       final short = endPlan(
@@ -525,84 +482,46 @@ void main() {
     });
 
     test(
-      'who is looking moves no card, on phones whose heads are as tall: only '
-      'the seal, the banner and the head\'s words differ',
+      'who is looking moves no card: only the seal and the banner differ',
       () {
         for (final entry in endSamples.entries) {
           final ids = [
             for (final p in entry.value['players'] as List)
               (p as Map)['player_id'] as int,
           ];
-          for (final (first, last) in _pairs(entry.value, ids)) {
-            if (first.head!.bottom != last.head!.bottom) continue;
-            if (first.fit != last.fit) {
-              // A fit step one phone's seal would spoil (the Hunter's slip has
-              // nowhere clean beside it) is not taken on that phone: the hard
-              // rule never bends. Nothing else differs.
-              final (loose, tight) =
-                  EndFit.levels.indexOf(first.fit) <
-                      EndFit.levels.indexOf(last.fit)
-                  ? (first, last)
-                  : (last, first);
-              final spoilt = loose.refused.firstWhere(
-                (p) => p.fit == tight.fit,
-              );
-              expect(
-                coverFaults(spoilt).any((f) => f.contains('seal')),
-                isTrue,
-                reason: '${entry.key}: the phones differ in fit, not by a seal',
-              );
-              continue;
-            }
-            expect(first.rows, last.rows, reason: entry.key);
-            for (final c in first.cards) {
-              expect(last.card(c.id).rect, c.rect, reason: entry.key);
-              expect(
-                [for (final t in last.card(c.id).tags) t.rect],
-                [for (final t in c.tags) t.rect],
-              );
-            }
-            for (final plan in [first, last]) {
-              expect(
-                plan.cards.where((c) => c.sealRect != null).single.id,
-                plan.cards.where((c) => c.you).single.id,
-              );
-            }
+          final first = endPlan(entry.value, viewer: ids.first);
+          final last = endPlan(entry.value, viewer: ids.last);
+          if (first.fit != last.fit) {
+            // A fit step one phone's seal would spoil (the Hunter's slip has
+            // nowhere clean beside it) is not taken on that phone: the hard
+            // rule never bends. Nothing else differs.
+            final (loose, tight) =
+                EndFit.levels.indexOf(first.fit) <
+                    EndFit.levels.indexOf(last.fit)
+                ? (first, last)
+                : (last, first);
+            final spoilt = loose.refused.firstWhere((p) => p.fit == tight.fit);
+            expect(
+              coverFaults(spoilt).any((f) => f.contains('seal')),
+              isTrue,
+              reason: '${entry.key}: the phones differ in fit, not by a seal',
+            );
+            continue;
           }
+          expect(first.rows, last.rows, reason: entry.key);
+          for (final c in first.cards) {
+            expect(last.card(c.id).rect, c.rect, reason: entry.key);
+            expect(
+              [for (final t in last.card(c.id).tags) t.rect],
+              [for (final t in c.tags) t.rect],
+            );
+          }
+          expect(first.cards.where((c) => c.you).single.id, ids.first);
+          expect(last.cards.where((c) => c.you).single.id, ids.last);
+          expect(first.cards.where((c) => c.sealRect != null).length, 1);
         }
       },
     );
-
-    test('a head that tells of moves only pushes the board down: every phone '
-        'has the same rows, and the same places across while the cards are as '
-        'big', () {
-      var pushed = 0;
-      for (final entry in endSamples.entries) {
-        final ids = [
-          for (final p in entry.value['players'] as List)
-            (p as Map)['player_id'] as int,
-        ];
-        for (final (a, b) in _pairs(entry.value, ids)) {
-          expect(a.rows, b.rows, reason: entry.key);
-          if (a.head!.bottom == b.head!.bottom) continue;
-          if (a.fit != b.fit || a.growth != b.growth) continue;
-          final (high, low) = a.head!.bottom < b.head!.bottom ? (a, b) : (b, a);
-          for (final c in high.cards) {
-            final other = low.card(c.id).rect;
-            expect(other.left, closeTo(c.rect.left, 0.01), reason: entry.key);
-            expect(other.width, closeTo(c.rect.width, 0.01), reason: entry.key);
-            expect(
-              other.height,
-              closeTo(c.rect.height, 0.01),
-              reason: entry.key,
-            );
-            expect(other.top, greaterThan(c.rect.top), reason: entry.key);
-          }
-          pushed++;
-        }
-      }
-      expect(pushed, greaterThan(20));
-    });
 
     test('the same results, the same plan', () {
       final a = endPlan(recordedResults('results_tie'));

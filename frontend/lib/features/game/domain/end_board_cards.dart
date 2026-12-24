@@ -4,7 +4,6 @@ import 'dart:ui';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/skin/art_set.dart' show TokenId;
 import 'end_banner.dart';
-import 'end_board_head.dart';
 import 'end_board_metrics.dart';
 
 // What the end board's plan is made of (`planEndBoard` in `end_board.dart`):
@@ -303,14 +302,9 @@ class EndBoardPlan {
     this.fit = EndFit.loose,
     this.refused = const [],
     this.nightOnly,
-    this.head,
   });
 
   final EndBanner banner;
-
-  /// What the night did to the viewer's own card, over the cards; null when
-  /// the results carry no night, or nobody here is the viewer.
-  final EndHead? head;
 
   /// In the order they are laid out: the living winners, the living losers,
   /// the dead (the vote's, then the Hunter's pick); No one's piece first of

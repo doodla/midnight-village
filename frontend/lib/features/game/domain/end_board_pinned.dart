@@ -12,7 +12,6 @@ EndCard _card(
   Rect rect,
   Rect column,
   List<EndTag> tags, {
-  required bool dealt,
   required double roleLine,
   required Size word,
   required double wordLeast,
@@ -45,7 +44,7 @@ EndCard _card(
     noOne: s == null,
     face: held?.face ?? RoleId.villager,
     strip: held?.strip ?? RoleId.villager,
-    dealt: dealt ? s?.dealt : null,
+    dealt: c.dealt ? s?.dealt : null,
     won: s?.won ?? false,
     hanged: died,
     pickedByHunter: s?.diedBy == EliminationReason.hunterChain,
@@ -65,7 +64,7 @@ EndCard _card(
             EndMetrics.pin,
             EndMetrics.pin,
           ),
-    dealtRect: dealt
+    dealtRect: c.dealt
         ? Rect.fromLTWH(
             rect.left - EndMetrics.dealtOutX * dw,
             rect.top - EndMetrics.dealtOutY * dh,

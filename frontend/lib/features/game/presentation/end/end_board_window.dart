@@ -16,7 +16,6 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
-import 'end_head.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 import 'end_reveal.dart';
@@ -26,7 +25,7 @@ import 'end_reveal.dart';
 
 /// The board's window: the frame, the cards and what hangs on them, the
 /// light, the lantern; scrolling when the plan says so, opened where the plan
-/// says ([EndBoardPlan.initialScroll]), or on its head when no reveal plays.
+/// says ([EndBoardPlan.initialScroll]).
 class EndBoardWindow extends StatefulWidget {
   const EndBoardWindow({super.key, required this.plan, this.scrollController});
 
@@ -42,15 +41,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   EndNight? _night;
   int? _shown;
   double? _dayOffset;
-
-  /// Whether this board stood through the reveal, on the hanged: null until
-  /// it is built, false again once the reveal is over. One that saw none
-  /// opens on its head.
-  bool? _revealing;
-
-  /// Whether the board is on its way up to its head.
-  bool _rising = false;
-  double? _opensAt;
 
   /// Whether this phone's own mark was on when last read.
   bool? _youMarked;
@@ -84,16 +74,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     final marked = you != null && EndMarksScope.of(context).marked(you.id);
     if (marked && _youMarked == false) _bringYou();
     _youMarked = marked;
-    final revealing = EndRevealScope.maybeOf(context) != null;
-    if ((_revealing ?? false) && !revealing) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _riseToHead();
-      });
-    }
-    _opensAt ??= !revealing && (widget.plan.head?.moved ?? false)
-        ? 0
-        : widget.plan.initialScroll;
-    _revealing = revealing;
     final night = EndNightScope.read(context);
     if (night == _night) return;
     _night?.removeListener(_stepped);
@@ -119,7 +99,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     if (shown == _shown) return;
     final c = _controller;
     final scrolled = widget.plan.scrolls && c.hasClients;
-    if (_shown == null && scrolled) _dayOffset = _rising ? 0 : c.offset;
+    if (_shown == null && scrolled) _dayOffset = c.offset;
     _shown = shown;
     if (shown == null) {
       _aimed = null;
@@ -132,25 +112,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       return;
     }
     _aim(glide: !night!.cut);
-  }
-
-  /// Every card has turned: a board that opened down on the hanged glides up
-  /// to its head, when that tells how this phone's card moved.
-  void _riseToHead() {
-    final c = _controller;
-    if (!(widget.plan.head?.moved ?? false) || !c.hasClients) return;
-    if (c.offset == 0) return;
-    if (_shown != null) {
-      _dayOffset = 0;
-      return;
-    }
-    if (MediaQuery.disableAnimationsOf(context)) return c.jumpTo(0);
-    _rising = true;
-    unawaited(
-      c
-          .animateTo(0, duration: Motion.settle, curve: Motion.curve)
-          .whenComplete(() => _rising = false),
-    );
   }
 
   /// This phone's mark just set: by day, its own card glides whole into view
@@ -176,8 +137,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     final position = c.position;
     final plan = widget.plan.atNight;
     final players = nightPlayersOf(plan, night);
-    // A step about no player's card (a role that lay in the middle) is told
-    // in the foot: the board stays where it stands.
+    // A step about no player's card (a role in the middle) moves nothing.
     if (players.isEmpty && !night.opening) return;
     final to = nightStandOf(
       plan,
@@ -261,7 +221,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _OpensAt(_opensAt!),
+                    _OpensAt(plan.initialScroll),
                     still(content),
                     _NightRoom(plan: plan.atNight),
                   ],
@@ -297,7 +257,6 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   ) {
     Widget still(Widget piece) => RepaintBoundary(child: piece);
     return [
-      if (plan.head case final head?) EndHeadView(head: head, origin: origin),
       StrandTwines(plan: plan, origin: origin),
       for (final pick in plan.picks)
         HunterTwine(plan: plan, pick: pick, origin: origin),
@@ -369,8 +328,8 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   }
 }
 
-/// Opens the scroll view it stands in at [at] (in the reveal the plan's
-/// opening, the hanged in view: the seats never move while it plays), before
+/// Opens the scroll view it stands in at [at], the plan's opening (the hanged
+/// in view; in the reveal too, the seats never move while it plays), before
 /// the board's first layout: whichever controller the view has, the first
 /// frame is drawn there. Once; a plan made again later (a turned phone, at
 /// night too) opens nothing.
