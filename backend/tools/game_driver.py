@@ -176,6 +176,8 @@ def cmd_setup(args: argparse.Namespace) -> None:
         "night_doppelganger_window_seconds": 0,
         "discussion_seconds": 0,
         "voting_seconds": 0,
+        # The players read and open no socket: silent while the driver thinks, not gone.
+        "disconnect_grace_seconds": 0,
     }
     timers_cfg.update(spec.get("timers", {}))
 

@@ -1,8 +1,7 @@
-import 'dart:convert';
-
 import '../../../core/requests/player_request.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/storage/token_claims.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/storage/user_storage.dart';
 import '../domain/user.dart';
@@ -22,21 +21,9 @@ class SavedAccountExists implements Exception {
 /// token (its `exp`); null when the token cannot be read (then it is used
 /// as it is, and a refusal is renewed by `AuthInterceptor`).
 DateTime? accessTokenExpiry(String jwt) {
-  final parts = jwt.split('.');
-  if (parts.length != 3) return null;
-  try {
-    final payload = json.decode(
-      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-    );
-    final exp = payload is Map ? payload['exp'] : null;
-    if (exp is! num) return null;
-    return DateTime.fromMillisecondsSinceEpoch(
-      (exp * 1000).round(),
-      isUtc: true,
-    );
-  } on FormatException {
-    return null;
-  }
+  final exp = tokenClaim(jwt, 'exp');
+  if (exp is! num) return null;
+  return DateTime.fromMillisecondsSinceEpoch((exp * 1000).round(), isUtc: true);
 }
 
 /// Repository coordinating auth service and token storage.
@@ -138,6 +125,19 @@ class AuthRepository {
       return null;
     }
   }
+
+  /// Whether the tokens held here are [user]'s: another tab of this browser
+  /// may have signed in as someone else since. By the token's own word
+  /// (`user_id`), from memory: a tap's request waits for no storage. A token
+  /// that cannot be read is taken as theirs.
+  bool holds(User user) {
+    final access = _tokenStorage.held?.access;
+    final owner = access == null ? null : tokenOwner(access);
+    return owner == null || owner == '${user.id}';
+  }
+
+  /// Whether this device holds a complete pair of tokens.
+  Future<bool> get hasAccount => _tokenStorage.hasTokens;
 
   /// Creates a guest account and stores tokens.
   ///

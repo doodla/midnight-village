@@ -23,25 +23,23 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   them) keeps the rules in `docs/dev/models/phone/lobby/README.md`, "The rules the host can rely
   on": nothing older is shown, "Not sent." is derived, the screen shows what will be dealt.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
-  kept (unless the player, at no table, asks for another name). Only a 401 clears the saved
-  account; any other failure to renew is tried again with the same refresh token.
+  kept (unless the player, signed in with it and at no table, asks for another name; that name may
+  be tried again as often as it fails). What the server says of a sign-in another has replaced
+  meanwhile changes nothing saved (`AuthInterceptor`). Only a
+  401 clears the saved account; any other failure to renew is tried again with the same refresh
+  token.
 - **Never a silent second seat**: a link to another table while seated, or the server's 409
   `already_at_table`, says "You're at another table." with "Go there".
 - **The camera is never touched before the tap** on the scan action and stops the moment the
   scanner leaves; a test brings its own scanner (`frontend/test/helpers/fake_code_scanner.dart`).
 - **A Start, Play again or Leave with no answer goes again by itself** (`TableSendings`). A copy
-  of a Start reads the lobby first and deals only the table the host tapped on: same players,
-  host and settings (`sameDeal`), else "Not sent." over the table as it is now. A Leave goes
-  until it is answered, and stops when this phone sits down anywhere. Known hole: a copy still
-  on its way when the player comes back to the same table takes them out again.
-- **Whether a tap may still be sent is asked right before every write leaves** (`Door.wanted`),
-  not when the copy began: a phone can sleep during the read in between.
-- **A Leave the player was once told is lost ends at their next tap to stay**: any control but
-  Leave and "What happened" (`ControlTaps` hears every one, so a new control needs nothing;
-  `table_taps_stay_test.dart`, `end_board_stay_test.dart`). A copy already out cannot be called
-  back: if it lands, the phone goes where the server says.
-- **No network, by the browser's own word** (`noNetworkProvider`): "Not sent." at once, and the
-  tap still goes by itself when the line is back. "Online" proves nothing and changes nothing.
+  of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
+  Leave goes until answered, and stops when this phone sits down anywhere.
+- **A tap is asked whether it is still wanted right before every write** (`Door.wanted`): the phone may
+  have slept since the copy began.
+- **A Leave once told lost ends at the next tap to stay**: any control but Leave and "What happened"
+  (`ControlTaps`; a new control needs nothing).
+- **No network by the browser's own word** (`noNetworkProvider`): "Not sent." at once. "Online" proves nothing.
 - **Exactly one amber plaque on 01** at any moment (`JoinView.plaqueOf`, `join_plaque_test.dart`).
 - **Practice players are hidden** (the owner: a hidden switch, not visible to
   everyone): a hold on the word "Players" on 03 switches them on; nothing on screen offers it.

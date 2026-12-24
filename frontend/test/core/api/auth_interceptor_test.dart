@@ -435,6 +435,15 @@ void main() {
 
         test('renewed, and refused again: signed out', () async {
           http.answer('POST', '/auth/token/refresh/', _refreshed);
+          when(
+            () => mockStorage.saveTokens(
+              accessToken: any(named: 'accessToken'),
+              refreshToken: any(named: 'refreshToken'),
+            ),
+          ).thenAnswer((call) async {
+            final saved = call.namedArguments[#refreshToken] as String;
+            when(() => mockStorage.refreshToken).thenAnswer((_) async => saved);
+          });
 
           final error = await passedOn(
             retryFetch: (_) async => throw make401(),

@@ -15,6 +15,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
 | 9 | A tap without an answer goes again by itself until the server has it or its stage or turn is over (`TapSending`), with no last try | After 40 s without network, never sent again (30 of 30): a table without a clock stood still | In 0.2 to 12.8 s after the network is back | A repeat over HTTP/2 shares the dead connection until Chrome gives it up (about 10 s), so after a 5 s cut a tap is no sooner in than before (5 to 22 s), only surely. The server must take copies as one: `chosen`, `asked`. Not tried on a real phone. |
 | 10 | The table's own taps, Leave, Play again and Start, go again by themselves too (`TableSendings`, on the engine of round 9, `Resending`) | 15 of 48 reached the server; after 40 s without network 0 of 24, and "Not sent." stood | 48 of 48; the screen moved 0.4 to 15.8 s after the network is back | A copy may meet another table than the one tapped on: a Start reads the lobby first and deals only the same players, host and settings. A refused repeat has no code: read the table, never the words. A tap to stay ends a Leave once told lost, but a copy already out cannot be called back: if it lands, the phone goes where the server says. A phone can sleep in the middle of a copy: ask the clock right before the write. Chrome holds a repeat up to 10 s on the dead connection, as in round 9. Not tried on a real phone. |
+| 11 | "Try again" after a new name that failed sends it again (`AuthNotifier._kept`); what the server says late of a replaced sign-in changes nothing saved (`AuthInterceptor`) | "Try again" after a failed new name sent nothing, 0 of 3 ways in; a renewal of the old sign-in landing after the new account wrote over it | 3 of 3, after three failures each; the new account stays | The failure forgot whose account the device still held, and the guard of a saved account refused in silence. Staying signed in while the name is out was tried: a phone that woke meanwhile renewed the old sign-in over the new one. Widget tests only; not tried on a real phone. |
 
 ## Candidates
 
@@ -59,12 +60,22 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    Seen in one such run.
 13. **A second, different choose can be shown as taken** (a reload while the first is still on its way): the server
    answers a repeat 200 without saying which picks it holds. Nothing acts twice. Seen in a random widget-test run.
-14. **Leave, then back at the same table, while a copy of that Leave is still on its way**: it takes the player out
+14. **Leave, then back from a second phone, while the first phone's Leave has no answer**: the first can stand on 02
+   until `/me/table/` answers. Read.
+15. **In Chrome a tap nobody answers waits 20 s, not 10.** `dio_web_adapter` 2.2.2 allows a request connect plus receive
+   time, and its own 10 s connect timer stops when a body starts to go up; a GET, with none, still ends at 10 s. The
+   server's limits are set for the 10 s (`backend/apps/core/channel_layer.py`). Read in the package, not timed.
+16. **Two tabs, a new name in each at once**: the later answer replaces the other's account. And a phone left with one
+   account's tokens under another's name (the renewal above, before round 11) is asked for by the tokens until it takes
+   a new name. The opening's own renewal
+   (`tryRestoreSession`) has the hole round 11 closed in `AuthInterceptor`: it can save the old account's tokens over
+   one another tab made meanwhile. Seen in tests only.
+17. **Leave, then back at the same table, while a copy of that Leave is still on its way**: it takes the player out
    again. The phone that left stops sending when it sits down, but cannot call back a copy already out; a second
    phone of the same player does not stop the first one at all. The server would have to know which sitting a Leave
    is for. Read.
-15. **The settings the host changed on a line that dropped** wait for "Try again"; they do not go by themselves. Read.
-16. **Left the end board, and the host plays again before `/me/table/` has answered**: the phone can stand on 02 at a
+18. **The settings the host changed on a line that dropped** wait for "Try again"; they do not go by themselves. Read.
+19. **Left the end board, and the host plays again before `/me/table/` has answered**: the phone can stand on 02 at a
    table it left (`_seatBackAtTable`). Tried in a widget test. Waiting for the read whenever one is out breaks a rule
    (`table_moves_on_test.dart`: a read already out must not hold play again back): it must know that this player left.
 
@@ -81,8 +92,6 @@ Smaller, or not a player's:
 - "Play again" heard while `/me/table/` itself is out, asked before it and answered after it, still leaves the old end
   board until a beat (tried in a widget test in round 7's review; two answers must cross). And three conditions of
   `_seatBackAtTable` can be removed with no test failing: `_playingAgain`, `!_named`, and a deal heard first.
-- A vote given, moved and given back to the first name: the server does not note the last tap's `asked`, so the move,
-  held up on its way, can still land over it (`submit_vote`; `test_asked.py`, "known hole"; `day_moved`).
 - Start-up and dropped frames (#11, #271): they need numbers from real phones first. On a first visit the fonts, the
   font list and the opening picture are asked for one after another once the code is in (candidate 1).
   `Figtree-Regular.ttf` is asked for twice, the second time answered "unchanged" (the Roboto alias in `pubspec.yaml`);
