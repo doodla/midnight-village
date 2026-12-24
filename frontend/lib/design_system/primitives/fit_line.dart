@@ -149,6 +149,94 @@ class FitWords extends StatelessWidget {
     return high;
   }
 
+  /// The height [text] takes as this widget sets it in [width].
+  static double heightOf(
+    BuildContext context,
+    String text, {
+    required TextStyle style,
+    required double width,
+    int? maxLines,
+  }) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final fitted = _fitted(
+      text,
+      base,
+      room: width,
+      scaler: scaler,
+      direction: direction,
+      maxLines: maxLines,
+      floor: ReadingFloor.caption,
+    );
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: fitted),
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout(maxWidth: width);
+    final height = painter.height;
+    painter.dispose();
+    return height;
+  }
+
+  /// [base], or smaller, so that no word of [text] is wider than [room] and
+  /// it takes at most [maxLines].
+  static TextStyle _fitted(
+    String text,
+    TextStyle base, {
+    required double room,
+    required TextScaler scaler,
+    required TextDirection direction,
+    required int? maxLines,
+    required double floor,
+  }) {
+    final size = base.fontSize!;
+    TextPainter painter(String text, double factor, {int? lines}) =>
+        TextPainter(
+          text: TextSpan(text: text, style: _scaled(base, factor)),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: lines,
+        )..layout(maxWidth: lines == 1 ? double.infinity : room);
+    double width(String word) {
+      final p = painter(word, 1, lines: 1);
+      final w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    final widest = text
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .map(width)
+        .fold(0.0, math.max);
+    // Never drawn under the floor (a text already at or under it keeps its
+    // size).
+    final drawn = size * scaler.scale(1);
+    final least = drawn > floor ? floor / drawn : 1.0;
+    var factor = widest > room ? room / widest * _safety : 1.0;
+    factor = math.max(factor, least);
+    if (maxLines != null) {
+      bool fits(double f) {
+        final p = painter(text, f);
+        final lines = p.computeLineMetrics().length;
+        p.dispose();
+        return lines <= maxLines;
+      }
+
+      if (!fits(factor)) {
+        var low = 0.0;
+        var high = factor;
+        for (var i = 0; i < 20; i++) {
+          final mid = (low + high) / 2;
+          fits(mid) ? low = mid : high = mid;
+        }
+        factor = math.max(low * _safety, least);
+      }
+    }
+    return factor < 1 ? _scaled(base, factor) : base;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -161,51 +249,15 @@ class FitWords extends StatelessWidget {
         final size = base.fontSize;
         if (constraints.hasBoundedWidth && size != null) {
           final room = constraints.maxWidth;
-          TextPainter painter(String text, double factor, {int? lines}) =>
-              TextPainter(
-                text: TextSpan(text: text, style: _scaled(base, factor)),
-                textDirection: direction,
-                textScaler: scaler,
-                textAlign: textAlign ?? TextAlign.start,
-                maxLines: lines,
-              )..layout(maxWidth: lines == 1 ? double.infinity : room);
-          double width(String word) {
-            final p = painter(word, 1, lines: 1);
-            final w = p.width;
-            p.dispose();
-            return w;
-          }
-
-          final widest = text
-              .split(RegExp(r'\s+'))
-              .where((word) => word.isNotEmpty)
-              .map(width)
-              .fold(0.0, (a, b) => a > b ? a : b);
-          // Never drawn under the floor (a text already at or under it keeps
-          // its size).
-          final drawn = size * scaler.scale(1);
-          final least = drawn > floor ? floor / drawn : 1.0;
-          var factor = widest > room ? room / widest * _safety : 1.0;
-          factor = math.max(factor, least);
-          if (maxLines case final most?) {
-            bool fits(double f) {
-              final p = painter(text, f);
-              final lines = p.computeLineMetrics().length;
-              p.dispose();
-              return lines <= most;
-            }
-
-            if (!fits(factor)) {
-              var low = 0.0;
-              var high = factor;
-              for (var i = 0; i < 20; i++) {
-                final mid = (low + high) / 2;
-                fits(mid) ? low = mid : high = mid;
-              }
-              factor = math.max(low * _safety, least);
-            }
-          }
-          if (factor < 1) fitted = _scaled(base, factor);
+          fitted = _fitted(
+            text,
+            base,
+            room: room,
+            scaler: scaler,
+            direction: direction,
+            maxLines: maxLines,
+            floor: floor,
+          );
           if (noWidow) {
             TextPainter measure(TextStyle of) => TextPainter(
               text: TextSpan(text: text, style: of),

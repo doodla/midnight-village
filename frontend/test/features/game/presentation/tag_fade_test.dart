@@ -107,28 +107,32 @@ Future<void> _vote(
   WidgetTester tester,
   Set<String> pending, {
   bool still = false,
-}) => pumpSkinned(
-  tester,
-  ProviderScope(
-    overrides: learnedOverrides({...Cue.values}),
-    child: Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: still),
-        child: VoteView(
-          me: GameMe.fromJson(
-            sheet.pendingOnly(
-              sheet.tenLong(sheet.recordedMe('me_voting_locked')),
-              pending,
-            ),
+}) {
+  final me = GameMe.fromJson(
+    sheet.pendingOnly(
+      sheet.tenLong(sheet.recordedMe('me_voting_locked')),
+      pending,
+    ),
+  );
+  return pumpSkinned(
+    tester,
+    ProviderScope(
+      overrides: learnedOverrides({...Cue.values}),
+      child: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: VoteView(
+            me: me,
+            pick: me.myVote?.choice,
+            clock: null,
+            onPick: (_) {},
+            onLock: (_) {},
           ),
-          clock: null,
-          onPick: (_) {},
-          onLock: (_) {},
         ),
       ),
     ),
-  ),
-);
+  );
+}
 
 void main() {
   testWidgets('04: a friend becomes ready: their tag is seen going, once, and '

@@ -26,3 +26,7 @@ String? tableCodeFrom(String text) {
   final bare = trimmed.replaceAll(RegExp(r'\s+'), '');
   return _bareCode.hasMatch(bare) ? bare.toUpperCase() : null;
 }
+
+/// Where this tab keeps the code of the table it waits at (a phone drops a
+/// hidden page).
+const joinDoorKey = 'mv.joinDoor.v1';

@@ -252,9 +252,9 @@ class WaitingTags extends StatelessWidget {
 }
 
 /// The tags of [plan]'s players who are still to go, [plan]'s height whoever
-/// is done. A tag keeps its row, and one who is done fades where they are. Then
-/// the rest of that row close up, once and slowly, and so do the rows (04); or
-/// nothing moves at all ([inPlace]: 09).
+/// is done. A tag keeps its row, and one who is done fades where they are. As
+/// it fades the rest of that row close up, once and slowly, and so do the rows
+/// (04); or nothing moves at all ([inPlace]: 09).
 class TagsToGo extends StatefulWidget {
   const TagsToGo({
     super.key,
