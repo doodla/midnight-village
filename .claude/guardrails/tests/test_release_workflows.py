@@ -141,11 +141,15 @@ class TheWatch(unittest.TestCase):
     def setUp(self):
         self.code = code_of(WORKFLOWS / "live-watch.yml")
 
-    def test_it_runs_every_three_hours_and_by_hand_never_on_a_pull_request(self):
+    def test_it_asks_twice_an_hour_at_quiet_minutes_and_by_hand_never_on_a_pull_request(
+        self,
+    ):
         (cron,) = re.findall(r'cron:\s*"([^"]+)"', self.code)
-        minute, hour, *rest = cron.split()
-        self.assertEqual((hour, rest), ("*/3", ["*", "*", "*"]))
-        self.assertRegex(minute, r"^\d+$")
+        minutes, *rest = cron.split()
+        self.assertEqual(rest, ["*"] * 4)
+        first, second = map(int, minutes.split(","))
+        self.assertEqual(second - first, 30)
+        self.assertFalse({first, second} & {0, 15, 30, 45})
         self.assertIn("workflow_dispatch:", self.code)
         self.assertNotRegex(self.code, r"(?m)^  (push|pull_request(_target)?):")
 

@@ -362,22 +362,6 @@ class GitHubItself(unittest.TestCase):
         asked, _ = self.run_say(answer)
         self.assertTrue([x for x in asked if "/assignees" in x], asked)
 
-    def test_the_watch_before_is_a_scheduled_one_on_main_that_was_not_stopped(self):
-        tool = by_path.load(ROOT / "tool" / "live_watch.py")
-        github = tool.GitHub("o/r")
-        runs = [
-            {"id": 1, "created_at": "2026-12-24T09:17:00Z", "conclusion": None},
-            {"id": 2, "created_at": "2026-12-24T06:17:00Z", "conclusion": "cancelled"},
-            {"id": 3, "created_at": "2026-12-24T03:17:00Z", "conclusion": "failure"},
-        ]
-        with mock.patch.object(
-            github, "call", return_value={"workflow_runs": runs}
-        ) as c:
-            self.assertEqual(
-                github.last_watch("1"), datetime(2026, 12, 24, 3, 17, tzinfo=UTC)
-            )
-        self.assertIn("branch=main&event=schedule", c.call_args[0][0])
-
     def test_a_look_hands_on_its_first_parts_and_then_its_verdict(self):
         tool = by_path.load(ROOT / "tool" / "live_watch.py")
         with tempfile.TemporaryDirectory() as folder:
@@ -405,6 +389,172 @@ class GitHubItself(unittest.TestCase):
         self.assertIs(say.call_args.kwargs["cut"], True)
 
 
+class WhenItLooks(unittest.TestCase):
+    """GitHub drops scheduled runs, so the schedule asks often and most starts stop early."""
+
+    def setUp(self):
+        self.tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        self.runs, self.jobs, self.asked = [], {}, []
+
+    def ran(self, hours_ago, ended, *, title="Live Watch", steps=1, jobs=True):
+        """A run older than the ones before it, and how its look job ended."""
+        run = 1000 - len(self.runs)
+        at = f"{NOW - timedelta(hours=hours_ago):%Y-%m-%dT%H:%M:%SZ}"
+        self.runs.append({"id": run, "display_title": title, "conclusion": "success"})
+        look = {
+            "name": self.tool.LOOK,
+            "conclusion": ended,
+            "started_at": at,
+            "steps": [{}] * steps,
+        }
+        asking = look | {"name": "Is a look due?", "conclusion": "success"}
+        self.jobs[run] = [asking, look] if jobs else []
+
+    def gh(self, command, **how):
+        self.asked.append(command[-1])
+        self.assertLessEqual(how.get("timeout", 999), 30, "a call with no limit")
+        if m := re.search(r"/runs/(\d+)/jobs", command[-1]):
+            said = {"jobs": self.jobs[int(m[1])]}
+        else:
+            said = {"workflow_runs": self.runs}
+        return subprocess.CompletedProcess(command, 0, json.dumps(said), "")
+
+    def start(self, this_run="1001", gh=None):
+        """(due, what the run's page says, the log) of one start by the schedule."""
+        with tempfile.TemporaryDirectory() as folder:
+            out, page = Path(folder) / "out", Path(folder) / "page"
+            page.touch()
+            env = {
+                "GITHUB_REPOSITORY": "o/r",
+                "GITHUB_RUN_ID": this_run,
+                "GITHUB_OUTPUT": str(out),
+                "GITHUB_STEP_SUMMARY": str(page),
+            }
+            with (
+                mock.patch.dict("os.environ", env),
+                mock.patch.object(self.tool.subprocess, "run", gh or self.gh),
+                mock.patch.object(self.tool.time, "sleep"),
+                mock.patch.object(self.tool, "datetime", wraps=datetime) as clock,
+                redirect_stdout(io.StringIO()) as log,
+            ):
+                clock.now.return_value = NOW
+                self.assertEqual(self.tool.main(["ask"]), 0)
+            return out.read_text(), page.read_text(), log.getvalue()
+
+    def assertLooks(self, **how):
+        due, page, _ = self.start(**how)
+        self.assertEqual((due, page), ("due=yes\n", ""))
+
+    def assertStops(self):
+        due, page, _ = self.start()
+        self.assertEqual(due, "due=no\n")
+        return page
+
+    def before(self, this_run="1001"):
+        with mock.patch.object(self.tool.subprocess, "run", self.gh):
+            return self.tool.GitHub("o/r").last_watch(this_run)
+
+    def test_a_good_look_under_two_and_a_half_hours_ago_is_enough(self):
+        self.ran(2.4, "success")
+        self.assertStops()
+        self.runs.clear()
+        self.ran(2.6, "success")
+        self.assertLooks()
+
+    def test_a_start_that_stops_says_nothing_was_looked_at_and_when_the_last_good_look_was(
+        self,
+    ):
+        self.ran(2, "success")
+        page = self.assertStops()
+        self.assertIn("Nothing was looked at", page)
+        self.assertIn("last good look started 24 Dec 2026 07:17 UTC", page)
+
+    def test_runs_that_stopped_early_are_no_looks_however_green(self):
+        for n in range(6):
+            self.ran(n / 2, "skipped")
+        self.ran(3, "success")
+        self.assertLooks()
+        self.assertEqual(self.before(), NOW - timedelta(hours=3))
+
+    def test_after_a_look_that_failed_the_next_start_looks_again(self):
+        for ended in ("failure", "cancelled", "timed_out"):
+            with self.subTest(ended=ended):
+                self.runs.clear()
+                self.ran(0.5, ended)
+                self.ran(1, "success")
+                self.assertLooks()
+
+    def test_a_failed_look_still_ran_so_the_watch_is_not_late(self):
+        self.ran(0.5, "skipped")
+        self.ran(1, "failure")
+        self.ran(14, "success")
+        self.assertEqual(self.before(), NOW - timedelta(hours=1))
+
+    def test_a_look_still_going_counts_until_its_jobs_limit(self):
+        self.ran(0.5, None)
+        self.ran(4, "success")
+        page = self.assertStops()
+        self.assertIn("One is going now", page)
+        self.assertIn("24 Dec 2026 05:17 UTC", page)
+        self.runs.clear()
+        self.ran(0.8, None)
+        self.ran(1, "success")
+        self.assertLooks()
+
+    def test_a_rehearsal_or_a_run_replaced_while_it_waited_is_no_look(self):
+        self.ran(0.2, "success", title=self.tool.REHEARSAL)
+        self.ran(0.3, "cancelled", steps=0)
+        self.ran(0.4, None, jobs=False)
+        self.ran(5, "success")
+        self.assertLooks()
+        self.assertEqual(self.before(), NOW - timedelta(hours=5))
+
+    def test_the_watch_before_is_not_this_run_nor_one_started_after_it(self):
+        self.ran(0, "success")
+        self.ran(0.1, "success")
+        self.ran(13, "success")
+        self.assertEqual(self.before("999"), NOW - timedelta(hours=13))
+
+    def test_it_asks_about_main_only_and_a_handful_of_runs(self):
+        for n in range(20):
+            self.ran(n / 2, "skipped")
+        self.assertLooks()
+        self.assertIn("live-watch.yml/runs?branch=main&", self.asked[0])
+        self.assertLessEqual(len(self.asked), 9)
+
+    def test_the_look_before_is_always_within_the_runs_it_asks_about(self):
+        starts = self.tool.EVERY / timedelta(minutes=30)
+        self.assertGreater(self.tool.ASKED, starts + 1)
+
+    def test_when_github_cannot_say_it_looks_and_says_why(self):
+        self.ran(1, "success")
+        good = self.jobs[1000][1]
+
+        def refused(command, **_how):
+            return subprocess.CompletedProcess(command, 1, "", "HTTP 502")
+
+        def silent(command, **_how):
+            raise subprocess.TimeoutExpired(command, 30)
+
+        def answers(text):
+            return lambda command, **_how: subprocess.CompletedProcess(
+                command, 0, text, ""
+            )
+
+        for gh in (refused, silent, *map(answers, ("", "<html>", "[]", "{}", "7"))):
+            with self.subTest(gh=gh):
+                due, _, log = self.start(gh=gh)
+                self.assertEqual(due, "due=yes\n")
+                self.assertIn("::warning::", log)
+        for nonsense in (
+            {"started_at": "soon"},
+            {"started_at": "2031-01-01T00:00:00Z"},
+        ):
+            with self.subTest(nonsense=nonsense):
+                self.jobs[1000] = [good | nonsense]
+                self.assertLooks()
+
+
 class TheWorkflow(unittest.TestCase):
     def setUp(self):
         path = ROOT / ".github" / "workflows" / "live-watch.yml"
@@ -420,7 +570,43 @@ class TheWorkflow(unittest.TestCase):
     def test_off_main_it_can_only_rehearse(self):
         self.assertRegex(
             self.code,
-            r"(?m)^    if: github\.ref == 'refs/heads/main' \|\| inputs\.rehearse$",
+            r"(?m)^    if: \$\{\{ !cancelled\(\) && .* && "
+            r"\(github\.ref == 'refs/heads/main' \|\| inputs\.rehearse\) \}\}$",
+        )
+
+    def job(self, name):
+        return re.split(r"(?m)^  (?=\w+:$)", self.code.split(f"\n  {name}:\n")[1])[0]
+
+    def test_only_the_schedule_asks_and_only_a_clear_no_stops_a_look(self):
+        self.assertIn(
+            "    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'\n",
+            self.job("ask"),
+        )
+        self.assertIn("    needs: ask\n", self.job("watch"))
+        self.assertIn(
+            "if: ${{ !cancelled() && needs.ask.outputs.due != 'no' && ",
+            self.job("watch"),
+        )
+
+    def test_the_job_that_asks_reads_runs_and_touches_no_live_address(self):
+        ask = self.job("ask")
+        self.assertNotIn("ORIGIN", ask)
+        self.assertEqual(re.findall(r"live_watch\.py (\w+)", ask), ["ask"])
+        self.assertEqual(
+            re.findall(r"(\w+): (?:read|write)\b", ask), ["contents", "actions"]
+        )
+        self.assertNotIn("actions: read", self.job("watch"))
+        self.assertIn("looks at nothing", ask)
+
+    def test_the_tool_knows_the_look_its_limit_and_a_rehearsal_by_the_files_words(self):
+        tool = by_path.load(ROOT / "tool" / "live_watch.py")
+        watch = self.job("watch")
+        self.assertRegex(watch, rf"(?m)^    name: {re.escape(tool.LOOK)}\s*$")
+        (limit,) = re.findall(r"(?m)^    timeout-minutes: (\d+)", watch)
+        self.assertEqual(tool.GOING, timedelta(minutes=int(limit)))
+        title, mark = tool.REHEARSAL.split(" (")
+        self.assertIn(
+            f"run-name: {title}${{{{ inputs.rehearse && ' ({mark}' }}}}\n", self.code
         )
 
     def test_a_red_look_still_reaches_the_job_that_says_so(self):
@@ -431,13 +617,16 @@ class TheWorkflow(unittest.TestCase):
         )
 
     def test_a_look_past_its_limit_is_a_failed_step_not_a_cancelled_job(self):
-        job, step = map(int, re.findall(r"timeout-minutes: (\d+)", self.code)[:2])
+        job, step = map(int, re.findall(r"timeout-minutes: (\d+)", self.job("watch")))
         self.assertLess(step, job)
 
-    def test_a_rehearsal_never_waits_for_or_stops_a_real_watch(self):
+    def test_a_rehearsal_a_run_by_hand_and_the_schedule_never_replace_each_other(self):
         self.assertIn(
-            "group: live-watch${{ inputs.rehearse && '-rehearsal' }}", self.code
+            "group: live-watch${{ inputs.rehearse && '-rehearsal'"
+            " || github.event_name == 'workflow_dispatch' && '-by-hand' || '' }}\n",
+            self.code,
         )
+        self.assertIn("  cancel-in-progress: false\n", self.code)
 
 
 if __name__ == "__main__":

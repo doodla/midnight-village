@@ -98,6 +98,7 @@ branch's own run after each merge, and on main said in one issue, "main is red" 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
+A green "Live Watch" run may have looked at nothing: only its look job's success is a pass (`looks`, `tool/live_watch.py`).
 
 ## Adding a check
 

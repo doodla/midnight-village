@@ -1,11 +1,17 @@
 # The watch between merges: is the live game working right now?
 #
-# Every 3 hours (GitHub starts about half of them; and by hand: "Run workflow") it runs the
-# same live-game check as the release job, without moving anything: the server reaches its
-# database and Redis (`/api/health/?deep=1`), the app and its server, a real Start and Join,
-# a deal and a restart heard on the socket, and a game whose stages end by their timers. When it fails it looks once more two minutes
-# later. Failed twice: a red run, and the second job opens the one issue "the live game may
-# be down" (tool/live_watch.py says who is told when, and closes it).
+# GitHub drops scheduled runs (of one every 3 hours, 21 of about 56 started in the week to
+# 24 Dec 2026, about 3 a day), so the schedule asks twice an hour, and a start stops at once
+# when the last good look began under 2.5 hours ago: 8 to 9 looks a day at most while the
+# game works. Stopped early is green with the look job skipped: no pass of the game.
+# After a failed look the next start looks again; by hand ("Run workflow") always looks.
+#
+# A look runs the same live-game check as the release job, without moving anything: the
+# server reaches its database and Redis (`/api/health/?deep=1`), the app and its server, a
+# real Start and Join, a deal and a restart heard on the socket, and a game whose stages end
+# by their timers. When it fails it looks once more two minutes later. Failed twice: a red
+# run, and the last job opens the one issue "the live game may be down" (tool/live_watch.py
+# says who is told when, and closes it).
 #
 # Not a check of the merge wall: never on a pull request, never required, no secret. Only
 # the job that keeps the issues may write, and only issues. `rehearse` plays a verdict with
@@ -13,10 +19,11 @@
 # Held by guardrails/tests/test_live_watch.py and test_release_workflows.py.
 
 name: Live Watch
+run-name: Live Watch${{ inputs.rehearse && ' (rehearsal)' }}
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "23,53 * * * *"
   workflow_dispatch:
     inputs:
       rehearse:
@@ -28,9 +35,10 @@ on:
 permissions:
   contents: read
 
-# One at a time; a run by hand while one is going waits for it.
+# One scheduled run at a time and one waiting: a newer one replaces that. Runs by hand have
+# their own line, or the schedule would replace one that waits.
 concurrency:
-  group: live-watch${{ inputs.rehearse && '-rehearsal' }}
+  group: live-watch${{ inputs.rehearse && '-rehearsal' || github.event_name == 'workflow_dispatch' && '-by-hand' || '' }}
   cancel-in-progress: false
 
 env:
@@ -39,11 +47,42 @@ env:
   PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
 
 jobs:
+  ask:
+    name: Is a look due? (this job looks at nothing)
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read  # when the last look was
+    outputs:
+      due: ${{ steps.ask.outputs.due }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: When did the last look start?
+        id: ask
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run tool/live_watch.py ask
+
   watch:
-    name: Live game works right now
+    name: Live game works right now  # tool/live_watch.py finds the looks by this name
+    needs: ask
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: github.ref == 'refs/heads/main' || inputs.rehearse
+    # only a clear "no" stops it: by hand `ask` is skipped, and a broken `ask` says nothing
+    if: ${{ !cancelled() && needs.ask.outputs.due != 'no' && (github.ref == 'refs/heads/main' || inputs.rehearse) }}
     outputs:
       verdict: ${{ steps.look.outputs.verdict }}
       parts: ${{ steps.look.outputs.parts }}

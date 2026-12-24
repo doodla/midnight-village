@@ -5,6 +5,9 @@
 # ///
 """The watch between merges (.github/workflows/live-watch.yml): looks, and says so.
 
+`ask` decides whether a start by the schedule looks at all: not when the newest look passed
+and started under EVERY ago, or is still going. When GitHub cannot say, it looks.
+
 `look` runs the live-game check (tool/deployed_check.py, deep, with sockets). When it
 fails it waits PAUSE seconds and runs it once more. The verdict: `ok`; `hiccup` (failed,
 then passed); `down` (failed twice, a red run). It hands on the verdict and which parts
@@ -24,7 +27,8 @@ what a server answered.
 `--rehearse <verdict>` touches no live address, uses issues of its own ("rehearsal: ...")
 and puts nobody on them.
 
-usage: tool/live_watch.py look --api <origin> --app <origin> [--rehearse ok|hiccup|down]
+usage: tool/live_watch.py ask    (reads the job's environment; needs `gh`)
+       tool/live_watch.py look --api <origin> --app <origin> [--rehearse ok|hiccup|down]
        tool/live_watch.py say [--rehearse ...]   (reads the job's environment; needs `gh`)
 """
 
@@ -36,14 +40,22 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime
+from collections.abc import Iterable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_path
 
 PAUSE = 120  # seconds between the two looks: a sleeping database is awake by then
+EVERY = timedelta(hours=2.5)  # from one good look's start to the next look
+GOING = timedelta(minutes=45)  # the look job's limit: one "going" for longer hangs
 LATE = 12  # hours without a watch worth a line
+LOOK = "Live game works right now"  # the look job; skipped when a run stops early
+REHEARSAL = "Live Watch (rehearsal)"  # the title of a run that touches no live address
+# Runs asked for their jobs, one call each. Between two looks at most six stop early
+# (two starts an hour for EVERY), so the look before is always among them.
+ASKED = 8
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
 KEPT = 100  # lines the hiccups' issue keeps
@@ -180,18 +192,59 @@ class GitHub:
             f"repos/{self.repo}/issues/{number}/assignees", body={"assignees": [who]}
         )
 
-    def last_watch(self, this_run: str) -> datetime | None:
-        """When the scheduled watch before this one started (never a rehearsal)."""
+    def looks(self, this_run: str) -> Iterator[tuple[int, datetime, str | None]]:
+        """The other runs that really looked, newest first: (run, the look's start, how it
+        ended; None: going). A run's own colour says nothing: stopped early is green."""
         runs = self.call(
             f"repos/{self.repo}/actions/workflows/live-watch.yml/runs"
-            "?branch=main&event=schedule&per_page=5"
+            "?branch=main&per_page=20"
         )["workflow_runs"]
-        before = [
-            r["created_at"]
+        others = [
+            r["id"]
             for r in runs
-            if str(r["id"]) != this_run and r["conclusion"] != "cancelled"
+            if str(r["id"]) != this_run and r["display_title"] != REHEARSAL
         ]
-        return datetime.fromisoformat(max(before)) if before else None
+        for run in others[:ASKED]:
+            for job in self.call(f"repos/{self.repo}/actions/runs/{run}/jobs")["jobs"]:
+                ended = job["conclusion"]
+                never_began = ended == "cancelled" and not job["steps"]
+                if job["name"] == LOOK and ended != "skipped" and not never_began:
+                    yield run, datetime.fromisoformat(job["started_at"]), ended
+
+    def last_watch(self, this_run: str) -> datetime | None:
+        """When the look before this run's started, however it ended."""
+        looks = self.looks(this_run)
+        return next((at for run, at, _ in looks if run < int(this_run)), None)
+
+
+def nothing_due(looks: Iterable[tuple], now: datetime) -> str | None:
+    """What a start that looks at nothing says; None: look. Only the newest look counts,
+    so after one that failed the next start looks again."""
+    looks = iter(looks)
+    _, started, ended = next(looks, (None, None, None))
+    if started is None:
+        return None
+    age = abs(now - started)
+    if ended == "success" and age < EVERY:
+        good = started
+    elif ended is None and age < GOING:
+        good = next((at for _, at, how in looks if how == "success"), None)
+    else:
+        return None
+    last = f"started {good:%d %b %Y %H:%M} UTC" if good else "is not in the last runs"
+    going = "" if ended else " One is going now."
+    return f"Nothing was looked at.{going} The last good look {last}."
+
+
+def ask(github, this_run: str, now: datetime) -> str | None:
+    """`nothing_due`, from GitHub's own runs; no answer, or nonsense: look."""
+    try:
+        return nothing_due(github.looks(this_run), now)
+    except (NoAnswer, AttributeError, KeyError, TypeError, ValueError) as error:
+        print(
+            f"::warning::Looking: GitHub did not say when the last look was ({error!r})"
+        )
+        return None
 
 
 def keep_line(github, title: str, line: str) -> None:
@@ -266,7 +319,7 @@ REHEARSED = {
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    p.add_argument("what", choices=("look", "say"))
+    p.add_argument("what", choices=("ask", "look", "say"))
     p.add_argument("--api")
     p.add_argument("--app")
     p.add_argument("--rehearse", choices=("", *REHEARSED), default="")
@@ -297,6 +350,15 @@ def main(argv=None) -> int:
         return 1 if verdict == "down" else 0
     env = os.environ
     github = GitHub(env["GITHUB_REPOSITORY"])
+    if args.what == "ask":
+        nothing = ask(github, env["GITHUB_RUN_ID"], datetime.now(UTC))
+        with open(env["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"due={'no' if nothing else 'yes'}\n")
+        if nothing:
+            print(f"::notice::{nothing}")
+            with open(env["GITHUB_STEP_SUMMARY"], "a") as f:
+                f.write(f"{nothing}\n")
+        return 0
     verdict, parts = heard(env["RESULT"], env["VERDICT"], env["PARTS"])
     repo, run = env["GITHUB_REPOSITORY"], env["GITHUB_RUN_ID"]
     url = f"{env['GITHUB_SERVER_URL']}/{repo}/actions/runs/{run}"
