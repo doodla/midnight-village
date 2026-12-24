@@ -11,7 +11,7 @@
 
 (`just village-art`, from frontend/.) Reads raw/houses.webp, three house fronts on
 green, and writes house_low.png, house_tall.png, house_broad.png (each with its window
-dark) and light_1.png to light_5.png, the lit glass that lies over any of them. Then `just skin-art`
+dark) and light_1.png to light_5.png, the lit glass that lies over any of them, and ember.png, a dropped phone's. Then `just skin-art`
 makes the phone's files. Deterministic. PROVENANCE.md there says why each step is done.
 """
 
@@ -38,6 +38,18 @@ BAR = [(16, 51), (168, 48), (168, 56), (16, 59)]
 # brightest behind the sign. About a third less bright than the one amber button, so
 # ten windows are never ten buttons.
 EDGE, AMBER, LAMP = (122, 66, 26), (182, 108, 36), (218, 148, 58)
+# A dropped phone's light: one low piece behind the sign, dark glass round it.
+EMBER = (146, 84, 34)
+EMBER_CUT = [
+    (33, 74),
+    (52, 41),
+    (104, 36),
+    (143, 52),
+    (152, 98),
+    (141, 146),
+    (96, 157),
+    (46, 150),
+]
 # Five lights, so a street is not one window ten times: how far the amber is cut in
 # from the pane (left, top, right), and the lamp's middle and half width.
 LIGHTS = [
@@ -228,6 +240,10 @@ def main() -> None:
         _light(paper, glass, inset, inner, middle, half).save(
             ART / f"light_{number}.png"
         )
+
+    ember = (np.array(EMBER) + paper * 0.7) * (1 - 0.3 * inset[..., None])
+    ember = np.dstack([ember, glass * _cut(EMBER_CUT) * 255])
+    _picture(ember).save(ART / "ember.png")
 
     sheet = _keyed(raw)
     for house in HOUSES:

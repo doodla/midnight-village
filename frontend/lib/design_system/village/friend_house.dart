@@ -8,18 +8,19 @@ import '../skin/skin.dart';
 /// The light in a friend's window.
 enum HouseLight {
   /// The friend is here.
-  lit(1),
+  lit(glass: 1, ember: 1),
 
-  /// Their phone has dropped: an ember, the sign still in it.
-  dimmed(0.3),
+  /// Their phone has dropped: an ember behind the sign, dark glass round it.
+  dimmed(glass: 0, ember: 1),
 
   /// Nobody is home.
-  out(0);
+  out(glass: 0, ember: 0);
 
-  const HouseLight(this.strength);
+  const HouseLight({required this.glass, required this.ember});
 
-  /// How much of the lit glass shows.
-  final double strength;
+  /// How much of the lit glass shows, and of the ember under it with the sign.
+  final double glass;
+  final double ember;
 }
 
 /// One friend's house in the village: a crooked paper front with one window,
@@ -32,9 +33,9 @@ enum HouseLight {
 ///
 /// When [light] goes from out to lit while the house is up, the window warms,
 /// flares and settles ([Motion.breath]); a house first built lit is lit, and so is
-/// any with reduced motion. Every other change fades. All of it is paint: two
-/// pictures decoded once, one laid over the other at a strength, and two flat
-/// steps of warm paper on the wall, inside the house's own [RepaintBoundary],
+/// any with reduced motion. Every other change fades. All of it is paint:
+/// pictures decoded once, laid over each other, and two flat steps of warm
+/// light on the wall, inside the house's own [RepaintBoundary],
 /// so one house changing draws no other again.
 ///
 /// A friend who leaves is [HouseLight.out] and no [sign] in one change: the
@@ -75,8 +76,8 @@ class FriendHouse extends StatefulWidget {
   static List<(ArtImage, Size)> pictures(Skin skin, double width) => [
     for (final piece in HousePiece.values)
       (skin.art.house(piece), piece.pixels * (width / _wall)),
-    for (final token in TokenId.values)
-      (skin.art.sign(token), const Size.square(_sign) * (width / _wall)),
+    for (final sign in skin.art.signs)
+      (sign, const Size.square(_sign) * (width / _wall)),
   ];
 
   /// The master's measures, in its pixels (`tool/village_art.py`).
@@ -95,7 +96,8 @@ class FriendHouse extends StatefulWidget {
 class _FriendHouseState extends State<FriendHouse>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this, value: 1);
-  late Animation<double> _light = AlwaysStoppedAnimation(widget.light.strength);
+  late Animation<double> _glass = AlwaysStoppedAnimation(widget.light.glass);
+  late Animation<double> _ember = AlwaysStoppedAnimation(widget.light.ember);
   Animation<double> _flare = kAlwaysDismissedAnimation;
 
   /// The sign on show: a friend who left takes theirs with the light.
@@ -110,17 +112,23 @@ class _FriendHouseState extends State<FriendHouse>
   }
 
   void _change({required HouseLight from}) {
-    final strength = Tween(begin: _light.value, end: widget.light.strength);
     if (MediaQuery.disableAnimationsOf(context)) {
       _clock.value = 1;
-      _light = AlwaysStoppedAnimation(widget.light.strength);
+      _glass = AlwaysStoppedAnimation(widget.light.glass);
+      _ember = AlwaysStoppedAnimation(widget.light.ember);
       _flare = kAlwaysDismissedAnimation;
       return;
     }
     final arrives = from == HouseLight.out && widget.light == HouseLight.lit;
-    _light = _clock.drive(
-      strength.chain(CurveTween(curve: arrives ? _warms : Motion.curve)),
-    );
+    Animation<double> to(double from, double end, Curve arrival) =>
+        _clock.drive(
+          Tween(
+            begin: from,
+            end: end,
+          ).chain(CurveTween(curve: arrives ? arrival : Motion.curve)),
+        );
+    _glass = to(_glass.value, widget.light.glass, _warms);
+    _ember = to(_ember.value, widget.light.ember, _catches);
     // From where the wall's light is, so a change in the middle of an arrival
     // never cuts it off.
     final wall = _flare.value;
@@ -138,8 +146,10 @@ class _FriendHouseState extends State<FriendHouse>
     }
   }
 
-  /// The glass is full before the wall is brightest.
-  static const _warms = Interval(0, 0.25, curve: Motion.curve);
+  /// A lamp being lit: the ember and the sign first, then the whole glass,
+  /// full before the wall is brightest.
+  static const _catches = Interval(0, 0.1, curve: Motion.curve);
+  static const _warms = Interval(0.08, 0.25, curve: Motion.curve);
   static Animatable<double> _flares(double from) => TweenSequence([
     TweenSequenceItem(
       tween: Tween(
@@ -193,14 +203,21 @@ class _FriendHouseState extends State<FriendHouse>
               over(house.pixels, 0, ArtPicture(skin.art.house(house))),
               Positioned.fill(
                 child: CustomPaint(
-                  painter: _WarmWall(_flare, skin.mood.lantern),
+                  painter: _WarmWall(
+                    _flare,
+                    Color.lerp(skin.night.accent, skin.night.danger, 0.5)!,
+                  ),
                 ),
               ),
-              over(
-                glass.pixels,
-                FriendHouse._sill,
-                ArtPicture(skin.art.house(glass), opacity: _light),
-              ),
+              for (final (light, shown) in [
+                (HousePiece.ember, _ember),
+                (glass, _glass),
+              ])
+                over(
+                  light.pixels,
+                  FriendHouse._sill,
+                  ArtPicture(skin.art.house(light), opacity: shown),
+                ),
               if (sign != null)
                 over(
                   const Size.square(FriendHouse._sign),
@@ -208,7 +225,7 @@ class _FriendHouseState extends State<FriendHouse>
                   ArtPicture(
                     key: ValueKey(sign),
                     skin.art.sign(sign),
-                    opacity: _light.drive(_signShows),
+                    opacity: _ember,
                   ),
                 ),
             ],
@@ -217,51 +234,43 @@ class _FriendHouseState extends State<FriendHouse>
       ),
     );
   }
-
-  /// The sign is whole in an ember too, and gone with the last of the light.
-  static final _signShows = Animatable<double>.fromCallback(
-    (light) => (light / HouseLight.dimmed.strength).clamp(0.0, 1.0),
-  );
 }
 
 /// The light a window throws on its own wall as it is lit: two flat steps of
-/// warm paper, cut by hand, never a blur.
+/// warm light, cut by hand, never a blur; the wall's paper shows through.
 class _WarmWall extends CustomPainter {
   _WarmWall(this.flare, this.color) : super(repaint: flare);
 
   final Animation<double> flare;
   final Color color;
 
-  /// Each step's corners, round the whole [_frame], from the middle of the foot, in the master's pixels,
-  /// and its strength.
+  /// Each step's corners round the whole [_frame], from the middle of the
+  /// foot, in the master's pixels.
   static const _steps = [
-    (
-      [
-        Offset(-134, 0),
-        Offset(-140, -92),
-        Offset(-122, -172),
-        Offset(-98, -191),
-        Offset(98, -191),
-        Offset(126, -164),
-        Offset(138, -78),
-        Offset(130, 0),
-      ],
-      0.17,
-    ),
-    (
-      [
-        Offset(-108, 0),
-        Offset(-116, -84),
-        Offset(-96, -158),
-        Offset(-92, -186),
-        Offset(90, -189),
-        Offset(100, -152),
-        Offset(114, -72),
-        Offset(106, 0),
-      ],
-      0.22,
-    ),
+    [
+      Offset(-124, 0),
+      Offset(-134, -92),
+      Offset(-118, -168),
+      Offset(-96, -191),
+      Offset(97, -191),
+      Offset(122, -160),
+      Offset(131, -74),
+      Offset(119, 0),
+    ],
+    [
+      Offset(-103, 0),
+      Offset(-112, -84),
+      Offset(-97, -158),
+      Offset(-92, -186),
+      Offset(90, -189),
+      Offset(99, -152),
+      Offset(110, -70),
+      Offset(102, 0),
+    ],
   ];
+
+  /// How strong each step's light is at its brightest.
+  static const _strength = 0.34;
 
   /// The window's frame, which the light behind it does not reach.
   static const _frame = [
@@ -279,13 +288,15 @@ class _WarmWall extends CustomPainter {
     List<Offset> laid(List<Offset> corners) => [
       for (final corner in corners) foot + corner * scale,
     ];
-    for (final (corners, strength) in _steps) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: _strength * flare.value);
+    for (final step in _steps) {
       canvas.drawPath(
         Path()
           ..fillType = PathFillType.evenOdd
-          ..addPolygon(laid(corners), true)
+          ..addPolygon(laid(step), true)
           ..addPolygon(laid(_frame), true),
-        Paint()..color = color.withValues(alpha: strength * flare.value),
+        paint,
       );
     }
   }
