@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 
@@ -155,8 +156,11 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 
 /// The opening rule. A board that does not scroll opens at its top. One that
 /// scrolls shows whole, above the foot's lip, the most of this list that some
-/// opening can: the hanged with what hangs on them and your card; the hanged
-/// with what hangs on them; the hanged's cards with the top of each one's
+/// opening can: the hanged with what hangs on them, the living Werewolves and
+/// your card; the same without your card; with fewer of the Werewolves (those
+/// nearest the hanged stay) and your card, then without it; the hanged with
+/// what hangs on them and your card; the hanged with what hangs on them; the
+/// hanged's cards with the top of each one's
 /// first tag ([_firstTagCut]); the hanged's cards; the same three of the
 /// vote's dead alone. Opened down the board at all it has a card cut by the
 /// eave, at least [EndMetrics.cutLeast] of it showing (more above), wherever
@@ -207,10 +211,27 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final voted = hanged.where((c) => !c.pickedByHunter);
   final cards = [...hanged.map((c) => c.leaned)];
   final tops = [...cards, ...voted.expand(_firstTagCut)];
+  final reach = [...hanged.map((c) => c.reach)];
+  final wolves = [
+    for (final c in plan.cards.reversed)
+      if (!c.noOne && !c.hanged && c.face == RoleId.werewolf) c.leaned,
+  ];
   // [uncut]: it opens so even with no card to cut at the eave.
   for (final (what, boxes, uncut) in [
-    ('the hanged and your card', [...hanged.map((c) => c.reach), yours], false),
-    ('the hanged and their tags', [...hanged.map((c) => c.reach)], true),
+    for (var n = wolves.length; n > 0; n--) ...[
+      (
+        'the hanged, $n living Werewolves and your card',
+        [...reach, ...wolves.take(n), yours],
+        false,
+      ),
+      (
+        'the hanged and $n living Werewolves',
+        [...reach, ...wolves.take(n)],
+        true,
+      ),
+    ],
+    ('the hanged and your card', [...reach, yours], false),
+    ('the hanged and their tags', reach, true),
     ('the hanged and the top of their first tags', tops, false),
     ('the vote\'s dead and their tags', [...voted.map((c) => c.reach)], true),
     ('the hanged and the top of their first tags', tops, true),
