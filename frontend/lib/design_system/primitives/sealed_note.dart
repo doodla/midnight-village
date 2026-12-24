@@ -35,6 +35,7 @@ class SealedNote extends StatefulWidget {
     required this.token,
     this.pressed = false,
     this.stir = 0,
+    this.open = false,
     this.low = false,
   });
 
@@ -44,6 +45,10 @@ class SealedNote extends StatefulWidget {
   final TokenId? token;
   final bool pressed;
   final int stir;
+
+  /// The letter is out, lying open on the board: the flap stands open, and
+  /// falls shut as this ends.
+  final bool open;
   final bool low;
 
   /// The note's size at text 1: it grows with its words.
@@ -62,6 +67,9 @@ class SealedNote extends StatefulWidget {
   /// How far round its fold the flap swings as it stirs (past upright, so its
   /// inside shows and the seal is behind it).
   static const swing = 125 * math.pi / 180;
+
+  /// Where in the stir the flap begins to fall shut.
+  static const falls = 0.6;
 
   /// The stir: open and shut.
   static const stirTime = Duration(milliseconds: 900);
@@ -101,15 +109,19 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
 
   /// How far round the flap is now, in radians.
   double get _swung {
+    if (widget.open) return SealedNote.swing;
     if (!_stir.isAnimating) return 0;
     if (MediaQuery.disableAnimationsOf(context)) return SealedNote.swing;
     final t = _stir.value;
     // Open in the first third, a breath open, then shut faster and faster.
     final open = t < 0.35
         ? Motion.land.transform(t / 0.35)
-        : t < 0.6
+        : t < SealedNote.falls
         ? 1.0
-        : 1 - Curves.easeInCubic.transform((t - 0.6) / 0.4);
+        : 1 -
+              Curves.easeInCubic.transform(
+                (t - SealedNote.falls) / (1 - SealedNote.falls),
+              );
     return SealedNote.swing * open;
   }
 
@@ -130,7 +142,13 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(SealedNote old) {
     super.didUpdateWidget(old);
-    if (widget.stir > old.stir) _play();
+    if (old.open && !widget.open) {
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _stir.forward(from: SealedNote.falls);
+      }
+    } else if (widget.stir > old.stir) {
+      _play();
+    }
     if (widget.pressed != old.pressed) _sink(widget.pressed);
   }
 

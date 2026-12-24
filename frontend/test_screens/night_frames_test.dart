@@ -16,13 +16,18 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 
 import '../test/helpers/component_sheet.dart' show learnedOverrides;
+import '../test/helpers/finger.dart';
+import '../test/helpers/game_events.dart';
 import '../test/helpers/pump_skinned.dart' show skinsUnderTest;
 import '../test/helpers/shell_setup.dart';
 import '../test/helpers/sheet/sheet_data.dart' show selfIn;
@@ -170,6 +175,41 @@ void main() {
     await _loadPictures(tester);
     await film.run(tester, NightBoard.meeting, 'meets');
     await film.run(tester, const Duration(milliseconds: 680), 'signs');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  testWidgets('morning: the night ends while a Seer still reads; the letter '
+      'lies open on the talk, and a touch folds it in', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s
+      ..answerPost('/action/', 'game/choose_submitted_seer')
+      ..answerPost('/night-results/seen/', 'game/night_results_seen');
+    await pressLikeAFinger(tester, find.text('Cleo').last);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await s.settle(tester);
+    await _loadPictures(tester);
+    final film = _Film('morning');
+    await film.run(tester, const Duration(milliseconds: 170), 'reads');
+    final talk = recordedMe('me_discussion_choose_seer');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'dawn');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn, 'dawn');
+    await film.run(tester, const Duration(milliseconds: 510), 'letter');
+    await pressLikeAFinger(tester, find.byType(MyNightPanel));
+    await film.run(tester, const Duration(milliseconds: 680), 'folds');
     debugDisableShadows = true;
     await s.close(tester);
   });

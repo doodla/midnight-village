@@ -33,16 +33,25 @@ import 'waiting_tags.dart';
 /// phone's taps on it), the clock counting to the stage's deadline
 /// ([stageCountdown]: a second going by redraws the clock alone), "Ready to vote" sent through the game's outbox as a
 /// toggle. The talk opens with My night sealed (owner, 29 November 2026:
-/// "Hide it until I hold"); its results are acknowledged the first time it
-/// is held. The talk ends
+/// "Hide it until I hold"), but for a phone whose result was still up as the
+/// night ended ([letter]); its results are acknowledged the first time it
+/// shows. The talk ends
 /// on the server (everyone ready, or its deadline); this screen never
 /// decides it.
 class TalkScreen extends ConsumerStatefulWidget {
-  const TalkScreen({super.key, required this.game, required this.gameId});
+  const TalkScreen({
+    super.key,
+    required this.game,
+    required this.gameId,
+    this.letter = false,
+  });
 
   /// The game as the shell has it (`/me/` with this phone's taps on it).
   final LiveGame game;
   final String gameId;
+
+  /// [TalkView.letter].
+  final bool letter;
 
   @override
   ConsumerState<TalkScreen> createState() => _TalkScreenState();
@@ -57,6 +66,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
     final me = widget.game.me;
     return TalkView(
       me: me,
+      letter: widget.letter,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -101,9 +111,16 @@ class TalkView extends ConsumerStatefulWidget {
     this.onMyNightSeen,
     this.notSent = false,
     this.onTryAgain,
+    this.letter = false,
   });
 
   final GameMe me;
+
+  /// My night lies open on the board as the talk opens (this phone's result
+  /// was still up, or coming, as the night ended), its envelope open under
+  /// it, until a touch on the board or the note folds it in. Nothing waits
+  /// for it: the clock runs and "Ready to vote" is there. Read once.
+  final bool letter;
 
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
@@ -126,14 +143,48 @@ class TalkView extends ConsumerStatefulWidget {
 /// height the deck keeps.
 typedef _Layout = ({bool low, TagPlan tags, double deck});
 
-class _TalkViewState extends ConsumerState<TalkView> {
+class _TalkViewState extends ConsumerState<TalkView>
+    with SingleTickerProviderStateMixin {
   /// The note is held (or shown to a screen reader).
   var _held = false;
+
+  /// [TalkView.letter], until it is folded in.
+  late var _letter = widget.letter;
+
+  /// A touch meant for the night's board, on its way as the talk came, does
+  /// not fold the letter unseen: it folds once this has run.
+  late final AnimationController _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = AnimationController(
+      vsync: this,
+      duration: Motion.reveal,
+      animationBehavior: AnimationBehavior.preserve,
+    );
+    if (_letter) {
+      _seen.forward();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => widget.onMyNightSeen?.call(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _seen.dispose();
+    super.dispose();
+  }
+
+  void _fold() {
+    if (_letter && _seen.isCompleted) setState(() => _letter = false);
+  }
 
   /// How many times the flap has stirred: once as the talk opens while the
   /// hold is not learned, then (until learned) on each tap too short to open
   /// it. Never the night: a role that woke and one that slept open alike.
-  late var _stirs = _learned ? 0 : 1;
+  late var _stirs = _learned || widget.letter ? 0 : 1;
 
   /// The held night's panel, kept while the night is the same: a new `/me/`
   /// rebuilds this screen, and the very same widget is not built again (nor
@@ -141,7 +192,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   MyNightPanel? _panel;
 
   Widget _panelOf(GameMe me) {
-    final story = NightStory.of(me.report);
+    final story = NightStory.of(me.report, deck: me.deck);
     if (_panel?.story != story) _panel = MyNightPanel(story: story);
     return _panel!;
   }
@@ -164,7 +215,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
   bool get _learned => ref.read(learnedCuesProvider).contains(Cue.myNight);
 
   void _shown(bool shown) {
-    setState(() => _held = shown);
+    setState(() {
+      _held = shown;
+      if (shown) _letter = false;
+    });
     if (shown) widget.onMyNightSeen?.call();
   }
 
@@ -300,18 +354,19 @@ class _TalkViewState extends ConsumerState<TalkView> {
       )
       .height;
 
-  /// The least room held My night takes: its slip whole, at the width it
-  /// has beside the night order, so scrolled to its end the slip is all in
-  /// view.
+  /// The least room held My night takes: its sentence whole.
   static double _storyLeastOf(BuildContext context, GameMe me) {
-    final width = _boardWidthOf(context) - NightRail.widthOf(context, me.deck);
-    return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
+    final width = _boardWidthOf(context);
+    return StoryPlan.slipOf(
+          context,
+          NightStory.of(me.report, deck: me.deck),
+          width,
+        ).height +
         2 * Space.sm;
   }
 
   /// The deck, the night order beside it where it fits, and the tags under
-  /// both; held, My night takes the place of the deck and the tags, the order
-  /// beside it. [body] is the body's height, to check [_besideOf] by.
+  /// both; held, My night takes the place of all three. [body] is the body's height, to check [_besideOf] by.
   Widget _boardAndRail(
     BuildContext context,
     GameMe me,
@@ -338,13 +393,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxHeight - _tagsGap - plan.height - under,
       );
       final rail = _railAtRest(context, me, deck);
-      if (_held) {
-        // Drawn at rest, the order stays where it stood; else it has the
-        // whole height.
-        return _besideRail(
-          _panelOf(me),
-          NightRail(deck: me.deck, you: me.dealt),
-          height: rail ? deck.height : box.maxHeight,
+      if (_held) return _panelOf(me);
+      if (_letter) {
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapDown: (_) => _fold(),
+          child: _panelOf(me),
         );
       }
       final square = SquareBoard(deck: me.deck);
@@ -418,7 +473,11 @@ class _TalkViewState extends ConsumerState<TalkView> {
         // taller than a finger needs.
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          if (!_learned) setState(() => _stirs++);
+          if (_letter) {
+            _fold();
+          } else if (!_learned) {
+            setState(() => _stirs++);
+          }
         },
         child: ExcludeSemantics(
           child: SealedNote(
@@ -426,6 +485,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             token: mine?.token,
             pressed: pressed,
             stir: _stirs,
+            open: _letter,
             low: low,
           ),
         ),

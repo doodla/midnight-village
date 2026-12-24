@@ -75,12 +75,15 @@ import 'your_card_screen.dart';
 ///   it succeeds). Over a screen that is shown, the screen's own lantern,
 ///   out, whenever the fetches that keep it true fail (the socket down or
 ///   not); the seat and the screen stay.
-/// - The night board stays on its turn past the turn's window (into the next
-///   one, or the talk) exactly while a card is open on it, or the results its
-///   Choose waits for have come and will open one ([NightBoard.onKeep]). It is
-///   drawn from the turn's own view with the night's latest results; the
-///   touch lets the screen the table names come, the dawn with it. Results
-///   with nothing new for that turn (a pass) let it go at once.
+/// - The night board stays on its turn past the turn's window, into the next
+///   one, exactly while a card is open on it, or the results its Choose waits
+///   for have come and will open one ([NightBoard.onKeep]). It is drawn from
+///   the turn's own view with the night's latest results; the touch lets the
+///   screen the table names come. Results with nothing new for that turn (a
+///   pass) let it go at once.
+/// - Morning comes to every phone at once: a board that would stay goes too,
+///   and what it had open, or coming, lies open on the talk ([_letterFor],
+///   `TalkView.letter`).
 /// - The screen is kept awake while the shell is shown.
 class TableShell extends ConsumerStatefulWidget {
   const TableShell({super.key});
@@ -113,8 +116,14 @@ class _TableShellState extends ConsumerState<TableShell>
   /// What the board last said through [NightBoard.onKeep].
   var _boardKeeps = BoardKeep.nothing;
 
+  /// The table has named the talk.
+  bool get _talk => _last?.screen == AppScreen.talk;
+
   void _keep(BoardKeep keeps) {
-    if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
+    // A board on its way out says nothing more.
+    if (mounted && keeps != _boardKeeps && !_talk) {
+      setState(() => _boardKeeps = keeps);
+    }
   }
 
   /// The board's turn, kept up past it with [game]'s latest results, or
@@ -135,17 +144,32 @@ class _TableShellState extends ConsumerState<TableShell>
     // Her follow-up is a new turn of the same window: the live board's own.
     final sameWindow = me.inWindow && me.prompt?.stage == turn.stage;
     final kept = board.withNightOf(me);
-    final stays =
-        _boardKeeps == BoardKeep.open ||
-        kept.report.opensAfter(board.report, turn);
     return switch (shown.screen) {
       AppScreen.yourCard || AppScreen.nightBoard when sameWindow => null,
-      AppScreen.talk when sameWindow => kept,
-      AppScreen.yourCard ||
-      AppScreen.nightBoard ||
-      AppScreen.talk when stays => kept,
+      AppScreen.yourCard || AppScreen.nightBoard when _opens(board, me) => kept,
       _ => null,
     };
+  }
+
+  /// A card is open on [board], or [me] brings what will open one.
+  bool _opens(GameMe board, GameMe me) =>
+      _boardKeeps == BoardKeep.open ||
+      _boardKeeps == BoardKeep.coming &&
+          me.report.opensAfter(board.report, board.prompt!);
+
+  /// The game whose talk opens with this phone's night lying open on it.
+  String? _letterFor;
+
+  /// The talk's own `/me/` has come: what the board, gone since the table
+  /// named the talk, still had to show lies open on it.
+  void _morning(GameMe talk) {
+    final board = _board;
+    if (board != null &&
+        board.gameId == talk.gameId &&
+        board.playerId == talk.playerId &&
+        _opens(board, talk)) {
+      _letterFor = talk.gameId;
+    }
   }
 
   void _boardShown(TableScreen shown, LiveGame? game, String key) {
@@ -155,6 +179,11 @@ class _TableShellState extends ConsumerState<TableShell>
             shown.screen == AppScreen.nightBoard) &&
         _boardOpen(game);
     if (!live) {
+      // The talk's `/me/` still loads: what the board had to show waits for it.
+      if (shown.screen == AppScreen.talk &&
+          game?.me.phase != GamePhase.discussion) {
+        return;
+      }
       _board = null;
       _boardKey = null;
       _boardKeeps = BoardKeep.nothing;
@@ -305,6 +334,10 @@ class _TableShellState extends ConsumerState<TableShell>
 
     if (shown?.screen == AppScreen.yourCard && game?.me.window == 0) {
       _cardSeen = gameId;
+    }
+    if (shown?.screen == AppScreen.talk &&
+        game?.me.phase == GamePhase.discussion) {
+      _morning(game!.me);
     }
     final kept = shown == null ? null : _kept(shown, game);
     final (key, screen, held) = switch (shown) {
@@ -500,7 +533,7 @@ class _TableShellState extends ConsumerState<TableShell>
       ),
       AppScreen.talk when talk != null => (
         key,
-        TalkScreen(game: talk, gameId: gameId!),
+        TalkScreen(game: talk, gameId: gameId!, letter: _letterFor == gameId),
         false,
       ),
       AppScreen.vote when vote != null => (
