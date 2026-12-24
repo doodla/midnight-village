@@ -14,6 +14,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 7 | Play again moves a phone whose game has not loaded (`_seatBackAtTable`) | 15.5 to 28.7 s | 0.4 to 0.5 s | The table's code comes from the seat, not the first `/me/`. An event that threw cost only itself. |
 | 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
 | 9 | A tap without an answer goes again by itself until the server has it or its stage or turn is over (`TapSending`), with no last try | After 40 s without network, never sent again (30 of 30): a table without a clock stood still | In 0.2 to 12.8 s after the network is back | A repeat over HTTP/2 shares the dead connection until Chrome gives it up (about 10 s), so after a 5 s cut a tap is no sooner in than before (5 to 22 s), only surely. The server must take copies as one: `chosen`, `asked`. Not tried on a real phone. |
+| 11 | "Try again" after a new name that failed sends it again (`AuthNotifier._kept`); what the server says late of a replaced sign-in changes nothing saved (`AuthInterceptor`) | "Try again" after a failed new name sent nothing, 0 of 3 ways in; a renewal of the old sign-in landing after the new account wrote over it | 3 of 3, after three failures each; the new account stays | The failure forgot whose account the device still held, and the guard of a saved account refused in silence. Staying signed in while the name is out was tried: a phone that woke meanwhile renewed the old sign-in over the new one. Widget tests only; not tried on a real phone. |
 
 ## Candidates
 
@@ -60,6 +61,14 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    answers a repeat 200 without saying which picks it holds. Nothing acts twice. Seen in a random widget-test run.
 14. **Leave, then back from a second phone, while the first phone's Leave has no answer**: the first can stand on 02
    until `/me/table/` answers. Read.
+15. **In Chrome a tap nobody answers waits 20 s, not 10.** `dio_web_adapter` 2.2.2 allows a request connect plus receive
+   time, and its own 10 s connect timer stops when a body starts to go up; a GET, with none, still ends at 10 s. The
+   server's limits are set for the 10 s (`backend/apps/core/channel_layer.py`). Read in the package, not timed.
+16. **Two tabs, a new name in each at once**: the later answer replaces the other's account. And a phone left with one
+   account's tokens under another's name (the renewal above, before round 11) is asked for by the tokens until it takes
+   a new name. The opening's own renewal
+   (`tryRestoreSession`) has the hole round 11 closed in `AuthInterceptor`: it can save the old account's tokens over
+   one another tab made meanwhile. Seen in tests only.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms
