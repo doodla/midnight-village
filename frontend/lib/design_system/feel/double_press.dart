@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 /// tap is one tap. The second press of it, its finger down within
 /// [kDoubleTapTimeout] of the first one's, taps nothing in [child], whatever
 /// button stands there by then; every later press does, at once. Nothing
-/// waits: the times are the fingers' own. The press is drawn as any other, and
-/// a keyboard's or a screen reader's tap is not a finger's.
+/// waits: the times are the fingers' own, and touches that carry none, or all
+/// the same one, cannot be told apart, so each of them is a tap. The press is
+/// drawn as any other, and a keyboard's or a screen reader's tap is not a
+/// finger's.
 class DoublePressOnce extends StatelessWidget {
   const DoublePressOnce({super.key, required this.child});
 
@@ -32,10 +34,14 @@ class _SecondPress extends EagerGestureRecognizer {
   @override
   bool isPointerAllowed(PointerDownEvent event) {
     final first = _first;
-    if (first != null && (event.timeStamp - first).abs() < kDoubleTapTimeout) {
+    final now = event.timeStamp;
+    if (first != null &&
+        now != first &&
+        now != Duration.zero &&
+        (now - first).abs() < kDoubleTapTimeout) {
       return super.isPointerAllowed(event);
     }
-    _first = event.timeStamp;
+    _first = now;
     return false;
   }
 }
