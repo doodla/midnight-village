@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/end_board_marks.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
@@ -56,6 +59,24 @@ double _seen(WidgetTester tester) => tester
       ),
     )
     .fold(1, (seen, r) => seen * r.seen);
+
+/// "now" on the line is said of the card at its end, never of the name before
+/// it: at least twice the room before it as after.
+void _nowIsOfYourCard(WidgetTester tester, String why) {
+  Finder inLine(Finder what) =>
+      find.descendant(of: find.byType(EndOwnLine), matching: what);
+  final now = tester.getRect(inLine(find.text(EndCopy.now)));
+  final cards = inLine(find.byType(BoardCard));
+  final held = tester.getRect(cards.last);
+  final before = [
+    for (final parts in [inLine(find.byType(Text)), cards])
+      for (final box in tester.renderObjectList<RenderBox>(parts))
+        box.localToGlobal(box.size.topRight(Offset.zero)).dx,
+  ].where((right) => right <= now.left).reduce(math.max);
+  final after = held.left - now.right;
+  expect(after, greaterThan(0), reason: why);
+  expect(now.left - before, greaterThanOrEqualTo(2 * after), reason: why);
+}
 
 void _phone(WidgetTester tester, Size size) {
   tester.view
@@ -142,6 +163,9 @@ void main() {
               lessThanOrEqualTo(size.width - Space.sm + 0.01),
               reason: why,
             );
+            if (_line(tester).kind != OwnLineKind.stayed) {
+              _nowIsOfYourCard(tester, why);
+            }
             final gone = _hangedSeen(
               _withoutLine(tester, results, viewer: i, screen: size),
             ).difference(_hangedSeen(_plan(tester)));
@@ -154,18 +178,25 @@ void main() {
   }
 
   // Ana, whom Dev swapped with Ben; 20 letters is the longest name there is.
-  testWidgets('the longest names are drawn whole at 360 and text 1.6: only '
-      'the word and the doer\'s face give way', (tester) async {
+  testWidgets('the longest names are drawn whole at 360 and text 1.6: the '
+      'doer\'s face, the word and "now" give way', (tester) async {
     for (final size in [endShort, endPhone]) {
       _phone(tester, size);
-      for (final (doer, other, swapped, faced) in [
-        ('Dev', 'Rosalind Fairweather', true, true),
-        ('Christopher', 'Rosalind Fairweather', true, false),
-        ('Maximilian Alexander', 'Ben', false, true),
-        ('Maximilian Alexander', 'Rosalind Fairweather', false, true),
-        ('Rosalind Fairweather', 'Christopher', false, false),
-        ('Bartholomewsonington', 'Ben', true, false),
-        ('Dev', 'Bartholomewsonington', false, false),
+      for (final (doer, other, swapped, faced, now) in [
+        ('Dev', 'Esmeralda', true, true, OwnNow.close),
+        ('Dev', 'Rosalind Fairweather', true, false, OwnNow.apart),
+        ('Christopher', 'Rosalind Fairweather', true, false, OwnNow.close),
+        ('Maximilian Alexander', 'Ben', true, false, OwnNow.close),
+        (
+          'Maximilian Alexander',
+          'Rosalind Fairweather',
+          false,
+          false,
+          OwnNow.apart,
+        ),
+        ('Rosalind Fairweather', 'Christopher', false, false, OwnNow.close),
+        ('Bartholomewsonington', 'Ben', true, false, OwnNow.arrow),
+        ('Dev', 'Bartholomewsonington', false, false, OwnNow.arrow),
       ]) {
         final why = '$size, $doer, $other';
         await tester.pumpWidget(const SizedBox());
@@ -193,7 +224,12 @@ void main() {
           swapped ? findsOneWidget : findsNothing,
           reason: why,
         );
-        expect(line.doerFaced, faced, reason: why);
+        expect((line.doerFaced, line.now), (faced, now), reason: why);
+        if (now == OwnNow.arrow) {
+          expect(inLine(EndCopy.now), findsNothing, reason: why);
+        } else {
+          _nowIsOfYourCard(tester, why);
+        }
         expect(truncatedText(tester), isEmpty, reason: why);
         expect(tester.takeException(), isNull, reason: why);
         expect(
@@ -202,6 +238,36 @@ void main() {
           reason: why,
         );
       }
+    }
+  });
+
+  testWidgets('"swapped" is as large as the name over it, in the names\' own '
+      'face where the line leaves the room', (tester) async {
+    for (final (doer, size, small) in [
+      ('Dev', const Size(412, 915), false),
+      ('Christopher', endPhone, true),
+    ]) {
+      _phone(tester, size);
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        widened(recordedResults('results'), rename: {'Dev': doer}),
+      );
+      TextStyle style(String text) => tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(EndOwnLine),
+              matching: find.text(text),
+            ),
+          )
+          .style!;
+      final type = EndWords.of(tester.element(find.byType(EndOwnLine))).type;
+      expect(style(EndCopy.swapped), style(doer), reason: doer);
+      expect(
+        style(doer).fontSize,
+        (small ? type.tag : type.name).fontSize,
+        reason: doer,
+      );
     }
   });
 

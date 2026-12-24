@@ -63,7 +63,6 @@ void main() {
           _ => OwnLineKind.folded,
         }, reason: why);
         expect(line.count, n > 1 ? '$n swaps' : null, reason: why);
-        expect(line.now, n > 1, reason: why);
         final cards = outcome.timeline!.cards;
         expect(line.held!.face.strip, cards[served.last]!.role, reason: why);
         if (n == 0) continue;
@@ -152,8 +151,8 @@ void main() {
   );
 
   // 20 letters is the longest name a player may have (`display_name`).
-  test('the longest names stay whole at text 1.6: only the word gives way '
-      'to them', () {
+  test('the longest names stay whole at text 1.6: the doer\'s face, the word '
+      'and "now" give way to them', () {
     final ten = outcomeOf(recordedResults('results_ten_moved'));
     final ids = {for (final s in ten.seats) s.name: s.id};
     OwnLine line(String doer, String other) => lineOf(
@@ -162,11 +161,17 @@ void main() {
       scale: 1.6,
       named: {ids['Christopher']!: doer, ids['Rosalind Fairweather']!: other},
     );
-    for (final (doer, other, swapped, faced) in [
-      ('Ana', 'Rosalind Fairweather', true, true),
-      ('Maximilian Alexander', 'Ben', true, true),
-      ('Maximilian Alexander', 'Rosalind Fairweather', false, true),
-      ('Bartholomewsonington', 'Ben', true, true),
+    for (final (doer, other, swapped, faced, now) in [
+      ('Ana', 'Rosalind Fairweather', true, true, OwnNow.apart),
+      ('Maximilian Alexander', 'Ben', true, false, OwnNow.apart),
+      (
+        'Maximilian Alexander',
+        'Rosalind Fairweather',
+        false,
+        true,
+        OwnNow.apart,
+      ),
+      ('Bartholomewsonington', 'Ben', true, false, OwnNow.apart),
     ]) {
       final why = '$doer, $other';
       expect([doer.length, other.length], everyElement(lessThanOrEqualTo(20)));
@@ -175,7 +180,11 @@ void main() {
       expect(own.doer!.lines.join(' '), doer, reason: why);
       expect(own.other!.lines.join(' '), other, reason: why);
       expect(own.width, lessThanOrEqualTo(344), reason: why);
-      expect((own.swapped, own.doerFaced), (swapped, faced), reason: why);
+      expect(
+        (own.swapped, own.doerFaced, own.now),
+        (swapped, faced, now),
+        reason: why,
+      );
     }
   });
 
@@ -189,7 +198,6 @@ void main() {
     );
     expect(line.kind, OwnLineKind.folded);
     expect(line.count, EndCopy.oneSwap);
-    expect(line.now, isFalse);
     expect(line.width, lessThanOrEqualTo(344));
   });
 

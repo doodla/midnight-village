@@ -123,7 +123,6 @@ class PaperParts {
     this.werewolfLostPaper = const Color(0xFF7B231E),
     this.boardFelt = const Color(0xFF20234A),
     this.boardFeltNight = const Color(0xFF191B3A),
-    this.doerTint = 0.13,
     this.poolColor = const Color(0xFFFFB860),
     this.poolAlpha = 0.25,
     this.poolPull = 0.25,
@@ -392,10 +391,6 @@ class PaperParts {
   /// The felt the cards are pinned to, by day and by the replayed night.
   final Color boardFelt;
   final Color boardFeltNight;
-
-  /// On the end board's own line: how much of the paper's ink is laid behind
-  /// the player who made the swap.
-  final double doerTint;
 
   /// The lantern's warm pool on the living winners: its colour, its strength,
   /// and how far it is pulled toward the lantern; the two darkenings (round

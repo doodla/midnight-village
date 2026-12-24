@@ -154,7 +154,7 @@ class EndOwnLine extends StatelessWidget {
     );
     Widget doer(OwnName by, {bool faced = true}) => DecoratedBox(
       decoration: BoxDecoration(
-        color: ink.withValues(alpha: skin.parts.doerTint),
+        color: skin.parts.winnerPaper,
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
       ),
       child: Padding(
@@ -167,7 +167,10 @@ class EndOwnLine extends StatelessWidget {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [name(by), words(EndCopy.swapped, small: true)],
+                children: [
+                  name(by),
+                  words(EndCopy.swapped, small: by.small),
+                ],
               )
             else
               name(by),
@@ -184,10 +187,20 @@ class EndOwnLine extends StatelessWidget {
       rect: Offset.zero & c.size,
       stripHeight: c.strip,
     );
-    final next = CustomPaint(
-      size: OwnLineMetrics.next,
-      painter: SwapArrows(ink, across: true),
-    );
+    final apart = SizedBox(width: line.now.roomBefore);
+    List<Widget> nowCard() => [
+      apart,
+      if (line.now == OwnNow.arrow)
+        CustomPaint(
+          size: OwnLineMetrics.next,
+          painter: SwapArrows(ink, across: true),
+        )
+      else ...[
+        words(EndCopy.now, small: line.now == OwnNow.close),
+        tie,
+      ],
+      card(line.held!, held: true),
+    ];
     return switch (line.kind) {
       OwnLineKind.stayed => [
         words(EndCopy.cardStayed),
@@ -198,11 +211,8 @@ class EndOwnLine extends StatelessWidget {
         words(NightCopy.you),
         air,
         card(line.dealt!, held: false),
-        air,
-        line.now ? words(EndCopy.now) : next,
-        air,
-        card(line.held!, held: true),
-        air,
+        ...nowCard(),
+        apart,
         words(line.count!),
       ],
       OwnLineKind.swap => [
@@ -213,9 +223,7 @@ class EndOwnLine extends StatelessWidget {
         CustomPaint(size: OwnLineMetrics.arrows, painter: SwapArrows(ink)),
         air,
         line.otherDid ? doer(line.other!) : name(line.other!),
-        air,
-        next,
-        card(line.held!, held: true),
+        ...nowCard(),
       ],
     };
   }

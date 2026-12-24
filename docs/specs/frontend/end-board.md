@@ -90,20 +90,24 @@ voted for them and who won come first; this comes second. **Always one line,** a
 Whichever of the three it is, it is as tall and ends in the small card you have now (or, folded, how many swaps).
 
 - **Your card never moved:** `EndCopy.cardStayed` and that card. You get it too when you swapped two others.
-- **One swap:** who did it, "You", a pair of arrows, the other place, an arrow, the card you got. The doer's face stands
-  with the doer's name, wherever that is: before "You", or as the other place. A third player's name has
-  `EndCopy.swapped` under it, so their face is not taken for yours; only a Troublemaker or a Doppelganger who copied
-  one moves your card from outside, so the word is true. A middle card is `EndCopy.middleCard`.
+- **One swap:** who did it, "You", a pair of arrows, the other place, `EndCopy.now`, the card you got. The doer's face
+  stands with the doer's name, wherever that is: before "You", or as the other place, on the same light paper as the
+  card you have. A third player's name has `EndCopy.swapped` under it, so their face is not taken for yours; only a
+  Troublemaker or a Doppelganger who copied one moves your card from outside, so the word is true. Both are in the
+  names' face where the names leave the room, else in the tags' face. A middle card is `EndCopy.middleCard`.
 - **Two swaps or more:** folded: the card you began with, `EndCopy.now`, the card you ended with, and how many
   (`EndCopy.swapCount`). Began and ended alike: the same, never "stayed". What happened, right under it, has the
   steps; a tap on the line plays it. It is no button to look at, nor to a screen reader.
+- **"Now" is you, never the other player:** it stands close to the card at the line's end, and at least twice as far
+  from what is before it, in both lines that have it.
 - **You are "you",** here and to a screen reader, never your own name.
 - **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no line.
 - **A Doppelganger who copied a mover** is the doer of her swap, under her own face.
 - **Names are whole.** Where one swap is too wide, in this order: a name breaks on two lines or stands in the tags'
-  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), `EndCopy.swapped`
-  goes, then the third player's face, and last it folds as one swap, with an arrow. At 360 and text 1.6 that is where
-  one name is a very long single word beside another long name.
+  face, your own dealt face goes, the whole line is set smaller (never under its size at text 1.0), `EndCopy.now` comes
+  nearer in the tags' face, the third player's face goes, then `EndCopy.swapped` in its place, then both. Last, an arrow
+  stands for "now"; and where even that is too wide it folds, as one swap. At 360 only a very long single word beside
+  another long name folds.
 - **It never moves the board:** its room is there from the first frame, and it comes in as the reveal ends.
 - **While What happened plays it is away:** the banner tells the steps, and the threads to the middle cards cross its
   place. A board that scrolls shows down into its room, so a step's cards have the most room there is; the board, the
