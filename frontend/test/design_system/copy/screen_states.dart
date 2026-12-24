@@ -219,7 +219,7 @@ const _lengths = [
   // The Doppelganger's row (the role's name) and its caption, while the
   // deck holds one.
   DeckCopy.doppelgangerCaption,
-  DeckCopy.notes,
+  NotesCopy.line,
 ];
 
 final screens = <String, Screen>{
@@ -233,6 +233,7 @@ final screens = <String, Screen>{
           button(JoinCopy.joinTable),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
         // "Join a table" gives way to the code and, until the code is
         // whole, "Join" locked, saying "Code"; "Start a table" the plaque.
@@ -244,6 +245,7 @@ final screens = <String, Screen>{
           button(JoinCopy.codeHint),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
         // The code whole: "Join" the plaque, "Start a table" a scrap.
         'join a table opened ($last)': [
@@ -254,12 +256,14 @@ final screens = <String, Screen>{
           button(JoinCopy.join),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
       },
       'opened from a link': [
         headline(JoinCopy.title),
         text(JoinCopy.nameHint),
         button(JoinCopy.join),
+        text(NotesCopy.line),
       ],
       // Came while the table plays.
       'at the door': [headline(JoinCopy.nextGame), button(CommonCopy.leave)],
@@ -276,6 +280,15 @@ final screens = <String, Screen>{
         text(JoinCopy.online),
         text(JoinCopy.lastWon),
         button(JoinCopy.getApp),
+        text(NotesCopy.line),
+      ],
+      'what is in the notes': [
+        headline(NotesCopy.inThem),
+        text(NotesCopy.kept),
+        text(NotesCopy.never),
+        text(NotesCopy.neverKept),
+        text(NotesCopy.why),
+        button(RoleSheetCopy.close),
       ],
     },
   ),

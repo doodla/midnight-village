@@ -196,11 +196,7 @@ class DeckViewState extends State<DeckView> {
             ),
             Glide(
               id: 'notes',
-              child: Text(
-                DeckCopy.notes,
-                textAlign: TextAlign.center,
-                style: type.caption.copyWith(color: context.ground.text),
-              ),
+              child: const Center(child: NotesLine()),
             ),
           ],
         ),

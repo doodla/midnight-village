@@ -57,6 +57,8 @@ final _pages01 = <ScreenEntry>[
     '-android-web-fresh': pumpJoinAndroidWebFresh,
     '-android-web-keyboard': pumpJoinAndroidWebKeyboard,
     '-android-web-x2': const _AtText(2.0, pumpJoinAndroidWeb),
+    // What is in the notes: the slip the foot's last line opens.
+    '-notes': const _NoMain(_sheet, pumpJoinNotes),
     '-x1.3': const _AtText(1.3, pumpJoinFresh),
     '-x1.6': const _AtText(1.6, pumpJoinFresh),
     '-code-x1.6': const _AtText(1.6, pumpJoinCode),

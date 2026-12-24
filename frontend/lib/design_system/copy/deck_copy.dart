@@ -59,10 +59,4 @@ abstract final class DeckCopy {
   static const nightMinimumCaption = Words._('Shortest night');
   static const droppedPhoneCaption = Words._('Wait before skipping');
   static const hostAwayCaption = Words._('Then another hosts');
-
-  /// The page's last line: what the server keeps of an evening (its diary) and
-  /// for how long. It says what is TRUE of the server: change them together.
-  static const notes = Words._(
-    'We keep notes on your games for 30 days. No names.',
-  );
 }

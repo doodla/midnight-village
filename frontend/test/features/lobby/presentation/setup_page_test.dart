@@ -357,7 +357,7 @@ void main() {
       tester,
     ) async {
       final (setup, _) = await open(tester, 1);
-      final notes = find.text(DeckCopy.notes);
+      final notes = find.text(NotesCopy.line);
       await tester.ensureVisible(notes);
       await tester.pump();
       expect(

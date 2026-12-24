@@ -46,6 +46,14 @@ const longNames = {
 Future<void> pumpJoinFresh(WidgetTester tester, {double textScale = 1}) =>
     TableSetup.pump(tester, textScale: textScale);
 
+/// 01 with the notes' slip open.
+Future<void> pumpJoinNotes(WidgetTester tester) async {
+  await pumpJoinFresh(tester);
+  await pressLikeAFinger(tester, find.text(NotesCopy.line));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
 /// 01 in an Android browser: the quiet "Get the app" at its foot.
 Future<void> pumpJoinAndroidWeb(WidgetTester tester, {double textScale = 1}) =>
     TableSetup.pump(

@@ -122,7 +122,8 @@ extension _JoinWays on _JoinViewState {
 
 /// 01's quiet foot: "{n} at tables", how the last game went, and in an
 /// Android browser "Get the app" (on the numbers' row, at its end; alone at
-/// the end with no numbers). None of it from a table's link.
+/// the end with no numbers), none of it from a table's link; last, always,
+/// that notes are kept ([NotesLine]).
 ///
 /// The numbers come from the server after the first frame, so their room is
 /// kept from the first frame (the rule, the "{n} at tables" line, and for a
@@ -142,10 +143,6 @@ class _JoinFoot extends StatelessWidget {
 
   final String? link;
   final VoidCallback? onGetApp;
-
-  /// Whether there is anything to show, or room to keep for it.
-  static bool shows({required String? link, required VoidCallback? onGetApp}) =>
-      link == null || onGetApp != null;
 
   @override
   Widget build(BuildContext context) {
@@ -167,46 +164,59 @@ class _JoinFoot extends StatelessWidget {
               quiet: true,
             ),
           );
-    final onlineLine = stats
-        ? _Arrives(
-            here: online != null,
-            child: FitWords(
-              JoinCopy.online.fill({'n': online ?? 0}),
-              style: style,
-            ),
+    // Left and right on one line; larger text wraps them. Their room is kept
+    // for everyone, so 01 has one shape whoever opens it, and the title
+    // stands where the opening drew it.
+    final numbers = stats
+        ? Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: Space.md,
+            children: [
+              _Arrives(
+                here: online != null,
+                child: FitWords(
+                  JoinCopy.online.fill({'n': online ?? 0}),
+                  style: style,
+                ),
+              ),
+              _Arrives(
+                here: won != null,
+                child: FitWords(
+                  won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
+                  style: style,
+                ),
+              ),
+            ],
           )
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Space.xs,
       children: [
         if (stats)
-          _Arrives(
-            here: online != null || won != null,
-            child: const Rule.divider(height: Space.mdPlus),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.xs),
+            child: _Arrives(
+              here: online != null || won != null,
+              child: const Rule.divider(height: Space.mdPlus),
+            ),
           ),
-        if (onlineLine != null && getApp != null)
+        if (numbers != null && getApp != null)
           Row(
             spacing: Space.sm,
             children: [
-              Expanded(child: onlineLine),
+              Expanded(child: numbers),
               getApp,
             ],
           )
-        else if (onlineLine != null)
-          onlineLine
+        else if (numbers != null)
+          numbers
         else if (getApp != null)
           Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
-        // Its room is kept for everyone, so 01 has one shape whoever opens
-        // it, and the title stands where the opening drew it.
-        if (stats)
-          _Arrives(
-            here: won != null,
-            child: FitWords(
-              won ?? false ? JoinCopy.lastWon : JoinCopy.lastLost,
-              style: style,
-            ),
-          ),
+        // Every phone passes 01 before its first game, a link's guest too.
+        const Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NotesLine(),
+        ),
       ],
     );
   }
