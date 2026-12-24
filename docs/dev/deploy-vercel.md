@@ -43,7 +43,9 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while a run on main (its checks or
   the live check) has gone on for more than two minutes, and says who is first and how long is left. A
-  way back after a failed live check does not wait. GitHub's auto-merge and `gh pr merge` keep no turns: do not use them.
+  way back after a failed live check does not wait. GitHub's auto-merge, `gh pr merge` and a
+  merge by `gh api` keep no turns: the Bash guard refuses them and names the command to use.
+* **Joined branches left over after a merge** do nothing. Only a person can delete them, on GitHub's branches page.
 * **Always the slow way:** "Deployed Check" takes it by itself; `tool/promote_live.py --no-short-way`
   is the switch, should the proof itself ever be in doubt.
 
