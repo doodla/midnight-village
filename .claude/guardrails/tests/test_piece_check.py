@@ -7,8 +7,10 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import contextlib
 import io
 import re
+import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -131,6 +133,16 @@ class FrontendTests(unittest.TestCase):
                     self.picked("frontend/lib/kit/band.dart"),
                     ["test/c_test.dart"],
                 )
+
+    def test_a_part_of_a_cut_file_is_a_sweep_by_its_name(self):
+        self.chain()
+        for name, picked in {"deck_2of5_test": False, "deck_2of5s_test": True}.items():
+            with self.subTest(name):
+                test = f"frontend/test/{name}.dart"
+                self.put(test, "import 'package:game/kit/band.dart';\n")
+                chosen = app_tests.choose(self.root, ["frontend/lib/kit/band.dart"])
+                (chosen.left if not picked else chosen.tests).index(f"test/{name}.dart")
+                (self.root / test).unlink()
 
     def test_what_only_looks_like_a_sweep_runs(self):
         self.chain()
@@ -341,6 +353,70 @@ class OnTheAppsOwnImports(unittest.TestCase):
                         choice.nearest[f"frontend/lib/{name}"],
                     )
         self.assertGreater(held, 20)
+
+
+class AnOpenJoin(unittest.TestCase):
+    """Main edits the server, the branch the app, and both one shared file; the join is
+    left open. Main's own files are not the piece's."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.git("init", "-q", "-b", "piece")
+        self.git("remote", "add", "origin", str(self.root))
+        self.commit("shared.md", "one\n")
+        self.git("checkout", "-q", "-b", "news")
+        self.commit("shared.md", "main\n")
+        self.commit("backend/server.py", "x = 1\n")
+        self.git("checkout", "-q", "piece")
+        self.commit("shared.md", "piece\n")
+        self.commit("frontend/app.dart", "// app\n")
+        self.piece = load(self.root)
+        self.piece.fetch = lambda *_a, **_k: None
+
+    def git(self, *args: str, ok: bool = True) -> None:
+        who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        done = subprocess.run(
+            ["git", "-C", str(self.root), *who, *args], capture_output=True, text=True
+        )
+        self.assertTrue(done.returncode == 0 or not ok, done.stderr)
+
+    def commit(self, name: str, text: str) -> None:
+        (self.root / name).parent.mkdir(exist_ok=True)
+        (self.root / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", name)
+
+    def joined(self, main: str, settled: str) -> list[str]:
+        """What counts as the piece's, `news` joined with `main` as origin/main and the
+        shared file settled by hand."""
+        self.git("update-ref", "refs/remotes/origin/main", main)
+        self.git("merge", "--no-commit", "news", ok=False)
+        (self.root / "shared.md").write_text(settled)
+        self.git("add", "-A")
+        return self.piece.changed_files(None)
+
+    def test_what_main_gained_is_not_the_pieces_and_a_file_settled_by_hand_is(self):
+        found = self.joined("news", "both\n")
+        self.assertEqual(found, ["frontend/app.dart", "shared.md"])
+
+    def test_the_plan_says_what_it_compares_with(self):
+        self.joined("news", "both\n")
+        self.piece.plan = lambda *_a, **_k: []
+        self.piece.app_tests = types.SimpleNamespace(left_out=lambda *_a: [])
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.piece.main(["--list"])
+        self.assertIn("a join with main is open: compared with", said.getvalue())
+
+    def test_a_join_of_a_branch_that_is_not_on_main_counts_in_full(self):
+        found = self.joined("news~2", "both\n")
+        self.assertIn("backend/server.py", found)
+
+    def test_a_branch_that_holds_main_and_more_counts_in_full(self):
+        found = self.joined("news~1", "both\n")
+        self.assertIn("backend/server.py", found)
 
 
 class Plan(unittest.TestCase):
@@ -572,6 +648,95 @@ class ScreensThatDrawAChange(unittest.TestCase):
         self.assertFalse(
             any("screen states" in s for s in steps("backend/apps/core/views.py"))
         )
+
+
+class TheOtherSide(unittest.TestCase):
+    """A test of one side that reads a file of the other by its path. No import leads there:
+    two hand-overs said READY on one day and were red on GitHub (#561, #564)."""
+
+    APP = {
+        "test/core/perf/field_vocabulary_test.dart": (
+            "backend/config/urls.py",
+            "backend/apps/core/urls.py",
+            "backend/apps/onuw/urls.py",
+            "backend/apps/observe/vocabulary.py",
+        ),
+        "test/core/perf/field_summary_test.dart": ("backend/apps/observe/summary.py",),
+        "test/core/perf/drawing_env_test.dart": ("backend/apps/observe/summary.py",),
+        "test/design_system/primitives/clock_widest_test.dart": (
+            "backend/apps/onuw/engine/validation.py",
+        ),
+        "test/design_system/primitives/night_rail_test.dart": (
+            "docs/specs/onuw/night-phase.md",
+        ),
+        "test/design_system/skin/layered_scene_test.dart": (
+            "docs/design/art/layers/night-village/flat.jpg",
+            "docs/design/art/layers/dawn-gallows/birds.png",
+        ),
+        "test/design_system/skin/raw_values_test.dart": ("tool/change_base.py",),
+        "test/screen_cases/screen_registry_test.dart": ("tool/change_base.py",),
+    }
+    SOCKET = "frontend/lib/core/websocket/reconnecting_websocket.dart"
+    SERVER = {
+        SOCKET: ["tests/core/test_beat_pace.py", "tests/onuw/test_never_opened.py"],
+        "frontend/pubspec.lock": ["tests/core/test_too_late.py"],
+        "docs/specs/onuw/recommended-setups.md": ["tests/onuw/test_auto_deck.py"],
+        "tool/deployed_check.py": ["tests/core/test_deployed_check.py"],
+        "tool/field_report.py": [
+            "tests/observe/test_failures.py",
+            "tests/observe/test_field_report_tool.py",
+            "tests/observe/test_field_since_release.py",
+        ],
+    }
+
+    def test_every_app_test_known_to_read_another_side_is_found(self):
+        """Red here: such a test names its file in a way `reads` does not see (mend it), or
+        reads it no more (take it out)."""
+        files = {file for names in self.APP.values() for file in names}
+        choice = app_tests.choose(REPO, sorted(files))
+        self.assertEqual({*choice.tests, *choice.left}, set(self.APP))
+        for test, names in self.APP.items():
+            for file in names:
+                self.assertTrue(app_tests.reads(REPO / "frontend" / test, [file]), file)
+
+    def test_every_server_test_known_to_read_another_side_is_found(self):
+        for file, tests in self.SERVER.items():
+            self.assertEqual(app_tests.server_tests(REPO, [file]), tests, file)
+
+    def test_a_file_nobody_names_brings_nothing(self):
+        files = ["backend/apps/onuw/voting.py", "docs/dev/status.md", "justfile"]
+        self.assertEqual(app_tests.choose(REPO, files).tests, [])
+        self.assertEqual(app_tests.server_tests(REPO, ["frontend/lib/app.dart"]), [])
+
+    def test_the_plan_runs_them(self):
+        steps = {what: command for what, _, command in load(REPO).plan([self.SOCKET])}
+        (server,) = [c for what, c in steps.items() if "server test files" in what]
+        self.assertIn("tests/core/test_beat_pace.py", server)
+        (app,) = [
+            command
+            for what, _, command in load(REPO).plan(["backend/apps/core/urls.py"])
+            if "frontend test files" in what
+        ]
+        self.assertIn("test/core/perf/field_vocabulary_test.dart", app)
+
+    def test_a_name_counts_whole_or_from_a_folder_down_and_never_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "x.dart"
+            for text, seen in (
+                ("File('../backend/apps/core/urls.py')", True),
+                ("serverFile('core/urls.py')", True),
+                ("File('${d.path}/urls.py')", True),
+                ("say('urls.py')", False),
+                ("// reads backend/apps/core/urls.py", False),
+                ("File('score/urls.py')", False),
+                ("File('../backend/apps/$name/urls.py')", True),
+                ("File('../backend/apps/core/$name.py')", True),
+                ("File('../$dir/$name.py')", False),
+            ):
+                file.write_text(text)
+                self.assertEqual(
+                    app_tests.reads(file, ["backend/apps/core/urls.py"]), seen, text
+                )
 
 
 class CheapestFirst(unittest.TestCase):

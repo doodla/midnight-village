@@ -13,7 +13,7 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 | 02 Table | `frontend/lib/features/lobby/presentation/at_table_screen.dart` |
 | 03 Tonight's game | `frontend/lib/features/lobby/presentation/deck_screen.dart` |
 | The saved account | `frontend/lib/features/auth/` (`AuthNotifier`, `AuthRepository.tryRestoreSession`) |
-| The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`) |
+| The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`; its waiting read: `readOnReturn`) |
 | The lobby's state and the host's changes | `lobbyProvider(code)`; `LobbyNotifier` in `lobby_notifier.dart` (what comes in) and `lobby_taps.dart` (what goes out); the lane's rules in `frontend/lib/features/lobby/domain/settings_lane.dart` |
 | Leave, Play again and Start until the server has them | `frontend/lib/features/lobby/presentation/table_sendings.dart` (`TableSendings`), also for the end board; when each goes again: `frontend/lib/core/requests/resending.dart` |
 
@@ -22,6 +22,11 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 - **The settings lane** (every host change, one at a time, in tap order, and the deal behind
   them) keeps the rules in `docs/dev/models/phone/lobby/README.md`, "The rules the host can rely
   on": nothing older is shown, "Not sent." is derived, the screen shows what will be dealt.
+- **Who is host follows the lobby**, by `host_changed`, a `lobby_update`, a read or the read after a
+  403, whichever screen shows: `_followHost` in `lobby_seat.dart`, never a listener of a screen's own
+  (the start's or join's answer opens 02 with its own seat and does not go through it). Another
+  player is host: 03 closes at once and 02 names them. Only a phone whose own part changed reads
+  `/me/table/`, in place of a read asked before the change.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
   kept (unless the player, signed in with it and at no table, asks for another name; that name may
   be tried again as often as it fails). What the server says of a sign-in another has replaced

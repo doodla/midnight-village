@@ -110,9 +110,12 @@ replay *args:
 # turn and say where they are. The recipes that are heavy (tests, builds, screens, phone-frames,
 # the harness) use it themselves; the long ones run as jobs for a helper (tool/jobs.py).
 # `--start <command>` runs any command as a job; `--ask [job]` answers in pieces under 4.5 minutes.
-# Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job>
+# The command runs in the folder you are in, its quotes kept.
+# Usage: just heavy <command...> | --status [job] | --start <command...> | --ask [job] | --again <job> | --cancel <job>
+[no-cd]
+[positional-arguments]
 heavy *args:
-    @tool/heavy.py {{args}}
+    @"{{justfile_directory()}}/tool/heavy.py" "$@"
 
 # The one way to merge to main: one approved change, or up to four joined, checked once and released
 # together (tool/release.py). It keeps the turns: nobody cuts off main's checks of the merge before.
@@ -569,3 +572,7 @@ android-check *args:
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
     {{backend_just}} test-privacy-wide {{args}}
+
+# (frontend) picture. Deterministic. Run `just skin-art` after. Needs uv.
+village-art *args:
+    {{frontend_just}} village-art {{args}}

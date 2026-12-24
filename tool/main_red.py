@@ -35,6 +35,7 @@ WATCHED = (
     "Guards bite",
 )
 WEEKLY = "Guards bite"
+LIVE = "Deployed Check"
 
 
 def decide(
@@ -108,10 +109,24 @@ def newest_passed(workflow: str) -> bool:
             "--limit",
             "20",
             "--json",
-            "conclusion,status,event",
+            "conclusion,status,event,attempt",
         )
     )
-    own = next((r for r in runs if r["event"] in started), None)
+    # the next try of the live game may be ten changes away: one that failed by hand counts,
+    # run again and cut off too (tool/live_proof.py `tries`)
+    own = next(
+        (
+            r
+            for r in runs
+            if r["event"] in started
+            or (
+                workflow == LIVE
+                and r["conclusion"] != "success"
+                and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
+            )
+        ),
+        None,
+    )
     return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
 
 
@@ -133,6 +148,8 @@ def main() -> int:
         weekly=workflow == WEEKLY,
     )
     line = f"**{workflow}** failed on main at {merge}: {url}"
+    if workflow == LIVE:  # the live game is tried once in ten changes or more
+        line += " (the run's summary lists every change since the last try that passed)"
     if action == "open":
         gh(
             "issue",

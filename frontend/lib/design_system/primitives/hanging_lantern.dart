@@ -67,6 +67,13 @@ class HangingLantern extends StatefulWidget {
         Sizes.hangLantern,
       );
 
+  /// How far above the top of its box its cord starts, for a test.
+  @visibleForTesting
+  static double reachOf(Element element) =>
+      (element as StatefulElement).state is _HangingLanternState
+      ? (element.state as _HangingLanternState)._reach
+      : 0;
+
   @override
   State<HangingLantern> createState() => _HangingLanternState();
 }

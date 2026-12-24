@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
@@ -37,6 +37,7 @@ ChooseAnswer _answered(String sample) => ChooseAnswer.fromStatus(
   ContractSamples.index
       .firstWhere((s) => s.name == 'http/game/$sample')
       .status!,
+  code: ContractSamples.map('http/game/$sample')['code'],
 );
 
 void main() {
@@ -599,7 +600,30 @@ void main() {
   });
 
   group('what became of a choose', () {
-    testWidgets('no answer: "Not sent." and "Try again" sends the same picks '
+    testWidgets('on its way: down under its own words, the picks lifted and '
+        'fixed, no second send; then "Chosen"', (tester) async {
+      final answer = Completer<ChooseAnswer>();
+      final board = BoardHarness.of(Viewer.seer, answer: () => answer.future);
+      await board.pump(tester);
+      await tapCard(tester, cleo.name);
+      await _choose(tester);
+      PrimaryButton plaque() => tester.widget(find.byType(PrimaryButton));
+      expect(plaque().tap, ButtonTap.sending);
+      expect(button(tester), ('See Cleo', ButtonPhase.ready));
+      expect(find.text(NightCopy.chosen), findsNothing);
+      await tapCard(tester, ben.name);
+      expect(lifted(tester), [cleo.name]);
+      await _choose(tester);
+      expect(board.sent, hasLength(1));
+
+      answer.complete(ChooseAnswer.taken);
+      await tester.pump();
+      await tester.pump();
+      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+      expect(lifted(tester), [cleo.name]);
+    });
+
+    testWidgets('no answer: "Try again" on the button sends the same picks '
         'to the same stage', (tester) async {
       final board = BoardHarness.of(
         Viewer.seer,
@@ -608,8 +632,9 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(find.text(NightCopy.chosen), findsNothing);
       expect(lifted(tester), [cleo.name]);
       expect(
         board.container.read(learnedCuesProvider),
@@ -619,7 +644,8 @@ void main() {
       board.answer = () async => _answered('choose_submitted_seer');
       await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
       await tester.pump();
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
       expect(board.stages, [board.prompt.stage, board.prompt.stage]);
       expect(board.sent, [
         [PlayerPick(cleo.id)],
@@ -631,8 +657,20 @@ void main() {
       );
     });
 
-    for (final refusal in ['choose_wrong_stage', 'choose_already_chosen']) {
-      testWidgets('$refusal: done, never "Try again"', (tester) async {
+    for (final (refusal, shown, tap) in [
+      (
+        'choose_wrong_stage',
+        ('See ${cleo.name}', ButtonPhase.ready),
+        ButtonTap.sending,
+      ),
+      (
+        'choose_already_chosen',
+        (NightCopy.chosen, ButtonPhase.done),
+        ButtonTap.rest,
+      ),
+    ]) {
+      testWidgets('$refusal: ${tap.held ? 'still held' : 'done'}, never "Try '
+          'again"', (tester) async {
         final board = BoardHarness.of(
           Viewer.seer,
           answer: () async => _answered(refusal),
@@ -640,8 +678,12 @@ void main() {
         await board.pump(tester);
         await tapCard(tester, cleo.name);
         await _choose(tester);
-        expect(said(BannerCopy.notSent), findsNothing);
-        expect(button(tester), (NightCopy.chosen, ButtonPhase.done));
+        expect(find.text(BannerCopy.tryAgain), findsNothing);
+        expect(button(tester), shown);
+        expect(
+          tester.widget<PrimaryButton>(find.byType(PrimaryButton)).tap,
+          tap,
+        );
       });
     }
 
@@ -654,7 +696,7 @@ void main() {
       await board.pump(tester);
       await tapCard(tester, cleo.name);
       await _choose(tester);
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
       expect(button(tester), ('See Cleo', ButtonPhase.ready));
       expect(lifted(tester), [cleo.name]);
     });
@@ -674,7 +716,7 @@ void main() {
       await tester.pumpWidget(board.build());
       late.complete(ChooseAnswer.notSent);
       await tester.pump();
-      expect(said(BannerCopy.notSent), findsNothing);
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
     });
   });
 
@@ -778,9 +820,9 @@ void main() {
           .renderObject<RenderParagraph>(find.text(text).first)
           .textScaler
           .scale(1);
-      expect(scaleOf(NightCopy.you), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.drunkTitle), NightBoard.labelScale);
-      expect(scaleOf(NightCopy.chooseNone), NightBoard.buttonScale);
+      expect(scaleOf(NightCopy.you), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.drunkTitle), NightFrame.labelScale);
+      expect(scaleOf(NightCopy.chooseNone), NightFrame.buttonScale);
       expect(tester.takeException(), isNull);
     });
   });

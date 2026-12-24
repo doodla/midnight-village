@@ -7,6 +7,7 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
@@ -70,10 +71,12 @@ abstract final class TableChanges {
   /// The deal while the card's (or the board's) data is late: the same
   /// nightfall onto 04's waiting frame, its village and its moon, where
   /// the moon goes on to become that moon (`MoonHome.backdrop`). The frame
-  /// stands when the card would, its title as the header, with no
-  /// overshoot, its own moon led by the stage's (`SceneLead`) under its
-  /// clouds. Data landing before the frame's board is up comes in place,
-  /// the card standing with it; after, the card lands on it ([cardLands]).
+  /// stands when the card would, its banner with the lantern that hangs from
+  /// it, with no overshoot, its own moon led by the stage's (`SceneLead`)
+  /// under its clouds; the friends' houses go out as its village stands up
+  /// ([SkyStage.homesGo]). Data landing before the frame's board is up comes in
+  /// place, the card standing with it; after, the card lands on it
+  /// ([cardLands]).
   static const nightfallOnWait = PhaseChange(
     'nightfall',
     lasts: Motion.nightfall,
@@ -89,7 +92,13 @@ abstract final class TableChanges {
         move: PartMove.fold,
         curve: Motion.climb,
       ),
-      _headerStands,
+      Beat.land(
+        at: Motion.nightStand,
+        length: Motion.boardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
     ],
   );
 
@@ -124,20 +133,26 @@ abstract final class TableChanges {
   );
 
   /// 04's data landing on its waiting frame once the nightfall has stood
-  /// it: the village stays; the wait's title and lantern fold away, top
-  /// down, as the card stands in its place from the frame the data lands
-  /// on, then the foot and the header as at the nightfall, the ground last.
+  /// it: the village and the title stay, the title with its number from the
+  /// frame the data lands on; the wait's lantern folds away as the card
+  /// stands in its place, then the foot as at the nightfall, the ground last.
   static const cardLands = PhaseChange(
     'card_lands',
+    stays: [ScreenPart.header],
     beats: [
       Beat.leave(
         length: Motion.fold,
-        parts: [ScreenPart.header, ScreenPart.board],
-        stagger: Motion.foldStagger,
+        parts: [ScreenPart.board],
         move: PartMove.fold,
         curve: Motion.fall,
       ),
-      Beat.land(length: Duration.zero, parts: [ScreenPart.body]),
+      // Over the wait's, the same: only once its lantern, which hangs in front
+      // of it, is down.
+      Beat.land(
+        at: Motion.fold,
+        length: Duration.zero,
+        parts: [ScreenPart.body],
+      ),
       Beat.land(
         length: Motion.cardStand,
         parts: [ScreenPart.board],
@@ -148,13 +163,6 @@ abstract final class TableChanges {
         at: Motion.landParts,
         length: Motion.cardStand,
         parts: [Marked(upward: true, within: Motion.standWithin)],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.land(
-        at: Motion.landHeader,
-        length: Motion.cardStand,
-        parts: [ScreenPart.header],
         move: PartMove.fold,
         curve: Motion.stand,
       ),
@@ -380,10 +388,18 @@ abstract final class TableChanges {
   ];
 
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.dawn);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.dawn,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.nightfall);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.nightfall,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.afternoon);
@@ -398,12 +414,23 @@ abstract final class TableChanges {
   static Widget _nightSkyOnBoard(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.ground);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.ground,
+    homes: VillageScope.homesOf(context),
+  );
 
   static Widget _nightSkyOnWait(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.backdrop);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.backdrop,
+    homes: VillageScope.homesOf(context),
+    homesGo: true,
+  );
 
   static const all = <TableChange>[
     TableChange(
@@ -518,6 +545,18 @@ abstract final class TableChanges {
           nightfallOnBoard,
         _ => played,
       };
+
+  /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
+  /// left by hand; the end of the night and of the vote is never the player's,
+  /// the last one to act included; for any other their tap may have brought
+  /// it (null).
+  static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
+    (AppScreen.table, AppScreen.deck) ||
+    (AppScreen.deck, AppScreen.table) => true,
+    (AppScreen.yourCard || AppScreen.nightBoard, AppScreen.talk) ||
+    (AppScreen.vote, AppScreen.end) => false,
+    _ => null,
+  };
 
   /// What to decode while [screen] is up, each picture once: what the
   /// changes into it bring (a phone that lands on it mid-game), then what the

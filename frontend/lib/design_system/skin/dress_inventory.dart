@@ -66,6 +66,14 @@ const inventory = <PartEntry>[
         'plain serif words in full ink, no underline, no paper; dims when pressed',
   ),
   PartEntry(
+    'SoundSwitch',
+    'primitives/sound_switch.dart',
+    part: PaperPart.scrap,
+    plain: 'the loudspeaker in the ground\'s ink, no paper',
+    paper:
+        'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',
@@ -500,6 +508,13 @@ const inventory = <PartEntry>[
     paper:
         'the paper lantern, lit with a warm glow laid on with the screen blend; unlit, the same lantern with no glow',
   ),
+  PartEntry(
+    'FriendHouse',
+    'village/friend_house.dart',
+    plain: 'the same house: pictures of the art set',
+    paper:
+        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
+  ),
 ];
 
 /// Files in `primitives/` that are not a component a player sees as one: what
@@ -526,6 +541,10 @@ const notAComponent = <String, String>{
       'the sky of the dawn and the nightfall: pictures of the art set under a scene change',
   'primitives/primary_button_kinds.dart':
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
+  'primitives/primary_button_words.dart':
+      "part of the PrimaryButton row: its label and the line under it",
+  'primitives/sent_tap.dart':
+      'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':

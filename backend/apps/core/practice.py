@@ -17,7 +17,7 @@ shown as here (they have no phone to drop), and never hold a table open alone: t
 last person leaving closes the table as before and their accounts go with it. A
 person joining a table whose every seat is taken takes a practice player's seat.
 
-**Accounts never pile up.** A table OWNS its practice accounts (``owned_account_ids``:
+**Accounts never pile up.** A table OWNS its practice accounts (``close_table``:
 seated now, or holding a seat in one of its games, whose results keep them), and
 every path that ends a table deletes them with it (``close_table``). A practice
 player taken off a table goes at once unless its games keep it. Tables are never
@@ -29,7 +29,7 @@ accounts alive at any moment are at most one table's seats per person, plus the
 ones finished games' results hold (which go with their table).
 
 ``settings.practice`` is written only here: the settings PATCH and a new table's
-settings never set or clear it (``strip_setting``).
+settings never set or clear it (``games.known_only``).
 
 Names are a fixed list of village things, never a person's name, so even an app
 that shows no "Practice" tag reads them as not people. No randomness here: the
@@ -39,7 +39,8 @@ tokens' style but outside the people's ten (``tokens.TOKENS``): a practice playe
 never takes a person's token, and an app that does not know the token draws a
 plain disc.
 
-Lock order: the caller holds the Lobby row (Lobby, then LobbyMember).
+Lock order: the caller holds the Lobby row (Lobby, then LobbyMember; a table that
+closes: Lobby, then its games, which are all over).
 """
 
 from __future__ import annotations
@@ -179,18 +180,9 @@ def _seat_one(lobby: Lobby, taken_names: set[str]) -> LobbyMember:
 
 
 def strip_setting(settings: Any) -> Any:
-    """``settings`` without ``practice``: only ``set_practice`` writes that key (the
-    settings PATCH and a new table's settings never set or clear it)."""
     if isinstance(settings, dict) and SETTING_KEY in settings:
         return {k: v for k, v in settings.items() if k != SETTING_KEY}
     return settings
-
-
-def owned_account_ids(lobby: Lobby) -> set[int]:
-    """The practice accounts this table owns: seated at it now, or holding a seat
-    in one of its games. Every path that ends the table deletes them with it."""
-    played = games.hooks_for(lobby).played_user_ids(lobby, USERNAME_PREFIX)
-    return member_user_ids(lobby) | played
 
 
 def _delete_accounts(ids: set[int]) -> None:
@@ -270,8 +262,13 @@ def make_room(lobby: Lobby) -> bool:
 
 def close_table(lobby: Lobby) -> None:
     """The table ends (the last person left): delete it, its games with it, and
-    every practice account it owns (``owned_account_ids``), seated or not."""
-    ids = owned_account_ids(lobby)
+    every practice account it owns: seated at it now, or holding a seat in one of
+    its games. The caller holds the Lobby row lock and the table is not playing.
+
+    Its games are locked before anything of them goes, as a game socket that closes
+    at the same moment locks its Game first and the player's row next."""
+    played = games.hooks_for(lobby).lock_games(lobby, USERNAME_PREFIX)
+    ids = member_user_ids(lobby) | played
     lobby.delete()
     _delete_accounts(ids)
     if ids:

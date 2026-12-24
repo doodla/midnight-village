@@ -121,6 +121,8 @@ class EndCard {
       ? null
       : tags.map((t) => t.rect).reduce((a, b) => b.top < a.top ? b : a);
 
+  Rect get nameRect => Rect.fromLTWH(rect.left, rect.top, rect.width, header);
+
   /// Where the name's letters lie: the header less its room each side. A
   /// ribbon pinned to the corner may lie over the header's end, never this.
   Rect get nameText => Rect.fromLTWH(

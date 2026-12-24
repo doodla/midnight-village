@@ -42,7 +42,7 @@ final class LocalStepsNotifierProvider
 }
 
 String _$localStepsNotifierHash() =>
-    r'69b3551d6af62eb623a54da6960013ce01ced89f';
+    r'817bffed256b11ec65b49cfa59d86c361c499240';
 
 abstract class _$LocalStepsNotifier extends $Notifier<StepRecord> {
   StepRecord build();
