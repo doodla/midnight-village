@@ -307,7 +307,7 @@ final class AuthenticatedClientProvider
 }
 
 String _$authenticatedClientHash() =>
-    r'f955372d59cafbbc03c300e042362a6faa97b244';
+    r'6544e735a60a0ed6b7ab57364915cd715653b87d';
 
 /// Manages authentication state.
 ///

@@ -6,6 +6,9 @@ until it has committed: otherwise a rollback would leave players told about
 something that never happened (and its timer cancelled). ``transaction.on_commit``
 runs at once when there is no open transaction.
 
+Every message to a group goes through here: a send that fails is logged, so a tap that
+worked is never answered with an error (``test_unsent_message_is_not_a_failed_tap.py``).
+
 Shared by every app (game logic, host handover, presence, durable timers).
 """
 

@@ -69,11 +69,28 @@ class GameService {
   /// Sends [request] (choose, ready, vote or the results ack) as it is.
   Future<StageReply> send(Door door, String gameId, StageRequest request) =>
       _stage(door, switch (request) {
-        ChooseRequest() => '/onuw/games/$gameId/action/',
-        ReadyRequest() => '/onuw/games/$gameId/ready/',
-        VoteRequest() => '/onuw/games/$gameId/vote/',
+        ChooseRequest() => _choose(gameId),
+        ReadyRequest() => _ready(gameId),
+        VoteRequest() => _vote(gameId),
         AckRequest() => '/onuw/games/$gameId/night-results/seen/',
       }, request.toJson());
+
+  static String _choose(String gameId) => '/onuw/games/$gameId/action/';
+  static String _ready(String gameId) => '/onuw/games/$gameId/ready/';
+  static String _vote(String gameId) => '/onuw/games/$gameId/vote/';
+
+  /// Asks ahead ([AuthenticatedClient.askAhead]) for the taps of [me]'s stage
+  /// and of the next. By the stage alone, so every phone asks the same.
+  void askAhead(GameMe me) {
+    final id = me.gameId;
+    final addresses = switch (me.phase) {
+      GamePhase.night => [_ready(id), _choose(id)],
+      GamePhase.discussion => [_ready(id), _vote(id)],
+      GamePhase.voting => [_vote(id)],
+      GamePhase.results => const <String>[],
+    };
+    addresses.forEach(_client.askAhead);
+  }
 
   Future<StageReply> _stage(
     Door door,
