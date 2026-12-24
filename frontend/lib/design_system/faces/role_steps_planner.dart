@@ -120,6 +120,15 @@ class _Planner {
       type = kind;
       if (_own() case final plan?) return plan;
     }
+    // A name wider than any room beside the portrait is set smaller there.
+    over = Space.xs;
+    for (final under in [false, true]) {
+      for (final kind in StepType.values.skip(shared.type.index)) {
+        type = kind;
+        final plan = _draw(_smallest * width, under: under, force: true);
+        if (_fits(plan)) return plan!;
+      }
+    }
     height = double.infinity;
     return _own() ?? _draw(_smallest * width, under: true, force: true)!;
   }

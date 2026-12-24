@@ -182,6 +182,7 @@ void main() {
       for (final (names, beside) in const [
         (['Christopherina Woods', 'Bartholomew Longname'], true),
         (['Maximilian', 'Clementine', 'Bernadette'], true),
+        (['Bartholomew Longname'], true),
         (['Ida', 'Cleo'], false),
       ]) {
         await _pumpFace(
@@ -345,6 +346,52 @@ void main() {
         await shell.close(tester);
       }
       expect(places, hasLength(1));
+    });
+  }
+
+  for (final text in const [1.0, 1.6]) {
+    testWidgets('360x640 x$text: one long name leaves the card its height and '
+        'its words beside the portrait', (tester) async {
+      _phone(tester, const Size(360, 640));
+      _textSize(tester, text);
+      Future<Size> tall(FaceTeam team, RoleId role) async {
+        await pumpSkinned(
+          tester,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320, maxHeight: 440),
+              child: HeldFace(
+                content: FaceContent([
+                  FacePage.role(team.steps(RoleText.of(role))),
+                ]),
+                page: 0,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(truncatedText(tester), isEmpty);
+        return tester.getSize(find.byType(HeldFace));
+      }
+
+      final short = await tall(
+        const FaceTeam.werewolves(['Ida']),
+        RoleId.werewolf,
+      );
+      for (final (team, role) in const [
+        (FaceTeam.werewolves(['Bartholomew Longname']), RoleId.werewolf),
+        (FaceTeam.masons(['Wilhelmina Thornbury']), RoleId.mason),
+      ]) {
+        expect(await tall(team, role), short);
+        final own = find.ancestor(
+          of: _inFace(find.text(NightCopy.you)).first,
+          matching: find.byType(StepCard),
+        );
+        expect(
+          tester.getRect(_inFace(find.text(RoleCopy.tonight))).left,
+          greaterThan(tester.getRect(own.first).right),
+        );
+      }
     });
   }
 
