@@ -31,7 +31,8 @@ commit.
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
   deadline; window 2 never closes before `night_min_window_seconds`.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
-  group just before the table's event (section 8); a tap's answer carries what was stored. A phone reads `/me/`
+  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
+  (section 8); a tap's answer carries what was stored. A phone reads `/me/`
   only when what it holds is behind what it hears.
 
 ## 2. Tables (core)
@@ -70,7 +71,8 @@ a prompt. `404` for an unknown game, `403` for someone who does not play in it.
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
-nothing. The socket's `me` is the same body (one builder, `own_view.me_body`).
+nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); the one a phone coming back is sent
+(section 8, `at`) also goes through the same look-up and the same refusals (`me.read_me`).
 
 ## 5. The night
 
@@ -130,14 +132,34 @@ Every event the table hears is a count, a window number, public identity or the 
 drops an event type it does not know, so an older instance never closes a socket over a newer event.
 
 **`me`: a player's own view,** sent when a stage opens, first in the batch, to each person of the game; never within
-a stage. It goes ONLY to that player's own group (`game_<id>_player_<user id>`), and the game socket forwards it only
+a stage, but for a phone that comes back behind the table (`at`, below). It goes ONLY to that player's own group (`game_<id>_player_<user id>`), and the game socket forwards it only
 to a socket signed in as that `player_id`; nothing of one player's is ever on the game's group
 (`backend/tests/onuw/test_own_view.py`, `test_contract_privacy.py`). A view that cannot be built is left out and
 the table's events still go; the phone then reads `/me/`.
 
-**`beat`: the heartbeat,** sent by each socket to its own phone, the same bytes for every socket of one table,
-nothing about anyone (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a
-frame lost on a live socket costs one read, never a stuck screen. The beat also runs the game's lazy repair.
+**`at`: where the phone was,** which it may add to a socket's address as it opens it, so the news comes on the line
+that just opened and not by a read on one that may be dead. What it is sent comes before the first beat, to that
+socket alone, and is a message it knows already.
+
+| Socket | `at` | Sent when | Message |
+|---|---|---|---|
+| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now |
+| game | `none`: no game loaded | always | the same |
+| lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
+
+This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
+start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.
+
+Anything else (no `at`, an unknown one, two of them) is answered with nothing: the socket opens as it does without it.
+The socket has joined its groups before it looks, so a stage or a deal that comes meanwhile is heard as an event; the
+phone keeps the later of two views (section 4), whatever order they come in. A view that cannot be built is left out,
+and the beat then tells the phone to read. Whether anything is sent depends on the stage and on who is in the game,
+never on a card (`test_game_socket_at.py`, `test_lobby_socket_at.py`, the two-deals tests).
+
+**`beat`: the heartbeat,** sent by each socket to its own phone as it opens and every `every` seconds (5; the token is
+read anew every 15), the same bytes for every socket of one table, nothing about anyone
+(`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
+socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
 **`player_left`:** on the lobby socket it carries `username`; on the game socket it carries `player_id`.
 

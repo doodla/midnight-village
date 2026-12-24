@@ -39,7 +39,8 @@ GRACE_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
 GONE_TOLD = "gone"
 
 # Who a grace timer is for when it is not one dropped player: the people who have not
-# opened the game and whose phone was away from the lobby at the deal, or was there.
+# opened the game and whose phone was away from the table at the deal, or was there:
+# at the table is a socket on the lobby or on any game of it (``presence.at_the_table``).
 # No account has these ids: a build that does not know them finds nobody to time.
 AWAY_AT_DEAL = 0
 HERE_AT_DEAL = -1

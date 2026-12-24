@@ -1,7 +1,8 @@
 """The server's deliberate leaks (tool/prove_guards.py; breaks_server.py ends with them):
 each one a two-deal test (backend/tests/privacy/test_two_deals.py, main's cases, or
 test_two_deals_viewers.py, the host and seat 1 holding every role) must see by its
-comparison failing, never by a word it looks for. One more a word scan catches."""
+comparison failing, never by a word it looks for. One more a word scan catches; the last two are an opening
+socket's view sent to the wrong person."""
 
 from breaks_kit import Break, Edit
 
@@ -10,6 +11,14 @@ TWO_DEALS = "backend/tests/privacy/test_two_deals.py"
 VIEWERS = "backend/tests/privacy/test_two_deals_viewers.py"
 SERIALIZERS = "backend/apps/onuw/serializers.py"
 ME_ANCHOR = '        data["vote_targets"] = self._vote_targets(instance)\n'
+GAME_SOCKET = "backend/apps/onuw/consumers.py"
+# The view an opening socket sends, past the check that it is its own player's.
+SENT_UNCHECKED = Edit(
+    GAME_SOCKET,
+    'await self.own_view({"me": view})',
+    'await self.send_json({"type": "me", "me": view})',
+    within="GameConsumer.connect",
+)
 PLAYERS_LIST = "backend/apps/onuw/views_read.py"
 PLAYERS = '        return Response({"players": players})'
 # The two-deal test's comparison, and only it, says this word: a scripted move refused
@@ -94,11 +103,13 @@ LEAKS: tuple[Break, ...] = (
         "/me/ answers with a header carrying the first werewolf's seat",
         Edit(
             "backend/apps/onuw/views.py",
-            "        return Response(me_body(game, player_role, all_player_roles))\n",
-            "        r = Response(me_body(game, player_role, all_player_roles))\n"
-            '        r["X-Table"] = str(next((i for i, pr in enumerate(all_player_roles)'
-            ' if pr.original_role == "Werewolf"), 0))\n'
-            "        return r\n",
+            "            return Response(me.read_me(game_id, request.user))\n",
+            "            r = Response(me.read_me(game_id, request.user))\n"
+            "            wolves = Game.objects.get(id=game_id).player_roles.filter("
+            'original_role="Werewolf")\n'
+            '            r["X-Table"] = str(min(wolves.values_list("seat", flat=True),'
+            " default=0))\n"
+            "            return r\n",
             within="GameMeView.get",
         ),
     ),
@@ -311,5 +322,47 @@ LEAKS: tuple[Break, ...] = (
             "[host-Villager-3-cover-small]",
         ),
         expect=LEARNS,
+    ),
+    Break(
+        name="L25_an_opening_socket_sent_another_players_view",
+        why="a phone back behind the table is sent the view of another seat",
+        edits=(
+            Edit(
+                GAME_SOCKET,
+                'me.read_me(self.game_id, self.scope["user"])',
+                "me.read_me(self.game_id, next(pr.user for pr in me.PlayerRole.objects"
+                ".filter(game_id=self.game_id).exclude(user_id=self.user_id)))",
+                within="GameConsumer._view_at_opening",
+            ),
+            SENT_UNCHECKED,
+        ),
+        tests=(TWO_DEALS,),
+        expect="not its own view",
+    ),
+    Break(
+        name="L26_a_bystanders_socket_sent_a_players_view",
+        why="someone who is not in the game opens its socket and is sent the first"
+        " seat's view",
+        edits=(
+            Edit(
+                GAME_SOCKET,
+                "if not is_player:",
+                "if is_player is None:",
+                within="GameConsumer.connect",
+            ),
+            Edit(
+                "backend/apps/onuw/me.py",
+                "        raise NotAPlayerError from error\n",
+                "        player_role = PlayerRole.objects.filter(game=game).first()\n"
+                "        if player_role is None:\n"
+                "            raise NotAPlayerError from error\n",
+                within="read_me",
+            ),
+            SENT_UNCHECKED,
+        ),
+        tests=(
+            "backend/tests/onuw/test_game_socket_at.py"
+            "::test_whoever_the_read_refuses_gets_no_view",
+        ),
     ),
 )
