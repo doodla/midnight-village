@@ -30,7 +30,7 @@ its line out.
 
 - Every hold in the kit is timed from the finger (`FingerTimedLongPress`), never by a timer.
 - A face of several pages shows them all at once, stacked: two dots and a second hold were found by nobody.
-- A role's art is never cropped: on a held face its window takes the art's own shape (`HeldFace`).
+- A role's art is never cropped: on a held face its window takes the art's own shape (`HeldFace`); a team's cards are the end board's, the art cut round the face, as wide as the card up to 1.8 to 1.
 
 ## The skin: one look, values from the skin
 

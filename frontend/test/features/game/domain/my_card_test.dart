@@ -103,6 +103,22 @@ void main() {
     expect(myCardOf(endStoryOf(outcome)!, stranger), isNull);
   });
 
+  test('on every recorded game: the card it ends on is the board\'s own, '
+      'portrait and strip, also for a Doppelganger whose card stayed', () {
+    var copied = 0;
+    for (final MapEntry(key: name, value: body) in toldResults().entries) {
+      final outcome = outcomeOf(body);
+      final story = endStoryOf(outcome)!;
+      for (final seat in outcome.seats) {
+        final mine = myCardOf(story, seat.id)!;
+        final board = story.last.players[seat.id]!;
+        expect(mine.last, board, reason: '$name ${seat.name}');
+        if (mine.moves.isEmpty && board.face != board.strip) copied++;
+      }
+    }
+    expect(copied, greaterThan(0));
+  });
+
   // The recording's own positions, not the app's reading of its steps: a
   // player has a move for each step after which another card lies before them.
   test('on every recorded game: a move for each time the card changed', () {

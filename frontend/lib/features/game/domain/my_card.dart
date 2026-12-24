@@ -35,13 +35,14 @@ class MyMove {
 /// The card dealt to a player and every step that moved what lay before them.
 @immutable
 class MyCard {
-  const MyCard({required this.dealt, required this.moves});
+  const MyCard({required this.dealt, required this.moves, required this.last});
 
   final StoryFace dealt;
   final List<MyMove> moves;
 
-  /// What lay before them once the night was over.
-  StoryFace get last => moves.isEmpty ? dealt : moves.last.held;
+  /// What lay before them once the night was over, as the board draws it: a
+  /// Doppelganger's card that stayed shows the role she copied.
+  final StoryFace last;
 }
 
 /// Null for someone who was dealt no card in this game.
@@ -51,6 +52,7 @@ MyCard? myCardOf(EndStory story, int playerId) {
   final me = PlayerPlace(playerId);
   return MyCard(
     dealt: dealt,
+    last: story.last.players[playerId]!,
     moves: [
       for (final step in story.steps)
         if (step.kind.moves)

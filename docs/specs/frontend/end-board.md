@@ -81,7 +81,7 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    board, that air would only stand open between two rows. Where the hanged,
    their votes and your card do not all fit, the votes win over your card and over an uncut card at the edge. The line
    over the foot (3a) takes its height from the window: with it, a few boards of five and six scroll a little.
-10. **The same places on every phone:** the line over the foot (3a) is as tall on all of them.
+10. **The same places on every phone:** the line over the foot (3a) is as tall on all of them, but for one set smaller to fit, which is as much shorter.
 
 ## 3a. Your own card's line
 
