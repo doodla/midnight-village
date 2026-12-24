@@ -14,6 +14,12 @@ extension WholePair on HeldTokens {
   /// session).
   bool get isWhole =>
       (access?.isNotEmpty ?? false) && (refresh?.isNotEmpty ?? false);
+
+  /// Whose sign-in it is: the refresh token's player, whom every renewal is
+  /// for; the access token's only when that one says nothing. Null when neither
+  /// does.
+  String? get owner =>
+      [refresh, access].nonNulls.map(tokenOwner).nonNulls.firstOrNull;
 }
 
 /// The session's JWT tokens: kept in memory, and in the platform's secure
@@ -119,30 +125,39 @@ class TokenStorage {
   /// Whether [read] may take the place of what this tab holds: while it holds
   /// a player, only that player's own pair.
   bool _mayHold(HeldTokens read) {
-    final mine = _ownerOf(_held);
-    if (mine == null) return true;
+    final held = _held;
+    if (held?.owner == null) return true;
     return read.access != null &&
         read.refresh != null &&
-        !_isAnothers(read, mine);
+        !_isAnothers(read, held);
   }
 
-  static Iterable<String> _owners(HeldTokens? tokens) =>
-      [tokens?.access, tokens?.refresh].nonNulls.map(tokenOwner).nonNulls;
-
-  static String? _ownerOf(HeldTokens? tokens) => _owners(tokens).firstOrNull;
-
-  static bool _isAnothers(HeldTokens tokens, String mine) =>
-      _owners(tokens).any((owner) => owner != mine);
+  /// Whether any part of [saved] is another player's than [mine]'s: a new name
+  /// in another tab, perhaps still being written. Not when it is [mine] itself,
+  /// parts of two players and all: no other tab has written since.
+  static bool _isAnothers(HeldTokens saved, HeldTokens? mine) {
+    final owner = mine?.owner;
+    if (owner == null || saved == mine) return false;
+    return [
+      saved.access,
+      saved.refresh,
+    ].nonNulls.map(tokenOwner).nonNulls.any((other) => other != owner);
+  }
 
   /// After a change to storage that left [owner]'s tokens there (null: none):
   /// if this tab's player changed meanwhile, it may have ended on top of that
-  /// change, so what the tab holds is written again.
+  /// change, so what the tab holds is written again, until it is still the
+  /// tab's player once written.
   Future<void> _putRight(String? owner) async {
     final held = _held;
-    if (held == null || _ownerOf(held) == owner) return;
-    if (!held.isWhole) return _delete();
-    await _storage.write(key: _accessTokenKey, value: held.access);
-    await _storage.write(key: _refreshTokenKey, value: held.refresh);
+    if (held == null || held.owner == owner) return;
+    if (held.isWhole) {
+      await _storage.write(key: _accessTokenKey, value: held.access);
+      await _storage.write(key: _refreshTokenKey, value: held.refresh);
+    } else {
+      await _delete();
+    }
+    return _putRight(held.owner);
   }
 
   Future<void> _delete() => Future.wait([
@@ -182,23 +197,26 @@ class TokenStorage {
     required String refreshToken,
   }) async {
     logger.d('TokenStorage.saveTokens');
-    final before = _ownerOf(_held);
+    final before = _held;
     final tokens = (access: accessToken, refresh: refreshToken);
     _version++;
     _held = tokens;
-    if (before == null || before != _ownerOf(tokens)) {
+    if (before?.owner == null || before?.owner != tokens.owner) {
       return _write(accessToken, refreshToken);
     }
-    unawaited(_writeRenewed(before, accessToken, refreshToken));
+    unawaited(_writeRenewed(before, tokens));
   }
 
-  /// Never fails.
-  Future<void> _writeRenewed(String mine, String access, String refresh) async {
+  /// Never fails. Storage is looked at before each write: that narrows the gap
+  /// in which another tab's new name is written over, it does not close it.
+  Future<void> _writeRenewed(HeldTokens? before, HeldTokens renewed) async {
     try {
-      if (_isAnothers(await saved, mine)) return;
-      await _storage.write(key: _accessTokenKey, value: access);
-      await _storage.write(key: _refreshTokenKey, value: refresh);
-      await _putRight(mine);
+      if (_isAnothers(await saved, before)) return;
+      await _storage.write(key: _accessTokenKey, value: renewed.access);
+      if (!_isAnothers(await saved, before)) {
+        await _storage.write(key: _refreshTokenKey, value: renewed.refresh);
+      }
+      await _putRight(renewed.owner);
     } catch (e) {
       logger.w('TokenStorage: a renewed sign-in is not saved: $e');
     }
@@ -230,11 +248,11 @@ class TokenStorage {
   /// stays, and is not held until this tab is to [follow] it: what the old
   /// player's screen still sends is not signed as that one.
   Future<void> deleteTokens() async {
-    final mine = _ownerOf(_held);
+    final mine = _held;
     _version++;
     _held = (access: null, refresh: null);
     try {
-      if (mine != null && _isAnothers(await saved, mine)) return;
+      if (_isAnothers(await saved, mine)) return;
       await _delete();
       await _putRight(null);
     } catch (_) {

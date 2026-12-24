@@ -309,6 +309,45 @@ void main() {
     _expectSaved(browser, _ann, 'Ann');
   });
 
+  for (final (half, written, kept) in [
+    ('one token written', ['access_token'], false),
+    ('both tokens written', ['access_token', 'refresh_token'], false),
+    (
+      'both written, on a browser that keeps all as it is',
+      ['access_token', 'refresh_token'],
+      true,
+    ),
+  ]) {
+    test('a save that stopped halfway ($half), its sign-in refused: asked '
+        'once, then signed out', () async {
+      final ended = OneBrowser.signIn(_bob, 'Bob', ends: _over);
+      final browser = OneBrowser({
+        ...anns,
+        for (final key in written) key: ended[key]!,
+      });
+      final before = {...browser.saved};
+      final a = _App(browser);
+      a.http.answer('POST', _renew, null, status: 401, offContract: true);
+      if (kept) {
+        when(
+          () => a._tab.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((_) async {});
+        when(
+          () => a._tab.delete(key: any(named: 'key')),
+        ).thenAnswer((_) async {});
+      }
+      await a.open();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+
+      expect(a.http.requests.where((r) => r.path == _renew), hasLength(1));
+      expect(a.shows, isA<AuthUnauthenticated>());
+      expect(browser.saved, kept ? before : isEmpty);
+    });
+  }
+
   test('asked again who it is while another is saved: the tab follows the '
       'saved one', () async {
     final browser = OneBrowser(anns);

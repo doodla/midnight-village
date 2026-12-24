@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/storage/token_claims.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -277,6 +278,110 @@ void main() {
       expect(browser.saved['refresh_token'], refresh);
       await tab.tokens.dispose();
     });
+
+    test('two new names while a renewal\'s late write is put right: the last '
+        'one is saved, whole', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final tab = browser.tab();
+      await tab.tokens.accessToken;
+      var slow = '1';
+      final waiting = <Completer<void>>[];
+      when(
+        () => tab.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((i) async {
+        final value = i.namedArguments[#value] as String;
+        if (tokenOwner(value) == slow) {
+          waiting.add(Completer<void>());
+          await waiting.last.future;
+        }
+        browser.saved[i.namedArguments[#key] as String] = value;
+      });
+      Future<void> signIn(int user) => tab.tokens.saveTokens(
+        accessToken: tokenOf(user, 'a'),
+        refreshToken: tokenOf(user, 'r'),
+      );
+      Future<void> land() async {
+        waiting.removeAt(0).complete();
+        await pumpEventQueue();
+      }
+
+      await signIn(1);
+      await pumpEventQueue();
+      await land();
+      await signIn(2);
+      slow = '2';
+      await land();
+      await signIn(3);
+      while (waiting.isNotEmpty) {
+        await land();
+      }
+
+      expect(tokenOwner(browser.saved['access_token']!), '3');
+      expect(tokenOwner(browser.saved['refresh_token']!), '3');
+      await tab.tokens.dispose();
+    });
+
+    test('another tab takes a new name before a renewal\'s first write lands: '
+        'its second one stays away', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final (tab, other) = (browser.tab(), browser.tab());
+      await tab.tokens.accessToken;
+      final slow = Completer<void>();
+      when(
+        () => tab.write(
+          key: 'access_token',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((i) async {
+        await slow.future;
+        browser.saved['access_token'] = i.namedArguments[#value] as String;
+      });
+
+      await tab.tokens.saveTokens(
+        accessToken: tokenOf(1, 'new'),
+        refreshToken: tokenOf(1, 'newer'),
+      );
+      await pumpEventQueue();
+      await other.tokens.saveTokens(
+        accessToken: tokenOf(2, 'a'),
+        refreshToken: tokenOf(2, 'r'),
+      );
+      slow.complete();
+      await pumpEventQueue();
+
+      expect(browser.saved['refresh_token'], tokenOf(2, 'r'));
+      await tab.tokens.dispose();
+      await other.tokens.dispose();
+    });
+
+    for (final (what, change)
+        in <(String, Future<void> Function(TokenStorage))>[
+          ('goes', (tokens) => tokens.deleteTokens()),
+          (
+            'is renewed',
+            (tokens) => tokens.saveTokens(
+              accessToken: tokenOf(1, 'new'),
+              refreshToken: tokenOf(1, 'newer'),
+            ),
+          ),
+        ]) {
+      test('another tab has written half of a new name when this one\'s player '
+          '$what: that half stays', () async {
+        final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+        final tab = browser.tab();
+        await tab.tokens.accessToken;
+        browser.saved['access_token'] = tokenOf(2, 'a');
+
+        await change(tab.tokens);
+        await pumpEventQueue();
+
+        expect(browser.saved['access_token'], tokenOf(2, 'a'));
+        await tab.tokens.dispose();
+      });
+    }
 
     test('delete: gone from memory at once and from storage', () async {
       final device = _Device(_saved);

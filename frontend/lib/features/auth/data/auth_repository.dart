@@ -57,7 +57,7 @@ class AuthRepository {
   /// Always one player's, whole: another tab saves a new name one part after
   /// another, so parts of two players are looked at again
   /// ([_lookAgain]) before they are believed.
-  Future<User?> tryRestoreSession() => _restore(_looks);
+  Future<User?> tryRestoreSession() => _restore(_looks, {});
 
   /// How often, and after how long each, a saved account in parts is read
   /// again: a save takes some milliseconds.
@@ -69,12 +69,19 @@ class AuthRepository {
   ///
   /// An older try's late answer (the player asked for another meanwhile) changes
   /// nothing once this tab holds another player ([SameSignIn.isStill]).
-  Future<User?> _restore(int looks, [HeldTokens? saved]) async {
+  ///
+  /// [asked] are the refresh tokens this try has asked the server about: none
+  /// is asked about twice, so it ends whatever storage holds or keeps.
+  Future<User?> _restore(
+    int looks,
+    Set<String> asked, [
+    HeldTokens? saved,
+  ]) async {
     String? renewing;
     try {
       if (saved == null &&
           _tokenStorage.held == (access: null, refresh: null)) {
-        return await _restore(looks, await _tokenStorage.saved);
+        return await _restore(looks, asked, await _tokenStorage.saved);
       }
       final hasTokens = saved?.isWhole ?? await _tokenStorage.hasTokens;
       if (!hasTokens) {
@@ -91,7 +98,7 @@ class AuthRepository {
       var user = await _userStorage.getUser();
       if (user == null && looks > 0) {
         await Future<void>.delayed(_lookAgain);
-        return await _restore(looks - 1, saved);
+        return await _restore(looks - 1, asked, saved);
       }
       if (user == null) {
         logger.w('User data missing or invalid, clearing session');
@@ -108,7 +115,7 @@ class AuthRepository {
       if (!accessIsTheirs || (id != null && id != user.id)) {
         if (looks > 0) {
           await Future<void>.delayed(_lookAgain);
-          return await _restore(looks - 1, await _tokenStorage.saved);
+          return await _restore(looks - 1, asked, await _tokenStorage.saved);
         }
         // Left so by an interrupted save: the sign-in is the account (its seat
         // is the server's); only the name kept beside it was another's.
@@ -123,6 +130,10 @@ class AuthRepository {
         );
       }
 
+      if (asked.contains(refreshToken)) {
+        logger.w('The saved sign-in is one already asked about: let go of');
+        return null;
+      }
       if (saved != null) _tokenStorage.follow(saved);
 
       final expiry = access == null ? null : accessTokenExpiry(access);
@@ -135,9 +146,10 @@ class AuthRepository {
 
       logger.d('Access token expired, renewing...');
       renewing = refreshToken;
+      asked.add(refreshToken);
       final tokens = await _authService.refreshToken(refreshToken);
       if (!await _tokenStorage.isStill(refreshToken)) {
-        return await _restore(_looks);
+        return await _restore(_looks, asked);
       }
       await _tokenStorage.saveTokens(
         accessToken: tokens.access,
@@ -149,9 +161,9 @@ class AuthRepository {
       // The server refused the saved tokens: the account is gone.
       logger.w('Session refused: $e');
       if (renewing != null && !await _tokenStorage.isStill(renewing)) {
-        return await _restore(_looks);
+        return await _restore(_looks, asked);
       }
-      return await _cleanupSession() ? null : await _restore(_looks);
+      return await _cleanupSession() ? null : await _restore(_looks, asked);
     } on ApiException catch (e) {
       // No usable answer: the account is kept, and asked about again.
       logger.w('Session not restored yet: $e');
@@ -244,8 +256,7 @@ class AuthRepository {
   /// Clears this tab's account, and the saved one when it is the same: false
   /// when another tab has saved another player's, which stays.
   Future<bool> _cleanupSession() async {
-    final access = _tokenStorage.held?.access;
-    final mine = access == null ? null : tokenOwner(access);
+    final mine = _tokenStorage.held?.owner;
     if (mine != null) {
       final saved = await _userStorage.getUser();
       if (saved != null && '${saved.id}' != mine) {
