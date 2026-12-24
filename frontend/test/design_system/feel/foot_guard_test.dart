@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/feel/double_press.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
@@ -37,8 +38,17 @@ class _Table {
   final bool? byHand;
   final presses = <String>[];
 
+  /// Where the tap of the last screen's button is.
+  var tap = ButtonTap.rest;
+
   /// What the next screen's first frame costs to build.
   var slow = Duration.zero;
+
+  Widget _button(String stage, ButtonTap tap) => PrimaryButton(
+    label: Words.forTest(stage),
+    tap: tap,
+    onPressed: () => presses.add(stage),
+  );
 
   Widget _screen(String stage) => Column(
     children: [
@@ -67,10 +77,10 @@ class _Table {
           name: ScreenPart.foot,
           child: SizedBox(
             width: 300,
-            child: PrimaryButton(
-              label: Words.forTest(stage),
-              onPressed: () => presses.add(stage),
-            ),
+            // The next one as 08's ready: a double tap is one tap.
+            child: stage == 'next'
+                ? DoublePressOnce(child: _button(stage, ButtonTap.rest))
+                : _button(stage, tap),
           ),
         ),
     ],
@@ -159,6 +169,20 @@ void main() {
     }
   }
 
+  testWidgets('a press let go is not the first half of a double tap', (
+    tester,
+  ) async {
+    final table = await _changed(tester);
+    await tester.pump(_ms * 400);
+    await table.press(tester.getCenter(table.button));
+    expect(table.presses, isEmpty);
+    await tester.pump(_ms * 20);
+    await table.press(tester.getCenter(table.button));
+    expect(table.presses, ['next'], reason: 'pressed again, and heard');
+    await table.press(tester.getCenter(table.button));
+    expect(table.presses, ['next'], reason: 'the double tap is one');
+  });
+
   testWidgets('everything but the foot answers from the first frame', (
     tester,
   ) async {
@@ -230,6 +254,55 @@ void main() {
       await tester.pump(_ms * 400);
       await table.show('next');
       table.presses.clear();
+      await table.press(tester.getCenter(table.button));
+      expect(table.presses, isEmpty);
+    });
+
+    testWidgets('"Try again" is their press, for one change', (tester) async {
+      final table = _Table(tester, change: TableChanges.dawn)
+        ..tap = ButtonTap.lost;
+      await table.show('last');
+      await table.press(tester.getCenter(find.byType(PrimaryButton)));
+      expect(table.presses, ['last']);
+      table.tap = ButtonTap.sendingAgain;
+      await table.show('last');
+      await tester.pump(_ms * 400);
+      await table.show('next');
+      await table.press(tester.getCenter(table.button));
+      expect(table.presses, ['last', 'next']);
+      await tester.pump(const Duration(seconds: 3));
+      table.tap = ButtonTap.rest;
+      await table.show('last');
+      await table.press(
+        tester.getCenter(find.widgetWithText(PrimaryButton, 'last')),
+      );
+      expect(table.presses, ['last', 'next'], reason: 'this one is not');
+    });
+
+    testWidgets('a press on the button held down for a tap on its way adds '
+        'nothing to that tap and takes nothing from it', (tester) async {
+      final table = _Table(tester, change: TableChanges.dawn);
+      await table.show('last');
+      await table.press(tester.getCenter(find.byType(PrimaryButton)));
+      table.tap = ButtonTap.sending;
+      await table.show('last');
+      await table.press(tester.getCenter(find.byType(PrimaryButton)));
+      expect(table.presses, ['last']);
+      await tester.pump(_ms * 400);
+      await table.show('next');
+      await table.press(tester.getCenter(table.button));
+      expect(table.presses, ['last', 'next']);
+    });
+
+    testWidgets('a press on a held button alone brought no change', (
+      tester,
+    ) async {
+      final table = _Table(tester, change: TableChanges.dawn)
+        ..tap = ButtonTap.sending;
+      await table.show('last');
+      await table.press(tester.getCenter(find.byType(PrimaryButton)));
+      await tester.pump(_ms * 400);
+      await table.show('next');
       await table.press(tester.getCenter(table.button));
       expect(table.presses, isEmpty);
     });

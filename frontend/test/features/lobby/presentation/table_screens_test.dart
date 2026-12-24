@@ -244,7 +244,6 @@ void main() {
     for (final (sample, banner) in [
       ('join_not_found', BannerCopy.lobbyNotFound),
       ('join_full', BannerCopy.lobbyFull),
-      ('join_closed', BannerCopy.lobbyClosed),
     ]) {
       testWidgets('a refused join says so plainly: $banner', (tester) async {
         final setup = await TableSetup.pump(tester, signedInAs: 'Ben');

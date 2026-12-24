@@ -60,7 +60,7 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
   (`TableChanges.boardLands`), never a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
-- **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.
+- **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
 - **Vote (09):** a pick lifts its row; a given vote is stamped; others giving theirs move the count, and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
