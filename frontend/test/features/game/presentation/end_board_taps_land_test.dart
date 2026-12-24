@@ -24,7 +24,6 @@ const _signsOnly = HealTiming(
   maxRetry: Duration(hours: 1),
 );
 
-/// What brings the tap back.
 enum _Sign { network, socket, backoff }
 
 const _second = Duration(seconds: 1);

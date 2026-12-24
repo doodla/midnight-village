@@ -365,7 +365,6 @@ final tableSendingsProvider = NotifierProvider<TableSendings, TableSending?>(
   TableSendings.new,
 );
 
-/// What one sending brought.
 class _Reply {
   const _Reply.of(this.value) : error = null;
   const _Reply.failed(Object this.error) : value = null;

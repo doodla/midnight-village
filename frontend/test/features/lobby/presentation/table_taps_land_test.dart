@@ -24,7 +24,6 @@ const _signsOnly = HealTiming(
   maxRetry: Duration(hours: 1),
 );
 
-/// What brings the tap back.
 enum _Sign { network, socket, backoff }
 
 const _second = Duration(seconds: 1);
@@ -81,7 +80,6 @@ Future<void> _tapLeave(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// [time] passes, a second at a time.
 Future<void> _wait(WidgetTester tester, int seconds) async {
   for (var i = 0; i < seconds; i++) {
     await tester.pump(_second);

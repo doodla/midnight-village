@@ -30,14 +30,12 @@ abstract class Resending<R, O> {
 
   final HealTiming _timing;
 
-  /// Sends it once more.
   final Future<R> Function() _post;
 
   /// The server's answer, once; nothing is sent after it.
   final void Function(R) _onAnswer;
   final void Function(bool lost) _onLost;
 
-  /// It has become [stuck].
   final void Function() _onStuck;
 
   /// Whether [reply] is an answer: nothing is sent after it.
@@ -261,6 +259,5 @@ abstract class Resending<R, O> {
   /// No further sending is made ([noMore]), or it is over.
   bool get isLast => _last || _ended;
 
-  /// How many sendings have been made.
   int get sent => _sent;
 }
