@@ -68,6 +68,7 @@ class FieldRecorder implements PerfRecorder {
   final sockets = <SocketRecord>[];
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
+  final lostTaps = LostTaps();
 
   /// The frames drawn while a change of screen moved, per declared change
   /// (`PhaseChange.name`): kept here, not sent (the server's summary has no
@@ -132,6 +133,7 @@ class FieldRecorder implements PerfRecorder {
     sockets.clear();
     screens.clear();
     frames.clear();
+    lostTaps.clear();
     moves.clear();
     _moving.clear();
     _down.clear();
@@ -296,6 +298,12 @@ class FieldRecorder implements PerfRecorder {
     tap.madePlayerRequest = true;
     return _RequestMark(this, tap);
   }
+
+  @override
+  void tapLost(PlayerTap kind) => lostTaps.add(lostTaps.lost, kind);
+
+  @override
+  void tapLanded(PlayerTap kind) => lostTaps.add(lostTaps.landed, kind);
 
   void _answered(HttpRecord record) {
     _activity(record.doneAt!);

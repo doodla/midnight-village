@@ -49,7 +49,9 @@ class _HttpMark implements HttpMark {
     _record.doneAt = _recorder.now();
     final options = answer?.requestOptions ?? failure?.requestOptions;
     if (options != null) _name(options);
-    _record.status ??= answer?.statusCode ?? failure?.response?.statusCode;
+    _record
+      ..status ??= answer?.statusCode ?? failure?.response?.statusCode
+      ..dropped = failure?.type == DioExceptionType.cancel;
     if (_record.serverTotal == null && answer != null) {
       final timing = serverTiming(answer.headers.value('server-timing'));
       _record

@@ -10,7 +10,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `vocabulary.py` (screens, controls, socket events, routes with ids as `·`). Of the phone it
   keeps the kind ("android chrome", in `device`), coarse numbers, the `renderer` ("skwasm" or
   "canvaskit"), `isolated` (a boolean) and `fallback` (only `wasm_start_failed`); of the play,
-  `stalls` (tasks and frames of 1 s or more, the worst) and `restart` (the last game's page
+  `failed` (per request, no answer or a server error), `lost_taps` (per kind of tap, lost
+  and landed later), `stalls` (tasks and frames of 1 s or more, the worst) and `restart` (the last game's page
   `died`, `reloaded` or `discarded`). 8 KB at most
   (413), not a summary or too deep is 400, limited per address (`field_summary`, 600 an hour).
   Rows are stamped to the hour; one statement clears rows older than 30 days and all but the

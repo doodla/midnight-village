@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FrameTiming;
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
 import 'package:midnight_village/core/perf/field_summary.dart';
@@ -16,6 +17,8 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import '../../helpers/finger.dart';
 import '../../helpers/shell_setup.dart';
 import 'perf_kit.dart';
+
+const vote = 'https://api.example/api/onuw/games/7/vote/';
 
 /// The test's clock, as the page's: ms on the fake clock.
 double _now(WidgetTester tester) =>
@@ -239,6 +242,82 @@ void main() {
         'gap_s': 5.0,
       },
     ]);
+  });
+
+  group('what failed', () {
+    /// One request that ends as [failure] says, or answers 200.
+    Future<void> ask(FieldRecorder r, String path, [DioException? failure]) {
+      final mark = r.httpQueued()!
+        ..left(RequestOptions(method: 'POST', path: path));
+      final sent = failure == null
+          ? Future<void>.value()
+          : Future<void>.error(failure);
+      if (failure == null) mark.arrived(200, const {});
+      return mark.watch(sent).then((_) {}, onError: (_) {});
+    }
+
+    DioException ends(DioExceptionType type, [int? status]) {
+      final options = RequestOptions(method: 'POST', path: vote);
+      return DioException(
+        requestOptions: options,
+        type: type,
+        response: status == null
+            ? null
+            : Response(requestOptions: options, statusCode: status),
+      );
+    }
+
+    test('a request with no answer and one the server failed are counted per '
+        'path; a refusal and one the app gave up are not', () async {
+      final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
+      await ask(r, vote);
+      await ask(r, vote, ends(DioExceptionType.receiveTimeout));
+      await ask(r, vote, ends(DioExceptionType.connectionError));
+      await ask(r, vote, ends(DioExceptionType.badResponse, 503));
+      await ask(r, vote, ends(DioExceptionType.badResponse, 409));
+      await ask(r, vote, ends(DioExceptionType.cancel));
+
+      final summary = fieldSummary(r, commit: 'faf62a1', end: 'hidden')!;
+
+      expect(summary['failed'], {
+        'POST /api/onuw/games/·/vote/': {'no_answer': 2, 'server_error': 1},
+      });
+    });
+
+    test('a lost tap and one that landed later are counted by kind, then '
+        'forgotten once sent', () async {
+      final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null)
+        ..tapLost(PlayerTap.vote)
+        ..tapLost(PlayerTap.vote)
+        ..tapLanded(PlayerTap.vote)
+        ..tapLost(PlayerTap.ready);
+      await ask(r, vote);
+
+      expect(fieldSummary(r, commit: 'faf62a1', end: 'hidden')!['lost_taps'], {
+        'vote': {'lost': 2, 'landed': 1},
+        'ready': {'lost': 1},
+      });
+
+      r.clear();
+      await ask(r, vote);
+      final after = fieldSummary(r, commit: 'faf62a1', end: 'hidden')!;
+      expect(after.keys, isNot(contains('lost_taps')));
+      expect(after.keys, isNot(contains('failed')));
+    });
+
+    test('the server knows every kind of tap and both counts', () {
+      expect({
+        for (final kind in PlayerTap.values) kind.name,
+      }, quotedWords(serverFile('apps/observe/vocabulary.py'), 'LOST_TAPS'));
+      expect(
+        quotedWords(serverFile('apps/observe/summary.py'), 'LOST_COUNTS'),
+        {'lost', 'landed'},
+      );
+      expect(
+        quotedWords(serverFile('apps/observe/summary.py'), 'FAILED_COUNTS'),
+        {'no_answer', 'server_error'},
+      );
+    });
   });
 
   test('nothing tapped or asked for is no summary', () {

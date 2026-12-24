@@ -151,8 +151,16 @@ def _many(n: int, word: str) -> str:
 
 
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Phones that froze for a second or more, and pages that came back mid-game."""
+    """Taps lost, requests that failed, phones that froze for a second or more, and
+    pages that came back mid-game."""
     out = []
+    for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
+        out.append(f"  taps lost, {kind}: {n['lost']}; landed later: {n['landed']}")
+    for path, n in ((part.get("failed") or {}).get("by") or {}).items():
+        out.append(
+            f"  failed, {path}: no answer {n['no_answer']}, "
+            f"server error {n['server_error']}"
+        )
     stalls = part.get("stalls") or {}
     if stalls.get("measured"):
         line = (
