@@ -102,7 +102,7 @@ def authenticated_client(api_client: APIClient, user: AbstractUser) -> APIClient
 @pytest.fixture(autouse=True)
 def _auto_mock_timer_schedule(request: pytest.FixtureRequest) -> Generator[None]:
     """
-    Patch ``apps.core.timers.schedule`` to be a no-op for ALL tests.
+    Patch ``apps.core.timers.schedule`` and ``schedule_all`` to be no-ops for ALL tests.
 
     This prevents real threading.Timer threads from being spawned during the
     test run, avoiding flaky race conditions and leaked threads.
@@ -114,7 +114,10 @@ def _auto_mock_timer_schedule(request: pytest.FixtureRequest) -> Generator[None]
         yield
         return
 
-    with patch("apps.core.timers.schedule"):
+    with (
+        patch("apps.core.timers.schedule"),
+        patch("apps.core.timers.schedule_all"),
+    ):
         yield
 
 
