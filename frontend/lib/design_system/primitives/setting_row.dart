@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/press.dart';
 import '../layout/space.dart';
+import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'fit_line.dart';
@@ -100,10 +101,8 @@ class PaperSwitch extends StatelessWidget {
     final night = context.skin.night;
     return SizedBox.fromSize(
       size: size,
-      child: PaperPiece(
-        part: PaperPart.nameTag,
+      child: _Slip(
         id: #paperSwitch,
-        level: true,
         press: press,
         child: AnimatedAlign(
           duration: Motion.within(context, Motion.quick),
@@ -119,12 +118,19 @@ class PaperSwitch extends StatelessWidget {
                   )
                 : SizedBox.square(
                     dimension: _disc,
-                    child: PaperPiece(
-                      part: PaperPart.disc,
-                      id: #paperSwitchOff,
-                      fill: night.quietText,
-                      child: const SizedBox.expand(),
-                    ),
+                    child: context.dress.isPaper
+                        ? PaperPiece(
+                            part: PaperPart.disc,
+                            id: #paperSwitchOff,
+                            fill: night.quietText,
+                            child: const SizedBox.expand(),
+                          )
+                        : DecoratedBox(
+                            decoration: ShapeDecoration(
+                              shape: const CircleBorder(),
+                              color: night.quietText,
+                            ),
+                          ),
                   ),
           ),
         ),
@@ -142,10 +148,8 @@ class SlipWord extends StatelessWidget {
   final Animation<double>? press;
 
   @override
-  Widget build(BuildContext context) => PaperPiece(
-    part: PaperPart.nameTag,
+  Widget build(BuildContext context) => _Slip(
     id: word,
-    level: true,
     press: press,
     child: ConstrainedBox(
       constraints: BoxConstraints(minWidth: PaperSwitch.size.width),
@@ -158,10 +162,38 @@ class SlipWord extends StatelessWidget {
           word,
           textAlign: TextAlign.center,
           style: context.skin.typography.buttonLabelSmall.copyWith(
-            color: PaperPiece.inkOf(context, PaperPart.nameTag),
+            color: context.dress.isPaper
+                ? PaperPiece.inkOf(context, PaperPart.nameTag)
+                : context.skin.night.text,
           ),
         ),
       ),
     ),
   );
+}
+
+/// What a control is cut from: navy paper, or a plain navy pill.
+class _Slip extends StatelessWidget {
+  const _Slip({required this.id, required this.child, this.press});
+
+  final Object id;
+  final Widget child;
+  final Animation<double>? press;
+
+  @override
+  Widget build(BuildContext context) => context.dress.isPaper
+      ? PaperPiece(
+          part: PaperPart.nameTag,
+          id: id,
+          level: true,
+          press: press,
+          child: child,
+        )
+      : DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            color: context.skin.night.panel,
+          ),
+          child: child,
+        );
 }

@@ -92,7 +92,8 @@ const inventory = <PartEntry>[
     'SettingRow / PaperSwitch / SlipWord',
     'primitives/setting_row.dart',
     part: PaperPart.nameTag,
-    plain: 'none: the settings are on a sheet of paper in every dress',
+    plain:
+        'the same row; the slot and the slip are plain navy pills, the disc a plain circle',
     paper:
         'the setting\'s name in ink on the sheet; at the end of its row a navy slot with a disc in it (on: light, at the right, with the tick; off: dim, at the left, bare), or a word on a navy slip',
   ),
