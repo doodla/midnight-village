@@ -52,9 +52,8 @@ FaceContent _myNight(String name) =>
 
 List<String> _lines(FacePage page) => page.lines;
 
-/// The picture on [page] shows a card for each of [names] and no other, and
-/// [alone] where they would stand.
-void _expectPartners(FacePage page, List<String> names, [String? alone]) {
+/// The picture on [page] shows a card for each of [names] and no other.
+void _expectPartners(FacePage page, List<String> names) {
   final act = page.steps!.act;
   expect(
     [
@@ -62,11 +61,6 @@ void _expectPartners(FacePage page, List<String> names, [String? alone]) {
         if (piece is CardPiece) piece.label,
     ],
     names,
-    reason: page.name,
-  );
-  expect(
-    act.whereType<WordPiece>().where((word) => word.alone).firstOrNull?.word,
-    alone,
     reason: page.name,
   );
 }
@@ -207,9 +201,9 @@ void main() {
       }
     });
 
-    test('nobody to show: a lone Werewolf and a lone Mason are "Only you", a '
-        'Minion with no Werewolves reads "No Werewolves", over the usual '
-        'words; no card for anybody', () {
+    test('nobody to show: the answer comes first ("Only you", "No '
+        'Werewolves"), then only what still applies, and nothing is asked; no '
+        'card for anybody', () {
       FacePage alone(String prompt) {
         final me = recordedMe(prompt);
         for (final entry in (me['night_results'] as List).cast<Map>()) {
@@ -218,32 +212,65 @@ void main() {
         return NightReport.fromMe(me).you(ChoosePrompt.fromMe(me)).pages.single;
       }
 
-      for (final (prompt, role, word) in const [
-        ('me_choose_prompt_werewolf_lone', RoleId.werewolf, NightCopy.onlyYou),
-        ('me_choose_prompt_mason', RoleId.mason, NightCopy.onlyYou),
-        ('me_choose_prompt_minion', RoleId.minion, NightCopy.noWerewolves),
+      for (final (prompt, role, words) in const [
+        (
+          'me_choose_prompt_werewolf_lone',
+          RoleId.werewolf,
+          [
+            NightCopy.onlyYou,
+            'You may look at 1 of the 3 cards in the center.',
+          ],
+        ),
+        (
+          'me_choose_prompt_mason',
+          RoleId.mason,
+          [
+            NightCopy.onlyYou,
+            "The other card went to the center. You don't look.",
+          ],
+        ),
+        ('me_choose_prompt_minion', RoleId.minion, [NightCopy.noWerewolves]),
       ]) {
         final page = alone(prompt);
         final inGame = NightReport.fromMe(recordedMe(prompt)).inGame;
-        _expectPartners(page, [], word);
-        expect(
-          page.lines,
-          RoleText.of(role, inGame: inGame).lines,
-          reason: role.name,
-        );
-        expect(page.spoken, contains(word));
+        final dealt = RoleText.of(role, inGame: inGame);
+        _expectPartners(page, []);
+        expect(page.steps!.text.night.lines, words, reason: role.name);
+        expect(page.steps!.text.wins.lines, dealt.wins.lines);
+        expect(page.steps!.text.morning.lines, dealt.morning.lines);
+        for (final line in words.skip(1)) {
+          expect(dealt.night.lines.single, endsWith(line), reason: role.name);
+        }
+        expect(words.first.allMatches(page.spoken), hasLength(1));
+        expect(page.spoken, isNot(contains('?')));
         expect(page.spoken, isNot(contains(' were')));
         expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
       }
     });
 
-    test('a lone Werewolf\'s card has the three center cards beside "Only '
-        'you", face down; nobody else\'s has', () {
+    test('the Insomniac\'s own card lies face down until she has looked: a '
+        'face there would read as what she saw; 04 and the sheet show the '
+        'example', () {
+      const at = CardPiece(null, label: NightCopy.you);
+      final dealt = FaceContent.roleText(RoleId.insomniac).pages.single;
+      for (final live in [
+        RoleSteps.of(RoleId.insomniac, live: true),
+        RoleSteps(
+          RoleText.copied(RoleId.insomniac),
+          act: RoleSteps.actOf(RoleId.insomniac, live: true),
+        ),
+      ]) {
+        expect(live.act.last, at);
+      }
+      for (final steps in [dealt.steps!, RoleSteps.sheet(RoleId.insomniac)]) {
+        expect((steps.act.last as CardPiece).role, isNotNull);
+      }
+    });
+
+    test('a lone Werewolf\'s card has the three center cards, face down; '
+        'nobody else\'s has', () {
       final lone = _you('me_choose_prompt_werewolf_lone').pages.single;
-      expect(lone.steps!.act, const [
-        WordPiece(NightCopy.onlyYou, alone: true),
-        CenterPiece(),
-      ]);
+      expect(lone.steps!.act, const [LookPiece(), CenterPiece()]);
       for (final team in const [FaceTeam.masons([]), FaceTeam.minion([])]) {
         expect(
           team.steps(RoleText.of(team.role)).act.whereType<CenterPiece>(),

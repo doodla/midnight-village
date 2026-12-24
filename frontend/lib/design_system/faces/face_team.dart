@@ -1,8 +1,8 @@
 part of 'face_content.dart';
 
 /// The team a role is told when it wakes (#341): one named card each in the
-/// picture on the held role's card ([steps]), a word in their place when there
-/// is nobody.
+/// picture on the held role's card ([steps]); when there is nobody, the words
+/// say so.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -28,17 +28,15 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
-  /// What stands in the cards' place when there are none.
+  /// What the card says first under "Tonight" when there are none.
   String? get alone => names.isNotEmpty
       ? null
       : withYou
       ? NightCopy.onlyYou
       : NightCopy.noWerewolves;
 
-  /// The words under "Tonight" once the picture names the others; null: the
-  /// role's own.
-  String? get _short => switch (names.length) {
-    0 => null,
+  /// The words under "Tonight" once the picture names the others.
+  String get _short => switch (names.length) {
     _ when !withYou => RoleCopy.minionUnseen,
     1 when role == RoleId.mason => RoleCopy.otherMason,
     1 => RoleCopy.otherWerewolf,
@@ -47,22 +45,36 @@ class FaceTeam {
   };
 
   /// The card of [text]'s role with this team told on it. A lone Werewolf has
-  /// the three cards she may look at beside "Only you" ([center]).
+  /// the three cards she may look at pictured ([center]), and once she has
+  /// looked, what she [saw] in place of the words that let her.
   RoleSteps steps(
     RoleText text, {
     String? over,
     CenterPiece center = const CenterPiece(),
-  }) => RoleSteps(
-    _short == null ? text : text.tonight([_short!]),
-    over: over,
-    told: spoken,
-    act: [
-      if (names.isNotEmpty) const LookPiece(),
-      for (final name in names) CardPiece(role, label: name),
-      if (alone case final word?) WordPiece(word, alone: true),
-      if (names.isEmpty && withYou && role == RoleId.werewolf) center,
-    ],
-  );
+    List<String>? saw,
+  }) {
+    if (alone case final nobody?) {
+      return RoleSteps(
+        saw == null ? text.answered(nobody) : text.tonight([nobody, ...saw]),
+        over: over,
+        act: [
+          if (withYou && role == RoleId.werewolf) ...[
+            const LookPiece(),
+            center,
+          ],
+        ],
+      );
+    }
+    return RoleSteps(
+      text.tonight([_short]),
+      over: over,
+      told: spoken,
+      act: [
+        const LookPiece(),
+        for (final name in names) CardPiece(role, label: name),
+      ],
+    );
+  }
 
   /// What a screen reader says of it: "Werewolves: You, Ida.", or "No
   /// Werewolves".

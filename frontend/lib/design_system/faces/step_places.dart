@@ -78,18 +78,20 @@ final class PlacedThread extends Placed {
 }
 
 /// The type a card is set in: the skin's styles, the gap between its parts,
-/// the least width of the art on its small cards and on the three in the
-/// center, the moon, and the paper round a small card's art. The role's name
-/// is not set by it: that is one size on a phone (`RoleStepsPlan`).
+/// the least width of the art on its small cards, on one with its name beside
+/// it and on the three in the center, the moon, and the paper round a small
+/// card's art. The role's name is not set by it: that is one size on a phone
+/// (`RoleStepsPlan`).
 enum StepType {
-  large(gap: Space.md, art: 46, center: 28, moon: 60, rim: 3),
-  regular(gap: Space.smPlus, art: 42, center: 26, moon: 54, rim: 3),
-  compact(gap: Space.sm, art: 34, center: 26, moon: 44, rim: 2),
-  least(gap: Space.xs, art: 28, center: 24, moon: 28, rim: 2);
+  large(gap: Space.md, art: 46, aside: 28, center: 28, moon: 60, rim: 3),
+  regular(gap: Space.smPlus, art: 42, aside: 26, center: 26, moon: 54, rim: 3),
+  compact(gap: Space.sm, art: 34, aside: 23, center: 26, moon: 44, rim: 2),
+  least(gap: Space.xs, art: 28, aside: 20, center: 24, moon: 28, rim: 2);
 
   const StepType({
     required this.gap,
     required this.art,
+    required this.aside,
     required this.center,
     required this.moon,
     required this.rim,
@@ -97,9 +99,14 @@ enum StepType {
 
   final double gap;
   final double art;
+  final double aside;
   final double center;
   final double moon;
   final double rim;
+
+  /// A sleeper's words beside its heading: the moon says it, not the type.
+  static TextStyle _larger(TextStyle heading) =>
+      heading.copyWith(fontSize: heading.fontSize! * 1.15);
 
   TextStyle style(StepWords how, SkinType type) => switch (how) {
     StepWords.over => type.tag,
@@ -119,9 +126,6 @@ enum StepType {
       large || regular => type.bodyLarge,
       compact || least => type.body,
     },
-    StepWords.sleep => switch (this) {
-      large || regular => type.display,
-      compact || least => type.headline,
-    },
+    StepWords.sleep => _larger(style(StepWords.label, type)),
   };
 }

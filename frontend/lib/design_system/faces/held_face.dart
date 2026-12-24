@@ -65,6 +65,7 @@ class HeldFace extends StatelessWidget {
     required this.page,
     this.announce = false,
     this.fill = false,
+    this.slide,
   });
 
   final FaceContent content;
@@ -79,6 +80,9 @@ class HeldFace extends StatelessWidget {
 
   /// Fill the box given (04, in place) rather than follow the words.
   final bool fill;
+
+  /// Slides a role's card that is taller than its room.
+  final ScrollController? slide;
 
   /// The widest a face drawn over the screen gets (a tablet).
   static const maxWidth = 420.0;
@@ -237,6 +241,7 @@ class HeldFace extends StatelessWidget {
                   more: more,
                   height: constraints.maxHeight - padding.vertical,
                   fill: fill,
+                  slide: slide,
                 ),
               ),
             );
@@ -265,6 +270,7 @@ class _Content extends StatefulWidget {
     required this.more,
     required this.height,
     required this.fill,
+    required this.slide,
   });
 
   final FacePage page;
@@ -273,6 +279,7 @@ class _Content extends StatefulWidget {
   final List<FacePage> more;
   final double height;
   final bool fill;
+  final ScrollController? slide;
 
   @override
   State<_Content> createState() => _ContentState();
@@ -307,6 +314,7 @@ class _ContentState extends State<_Content> {
             widget.height,
             fill: widget.fill,
           ),
+          slide: widget.slide,
         );
       }
       return FittedBox(

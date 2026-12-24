@@ -438,7 +438,11 @@ class FaceContent {
         FacePage.role(told.steps(RoleText.of(dealt, inGame: inGame))),
       ]);
     }
-    if (saw == null) return FaceContent.roleText(dealt, inGame: inGame);
+    if (saw == null) {
+      return FaceContent([
+        FacePage.role(RoleSteps.of(dealt, inGame: inGame, live: true)),
+      ]);
+    }
     return FaceContent([
       saw.page,
       FacePage(
@@ -505,10 +509,15 @@ class FaceContent {
         RoleSteps(text.tonight(lines ?? result!.lines), act: act, over: over);
     if (result?.told case final team?) return team.steps(text, over: over);
     return switch (result) {
-      null => RoleSteps(text, act: RoleSteps.actOf(text.role), over: over),
-      LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
-        look == null ? text : text.tonight(result.lines.skip(1).toList()),
+      null => RoleSteps(
+        text,
+        act: RoleSteps.actOf(text.role, live: true),
         over: over,
+      ),
+      LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
+        text,
+        over: over,
+        saw: look == null ? null : result.lines.skip(1).toList(),
         center: CenterPiece.seen([?look]),
       ),
       SeerPlayerResult(:final name, :final role) => shown([
@@ -524,7 +533,7 @@ class FaceContent {
         const SwapPiece(),
         CardPiece(null, label: b),
       ]),
-      _ => shown(RoleSteps.actOf(text.role)),
+      _ => shown(RoleSteps.actOf(text.role, live: true)),
     };
   }
 

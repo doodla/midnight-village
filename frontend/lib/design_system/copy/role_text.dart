@@ -83,6 +83,20 @@ class RoleText {
   RoleText tonight(List<String> lines) =>
       _nightAs(RolePart(night.label, lines));
 
+  /// The same once the night has answered the question in its words ("Alone?",
+  /// "None?"): the [answer], and of those words only what follows the
+  /// question. A role that is asked nothing there has the answer alone.
+  RoleText answered(String answer) {
+    final words = night.lines.single;
+    final asked = words.indexOf(_question);
+    return tonight([
+      answer,
+      if (asked >= 0) words.substring(asked + _question.length),
+    ]);
+  }
+
+  static const _question = '? ';
+
   RoleText _nightAs(RolePart night) =>
       RoleText._(role, night: night, vote: vote, wins: wins, morning: morning);
 

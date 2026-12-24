@@ -15,26 +15,12 @@ import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'finger_hold.dart';
+import 'hold_press.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
 
 /// How the face came to be shown.
 enum _Shown { held, activated, opened }
-
-/// Whether the [HoldToReveal] round this cover is being held now: the
-/// hold cue's ring fills while it is ([HoldCue]).
-class HoldPress extends InheritedWidget {
-  const HoldPress({super.key, required this.held, required super.child});
-
-  final bool held;
-
-  /// False outside a [HoldToReveal].
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<HoldPress>()?.held ?? false;
-
-  @override
-  bool updateShouldNotify(HoldPress old) => old.held != held;
-}
 
 /// A secret behind press-and-hold (first-time play spec, section 2): [cover]
 /// shows until the player presses; [face] is drawn as a role card
@@ -56,7 +42,8 @@ class HoldPress extends InheritedWidget {
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still shows it, and counts it, for a hold of [holdDelay].
 ///   The hold is the first finger's: another touching the card meanwhile
-///   does not end it.
+///   does not end it. A face taller than its room slides with it
+///   ([HoldSlide]).
 /// - A tap is not a reveal: it reaches the [cover] at once (on the night
 ///   board, a pick), with no double-tap wait.
 /// - A screen reader's activate, a switch or the keyboard (Enter, Space)
@@ -152,6 +139,7 @@ class HoldToReveal extends StatefulWidget {
 class _HoldToRevealState extends State<HoldToReveal>
     with WidgetsBindingObserver {
   final _portal = OverlayPortalController();
+  final _slide = HoldSlide();
   _Shown? _shown;
 
   /// Where the face is drawn above: the touch point as a share of the
@@ -225,6 +213,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stay();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -486,8 +475,12 @@ class _HoldToRevealState extends State<HoldToReveal>
             GestureRecognizerFactoryWithHandlers<FingerTimedLongPress>(
               () => FingerTimedLongPress(duration: HoldToReveal.holdDelay),
               (recognizer) => recognizer
-                ..onLongPressStart = ((details) =>
-                    _show(_Shown.held, _shareOf(details.localPosition)))
+                ..onLongPressStart = ((details) {
+                  _slide.start();
+                  _show(_Shown.held, _shareOf(details.localPosition));
+                })
+                ..onLongPressMoveUpdate = ((details) =>
+                    _slide.follow(details.localOffsetFromOrigin.dy))
                 ..onLongPressEnd = ((_) => _release())
                 ..onLongPressCancel = _cancelled,
             ),
@@ -516,6 +509,7 @@ class _HoldToRevealState extends State<HoldToReveal>
         content: widget.face!,
         page: math.max(0, _showings - 1),
         announce: _shown == _Shown.activated,
+        slide: _slide,
         fill: true,
       ),
     ),
@@ -580,6 +574,7 @@ class _HoldToRevealState extends State<HoldToReveal>
           content: widget.face!,
           page: math.max(0, _showings - 1),
           announce: _shown == _Shown.activated,
+          slide: _slide,
         ),
       ),
     );

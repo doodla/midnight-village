@@ -46,16 +46,14 @@ final class MoonPiece extends StepPiece {
   Object? get _said => null;
 }
 
-/// A word in the picture: "or" between two choices, or, [alone], what stands
-/// where the partners would ("Only you").
+/// A word in the picture: "or" between two choices.
 final class WordPiece extends StepPiece {
-  const WordPiece(this.word, {this.alone = false});
+  const WordPiece(this.word);
 
   final String word;
-  final bool alone;
 
   @override
-  Object? get _said => (word, alone);
+  Object? get _said => word;
 }
 
 /// A small card: [role] face up, or face down (null), [label] on its strip,
@@ -100,9 +98,13 @@ final class CenterPiece extends StepPiece {
 class RoleSteps {
   const RoleSteps(this.text, {required this.act, this.over, this.told});
 
-  /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]).
-  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame}) =>
-      RoleSteps(RoleText.of(role, inGame: inGame), act: actOf(role));
+  /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]);
+  /// [live]: on the night board ([actOf]).
+  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame, bool live = false}) =>
+      RoleSteps(
+        RoleText.of(role, inGame: inGame),
+        act: actOf(role, live: live),
+      );
 
   /// The same where no night is being played (03b).
   factory RoleSteps.sheet(RoleId role, {Set<RoleId>? inGame}) =>
@@ -131,39 +133,44 @@ class RoleSteps {
   );
 
   /// What [role] does at night. The cards shown are ordinary roles: an
-  /// example never hints at a Werewolf.
-  static List<StepPiece> actOf(RoleId role) => switch (role) {
-    RoleId.werewolf || RoleId.minion => const [LookPiece(), _werewolf],
-    RoleId.mason => const [
-      LookPiece(),
-      CardPiece(RoleId.mason, label: RoleCopy.player),
-    ],
-    RoleId.seer => const [
-      LookPiece(),
-      CardPiece(RoleId.robber, label: RoleCopy.player),
-      WordPiece(NightCopy.seerOr),
-      CenterPiece(RoleId.villager, RoleId.mason),
-    ],
-    RoleId.robber => const [
-      SwapPiece(),
-      CardPiece(RoleId.troublemaker, label: RoleCopy.player),
-    ],
-    RoleId.troublemaker => const [
-      CardPiece(null, label: RoleCopy.player),
-      SwapPiece(),
-      CardPiece(null, label: RoleCopy.player),
-    ],
-    RoleId.drunk => const [SwapPiece(), CenterPiece()],
-    RoleId.insomniac => const [
-      LookPiece(),
-      CardPiece(RoleId.villager, label: NightCopy.you),
-    ],
-    RoleId.doppelganger => const [
-      LookPiece(),
-      CardPiece(RoleId.seer, label: RoleCopy.player),
-    ],
-    RoleId.hunter || RoleId.villager || RoleId.tanner => const [MoonPiece()],
-  };
+  /// example never hints at a Werewolf. [live]: while the night is played,
+  /// where a face on the Insomniac's own card would read as what she saw: it
+  /// lies face down.
+  static List<StepPiece> actOf(RoleId role, {bool live = false}) =>
+      switch (role) {
+        RoleId.werewolf || RoleId.minion => const [LookPiece(), _werewolf],
+        RoleId.mason => const [
+          LookPiece(),
+          CardPiece(RoleId.mason, label: RoleCopy.player),
+        ],
+        RoleId.seer => const [
+          LookPiece(),
+          CardPiece(RoleId.robber, label: RoleCopy.player),
+          WordPiece(NightCopy.seerOr),
+          CenterPiece(RoleId.villager, RoleId.mason),
+        ],
+        RoleId.robber => const [
+          SwapPiece(),
+          CardPiece(RoleId.troublemaker, label: RoleCopy.player),
+        ],
+        RoleId.troublemaker => const [
+          CardPiece(null, label: RoleCopy.player),
+          SwapPiece(),
+          CardPiece(null, label: RoleCopy.player),
+        ],
+        RoleId.drunk => const [SwapPiece(), CenterPiece()],
+        RoleId.insomniac => [
+          const LookPiece(),
+          CardPiece(live ? null : RoleId.villager, label: NightCopy.you),
+        ],
+        RoleId.doppelganger => const [
+          LookPiece(),
+          CardPiece(RoleId.seer, label: RoleCopy.player),
+        ],
+        RoleId.hunter ||
+        RoleId.villager ||
+        RoleId.tanner => const [MoonPiece()],
+      };
 
   static const _werewolf = CardPiece(RoleId.werewolf, label: RoleCopy.player);
 

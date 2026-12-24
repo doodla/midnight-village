@@ -146,17 +146,15 @@ void main() {
   });
 
   test('a copied Minion reads both ways to win, with the Werewolves shown, or '
-      '"No Werewolves" where they would stand', () {
-    for (final (me, cards, alone) in [
-      (lookAnswered(RoleId.minion), 2, null),
-      (minionAnswered('doppelganger-minion-one'), 1, null),
+      'told "No Werewolves" and nothing more of tonight', () {
+    for (final (me, cards, tonight) in [
+      (lookAnswered(RoleId.minion), 2, RoleCopy.minionUnseen),
+      (minionAnswered('doppelganger-minion-one'), 1, RoleCopy.minionUnseen),
       (minionAnswered('doppelganger-minion-none'), 0, NightCopy.noWerewolves),
     ]) {
       final steps = _you(me).pages.single.steps!;
       expect(steps.act.whereType<CardPiece>(), hasLength(cards));
-      expect(steps.act.whereType<WordPiece>().map((word) => word.word), [
-        ?alone,
-      ]);
+      expect(steps.text.night.lines, [tonight]);
       expect(steps.text.wins.lines, [
         RoleCopy.minionWins.among(null),
         RoleCopy.minionNoWerewolf.among(null),
@@ -164,16 +162,17 @@ void main() {
     }
   });
 
-  test('a copied Werewolf who wakes alone is told so, with her look', () {
+  test('a copied Werewolf who wakes alone is told so first, then what she may '
+      'look at', () {
     final me = afterLook(RoleId.werewolf, window: 2);
     (me['action_prompt'] as Map)['kind'] = 'lone_werewolf';
     final page = _you(me).pages.single;
     expect(page.name, 'Werewolf');
-    expect(page.steps!.act, const [
-      WordPiece(NightCopy.onlyYou, alone: true),
-      CenterPiece(),
+    expect(page.steps!.act, const [LookPiece(), CenterPiece()]);
+    expect(page.steps!.text.night.lines, [
+      NightCopy.onlyYou,
+      'You may look at 1 of the 3 cards in the center.',
     ]);
-    expect(page.steps!.text.night.lines, [RoleCopy.werewolfNight]);
   });
 
   test('a screen reader hears all of it, the role first', () {
@@ -187,7 +186,11 @@ void main() {
     for (final role in actsAtOnce) {
       final page = _you(afterLook(role)).pages.single;
       final text = RoleText.copied(role);
-      expect(page.steps!.act, RoleSteps.actOf(role), reason: role.name);
+      expect(
+        page.steps!.act,
+        RoleSteps.actOf(role, live: true),
+        reason: role.name,
+      );
       expect(page.steps!.text.night.lines, text.night.lines);
     }
   });

@@ -417,7 +417,11 @@ void main() {
         ).entries)
           '$key, long names': value,
       };
-      for (final screen in sweepSizes) {
+      for (final screen in const [
+        Size(360, 560),
+        Size(375, 553),
+        ...sweepSizes,
+      ]) {
         tester.view.physicalSize = screen;
         for (final text in sweepScales) {
           // 0.6: what the board leaves under its title on a short phone.
@@ -448,12 +452,12 @@ void main() {
         'me_choose_prompt_werewolf_pack':
             'Tonight. Werewolves: You, Ida. The other Werewolf.',
         'me_choose_prompt_mason': 'Tonight. Masons: You, Fin. The other Mason.',
-        'me_choose_prompt_mason, nobody': 'Tonight. Masons: Only you. See who',
+        'me_choose_prompt_mason, nobody': 'Tonight. Only you. The other card',
         'me_choose_prompt_minion':
             "Tonight. Werewolves: Cleo, Ida. They don't see you.",
-        'me_choose_prompt_minion, nobody': 'Tonight. No Werewolves. See who',
+        'me_choose_prompt_minion, nobody': 'Tonight. No Werewolves. You win',
         'me_choose_prompt_werewolf_lone':
-            'Tonight. Werewolves: Only you. See who',
+            'Tonight. Only you. You may look at 1',
       };
       final faces = everyTeam();
       for (final MapEntry(key: name, value: words) in heard.entries) {
@@ -491,9 +495,8 @@ void main() {
       expect(pairs, greaterThan(0), reason: 'a team of two shares a name');
     });
 
-    testWidgets('nobody else: the words that say so stand where the partners '
-        'would, once; only a lone Werewolf has the three center cards beside '
-        'them', (tester) async {
+    testWidgets('nobody else: the words that say so are read once; only a lone '
+        'Werewolf has the three center cards', (tester) async {
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

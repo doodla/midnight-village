@@ -83,5 +83,5 @@ abstract final class StepRows {
   static bool _arrow(StepPiece piece) =>
       piece is LookPiece || piece is SwapPiece;
 
-  static bool _or(StepPiece piece) => piece is WordPiece && !piece.alone;
+  static bool _or(StepPiece piece) => piece is WordPiece;
 }

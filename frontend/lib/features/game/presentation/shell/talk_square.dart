@@ -173,7 +173,7 @@ class SquareBoard extends StatelessWidget {
     required Set<RoleId> inGame,
   }) => showSkinSheet<void>(
     context,
-    builder: (sheet) => SheetScaffold(
+    builder: (sheet) => SheetScaffold.sized(
       actions: [
         const Spacer(),
         PrimaryButton(
@@ -182,7 +182,7 @@ class SquareBoard extends StatelessWidget {
           size: ButtonSize.compact,
         ),
       ],
-      child: RoleSheetBody(role, inGame: inGame),
+      builder: (room) => RoleSheetBody(role, inGame: inGame, room: room),
     ),
   );
 }

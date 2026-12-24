@@ -2,8 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// Words as a phone sets them, to be measured before they are drawn: all of
-/// `lib/` measures text through here (`set_words_test.dart` holds it to that).
+/// Words as a phone sets them, to be measured before they are drawn.
 ///
 /// Setting words out is the dearest thing a new screen does (the browser
 /// splits every paragraph anew), and screens ask the same questions on every
