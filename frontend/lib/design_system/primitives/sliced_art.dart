@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../feel/phase_change.dart' show ScreenPart;
+import '../feel/stays.dart';
 import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
@@ -480,11 +482,19 @@ class BoardFrame extends StatelessWidget {
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
-          child: Padding(padding: ends * 0.5, child: felt),
+          child: Stays(
+            name: (ScreenPart.board, #felt),
+            child: Padding(padding: ends * 0.5, child: felt),
+          ),
         ),
         Padding(padding: ends, child: child),
         const Positioned.fill(
-          child: IgnorePointer(child: SlicedArt(art: SliceArt.frame)),
+          child: IgnorePointer(
+            child: Stays(
+              name: (ScreenPart.board, #wood),
+              child: SlicedArt(art: SliceArt.frame),
+            ),
+          ),
         ),
       ],
     );

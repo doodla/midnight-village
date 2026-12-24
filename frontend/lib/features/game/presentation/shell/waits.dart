@@ -166,7 +166,7 @@ class EndWaiting extends StatelessWidget {
     child: FrameMark(
       child: Builder(
         builder: (context) => Scaffold(
-          backgroundColor: ChangeScope.maybeOf(context)?.ground == null
+          backgroundColor: ChangeScope.groundOf(context) == null
               ? context.skin.night.ground
               : const Color(0x00000000),
           body: GroundScope(

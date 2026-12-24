@@ -223,9 +223,10 @@ abstract final class TableChanges {
   /// one piece, then its rows from the bottom up, the header last; its
   /// ground comes in once they are up. The vote's data late, its waiting
   /// frame stands instead and the vote stands on it when it comes
-  /// ([boardLands]).
+  /// ([boardLands]). The vote made ahead, [voteStands] is played.
   static const voteOpens = PhaseChange(
     'vote_opens',
+    standing: voteStands,
     lasts: Motion.voteOpens,
     sky: _afternoonSky,
     beats: [
@@ -255,6 +256,38 @@ abstract final class TableChanges {
         parts: [ScreenPart.header],
         move: PartMove.fold,
         curve: Motion.stand,
+      ),
+    ],
+  );
+
+  /// [voteOpens] with the board, the banner and the cobbles standing: what
+  /// the talk has on them tips flat, the banner's words and the button's turn
+  /// in place, and the vote's rows stand up on the board from the bottom one
+  /// up, once the talk is gone.
+  static const voteStands = PhaseChange(
+    'vote_opens',
+    lasts: Motion.voteOpens,
+    sky: _afternoonSky,
+    stands: [ScreenPart.body, ScreenPart.header, ScreenPart.board],
+    beats: [
+      ..._folds,
+      Beat.leave(length: Motion.reshape, parts: [ScreenPart.title]),
+      Beat.land(
+        at: Motion.reshape,
+        length: Motion.reshape,
+        parts: [ScreenPart.title],
+      ),
+      Beat.land(
+        at: Motion.ballotStand,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.ballotWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.land(
+        at: Motion.voteGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
       ),
     ],
   );

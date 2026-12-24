@@ -68,8 +68,9 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   clipped, covered or off screen.
 - The next screen's art is decoded while the screen before it is up, never waited for:
   each change of screen in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`)
-  names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
-  09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
+  names what it brings, `ArtAhead` (`art_ahead.dart`) decodes it, one a frame;
+  09's is `EndBoardArt.warm` (`end_board_art_test.dart`). 09 is made during 08 from public names alone
+  (`NextScreen`, `VoteAhead`), behind `madeAheadProvider`, off.
 
 A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late
 copy of an older one, also when the newer one gave the vote back to the name it stood on.

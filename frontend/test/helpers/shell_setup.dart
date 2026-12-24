@@ -28,6 +28,7 @@ import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/data/game_service.dart';
 import 'package:midnight_village/features/game/presentation/card_back_provider.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
+import 'package:midnight_village/features/game/presentation/shell/next_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -89,6 +90,7 @@ class ShellSetup {
   /// unless given); [before] changes the answers before the first frame.
   /// [appRoutes] opens the app's own routes at home (`HomeGate`, its back
   /// policy, the browser history the app keeps) instead of the shell alone.
+  /// [madeAhead] turns [madeAheadProvider] on or off (null: as built).
   static Future<ShellSetup> pump(
     WidgetTester tester,
     Map<String, dynamic> me, {
@@ -103,6 +105,7 @@ class ShellSetup {
     int? userId,
     FakeWakelockService? wakelock,
     HealTiming healTiming = testHealTiming,
+    bool? madeAhead,
     void Function(ShellSetup setup)? before,
   }) async {
     // This device's storage (learned cues, the stage its card was seen in):
@@ -137,6 +140,7 @@ class ShellSetup {
         appRoutes: appRoutes,
         userId: userId ?? me['player_id'] as int,
         healTiming: healTiming,
+        madeAhead: madeAhead,
       ),
     );
     await tester.pump();
@@ -176,6 +180,7 @@ class ShellSetup {
     required bool appRoutes,
     required int userId,
     required HealTiming healTiming,
+    required bool? madeAhead,
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
@@ -202,6 +207,7 @@ class ShellSetup {
         ),
         appResumesProvider.overrideWith((ref) => _resumes.stream),
         healTimingProvider.overrideWithValue(healTiming),
+        if (madeAhead != null) madeAheadProvider.overrideWithValue(madeAhead),
         clockProvider.overrideWithValue(() => clock),
         phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
         wakelockServiceProvider.overrideWithValue(wakelock),

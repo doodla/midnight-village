@@ -402,3 +402,46 @@ class GroundPaint extends CustomPainter {
   @override
   bool shouldRepaint(GroundPaint old) => old.color != color || old.ink != ink;
 }
+
+/// What a screen's parts stand on, faded in a change (`ChangeScope.ground`):
+/// it reads the change itself, so the screen on it is not built again as one
+/// starts or ends.
+class _Ground extends StatelessWidget {
+  const _Ground({
+    required this.color,
+    required this.mood,
+    required this.scene,
+    required this.light,
+  });
+
+  final Color color;
+  final MoodKind? mood;
+  final bool scene;
+  final MoodLight light;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = ChangeScope.groundOf(context);
+    return switch (mood) {
+      final mood? => Mood(kind: mood, scene: scene, light: light, ink: ink),
+      null when ink != null => CustomPaint(painter: GroundPaint(color, ink)),
+      null => const SizedBox.shrink(),
+    };
+  }
+}
+
+/// A [Scaffold] on [color], see-through while a change draws the ground.
+class GroundScaffold extends StatelessWidget {
+  const GroundScaffold({super.key, required this.color, required this.body});
+
+  final Color color;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ChangeScope.groundOf(context) == null
+        ? color
+        : Colors.transparent,
+    body: body,
+  );
+}

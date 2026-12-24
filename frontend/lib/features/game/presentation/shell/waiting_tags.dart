@@ -8,6 +8,7 @@ import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/game_me.dart';
+import '../../domain/vote_table.dart';
 
 /// Who the look (04), the talk (08) or the vote (09) still waits on: the same
 /// on every phone, from `/me/`'s `progress`, kept current by the `progress`
@@ -16,7 +17,7 @@ import '../../domain/game_me.dart';
 abstract final class Waiting {
   /// Where the player in [seat] is; plain when the server did not say who is
   /// done.
-  static TagState stateOf(GameMe me, int seat) {
+  static TagState stateOf(VoteTable me, int seat) {
     final progress = me.progress;
     final pending = progress?.pending;
     if (progress == null || pending == null) return TagState.plain;
@@ -264,7 +265,7 @@ class TagsToGo extends StatefulWidget {
     this.inPlace = false,
   });
 
-  final GameMe me;
+  final VoteTable me;
   final TagPlan plan;
   final double width;
 

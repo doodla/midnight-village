@@ -78,7 +78,13 @@ class SquareBoard extends StatelessWidget {
     builder: (context, box) {
       final plan = _Plan.of(context, pilesOf(deck), box.biggest);
       final content = _content(context, plan, box.maxWidth);
-      return plan.fits ? content : FadingScroll(child: content);
+      return plan.fits
+          ? content
+          // Cut by the scroll's edge, its cards go with it.
+          : ChangePart.standing(
+              name: ScreenPart.cards,
+              child: FadingScroll(child: content),
+            );
     },
   );
 

@@ -57,6 +57,19 @@ class StageProgress {
     );
   }
 
+  /// The vote as it opens: nobody has voted.
+  factory StageProgress.voteOpening({
+    required int needed,
+    required List<int>? pending,
+    required List<int> gone,
+  }) => StageProgress._(
+    ProgressStage.vote,
+    0,
+    needed,
+    pending == null ? null : List.unmodifiable(pending),
+    gone,
+  );
+
   final ProgressStage stage;
   final int done;
   final int needed;

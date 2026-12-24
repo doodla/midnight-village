@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/made_ahead.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -62,26 +63,43 @@ double _opacityOf(Element element) {
   return opacity;
 }
 
-/// Pumps until [screen] is in the tree and the frame that starts its
-/// change has been drawn.
+/// Pumps until [screen] is the one shown (not only made ahead, out of
+/// reach) and the frame that starts its change has been drawn.
 Future<void> _begun(WidgetTester tester, Finder screen) async {
-  for (var i = 0; i < 40 && screen.evaluate().isEmpty; i++) {
+  bool shown() => screen.evaluate().any(
+    (element) => AheadScope.of(element) != Presence.ahead,
+  );
+  for (var i = 0; i < 40 && !shown(); i++) {
     await tester.pump(_ms * 5);
   }
+  expect(shown(), isTrue);
   expect(screen, findsOneWidget);
   await tester.pump();
 }
 
-Future<ShellSetup> _atTalk(WidgetTester tester, {bool still = false}) async {
+Future<ShellSetup> _atTalk(
+  WidgetTester tester, {
+  bool still = false,
+  bool madeAhead = false,
+}) async {
   _phone(tester);
   final s = await ShellSetup.pump(
     tester,
     recordedMe('me_talk_ready'),
     learned: Cue.values.toSet(),
     disableAnimations: still,
+    madeAhead: madeAhead,
     before: (s) => s.answerNightResultsSeen(),
   );
   await s.settle(tester);
+  if (madeAhead) {
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(_ms * 50);
+    }
+    expect(find.byType(VoteScreen), findsOneWidget, reason: 'made ahead');
+  } else {
+    expect(find.byType(VoteScreen), findsNothing);
+  }
   expect(find.byType(TalkScreen), findsOneWidget);
   return s;
 }
@@ -148,54 +166,83 @@ Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
 }
 
 void main() {
+  for (final madeAhead in [false, true]) {
+    group('the vote opens${madeAhead ? ', made ahead' : ''}', () {
+      testWidgets('runs for Motion.voteOpens over its own stage and leaves '
+          'only the vote', (tester) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        _openVote(s);
+        await _begun(tester, find.byType(VoteScreen));
+        expect(find.byType(SkyStage), findsOneWidget);
+        expect(find.byType(TalkScreen), findsOneWidget, reason: 'leaving');
+        await tester.pump(Motion.voteOpens + _ms * 20);
+        await tester.pump();
+        expect(find.byType(SkyStage), findsNothing);
+        expect(find.byType(TalkScreen), findsNothing);
+        expect(find.byType(VoteScreen), findsOneWidget);
+        await s.close(tester);
+      });
+
+      testWidgets('something moves in every frame', (tester) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        _openVote(s);
+        await _begun(tester, find.byType(VoteScreen));
+        await _movesEveryFrame(tester, Motion.voteOpens);
+        await s.close(tester);
+      });
+
+      testWidgets('a touch finishes it', (tester) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        _openVote(s);
+        await _begun(tester, find.byType(VoteScreen));
+        await tester.pump(Motion.voteOpens ~/ 4);
+        final finger = await tester.startGesture(const Offset(195, 60));
+        await tester.pump();
+        await tester.pump();
+        await finger.up();
+        await tester.pump();
+        expect(find.byType(SkyStage), findsNothing);
+        expect(find.byType(TalkScreen), findsNothing);
+        await s.close(tester);
+      });
+
+      testWidgets('reduce motion: a cut', (tester) async {
+        final s = await _atTalk(tester, still: true, madeAhead: madeAhead);
+        _openVote(s);
+        await _begun(tester, find.byType(VoteScreen));
+        expect(find.byType(SkyStage), findsNothing);
+        expect(find.byType(TalkScreen), findsNothing);
+        await s.close(tester);
+      });
+
+      testWidgets('the vote ending in the middle of it ends it', (
+        tester,
+      ) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        final results = recordedResults('results_doppelganger');
+        s.answerResults(results);
+        _openVote(s);
+        await _begun(tester, find.byType(VoteScreen));
+        await tester.pump(Motion.voteOpens ~/ 3);
+        _endVote(s, results);
+        for (
+          var i = 0;
+          i < 200 && find.byType(VoteScreen).evaluate().isNotEmpty;
+          i++
+        ) {
+          await tester.pump(_ms * 20);
+        }
+        expect(find.byType(TalkScreen), findsNothing);
+        await tester.pump(Motion.voteEnds + _ms * 20);
+        await s.settle(tester);
+        expect(find.byType(SkyStage), findsNothing);
+        expect(find.byType(EndBoardView), findsOneWidget);
+        await s.close(tester);
+      });
+    });
+  }
+
   group('the vote opens', () {
-    testWidgets('runs for Motion.voteOpens over its own stage and leaves '
-        'only the vote', (tester) async {
-      final s = await _atTalk(tester);
-      _openVote(s);
-      await _begun(tester, find.byType(VoteScreen));
-      expect(find.byType(SkyStage), findsOneWidget);
-      expect(find.byType(TalkScreen), findsOneWidget, reason: 'leaving');
-      await tester.pump(Motion.voteOpens + _ms * 20);
-      await tester.pump();
-      expect(find.byType(SkyStage), findsNothing);
-      expect(find.byType(TalkScreen), findsNothing);
-      expect(find.byType(VoteScreen), findsOneWidget);
-      await s.close(tester);
-    });
-
-    testWidgets('something moves in every frame', (tester) async {
-      final s = await _atTalk(tester);
-      _openVote(s);
-      await _begun(tester, find.byType(VoteScreen));
-      await _movesEveryFrame(tester, Motion.voteOpens);
-      await s.close(tester);
-    });
-
-    testWidgets('a touch finishes it', (tester) async {
-      final s = await _atTalk(tester);
-      _openVote(s);
-      await _begun(tester, find.byType(VoteScreen));
-      await tester.pump(Motion.voteOpens ~/ 4);
-      final finger = await tester.startGesture(const Offset(195, 60));
-      await tester.pump();
-      await tester.pump();
-      await finger.up();
-      await tester.pump();
-      expect(find.byType(SkyStage), findsNothing);
-      expect(find.byType(TalkScreen), findsNothing);
-      await s.close(tester);
-    });
-
-    testWidgets('reduce motion: a cut', (tester) async {
-      final s = await _atTalk(tester, still: true);
-      _openVote(s);
-      await _begun(tester, find.byType(VoteScreen));
-      expect(find.byType(SkyStage), findsNothing);
-      expect(find.byType(TalkScreen), findsNothing);
-      await s.close(tester);
-    });
-
     testWidgets('the vote\'s /me/ late: the scene lands on its waiting '
         'frame, and the vote stands up on it', (tester) async {
       final s = await _atTalk(tester);
@@ -213,29 +260,6 @@ void main() {
       held.releaseAll();
       await _lands(tester, find.byType(VoteScreen), find.byType(VoteWait));
       expect(find.byType(SkyStage), findsNothing);
-      await s.close(tester);
-    });
-
-    testWidgets('the vote ending in the middle of it ends it', (tester) async {
-      final s = await _atTalk(tester);
-      final results = recordedResults('results_doppelganger');
-      s.answerResults(results);
-      _openVote(s);
-      await _begun(tester, find.byType(VoteScreen));
-      await tester.pump(Motion.voteOpens ~/ 3);
-      _endVote(s, results);
-      for (
-        var i = 0;
-        i < 200 && find.byType(VoteScreen).evaluate().isNotEmpty;
-        i++
-      ) {
-        await tester.pump(_ms * 20);
-      }
-      expect(find.byType(TalkScreen), findsNothing);
-      await tester.pump(Motion.voteEnds + _ms * 20);
-      await s.settle(tester);
-      expect(find.byType(SkyStage), findsNothing);
-      expect(find.byType(EndBoardView), findsOneWidget);
       await s.close(tester);
     });
   });

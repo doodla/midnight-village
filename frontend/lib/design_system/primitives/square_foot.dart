@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../feel/phase_change.dart';
+import '../feel/stays.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'board_pieces.dart';
@@ -43,7 +44,12 @@ class SquareFoot extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.topCenter,
     children: [
-      const Positioned.fill(child: BoardFoot(height: double.infinity)),
+      const Positioned.fill(
+        child: Stays(
+          name: #cobbles,
+          child: BoardFoot(height: double.infinity),
+        ),
+      ),
       SafeArea(
         top: false,
         child: Padding(

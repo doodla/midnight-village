@@ -233,6 +233,11 @@ abstract final class Motion {
   static const voteSunCovered = (_voteFrom + _boardFor) / _voteOpens;
   static const voteGround = Duration(milliseconds: 1830);
 
+  /// The vote opening on the board that stands: its rows from when the
+  /// talk's last part is flat, their starts spread over [ballotWithin].
+  static const ballotStand = Duration(milliseconds: 420);
+  static const ballotWithin = Duration(milliseconds: 300);
+
   /// The vote ending (the vote to the end board): the sun sets behind the
   /// roofs and the sky reddens to dusk; then the village draws back into the
   /// band over the end board as it stands. A touch ends it.

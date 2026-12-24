@@ -206,6 +206,54 @@ class RenderPartedScreen extends RenderProxyBox {
     invokeLayoutCallback<BoxConstraints>((_) => _review());
   }
 
+  /// Whether [mark] is a part in this change (`ChangePart.standing`).
+  bool _counts(RenderPartMark mark) =>
+      !mark.standing || (_change?.stands.isNotEmpty ?? false);
+
+  /// The screen under [box] (its layer in the switcher), laid out; or null.
+  static RenderPartedScreen? under(RenderObject? box) {
+    if (box is RenderPartedScreen) return box.hasSize ? box : null;
+    RenderPartedScreen? found;
+    box?.visitChildren((child) => found ??= under(child));
+    return found;
+  }
+
+  /// Whether every part of [names] is in the same place on [other] as here,
+  /// drawn whole on both: they can stand through a change between the two.
+  bool standsAs(RenderPartedScreen other, List<Object> names) {
+    Rect? place(RenderPartedScreen screen, Object name) {
+      final marks = [
+        for (final mark in screen._roll.marks)
+          if (mark.name == name && _placed(mark)) mark,
+      ];
+      if (marks.length != 1) return null;
+      final at = screen._place(marks.single);
+      return at == null
+          ? null
+          : MatrixUtils.transformRect(at.$1, Offset.zero & marks.single.size);
+    }
+
+    return size == other.size &&
+        names.every((name) {
+          final (mine, its) = (place(this, name), place(other, name));
+          return mine != null &&
+              its != null &&
+              (mine.topLeft - its.topLeft).distance <= 0.5 &&
+              (mine.bottomRight - its.bottomRight).distance <= 0.5;
+        });
+  }
+
+  /// Leaving: nothing of it is drawn any more but what stands.
+  bool get hasGone {
+    final (drawn, stands) = (_drawn, _change?.stands ?? const []);
+    return _leaving &&
+        drawn != null &&
+        drawn.ground.alpha == 0 &&
+        drawn.parts.every(
+          (part) => part.look.alpha == 0 || stands.contains(part.mark.name),
+        );
+  }
+
   /// The screen's parts and how each is now, with its ground.
   _Parts _parts() {
     final change = _change;
@@ -215,7 +263,7 @@ class RenderPartedScreen extends RenderProxyBox {
     final placed = <(RenderPartMark, Matrix4, Rect, double, int)>[];
     final holders = <RenderPartMark, RenderPartMark>{};
     for (final mark in _roll.marks) {
-      if (!_placed(mark)) continue;
+      if (!_placed(mark) || !_counts(mark)) continue;
       if (_place(mark) case (
         final transform,
         final alpha,
@@ -344,7 +392,7 @@ class RenderPartedScreen extends RenderProxyBox {
       final parent = child.parent;
       if (parent == null) return null;
       switch (parent) {
-        case RenderPartMark() when _roll.holds(parent):
+        case RenderPartMark() when _roll.holds(parent) && _counts(parent):
           depth++;
           holder ??= parent;
         case RenderShaderMask():

@@ -8,6 +8,7 @@ import '../../../design_system/models/role.dart';
 import '../../../design_system/night/choose_prompt.dart';
 import '../../../design_system/night/night_pick.dart';
 import 'stage_progress.dart';
+import 'vote_table.dart';
 
 /// A game's phase, as `/me/` names it.
 enum GamePhase {
@@ -103,7 +104,7 @@ class MyVote {
 /// `/me/` already shown changes nothing, so it redraws nothing (the owner,
 /// 24 November 2026: "it felt like I was watching a ppt").
 @immutable
-class GameMe {
+class GameMe implements VoteTable {
   const GameMe._({
     required String body,
     required this.playerId,
@@ -207,6 +208,7 @@ class GameMe {
   final String _body;
 
   /// This phone's own player id (`player_id`).
+  @override
   final int playerId;
 
   final String gameId;
@@ -242,10 +244,12 @@ class GameMe {
   final int hostId;
 
   /// Everyone at the table, in seat order.
+  @override
   final List<NightSeat> seats;
 
   /// The practice players at the table (`players[].practice`): seats the
   /// server plays, tagged "Practice". Empty from an older server.
+  @override
   final Set<int> practiceIds;
 
   /// This phone's night turn, while a window is open.
@@ -265,16 +269,19 @@ class GameMe {
   final int nightResultsSeen;
 
   /// This phone's own pick or locked vote, in the vote.
+  @override
   final MyVote? myVote;
 
   /// This phone's own flag at the look and the talk; null elsewhere.
   final bool? ready;
 
   /// Counts and who is pending at the look, talk and vote; null elsewhere.
+  @override
   final StageProgress? progress;
 
   /// In the vote: the player ids this phone may vote for, in seat order
   /// (`vote_targets`, every other player); null elsewhere.
+  @override
   final List<int>? voteTargets;
 
   /// Results this phone has not acknowledged yet.

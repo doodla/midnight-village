@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/feel/made_ahead.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
@@ -22,6 +23,7 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
 import '../../domain/game_me.dart';
+import '../../domain/vote_table.dart';
 import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
@@ -39,11 +41,25 @@ export 'vote_rows.dart';
 /// first vote the server takes teaches the slips' nudge away. The vote ends
 /// on the server (every vote given, or its deadline); this screen never
 /// decides it.
+///
+/// Made ahead, during the talk ([VoteScreen.ahead]), it is drawn from the
+/// table's public names and asks for nothing. Opened before the vote's own
+/// `/me/` is here, it takes a tap at once and gives it to the game when that
+/// comes.
 class VoteScreen extends ConsumerStatefulWidget {
-  const VoteScreen({super.key, required this.game, required this.gameId});
+  const VoteScreen({
+    super.key,
+    required LiveGame this.game,
+    required this.gameId,
+  }) : opening = null;
+
+  VoteScreen.ahead(VoteAhead this.opening, {super.key})
+    : game = null,
+      gameId = opening.gameId;
 
   /// The game as the shell has it (`/me/` with this phone's taps on it).
-  final LiveGame game;
+  final LiveGame? game;
+  final VoteAhead? opening;
   final String gameId;
 
   @override
@@ -65,6 +81,31 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
     return answered || (game.server.myVote?.locked ?? false);
   }
 
+  /// Tapped before the vote's `/me/` was here.
+  VoteAhead? _early;
+
+  void _tapEarly(VoteChoice choice, {required bool locked}) => setState(
+    () => _early = widget.opening!.voted(
+      MyVote.local(choice.playerId, locked: locked),
+    ),
+  );
+
+  @override
+  void didUpdateWidget(VoteScreen old) {
+    super.didUpdateWidget(old);
+    if (_early?.myVote case final early? when widget.game != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _early = null);
+        unawaited(
+          early.locked
+              ? _notifier.lockVote(early.targetId)
+              : _notifier.pickVote(early.targetId),
+        );
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // The first vote the server takes teaches the rows' nudge away (it can
@@ -75,9 +116,18 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
         ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
       }
     });
-    final me = widget.game.me;
+    final game = widget.game;
+    if (game == null) {
+      return VoteView(
+        me: _early ?? widget.opening!,
+        clock: null,
+        onPick: (choice) => _tapEarly(choice, locked: false),
+        onLock: (choice) => _tapEarly(choice, locked: true),
+      );
+    }
+    final me = game.me;
     return VoteView(
-      me: me,
+      me: _early ?? me,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -86,7 +136,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
       onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
       onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
       accepts: () => _notifier.voteDeclined == null,
-      notSent: widget.game.unsent.contains(OutboxLane.vote),
+      notSent: game.unsent.contains(OutboxLane.vote),
       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
     );
   }
@@ -127,7 +177,7 @@ class VoteView extends StatefulWidget {
     this.onTryAgain,
   });
 
-  final GameMe me;
+  final VoteTable me;
 
   /// What the clock counts down; null: the vote has no deadline (no number).
   final Countdown? clock;
@@ -149,7 +199,7 @@ class VoteView extends StatefulWidget {
   /// The players this phone may vote for: exactly `/me/`'s `vote_targets`
   /// (the server sends it in every vote), in seat order. The phone holds no
   /// rule of its own.
-  static List<NightSeat> votable(GameMe me) {
+  static List<NightSeat> votable(VoteTable me) {
     final targets = me.voteTargets ?? const <int>[];
     return [
       for (final seat in me.seats)
@@ -238,16 +288,6 @@ class _VoteViewState extends State<VoteView> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    // The end board's art, read and decoded while the vote is up, so the
-    // board opens on its sky, banner, roof and lantern.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) EndBoardArt.warm(context);
-    });
-  }
-
-  @override
   void dispose() {
     _replay.dispose();
     super.dispose();
@@ -269,89 +309,100 @@ class _VoteViewState extends State<VoteView> {
     final Words? count = progress == null
         ? null
         : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    return OpenDay(
-      child: ScreenFrame(
-        ground: GroundKind.night,
-        dress: Dress.paper,
-        bleed: true,
-        topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
-        fitsHeight: true,
-        minBodyHeight: context.skin.parts.squareLeastBoard,
-        foot: Builder(
-          builder: (context) => SquareFoot(
-            notice: widget.notSent && widget.onTryAgain != null
-                ? Notice(
-                    message: BannerCopy.notSent,
-                    action: BannerCopy.tryAgain,
-                    onAction: widget.onTryAgain,
-                  )
-                : null,
-            over: tags == null
-                ? null
-                // The rows say who, to a screen reader.
-                : ExcludeSemantics(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: Motion.within(context, Motion.settle),
-                      curve: Motion.curve,
-                      builder: (context, shown, child) =>
-                          Opacity(opacity: shown, child: child),
-                      child: TagsToGo(
-                        me: me,
-                        plan: tags,
-                        width: SquareFoot.widthOf(context),
-                        inPlace: true,
+    final hidden = AheadScope.hidden(context);
+    // The end board's art, read and decoded while the vote is up, so the
+    // board opens on its sky, banner, roof and lantern.
+    return OnceShown(
+      then: EndBoardArt.warm,
+      child: OpenDay(
+        child: ScreenFrame(
+          ground: GroundKind.night,
+          dress: Dress.paper,
+          bleed: true,
+          topSlot: ClockBanner(
+            title: VoteCopy.headline,
+            countdown: widget.clock,
+          ),
+          fitsHeight: true,
+          minBodyHeight: context.skin.parts.squareLeastBoard,
+          foot: Builder(
+            builder: (context) => SquareFoot(
+              notice: widget.notSent && widget.onTryAgain != null
+                  ? Notice(
+                      message: BannerCopy.notSent,
+                      action: BannerCopy.tryAgain,
+                      onAction: widget.onTryAgain,
+                    )
+                  : null,
+              over: tags == null
+                  ? null
+                  // The rows say who, to a screen reader.
+                  : ExcludeSemantics(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: Motion.within(context, Motion.settle),
+                        curve: Motion.curve,
+                        builder: (context, shown, child) =>
+                            Opacity(opacity: shown, child: child),
+                        child: TagsToGo(
+                          me: me,
+                          plan: tags,
+                          width: SquareFoot.widthOf(context),
+                          inPlace: true,
+                        ),
                       ),
                     ),
-                  ),
-            action: _plaque(count, others, pick, given),
+              action: _plaque(count, others, pick, given),
+            ),
           ),
-        ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ChangePart(
-                name: ScreenPart.board,
-                child: BoardFrame(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                          ),
-                          child: TeachOnce(
-                            cue: Cue.voteLock,
-                            replay: _replay,
-                            builder: (context, teaching) => VoteRows(
-                              seats: others,
-                              practice: me.practiceIds,
-                              states: {
-                                for (final seat in others)
-                                  seat.id: Waiting.stateOf(me, seat.id),
-                              },
-                              pick: pick,
-                              sealed: given,
-                              nudge: teaching && given == null,
-                              onPick: _picked,
-                              accepts: widget.accepts,
-                              // A line that comes and goes is no reason.
-                              onFits: widget.notSent ? null : _fits,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ChangePart(
+                  name: ScreenPart.board,
+                  child: BoardFrame(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              Space.md,
+                              Space.md,
+                              Space.md,
+                              Space.md,
+                            ),
+                            child: AheadPart(
+                              child: TeachOnce(
+                                cue: Cue.voteLock,
+                                replay: _replay,
+                                builder: (context, teaching) => VoteRows(
+                                  seats: others,
+                                  practice: me.practiceIds,
+                                  states: {
+                                    for (final seat in others)
+                                      seat.id: Waiting.stateOf(me, seat.id),
+                                  },
+                                  pick: pick,
+                                  sealed: given,
+                                  nudge: teaching && given == null && !hidden,
+                                  onPick: _picked,
+                                  accepts: widget.accepts,
+                                  // A line that comes and goes is no reason.
+                                  onFits: widget.notSent ? null : _fits,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -8,6 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/feel/made_ahead.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
@@ -251,42 +252,46 @@ class _VoteRowsState extends State<VoteRows> {
               play: widget.nudge,
               index: i,
               distance: CueWave.rowNudge,
-              child: _row(context, i, seat, size, stretch),
+              child: _row(i, seat, size, stretch),
             ),
           CueWave(
             play: widget.nudge,
             index: widget.seats.length,
             distance: CueWave.rowNudge,
-            child: _row(context, widget.seats.length, null, size, stretch),
+            child: _row(widget.seats.length, null, size, stretch),
           ),
         ],
       );
       return Align(
         alignment: fits ? Alignment.center : Alignment.topCenter,
-        child: fits ? column : FadingScroll(child: column),
+        child: fits
+            ? column
+            : ChangePart.standing(
+                name: ScreenPart.cards,
+                child: FadingScroll(child: column),
+              ),
       );
     },
   );
 
-  Widget _row(
-    BuildContext context,
-    int index,
-    NightSeat? seat,
-    PlayerRowSize size,
-    double stretch,
-  ) {
+  /// The rows as last built, each with what it was built from: a row whose
+  /// own values are the same is not built again.
+  final _rows = <int, (Object, Widget)>{};
+
+  Widget _row(int index, NightSeat? seat, PlayerRowSize size, double stretch) {
     final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
-    // The picked slip stays a button (it reads as selected); a tap on it
-    // changes nothing. A tick each time the pick moves; none for a tap the
-    // phone declines.
-    final onTap = picked
-        ? () {}
-        : () {
-            if (widget.accepts()) Haptics.tick(context);
-            widget.onPick(choice);
-          };
+    final practice = widget.practice.contains(seat?.id);
+    final state = widget.states[seat?.id] ?? TagState.plain;
+    final from = (
+      (choice, seat?.name, seat?.token),
+      (size, stretch),
+      (practice, state, picked, sealed),
+    );
+    final last = _rows[index];
+    if (last != null && last.$1 == from) return last.$2;
+    void onTap() => _tapped(choice);
     final row = seat == null
         ? VoteSlip.noOne(
             size: size,
@@ -300,17 +305,30 @@ class _VoteRowsState extends State<VoteRows> {
             name: seat.name,
             size: size,
             stretch: stretch,
-            practice: widget.practice.contains(seat.id),
-            state: widget.states[seat.id] ?? TagState.plain,
+            practice: practice,
+            state: state,
             picked: picked,
             sealed: sealed,
             onTap: onTap,
           );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
-    return Padding(
+    final built = Padding(
       padding: const EdgeInsets.only(top: VoteRows._lift),
-      child: ChangePart(name: ScreenPart.row(index), child: row),
+      child: AheadPart(
+        child: ChangePart(name: ScreenPart.row(index), child: row),
+      ),
     );
+    _rows[index] = (from, built);
+    return built;
+  }
+
+  /// The picked slip stays a button (it reads as selected); a tap on it
+  /// changes nothing. A tick each time the pick moves; none for a tap the
+  /// phone declines.
+  void _tapped(VoteChoice choice) {
+    if (choice == widget.pick) return;
+    if (widget.accepts()) Haptics.tick(context);
+    widget.onPick(choice);
   }
 }

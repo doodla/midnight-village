@@ -6,14 +6,20 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
 import '../../core/router/back_policy.dart';
+import '../feel/made_ahead.dart';
 import '../feel/phase_change.dart';
+import '../feel/stays.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
+import '../skin/skin.dart';
 import 'clock_candle.dart';
 import 'layered_art.dart';
 import 'screen_frame.dart';
 
+export '../feel/made_ahead.dart' show SceneAhead;
 export '../feel/phase_change.dart' show PhaseChange;
+
+part 'scene_switcher_layer.dart';
 
 /// Shows [child] and, when [stage] changes, plays the change
 /// [changeBetween] declares ([PhaseChange]): by default a crossfade
@@ -47,6 +53,17 @@ export '../feel/phase_change.dart' show PhaseChange;
 ///   touch is the press of what it lands on, now drawn whole. The next change
 ///   plays from the settled screen.
 /// - Reduce motion ([Motion.within]): a cut.
+///
+/// With [carries], what stays is one thing from screen to screen (`Stays`),
+/// and the screen named in [ahead] is made while this one is quiet, a piece
+/// at a time (`QuietSteps`, `AheadPart`), out of sight and out of reach, one
+/// at most. The change to it takes it as it is; where the parts
+/// [PhaseChange.standing] leaves standing are in the same place on both, that
+/// form is played, and the leaving screen is let go as soon as it has gone.
+/// Not made in time, the change is as it is without it, and waits for nothing.
+/// It is thrown away when the phone's size, text, padding, skin or motion
+/// changes, or it is no longer named; a new [SceneAhead.child] is taken in
+/// when it is next quiet.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
     super.key,
@@ -56,7 +73,9 @@ class SceneSwitcher<T> extends StatefulWidget {
     this.held = false,
     this.landed,
     this.late = Duration.zero,
-  });
+    this.carries = false,
+    this.ahead,
+  }) : assert(carries || ahead == null);
 
   /// Which screen [child] is: a change is a new screen (equal stages are the
   /// same screen, whose [child] only has new values).
@@ -70,6 +89,8 @@ class SceneSwitcher<T> extends StatefulWidget {
   /// from the frame (null: the data comes in place).
   final PhaseChange? Function(PhaseChange? played, T to)? landed;
   final Duration late;
+  final bool carries;
+  final SceneAhead<T>? ahead;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
   /// screen draws them, before the nightfall brings it in, so the card never
@@ -129,8 +150,8 @@ class _Run<T> {
     required Duration length,
     required this.from,
     required this.to,
-    required this.fromKey,
-    required this.toKey,
+    required this.fromScene,
+    required this.toScene,
     required this.back,
   }) : controller = AnimationController(vsync: _ticks, duration: length) {
     _motions();
@@ -143,9 +164,17 @@ class _Run<T> {
   final AnimationController controller;
   final T from;
   T to;
-  final GlobalKey fromKey;
-  GlobalKey toKey;
+  final _Scene fromScene;
+  _Scene toScene;
   bool back;
+
+  /// The arriving screen was made ahead.
+  var made = false;
+
+  /// What both screens have stands ([PhaseChange.stands]): the leaving one
+  /// holds it until it has [gone], then the arriving one.
+  bool get stands => change.stands.isNotEmpty;
+  var gone = false;
 
   /// Its two screens, each told the other (a part that reshapes).
   final pair = PartPair();
@@ -204,30 +233,112 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     with TickerProviderStateMixin {
   _Run<T>? _run;
 
-  /// The shown screen's own key at rest: it keeps its state from arriving to
-  /// leaving, in whatever layer it is then in.
-  var _key = GlobalKey();
+  /// The screen shown at rest.
+  late var _scene = _newScene();
+
+  _Scene _newScene() => _Scene(widget.carries ? StayKeys() : null);
+
+  _Ahead<T>? _ahead;
+  late final _steps = QuietSteps(busy: () => _run != null);
+
+  /// The phone the screen ahead is made for.
+  Object? _phone;
 
   /// This switcher's own record of its moves ([Perf.recorder]).
   final _moves = Object();
 
   @override
+  void initState() {
+    super.initState();
+    // From the start, so a finger already down when a screen is named counts.
+    _steps.clear();
+  }
+
+  @override
   void dispose() {
     if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
+    _steps.dispose();
     super.dispose();
   }
 
-  /// Ends the change at once on the screen shown: its key.
-  GlobalKey _settle() {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _plan();
+  }
+
+  /// The screen ahead as [SceneSwitcher.ahead] names it now: thrown away,
+  /// brought up to date, or begun, the last two when it is quiet.
+  void _plan() {
+    final wanted = widget.ahead;
+    if (wanted == null) {
+      _ahead = null;
+      _steps.clear();
+      return;
+    }
+    final phone = (
+      MediaQuery.sizeOf(context),
+      MediaQuery.textScalerOf(context),
+      MediaQuery.paddingOf(context),
+      MediaQuery.devicePixelRatioOf(context),
+      MediaQuery.disableAnimationsOf(context),
+      context.skin,
+    );
+    if (phone != _phone || _ahead?.stage != wanted.stage) _ahead = null;
+    _phone = phone;
+    if (!identical(_ahead?.child, wanted.child)) {
+      _steps.add(_make);
+    }
+  }
+
+  void _make() {
+    final wanted = widget.ahead;
+    if (!mounted || wanted == null) return;
+    setState(() {
+      if (_ahead case final ahead?) {
+        ahead.child = wanted.child;
+      } else {
+        _ahead = _Ahead(wanted, _newScene());
+      }
+    });
+  }
+
+  /// The screen made ahead for [stage], taken out to be shown; and whether
+  /// it is whole and as [last] had it.
+  (_Scene, bool)? _take(T stage, SceneAhead<T>? last) {
+    final ahead = _ahead;
+    if (ahead == null || ahead.stage != stage) return null;
+    _ahead = null;
+    final whole = identical(ahead.child, last?.child) && _steps.isEmpty;
+    return (ahead.scene, whole);
+  }
+
+  /// Ends the change at once on the screen shown.
+  _Scene _settle() {
     final run = _run;
-    if (run == null) return _key;
+    if (run == null) return _scene;
     _run = null;
-    _key = run.back ? run.fromKey : run.toKey;
+    _scene = run.back ? run.fromScene : run.toScene;
+    if (!run.back) _carry(run);
     Perf.recorder.moving(_moves, null);
     // Not from inside the controller's own notification.
     scheduleMicrotask(run.dispose);
-    return _key;
+    return _scene;
+  }
+
+  /// What stood goes over to the arriving screen.
+  void _carry(_Run<T> run) {
+    if (!run.stands || run.gone) return;
+    run
+      ..gone = true
+      ..toScene.pieces = run.fromScene.pieces;
+  }
+
+  /// Lets the leaving screen go once nothing of it is left but what stands.
+  void _ticked(_Run<T> run) {
+    if (run != _run || run.back || run.gone) return;
+    if (run.fromScene.drawn?.hasGone ?? false) setState(() => _carry(run));
   }
 
   void _status(_Run<T> run, AnimationStatus status) {
@@ -245,10 +356,18 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   @override
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
+    _changed(old);
+    _plan();
+  }
+
+  void _changed(SceneSwitcher<T> old) {
     final run = _run;
     if (old.held && !widget.held && _lands(old)) return;
     if (old.stage == widget.stage) return;
-    if (run != null && old.stage == run.shown && widget.stage == run.other) {
+    if (run != null &&
+        !run.gone &&
+        old.stage == run.shown &&
+        widget.stage == run.other) {
       run
         ..kept = old.child
         ..turn();
@@ -262,11 +381,12 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       run
         ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
-        ..toKey = GlobalKey();
+        ..toScene = _newScene()
+        ..made = false;
       return;
     }
     if (run == null && old.held && !widget.held) {
-      _key = GlobalKey();
+      _scene = _newScene();
       return;
     }
     _play(old, widget.changeBetween(old.stage, widget.stage), widget.late);
@@ -295,29 +415,47 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 
   void _play(SceneSwitcher<T> old, PhaseChange change, Duration late) {
     final leaving = _settle();
+    final made = _take(widget.stage, old.ahead);
+    final arriving = made?.$1 ?? _newScene();
+    final standing = change.standing;
+    final stands =
+        standing != null &&
+        made != null &&
+        made.$2 &&
+        late == Duration.zero &&
+        !change.backwards &&
+        _standBoth(leaving, arriving, standing.stands);
     final reduce = Motion.within(context, Motion.settle) == Duration.zero;
     if (reduce ||
         change.length == Duration.zero ||
         late >= change.length ||
         (late > Duration.zero && change.backwards)) {
-      _key = GlobalKey();
+      if (stands) arriving.pieces = leaving.pieces;
+      _scene = arriving;
       return;
     }
-    final forward = change.backwards ? change.reversed : change;
-    final arriving = GlobalKey();
-    final next = _Run<T>(
-      _FromHandOver(this),
-      forward,
-      length: forward.length,
-      from: change.backwards ? widget.stage : old.stage,
-      to: change.backwards ? old.stage : widget.stage,
-      fromKey: change.backwards ? arriving : leaving,
-      toKey: change.backwards ? leaving : arriving,
-      back: change.backwards,
-    )..kept = old.child;
+    final forward = switch (change) {
+      _ when stands => standing,
+      PhaseChange(backwards: true) => change.reversed,
+      _ => change,
+    };
+    final next =
+        _Run<T>(
+            _FromHandOver(this),
+            forward,
+            length: forward.length,
+            from: change.backwards ? widget.stage : old.stage,
+            to: change.backwards ? old.stage : widget.stage,
+            fromScene: change.backwards ? arriving : leaving,
+            toScene: change.backwards ? leaving : arriving,
+            back: change.backwards,
+          )
+          ..kept = old.child
+          ..made = made != null;
     _run = next;
     Perf.recorder.moving(_moves, change.name);
     next.controller.addStatusListener((status) => _status(next, status));
+    if (next.stands) next.controller.addListener(() => _ticked(next));
     if (next.back) {
       next.controller.value = 1;
     } else if (late > Duration.zero) {
@@ -325,6 +463,13 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
           forward.landsAt.inMicroseconds / forward.length.inMicroseconds;
     }
     next.start();
+  }
+
+  static bool _standBoth(_Scene from, _Scene to, List<Object> names) {
+    final (leaving, arriving) = (from.drawn, to.drawn);
+    return leaving != null &&
+        arriving != null &&
+        arriving.standsAs(leaving, names);
   }
 
   @override
@@ -335,7 +480,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         fit: StackFit.expand,
         children: [
           _Layer(
-            key: _key,
+            key: _scene.key,
+            pieces: _scene.pieces,
             live: true,
             leaving: false,
             change: null,
@@ -345,12 +491,29 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             onTouch: null,
             child: widget.child,
           ),
+          if (_ahead case final ahead?)
+            _Layer(
+              key: ahead.scene.key,
+              pieces: ahead.scene.pieces,
+              hollow: true,
+              presence: Presence.ahead,
+              steps: _steps,
+              live: false,
+              leaving: false,
+              change: null,
+              clock: kAlwaysCompleteAnimation,
+              pair: null,
+              ink: kAlwaysCompleteAnimation,
+              onTouch: null,
+              child: ahead.child,
+            ),
         ],
       );
     }
     final change = run.change;
     final from = _Layer(
-      key: run.fromKey,
+      key: run.fromScene.key,
+      pieces: run.fromScene.pieces,
       live: run.back,
       leaving: true,
       change: change,
@@ -361,7 +524,10 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
-      key: run.toKey,
+      key: run.toScene.key,
+      pieces: run.toScene.pieces,
+      hollow: run.stands && !run.gone,
+      presence: run.made ? Presence.arriving : Presence.shown,
       live: !run.back,
       leaving: false,
       change: change,
@@ -383,64 +549,9 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     return Stack(
       fit: StackFit.expand,
       children: change.folds
-          ? [?sky, from, to]
+          ? [?sky, if (!run.gone) from, to]
           // The new screen fades in over the old, which stays whole.
           : [from, ?sky, to],
     );
   }
-}
-
-/// One screen in the switcher: always the same shape of widgets, so a screen
-/// keeps its state from arriving to leaving. The [live] one is the screen
-/// shown: never behind anything that stops a touch, its semantics in from
-/// the first frame; a touch on it while it moves settles the change
-/// ([onTouch]) and presses what it lands on. The other is for the eyes only.
-class _Layer extends StatelessWidget {
-  const _Layer({
-    super.key,
-    required this.live,
-    required this.leaving,
-    required this.change,
-    required this.clock,
-    required this.pair,
-    required this.ink,
-    required this.onTouch,
-    required this.child,
-  });
-
-  final bool live;
-  final bool leaving;
-  final PhaseChange? change;
-  final Animation<double> clock;
-  final PartPair? pair;
-  final Animation<double> ink;
-  final VoidCallback? onTouch;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !live,
-    child: BackMute(
-      muted: !live,
-      child: ExcludeSemantics(
-        excluding: !live,
-        child: Listener(
-          onPointerDown: onTouch == null ? null : (_) => onTouch!(),
-          child: FadeTransition(
-            opacity: ink,
-            alwaysIncludeSemantics: true,
-            child: RepaintBoundary(
-              child: PartedScreen(
-                change: change,
-                clock: clock,
-                leaving: leaving,
-                pair: pair,
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

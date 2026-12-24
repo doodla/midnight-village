@@ -342,7 +342,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         // Drawn at rest, the order stays where it stood; else it has the
         // whole height.
         return _besideRail(
-          _panelOf(me),
+          ChangePart.standing(name: ScreenPart.story, child: _panelOf(me)),
           NightRail(deck: me.deck, you: me.dealt),
           height: rail ? deck.height : box.maxHeight,
         );
@@ -394,7 +394,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
       Expanded(child: child),
       Align(
         alignment: Alignment.topCenter,
-        child: SizedBox(height: height, child: rail),
+        child: SizedBox(
+          height: height,
+          child: ChangePart.standing(name: ScreenPart.rail, child: rail),
+        ),
       ),
     ],
   );

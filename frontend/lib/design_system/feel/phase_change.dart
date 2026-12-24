@@ -40,6 +40,14 @@ abstract final class ScreenPart {
   static const tag = #tag;
   static const note = #note;
 
+  /// The words on the banner's paper ([header]), the night order and the held
+  /// night beside the deck, and a board's cards where they scroll: a part of
+  /// its own only while what holds it stands ([ChangePart.standing]).
+  static const title = #title;
+  static const rail = #rail;
+  static const story = #story;
+  static const cards = #cards;
+
   /// What a screen draws that no other part holds (`ScreenFrame` marks it).
   static const body = #body;
 
@@ -175,6 +183,13 @@ typedef ChangeSky =
 ///   none is all ground, moved by the first beat of its kind that names
 ///   parts. A part or a ground no beat names stays as it is.
 ///
+/// - Standing: [stands] names the parts both screens have in the same place
+///   (the board, the banner): the change moves what is on them and never
+///   them, and hands their pieces on (`Stays`) once the leaving screen has
+///   gone. A change that can be played so names that form in
+///   [standing]; it is played when the arriving screen was made ahead and
+///   those parts are where they were, and this one as it is otherwise.
+///
 /// - The arriving screen's data not yet there: the change lands on that
 ///   screen's own frame, waiting; refused, it runs back from where it is.
 /// - Late: a phone that comes to the change [late] plays only its landing,
@@ -190,6 +205,8 @@ class PhaseChange {
     this.beats = const [Beat.land(length: Motion.settle)],
     this.carries = const [],
     this.stays = const [],
+    this.stands = const [],
+    this.standing,
     this.sky,
     this.lasts,
     this.backwards = false,
@@ -206,6 +223,12 @@ class PhaseChange {
 
   /// Parts drawn once, by the arriving screen, at rest from the first frame.
   final List<Object> stays;
+
+  /// Parts both screens have, which stand through it.
+  final List<Object> stands;
+
+  /// This change with what both screens have left standing.
+  final PhaseChange? standing;
   final ChangeSky? sky;
   final Duration? lasts;
   final bool backwards;
@@ -217,6 +240,8 @@ class PhaseChange {
     beats: beats,
     carries: [for (final carry in carries) Carry(carry.to, carry.from)],
     stays: stays,
+    stands: stands,
+    standing: standing?.reversed,
     sky: sky,
     lasts: lasts,
     backwards: !backwards,
@@ -267,7 +292,10 @@ class PhaseChange {
     };
     final rest = [
       for (final (i, name) in names.indexed)
-        if (!named.contains(name) && !stays.contains(name)) i,
+        if (!named.contains(name) &&
+            !stays.contains(name) &&
+            !stands.contains(name))
+          i,
     ];
     final catchAll = mine.where((beat) => beat.marked != null).firstOrNull;
     final order = catchAll?.marked?.upward ?? false
@@ -275,7 +303,9 @@ class PhaseChange {
         : rest;
     return [
       for (final (i, name) in names.indexed)
-        if (stays.contains(name))
+        if (stands.contains(name))
+          null
+        else if (stays.contains(name))
           leaving
               ? PartRun(const Beat.leave(length: Duration.zero), 0, 0)
               : null
@@ -356,10 +386,14 @@ class PhaseChange {
   }
 }
 
+/// What a screen reads of its [ChangeScope]: told again only when that
+/// changes.
+enum ChangeAspect { roll, ground }
+
 /// Told to a screen in a change (`SceneSwitcher`): the change, its clock,
 /// whether the screen is the forward change's leaving one, and the [roll]
 /// its parts are marked on.
-class ChangeScope extends InheritedWidget {
+class ChangeScope extends InheritedModel<ChangeAspect> {
   const ChangeScope({
     super.key,
     required this.change,
@@ -377,12 +411,30 @@ class ChangeScope extends InheritedWidget {
   static ChangeScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ChangeScope>();
 
+  /// The roll alone: a change starting or ending builds nothing again.
+  static PartRoll? rollOf(BuildContext context) =>
+      InheritedModel.inheritFrom<ChangeScope>(
+        context,
+        aspect: ChangeAspect.roll,
+      )?.roll;
+
+  /// [ground] alone: a change that leaves it as it is builds nothing again.
+  static Animation<double>? groundOf(BuildContext context) =>
+      InheritedModel.inheritFrom<ChangeScope>(
+        context,
+        aspect: ChangeAspect.ground,
+      )?.ground;
+
+  PartRun? get _groundRun {
+    final change = this.change;
+    if (change == null || !change.parted) return null;
+    return change.groundRun(leaving: leaving);
+  }
+
   /// How much of the screen's ground ([ScreenPart.ground]) is drawn now;
   /// null: all of it.
   Animation<double>? get ground {
-    final change = this.change;
-    if (change == null || !change.parted) return null;
-    final run = change.groundRun(leaving: leaving);
+    final run = _groundRun;
     return run == null ? null : clock.drive(_GroundInk(run, leaving));
   }
 
@@ -392,6 +444,18 @@ class ChangeScope extends InheritedWidget {
       clock != old.clock ||
       leaving != old.leaving ||
       roll != old.roll;
+
+  @override
+  bool updateShouldNotifyDependent(
+    ChangeScope old,
+    Set<ChangeAspect> dependencies,
+  ) =>
+      dependencies.contains(ChangeAspect.roll) && roll != old.roll ||
+      dependencies.contains(ChangeAspect.ground) &&
+          (_groundRun != null || old._groundRun != null) &&
+          (change != old.change ||
+              clock != old.clock ||
+              leaving != old.leaving);
 }
 
 class _GroundInk extends Animatable<double> {
@@ -414,9 +478,19 @@ class _GroundInk extends Animatable<double> {
 /// board) moves on its own, and its face is drawn without it. [child] is
 /// drawn on a layer of its own, in a change or not, the same either way.
 class ChangePart extends StatelessWidget {
-  const ChangePart({super.key, required this.name, required this.child});
+  const ChangePart({super.key, required this.name, required this.child})
+    : standing = false;
+
+  /// A part only in a change that leaves what holds it standing
+  /// ([PhaseChange.stands]); in any other it goes with its holder.
+  const ChangePart.standing({
+    super.key,
+    required this.name,
+    required this.child,
+  }) : standing = true;
 
   final Object name;
+  final bool standing;
   final Widget child;
 
   /// The name of the innermost part [context] is in, or null.
@@ -426,7 +500,8 @@ class ChangePart extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PartMark(
     name: name,
-    roll: ChangeScope.maybeOf(context)?.roll,
+    standing: standing,
+    roll: ChangeScope.rollOf(context),
     child: RepaintBoundary(
       child: _Within(name: name, child: child),
     ),

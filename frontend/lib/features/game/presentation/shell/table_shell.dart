@@ -15,7 +15,6 @@ import '../../../../design_system/primitives/scene_switcher.dart';
 import '../../../../design_system/primitives/layered_art.dart' show SceneLead;
 import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
-import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
@@ -30,6 +29,7 @@ import '../live_game.dart';
 import '../table_screen.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
+import 'next_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
 import 'talk_screen.dart';
@@ -327,6 +327,22 @@ class _TableShellState extends ConsumerState<TableShell>
       key: key,
       screen: kept != null ? _boardScreen : shown?.screen,
     );
+    final back = gameId == null
+        ? null
+        : ref.watch(gameCardBackProvider(gameId));
+    final portrait = gameId == null
+        ? null
+        : ref.watch(gameWerewolfPortraitProvider(gameId));
+    final carries = ref.watch(madeAheadProvider);
+    final ahead = !carries || kept != null
+        ? null
+        : _next.of<_Stage>(
+            shown?.screen,
+            game?.me,
+            stageOf: (next) => (key: _keyOf(next, gameId, game), screen: next),
+            back: back,
+            portrait: portrait,
+          );
     // Offline: a screen is shown and the fetches that keep it true fail (a
     // socket refused while fetches work changes nothing on the screen, and
     // a fetch that fails with the socket up is no less a phone the server
@@ -356,20 +372,9 @@ class _TableShellState extends ConsumerState<TableShell>
                   landed: (played, to) =>
                       TableChanges.landed(played, to.screen),
                   changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
-                          ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
-                    ),
-                  ),
+                  carries: carries,
+                  ahead: ahead,
+                  child: inGame(back: back, portrait: portrait, screen: screen),
                 ),
               ),
             ),
@@ -379,6 +384,8 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  final _next = NextScreen();
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.
@@ -428,6 +435,11 @@ class _TableShellState extends ConsumerState<TableShell>
     _ => false,
   };
 
+  /// The player too: a `/debug` perspective switch is another phone, and
+  /// nothing of one player's screen (a reveal, picks) carries to the next.
+  String _keyOf(AppScreen screen, String? gameId, LiveGame? game) =>
+      '${screen.name}|$gameId|${_phoneOf(game?.me.playerId)}';
+
   /// The screen for [shown], the key that says when it is another one, and
   /// whether it is held (its `/me/` loading: its own frame, waiting).
   (String, Widget, bool) _screen(
@@ -437,9 +449,7 @@ class _TableShellState extends ConsumerState<TableShell>
     required VoidCallback onRetry,
   }) {
     final gameId = shown.gameId;
-    // The player too: a `/debug` perspective switch is another phone, and
-    // nothing of one player's screen (a reveal, picks) carries to the next.
-    final key = '${shown.screen.name}|$gameId|${_phoneOf(game?.me.playerId)}';
+    final key = _keyOf(shown.screen, gameId, game);
     final waitKey = '$key|wait';
     // A game screen is built only from a `/me/` of its own phase: when the
     // table names a later phase than the `/me/` held (it is being fetched),
@@ -513,6 +523,11 @@ class _TableShellState extends ConsumerState<TableShell>
         key,
         TalkWait(failing: failing, onRetry: onRetry),
         true,
+      ),
+      AppScreen.vote when !failing && _next.opening(gameId) != null => (
+        key,
+        _next.opening(gameId)!,
+        false,
       ),
       // 09 while its `/me/` loads: its own frame, the band and the headline;
       // the vote stands up on it (`TableChanges.boardLands`).

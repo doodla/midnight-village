@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../feel/stays.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
@@ -55,18 +56,21 @@ class PaperBanner extends StatelessWidget {
           right: -bleed,
           top: 0,
           bottom: 0,
-          child: Transform.rotate(
-            angle: parts.bannerAngle,
-            child: DecoratedBox(
-              decoration: deckledPaper(
-                context,
-                fill: day.paper,
-                id: id,
-                elevation: context.ground.elevation.slab,
-                torn: true,
-                depth: parts.bannerDepth,
-                step: parts.bannerStep,
-                edgeLine: false,
+          child: Stays(
+            name: (id, #paper),
+            child: Transform.rotate(
+              angle: parts.bannerAngle,
+              child: DecoratedBox(
+                decoration: deckledPaper(
+                  context,
+                  fill: day.paper,
+                  id: id,
+                  elevation: context.ground.elevation.slab,
+                  torn: true,
+                  depth: parts.bannerDepth,
+                  step: parts.bannerStep,
+                  edgeLine: false,
+                ),
               ),
             ),
           ),
@@ -78,15 +82,25 @@ class PaperBanner extends StatelessWidget {
             child: Builder(builder: child),
           ),
         ),
-        Positioned(
-          top: 1,
-          left: Space.md,
-          child: PaperPin(ink: day.text),
-        ),
-        Positioned(
-          top: 1,
-          right: Space.md,
-          child: PaperPin(ink: day.text),
+        Positioned.fill(
+          child: Stays(
+            name: (id, #pins),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: 1,
+                  left: Space.md,
+                  child: PaperPin(ink: day.text),
+                ),
+                Positioned(
+                  top: 1,
+                  right: Space.md,
+                  child: PaperPin(ink: day.text),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

@@ -17,28 +17,39 @@ class PartRoll {
 /// Where a part of a screen stands, and its kept face ([child], a layer of
 /// its own), for `PartedScreen` to move.
 class PartMark extends SingleChildRenderObjectWidget {
-  const PartMark({super.key, required this.name, this.roll, super.child});
+  const PartMark({
+    super.key,
+    required this.name,
+    this.standing = false,
+    this.roll,
+    super.child,
+  });
 
   final Object name;
+
+  /// A part only while what holds it stands (`ChangePart.standing`).
+  final bool standing;
   final PartRoll? roll;
 
   @override
   RenderPartMark createRenderObject(BuildContext context) =>
-      RenderPartMark(name, roll);
+      RenderPartMark(name, roll, standing: standing);
 
   @override
   void updateRenderObject(BuildContext context, RenderPartMark renderObject) =>
       renderObject
         ..name = name
+        ..standing = standing
         ..roll = roll;
 }
 
 /// The render side of [PartMark]. While its screen's change moves it, it
 /// is apart ([PartRoll.apart]): drawn by the screen, not where it stands.
 class RenderPartMark extends RenderProxyBox {
-  RenderPartMark(this.name, this._roll);
+  RenderPartMark(this.name, this._roll, {this.standing = false});
 
   Object name;
+  bool standing;
   PartRoll? _roll;
 
   set roll(PartRoll? roll) {

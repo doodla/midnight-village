@@ -493,7 +493,6 @@ class ScreenFrame extends StatelessWidget {
 
   Widget _scaffold(BuildContext context, Ground colors, Widget main) {
     final light = _moodKind(context);
-    final ink = ChangeScope.maybeOf(context)?.ground;
     final parts = [
       // A lost sign among the actions hangs from the foot of what
       // the body shows, or where the body is cut off when it runs on.
@@ -522,17 +521,14 @@ class ScreenFrame extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (light != null)
-            Mood(
-              kind: light,
-              // A screen with a picture of its own has no need of the village
-              // behind it.
-              scene: topArt == null && topScene == null,
-              light: moodLight,
-              ink: ink,
-            )
-          else if (ink != null)
-            CustomPaint(painter: GroundPaint(colors.ground, ink)),
+          _Ground(
+            color: colors.ground,
+            mood: light,
+            // A screen with a picture of its own has no need of the village
+            // behind it.
+            scene: topArt == null && topScene == null,
+            light: moodLight,
+          ),
           if (backdrop case final backdrop?)
             Center(
               child: ConstrainedBox(
@@ -558,8 +554,8 @@ class ScreenFrame extends StatelessWidget {
         ],
       ),
     );
-    return Scaffold(
-      backgroundColor: ink == null ? colors.ground : Colors.transparent,
+    return GroundScaffold(
+      color: colors.ground,
       body: GroundScope(
         ground: ground,
         child: light == null

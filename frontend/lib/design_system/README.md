@@ -50,21 +50,23 @@ its line out.
 ## Changes of screen (`PhaseChange`)
 
 - A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`); the shell plays it
-  (`SceneSwitcher`, `CardFlight`); a screen never times its own arrival. The game's: `TableChanges`; any other is the crossfade.
+  (`SceneSwitcher`, `CardFlight`); a screen never times its own arrival. The game's: `TableChanges`.
+- What both screens have stands (`PhaseChange.stands`): one piece, kept alive (`Stays`).
+- The next screen may be made ahead (`SceneSwitcher.ahead`), in pieces (`AheadPart`), in the quiet before it: only from
+  what every phone knows, out of reach (`Presence.ahead`), never waited for (`scene_ahead_test.dart`).
 - Nothing in a change waits: the arriving screen takes every touch from its first frame; a touch settles the change
   and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
-- The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.
-- The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
-  roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
-  screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
+- The nightfall is the same stage the other way (`SkyTurn.nightfall`): the evening drains behind the roofs
+  (`lightEbbs`), the moon rises and rests behind 04's card; on 06, or 04's wait, it becomes that
+  screen's own (`MoonHome`, `SceneLead`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
-  the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes
-  over, drawn the same, and the gallows, which only that band has, fade in where they stand (`LayeredArt.fades`).
+  the village goes as one to the band the end board tells it (`SkyHome`). Once home, the board's own sky takes
+  over, and the gallows, which only that band has, fade in where they stand (`LayeredArt.fades`).
 - A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village stays,
   its title and lantern fold away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
   on 09's and 10's the board does (`TableChanges.boardLands`).
@@ -88,7 +90,7 @@ its line out.
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
+- `feel/`: `ambient`, `card_flight`, `haptics`, `lost_fingers`, `made_ahead`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`, `stays`
 - `layout/`: `set_words`, `space`
 - `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
   `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`
