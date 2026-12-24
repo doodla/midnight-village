@@ -725,6 +725,8 @@ final spoken = [
   SpokenCopy.stillToGo,
   // 09's given row, and its button's name when it is no one.
   SpokenCopy.yourVote,
+  // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
+  SpokenCopy.tryAgain,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

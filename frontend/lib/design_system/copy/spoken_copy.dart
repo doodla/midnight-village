@@ -11,9 +11,10 @@ abstract final class SpokenCopy {
 
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
-  static const _again = Template('Try again, {action}');
-  static Words again(Words label) =>
-      _again.fill({'action': label.replaceRange(0, 1, label[0].toLowerCase())});
+  static const tryAgain = Template('Try again, {action}');
+  static Words again(Words label) => tryAgain.fill({
+    'action': label.replaceRange(0, 1, label[0].toLowerCase()),
+  });
 
   /// After the name of a player the table still waits on (04, 08, 09): the
   /// hourglass, said.
