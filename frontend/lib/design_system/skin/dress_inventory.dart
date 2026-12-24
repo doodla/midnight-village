@@ -89,6 +89,14 @@ const inventory = <PartEntry>[
         'two cut paper discs (minus, plus), sunk into the panel at the end of the range; the value in a well (paper sunk into the panel, the ground\'s own colour)',
   ),
   PartEntry(
+    'SettingRow / PaperSwitch / SlipWord',
+    'primitives/setting_row.dart',
+    part: PaperPart.nameTag,
+    plain: 'none: the settings are on a sheet of paper in every dress',
+    paper:
+        'the setting\'s name in ink on the sheet; at the end of its row a navy slot with a disc in it (on: light, at the right, with the tick; off: dim, at the left, bare), or a word on a navy slip',
+  ),
+  PartEntry(
     'HoldRing',
     'teach/hold_cue.dart',
     built: ['HoldCue'],
@@ -505,6 +513,8 @@ const inventory = <PartEntry>[
 /// Files in `primitives/` that are not a component a player sees as one: what
 /// they are, so a new file must say.
 const notAComponent = <String, String>{
+  'primitives/foot_row.dart':
+      'where the foot\'s button and its quiet corner stand; draws nothing',
   'primitives/pending.dart':
       'what a tapped control is doing (busy, done, its own words): the control '
       'draws it with BusyGlow, it draws nothing of its own',

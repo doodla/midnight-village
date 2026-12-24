@@ -14,6 +14,7 @@ import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
 import 'cut_title.dart';
+import 'foot_row.dart';
 import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
@@ -112,6 +113,7 @@ class ScreenFrame extends StatelessWidget {
     required this.ground,
     required this.body,
     this.actions = const [],
+    this.aside,
     this.topArt,
     this.topScene,
     this.topSceneFrom,
@@ -149,9 +151,13 @@ class ScreenFrame extends StatelessWidget {
   final GroundKind ground;
   final Widget body;
 
-  /// Stacked at the bottom, full width, primary action first (or the
-  /// progress line under it, as the mocks have).
+  /// Stacked at the bottom, as wide as every screen's big button
+  /// ([FootRow]), primary action first (or the progress line under it, as the
+  /// mocks have).
   final List<Widget> actions;
+
+  /// In the corner at the right of the last of the [actions] ("Leave").
+  final Widget? aside;
 
   /// A picture across the top, under the status bar, fading into the ground.
   final ArtImage? topArt;
@@ -320,9 +326,9 @@ class ScreenFrame extends StatelessWidget {
                     if (follow)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
+                          FootRow.edge,
                           overActions,
-                          Space.gutter,
+                          FootRow.edge,
                           0,
                         ),
                         child: _actions,
@@ -446,10 +452,13 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  Widget get _actions => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: actionGap,
-    children: actions,
+  Widget get _actions => FootRow(
+    aside: aside,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: actionGap,
+      children: actions,
+    ),
   );
 
   /// The [slot], and under it [rest] given what is left under the slot but
@@ -509,9 +518,9 @@ class ScreenFrame extends StatelessWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              Space.gutter,
+              FootRow.edge,
               Space.xs,
-              Space.gutter,
+              FootRow.edge,
               Space.screenBottom,
             ),
             child: ChangePart(name: ScreenPart.foot, child: _actions),

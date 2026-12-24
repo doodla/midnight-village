@@ -12,6 +12,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
+import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -205,7 +206,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
     if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
-    final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
+    final tags = WaitingTags.heightOf(
+      context,
+      me,
+      _tags,
+      FootRow.widthOf(context),
+    );
     return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
   }
 

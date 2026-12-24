@@ -1,0 +1,84 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../layout/space.dart';
+import 'screen_frame.dart';
+
+/// What stands at the foot of every screen: its one big button (and what
+/// belongs to it) over the middle [share] of the phone's width, so the corner
+/// at its left is free for the settings' opener on every screen, and [aside],
+/// a small quiet thing, in the corner at its right ("Leave"). It is laid
+/// [edge] from the sides of the phone, and is out of sight and reach while the
+/// foot is [FootTaken], its room and its state kept.
+class FootRow extends StatelessWidget {
+  const FootRow({super.key, required this.child, this.aside});
+
+  final Widget child;
+  final Widget? aside;
+
+  /// The big button's share of the phone's width, in its middle.
+  static const share = 0.6;
+
+  /// From the phone's side to what stands in a corner.
+  static const edge = Space.sm;
+
+  /// Between the button and what stands at either side of it.
+  static const apart = Space.lg;
+
+  /// The button's width on this phone.
+  static double widthOf(BuildContext context) =>
+      share * math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth);
+
+  @override
+  Widget build(BuildContext context) => UntilFootTaken(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        const Expanded(child: SizedBox.shrink()),
+        SizedBox(width: widthOf(context), child: child),
+        Expanded(
+          child: switch (aside) {
+            null => const SizedBox.shrink(),
+            final aside => Padding(
+              padding: const EdgeInsets.only(left: apart),
+              child: Center(heightFactor: 1, child: aside),
+            ),
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+/// Round the screens: whether something open over them ([taken]) has a foot of
+/// its own where theirs is (this phone's settings, whose button is "Close").
+class FootTaken extends InheritedWidget {
+  const FootTaken({super.key, required this.taken, required super.child});
+
+  final bool taken;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FootTaken>()?.taken ?? false;
+
+  @override
+  bool updateShouldNotify(FootTaken old) => taken != old.taken;
+}
+
+/// [child] while the foot is the screen's own; while it is [FootTaken] it is
+/// not seen, touched or read out, and nothing of it is lost: its size, its
+/// state and what it is in the middle of go on.
+class UntilFootTaken extends StatelessWidget {
+  const UntilFootTaken({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+    visible: !FootTaken.of(context),
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: child,
+  );
+}

@@ -437,6 +437,11 @@ class ArtSet {
   ArtImage dawn(DawnPiece piece) =>
       ArtImage('$folder/dawn/${piece.file}.webp', pixels: piece.pixels);
 
+  /// The worn iron cog that opens this phone's settings (`settings/`), lit
+  /// for the dark ground it lies on.
+  ArtImage get cog =>
+      ArtImage('$folder/settings/cog.webp', pixels: const Size(126, 128));
+
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);
   ArtImage get sleepingVillage => scene(Scene.sleepingVillage);

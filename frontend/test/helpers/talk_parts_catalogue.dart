@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -6,6 +7,7 @@ import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/primitives/twine.dart';
@@ -254,6 +256,33 @@ final List<PartSample> talkPartsCatalogue = [
       child: Twine(
         head: true,
         route: TwineRoute(Offset(10, 60), Offset(75, 0), Offset(140, 60)),
+      ),
+    ),
+  ),
+  // ---- This phone's settings
+  for (final on in [true, false])
+    PartSample(
+      'SettingRow / PaperSwitch / SlipWord',
+      on ? PartState.picked : PartState.rest,
+      (c) => SizedBox(
+        width: 260,
+        child: SettingRow(
+          label: SettingsCopy.lessMovement,
+          on: on,
+          onTap: () {},
+          control: (press) => PaperSwitch(on: on, press: press),
+        ),
+      ),
+    ),
+  PartSample(
+    'SettingRow / PaperSwitch / SlipWord',
+    PartState.pressed,
+    (c) => SizedBox(
+      width: 260,
+      child: SettingRow(
+        label: SettingsCopy.androidApp,
+        onTap: () {},
+        control: (press) => SlipWord(SettingsCopy.get, press: press),
       ),
     ),
   ),

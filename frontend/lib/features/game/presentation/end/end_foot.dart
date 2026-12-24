@@ -8,6 +8,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
+import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -260,21 +261,15 @@ class EndFootBand extends StatelessWidget {
     label: EndCopy.leave,
     onTap: onLeave,
     pinned: false,
+    snug: true,
     sends: true,
     busy: busy == EndAct.leave,
   );
 
-  /// "Leave", then "Play again" across the rest of the row: amber, and for a
-  /// guest who has marked it, the tag of paper. While Leave is on its way it
+  /// "Play again": amber, and for a guest who has marked it, the tag of paper;
+  /// "Leave" in the corner at its right. While Leave is on its way "Play again"
   /// stays as it is (the screen takes no second request).
-  Widget _row(Widget playAgain) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      _leave(),
-      const SizedBox(width: Space.md),
-      Expanded(child: playAgain),
-    ],
-  );
+  Widget _row(Widget playAgain) => FootRow(aside: _leave(), child: playAgain);
 
   Widget _hostRow() => _row(
     PrimaryButton(

@@ -361,11 +361,13 @@ class _JoinViewState extends State<JoinView> {
                       if (link != null && widget.seated)
                         const SizedBox.shrink()
                       else if (link != null)
-                        _join(
-                          plaque: plaque,
-                          code: link,
-                          size: ButtonSize.large,
-                          busy: busy,
+                        FootRow(
+                          child: _join(
+                            plaque: plaque,
+                            code: link,
+                            size: ButtonSize.large,
+                            busy: busy,
+                          ),
                         )
                       else ...[
                         if (_codeOpen)
@@ -422,7 +424,9 @@ class _JoinViewState extends State<JoinView> {
                               ?scan,
                             ],
                           ),
-                        _start(plaque: plaque, busy: busy),
+                        FootRow(
+                          child: _start(plaque: plaque, busy: busy),
+                        ),
                       ],
                     ],
                   ),

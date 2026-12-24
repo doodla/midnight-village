@@ -4,18 +4,17 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
-import '../skin/skin.dart';
 import 'board_pieces.dart';
+import 'foot_row.dart';
 import 'screen_frame.dart';
 
 /// The foot of a day board (08's square, 09's vote): the cobbles under the
-/// board ([BoardFoot]) and on them the screen's one action, [action], no wider
-/// than the skin's `squareButtonWidest` and centred under the board on any
-/// width of phone; over it a failed send's quiet line ([notice], a `Notice`)
-/// and what the screen lays over its button ([over], the whole width between
-/// the gutters), so the button is in one place in every state. It keeps clear
-/// of the system bar itself. Plain, it is the same column with no cobbles under
-/// it.
+/// board ([BoardFoot]) and on them the screen's one action, [action], as wide
+/// as every screen's big button ([FootRow]) and centred under the board; over
+/// it a failed send's quiet line ([notice], a `Notice`) and what the screen lays
+/// over its button ([over], the whole width between the gutters), so the button
+/// is in one place in every state. It keeps clear of the system bar itself.
+/// Plain, it is the same column with no cobbles under it.
 class SquareFoot extends StatelessWidget {
   const SquareFoot({super.key, required this.action, this.notice, this.over});
 
@@ -63,11 +62,9 @@ class SquareFoot extends StatelessWidget {
               Center(
                 child: ChangePart(
                   name: ScreenPart.foot,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: context.skin.parts.squareButtonWidest,
-                    ),
-                    child: SizedBox(width: double.infinity, child: action),
+                  child: SizedBox(
+                    width: FootRow.widthOf(context),
+                    child: UntilFootTaken(child: action),
                   ),
                 ),
               ),

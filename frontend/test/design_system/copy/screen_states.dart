@@ -525,6 +525,20 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  // This phone's settings: a sheet over any screen, under that screen's own
+  // title; the screen's button is "Close" while it is open.
+  'Settings': (
+    states: {
+      'over the talk': [
+        headline(TalkCopy.headline),
+        text(SettingsCopy.vibration),
+        text(SettingsCopy.lessMovement),
+        text(SettingsCopy.androidApp),
+        button(SettingsCopy.get),
+        button(RoleSheetCopy.close),
+      ],
+    },
+  ),
   '09 Vote': (
     states: {
       // No one is always the last row.
@@ -774,6 +788,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // The settings' opener and sheet.
+  SettingsCopy.spoken,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

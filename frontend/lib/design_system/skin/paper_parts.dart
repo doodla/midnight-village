@@ -90,7 +90,6 @@ class PaperParts {
     this.squarePortraitLeast = 48,
     this.squarePortraitStep = 2,
     this.squareSpareAbove = 0.4,
-    this.squareButtonWidest = 264,
     this.squareLeastBody = 380,
     this.squareLeastBoard = 260,
     this.railFace = 28,
@@ -315,10 +314,8 @@ class PaperParts {
   /// over the players' tags).
   final double squareSpareAbove;
 
-  /// 08's one button's widest, on the cobbles, and the least height a
-  /// board with no cobbles of its own (08's and 09's wait) is given before
-  /// the band and body scroll together.
-  final double squareButtonWidest;
+  /// The least height a board with no cobbles of its own (08's and 09's wait)
+  /// is given before the band and body scroll together.
   final double squareLeastBody;
 
   /// 08's and 09's board over its cobbles (`ScreenFrame.foot`, never
