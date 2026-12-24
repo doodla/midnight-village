@@ -69,3 +69,25 @@ enum ButtonPhase {
   /// tap; the dark plate only ever means not yet.
   on,
 }
+
+/// Where the tap on a `PrimaryButton` stands, for a button whose answer only
+/// the server gives: nothing on the screen says it is done before that.
+enum ButtonTap {
+  /// No tap on its way.
+  rest,
+
+  /// On its way: the button stays down under its own words.
+  sending,
+
+  /// No answer came: up again, it says "Try again".
+  lost,
+
+  /// "Try again" was tapped: down under those words.
+  sendingAgain;
+
+  /// It stays down and takes no other tap.
+  bool get held => this == sending || this == sendingAgain;
+
+  /// Its words are "Try again".
+  bool get again => this == lost || this == sendingAgain;
+}
