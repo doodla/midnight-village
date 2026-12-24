@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show min;
 
-import 'package:web_socket_channel/web_socket_channel.dart' as wsc;
-
 import '../logging/app_logger.dart';
 import '../perf/perf.dart';
 import '../storage/token_storage.dart';
+import 'live_websocket_channel.dart';
 import 'websocket_channel.dart';
 
 /// Factory type for creating underlying WebSocket channels.
@@ -233,7 +232,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   void networkReturned() {
     if (_disposed) return;
     if (_paused) {
-      if (_lastHeard != null) _lastHeard = DateTime.utc(1970);
+      final longAgo = DateTime.utc(1970);
+      if (_lastHeard != null) _lastHeard = longAgo;
+      if (_openingSince != null) _openingSince = longAgo;
     } else if ((_reconnectTimer?.isActive ?? false) || _openingSince != null) {
       _reconnectTimer?.cancel();
       unawaited(_doConnect(isReconnect: true));
@@ -432,7 +433,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       if (over || _disposed || attempt != _attempt) return;
       over = true;
       unawaited(channel.close());
-      _endConnection();
+      _endConnection(chosen: true);
       // Straight to the new connection: no backoff, no "reconnecting" (whose
       // read the new connection's "connected" makes anyway).
       _emitState(WebSocketConnectionState.disconnected);
@@ -448,8 +449,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _scheduleReconnect();
   }
 
-  void _endConnection() {
-    _connectionOver();
+  /// [chosen]: this phone replaced it, which says nothing of its beats.
+  void _endConnection({bool chosen = false}) {
+    if (!chosen) _connectionOver();
     _silence?.cancel();
     _silence = null;
     _dropCurrent = null;
@@ -497,32 +499,5 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   // ---------------------------------------------------------------------------
 
   static WebSocketChannelInterface _defaultFactory(Uri uri) =>
-      _LiveWebSocketChannel(wsc.WebSocketChannel.connect(uri));
-}
-
-/// Adapts [wsc.WebSocketChannel] from the `web_socket_channel` package to
-/// [WebSocketChannelInterface].
-class _LiveWebSocketChannel implements WebSocketChannelInterface {
-  _LiveWebSocketChannel(this._channel);
-
-  final wsc.WebSocketChannel _channel;
-  bool _isClosed = false;
-
-  @override
-  Stream<dynamic> get stream => _channel.stream;
-
-  @override
-  Future<void> get ready => _channel.ready;
-
-  @override
-  void send(dynamic data) => _channel.sink.add(data);
-
-  @override
-  Future<void> close([int? code, String? reason]) async {
-    _isClosed = true;
-    await _channel.sink.close(code, reason);
-  }
-
-  @override
-  bool get isClosed => _isClosed;
+      LiveWebSocketChannel(uri);
 }

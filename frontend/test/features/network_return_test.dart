@@ -5,13 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
+import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:mocktail/mocktail.dart';
 
-// Both sockets the app makes for itself listen for the network's return, for
-// as long as they live (`reopenOnNetworkReturn`).
+// Both sockets the app makes for itself open again the moment the network
+// returns, for as long as they live (`reopenOnNetworkReturn`).
 
 class _Tokens extends Mock implements TokenStorage {}
 
@@ -25,10 +26,11 @@ void main() {
     addTearDown(binding.reset);
     opened = 0;
     final tokens = _Tokens();
-    // Each opening reads the sign-in once, first; none gets further here.
-    when(() => tokens.accessToken).thenAnswer((_) {
+    // Each opening reads the sign-in once, first; a test's network answers
+    // none, so the first fails and the next waits its second.
+    when(() => tokens.accessToken).thenAnswer((_) async {
       opened++;
-      return Completer<String?>().future;
+      return null;
     });
     returns = StreamController<void>.broadcast(sync: true);
     container = ProviderContainer(
@@ -40,20 +42,25 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  void listensWhileItLives(ReconnectingWebSocket ws) {
+  Future<void> opensAgainWhileItLives(ReconnectingWebSocket ws) async {
+    await ws.connectionState.firstWhere(
+      (state) => state == WebSocketConnectionState.reconnecting,
+    );
+    await pumpEventQueue();
     expect(opened, 1);
-    expect(returns.hasListener, isTrue);
+    returns.add(null);
+    expect(opened, 2);
     ws.dispose();
     expect(returns.hasListener, isFalse);
   }
 
-  test('the game\'s', () {
+  test('the game\'s', () async {
     final sub = container.listen(gameWebSocketProvider('g'), (_, _) {});
-    listensWhileItLives(sub.read()!);
+    await opensAgainWhileItLives(sub.read()!);
   });
 
-  test('the lobby\'s', () {
+  test('the lobby\'s', () async {
     final sub = container.listen(lobbyWebSocketFactoryProvider, (_, _) {});
-    listensWhileItLives(sub.read()('ABC123') as ReconnectingWebSocket);
+    await opensAgainWhileItLives(sub.read()('ABC123') as ReconnectingWebSocket);
   });
 }

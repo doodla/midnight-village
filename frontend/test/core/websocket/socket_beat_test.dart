@@ -352,6 +352,46 @@ void main() {
       s.ws.dispose();
     });
 
+    testWithTimerControl('several times in a moment: the sockets it replaced '
+        'before their first beat do not end the watch on the silence', (
+      control,
+    ) {
+      final s = open(control);
+      channels.single.addServerEvent(GameEvents.beat());
+      for (var i = 0; i < 4; i++) {
+        s.ws.networkReturned();
+        awake(control, const Duration(milliseconds: 100));
+      }
+      expect(channels, hasLength(5));
+      expect(channels.where((c) => !c.isClosed), hasLength(1));
+      awake(control, const Duration(seconds: 45));
+      expect(channels.length, greaterThan(5), reason: 'silent: opened again');
+      s.ws.dispose();
+    });
+
+    testWithTimerControl('while the app is hidden and its socket has only '
+        'begun to open: replaced as it comes back', (control) {
+      final ws = ReconnectingWebSocket(
+        url: 'ws://localhost:8000/ws/game/123/',
+        tokenStorage: tokens,
+        now: () => wall,
+        channelFactory: (_) {
+          final opens = channels.isEmpty ? Completer<void>().future : null;
+          return (channels..add(MockWebSocketChannel(opens: opens))).last;
+        },
+      );
+      unawaited(ws.connect());
+      control.flushMicrotasks();
+      ws
+        ..pause()
+        ..networkReturned()
+        ..verify();
+      control.flushMicrotasks();
+      expect(channels, hasLength(2));
+      expect(channels.first.isClosed, isTrue);
+      ws.dispose();
+    });
+
     testWithTimerControl('after it is disposed: nothing', (control) {
       final s = open(control);
       s.ws.dispose();
