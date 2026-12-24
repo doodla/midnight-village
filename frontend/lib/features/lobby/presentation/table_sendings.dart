@@ -15,6 +15,7 @@ import '../../../design_system/feel/control_taps.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
+import '../../game/domain/screen_table.dart';
 import '../../game/presentation/table_screen.dart'
     show localStepsFor, localStepsProvider;
 import '../domain/lobby_state.dart';
@@ -85,7 +86,8 @@ class TableChanged extends NoLongerWanted {
 ///   goes until it is answered.
 /// - A Leave after one with no answer reads `/me/table/` first, and does not
 ///   go when a game was dealt since the tap. A deal between that read and the
-///   Leave is not seen: the server lets a guest leave a running game.
+///   Leave, or a read slower than [HealTiming.doubtAfter], is not seen: the
+///   server lets a guest leave a running game.
 /// - A Leave the player has seen lost ends at their next tap on anything but
 ///   Leave or What happened ([ControlTaps]): they stay.
 /// - All of it stops when this phone sits down at a table ([dropAll]), when
@@ -241,12 +243,15 @@ class TableSendings extends Notifier<TableSending?> {
     if (record.lost && !_onDeck) record.seenLost = true;
   }
 
-  bool get _onDeck =>
-      ref.read(myTableProvider.exists) &&
-      localStepsFor(
-        ref.read(localStepsProvider),
-        ref.read(myTableProvider).value,
-      ).editingDeck;
+  /// Asked of the screen table: 03 left open is not on show once the host
+  /// role has moved.
+  bool get _onDeck {
+    if (!ref.read(myTableProvider.exists)) return false;
+    final table = ref.read(myTableProvider).value;
+    final local = localStepsFor(ref.read(localStepsProvider), table);
+    return screenFor(TableView.fromMyTable(table), local: local) ==
+        AppScreen.deck;
+  }
 
   /// This phone sits down at a table: nothing of the one before is sent.
   void dropAll() {
@@ -321,6 +326,7 @@ class TableSendings extends Notifier<TableSending?> {
         ref.listen(myTableProvider, (_, next) {
           if (next.isLoading || !next.hasValue) return;
           if (next.value != record.before) _judge(record, next.value);
+          if (tap == TableTap.leave) _look(record);
         }).close,
       if (tap == TableTap.leave) ...[
         ControlTaps.instance.listen((words) => _tapped(record, words)),
