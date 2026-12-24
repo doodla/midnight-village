@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -316,7 +317,7 @@ class SoundKey extends StatelessWidget {
   static const _height = Sizes.finger;
   static const _between = 3.0;
 
-  void _strike([Object? _]) => Sounds.strike(sound);
+  void _strike() => Sounds.strike(sound);
 
   @override
   Widget build(BuildContext context) {
@@ -330,12 +331,20 @@ class SoundKey extends StatelessWidget {
         // Which it is, for the count of taps (`control_kind.dart`).
         builder: (context, press, child) => MetaData(
           metaData: sound,
-          // Nothing else on the strip takes a finger, so the landing is told
-          // at once.
-          child: GestureDetector(
+          // Every landing strikes, a second finger's on the same picture too
+          // (a plain tap follows one finger at a time).
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTapDown: _strike,
+            gestures: {
+              MultiTapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    MultiTapGestureRecognizer
+                  >(
+                    MultiTapGestureRecognizer.new,
+                    (fingers) => fingers.onTapDown = (_, _) => _strike(),
+                  ),
+            },
             child: PressSettle(press: press, child: child!),
           ),
         ),
