@@ -1,6 +1,9 @@
 // The paths a model of the phone found (docs/dev/models/), each replayed
 // against the real notifier from recorded payloads. Each test states the
 // rule it holds the app to.
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
@@ -38,21 +41,41 @@ void main() {
 
   group('a fetch the screen depends on is made again until it succeeds', () {
     test('F1: the fetch after a taken choose fails: it is retried, and her '
-        'follow-up arms while window 1 is open', () async {
-      final look = recordedMe('me_choose_prompt_doppelganger_look');
-      final setup = await phone(look);
-      setup.answerPost('/action/', 'game/choose_submitted_doppelganger_look');
-      setup.failGet(mePath(setup)); // the fetch after the 200: no answer
-      final stage = setup.game.me.stage!;
-      final answer = await setup.notifier.choose(stage, const [PlayerPick(33)]);
-      expect(answer.forBoard, ChooseAnswer.taken);
-      await setup.settle();
-      expect(setup.meFetches, 2, reason: 'the one fetch after a taken choose');
-      // The network is back. No event comes, the deadline is far away.
-      setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
-      await setup.until(() => setup.game.me.prompt?.turn == 1);
-      expect(setup.game.me.prompt!.turn, 1, reason: 'her follow-up turn');
-      expect(setup.game.me.prompt!.used, isFalse);
+        'follow-up arms while window 1 is open', () {
+      // Time moves only when told to: however busy the machine, the retry
+      // cannot come before the fetches are counted.
+      fakeAsync((async) {
+        final look = recordedMe('me_choose_prompt_doppelganger_look');
+        final setup = LiveGameSetup.create(look);
+        addTearDown(setup.dispose);
+        unawaited(setup.load());
+        async.elapse(Duration.zero);
+        setup.answerPost('/action/', 'game/choose_submitted_doppelganger_look');
+        setup.failGet(mePath(setup)); // the fetch after the 200: no answer
+        final stage = setup.game.me.stage!;
+        TapOutcome? answer;
+        unawaited(
+          setup.notifier
+              .choose(stage, const [PlayerPick(33)])
+              .then((outcome) => answer = outcome),
+        );
+        async.elapse(Duration.zero);
+        expect(answer?.forBoard, ChooseAnswer.taken);
+        const lastMs = Duration(milliseconds: 1);
+        async.elapse(testHealTiming.firstRetry - lastMs);
+        expect(
+          setup.meFetches,
+          2,
+          reason: 'the one fetch after a taken choose',
+        );
+        expect(setup.game.me.prompt!.turn, 0, reason: 'not read yet');
+        // The network is back. No event comes, the deadline is far away.
+        setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
+        async.elapse(lastMs);
+        expect(setup.meFetches, 3, reason: 'the retry, once');
+        expect(setup.game.me.prompt!.turn, 1, reason: 'her follow-up turn');
+        expect(setup.game.me.prompt!.used, isFalse);
+      });
     });
 
     test('F3: Riverpod does not rebuild the game behind its back: a tap in '
