@@ -246,8 +246,8 @@ class Gates(unittest.TestCase):
             [int(n) for n in listed.split(",")], list(range(1, int(total) + 1))
         )
         recipe = (ROOT / "frontend" / "justfile").read_text()
-        self.assertIn("--total-shards", recipe)
-        self.assertIn("--shard-index", recipe)
+        self.assertIn("test_parts.py files", recipe)
+        self.assertIn("test_parts.py ran", recipe)
 
 
 class FlutterPin(unittest.TestCase):

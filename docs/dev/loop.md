@@ -41,15 +41,12 @@ The checks GitHub requires are in its settings, not in `docs/dev/main-ruleset.js
 - `just brief <screen>` takes two minutes the first time, then 2 s (#446); `just brief server` takes 2 s.
 - The strict screens step of piece-check (about 210 s, and 75 s more to walk the states after each change to the app):
   GitHub requires both widths. Not measured against what it catches here.
-- A sweep that is edited still runs here: `settled_test.dart` alone is 14 minutes, `talk_deck_whole_test.dart` 12.
+- A sweep that is edited still runs here: `settled_run.dart`'s parts together are 14 minutes, `talk_deck_whole_run.dart`'s 12.
 - piece-check prices an edited sweep like any test file, at seconds.
 - In piece-check, a changed `frontend/lib/` file beside a changed sample drops the tests that only read samples.
 - No workflow and no piece-check step runs an edited `frontend/test_screens/*_test.dart` but the `screens_*` and gallery
   ones. `paper_dress_test.dart` is the only test that sees `lantern_pool.dart`, and only `just paper-dress` runs it.
 - A pass piece-check keeps does not count ignored files (`backend/.env`) or the Flutter and uv versions; the commit gate's does.
-- Widget Tests, still the longest wait: every part loads all 245 test files, about five of its 23 to 30 minutes of
-  file time. Whole files per part would save that, but only with `settled_test.dart` (15 minutes) and
-  `talk_deck_whole_test.dart` (12) cut up first: on paper 405 s for the longest of five parts, against 456 s now.
 - Some app code has no brief (`frontend/lib/core/update`, `frontend/lib/core/storage`, `main.dart`: 47 of 358 files): an "app" area would quote its rules.
 - `tool/tool_imports.py` misses a tool kept on `self`, in a dict or read by `getattr`, and flags a name a function puts on a loaded tool.
 - `just prove-guards --list`, which runs nothing, waits for a slot in the heavy queue (minutes when it is busy).
