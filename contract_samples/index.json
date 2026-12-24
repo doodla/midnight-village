@@ -2194,6 +2194,46 @@
       "description": "The count lowered: the newest practice player gets up."
     },
     {
+      "name": "http/lobby/rename_in_another_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename at a waiting table by someone who plays in a running game at another: nothing changes."
+    },
+    {
+      "name": "http/lobby/rename_in_game",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename once the game is dealt: nothing changes."
+    },
+    {
+      "name": "http/lobby/rename_no_name",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 400,
+      "description": "A rename with no name (or one a new guest could not have)."
+    },
+    {
+      "name": "http/lobby/rename_not_member",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 403,
+      "description": "A rename at a table you are not at."
+    },
+    {
+      "name": "http/lobby/renamed",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 200,
+      "description": "A player changes their own name: the table's body, which every phone there hears as `lobby_update`."
+    },
+    {
       "name": "http/lobby/settings_back_to_auto",
       "kind": "http",
       "method": "PATCH",
