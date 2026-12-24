@@ -34,9 +34,9 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `counts.add(word)` is one statement (this hour's row made or raised; its word's rows past
   30 days go). A game app calls it for what the owner must see beyond the logs' one hour:
   `repair_failed` (`backend/apps/onuw/repair.py`). By themselves, one statement as the
-  failure is handled (`counts.on_failure`): `request_failed` (a route of ours answered
-  500), `timer_failed` (each failed delivery) and `socket_failed`, told by
-  `apps.core.failures`. Not counted: a database that cannot be reached.
+  failure is handled (`counts.on_failure`): `request_failed` (an answer 500; an
+  address that is not ours is a 404), `timer_failed` (each failed delivery) and `socket_failed`, told by
+  `apps.core.failures`. Not counted: a database that is down or full.
   No game, player or table.
 
 Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`) and

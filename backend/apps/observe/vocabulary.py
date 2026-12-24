@@ -92,7 +92,7 @@ SOCKET_EVENTS = frozenset(
 LOST_TAPS = frozenset({"ack", "choose", "ready", "vote"})
 METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 # What the server counts of itself (``counts.add``): a game's lazy repair failed, a
-# request to a route of ours was answered 500, a timer's message or a socket died of an
+# request was answered 500, a timer's message or a socket died of an
 # error of ours.
 SERVER_COUNTS = frozenset(
     {"repair_failed", "request_failed", "socket_failed", "timer_failed"}
