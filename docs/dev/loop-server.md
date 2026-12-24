@@ -31,9 +31,10 @@ happen; "read" is from the code only. Ranked again after round 6.
 5. **The table waits up to 40 s longer than its grace period for a phone that was there at the deal and never opens the
    game.** Run (round 2). The 40 s were for a phone that needed 38 s to see its line was dead; it now needs 13. Idea: a
    number of its own for the deal, about 20 s. The 40 s for a phone that drops in the game stay: they cover a late write.
-6. **A phone that missed a message shows the old stage for up to 15 s.** The beat's work reads the table's number every
-   15 s, and tells the phone at once when it is new (`_beat_if_moved`, `backend/apps/core/consumers.py`; it was 5 to 20 s).
-   Read. Asking more often would cost the database; rare.
+6. **A phone that missed a message shows the old stage for 5 to 20 s.** The beat's work reads the table's number every 15 s
+   and the next frame, 5 s later, carries it (`heartbeat_loop`, `backend/apps/core/presence.py`). Read. Idea: send a
+   frame as soon as the work finds a new number. Built and taken out: it can overtake the event it tells of, which
+   today's app never expects, and costs a needless read.
 7. **A deal is the heaviest tap: 31 queries,** 14 of them while the table is locked. Measured
    (`backend/tests/perf/tap_budget.json`). Idea: see which can be one statement.
 8. **An untimed talk waits for a phone that left, if the server stopped at that moment.** `ensure_timers`
