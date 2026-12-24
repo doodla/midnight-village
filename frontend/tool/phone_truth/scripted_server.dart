@@ -21,7 +21,9 @@ class ScriptedServer implements HttpClientAdapter {
     this.answersAfter = const Duration(milliseconds: 80),
     this.said,
   }) : _now = now,
-       _lobby = (_game['lobbies'] as List).first as Json;
+       _lobby = (_game['lobbies'] as List).first as Json {
+    if (_game['opens_in'] case final Json me) _me = _fromNow(me, me);
+  }
 
   final Json _game;
   final DateTime Function() _now;
@@ -37,6 +39,12 @@ class ScriptedServer implements HttpClientAdapter {
   Json? _results;
   var _playing = false;
   final _sockets = <_ScriptedSocket>{};
+
+  /// The game starts to play once the app listens on this one: its table's, or
+  /// its own where the page opens in a game already running (`opens_in`).
+  late final String _firstHeard = _me == null
+      ? '/ws/lobby/$_code/'
+      : '/ws/game/$_gameId/';
 
   int get userId => _game['user_id'] as int;
   String get name => _game['name'] as String;
@@ -118,7 +126,7 @@ class ScriptedServer implements HttpClientAdapter {
     refuseReal(uri);
     final socket = _ScriptedSocket(uri.path);
     _sockets.add(socket);
-    if (uri.path == '/ws/lobby/$_code/' && !_playing) {
+    if (uri.path == _firstHeard && !_playing) {
       _playing = true;
       unawaited(_play());
     }

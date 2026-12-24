@@ -8,12 +8,14 @@ __BUILD_CONFIG__
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith('flutter.')) localStorage.removeItem(key);
   } catch (e) { /* no storage here: nothing to forget */ }
+  document.querySelector(`[data-from="${self.truthAbout.from}"]`).hidden = false;
+  const play = (version) => {
+    self.truthVersion = version;
+    document.getElementById('start').hidden = true;
+    begin();
+  };
   for (const button of document.querySelectorAll('[data-version]')) {
-    button.addEventListener('click', () => {
-      self.truthVersion = button.dataset.version;
-      document.getElementById('start').hidden = true;
-      begin();
-    });
+    button.addEventListener('click', () => play(button.dataset.version));
   }
   const begin = () => meter.rest().then(() => _flutter.loader.load({
     config: { entrypointBaseUrl: `${self.truthVersion}/` },
@@ -22,4 +24,5 @@ __BUILD_CONFIG__
       .then((app) => app.runApp())
       .catch(truthFailed),
   })).catch(truthFailed);
+  if (self.truthNext) play(self.truthNext);
 })();

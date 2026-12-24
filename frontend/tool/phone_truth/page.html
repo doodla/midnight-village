@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Midnight Village on this phone</title>
-  <meta name="claude:search" content="One made-up round of the party game Midnight Village that plays by itself in about 90 seconds, with a meter for how smoothly it moves on this phone. A player taps Start, holds a card, picks a player at night and in the vote, then copies the result. Dark blue paper-cut look; a smoothness test, frame rate check.">
+  <meta name="claude:search" content="The end of one made-up round of the party game Midnight Village, from the talk through the vote to the end board, with a meter for how smoothly it moves on this phone. A player taps Today or New, votes, then compares the two versions side by side and copies the results. Dark blue paper-cut look; a smoothness test, frame rate check.">
   <style>
     html, body { margin: 0; height: 100%; background: #0b0d1c; color: #f3ead7; font: 14px/1.35 system-ui, sans-serif; }
     body { display: flex; flex-direction: column; height: 100dvh; }
@@ -22,7 +22,11 @@
     button.plain { background: #2a2f5c; color: #f3ead7; }
     #start .buttons { display: flex; gap: 12px; }
     #start .buttons button { flex: 1; }
-    .plain-words { font-size: 20px; font-weight: 600; margin: 20px 0 6px; }
+    #result button { padding: 0 16px; }
+    .both { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .both h2 { font-size: 20px; margin: 18px 0 0; }
+    .plain-words { font-size: 16px; font-weight: 600; margin: 10px 0 4px; }
+    .line { font-size: 12px; }
     .facts { margin: 14px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.35 ui-monospace, monospace; user-select: text; }
   </style>
 </head>
@@ -31,7 +35,8 @@
   <div id="app"></div>
   <div id="start" data-meter="off">
     <h1>How smoothly does the game move on this phone?</h1>
-    <p>One made-up round with ten players, about 90 seconds. It plays by itself; you hold your card, pick Cleo at night and vote for Cleo. Play it once each way.</p>
+    <p data-from="talk" hidden>One made-up game with ten players, from the talk to the end: half a minute. When the vote comes, vote for Cleo. Play it both ways, as often as you like.</p>
+    <p data-from="whole" hidden>One made-up game with ten players, about 90 seconds. It plays by itself; you hold your card, pick Cleo at night and vote for Cleo. Play it both ways.</p>
     <p>The real game runs better than this page.</p>
     <div class="buttons">
       <button data-version="today" type="button">Today</button>
@@ -39,7 +44,8 @@
     </div>
   </div>
   <div id="result" data-meter="off" hidden>
-    <button id="again" type="button">Play the other one</button>
+    <button data-again="today" type="button">Today</button>
+    <button data-again="new" type="button">New</button>
     <button id="copy" class="plain" type="button">Copy</button>
     <button id="hide" class="plain" type="button">Hide</button>
     <div id="results"></div>

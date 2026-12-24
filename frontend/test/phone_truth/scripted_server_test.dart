@@ -56,6 +56,50 @@ void main() {
     );
   });
 
+  test('a page that opens in the talk finds it running, and plays on once the '
+      "game's socket listens", () async {
+    final said = <String>[];
+    final running = ScriptedServer(
+      {
+        'code': 'J3MU5Z',
+        'game_id': 'g',
+        'lobbies': [
+          {'code': 'J3MU5Z'},
+        ],
+        'tables': {
+          'discussion': {'table': 'in the talk'},
+        },
+        'answers': <String, dynamic>{},
+        'opens_in': {
+          'phase': 'discussion',
+          'stage_started_at': '2024-03-07T20:54:20Z',
+          'deadline': '2024-03-07T20:59:20Z',
+        },
+        'script': [
+          {'after': 0, 'say': 'open'},
+        ],
+      },
+      now: () => DateTime.utc(2030),
+      answersAfter: Duration.zero,
+      said: said.add,
+    );
+    final app = Dio(BaseOptions(baseUrl: 'https://$madeUpHost/api'))
+      ..httpClientAdapter = running;
+
+    final table = await app.get<Map<String, dynamic>>('/me/table/');
+    expect(table.data, {'table': 'in the talk'});
+    final me = await app.get<Map<String, dynamic>>('/onuw/games/g/me/');
+    expect(me.data?['stage_started_at'], '2030-01-01T00:00:00Z');
+    expect(me.data?['deadline'], '2030-01-01T00:05:00Z');
+
+    running.open(Uri.parse('wss://$madeUpHost/ws/lobby/J3MU5Z/'));
+    await pumpEventQueue();
+    expect(said, isEmpty);
+    running.open(Uri.parse('wss://$madeUpHost/ws/game/g/'));
+    await pumpEventQueue();
+    expect(said, ['open']);
+  });
+
   test('a request the made-up game has no answer to throws', () async {
     await expectLater(
       dio('https://$madeUpHost/api').get<Object?>('/nothing/'),

@@ -1,6 +1,7 @@
 // Packs the made-up game out of a recorded one, ten_seats.json: Ben's seat, the Robber, who is not the
 // host, so the deal comes by itself. `just samples` records it and test_contract_samples.py holds it to
 // the server. The table before it is a recorded lobby body with this game's people, code and cards.
+// It plays from the talk, a few seconds before the vote, so that two versions are soon compared; or whole.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +13,7 @@ const NAME = 'Ben';
 const HERE_AT_FIRST = 3;
 const CARDS_BESIDE_THE_PLAYERS = 3;
 
-function pack() {
+function pack(from) {
   const seat = require('./ten_seats.json');
   const opening = seat.find((item) => item.answer?.method === 'GET').answer.body;
   const events = seat.filter((item) => item.event).map((item) => item.event);
@@ -26,6 +27,34 @@ function pack() {
   const waits = (name, all) => progress(name).filter((e) => e.done > 0 && e.done < e.needed)
     .map((event, _, { length }) => ({ after: Math.round(all / length), events: [event] }));
 
+  const toTheEnd = [
+    { after: 2000, ...said('vote', 'voting', [heard('phase_change', (e) => e.phase === 'voting')]) },
+    ...waits('vote', 10000),
+    { after: 2000, ...said('end', 'results', [heard('vote_reveal'), heard('game_results')]) },
+    { after: 12000, say: 'over' },
+  ];
+  const whole = [
+    { after: 3000, say: 'table' },
+    ...opening.players.slice(HERE_AT_FIRST).map((_, i) => ({ after: 1000, lobby: i + 1 })),
+    {
+      after: 4000,
+      say: 'deal',
+      me: opening,
+      lobby_event: { ...read('ws/lobby/game_started'), game_id: opening.game_id },
+    },
+    { after: 8000, say: 'hold' },
+    ...waits('look', 7500),
+    { after: 1500, ...said('night', 'night', [heard('night_window')]) },
+    { after: 12000, ...said('talk', 'discussion', [heard('phase_change', (e) => e.phase === 'discussion')]) },
+    ...waits('talk', 10000),
+    ...toTheEnd,
+  ];
+  const parts = {
+    talk: { opens_in: stage('discussion').me, script: [{ after: 0, say: 'open' }, ...waits('talk', 4000), ...toTheEnd] },
+    whole: { script: whole },
+  };
+  if (!parts[from]) throw new Error(`from where: ${Object.keys(parts).join(' or ')}, not ${from}`);
+
   return {
     name: NAME,
     user_id: opening.player_id,
@@ -33,28 +62,10 @@ function pack() {
     game_id: opening.game_id,
     online: read('http/core/online_stats'),
     recent: read('http/game/recent_games_none'),
-    lobbies: lobbies(opening),
+    lobbies: from === 'whole' ? lobbies(opening) : lobbies(opening).slice(-1),
     tables: tables(opening),
     answers: answers(seat),
-    script: [
-      { after: 3000, say: 'table' },
-      ...opening.players.slice(HERE_AT_FIRST).map((_, i) => ({ after: 1000, lobby: i + 1 })),
-      {
-        after: 4000,
-        say: 'deal',
-        me: opening,
-        lobby_event: { ...read('ws/lobby/game_started'), game_id: opening.game_id },
-      },
-      { after: 8000, say: 'hold' },
-      ...waits('look', 7500),
-      { after: 1500, ...said('night', 'night', [heard('night_window')]) },
-      { after: 12000, ...said('talk', 'discussion', [heard('phase_change', (e) => e.phase === 'discussion')]) },
-      ...waits('talk', 10000),
-      { after: 2000, ...said('vote', 'voting', [heard('phase_change', (e) => e.phase === 'voting')]) },
-      ...waits('vote', 10000),
-      { after: 2000, ...said('end', 'results', [heard('vote_reveal'), heard('game_results')]) },
-      { after: 12000, say: 'over' },
-    ],
+    ...parts[from],
   };
 }
 

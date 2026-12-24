@@ -1,7 +1,8 @@
 // How much of the page's thread the drawing takes: today's app in one laid-out folder, played untouched
 // with the live app's two isolation headers (a worker draws) and without them (the page's own thread
 // draws, as on the private page).
-// usage, from frontend/: ../tool/heavy.py --alone -- node tool/phone_truth/paths.cjs <folder> <out.json>
+// usage, from frontend/, the folder laid out by site.cjs with `whole`:
+//   ../tool/heavy.py --alone -- node tool/phone_truth/paths.cjs <folder> <out.json>
 //
 // THE RULE, written before the first run:
 // - A top-level page both times, in Chromium at a phone's size, the page's thread slowed 4 times.

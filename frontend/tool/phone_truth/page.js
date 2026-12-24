@@ -5,6 +5,7 @@
 (function () {
   const HOME = new URL('.', document.baseURI).href;
   const SAYS = {
+    open: 'The talk. The vote comes in a moment.',
     table: 'Friends are arriving. Nothing to do yet.',
     deal: 'The cards are dealt.',
     hold: 'Hold your card to look at it, then let go.',
@@ -82,54 +83,58 @@
     return `The game ${ran}. ${waited}`;
   }
 
-  function line({ whole }) {
+  function line({ whole }, play) {
     return [
       `version: ${self.truthVersion}`,
       `players: ${self.truthAbout.players}`,
       `longest wait: ${whole.worst === null ? 'nothing moved' : `${ms(whole.worst)} ms`}`,
       `on time: ${whole.onTime === null ? 'could not tell' : `${Math.floor(whole.onTime)} of 100`}`,
+      `play: ${play}`,
     ].join(' | ');
   }
 
-  // Each version plays in a fresh page. The window's name outlives a reload, also where the page
-  // is given no storage.
-  // A later play finds the phone warm, so each says which one it was.
+  // Each play gets a fresh page. The window's name outlives a reload, also where the page is given no
+  // storage. Every play is kept, with its number: a later one finds the phone warm.
   const kept = attempt(() => JSON.parse(self.name));
-  const results = kept?.truthResults ?? {};
-  const play = (kept?.truthPlays ?? 0) + 1;
-  for (const version of Object.keys(results)) {
-    document.querySelector(`[data-version="${version}"]`).textContent = `${VERSIONS[version]}, played`;
-  }
+  const plays = kept?.truthPlays ?? [];
+  const before = plays.length;
+  const keep = (next) => { self.name = JSON.stringify({ truthPlays: plays, truthNext: next }); };
+  self.truthNext = kept?.truthNext;
+  if (self.truthNext) keep();
 
   function write() {
     if (!moving.still() || !self.truthVersion) return;
     const ran = meter.result();
-    results[self.truthVersion] = {
+    plays[before] = {
+      version: self.truthVersion,
       plain: plain(ran),
-      line: line(ran),
-      facts: `${meter.text()}\n\n${starts()}\n\nplay ${play} on this page | built from ${self.truthAbout.built[self.truthVersion]}\n${facts()}`,
+      line: line(ran, before + 1),
+      facts: `${meter.text()}\n\n${starts()}\n\nbuilt from ${self.truthAbout.built[self.truthVersion]}\n${facts()}`,
     };
     show();
   }
 
-  /** Both short results first, one under the other; the numbers behind them after. */
-  function show() {
-    const played = Object.keys(VERSIONS).filter((version) => results[version]);
-    const texts = [
-      ...played.flatMap((version) => [
-        ['plain-words', `${VERSIONS[version]}: ${results[version].plain}`], ['line', results[version].line]]),
-      ...played.map((version) => ['facts', `${VERSIONS[version]}\n${results[version].facts}`]),
-    ];
-    document.getElementById('results').replaceChildren(...texts.map(([kind, text]) => {
-      const element = document.createElement('div');
-      element.className = kind;
-      element.textContent = text;
-      return element;
-    }));
+  function part(tag, kind, content) {
+    const element = document.createElement(tag);
+    element.className = kind;
+    element.append(...[content].flat());
+    return element;
   }
 
-  const copied = () => Object.keys(VERSIONS).filter((version) => results[version])
-    .map((version) => `${results[version].line}\n\n${results[version].facts}`).join('\n\n\n');
+  const numbers = ({ line: short, facts: long }) => `${short}\n${long}`;
+
+  /** The two versions side by side, the last play on top; the numbers behind them after. */
+  function show() {
+    const columns = Object.entries(VERSIONS).map(([version, name]) => part('div', version, [
+      part('h2', '', name),
+      ...plays.filter((play) => play.version === version).reverse()
+        .flatMap((play) => [part('div', 'plain-words', play.plain), part('div', 'line', play.line)]),
+    ]));
+    document.getElementById('results').replaceChildren(
+      part('div', 'both', columns), ...plays.map((play) => part('div', 'facts', numbers(play))));
+  }
+
+  const copied = () => [plays.map((play) => play.line).join('\n'), ...plays.map(numbers)].join('\n\n\n');
 
   const result = document.getElementById('result');
   let shown = false;
@@ -138,7 +143,12 @@
     shown = true;
     result.hidden = false;
   }
-  document.getElementById('again').addEventListener('click', () => location.reload());
+  for (const button of document.querySelectorAll('[data-again]')) {
+    button.addEventListener('click', () => {
+      keep(button.dataset.again);
+      location.reload();
+    });
+  }
   document.getElementById('hide').addEventListener('click', () => { result.hidden = true; });
   document.getElementById('copy').addEventListener('click', (event) => {
     navigator.clipboard.writeText(copied()).then(
@@ -150,10 +160,8 @@
   async function finished() {
     await meter.finish();
     write();
-    self.name = JSON.stringify({ truthResults: results, truthPlays: play });
-    if (Object.keys(results).length === Object.keys(VERSIONS).length) {
-      document.getElementById('again').textContent = 'Play again';
-    }
+    keep();
+    document.querySelector(`[data-again="${self.truthVersion}"]`).classList.add('plain');
     showResult();
   }
 
