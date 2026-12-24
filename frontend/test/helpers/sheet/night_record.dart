@@ -3,8 +3,9 @@
 // api-contract-v2.md, "Own results") and from nothing in lib/: it names no
 // app class, so the story and this reading cannot share a mistake. It is
 // built from a talk `/me/` (recorded), and says what a player would expect
-// to see on their story: which other cards, face up in which role or face
-// down, which names the sentence must carry.
+// to see on their story: their own card as their night left it, which other
+// cards, face up in which role or face down, which names the sentence must
+// carry.
 //
 // What the contract says of a night's entries (`night_results[]`: `wave`,
 // `action_type`, `revealed_info`):
@@ -67,8 +68,20 @@ class NightRecord {
       if (e != copy && e.type != 'skip') e,
   ];
 
-  /// Nothing happened to see: no copy, and nothing but skips (or no entry).
-  bool get sleeps => copy == null && acts.isEmpty;
+  /// This phone's own card as its night left it, as [card] writes it: the one
+  /// a Robber took, unseen for a Drunk, the one an Insomniac woke to.
+  String get yours {
+    String? role = dealt;
+    for (final e in acts) {
+      role = switch (e.type) {
+        'swap_with_player' => e.info['new_role'] as String,
+        'swap_with_center' => null,
+        'insomniac' => e.info['current_role'] as String,
+        _ => role,
+      };
+    }
+    return card('You', role);
+  }
 
   /// Every other card the story shows, as [card] writes it, in no order: the
   /// copy first, then what each entry shows.
@@ -93,7 +106,8 @@ class NightRecord {
         );
       case 'swap_with_player':
         return [
-          card(info['target_name'] as String, info['new_role'] as String),
+          // Their own card, as dealt, lies there now.
+          card(info['target_name'] as String, dealt),
         ];
       case 'swap_others':
         return [
@@ -101,7 +115,7 @@ class NightRecord {
           card(info['player2_name'] as String),
         ];
       case 'swap_with_center':
-        return centre();
+        return [card(_centre[info['card_index'] as int], dealt)];
       case 'see_team':
         final team = info['role_acting_as'] == 'Mason' ? 'Mason' : 'Werewolf';
         final looked = info['center_card'] as Map?;
@@ -115,7 +129,7 @@ class NightRecord {
             ...centre(seen: {looked['index'] as int: looked['role'] as String}),
         ];
       case 'insomniac':
-        return [card('Now', info['current_role'] as String)];
+        return const []; // Their own card, looked at ([yours]).
     }
     throw StateError('the contract has no "${e.type}" in a night record');
   }

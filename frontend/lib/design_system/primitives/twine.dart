@@ -194,7 +194,9 @@ class TwinePainter extends CustomPainter {
         left.add(run[i] + normal);
         right.add(run[i] - normal);
       }
-      path.addPolygon([...left, ...right.reversed], true);
+      // Wound the way the heads and dots are, so where they lie on the
+      // thread both are filled.
+      path.addPolygon([...right, ...left.reversed], true);
     }
 
     _end(path, tip, route.to, route.at(0.9));

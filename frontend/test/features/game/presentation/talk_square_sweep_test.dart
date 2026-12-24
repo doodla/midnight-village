@@ -157,17 +157,29 @@ Future<void> _heldStory(
   Finder inStory(Type type) =>
       find.descendant(of: story, matching: find.byType(type));
   final cards = _all(inStory(StoryCardFace));
-  final slip = _all(inStory(PaperPiece));
-  expect(slip, hasLength(1));
+  final sheet = _all(inStory(PaperPiece));
+  expect(sheet, hasLength(1));
+  // The sentence, and the words under who may have moved your card: the
+  // words that are no card's.
+  final slip = [
+    for (final e in inStory(RichText).evaluate())
+      if (e.findAncestorWidgetOfExactType<StoryCardFace>() == null)
+        tester.getRect(find.byElementPredicate((it) => it == e)),
+  ];
+  final movers = tester.widget<NightStoryView>(story).story.movers;
+  expect(slip, hasLength(movers.isEmpty ? 1 : 2));
+  expect(cards, hasLength(NightRecord(body).cards.length + 1 + movers.length));
+  _apart(slip, slip, 'words on words', same: true);
+  _inside([...cards, ...slip], sheet.single, 'on its sheet');
   _apart(cards, cards, 'card on card', same: true);
   _apart(cards, slip, 'card on the slip');
   expect(_over(room, note), isFalse, reason: 'the story on the note');
   final scrolls = inStory(Scrollable).evaluate().isNotEmpty;
   if (!scrolls) {
-    _inside([...cards, ...slip], room, 'in its room');
+    _inside(sheet, room, 'in its room');
   } else {
     final wide = Rect.fromLTRB(room.left, -1e6, room.right, 1e6);
-    _inside([...cards, ...slip], wide, 'across its room');
+    _inside(sheet, wide, 'across its room');
     // To its end without a second touch: the finger is on the note.
     final position = tester
         .state<ScrollableState>(inStory(Scrollable))
@@ -175,8 +187,12 @@ Future<void> _heldStory(
     expect(position.maxScrollExtent, greaterThan(0));
     position.jumpTo(position.maxScrollExtent);
     await tester.pump();
-    expect(inStory(PaperPiece), findsOneWidget);
-    _inside(_all(inStory(PaperPiece)), room, 'scrolled');
+    // Its end shows its last words whole.
+    final last = find.descendant(
+      of: story,
+      matching: find.text(NightStoryCopy.moved, findRichText: true),
+    );
+    if (movers.isNotEmpty) _inside(_all(last), room, 'scrolled');
   }
   await finger.up();
 }

@@ -106,7 +106,6 @@ class PaperParts {
     this.railHalo = 2,
     this.railSunPaper = const Color(0xFFE8C98A),
     this.storySlipWidest = 360,
-    this.storySceneShare = 1.4,
     this.storyLookSag = 8,
     this.linkWidth = 4,
     this.linkHead = 16,
@@ -347,11 +346,9 @@ class PaperParts {
   final double railHalo;
   final Color railSunPaper;
 
-  /// 08's picture story: the slip's sentence is set at most this wide, the
-  /// sleeping village is this many portrait widths tall, and a look across
-  /// a row sags this far.
+  /// 08's picture story: its sentence is set at most this wide, and a look
+  /// across a row sags this far.
   final double storySlipWidest;
-  final double storySceneShare;
   final double storyLookSag;
 
   /// The end board's "What happened" links (`CardLink`), read at arm's

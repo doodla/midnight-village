@@ -17,74 +17,114 @@ abstract final class StoryMetrics {
   /// The widest a portrait gets, and the narrowest before the picture
   /// scrolls.
   static const widest = 150.0;
-  static const narrowest = 36.0;
+  static const narrowest = 28.0;
   static const step = 2.0;
 
-  /// Between rows: at least this (a thread and its head), and at most this
-  /// more from the height to spare.
-  static const rowGap = 36.0;
-  static const rowGapMore = 24.0;
-
-  /// Between the cards of a row: two, three or more; a swap between them
-  /// (two arcs); a look across.
+  /// Between the cards of a row: two, three or more; a thread across.
   static const pairGap = 30.0;
   static const manyGap = 14.0;
-  static const swapGap = 72.0;
-  static const lookGap = 48.0;
+  static const acrossGap = 52.0;
 
-  /// The sleeping village: its share of the width, its shape, its least and
-  /// most height.
-  static const sceneShare = 0.8;
-  static const sceneShape = 0.6;
-  static const sceneLeast = 72.0;
-  static const sceneMost = 180.0;
+  /// A portrait narrower than this, and the sheet is set tight instead: less
+  /// air on it, so the faces and the words get the room.
+  static const roomy = 72.0;
 
-  /// The village is cut in to its moon and roofs, the rooftop wolf left out:
-  /// drawn this much larger, from this corner.
-  static const sceneZoom = 1.65;
-  static const sceneFocus = Alignment(-1, -0.84);
+  /// Who may have moved your card: their portraits' share of your own's, the
+  /// largest and least they get, and the gap between them.
+  static const moverShare = 0.5;
+  static const moverWidest = 64.0;
+  static const moverLeast = 26.0;
+  static const moverGap = Space.sm;
 
-  /// The swap's arcs bow this far; the two threads of a swap between rows
-  /// stand this far either side of the cards' middle.
-  static const bow = 30.0;
+  /// The two threads of a swap stand this far either side of the cards'
+  /// middle.
   static const apart = 12.0;
 
   /// A thread starts and ends this far off a card's edge.
   static const off = 3.0;
 }
 
-/// Where everything of a story lies in a room: every card's box (by its
-/// place), each row's tab height, the window and strip, the threads, the
-/// slip, and whether it fits without scrolling.
+/// The air of a story's sheet: round it, its edge to what is on it, between
+/// rows a thread crosses, between rows none does, over the sentence, over who
+/// may have moved your card (it parts them from your night), and over their
+/// words.
+enum _Air {
+  roomy(
+    round: Space.sm,
+    side: Space.md,
+    end: Space.lg,
+    thread: 36,
+    rows: Space.xl,
+    slip: Space.md,
+    movers: Space.lg,
+    moved: Space.sm,
+  ),
+  tight(
+    round: Space.xxs,
+    side: Space.sm,
+    end: Space.sm,
+    thread: 28,
+    rows: Space.md,
+    slip: Space.sm,
+    movers: Space.sm,
+    moved: Space.xs,
+  );
+
+  const _Air({
+    required this.round,
+    required this.side,
+    required this.end,
+    required this.thread,
+    required this.rows,
+    required this.slip,
+    required this.movers,
+    required this.moved,
+  });
+
+  final double round;
+  final double side;
+  final double end;
+  final double thread;
+  final double rows;
+  final double slip;
+  final double movers;
+  final double moved;
+}
+
+/// Where everything of a story lies in a room: the sheet and, on it, every
+/// card's box (by its place), each row's tab height, the window and strip,
+/// the threads, the sentence, and who may have moved your card with the
+/// words under them; and whether it fits without scrolling.
 class StoryPlan {
   StoryPlan._({
+    required this.sheet,
     required this.cards,
     required this.headers,
     required this.window,
     required this.strip,
     required this.threads,
     required this.slip,
-    required this.scene,
+    required this.movers,
+    required this.moverWindow,
+    required this.moved,
     required this.size,
     required this.fits,
   });
 
+  final Rect sheet;
   final List<(StoryRef, Rect)> cards;
   final List<double> headers;
   final double window;
   final double strip;
   final List<(TwineRoute, TwineKind, bool)> threads;
   final Rect slip;
-  final Rect? scene;
+  final List<Rect> movers;
+  final double moverWindow;
+
+  /// The words under [movers]; null when there are none.
+  final Rect? moved;
   final Size size;
   final bool fits;
-
-  static const slipPadding = EdgeInsets.fromLTRB(
-    Space.md,
-    Space.sm,
-    Space.md,
-    Space.sm,
-  );
 
   /// The sentence's words: the body's, names in the names' face.
   static TextSpan sentence(BuildContext context, NightStory story, Color ink) {
@@ -100,6 +140,12 @@ class StoryPlan {
       ],
     );
   }
+
+  /// The words under who may have moved your card.
+  static TextSpan movedWords(BuildContext context, Color ink) => TextSpan(
+    text: NightStoryCopy.moved,
+    style: context.skin.typography.body.copyWith(color: ink),
+  );
 
   static Size _measure(
     InlineSpan span,
@@ -141,39 +187,59 @@ class StoryPlan {
   }
 
   static double _gap(NightStory story, int row) {
-    final n = story.rows[row].length;
     for (final link in story.links) {
       if (link.from.row == row && link.to.row == row) {
-        return link.kind == StoryLinkKind.swap
-            ? StoryMetrics.swapGap
-            : StoryMetrics.lookGap;
+        return StoryMetrics.acrossGap;
       }
     }
-    return n > 2 ? StoryMetrics.manyGap : StoryMetrics.pairGap;
+    return story.rows[row].length > 2
+        ? StoryMetrics.manyGap
+        : StoryMetrics.pairGap;
   }
+
+  static bool _tradedWithYou(NightStory story, int row) => story.links.any(
+    (l) =>
+        l.kind == StoryLinkKind.swap &&
+        l.from == NightStory.youRef &&
+        l.to.row == row,
+  );
+
+  /// Under [row]: room for a thread where one crosses to the next.
+  static double _under(NightStory story, int row, _Air air) =>
+      story.links.any((l) => l.from.row <= row && l.to.row > row)
+      ? air.thread
+      : air.rows;
 
   /// How many times a story has been laid out (the words measured and the
   /// size found): a test counts it to see that a clock's tick does none.
   @visibleForTesting
   static int layouts = 0;
 
-  /// The slip of [story]'s sentence in a room [width] wide: its words at
-  /// the widest it is given; wrapped, evened out (the narrowest width that
-  /// keeps as many lines, no word left alone on the last, every word whole).
-  static Size slipOf(BuildContext context, NightStory story, double width) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final inner = width - 2 * Space.sm;
-    final parts = context.skin.parts;
-    final slipWidth = math.min(inner, parts.storySlipWidest);
-    final words = sentence(context, story, context.ground.text);
-    var text = _measure(
-      words,
-      scaler,
-      maxWidth: slipWidth - slipPadding.horizontal,
-    );
-    // Wrapped, the lines are evened out: the narrowest width that keeps as
-    // many lines (no word left alone on the last) and every word whole.
-    final lines = _lines(words, scaler, slipWidth - slipPadding.horizontal);
+  /// The width the sheet leaves its words and cards in a room [width] wide.
+  static double _innerOf(double width, _Air air) =>
+      width - 2 * Space.sm - 2 * air.side;
+
+  /// The size of [story]'s sentence in a room [width] wide.
+  static Size slipOf(BuildContext context, NightStory story, double width) =>
+      _slipOf(context, story, width, _Air.tight);
+
+  static Size _slipOf(
+    BuildContext context,
+    NightStory story,
+    double width,
+    _Air air,
+  ) => _evened(
+    sentence(context, story, context.ground.text),
+    MediaQuery.textScalerOf(context),
+    math.min(_innerOf(width, air), context.skin.parts.storySlipWidest),
+  );
+
+  /// [words] at most [most] wide; wrapped, the lines are evened out: the
+  /// narrowest width that keeps as many lines (no word left alone on the
+  /// last) and every word whole.
+  static Size _evened(InlineSpan words, TextScaler scaler, double most) {
+    var text = _measure(words, scaler, maxWidth: most);
+    final lines = _lines(words, scaler, most);
     if (lines > 1) {
       var low = math.max(text.width / lines, _widestWord(words, scaler));
       var high = text.width;
@@ -187,20 +253,31 @@ class StoryPlan {
       }
       text = _measure(words, scaler, maxWidth: high);
     }
-    return Size(
-      text.width + slipPadding.horizontal + 1,
-      text.height + slipPadding.vertical,
-    );
+    return Size(text.width + 1, text.height);
   }
 
   /// The plan of [story] in [room]: every word measured once, then the
-  /// largest portrait that lets the whole fit found by halving.
+  /// largest portrait that lets the whole fit found by halving. The sheet is
+  /// as wide as the room and as tall as what is on it, in the room's middle.
   static StoryPlan of(BuildContext context, NightStory story, Size room) {
     layouts++;
+    final roomy = _in(context, story, room, _Air.roomy);
+    final face = roomy.window / StoryMetrics.portraitShape;
+    return roomy.fits && face >= StoryMetrics.roomy
+        ? roomy
+        : _in(context, story, room, _Air.tight);
+  }
+
+  static StoryPlan _in(
+    BuildContext context,
+    NightStory story,
+    Size room,
+    _Air air,
+  ) {
     final type = context.skin.typography;
     final scaler = MediaQuery.textScalerOf(context);
     final width = room.width;
-    final inner = width - 2 * Space.sm;
+    final inner = _innerOf(width, air);
     final nameLine = _measure(
       TextSpan(text: NightCopy.you, style: type.name),
       scaler,
@@ -213,8 +290,20 @@ class StoryPlan {
         Space.xs;
     final inset = StoryCardFace.inset;
     final pad = StoryCardFace.tabPad;
-    final parts = context.skin.parts;
-    final slipSize = slipOf(context, story, width);
+    final slipSize = _slipOf(context, story, width, air);
+    final movedSize = _evened(
+      movedWords(context, context.ground.text),
+      scaler,
+      inner,
+    );
+
+    double tagOf(RoleId role) =>
+        _measure(
+          TextSpan(text: role.displayName, style: type.tag),
+          scaler,
+        ).width +
+        2 * inset +
+        2;
 
     // Per card, measured once: the least width its words need (its name's
     // and its role's), and later its tab's height at a card width (kept).
@@ -224,15 +313,20 @@ class StoryPlan {
         TextSpan(text: card.label, style: type.name),
         scaler,
       ).width;
-      final role = card.role == null
-          ? 0.0
-          : _measure(
-              TextSpan(text: card.role!.displayName, style: type.tag),
-              scaler,
-            ).width;
-      needs[card] = math.max(name + 2 * pad, role + 2 * inset + 2);
+      final role = card.role == null ? 0.0 : tagOf(card.role!);
+      needs[card] = math.max(name + 2 * pad, role);
     }
     double needOf(StoryCard card, double cap) => math.min(cap, needs[card]!);
+
+    // Who may have moved your card, all as wide as the widest of their names
+    // needs, or as the sheet has.
+    final n = story.movers.length;
+    final moverNeed = n == 0
+        ? 0.0
+        : math.min(
+            (inner - (n - 1) * StoryMetrics.moverGap) / n,
+            story.movers.map(tagOf).reduce(math.max),
+          );
 
     final tabs = <(String, double), double>{};
     double headerOf(StoryCard card, double cardWidth) =>
@@ -247,92 +341,85 @@ class StoryPlan {
 
     final rows = story.rows;
     StoryPlan at(double portrait, {required bool fits}) {
-      final widths = <List<double>>[];
-      final headers = <double>[];
-      var heights = 0.0;
-      var portraitUsed = portrait;
-      for (final (i, row) in rows.indexed) {
-        final gap = _gap(story, i);
-        final cap = (inner - gap * (row.length - 1)) / row.length;
-        portraitUsed = math.min(portraitUsed, cap - 2 * inset);
+      double capOf(int i) =>
+          (inner - _gap(story, i) * (rows[i].length - 1)) / rows[i].length;
+      var face = portrait;
+      for (final (i, _) in rows.indexed) {
+        face = math.min(face, capOf(i) - 2 * inset);
       }
-      portraitUsed = math.max(StoryMetrics.narrowest, portraitUsed);
-      final window = portraitUsed * StoryMetrics.portraitShape;
+      face = math.max(StoryMetrics.narrowest, face);
+      final window = face * StoryMetrics.portraitShape;
+      final headers = <double>[];
+      // Set out the rows from the sheet's top, each centred.
+      final cards = <(StoryRef, Rect)>[];
+      var y = air.end;
       for (final (i, row) in rows.indexed) {
         final gap = _gap(story, i);
-        final cap = (inner - gap * (row.length - 1)) / row.length;
-        final w = [
+        final widths = [
           for (final card in row)
-            math.max(portraitUsed + 2 * inset, needOf(card, cap)),
+            math.max(face + 2 * inset, needOf(card, capOf(i))),
         ];
-        widths.add(w);
         final header = [
-          for (final (j, card) in row.indexed) headerOf(card, w[j]),
+          for (final (j, card) in row.indexed) headerOf(card, widths[j]),
         ].reduce(math.max);
         headers.add(header);
-        heights += StoryCardFace.heightOf(window, header, strip);
-      }
-      final sceneHeight = story.sleeps
-          ? (portraitUsed * parts.storySceneShare).clamp(
-              StoryMetrics.sceneLeast,
-              StoryMetrics.sceneMost,
-            )
-          : 0.0;
-      final gaps = rows.length - 1 + (story.sleeps ? 1 : 0);
-      final used =
-          Space.sm +
-          heights +
-          sceneHeight +
-          gaps * StoryMetrics.rowGap +
-          StoryMetrics.rowGap +
-          slipSize.height +
-          Space.sm;
-      final spare = math.max(0.0, room.height - used);
-      final rowGap =
-          StoryMetrics.rowGap +
-          math.min(StoryMetrics.rowGapMore, spare / math.max(1, gaps + 1));
-      // Set out the rows, each centred.
-      final cards = <(StoryRef, Rect)>[];
-      var y = Space.sm;
-      for (final (i, row) in rows.indexed) {
-        final gap = _gap(story, i);
-        final total = widths[i].fold(0.0, (a, b) => a + b);
-        var x = (width - total - gap * (row.length - 1)) / 2;
-        final h = StoryCardFace.heightOf(window, headers[i], strip);
+        final total = widths.fold(0.0, (a, b) => a + b);
+        // A lone card that traded places with yours lies right under it.
+        final under = i > 0 && row.length == 1 && _tradedWithYou(story, i)
+            ? cards.first.$2.center.dx - total / 2
+            : null;
+        var x = under == null
+            ? (width - total - gap * (row.length - 1)) / 2
+            : math.max(Space.sm + air.side, under);
+        final h = StoryCardFace.heightOf(window, header, strip);
         for (final (j, _) in row.indexed) {
-          cards.add(((row: i, col: j), Rect.fromLTWH(x, y, widths[i][j], h)));
-          x += widths[i][j] + gap;
+          cards.add(((row: i, col: j), Rect.fromLTWH(x, y, widths[j], h)));
+          x += widths[j] + gap;
         }
-        y += h + rowGap;
+        y += h + (i == rows.length - 1 ? air.slip : _under(story, i, air));
       }
-      Rect? scene;
-      if (story.sleeps) {
-        final w = math.min(
-          inner * StoryMetrics.sceneShare,
-          sceneHeight / StoryMetrics.sceneShape,
-        );
-        scene = Rect.fromLTWH((width - w) / 2, y, w, sceneHeight);
-        y += sceneHeight + rowGap;
-      }
-      final slip = Rect.fromLTWH(
-        (width - slipSize.width) / 2,
-        y - rowGap + StoryMetrics.rowGap,
-        slipSize.width,
-        slipSize.height,
+      Rect middle(Size size) =>
+          Rect.fromLTWH((width - size.width) / 2, y, size.width, size.height);
+      final slip = middle(slipSize);
+      y += slipSize.height;
+      final movers = <Rect>[];
+      Rect? moved;
+      final moverFace = math.max(
+        StoryMetrics.moverLeast,
+        math.min(StoryMetrics.moverWidest, face * StoryMetrics.moverShare),
       );
-      final rects = {for (final (ref, r) in cards) ref: r};
+      final moverWindow = moverFace * StoryMetrics.portraitShape;
+      if (n > 0) {
+        y += air.movers;
+        final w = math.max(moverFace + 2 * inset, moverNeed);
+        final h = StoryCardFace.heightOf(moverWindow, inset, strip);
+        var x = (width - n * w - (n - 1) * StoryMetrics.moverGap) / 2;
+        for (var i = 0; i < n; i++) {
+          movers.add(Rect.fromLTWH(x, y, w, h));
+          x += w + StoryMetrics.moverGap;
+        }
+        y += h + air.moved;
+        moved = middle(movedSize);
+        y += movedSize.height;
+      }
+      final height = y + air.end;
+      final down = Offset(0, math.max(air.round, (room.height - height) / 2));
+      final rects = {for (final (ref, r) in cards) ref: r.shift(down)};
       return StoryPlan._(
-        cards: cards,
+        sheet: Rect.fromLTWH(Space.sm, down.dy, width - 2 * Space.sm, height),
+        cards: [for (final (ref, _) in cards) (ref, rects[ref]!)],
         headers: headers,
         window: window,
         strip: strip,
         threads: [
           for (final l in story.links)
-            ..._threads(l, rects, parts.storyLookSag),
+            ..._threads(l, rects, context.skin.parts.storyLookSag),
         ],
-        slip: slip,
-        scene: scene,
-        size: Size(width, math.max(room.height, slip.bottom + Space.sm)),
+        slip: slip.shift(down),
+        movers: [for (final r in movers) r.shift(down)],
+        moverWindow: moverWindow,
+        moved: moved?.shift(down),
+        size: Size(width, math.max(room.height, down.dy + height + air.round)),
         fits: fits,
       );
     }
@@ -347,7 +434,7 @@ class StoryPlan {
       k,
       () => at(StoryMetrics.widest - k * StoryMetrics.step, fits: true),
     );
-    bool fitsAt(int k) => at_(k).slip.bottom + Space.sm <= room.height;
+    bool fitsAt(int k) => at_(k).sheet.bottom + air.round <= room.height;
     if (!fitsAt(last)) return at(StoryMetrics.narrowest, fits: false);
     var low = 0;
     var high = last;
@@ -360,28 +447,6 @@ class StoryPlan {
       }
     }
     return at_(low);
-  }
-
-  /// The upper arc of a swap between two cards of a row (A to B, a head at
-  /// B) and the lower one back.
-  static (TwineRoute, TwineRoute) _arcs(Rect a, Rect b) {
-    const off = StoryMetrics.off;
-    final u1 = Offset(a.right + off, a.top + a.height * 0.36);
-    final u2 = Offset(b.left - off, b.top + b.height * 0.36);
-    final l1 = Offset(b.left - off, b.top + b.height * 0.68);
-    final l2 = Offset(a.right + off, a.top + a.height * 0.68);
-    return (
-      TwineRoute(
-        u1,
-        Offset.lerp(u1, u2, 0.5)! - const Offset(0, StoryMetrics.bow),
-        u2,
-      ),
-      TwineRoute(
-        l1,
-        Offset.lerp(l1, l2, 0.5)! + const Offset(0, StoryMetrics.bow),
-        l2,
-      ),
-    );
   }
 
   static List<(TwineRoute, TwineKind, bool)> _threads(
@@ -418,11 +483,16 @@ class StoryPlan {
         return [(straight(p, q), kind, head)];
       case StoryLinkKind.swap:
         if (across) {
-          final (upper, lower) = _arcs(a, b);
-          return [(upper, TwineKind.move, true), (lower, TwineKind.move, true)];
+          const s = Offset(0, StoryMetrics.apart);
+          final p = Offset(a.right + off, a.center.dy);
+          final q = Offset(b.left - off, b.center.dy);
+          return [
+            (straight(p - s, q - s), TwineKind.move, true),
+            (straight(q + s, p + s), TwineKind.move, true),
+          ];
         }
         final dx = b.center.dx - a.center.dx;
-        if (dx.abs() < 4) {
+        if (dx.abs() < StoryMetrics.apart) {
           const s = StoryMetrics.apart;
           return [
             (
@@ -454,11 +524,6 @@ class StoryPlan {
           (TwineRoute(p, mid + normal * bend, q), TwineKind.move, true),
           (TwineRoute(q, mid - normal * bend, p), TwineKind.move, true),
         ];
-      case StoryLinkKind.act:
-        final c = rects[link.pair]!;
-        final (upper, _) = _arcs(b, c);
-        final p = Offset(a.center.dx, a.bottom + off);
-        return [(straight(p, upper.at(0.5)), TwineKind.move, false)];
     }
   }
 }

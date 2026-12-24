@@ -81,20 +81,17 @@ void main() {
   });
 
   for (final night in _told.keys) {
-    test('$night: this phone is on top as dealt, the other cards are what '
-        'the record shows', () {
+    test('$night: this phone is first, its card as its night left it; the '
+        'other cards are what the record shows', () {
       final story = _story(night);
       final record = _record(night);
       final you = story.cardAt(NightStory.youRef);
       expect(you.who, StoryWho.you);
-      expect(you.label, 'You');
-      expect(you.faceUp, isTrue);
-      expect(you.role?.canonical, record.dealt);
+      expect(_card(you), record.yours);
       expect(
         [for (final c in _othersOf(story)) _card(c)]..sort(),
         [...record.cards]..sort(),
       );
-      expect(story.sleeps, record.sleeps);
     });
   }
 
@@ -135,16 +132,13 @@ void main() {
   group('the Insomniac', () {
     final nights = _nights((r) => _own(r, 'insomniac'));
     for (final night in nights) {
-      test('$night: one "Now" card, face up, in the role the record ends '
+      test('$night: one card, yours, face up in the role the record ends '
           'on; the sentence says still or now', () {
         final story = _story(night);
         final record = _record(night);
         final current = record.acts.single.info['current_role'] as String;
-        final others = _othersOf(story);
-        expect(others, hasLength(1));
-        expect(others.single.who, StoryWho.now);
-        expect(others.single.label, 'Now');
-        expect(others.single.role?.canonical, current);
+        expect(_othersOf(story), isEmpty);
+        expect(story.cardAt(NightStory.youRef).role?.canonical, current);
         final text = story.line.text;
         expect(_says(text, current), isTrue);
         expect(_says(text, current == record.dealt ? 'still' : 'now'), isTrue);
@@ -201,11 +195,21 @@ void main() {
     }
 
     for (final night in _nights((r) => r.isDoppelganger && r.copy != null)) {
-      test('$night: her own card is the role she copied over her strip, as '
-          'the end board draws it', () {
-        final you = _story(night).cardAt(NightStory.youRef);
-        expect(you.role, RoleId.doppelganger);
-        expect(you.face?.canonical, _record(night).copiedRole);
+      test('$night: her dealt card, wherever it lies now, is the role she '
+          'copied over her strip, as the end board draws it', () {
+        final hers = [
+          for (final c in _story(night).rows.expand((row) => row))
+            if (c.role == RoleId.doppelganger) c,
+        ];
+        // An Insomniac's copy may have woken to another card.
+        final gone = _record(night).acts.any(
+          (e) =>
+              e.type == 'insomniac' && e.info['current_role'] != 'Doppelganger',
+        );
+        expect(hers, hasLength(gone ? 0 : 1));
+        for (final c in hers) {
+          expect(c.face?.canonical, _record(night).copiedRole);
+        }
       });
     }
 
@@ -259,8 +263,7 @@ void main() {
       final name = _record(night).copiedName;
       NightStory story(String role) =>
           NightStory.of(NightReport.fromMe(endingAs(role)));
-      StoryCard now(NightStory s) =>
-          _othersOf(s).singleWhere((c) => c.who == StoryWho.now);
+      StoryCard now(NightStory s) => s.cardAt(NightStory.youRef);
 
       final kept = story('Doppelganger');
       expect(kept.line.text, 'You copied $name and are still an Insomniac.');
@@ -277,7 +280,7 @@ void main() {
       for (final night in _told.keys) {
         final story = _story(night);
         for (final c in _othersOf(story)) {
-          if (c.who == StoryWho.now) continue;
+          if (c.role == RoleId.doppelganger) continue;
           expect(c.face, c.role, reason: '$night: $c');
         }
         if (_record(night).isDoppelganger) continue;
@@ -316,12 +319,21 @@ void main() {
     }
 
     for (final night in _nights((r) => _acts(r, 'swap_with_center'))) {
-      test('$night: the centre cards are all face down', () {
+      test('$night: the card taken from the centre is yours, face down; your '
+          'dealt one lies in its place, named', () {
+        final story = _story(night);
+        final record = _record(night);
+        final at =
+            record.acts
+                    .firstWhere((e) => e.type == 'swap_with_center')
+                    .info['card_index']
+                as int;
+        expect(story.cardAt(NightStory.youRef).faceUp, isFalse);
         final centre = _othersOf(
-          _story(night),
-        ).where((c) => c.who == StoryWho.center);
-        expect(centre, hasLength(3));
-        expect(centre.every((c) => !c.faceUp), isTrue);
+          story,
+        ).where((c) => c.who == StoryWho.center).single;
+        expect(centre.label, ['Left', 'Middle', 'Right'][at]);
+        expect(centre.role?.canonical, record.dealt);
       });
     }
   });
@@ -405,7 +417,7 @@ void main() {
       for (final night in _told.keys) {
         final story = _story(night);
         for (final link in story.links) {
-          for (final ref in [link.from, link.to, ?link.pair]) {
+          for (final ref in [link.from, link.to]) {
             expect(ref.row, inInclusiveRange(0, story.rows.length - 1));
             expect(
               ref.col,
@@ -414,6 +426,108 @@ void main() {
             );
           }
         }
+      }
+    });
+  });
+
+  test('two cards lie side by side; with more, your own is over the '
+      'others', () {
+    for (final night in _nights((r) => !r.isDoppelganger)) {
+      final story = _story(night);
+      final others = _record(night).cards.length;
+      expect(
+        [for (final row in story.rows) row.length],
+        switch (others) {
+          0 => [1],
+          1 => [2],
+          _ => [1, others],
+        },
+        reason: night,
+      );
+    }
+  });
+
+  group('a card given away', () {
+    const swappers = [RoleId.doppelganger, RoleId.robber, RoleId.troublemaker];
+    // Who acts before each, in the rules' order.
+    const before = {
+      'drunk': swappers,
+      'robber': [RoleId.doppelganger],
+      'doppelganger-drunk': <RoleId>[],
+      'doppelganger-robber': <RoleId>[],
+    };
+    for (final MapEntry(key: night, value: first) in before.entries) {
+      test('$night: on every deck, it is face up only where nobody can have '
+          'moved it before, and a story with it down names your role', () {
+        for (var n = 0; n < 1 << swappers.length; n++) {
+          final deck = {
+            _record(night).dealt == 'Drunk' ? RoleId.drunk : RoleId.robber: 1,
+            for (final (i, role) in swappers.indexed)
+              if (n & (1 << i) != 0) role: 1,
+          };
+          // A Doppelganger moves cards only as a Robber or a Troublemaker.
+          final moved = first.any(
+            (r) =>
+                deck.containsKey(r) &&
+                (r != RoleId.doppelganger ||
+                    deck.containsKey(RoleId.robber) ||
+                    deck.containsKey(RoleId.troublemaker)),
+          );
+          final story = NightStory.of(
+            NightReport.fromMe(_told[night]!()),
+            deck: deck,
+          );
+          final swap = story.links.singleWhere(
+            (l) => l.kind == StoryLinkKind.swap,
+          );
+          expect(story.cardAt(swap.to).faceUp, !moved, reason: '$deck');
+          if (moved) {
+            expect(_says(story.line.text, _record(night).dealt), isTrue);
+          }
+        }
+      });
+    }
+  });
+
+  group('who may have moved your card', () {
+    const deck = {
+      RoleId.doppelganger: 1,
+      RoleId.robber: 1,
+      RoleId.troublemaker: 1,
+      RoleId.villager: 5,
+    };
+    NightStory story(String night, Map<RoleId, int> deck) =>
+        NightStory.of(NightReport.fromMe(_told[night]!()), deck: deck);
+
+    test('is of the deck (card_movers_test.dart), and said by a screen '
+        'reader last', () {
+      final slept = story('villager', deck);
+      expect(slept.movers, [
+        RoleId.doppelganger,
+        RoleId.robber,
+        RoleId.troublemaker,
+      ]);
+      expect(
+        slept.spoken,
+        endsWith(
+          ' Doppelganger, Robber or Troublemaker may have moved your card.',
+        ),
+      );
+      expect(
+        story('robber', deck).spoken,
+        endsWith(' Troublemaker may have moved your card.'),
+      );
+    });
+
+    test('is not said at all where nobody can', () {
+      for (final (night, deck) in [
+        ('drunk', deck),
+        ('insomniac-same', deck),
+        ('villager', const {RoleId.werewolf: 2, RoleId.villager: 6}),
+      ]) {
+        final told = story(night, deck);
+        expect(told.movers, isEmpty, reason: night);
+        expect(told.spoken, isNot(contains('moved')), reason: night);
       }
     });
   });
