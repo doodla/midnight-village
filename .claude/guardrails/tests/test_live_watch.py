@@ -199,6 +199,19 @@ class TheAlarm(unittest.TestCase):
         (issue,) = self.github.issues
         self.assertEqual(issue["assignees"], ["the-owner"])
 
+    def test_a_long_night_down_is_lines_in_the_issue_never_a_message_each(self):
+        self.say("down", "the app")
+        for _ in range(self.tool.AGAIN_KEPT + 5):
+            self.say("down", self.tool.VERCEL)
+        (issue,) = self.github.issues
+        self.assertEqual(self.github.comments, [])
+        self.assertIn("the app", issue["body"].split(self.tool.AGAIN)[0])
+        lines = issue["body"].split(self.tool.AGAIN)[1].splitlines()
+        self.assertEqual(len(lines), self.tool.AGAIN_KEPT)
+        self.assertIn("Look here first", lines[0])
+        self.say("ok")
+        self.assertEqual(len(self.github.comments), 1)
+
     def test_a_part_only_the_owner_can_mend_tells_them_at_once(self):
         for part in self.tool.OWNERS:
             with self.subTest(part=part):
@@ -351,11 +364,12 @@ class GitHubItself(unittest.TestCase):
         self.assertEqual(len(made), 1, asked)
         self.assertIn("no answer in 30 s", said)
 
-    def test_the_owner_is_put_on_it_though_the_comment_fails(self):
+    def test_the_owner_is_put_on_it_though_the_line_fails(self):
         found = [{"number": 7, "title": "the live game may be down", "assignees": []}]
+        found[0]["body"] = ""
 
         def answer(what):
-            if "/comments" in what:
+            if "PATCH" in what:
                 return 1, "", "HTTP 502"
             return 0, json.dumps(found) if "creator=" in what else "{}", ""
 

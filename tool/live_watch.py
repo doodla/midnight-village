@@ -16,11 +16,13 @@ failed, in the words of PARTS only.
 `say` keeps the issues (the one job that may write them):
 - down: opens ONE issue, "the live game may be down", with nobody on it;
 - still down at the next watch, or a part only the owner can mend (OWNERS: a plan used
-  up, a paused project): the owner is put on it, once;
+  up, a paused project): the owner is put on it, once, and hears no more until it works:
+  each further look that fails is a line in the issue's text (a changed text notifies
+  nobody), for looks come up to twice an hour then;
 - the second look passed, or the first: closes it;
 - a hiccup, or more than LATE hours since the watch before: a line in the text of the
-  closed issue "live watch: hiccups" (a changed text notifies nobody). A hiccup can be
-  a real fault that comes and goes, so it is kept, not dropped.
+  closed issue "live watch: hiccups". A hiccup can be a real fault that comes and
+  goes, so it is kept, not dropped.
 The issues are public: they hold the parts' words, a time and the run's address, never
 what a server answered.
 
@@ -59,6 +61,8 @@ ASKED = 8
 TRIES = 3  # of each call to GitHub, ten seconds apart
 ANSWER = 30  # seconds one such call may take
 KEPT = 100  # lines the hiccups' issue keeps
+AGAIN = "\n\nStill down since, newest first:\n\n"
+AGAIN_KEPT = 20  # lines of it
 DOWN = "the live game may be down"
 HICCUPS = "live watch: hiccups"
 HICCUPS_TEXT = (
@@ -284,8 +288,11 @@ def say(github, verdict, parts, *, url, owner, now, rehearsal=False, cut=False):
                 print("rehearsal: the owner would be put on it now")
             elif not (issue or {}).get("assignees"):
                 github.assign(number, owner)
-        if issue is not None:  # last: a comment lost must not cost the owner's name
-            github.comment(number, line)
+        if issue is not None:  # last: a line lost must not cost the owner's name
+            first, *since = (issue["body"] or "").split(AGAIN)
+            lines = [x for x in "".join(since).splitlines() if x.startswith("- ")]
+            lines = [f"- {' '.join(line.split())}", *lines[: AGAIN_KEPT - 1]]
+            github.change(number, body=first + AGAIN + "\n".join(lines))
     elif issue is not None:
         github.comment(issue["number"], f"{at}: the live game works again. {url}")
         github.change(issue["number"], state="closed")
