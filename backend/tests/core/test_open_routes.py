@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from typing import Any, NamedTuple
 from urllib.parse import unquote
 
+from django.core.cache import cache
 from django.db import transaction
 from django.test import override_settings
 from django.urls import get_resolver
@@ -373,9 +374,11 @@ class Asked:
             HTTP_AUTHORIZATION=f"Bearer {signed(self.users[who])}",
             HTTP_X_FIELD_REPORT_KEY=KEY,
         )
+        cache.clear()  # an allowance used up would answer before the route does
         with transaction.atomic():
             reply = client.generic(method, path, body, content_type=kind)
             transaction.set_rollback(True)
+        assert reply.status_code != 429, (method, path)
         return reply.status_code
 
 

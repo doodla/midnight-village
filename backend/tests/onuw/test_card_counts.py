@@ -50,6 +50,20 @@ def test_a_count_that_is_no_whole_number_is_refused(count: Any) -> None:
     assert lobby.settings == {"roles": WHOLE}
 
 
+def test_a_table_is_made_with_a_deck_that_only_the_deal_refuses() -> None:
+    client, lobby = _table({"roles": WHOLE})
+    settings = {"roles": {**WHOLE, "Mason": 1}}
+
+    made = client.post(
+        "/api/lobbies/", {"game_type": "onuw", "settings": settings}, format="json"
+    )
+    told = client.patch(
+        f"/api/lobbies/{lobby.code}/", {"settings": settings}, format="json"
+    )
+
+    assert (made.status_code, told.status_code) == (201, 400)
+
+
 @pytest.mark.parametrize("key", [*TIMER_SETTING_KEYS, "seats"])
 @pytest.mark.parametrize("value", [True, False])
 def test_no_other_whole_number_setting_takes_true(key: str, value: bool) -> None:

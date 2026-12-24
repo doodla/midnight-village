@@ -423,9 +423,10 @@ def validate_onuw_settings(
 
         total_roles += count
 
-    # Masons must be used in pairs (0 or 2, never 1).
-    mason_count = roles.get("Mason", 0)
-    if mason_count == 1:
+    # Masons must be used in pairs (0 or 2, never 1). A table being made
+    # (``max_players`` not known yet) may hold one: the deal says so.
+    being_made = not at_deal and max_players is None
+    if roles.get("Mason", 0) == 1 and not being_made:
         errors.append(
             "Masons must be used in pairs — include 0 or 2 Mason cards, not 1."
         )
