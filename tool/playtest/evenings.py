@@ -148,7 +148,7 @@ EVENINGS["cuts_short"] = {
     "games": [
         g(
             *SAT,
-            plan=dict.fromkeys(MOMENTS, "cut_5"),
+            plan=dict.fromkeys(MOMENTS, ("cut", (5,))),
             lengths={"night_wave_seconds": 180},
         )
     ],
@@ -167,7 +167,7 @@ EVENINGS["cuts_long"] = {
     "games": [
         g(
             *SAT,
-            plan=dict.fromkeys(moments, "cut_40"),
+            plan=dict.fromkeys(moments, ("cut", (40,))),
             lengths={"night_wave_seconds": 180},
         )
         for moments in LONG
@@ -176,13 +176,17 @@ EVENINGS["cuts_long"] = {
 
 # The network gone as the host deals. The others take 10 s over their card and 10 s over
 # their choice, as people do. Does the one who dropped get their card and their choice?
-for seconds in (5, 20, 40):
-    EVENINGS[f"deal_cut_{seconds}"] = {
+# `deal_quiet_`: the browser is never told that the line went or came back.
+CUTS: dict = {f"deal_cut_{n}": ("cut", (n,)) for n in (5, 20, 40)}
+CUTS |= {f"deal_quiet_{n}": ("cut", (n,), False) for n in (5, 20, 40)}
+CUTS["deal_flicker"] = ("cut", (4, 4, 4))
+for word, cut in CUTS.items():
+    EVENINGS[word] = {
         "players": FOUR,
         "games": [
             g(
                 *SAT,
-                plan={("Bea", "deal"): f"cut_{seconds}"},
+                plan={("Bea", "deal"): cut},
                 pace=10,
                 lengths={"disconnect_grace_seconds": 25},
             )

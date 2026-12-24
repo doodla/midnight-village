@@ -54,9 +54,9 @@ def still(words):
 
 
 class Phone:
-    def __init__(self, name, ctx, page, cdp, folder, app):
+    def __init__(self, name, ctx, page, cdp, folder, app, line):
         self.name, self.ctx, self.page, self.cdp = name, ctx, page, cdp
-        self.folder, self.app = folder, app
+        self.folder, self.app, self.line = folder, app, line
         self.user, self.token, self.code, self.game = None, None, None, None
         self.heard, self.shots, self.errors = [], 0, []
         self.round = 1
@@ -118,30 +118,33 @@ class Phone:
         self.cdp = await self.ctx.new_cdp_session(self.page)
         await self.open()
 
-    async def cut_5(self):
-        await self.cut(5)
-
-    async def cut_20(self):
-        await self.cut(20)
-
-    async def cut_40(self):
-        await self.cut(40)
-
-    async def cut(self, seconds):
-        """The network gone for so long; the player goes on tapping meanwhile."""
+    async def cut(self, times, told=True):
+        """The network gone for each of `times` seconds, 3 s apart; the player goes on
+        tapping meanwhile. `told`: the browser hears it go and come back."""
         if self.back:
             await self.back
-        await self.ctx.set_offline(True)
-        self.heard.append((time.time(), "bench", f"network gone for {seconds} s"))
-        self.patience = seconds + 20
 
-        async def again():
-            await asyncio.sleep(seconds)
-            await self.ctx.set_offline(False)
-            self.back_at = time.time()
-            self.heard.append((self.back_at, "bench", "network back"))
+        async def lose():
+            self.line.lose()
+            if told:
+                await self.ctx.set_offline(True)
 
-        self.back = asyncio.ensure_future(again())
+        async def rest():
+            for i, seconds in enumerate(times):
+                if i:
+                    await asyncio.sleep(3)
+                    await lose()
+                self.heard.append((time.time(), "bench", f"network gone {seconds} s"))
+                await asyncio.sleep(seconds)
+                self.line.find()
+                if told:
+                    await self.ctx.set_offline(False)
+                self.back_at = time.time()
+                self.heard.append((self.back_at, "bench", "network back"))
+
+        self.patience = sum(times) + 60
+        await lose()
+        self.back = asyncio.ensure_future(rest())
 
     async def read_on(self):
         """The app's words on, as a screen reader's touch turns them on; the first touch
@@ -260,16 +263,22 @@ class Table:
             return ", its network still gone"
         return f", {time.time() - phone.back_at:.1f} s after its network came back"
 
+    async def do(self, phone, act):
+        """`act`: "reload", or a method and what it is given."""
+        name, *given = [act] if isinstance(act, str) else act
+        await getattr(phone, name)(*given)
+
     async def at(self, phone, stage):
         """What the game plans for this phone at this moment: a reload, a second tab."""
         act = self.plan.get((phone.name, stage))
         if not act:
             return
         began = time.time()
-        await getattr(phone, act)()
+        await self.do(phone, act)
         await asyncio.sleep(2)
         self.note(f"{phone.name}: {act} at {stage}, {time.time() - began - 2:.0f} s")
-        await phone.shot(f"after {act} {stage}")
+        word = act if isinstance(act, str) else act[0]
+        await phone.shot(f"after {word} {stage}")
 
     def note(self, words):
         print("  NOTE", words, flush=True)

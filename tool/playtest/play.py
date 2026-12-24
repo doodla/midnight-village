@@ -16,6 +16,7 @@ import traceback
 
 import evenings
 import reckon
+from line import Line
 from playwright.async_api import async_playwright
 from seats import Fault, Phone, Table
 
@@ -29,10 +30,13 @@ CENTRE = ["Left", "Middle", "Right"]
 
 async def phone(chromium, name, args, folder):
     """A browser of its own: phones sharing one were photographed seconds behind."""
+    ports = [int(u.rsplit(":", 1)[1]) for u in (args.api, args.app)]
+    line = await Line(ports).start()
     browser = await chromium.launch(
         executable_path=args.chrome or None,
         args=[
             "--no-sandbox",
+            line.rules(),
             "--enable-unsafe-swiftshader",
             "--ignore-gpu-blocklist",
             "--disable-renderer-backgrounding",
@@ -52,7 +56,7 @@ async def phone(chromium, name, args, folder):
     cdp = await ctx.new_cdp_session(page)
     if args.cpu > 1:
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": args.cpu})
-    return Phone(name, ctx, page, cdp, folder, args.app)
+    return Phone(name, ctx, page, cdp, folder, args.app, line)
 
 
 def picks(act):
@@ -216,7 +220,7 @@ async def game(t, g):
     for p in t.phones:
         await t.at(p, "lobby")
         if (p.name, "deal") in t.plan:
-            await getattr(p, t.plan[p.name, "deal"])()
+            await t.do(p, t.plan[p.name, "deal"])
     await t.deal(g["roles"], g["centre"], {**evenings.LENGTHS, **g.get("lengths", {})})
     await t.every(lambda p: look(t, p))
     await t.phase("night")
@@ -276,6 +280,7 @@ async def evening(chromium, name, n, args):
         for x in dict.fromkeys(p.errors):
             print(f"  {p.name} console: {x}")
         await p.ctx.browser.close()
+        p.line.close()
     sheets(folder, phones)
     print(
         f"{name} #{n}: {'FAULTS ' + str(len(t.faults)) if t.faults else 'ok'}, "
