@@ -96,6 +96,7 @@ touch the thing its rule is about.
   draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
 - **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
+  the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
   A taken choose's answer carries the results and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.

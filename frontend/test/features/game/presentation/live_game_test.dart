@@ -303,6 +303,7 @@ void main() {
       setup.answerMe(recordedMe('me_choose_chosen'));
       final again = await setup.notifier.choose(stage, picks);
       expect(again, isA<Landed>());
+      await setup.settle();
       final sent = setup.posts('/action/');
       await setup.wait(testHealTiming.maxRetry * 3);
       expect(setup.posts('/action/'), sent);

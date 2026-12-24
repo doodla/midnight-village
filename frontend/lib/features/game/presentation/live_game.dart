@@ -24,6 +24,7 @@ import '../../lobby/domain/lobby_state.dart';
 import '../../lobby/domain/where_am_i.dart';
 import '../../lobby/presentation/join_flow.dart';
 import '../../lobby/presentation/lobby_notifier.dart';
+import '../../lobby/presentation/table_sendings.dart';
 import '../../lobby/presentation/where_am_i_provider.dart';
 import '../data/game_service.dart';
 import '../domain/game_event.dart';

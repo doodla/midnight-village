@@ -76,7 +76,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 exit stays locked until the thing is done) and holds in every game on every phone. A tap on a locked gate replays
 that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a friend's phone). A cue never adds a wait.
 
-**Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8). A reveal counts
+**Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
 up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb. Every phone has a face at the same moment, so a held
@@ -164,8 +164,8 @@ On a Doppelganger's card her new role is the news: it leads, the same cards smal
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
 1. "You are your last card": for a Doppelganger card, "your card" means the role she copied. Her own line says this.
 2. Doppelganger "Act as that role": a copied Werewolf, Mason or Insomniac acts later, not at once.
-3. Minion with no Werewolf player: she wins when a player other than her and the Tanner dies, loses when the Tanner
-   dies; "another dies, not the Tanner" says that.
+3. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if he dies too.
+   Unsaid: a Doppelganger's second Minion does not count.
 4. Hunter "your pick": an unlocked pick counts too, so "pick" is exact. It sits under `DeckCopy.vote`: he sleeps.
 5. Insomniac "At dawn": the end of window 2.
 6. Robber and Drunk carry the Village line, because the shared line covers their change of team.

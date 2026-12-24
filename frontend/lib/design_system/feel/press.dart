@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'control_taps.dart';
 import 'press_layer.dart';
 import 'press_paint.dart';
 
@@ -181,7 +182,11 @@ class _PressableState extends State<Pressable>
   }
 
   void _end(PointerEvent event) {
-    if (event.pointer == _pointer) _release();
+    if (event.pointer != _pointer) return;
+    if (event is PointerUpEvent && mounted) {
+      ControlTaps.instance.lifted(context);
+    }
+    _release();
   }
 
   void _release() {

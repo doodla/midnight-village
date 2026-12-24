@@ -500,6 +500,13 @@ const inventory = <PartEntry>[
     paper:
         'the paper lantern, lit with a warm glow laid on with the screen blend; unlit, the same lantern with no glow',
   ),
+  PartEntry(
+    'FriendHouse',
+    'village/friend_house.dart',
+    plain: 'the same house: pictures of the art set',
+    paper:
+        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
+  ),
 ];
 
 /// Files in `primitives/` that are not a component a player sees as one: what
