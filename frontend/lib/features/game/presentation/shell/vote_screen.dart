@@ -9,7 +9,9 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/notice.dart';
+import '../../../../design_system/primitives/paper_mark.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -24,8 +26,8 @@ import '../../domain/game_me.dart';
 import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
-import 'pending_names.dart';
 import 'vote_rows.dart';
+import 'waiting_tags.dart';
 
 export 'vote_rows.dart';
 
@@ -100,11 +102,11 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// "Vote for {name}" in amber. Given, the row turns dried-blood red with a
 /// seal stamped on its sigil (owner, 22 November 2026: "red row and seal")
 /// and the plaque rests as a check and how many have voted (this phone's
-/// own counted at once). The rows are for choosing only: who has voted is
-/// on the shelf over the plaque, as on 04 and 08 ([PendingNames]: a seal
-/// for every player in seat order, green wax for each who has voted, raised
-/// paper for each still to vote, a tap on one showing the name, never whom
-/// anyone chose), and while it says it the plaque has no count. A player who left keeps a plain row. Every other row stays
+/// own counted at once; the count is under the plaque's words in every other
+/// state). A player still to vote has the hourglass at their row's end, one
+/// who left "Left", one who has voted nothing: never whom anyone chose. This
+/// phone's own player has no row: while the vote is theirs to give, the
+/// hourglass is on the plaque ([WaitingMarkCorner]). Every other row stays
 /// a button: a tap lifts it, nothing is sent, and the plaque says "Change to
 /// {name}"; given, the seal moves there. A tap on the sealed row puts the change down. In a
 /// first vote the slips nudge once, in a wave. A pick ticks and a vote
@@ -209,7 +211,7 @@ class _VoteViewState extends State<VoteView> {
     final changing = _changing, mine = vote?.choice;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final progress = me.progress;
-    final Words? count = progress == null || PendingNames.shows(me)
+    final Words? count = progress == null
         ? null
         : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     return OpenDay(
@@ -229,8 +231,10 @@ class _VoteViewState extends State<VoteView> {
                     onAction: widget.onTryAgain,
                   )
                 : null,
-            tags: PendingNames.shows(me) ? PendingNames(me) : null,
-            action: _plaque(count, others, pick, given),
+            action: WaitingMarkCorner(
+              shown: Waiting.stateOf(me, me.playerId) == TagState.pending,
+              child: _plaque(count, others, pick, given),
+            ),
           ),
         ),
         body: Column(
@@ -257,6 +261,10 @@ class _VoteViewState extends State<VoteView> {
                             builder: (context, teaching) => VoteRows(
                               seats: others,
                               practice: me.practiceIds,
+                              states: {
+                                for (final seat in others)
+                                  seat.id: Waiting.stateOf(me, seat.id),
+                              },
                               pick: pick,
                               sealed: given,
                               nudge: teaching && given == null,
@@ -278,8 +286,8 @@ class _VoteViewState extends State<VoteView> {
   }
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
-  /// rest (a check and the count, or "Voted" while the shelf says the
-  /// count; no button: the seal is the row's).
+  /// rest (a check and the count, or "Voted" where the server sent none; no
+  /// button: the seal is the row's).
   Widget _plaque(
     Words? count,
     List<NightSeat> others,
@@ -289,7 +297,7 @@ class _VoteViewState extends State<VoteView> {
     if (given != null && (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
-        roomForDetail: !PendingNames.shows(widget.me),
+        roomForDetail: true,
         roomForMark: true,
       );
     }
@@ -297,7 +305,7 @@ class _VoteViewState extends State<VoteView> {
       return PrimaryButton.locked(
         label: VoteCopy.pickName,
         detail: count,
-        roomForDetail: !PendingNames.shows(widget.me),
+        roomForDetail: true,
         roomForMark: true,
         onLockedTap: _replay.replay,
       );
@@ -311,7 +319,7 @@ class _VoteViewState extends State<VoteView> {
       builder: (context) => PrimaryButton(
         label: words.fill({'name': name}),
         detail: count,
-        roomForDetail: !PendingNames.shows(widget.me),
+        roomForDetail: true,
         roomForMark: true,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap

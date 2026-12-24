@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
@@ -7,66 +10,130 @@ import '../skin/dress.dart';
 import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'art_picture.dart';
-import 'fit_line.dart';
+import 'paper_mark.dart';
 import 'paper_piece.dart';
 import 'you_seal.dart';
+import 'you_tag.dart';
 
-/// A player's name on a tag of bone paper, set down square and raised: their
-/// sigil printed in the paper's ink (the same on every phone and every
-/// screen) and their name in the name face, as wide as the name needs;
-/// where it is given less room the name is set smaller ([FitLine]), never
-/// cut. [gone] (a player who left) tears it and turns it grey
-/// (`PaperParts.gonePaper`), the sigil torn off with it, "left" after the
-/// name ([CommonCopy.left]). What a seal on the shelf shows when it is
-/// tapped (`PendingNames`). It is not a button. Plain, it is the sigil and
-/// the name, no paper.
+/// Where a player is in a stage the table waits on (04, 08, 09).
+enum TagState {
+  /// No stage waits, or the server did not say who is done.
+  plain,
+
+  /// Still to go: bright, raised, the hourglass ([WaitingMark]) on it.
+  pending,
+
+  /// Done: pressed flat and dimmed.
+  done,
+
+  /// Left the table while it waited: torn and dark, "Left" on it.
+  gone,
+}
+
+/// A player's name on a tag of paper, set down square: their sigil and their
+/// whole name, in every [state] ([TagState]). It is as wide as the name needs
+/// and as wide in every state ([widthOf]), so nothing round it moves when it
+/// turns; the hourglass has room of its own past the name's end and never
+/// covers a letter. Your own ([you]) says "You" where another's sigil is, and
+/// is no wider for it: the table's tags lie the same whichever seat is yours.
+///
+/// Everything on it is in proportion to [size], the height its name's letters
+/// are drawn at, the phone's text size already in it: the caller fits a table
+/// of tags in its room by giving them all one smaller size (`TagPlan`), never
+/// by cutting a name. It is not a button. Plain (no paper), it is the sigil,
+/// the name and the sign.
 class NameTag extends StatelessWidget {
   const NameTag({
     super.key,
     required this.name,
     required this.token,
-    this.gone = false,
+    required this.size,
+    this.state = TagState.plain,
+    this.you = false,
   });
 
   final String name;
 
   /// The player's sigil; none drawn when this app does not know it.
   final TokenId? token;
+  final TagState state;
 
-  final bool gone;
+  /// This phone's own player.
+  final bool you;
 
-  /// The tag's least height (it grows with the text).
-  static const least = 32.0;
+  /// The size the name is drawn at, as pixels on the phone.
+  final double size;
 
-  /// The printed sigil.
-  static const sigil = 24.0;
+  /// The parts, each a share of [size]: before the first thing on the tag;
+  /// between two things on it; the sigil; the hourglass, how far it hangs
+  /// over the corner and how clear of the last letter it stays; the tag's
+  /// height.
+  static const _start = 0.5;
+  static const _gap = 0.55;
+  static const _sigil = 1.5;
+  static const _sign = 1.45;
+  static const _hang = 0.45;
+  static const _clear = 0.12;
+  static const _tall = 2.05;
 
-  /// Round the name: over and under it, and between the sigil and it; and
-  /// after it, to the paper's torn end.
-  static const inset = Space.xs;
-  static const end = Space.md;
+  /// How far "You"'s plate reaches past the word, sideways and up and down,
+  /// a share of [size]: far enough that the word stands on it alone, and under
+  /// [_gap], so it stays off the name.
+  static const _plate = Offset(0.44, 0.42);
 
-  /// How wide a tag for [name] is, its name in [style] (the name face) and
-  /// "left" in [note] (the caption face), at [scaler].
-  static double widthOf(
-    String name,
-    TextStyle style,
-    TextScaler scaler, {
-    bool gone = false,
-    TextStyle? note,
-  }) {
-    final words = _across(name, style, scaler);
-    final mark = gone
-        ? inset + _across(CommonCopy.left, note ?? style, scaler)
-        : sigil + inset;
-    return (Space.sm + mark + words + end).ceilToDouble();
+  /// "You" beside the name, a share of [size], never under the label floor.
+  static const _youShare = 0.75;
+
+  /// The size the sigil is decoded at, whatever size it is drawn at: the
+  /// largest a tag draws it, so a table has one picture a player
+  /// (`ArtAhead`).
+  static const sigilArt = 40.0;
+
+  /// How far the hourglass of a tag of [size] reaches past its top and its
+  /// end.
+  static double hangOf(double size) => size * _hang;
+
+  static double heightOf(double size) => (size * _tall).ceilToDouble();
+
+  static double _youSize(double size) =>
+      math.max(ReadingFloor.caption, size * _youShare);
+
+  /// The styles its words are measured in ([widthOf]): the name, "Left",
+  /// "You".
+  static List<TextStyle> stylesOf(Skin skin) {
+    final type = skin.typography;
+    return [type.name, type.bodyStrong, type.tag];
   }
 
-  static double _across(String text, TextStyle style, TextScaler scaler) {
+  /// How wide a tag for [name] is, in any state, on [skin].
+  static double widthOf(Skin skin, String name, {required double size}) {
+    final type = skin.typography;
+    final words = _across(name, _at(type.name, size));
+    final waiting =
+        size * (_start + _gap) +
+        _headOf(skin, size) +
+        words +
+        size * (_clear + _sign - _hang);
+    final left =
+        size * (_start + _gap + _start) +
+        words +
+        _across(CommonCopy.left, _at(type.bodyStrong, size));
+    return math.max(waiting, left).ceilToDouble() + 1;
+  }
+
+  /// The room before the name, a sigil's or "You"'s: the same on every tag.
+  static double _headOf(Skin skin, double size) => math.max(
+    size * _sigil,
+    _across(NightCopy.you, _at(skin.typography.tag, _youSize(size))),
+  );
+
+  static TextStyle _at(TextStyle role, double size) =>
+      role.copyWith(fontSize: size);
+
+  static double _across(String text, TextStyle style) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-      textScaler: scaler,
       maxLines: 1,
     )..layout();
     final width = painter.width;
@@ -74,78 +141,123 @@ class NameTag extends StatelessWidget {
     return width;
   }
 
-  /// How tall a tag is, its name in [style], at [scaler].
-  static double heightOf(TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    final line = painter.height;
-    painter.dispose();
-    final tall = line + 2 * inset;
-    return tall > least ? tall : least;
-  }
-
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final paper = context.dress.isPaper;
-    final ink = paper
-        ? PaperPiece.inkOf(context, PaperPart.scrap)
-        : context.ground.text;
-    final style = skin.typography.name.copyWith(color: ink);
-    final content = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: heightOf(style, MediaQuery.textScalerOf(context)),
-      ),
+    final gone = state == TagState.gone;
+    final pending = state == TagState.pending;
+    final ink = !paper
+        ? context.ground.text
+        : gone
+        ? skin.night.text
+        : PaperPiece.inkOf(context, PaperPart.scrap);
+    final duration = Motion.within(context, Motion.settle);
+    final content = SizedBox(
+      width: widthOf(skin, name, size: size),
+      height: heightOf(size),
       child: Padding(
-        padding: const EdgeInsets.only(left: Space.sm, right: end),
+        padding: EdgeInsets.only(left: size * _start),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          spacing: size * _gap,
           children: [
-            if (!gone) ...[
-              SizedBox.square(
-                dimension: sigil,
-                child: token == null
-                    ? null
-                    : ColorFiltered(
-                        colorFilter: WaxSeal.printed(ink),
-                        child: ClipOval(
-                          child: ArtPicture(skin.art.token(token!)),
-                        ),
-                      ),
+            if (!gone)
+              SizedBox(
+                width: _headOf(skin, size),
+                child: you ? _youOf(skin, ink) : _sigilOf(context, ink),
               ),
-              const SizedBox(width: inset),
-            ],
-            Flexible(child: FitLine(name, style: style)),
-            if (gone) ...[
-              const SizedBox(width: inset),
-              Text(
+            _line(name, skin.typography.name.copyWith(color: ink)),
+            if (gone)
+              _line(
                 CommonCopy.left,
-                style: skin.typography.caption.copyWith(color: ink),
-                maxLines: 1,
+                skin.typography.bodyStrong.copyWith(color: ink),
               ),
-            ],
           ],
         ),
       ),
     );
     return Semantics(
       label: name,
+      value: switch (state) {
+        TagState.pending => SpokenCopy.stillToGo,
+        TagState.gone => CommonCopy.left,
+        TagState.plain || TagState.done => null,
+      },
       excludeSemantics: true,
-      child: paper
-          ? PaperPiece(
-              part: PaperPart.scrap,
-              id: name,
-              level: true,
-              torn: gone,
-              fill: gone ? skin.parts.gonePaper : null,
-              lifted: true,
-              child: content,
-            )
-          : content,
+      // [size] already has the phone's text size in it.
+      child: MediaQuery.withNoTextScaling(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (paper)
+              PaperPiece(
+                // Torn off in one frame: bone never fades through grey.
+                key: ValueKey(gone),
+                part: PaperPart.scrap,
+                id: name,
+                level: true,
+                torn: gone,
+                fill: switch (state) {
+                  TagState.gone => skin.parts.gonePaper,
+                  TagState.done => skin.parts.donePaper,
+                  TagState.plain || TagState.pending => null,
+                },
+                flat: state == TagState.done || gone,
+                lifted: pending,
+                duration: duration,
+                child: content,
+              )
+            else
+              content,
+            Positioned(
+              top: -hangOf(size),
+              right: -hangOf(size),
+              child: AnimatedOpacity(
+                opacity: pending ? 1 : 0,
+                duration: duration,
+                curve: Motion.curve,
+                child: WaitingMark(size: size * _sign),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(String words, TextStyle style) =>
+      Text(words, maxLines: 1, softWrap: false, style: _at(style, size));
+
+  /// "You" on its plate, which runs a little into the gaps either side.
+  Widget _youOf(Skin skin, Color ink) => OverflowBox(
+    maxWidth: _headOf(skin, size) + 2 * size * _plate.dx,
+    fit: OverflowBoxFit.deferToChild,
+    child: YouTag(
+      bleed: _plate * size,
+      ink: ink,
+      compact: true,
+      style: _at(skin.typography.tag, _youSize(size)),
+    ),
+  );
+
+  /// The sigil in its colours, or, once they are done, printed in the paper's
+  /// ink.
+  Widget _sigilOf(BuildContext context, Color ink) {
+    final token = this.token;
+    if (token == null) return const SizedBox.shrink();
+    final art = ClipOval(child: ArtPicture(context.skin.art.token(token)));
+    return Center(
+      child: SizedBox.square(
+        dimension: size * _sigil,
+        child: FittedBox(
+          child: SizedBox.square(
+            dimension: sigilArt,
+            child: state == TagState.done
+                ? ColorFiltered(colorFilter: YouSeal.printed(ink), child: art)
+                : art,
+          ),
+        ),
+      ),
     );
   }
 }

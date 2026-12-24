@@ -18,10 +18,14 @@ abstract final class CommonCopy {
   /// Night and dawn share the title (05, 06).
   static const nightTitle = Words._('The village sleeps');
 
-  /// After the name on the torn grey tag of a player who left while the
-  /// table waited (04, 08, 09): the end board stamps it "Left the game"
-  /// ([EndCopy.leftTag]); on a tag beside the name one word is enough.
-  static const left = Words._('left');
+  /// Beside the name of a player who left while the table waited (08's tag,
+  /// 09's row): the end board stamps it "Left the game" ([EndCopy.leftTag]);
+  /// beside the name one word is enough.
+  static const left = Words._('Left');
+
+  /// Under 04's count for a player who is done when nobody else is: one line
+  /// in place of a tag for each of them.
+  static const everyoneElse = Words._('Waiting on everyone else');
 
   /// A clock under a minute (05, 06, 08, 09, the deck's lengths): a bare
   /// "14" was not read as seconds (cold read on the real screens). From a

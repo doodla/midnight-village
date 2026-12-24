@@ -106,21 +106,21 @@ Future<void> pumpYourCardHeldTenLong(WidgetTester tester) async {
 Future<void> pumpYourCardReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_look_ready'));
 
-/// 04 after Ready with one left to look: Esme's tag raised, the rest sealed.
+/// 04 after Ready with one left to look: Esme's tag alone.
 Future<void> pumpYourCardReadyOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_look_ready'), {sheet.esme.name}),
 );
 
 /// 04 after Ready with everyone ready, as the last `progress` says it
-/// before the night: every tag sealed.
+/// before the night: no tag left.
 Future<void> pumpYourCardAllReady(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_look_ready'), const {}),
 );
 
 /// 04 after Ready at ten with long names, everyone ready, as the last
-/// `progress` says it before the night: every tag a seal, yours too.
+/// `progress` says it before the night: no tag left.
 Future<void> pumpYourCardTenAllReady(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.tenLong(sheet.recordedMe('me_look_ready')), const {}),
@@ -434,7 +434,7 @@ Future<void> pumpTalkReadyThreeLeft(WidgetTester tester) => _shell(
 );
 
 /// 08 after "Ready to vote" with everyone ready, as the last `progress`
-/// says it before the vote opens: every tag sealed.
+/// says it before the vote opens: every tag flat and dim.
 Future<void> pumpTalkAllReady(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), const {}),
@@ -442,12 +442,12 @@ Future<void> pumpTalkAllReady(WidgetTester tester) => _shell(
 
 /// 08 after "Ready to vote" while Esme's phone dropped past the grace
 /// period: the server counts her out of `needed` and `pending` and names
-/// her in `gone`, so her seal is torn and grey; Dev still to go.
+/// her in `gone`, so her tag is torn and dark with "Left"; Dev still to go.
 Future<void> pumpTalkLastGone(WidgetTester tester) =>
     _gone(tester, sheet.recordedMe('me_talk_ready'));
 
 /// 08 at ten with long names after "Ready to vote", one left: Rosalind
-/// Fairweather's tag raised.
+/// Fairweather's tag bright with the hourglass.
 Future<void> pumpTalkTenOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.tenLong(sheet.recordedMe('me_talk_ready')), {
@@ -456,7 +456,7 @@ Future<void> pumpTalkTenOneLeft(WidgetTester tester) => _shell(
 );
 
 /// 08 at ten with long names after "Ready to vote", everyone ready, as the
-/// last `progress` says it before the vote opens: every tag a seal.
+/// last `progress` says it before the vote opens: every tag flat and dim.
 Future<void> pumpTalkTenAllReady(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.tenLong(sheet.recordedMe('me_talk_ready')), const {}),
@@ -664,8 +664,8 @@ Future<void> pumpVoteTenLong(WidgetTester tester, {double textScale = 1}) =>
       textScale: textScale,
     );
 
-/// 09 at ten with long names, Gus's vote given: a seal on his row, nine
-/// still to vote, this phone's player among them.
+/// 09 at ten with long names, Gus's vote given: the hourglass on the other
+/// rows; nine still to vote, this phone's player among them.
 Future<void> pumpVoteNineLeft(WidgetTester tester) => _shell(
   tester,
   sheet.doneOnly(sheet.tenLong(sheet.recordedMe('me_voting_unpicked')), {
@@ -674,8 +674,8 @@ Future<void> pumpVoteNineLeft(WidgetTester tester) => _shell(
   learned: Cue.values.toSet(),
 );
 
-/// 09 at ten with long names, Gus's and this phone's votes given: a seal
-/// on Gus's row, eight still to vote.
+/// 09 at ten with long names, Gus's and this phone's votes given: the
+/// hourglass on the eight rows still to vote.
 Future<void> pumpVoteNineLeftVoted(WidgetTester tester) => _shell(
   tester,
   sheet.doneOnly(sheet.tenLong(sheet.recordedMe('me_voting_locked')), {
@@ -686,7 +686,7 @@ Future<void> pumpVoteNineLeftVoted(WidgetTester tester) => _shell(
 );
 
 /// 09 given, with every vote in, as the last `progress` says it before the
-/// end: a seal on every row.
+/// end: no hourglass left.
 Future<void> pumpVoteAllVoted(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), const {}),
@@ -694,7 +694,7 @@ Future<void> pumpVoteAllVoted(WidgetTester tester) => _shell(
 );
 
 /// 09 at ten with long names, half the votes given, this phone's not yet:
-/// a green seal for the sigil on each voter's row.
+/// the hourglass on the row of each player still to vote and on the plaque.
 Future<void> pumpVoteTenHalfVoted(WidgetTester tester) => _shell(
   tester,
   sheet.doneOnly(sheet.tenLong(sheet.recordedMe('me_voting_unpicked')), {
@@ -704,7 +704,7 @@ Future<void> pumpVoteTenHalfVoted(WidgetTester tester) => _shell(
 );
 
 /// 09 given at ten with long names, every vote in, as the last `progress`
-/// says it before the end: a seal on every row.
+/// says it before the end: no hourglass left.
 Future<void> pumpVoteTenAllVoted(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(
@@ -715,8 +715,8 @@ Future<void> pumpVoteTenAllVoted(WidgetTester tester) => _shell(
 );
 
 /// 09 given at ten with long names while Wolfgang's phone dropped past the
-/// grace period mid-vote: his row torn and grey, his name kept; Jo and Gus
-/// still to vote, the rest sealed.
+/// grace period mid-vote: his row ends in "Left", his name kept; Jo's and
+/// Gus's in the hourglass.
 Future<void> pumpVoteTenOneGone(WidgetTester tester) => _gone(
   tester,
   sheet.tenLong(sheet.recordedMe('me_voting_locked')),
@@ -775,14 +775,14 @@ Future<void> _gone(
   await setup.settle(tester);
 }
 
-/// 09 given to Cleo with one left to vote: a seal on every row but Dev's.
+/// 09 given to Cleo with one left to vote: the hourglass on Dev's row alone.
 Future<void> pumpVoteLockedOneLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_locked'), {sheet.dev.name}),
   learned: Cue.values.toSet(),
 );
 
-/// 09 with everyone else's vote given: a seal on every row.
+/// 09 with everyone else's vote given: the hourglass on the plaque alone.
 Future<void> pumpVoteYouLast(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_voting_unpicked'), {sheet.ana.name}),

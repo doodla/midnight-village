@@ -24,20 +24,18 @@ import '../../../../design_system/teach/teaching_hold.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
-import 'pending_names.dart';
-import 'tag_shelf.dart';
+import 'waiting_tags.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's
-/// outbox and shows "Ready ✓". On the rows over the button, every player's
-/// seal in seat order ([TagShelf]): raised paper for each still to look,
-/// green wax for each one ready, yours too; a tap on one shows the name.
-/// Their room is kept from the start, so the card is one size all through
-/// the stage and the button is in one place. Where the server did not
-/// say who is pending, plain pips under the button count instead. The time
+/// outbox and shows "Ready ✓". Under the button, how many are ready, and
+/// under that who the table still waits on: a small tag with the hourglass
+/// for each player still to look ([WaitingTags]; none where the server did
+/// not say who). Their room is kept from the start, so the card is one size
+/// all through the stage and the button is in one place. The time
 /// left (the table's `card_look_seconds`, by the server's deadline) is on the
 /// clock banner in every state; a `/me/` with no deadline draws no number
 /// (the server has none: a table set to 0 has no look stage).
@@ -131,7 +129,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     final me = widget.game.me;
     final progress = me.progress;
     final unsent = widget.game.unsent.contains(OutboxLane.ready);
-    final tagged = PendingNames.shows(me);
     return ScreenFrame(
       ground: GroundKind.night,
       topScene: LayeredSceneId.nightVillage,
@@ -145,44 +142,26 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
           startedAt: me.stageStartedAt,
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TagShelf.underCard,
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              // The card takes the whole room between the title and the
-              // foot (the face's portrait is as large as that allows); it
-              // is the screen's board, which stands first at the nightfall.
-              builder: (context, room) => Center(
-                child: ChangePart(
-                  name: ScreenPart.board,
-                  child: _card(
-                    me,
-                    math.min(room.maxWidth, HeldFace.maxWidth),
-                    room.maxHeight,
-                  ),
-                ),
-              ),
+      // The card takes the whole room between the title and the foot (the
+      // face's portrait is as large as that allows); it is the screen's
+      // board, which stands first at the nightfall.
+      body: LayoutBuilder(
+        builder: (context, room) => Center(
+          child: ChangePart(
+            name: ScreenPart.board,
+            child: _card(
+              me,
+              math.min(room.maxWidth, HeldFace.maxWidth),
+              room.maxHeight,
             ),
           ),
-          if (tagged)
-            ChangePart(
-              name: ScreenPart.foot,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TagShelf.underCard,
-                children: [if (unsent) _notSent(), _foot(me)],
-              ),
-            ),
-        ],
+        ),
       ),
-      actionGap: Space.lg,
+      actionGap: Space.md,
       actions: [
-        if (!tagged && unsent) _notSent(),
-        if (!tagged) _button(me),
-        if (progress != null && !tagged)
+        if (unsent) _notSent(),
+        _button(me),
+        if (progress != null)
           ProgressPips(
             done: progress.done,
             total: progress.needed,
@@ -192,6 +171,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
             }),
             centred: true,
           ),
+        if (WaitingTags.shows(me)) WaitingTags(me),
       ],
     );
   }
@@ -201,9 +181,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     action: BannerCopy.tryAgain,
     onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
   );
-
-  /// The seals over the button ([TagShelf]).
-  Widget _foot(GameMe me) => TagShelf(me, button: _button(me));
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.

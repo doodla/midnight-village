@@ -8,6 +8,7 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
@@ -38,6 +39,7 @@ class VoteRows extends StatefulWidget {
     required this.nudge,
     required this.onPick,
     this.practice = const {},
+    this.states = const {},
     this.accepts = defaultAccepts,
   });
 
@@ -48,6 +50,10 @@ class VoteRows extends StatefulWidget {
 
   /// The practice players among [seats], tagged "Practice".
   final Set<int> practice;
+
+  /// Where each of [seats] is in the vote, by id: the hourglass or "Left" at
+  /// the row's end. A row is laid out the same in every state.
+  final Map<int, TagState> states;
 
   /// The row lifted as picked.
   final VoteChoice? pick;
@@ -89,7 +95,12 @@ class VoteRows extends StatefulWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final style = size.nameStyle(skin.typography);
     final nameRoom =
-        width - Space.sm - size.token.size - size.gap - size.endPadding;
+        width -
+        Space.sm -
+        size.token.size -
+        size.gap -
+        VoteSlip.signRoomOf(context, size) -
+        size.endPadding;
     var total = 0.0;
     final names = [
       for (final seat in seats)
@@ -280,6 +291,7 @@ class _VoteRowsState extends State<VoteRows> {
             size: size,
             stretch: stretch,
             practice: widget.practice.contains(seat.id),
+            state: widget.states[seat.id] ?? TagState.plain,
             picked: picked,
             sealed: sealed,
             onTap: onTap,

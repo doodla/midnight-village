@@ -33,6 +33,10 @@ abstract final class SquareMetrics {
   static const rowGap = Space.lg;
   static const edgeGap = Space.sm;
 
+  /// Between two rows of name-only cards where [rowGap] would make them
+  /// scroll.
+  static const tightRowGap = Space.sm;
+
   /// How far a pile's foot may reach into the fade over a scrolling board
   /// and still count as whole in view: under a pixel, where the fade has
   /// not begun to show.
@@ -57,10 +61,10 @@ List<Pile> pilesOf(Map<RoleId, int> deck) => [
 /// The square at rest, on the board's felt: the deck in play (public: the
 /// game's set-up). The deck's portraits are as large as lets it fit whole in
 /// the room; below the least that still reads as a face the cards become
-/// name-only (the role's words on its team's paper), and only if those do
-/// not fit either does the deck scroll (fading at its foot). The players'
-/// tags are not in it: they stand pinned under it (`PendingNames`), never
-/// under the fade.
+/// name-only (the role's words on its team's paper), their rows closer where
+/// they must be, and only if those do not fit either does the deck scroll (fading at its foot). The players'
+/// tags are not in it: they stand pinned under it (`BoardTags`), never under
+/// the fade.
 class SquareBoard extends StatelessWidget {
   const SquareBoard({super.key, required this.deck});
 
@@ -86,12 +90,12 @@ class SquareBoard extends StatelessWidget {
             height: SquareMetrics.edgeGap + spare * parts.squareSpareAbove,
           ),
           for (final (i, row) in plan.rows.indexed) ...[
-            if (i > 0) const SizedBox(height: SquareMetrics.rowGap),
+            if (i > 0) SizedBox(height: plan.rowGap),
             // A row that is too wide (only where the board scrolls) wraps.
             Wrap(
               alignment: WrapAlignment.center,
               spacing: math.max(Space.xs, plan.gaps[i]),
-              runSpacing: SquareMetrics.rowGap,
+              runSpacing: plan.rowGap,
               children: [
                 for (final pile in row)
                   ChangePart(
@@ -136,6 +140,13 @@ class SquareBoard extends StatelessWidget {
         narrow.pilesInView >= whole.pilesInView;
   }
 
+  /// The least height the whole of [deck] is drawn in, [width] wide.
+  static double leastWholeOf(
+    BuildContext context,
+    Map<RoleId, int> deck,
+    double width,
+  ) => _Plan.of(context, pilesOf(deck), Size(width, 0)).used;
+
   /// A role's sheet (03b), from a tap or a hold on its pile.
   static Future<void> openRole(BuildContext context, RoleId role) =>
       showSkinSheet<void>(
@@ -160,6 +171,7 @@ class _Plan {
   const _Plan({
     required this.rows,
     required this.gaps,
+    required this.rowGap,
     required this.portrait,
     required this.strip,
     required this.nameOnly,
@@ -174,6 +186,7 @@ class _Plan {
 
   final List<List<Pile>> rows;
   final List<double> gaps;
+  final double rowGap;
   final double portrait;
 
   /// The cards are their words alone (the portraits would be too small).
@@ -261,6 +274,7 @@ class _Plan {
       double portrait, {
       required bool fits,
       List<List<Pile>> grid = const [],
+      double rowGap = SquareMetrics.rowGap,
     }) {
       final rows = portrait > 0 ? grid : packed;
       final gaps = <double>[];
@@ -284,7 +298,7 @@ class _Plan {
           content += size.width;
           pileFeet.add(rowTop + size.height);
         }
-        rowTop += rowHeight + SquareMetrics.rowGap;
+        rowTop += rowHeight + rowGap;
         gaps.add(
           row.length < 2
               ? SquareMetrics.pileGap
@@ -294,18 +308,19 @@ class _Plan {
                 ),
         );
       }
-      final deck =
-          rows.length * cardHeight + (rows.length - 1) * SquareMetrics.rowGap;
+      final deck = rows.length * cardHeight + (rows.length - 1) * rowGap;
       final used = 2 * SquareMetrics.edgeGap + deck;
       // Scrolling, the column is as tall as its rows draw; the fade covers
       // what is under the view's foot.
-      final drawn = 2 * SquareMetrics.edgeGap + rowTop - SquareMetrics.rowGap;
+      final drawn = 2 * SquareMetrics.edgeGap + rowTop - rowGap;
       final view = fits
           ? double.infinity
-          : room.height - FadingScroll.fadeOver(drawn - room.height);
+          : room.height -
+                FadingScroll.fadeOver(drawn - room.height, room.height);
       return _Plan(
         rows: rows,
         gaps: gaps,
+        rowGap: rowGap,
         portrait: portrait,
         strip: strip,
         nameOnly: portrait <= 0,
@@ -358,7 +373,9 @@ class _Plan {
     // row: name-only cards, before the board ever scrolls.
     final names = at_(0, fits: true);
     if (names.used <= room.height) return names;
-    return at_(0, fits: false);
+    final tight = at_(0, fits: true, rowGap: SquareMetrics.tightRowGap);
+    if (tight.used <= room.height) return tight;
+    return at_(0, fits: false, rowGap: SquareMetrics.tightRowGap);
   }
 }
 

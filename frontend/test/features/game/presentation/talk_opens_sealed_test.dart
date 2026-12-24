@@ -12,12 +12,11 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
-import 'package:midnight_village/design_system/primitives/player_seal.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_light.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
-import 'package:midnight_village/design_system/primitives/seal_turn.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
-import 'package:midnight_village/design_system/primitives/you_seal.dart';
+import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
@@ -90,7 +89,7 @@ final _sealed = SameForEveryRole(
       'count',
   volatile: {
     'their sigil': Volatile(
-      'the player\'s own token in the seal: whose phone it is, which the '
+      'the player\'s own token on their tag: whose phone it is, which the '
       'table knows, not what their night was',
       read: () {
         final me = _talkAt(_talk)?.me;
@@ -103,19 +102,23 @@ final _sealed = SameForEveryRole(
       drawnFor: (w) => w is ArtPicture ? w.image.path : null,
     ),
     'their seat': Volatile(
-      'the player\'s own seal, stamped to green wax once they are ready, '
-      'sits in their seat: whose phone it is, where they sit at the table',
+      'the player\'s own tag, "You" on it and pressed flat once they are '
+      'ready, sits in their seat: whose phone it is, where they sit at the '
+      'table',
       read: () {
         final me = _talkAt(_talk)?.me;
         return me?.seats.where((s) => s.id == me.playerId).firstOrNull?.name;
       },
-      drawnFor: (w) => w is PlayerSeal ? w.name : null,
-      // Stamped, the whole seal is masked: where it sits differs by seat, not role.
+      drawnFor: (w) => w is NameTag ? w.name : null,
+      // Still to go, "You" alone is masked (another's sigil is there); done,
+      // the whole tag, turned: which one differs by seat, not role.
       shownBy: (w) =>
-          w is YouSeal || w is WaxSeal || (w is SealTurn && w.sealed),
-      cast: (e) => e.widget is SealTurn
-          ? _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift)
-          : EdgeInsets.zero,
+          w is YouTag || (w is NameTag && w.you && w.state == TagState.done),
+      cast: (e) => switch (e.widget) {
+        final NameTag tag => _reachOver(e, NameTag.hangOf(tag.size)),
+        final YouTag you => _reachOver(e, you.bleed?.distance ?? 0),
+        _ => EdgeInsets.zero,
+      },
     ),
   },
   noHold: const {
@@ -124,6 +127,12 @@ final _sealed = SameForEveryRole(
         '(held by the tests above)',
   },
 );
+
+/// How far the raised paper at [e] paints past its box, where a part of it
+/// ([hang]: the hourglass on a tag, "You"'s plate) reaches past it too.
+EdgeInsets _reachOver(Element e, double hang) =>
+    _reach(e.ground.elevation.selected.litBy(e), PaperPiece.lift) +
+    EdgeInsets.all(hang);
 
 /// How far a paper lifted by [lift] and casting [shadows] paints past its
 /// place.

@@ -17,7 +17,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
-| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is pending on 04, 08 and 09 (`pending_names.dart`) |
+| The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is still to go on 04, 08 and 09 (`waiting_tags.dart`) |
 | End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
 
 ## Rules that bite here
@@ -36,15 +36,16 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   would drop the taps in flight.
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
-- 04, 08 and 09 show who is still pending as a seal for every player (`PendingNames`,
-  `PlayerSeal`, from `progress.pending` and `progress.gone`), on the rows right over the button (`TagShelf`,
-  `SquareFoot`), in seat order, the same on every phone. A player still to go is a raised paper
-  disc with their sigil, a done one, you too, stamped in place to green wax, one who left the disc
-  torn and grey; every seal one size, its room set by the player count and width alone
-  (`PendingNames.roomFor`). A tap on a seal shows the name over it (`NameTag`, "left" after it for
-  one who left) for `Motion.glance`; it sends nothing. While the seals say it no count is drawn.
-  09's ballot rows are for choosing only.
-  Done on the button is a bare check and a word, never the navy plate. Nothing says whom anyone
+- 04, 08 and 09 show who is still to go by name, the same on every phone (`Waiting`, from
+  `progress.pending` and `progress.gone`), with one sign: the hourglass on navy wax (`WaitingMark`).
+  08: every player's `NameTag` on the board between the deck and My night (`BoardTags`), in seat
+  order, bright with the hourglass, flat and dim when done, torn with "Left" for one who left. 04: a
+  tag for each player still to go under the count (`WaitingTags`). 09: the end of the player's own
+  row (`VoteSlip.state`), your own on the plaque's corner.
+- `TagPlan` lays the tags out from the names, the room and the text size alone, never from who is
+  done: no tag moves when one turns. Where the names need more room the deck yields, never a name.
+  `NameTag` knows nothing of where it sits; whoever draws it gives its size and state.
+- Done on the button is a bare check and the count, never the navy plate. Nothing says whom anyone
   voted for until the reveal, and the night names no one.
 - `screen_table_test.dart` maps every recorded `/me/` to its screen;
   `requests_per_game_test.dart` counts what each phone asks in a whole game against
