@@ -32,11 +32,11 @@ part 'scene_switcher_layer.dart';
 /// the rest (`PartedScreen`).
 ///
 /// Nothing in here waits or blocks. A change's clock counts from when its
-/// first frame, which builds the whole arriving screen, was handed over
-/// ([_FromHandOver]). The arriving screen is in the tree from that frame,
-/// where it will rest; the leaving screen is for the eyes
-/// only (no touch, no semantics), and everything that moves is a part on its
-/// hinge or one fade of a layer already painted.
+/// first frame, which builds the whole arriving screen, was handed over, and
+/// goes on so after its data lands ([_FromHandOver]). The arriving screen is
+/// in the tree from that frame, where it will rest; the leaving screen is for
+/// the eyes only (no touch, no semantics), and everything that moves is a part
+/// on its hinge or one fade of a layer already painted.
 ///
 /// - [held]: the arriving screen's data is not there yet. Its waiting frame
 ///   is what arrives, and the data swaps in place (no second fade), or, once
@@ -112,32 +112,39 @@ class SceneSwitcher<T> extends StatefulWidget {
   State<SceneSwitcher<T>> createState() => _SceneSwitcherState<T>();
 }
 
-/// The ticker of a change's clock. The clock is set going while the change's
-/// first frame is being built, so that frame's own time would be the start of
-/// the motion, never seen: [handedOver] takes it off, once, at the next tick.
+/// The ticker of a change's clock. A frame that builds a whole screen (the
+/// change's first, or the one its data lands in) takes a phone long, and that
+/// time would be a stretch of the motion never seen: [arrives] in such a frame
+/// takes it off at the next tick. No later frame: nothing is taken off.
 class _FromHandOver implements TickerProvider {
   _FromHandOver(this._vsync);
 
   final TickerProvider _vsync;
   Stopwatch? _since;
+  var _last = Duration.zero;
   var _unseen = Duration.zero;
 
-  void handedOver() => _since = clock.stopwatch()..start();
+  /// A screen comes in with the frame being built: the clock goes on from when
+  /// that frame is handed over.
+  void arrives() => SchedulerBinding.instance.addPostFrameCallback(
+    (_) => _since = clock.stopwatch()..start(),
+  );
 
   /// The clock is set going again, from where it is.
   void again() {
     _since = null;
-    _unseen = Duration.zero;
+    _last = _unseen = Duration.zero;
   }
 
   @override
   Ticker createTicker(TickerCallback onTick) => _vsync.createTicker((elapsed) {
     if (_since case final since?) {
       _since = null;
-      final unseen = elapsed - since.elapsed;
-      if (unseen > Duration.zero) _unseen = unseen;
+      final unseen = elapsed - _last - since.elapsed;
+      if (unseen > Duration.zero) _unseen += unseen;
     }
-    onTick(elapsed > _unseen ? elapsed - _unseen : Duration.zero);
+    _last = elapsed;
+    onTick(elapsed - _unseen);
   });
 }
 
@@ -208,7 +215,7 @@ class _Run<T> {
   /// Sets it going, in the frame that builds the arriving screen.
   void start() {
     _go();
-    SchedulerBinding.instance.addPostFrameCallback((_) => _ticks.handedOver());
+    _ticks.arrives();
   }
 
   /// Back the way it came, from where it is.
@@ -383,7 +390,8 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
         ..change = widget.landed?.call(run.change, widget.stage) ?? run.change
         ..to = widget.stage
         ..toScene = _newScene()
-        ..made = false;
+        ..made = false
+        .._ticks.arrives();
       return;
     }
     if (run == null && old.held && !widget.held) {
@@ -405,6 +413,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       if (run.back || old.stage != run.to) return false;
       final board = run.change.beat(BeatKind.land, ScreenPart.board);
       if (board == null || run.controller.value < run.change.endOf(board)) {
+        if (same) run._ticks.arrives();
         return same;
       }
     }

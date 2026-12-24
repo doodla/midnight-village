@@ -457,7 +457,7 @@ void main() {
     expect(find.byKey(const Key('button-night')), findsOneWidget);
   });
 
-  group('a slow first frame eats none of the change', () {
+  group('a slow frame that brings a screen eats none of the change', () {
     const slow = Duration(milliseconds: 300);
     const step = Duration(milliseconds: 20);
 
@@ -531,6 +531,25 @@ void main() {
       await tester.pump(step);
       expect(clock(tester, 'late').inMilliseconds, closeTo(lands + 20, 1));
     });
+
+    for (final (frame, screen) in [('night', 'night'), ('wait', 'talk')]) {
+      testWidgets('$screen landing slowly in the held frame of $frame, the '
+          'change goes on from where it was', (tester) async {
+        final built = <String>[];
+        Widget wait(String stage) => SizedBox.expand(key: Key('wait-$stage'));
+        Widget build(String stage) => heavy(tester, stage, built);
+        await tester.pumpWidget(_app('table', {}, build: build));
+        await tester.pumpWidget(_app(frame, {}, held: true, build: wait));
+        await tester.pump(step * 3);
+        await tester.pumpWidget(_app(screen, {}, build: build));
+        expect(clock(tester, screen).inMilliseconds, closeTo(60, 1));
+        for (final at in [80, 100, 120]) {
+          await tester.pump(step);
+          expect(clock(tester, screen).inMilliseconds, closeTo(at, 1));
+        }
+        expect(find.byKey(const Key('screen-table')), findsOneWidget);
+      });
+    }
 
     testWidgets('refused, it runs back from where it is with nothing '
         'skipped or waited for', (tester) async {
