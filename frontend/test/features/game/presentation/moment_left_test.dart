@@ -1,0 +1,232 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
+import '../../../helpers/shell_setup.dart';
+
+// The night's second turn at 0: the server lets those who still owe a choice
+// finish it, and their boards say so in the title. The deadline stays where
+// it was, so the clock stands at 0; the server alone ends the turn.
+
+const _alone = 'A moment left.';
+const _card = 'A moment left. Choose a card.';
+const _more = 'A moment left. Choose 1 more.';
+
+/// The shell on the phone of [sample], [left] before its turn's deadline.
+Future<ShellSetup> _night(
+  WidgetTester tester,
+  String sample, {
+  Duration left = Duration.zero,
+}) async {
+  final me = recordedMe(sample);
+  final s = await ShellSetup.pump(
+    tester,
+    me,
+    learned: Cue.values.toSet(),
+    clock: DateTime.parse(me['deadline'] as String).subtract(left),
+  );
+  await s.settle(tester);
+  return s;
+}
+
+Finder _title(String words) =>
+    find.descendant(of: find.byType(ClockBanner), matching: find.text(words));
+
+void _noLine() => expect(
+  find.descendant(
+    of: find.byType(ClockBanner),
+    matching: find.textContaining(_alone),
+  ),
+  findsNothing,
+);
+
+int? _seconds(WidgetTester tester) =>
+    tester.widget<ClockBanner>(find.byType(ClockBanner)).countdown?.secondsNow;
+
+Future<void> _pick(WidgetTester tester, String caption) async {
+  await pressLikeAFinger(
+    tester,
+    find.ancestor(of: find.text(caption), matching: find.byType(FaceDownCard)),
+  );
+  await tester.pump();
+}
+
+List<String?> _lifted(WidgetTester tester) => [
+  for (final card in tester.widgetList<FaceDownCard>(find.byType(FaceDownCard)))
+    if (card.selected) card.semanticLabel,
+];
+
+PrimaryButton _button(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton).last);
+
+void main() {
+  group('the second turn at 0, a choice still owed', () {
+    for (final role in [
+      'seer',
+      'robber',
+      'troublemaker',
+      'drunk',
+      'werewolf_lone',
+    ]) {
+      testWidgets('$role: the title asks for a card, the same line for every '
+          'role', (tester) async {
+        final s = await _night(tester, 'me_choose_prompt_$role');
+        expect(_title(_card), findsOneWidget);
+        expect(_seconds(tester), 0);
+        expect(_button(tester).label, NightCopy.chooseNone);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('one of two tapped asks for one more; both tapped, the line '
+        'stands alone over the button as it is', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_troublemaker');
+      await _pick(tester, 'Ana');
+      expect(_title(_more), findsOneWidget);
+      await _pick(tester, 'Ben');
+      expect(_title(_alone), findsOneWidget);
+      expect(_button(tester).label, 'Swap Ana, Ben');
+      expect(_button(tester).onPressed, isNotNull);
+      await s.close(tester);
+    });
+
+    testWidgets('"You", the way to skip, is a whole pick', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_robber');
+      await _pick(tester, NightCopy.you);
+      expect(_title(_alone), findsOneWidget);
+      expect(_button(tester).label, NightCopy.keep);
+      await s.close(tester);
+    });
+
+    testWidgets('Choose still sends past 0, and the title is the turn\'s own '
+        'again', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_troublemaker');
+      s.answerPost('/action/', 'game/choose_submitted_troublemaker');
+      await _pick(tester, 'Ana');
+      await _pick(tester, 'Ben');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      expect(s.posts('/action/'), 1);
+      expect(_button(tester).label, NightCopy.chosen);
+      _noLine();
+      expect(_title(NightCopy.troublemakerTitle), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('the reads past 0 leave the taps and the line as they are, '
+        'and the clock at 0', (tester) async {
+      final s = await _night(tester, 'me_choose_prompt_troublemaker');
+      await _pick(tester, 'Ana');
+      final before = s.meFetches;
+      final lifted = _lifted(tester);
+      expect(lifted, hasLength(1));
+      for (var i = 0; i < 4; i++) {
+        await s.settle(tester);
+        expect(_lifted(tester), lifted);
+        expect(_title(_more), findsOneWidget);
+        expect(_seconds(tester), 0);
+      }
+      expect(s.meFetches, greaterThan(before + 2), reason: 'it kept asking');
+      await _pick(tester, 'Ben');
+      expect(_button(tester).label, 'Swap Ana, Ben');
+      await s.close(tester);
+    });
+
+    testWidgets('a screen reader hears the line once: one live node, its '
+        'words unmoved by the reads that follow', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final s = await _night(tester, 'me_choose_prompt_seer');
+      SemanticsNode node() => tester.getSemantics(_title(_card));
+      final heard = node();
+      expect(heard.flagsCollection.isLiveRegion, isTrue);
+      expect(heard.flagsCollection.isHeader, isTrue);
+      expect(heard.label, _card);
+      final before = s.meFetches;
+      await s.settle(tester);
+      expect(s.meFetches, greaterThan(before));
+      expect(node().id, heard.id);
+      expect(node().label, _card);
+      await s.close(tester);
+      semantics.dispose();
+    });
+  });
+
+  group('nothing changes', () {
+    for (final (who, sample, title) in [
+      ('who has chosen', 'me_choose_chosen', null),
+      ('who sleeps', 'me_choose_prompt_villager', CommonCopy.nightTitle),
+      (
+        'in the first turn',
+        'me_choose_prompt_doppelganger_look',
+        NightCopy.doppelgangerTitle,
+      ),
+      (
+        'asleep in the first turn',
+        'me_choose_prompt_window1_sleeper',
+        CommonCopy.nightTitle,
+      ),
+    ]) {
+      testWidgets('at 0 for a phone $who', (tester) async {
+        final s = await _night(tester, sample);
+        expect(_seconds(tester), 0);
+        _noLine();
+        if (title != null) expect(_title(title), findsOneWidget);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('while the clock still runs', (tester) async {
+      final s = await _night(
+        tester,
+        'me_choose_prompt_seer',
+        left: const Duration(seconds: 1),
+      );
+      expect(_seconds(tester), 1);
+      _noLine();
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+        tester
+            .getSemantics(_title(NightCopy.seerTitle))
+            .flagsCollection
+            .isLiveRegion,
+        isFalse,
+      );
+      await s.close(tester);
+      semantics.dispose();
+    });
+
+    testWidgets('on a board kept for its result once the table has moved on', (
+      tester,
+    ) async {
+      final s = await _night(tester, 'me_choose_prompt_robber');
+      await _pick(tester, 'Ana');
+      expect(_title(_alone), findsOneWidget);
+      s
+        ..answerPost('/action/', 'game/choose_submitted_robber')
+        ..answerPost('/night-results/seen/', 'game/night_results_seen')
+        ..http.hold(method: 'POST', path: '/onuw/games/${s.gameId}/action/');
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await tester.pump();
+      final talk = ContractSamples.map('http/game/me_discussion_choose_robber');
+      s
+        ..answerMe(talk)
+        ..ws.addServerEvent(GameEvents.ownView(talk))
+        ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+      await s.settle(tester);
+      expect(find.byType(HeldFace), findsOneWidget);
+      expect(find.byType(NightBoard), findsOneWidget);
+      _noLine();
+      await s.close(tester);
+    });
+  });
+}

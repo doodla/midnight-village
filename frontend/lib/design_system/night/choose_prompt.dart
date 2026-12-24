@@ -88,6 +88,10 @@ class ChoosePrompt {
   /// sends nothing, and the server never waits for it (spec section 8).
   bool get sleeps => kind == NightPrompt.noChoice;
 
+  /// This phone may still owe a choice when the clock reaches 0, and the
+  /// server gives it a moment more to make it: in the second turn alone.
+  bool get mayFinishLate => window == 2 && !sleeps && !used;
+
   /// This prompt as it is once this phone has sent this turn's choose: what
   /// the app shows from the tap on, until a `/me/` fetched after the answer
   /// says what the server holds.

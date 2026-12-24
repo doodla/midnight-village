@@ -12,6 +12,7 @@ import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
+import '../primitives/countdown.dart' show ClockZero;
 import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/notice.dart';
@@ -61,6 +62,9 @@ part 'night_board_pieces.dart';
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
+/// - At 0 in the night's second turn, a phone that still owes a choice reads
+///   in the title that a moment is left and what is missing; the cards and
+///   the button work on until the server ends the turn.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -303,6 +307,19 @@ class _NightBoardState extends ConsumerState<NightBoard>
       widget.seats.firstWhere((s) => s.id == playerId).name,
   };
 
+  /// The title once the clock stands at 0, on a phone that still owes a
+  /// choice; null: the turn's own stays. A board kept past its turn
+  /// ([Countdown.over]) owes nothing any more.
+  String? get _titleAtZero {
+    if (!widget.prompt.mayFinishLate || _chosen) return null;
+    if (widget.countdown == Countdown.over) return null;
+    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
+    return [
+      NightCopy.momentLeft,
+      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
+    ].join(' ');
+  }
+
   Widget _button() {
     if (widget.prompt.sleeps) {
       return const PrimaryButton.done(label: NightCopy.nothingToDo);
@@ -372,10 +389,17 @@ class _NightBoardState extends ConsumerState<NightBoard>
             topSceneFrom: dressed ? null : NightBoard.villageFrom,
             topArtExtra: dressed ? 0 : _stripExtra(context),
             topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
-            topSlot: ClockBanner(
-              key: _clock,
-              title: widget.prompt.kind.title,
+            topSlot: ClockZero(
               countdown: widget.countdown,
+              builder: (context, ended) {
+                final late = ended ? _titleAtZero : null;
+                return ClockBanner(
+                  key: _clock,
+                  title: late ?? widget.prompt.kind.title,
+                  titleHeard: late != null,
+                  countdown: widget.countdown,
+                );
+              },
             ),
             body: MediaQuery.withClampedTextScaling(
               maxScaleFactor: NightBoard.labelScale,
