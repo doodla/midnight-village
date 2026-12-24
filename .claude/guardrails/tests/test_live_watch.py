@@ -13,7 +13,7 @@ import sys
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from email.message import Message
 from pathlib import Path
 from unittest import mock
@@ -250,21 +250,16 @@ class TheAlarm(unittest.TestCase):
 
     def test_a_pass_with_nothing_open_says_nothing(self):
         self.say("ok")
-        self.tool.say_if_late(self.github, NOW - timedelta(hours=3), url=URL, now=NOW)
         self.assertEqual((self.github.issues, self.github.comments), ([], []))
 
-    def test_hiccups_and_late_watches_are_lines_on_one_closed_issue_told_to_nobody(
-        self,
-    ):
+    def test_hiccups_are_lines_on_one_closed_issue_told_to_nobody(self):
         self.say("hiccup", "the database")
         self.say("hiccup", "the app")
-        self.tool.say_if_late(self.github, NOW - timedelta(hours=29), url=URL, now=NOW)
         (issue,) = self.github.issues
         self.assertEqual((issue["state"], issue["assignees"]), ("closed", []))
         self.assertEqual(self.github.comments, [])
         lines = [x for x in issue["body"].splitlines() if x.startswith("- ")]
-        self.assertEqual(len(lines), 3)
-        self.assertIn("29 hours", lines[0])
+        self.assertEqual(len(lines), 2)
         self.assertIn("the database", lines[-1])
 
     def test_the_hiccups_issue_does_not_grow_without_end(self):
@@ -331,20 +326,6 @@ class GitHubItself(unittest.TestCase):
                 pass
         return asked, said.getvalue()
 
-    def test_the_issue_is_opened_though_the_earlier_runs_cannot_be_read(self):
-        asked, said = self.run_say(
-            lambda what: (
-                (1, "", "HTTP 502")
-                if "/runs" in what
-                else (0, "[]" if "creator=" in what else '{"number": 1}', "")
-            )
-        )
-        opened = [i for i, x in enumerate(asked) if x.endswith("/issues --input -")]
-        read = [i for i, x in enumerate(asked) if "/runs" in x]
-        self.assertEqual(len(opened), 1, asked)
-        self.assertLess(opened[0], read[0])
-        self.assertIn("HTTP 502", said)
-
     def test_a_call_that_fails_once_is_asked_again(self):
         failed = []
 
@@ -352,8 +333,6 @@ class GitHubItself(unittest.TestCase):
             if what not in failed:
                 failed.append(what)
                 return 1, "", "HTTP 502"
-            if "/runs" in what:
-                return 0, '{"workflow_runs": []}', ""
             return 0, "[]" if "creator=" in what else '{"number": 1}', ""
 
         asked, _ = self.run_say(answer)
