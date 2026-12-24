@@ -105,7 +105,8 @@ class SetWords {
       });
 
   /// About how wide the letters from [start] to [end] are in [painter], laid
-  /// out on one line: within [kerned] of what they measure alone.
+  /// out on one line: within [kerned] of what they measure alone, where all of
+  /// it [runsLeftToRight].
   static double across(TextPainter painter, int start, int end) {
     final boxes = painter.getBoxesForSelection(
       TextSelection(baseOffset: start, extentOffset: end),
@@ -115,8 +116,18 @@ class SetWords {
         boxes.map((box) => box.left).reduce(math.min);
   }
 
-  /// The most the letters beside a word move its edges, in points.
-  static const kerned = 2.0;
+  /// Whether all of [painter]'s words run left to right: where some do not, a
+  /// stretch of letters may lie on both sides of its neighbours.
+  static bool runsLeftToRight(TextPainter painter) => painter
+      .getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: painter.plainText.length),
+      )
+      .every((box) => box.direction == TextDirection.ltr);
+
+  /// The most the space beside a word moves its edge, in the words' own style:
+  /// a share of the size drawn (the display face draws a W 0.05 of it closer,
+  /// a ľ 0.16 of it further).
+  double get kerned => 0.2 * scaler.scale(span.style!.fontSize!);
 
   /// How many lines the words take in [room].
   int linesIn(double room) => ask((#lines, room), (painter) {

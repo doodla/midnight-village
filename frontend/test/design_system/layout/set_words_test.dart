@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/layout/set_words.dart';
@@ -116,20 +117,133 @@ void main() {
   });
 
   test('only what is drawn, or kept by SetWords, sets out its own words', () {
-    final own = [
-      for (final file in libFiles(
-        allowed: const {
-          'lib/design_system/layout/set_words.dart':
-              'the one place that measures, and keeps the answer',
-          'lib/design_system/primitives/cut_title.dart':
-              'paints its letters with the painter it lays out',
-          'lib/design_system/primitives/fit_line.dart':
-              'tries smaller sizes inside one kept answer',
-        },
-      ))
-        if (file.code.contains('TextPainter(')) file.path,
-    ];
-    expect(own, isEmpty, reason: 'measure with SetWords, which keeps it');
+    // How many painters each file may make for itself, and why.
+    const own = {
+      // The one place that measures, and keeps the answer.
+      'lib/design_system/layout/set_words.dart': 1,
+      // Paints its letters with the painters it lays out.
+      'lib/design_system/primitives/cut_title.dart': 2,
+      // Tries smaller sizes inside one kept answer.
+      'lib/design_system/primitives/fit_line.dart': 1,
+    };
+    final painter = RegExp(r'\bTextPainter(\.compute\w+)?\(');
+    expect(
+      {
+        for (final file in libFiles())
+          if (painter.allMatches(file.code).length case final n when n > 0)
+            file.path: n,
+      },
+      own,
+      reason: 'measure with SetWords, which keeps it',
+    );
+  });
+
+  group('fitted words', () {
+    /// The size [words] are drawn at in [room], and the width they take.
+    Future<({double size, double width})> drawn(
+      WidgetTester tester,
+      FitWords words,
+      double room, {
+      double scale = 1,
+    }) async {
+      await pumpSkinned(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: room, child: words),
+          ),
+        ),
+      );
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byType(FitWords),
+          matching: find.byType(RichText),
+        ),
+      );
+      return (size: text.text.style!.fontSize!, width: text.size.width);
+    }
+
+    double widest(String text, TextStyle style, double scale) => text
+        .split(' ')
+        .map((word) => _words(word, style: style, scale: scale).width)
+        .reduce(math.max);
+
+    for (final (what, text, style, scale) in [
+      (
+        'beside words that run right to left',
+        'Danשלום אבגדהוזחטי Troublemaker',
+        type.name,
+        1.0,
+      ),
+      ('whose last letter leans over', 'MatthewW Al', type.screenTitle, 2.0),
+      ('beside one that stands off', 'Danieľ Mason', type.screenTitle, 2.0),
+    ]) {
+      testWidgets('never break a word $what', (tester) async {
+        final word = widest(text, style, scale);
+        for (final under in [0.25, 1.0, 3.0, 6.0, 12.0]) {
+          final set = await drawn(
+            tester,
+            FitWords(text, style: style),
+            word - under,
+            scale: scale,
+          );
+          expect(
+            set.size,
+            closeTo(style.fontSize! * (word - under) / word * 0.99, 0.001),
+            reason: '$under under the widest word',
+          );
+        }
+      });
+    }
+
+    testWidgets('never break one in a crowd of both ways', (tester) async {
+      const text = 'abcאבגדהו שלום a Al Troublemaker Wa דן';
+      final set = await drawn(
+        tester,
+        FitWords(text, style: type.heading, noWidow: true),
+        131.8,
+        scale: 1.3,
+      );
+      expect(
+        widest(text, type.heading.copyWith(fontSize: set.size), 1.3),
+        lessThanOrEqualTo(131.8),
+      );
+    });
+
+    for (final (what, room, one, other) in [
+      (
+        'most lines',
+        120.0,
+        FitWords('The village wakes', style: type.screenTitle),
+        FitWords('The village wakes', style: type.screenTitle, maxLines: 1),
+      ),
+      (
+        'rule for a word alone',
+        190.0,
+        FitWords('Mina and Jo were asleep', style: type.screenTitle),
+        FitWords(
+          'Mina and Jo were asleep',
+          style: type.screenTitle,
+          noWidow: true,
+        ),
+      ),
+      (
+        'least size',
+        60.0,
+        FitWords('Troublemaker', style: type.name),
+        FitWords('Troublemaker', style: type.name, floor: 6),
+      ),
+    ]) {
+      testWidgets('are fitted anew for another $what', (tester) async {
+        final first = await drawn(tester, one, room);
+        final second = await drawn(tester, other, room);
+        KeptMeasures.clear();
+        expect(second, await drawn(tester, other, room));
+        expect(second, isNot(first));
+      });
+    }
   });
 
   group('an answer is kept', () {
@@ -165,6 +279,12 @@ void main() {
       }
       expect(measured, 2 * all.length);
       expect(all.toSet(), hasLength(all.length));
+    });
+
+    test('apart for every room its lines are counted in', () {
+      final words = _words('Mina and Jo were asleep');
+      expect(words.linesIn(1000), 1);
+      expect(words.linesIn(80), greaterThan(1));
     });
 
     test('until a font arrives', () async {
@@ -245,6 +365,42 @@ void main() {
       );
       expect(set.lines, hasLength(3));
       expect(widest(set.lines), closeTo(best, 0.02), reason: sentence);
+    }
+  });
+
+  test('a banner is set anew for whatever else changes', () {
+    const sentence = 'Mina and Jo were Werewolves';
+    (String, double) set({
+      List<String> forms = const [sentence, 'Mina and Jo'],
+      List<String>? given,
+      int minLines = 2,
+      double room = 330,
+      double scale = 1.6,
+    }) {
+      final fit = BannerSlice.fit(
+        forms: forms,
+        given: given,
+        minLines: minLines,
+        room: room,
+        style: type.screenTitle,
+        direction: TextDirection.ltr,
+        scale: scale,
+      );
+      return (fit.lines.join('/'), fit.factor);
+    }
+
+    for (final (what, other) in [
+      ('least lines', () => set(minLines: 3)),
+      ('room', () => set(room: 200)),
+      ('text size', () => set(scale: 1)),
+      ('forms', () => set(forms: [sentence], given: ['Mina and Jo'])),
+    ]) {
+      KeptMeasures.clear();
+      final first = set();
+      final second = other();
+      KeptMeasures.clear();
+      expect(second, other(), reason: what);
+      expect(second, isNot(first), reason: what);
     }
   });
 }
