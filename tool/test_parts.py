@@ -7,13 +7,13 @@
 
     tool/test_parts.py files <part> <of>              the part's files, longest first
     tool/test_parts.py ran <part> <of> <report.jsonl> fails unless each of them reported
-    tool/test_parts.py times <report.jsonl>           writes TIMES from a whole green run
+    tool/test_parts.py times <report.jsonl...>        writes TIMES from every part's green run
 
 `flutter test --total-shards` cuts inside each file, so every part compiled every file, one
 after another, and that was most of its time. Here a file goes whole to one part. The parts
 are dealt from the files on disk, so a new file is in one without being listed anywhere;
 TIMES (the slow files' measured seconds) only balances them, and a stale one costs time,
-never a test. A file longer than a part should be is cut into files (`sweep_1of4_test.dart`).
+never a test. A file longer than a part should be is cut into files (`sweep_1of6_test.dart`).
 """
 
 import json
@@ -30,10 +30,18 @@ USUAL = 3.0  # seconds of tests in a file TIMES does not name
 SLOW = 10.0  # a file is named in TIMES from here
 
 
+# A whole file of golden tests: `--exclude-tags golden` never even loads it.
+ALL_GOLDEN = "@Tags(['golden'])"
+
+
 def on_disk(frontend: Path = FRONTEND) -> list[str]:
-    """Every file `flutter test` finds by itself, from `frontend/`."""
+    """Every file `flutter test --exclude-tags golden` finds by itself, from `frontend/`."""
     found = (frontend / "test").rglob("*_test.dart")
-    return sorted(f.relative_to(frontend).as_posix() for f in found)
+    return sorted(
+        f.relative_to(frontend).as_posix()
+        for f in found
+        if ALL_GOLDEN not in f.read_text().splitlines()
+    )
 
 
 def deal(files: list[str], times: dict[str, float], of: int) -> list[list[str]]:
@@ -91,10 +99,13 @@ def main(argv: list[str]) -> int:
             if missing:
                 return 1
             print(f"part {part} of {of}: all {len(files)} of its files ran")
-        case ["times", report]:
-            ran, _ = test_times.times(Path(report))
+        case ["times", _, *_]:
+            reports = [Path(r) for r in argv[1:]]
+            ran = {f: t for r in reports for f, t in test_times.times(r)[0].items()}
             red = [f for f, t in ran.items() if t["failed"] or not t["loaded"]]
-            missing = unreported(on_disk(), Path(report))
+            missing = on_disk()
+            for r in reports:
+                missing = unreported(missing, r)
             if red or missing:
                 sys.exit(f"test_parts: not a whole green run: {(red + missing)[:5]}")
             slow = {

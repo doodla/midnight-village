@@ -94,8 +94,22 @@ class EveryFileIsInOnePart(unittest.TestCase):
             check=True,
         ).stdout.split()
         self.assertGreater(len(tracked), 200)
+        # the golden job runs every file's golden tests; a file of nothing else is its alone
+        golden = subprocess.run(
+            [
+                *("git", "-C", str(REPO), "grep", "-l", r"^@Tags(\['golden'\])$"),
+                *("--", "frontend/test/*_test.dart"),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        just = (REPO / "frontend/justfile").read_text()
+        recipe = just.split("\nflutter-test-golden:\n")[1].split("\n\n")[0]
+        self.assertIn(" --tags golden --file-reporter ", recipe)
         for file in tracked:
-            self.assertEqual(given[file.removeprefix("frontend/")], 1, file)
+            times = 0 if file in golden else 1
+            self.assertEqual(given[file.removeprefix("frontend/")], times, file)
         self.assertEqual(set(given.values()), {1})
 
     def test_a_file_no_time_is_known_for_is_dealt_and_a_long_one_goes_first(self):

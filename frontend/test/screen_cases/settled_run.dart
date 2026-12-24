@@ -6,7 +6,7 @@
 // down presses and moves only the part under it.
 //
 // The states and phones are dealt over [settledParts] parts, one test file
-// each (`settled_1of8_test.dart` ...), so they run side by side.
+// each (`settled_1of4_test.dart` ...), so they run side by side.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,7 +23,7 @@ import 'sweep_run.dart';
 const _all = bool.fromEnvironment('SWEEP_ALL');
 
 /// How many parts the settled check runs in.
-const settledParts = 8;
+const settledParts = 4;
 
 /// The `main` of part [part] (1 to [settledParts]): every [settledParts]th
 /// test, counted over all of them.
