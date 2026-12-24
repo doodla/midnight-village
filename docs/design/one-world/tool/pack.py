@@ -294,7 +294,21 @@ for r in ROLES:
 back = fit(Image.open(ART / "card-backs/moon.jpg").convert("RGB"), w=520)
 cards.add("back", rounded(back, 14))
 cards.add("face", rounded(torn(420, 560, 31, edges=""), 14))
-for s in ["crow", "key", "moth", "bell", "thorn"]:
+for r in ["minion", "hunter", "drunk", "mason", "tanner", "doppelganger"]:
+    cards.add(r, fit(Image.open(ART / "roles" / f"{r}.jpg").convert("RGB"), w=188))
+SIGNS = [
+    "crow",
+    "key",
+    "moth",
+    "bell",
+    "thorn",
+    "broom",
+    "kettle",
+    "hare",
+    "scythe",
+    "teapot",
+]
+for s in SIGNS:
     im = fit(Image.open(ART / "tokens" / f"{s}.jpg").convert("RGB"), h=150)
     cards.add("t_" + s, rounded(im, 75))
 
