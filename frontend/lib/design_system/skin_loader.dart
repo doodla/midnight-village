@@ -26,7 +26,7 @@ import 'skin/skin.dart';
 class SkinLoader {
   SkinLoader({AssetBundle? bundle, double Function()? devicePixelRatio})
     : _bundle = bundle ?? appAssets,
-      _ratio = devicePixelRatio ?? _screenRatio;
+      _ratio = devicePixelRatio ?? screenRatio;
 
   final AssetBundle _bundle;
   final double Function() _ratio;
@@ -36,7 +36,7 @@ class SkinLoader {
   /// find.
   AssetBundle get bundle => _bundle;
 
-  static double _screenRatio() {
+  static double screenRatio() {
     final views = WidgetsBinding.instance.platformDispatcher.views;
     return views.isEmpty ? 1 : views.first.devicePixelRatio;
   }

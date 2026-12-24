@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/perf/perf.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../design_system/first_screen.dart';
 import '../../../design_system/primitives/scene_switcher.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
@@ -49,6 +50,8 @@ class HomeGate extends ConsumerWidget {
     ref.read(newBuildProvider)?.seen(place);
     // The field recorder's screen (off: nothing).
     Perf.recorder.screen(place);
+    // 01 and the opening wait for the street's picture; a table's screens do not.
+    FirstScreen.shown(usable: place is AppScreen);
     return BackPolicy(
       rule: rule,
       place: place,

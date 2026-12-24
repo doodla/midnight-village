@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,6 +19,7 @@ import 'package:midnight_village/core/storage/user_storage.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/first_screen.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/skin_loader.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
@@ -230,8 +232,110 @@ Future<void> _preferences({String? seat, int? owner}) async {
   await restoreLocalSteps();
 }
 
+/// A file that never comes, whatever is asked.
+class _NoAnswer extends Fake implements AssetBundle {
+  @override
+  Future<ByteData> load(String key) => Completer<ByteData>().future;
+}
+
 void main() {
   tearDown(forgetRestoredLocalSteps);
+
+  group('The launch mark, the opening\'s picture never coming', () {
+    late bool gone;
+    Object? failed;
+    late DrawnFrames frames;
+
+    Future<void> open(WidgetTester tester, _Phone phone) async {
+      gone = false;
+      failed = null;
+      FirstScreen.opening(
+            SkinId.fallback.skin.art.streetDoor,
+            bundle: _NoAnswer(),
+            devicePixelRatio: () => 1,
+          )
+          .then(
+            (_) {},
+            onError: (Object error) {
+              failed = error;
+            },
+          )
+          .whenComplete(() => gone = true)
+          .ignore();
+      frames = DrawnFrames.held(tester);
+      await frames.listening(() => phone.open(tester));
+    }
+
+    Future<void> drawn(WidgetTester tester) async {
+      await tester.pump(Duration.zero);
+      frames.tell();
+      await tester.pump(Duration.zero);
+      expect(failed, isNull);
+    }
+
+    Future<void> until(WidgetTester tester, bool Function() done) =>
+        frames.listening(() => _until(tester, done));
+
+    testWidgets('it goes once the game this phone is in is drawn', (
+      tester,
+    ) async {
+      await _preferences(seat: '${_me['lobby_code']}|$_gameId');
+      final phone = _Phone(MockHttpClient(), _signedIn(_goodToken));
+      phone.http
+        ..answer('GET', '/me/table/', tableOf(_me))
+        ..answer('GET', _mePath, _me);
+      final table = phone.http.hold(method: 'GET', path: '/me/table/');
+      await open(tester, phone);
+      await until(tester, () => table.length == 1);
+      await drawn(tester);
+      expect(gone, isFalse, reason: 'only the opening wait is up');
+
+      table.releaseAll();
+      await until(
+        tester,
+        () => find.byType(YourCardScreen).evaluate().isNotEmpty,
+      );
+      await drawn(tester);
+      expect(gone, isTrue);
+      await phone.close(tester);
+    });
+
+    testWidgets('it goes once "Try again" is there to be tapped', (
+      tester,
+    ) async {
+      await _preferences();
+      final phone = _Phone(MockHttpClient(), _signedIn(_endedToken));
+      phone.http.answer(
+        'POST',
+        '/auth/token/refresh/',
+        'Server Error',
+        status: 503,
+      );
+      await open(tester, phone);
+      await until(tester, () => said(BannerCopy.offline).evaluate().isNotEmpty);
+      await drawn(tester);
+      expect(gone, isTrue);
+      await phone.close(tester);
+    });
+
+    testWidgets('over 01 it goes with the first touch, which 01 gets', (
+      tester,
+    ) async {
+      await _preferences();
+      final phone = _Phone(MockHttpClient(), _Device({}));
+      phone.http.answer('GET', '/stats/online/', serverOnlineStats());
+      await open(tester, phone);
+      await until(tester, () => find.byType(JoinView).evaluate().isNotEmpty);
+      await drawn(tester);
+      expect(gone, isFalse);
+
+      await pressLikeAFinger(tester, find.byType(EditableText).first);
+      await tester.pump(Duration.zero);
+      expect(gone, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      await phone.close(tester);
+    });
+  });
 
   group('Opening the app with a seat', () {
     testWidgets('in a game: two requests, side by side, then the game screen '

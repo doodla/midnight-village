@@ -34,14 +34,15 @@
   <link rel="manifest" href="manifest.json">
 
   <!--
-    Until Flutter paints its first frame: the night ground and the mark, as
-    the Android launch screen shows them (made by tool/app_icon.py). Flutter's
-    view is laid over it; flutter_bootstrap.js takes it away on the first frame.
+    Until the app's first screen is drawn: the night ground and the mark, as
+    the Android launch screen shows them (made by tool/app_icon.py). It lies
+    over Flutter's view, which is empty at first, and lets touches through;
+    flutter_bootstrap.js takes it away.
   -->
   <style>
     html, body { margin: 0; height: 100%; background: #14172F; }
     #launch {
-      position: fixed; inset: 0;
+      position: fixed; inset: 0; z-index: 1; background: #14172F;
       display: flex; align-items: center; justify-content: center;
       pointer-events: none;
     }

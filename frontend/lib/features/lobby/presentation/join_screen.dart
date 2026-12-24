@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/first_screen.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
@@ -159,6 +160,8 @@ class OpeningWait extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final download = ref.watch(appDownloadProvider);
+    // "Try again" is there to be tapped, with the picture or without it.
+    FirstScreen.shown(usable: unanswered);
     return DressScope(
       dress: JoinView.defaultDress,
       child: Builder(builder: (context) => _build(context, download?.open)),

@@ -254,6 +254,23 @@ void main() {
       );
     });
 
+    test('the launch mark lies over the app, on its night ground, until the '
+        'app says its first screen is drawn', () {
+      final page = File('web/index.html').readAsStringSync();
+      final mark = RegExp(r'#launch \{([^}]*)\}').firstMatch(page)![1]!;
+      expect(mark, contains('background: $night'));
+      expect(mark, contains('z-index: 1'));
+      expect(mark, contains('pointer-events: none'));
+      expect(
+        File('web/flutter_bootstrap.js').readAsStringSync(),
+        contains('window.mvScreenDrawn = function'),
+      );
+      expect(
+        File('lib/core/web/launch_mark_web.dart').readAsStringSync(),
+        contains("@JS('mvScreenDrawn')"),
+      );
+    });
+
     test('the page loads the app without waiting for a service worker on a '
         'first visit, and knows the deployed build on every open', () {
       final page = File('web/index.html').readAsStringSync();

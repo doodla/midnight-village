@@ -21,7 +21,7 @@ For each open, from the page's own clock (0 = the navigation's start):
 (the launch mark); `program` the app's own file it fetched (main.dart.wasm, or
 main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
-1% before it held still for 1.5 s with no file coming (the screen is all there); and every file
+1% before it held still for 1.5 s with no file coming and the launch mark gone; and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
 unpacked, and where each came from (network, HTTP cache, service worker).
 
@@ -215,20 +215,25 @@ class Open:
         # no file still coming.
         end = time.monotonic() + self.args.most
         last_change = gave_up = None
+        waiting = 0.0
         blank = False
         while time.monotonic() < end:
             await asyncio.sleep(0.1)
             await self.look(cdp)
             first = await page.evaluate(
                 "window.__start && window.__start.first !== null"
+                " && !document.getElementById('launch')"
                 " ? performance.timeOrigin + window.__start.first : null"
             )
             if first is None or not self.shots:
+                waiting = time.time()
                 continue
-            # Never before Flutter's own first frame: the launch mark holds still too.
+            # The launch mark holds still too, over an empty first frame: only what holds
+            # still after it went is a screen.
             last_change = max(self._last_change(), first / 1000)
             blank = empty(colours(self.shots[-1][1]))
-            if there(time.time(), last_change, self.coming, STILL_S, blank):
+            still_since = max(last_change, waiting)
+            if there(time.time(), still_since, self.coming, STILL_S, blank):
                 break
         else:
             last_change = None
@@ -285,7 +290,7 @@ class Open:
 
     def _waited_for(self, first, blank):
         if first is None:
-            return "Flutter's first frame never came"
+            return "Flutter's first frame never came, or the launch mark never went"
         if not self.shots:
             return "a picture never came"
         if self.coming.now:

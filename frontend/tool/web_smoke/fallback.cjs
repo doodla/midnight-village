@@ -159,6 +159,32 @@ async function rows({ browser, url, open, check, onItsThread, codeSent, deployed
   await thrown.page.close();
   await engine.close();
 
+  // 9b. The launch mark never stays over a screen: in the JavaScript build it goes as in the
+  // WebAssembly one (every row above waits for it); a picture that is lost costs the
+  // picture; one that never comes keeps it until the first touch.
+  const door = '**/scenes/street_door.webp';
+  const lost = await browser.newContext({ serviceWorkers: 'block' });
+  await lost.route(door, (r) => r.abort());
+  const bare = await open(lost, url, '/ with its picture lost');
+  check(bare.painted, 'the launch mark goes though the picture is lost');
+  await bare.page.close();
+  await lost.close();
+  const never = await browser.newContext({ serviceWorkers: 'block' });
+  await never.route(door, () => {});
+  const waiting = await never.newPage();
+  await waiting.goto(url);
+  await waiting.waitForSelector('flt-semantics-placeholder', { state: 'attached', timeout: 30000 });
+  const up = () => waiting.evaluate(() => !!document.getElementById('launch'));
+  check(await up(), 'the launch mark waits for a picture on its way');
+  const middle = waiting.viewportSize();
+  for (let i = 0; i < 60 && await up(); i++) {
+    await waiting.mouse.click(middle.width / 2, middle.height / 2);
+    await waiting.waitForTimeout(250);
+  }
+  check(!await up(), 'and goes with a touch, which goes through it, when it never comes');
+  await waiting.close();
+  await never.close();
+
   // 10. A phone on main's deploy (JavaScript only, not isolated), its worker and its
   // cached page in, meets this deploy: its next open is this build, never blank.
   const phone = await browser.newContext();

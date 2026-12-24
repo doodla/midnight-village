@@ -8,9 +8,13 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
 import 'core/perf/vercel_insights.dart';
+import 'core/web/launch_mark_stub.dart'
+    if (dart.library.js_interop) 'core/web/launch_mark_web.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
 import 'design_system/feel/sounds.dart';
+import 'design_system/first_screen.dart';
+import 'design_system/load_once_bundle.dart';
 import 'design_system/perf/field_start.dart';
 import 'design_system/skin/card_back.dart';
 import 'design_system/skin/ground.dart';
@@ -43,6 +47,16 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
+  // The page's launch mark stays until the first screen is drawn.
+  if (kIsWeb) {
+    unawaited(
+      FirstScreen.opening(
+        SkinId.fallback.skin.art.streetDoor,
+        bundle: appAssets,
+        devicePixelRatio: SkinLoader.screenRatio,
+      ).whenComplete(liftLaunchMark),
+    );
+  }
   // 01's picture first, then the art secrets show, decoded before the first
   // card is dealt: behind 01, or, for a phone that had a seat, at once, with
   // the card back of the game it was last in, so a restart in a game has it

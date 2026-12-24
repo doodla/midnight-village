@@ -31,7 +31,7 @@ Tried and not shipped (still made by `just app-icon <dir>` for review):
 | `drawable-<density>/launch_mark.webp` | The launch mark: the safe circle, 192 dp. |
 | `values/styles.xml`, `values-v31/styles.xml`, `drawable/launch_background.xml`, `drawable/splash_icon.xml` | The launch: the night ground and the mark, before Android 12 (a window background) and from 12 (the splash screen API), the same size and place, so nothing jumps; then the night ground until Flutter's first frame. No `values-night`: one look whatever the phone's dark mode. |
 | `frontend/web/favicon.png`, `web/icons/Icon-{192,512}.png`, `Icon-maskable-*.png`, `apple-touch-icon.png` | The browser tab, the installed web app (maskable: the safe circle is the inner 80%) and iOS's home screen. |
-| `frontend/web/icons/launch-mark.webp`, `frontend/web/index.html`, `web/flutter_bootstrap.js` | The page before Flutter paints: the night ground and the mark; removed on Flutter's first frame. |
+| `frontend/web/icons/launch-mark.webp`, `frontend/web/index.html`, `web/flutter_bootstrap.js` | The page before Flutter paints: the night ground and the mark; it lies over the app, lets touches through, and goes once the first screen is drawn (`frontend/lib/design_system/first_screen.dart`). |
 
 The names: the launcher label, the manifest's `name` and `short_name`, the page
 `<title>` and the task switcher (`MaterialApp.title`) are all "Midnight Village"

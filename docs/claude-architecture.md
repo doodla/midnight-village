@@ -4,7 +4,7 @@ What `.claude/` and GitHub enforce, and why. What a script does and refuses is i
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
 A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
 the page, `test_phone_build.py` which build it measures (the one players get), that it is the one that ran, and that its files are served as the live host does,
-`test_openings.py` what an opening counts and which visits get no number,
+`test_openings.py` what an opening counts, that the launch mark is never taken for the first screen, and which visits get no number,
 `test_bots_open_the_game.py` that its bots and tap-hold's open each game once dealt,
 `test_phone_waits.py` when its waits end and that one which gave up says so.
 

@@ -1,16 +1,24 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// The launch mark in index.html stays under Flutter's view until the app's
-// first frame is painted, then goes (nothing is waited for).
-window.addEventListener('flutter-first-frame', function () {
+// The launch mark in index.html lies over the app, touches going through it,
+// until the app says its first screen is drawn (lib/design_system/first_screen.dart):
+// Flutter's first frame is empty. Then it goes at once. An app that has
+// started and meets an error may never say so: that takes the mark away too.
+window.mvScreenDrawn = function () {
   var launch = document.getElementById('launch');
   if (launch) launch.remove();
+};
+var mvAppStarted = false;
+window.addEventListener('flutter-first-frame', function () {
+  mvAppStarted = true;
+  window.addEventListener('error', window.mvScreenDrawn);
+  window.addEventListener('unhandledrejection', window.mvScreenDrawn);
 }, { once: true });
 
 // Flutter's loader runs the WebAssembly build where the browser can and the
 // JavaScript one elsewhere. A WebAssembly build that fails to start, in its
-// load or in its engine's start, before its first picture, starts the
+// load or in its engine's start, before its first frame, starts the
 // JavaScript one in its place at once, so the page never stays on the launch
 // mark. The flag goes in the app's field summary (lib/core/perf/drawing_env.dart).
 // The failure is kept with this build's version: the next opens of the same
@@ -49,7 +57,7 @@ async function mvNoteBuild() {
 function mvLoad(settings, version) {
   var fellBack = false;
   function fallBack(error) {
-    if (fellBack || settings.config || !document.getElementById('launch') || !mvRanWasm()) {
+    if (fellBack || settings.config || mvAppStarted || !mvRanWasm()) {
       console.error(error);
       return;
     }
@@ -91,8 +99,8 @@ function mvLoad(settings, version) {
     return;
   }
   // A first visit: the app loads at once, nothing waited for. The worker,
-  // for the next visits, is registered once the app's own start is in (its
-  // first picture and the secrets' art: lib/core/web/start_done_web.dart
+  // for the next visits, is registered once the app's own start is in (01
+  // drawn and the secrets' files read: lib/core/web/start_done_web.dart
   // calls this), since its install would compete with that start.
   mvLoad(settings, version);
   if (workers && version) {

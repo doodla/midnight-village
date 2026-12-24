@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // web/flutter_bootstrap.js run as the page runs it, Flutter's loader a stand-in that
 // records what it is asked: a WebAssembly build that fails to start (its load, or its
-// engine's start, before its first picture) starts the JavaScript build at once (no
+// engine's start, before its first frame) starts the JavaScript build at once (no
 // timer), once, sets window.mvWasmStartFailed for the app's field summary, and is
 // remembered until the next deploy. Run by `just web-smoke` before the build; the
 // smoke opens real broken starts (fallback.cjs).
@@ -32,15 +32,16 @@ function storage(blocked) {
 }
 
 async function open({
-  worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
+  worker = false, firstFrame = false, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
   phone = {},
 } = {}) {
   const asked = [];
   const started = [];
   let failing = fails;
   let breaking = engine === 'starts' ? 0 : 1;
+  const heard = {};
+  const mark = { up: true, remove() { this.up = false; } };
   const page = {
-    launch,
     _flutter: {
       loader: {
         load(settings) {
@@ -65,7 +66,7 @@ async function open({
       getEntriesByType: () => (wasm ? [{ name: 'https://x.test/main.dart.mjs' }] : [{ name: 'https://x.test/main.dart.js' }]),
     },
     URL,
-    document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
+    document: { getElementById: (id) => (id === 'launch' && mark.up ? mark : null) },
     navigator: {
       serviceWorker: {
         controller: worker ? {} : null,
@@ -87,16 +88,21 @@ async function open({
   };
   Object.defineProperty(page, 'localStorage', { get: () => store.localStorage });
   page.window = page;
-  page.addEventListener = () => {};
+  page.addEventListener = (name, listener) => { (heard[name] ??= []).push(listener); };
+  const happens = (name) => { for (const listener of heard[name] ?? []) listener({ type: name }); };
   vm.createContext(page);
   surfaced.length = 0;
   vm.runInContext(built(version), page);
+  // Before any failure is heard: those of a load or an engine come later.
+  if (firstFrame) happens('flutter-first-frame');
   const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((done) => setImmediate(done)); };
   await settle();
   page.mvStarted?.();
   await settle();
   const plain = (x) => JSON.parse(JSON.stringify(x));
-  return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true };
+  const seen = { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true };
+  // Not listed: how the page stands, for the tests of the mark.
+  return Object.defineProperties(seen, { page: { value: page }, mark: { value: mark }, happens: { value: happens } });
 }
 
 const JS = { config: { renderer: 'canvaskit' } };
@@ -130,12 +136,35 @@ test('a start that works loads once, runs once, unflagged', async () => {
   assert.deepStrictEqual(await open(), { asked: [{}], started: [{}], flagged: false });
 });
 
-test('a failure after the first picture does not start a second app, unflagged', async () => {
-  assert.deepStrictEqual(await open({ launch: false, fails: 1 }), { asked: [{}], started: [], flagged: false });
-  const late = await open({ launch: false, engine: 'engine throws' });
-  assert.deepStrictEqual(late.asked, [{}]);
-  assert.strictEqual(late.flagged, false);
+test('a failure after the first frame does not start a second app, unflagged, the mark still up or not', async () => {
+  const late = await open({ firstFrame: true, fails: 1 });
+  assert.deepStrictEqual(late, { asked: [{}], started: [], flagged: false });
+  assert.strictEqual(late.mark.up, true, 'the app has started, whatever the mark says');
+  const engine = await open({ firstFrame: true, engine: 'engine throws' });
+  assert.deepStrictEqual(engine.asked, [{}]);
+  assert.strictEqual(engine.flagged, false);
   assert.deepStrictEqual(surfaced, ['initializeEngine'], 'the failure is logged, never hidden');
+});
+
+test('the mark stays past the first frame, which is empty, and goes when the app says its screen is drawn', async () => {
+  const { page, mark, happens } = await open();
+  assert.strictEqual(mark.up, true);
+  happens('flutter-first-frame');
+  assert.strictEqual(mark.up, true, 'nothing is drawn yet');
+  page.mvScreenDrawn();
+  assert.strictEqual(mark.up, false);
+  page.mvScreenDrawn();
+});
+
+test('an error of a started app takes the mark away: it may never say its screen is drawn', async () => {
+  for (const error of ['error', 'unhandledrejection']) {
+    const { mark, happens } = await open();
+    happens(error);
+    assert.strictEqual(mark.up, true, `${error} before the first frame: there is no screen under it`);
+    happens('flutter-first-frame');
+    happens(error);
+    assert.strictEqual(mark.up, false, error);
+  }
 });
 
 test('a JavaScript build that fails is not a failed WebAssembly start', async () => {
@@ -163,7 +192,7 @@ test('a new build after a remembered failure tries WebAssembly again', async () 
 test('only a real failure is remembered', async () => {
   const store = storage();
   await open({ store });
-  await open({ launch: false, fails: 1, store });
+  await open({ firstFrame: true, fails: 1, store });
   assert.strictEqual(store.kept.size, 0);
 });
 

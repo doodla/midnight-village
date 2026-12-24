@@ -144,18 +144,19 @@ class Answers(unittest.TestCase):
         self.assertEqual(times.failed(self.LOG), [])
 
 
-EMPTY, SCREEN, OTHER = b"empty", b"01", b"02"
+EMPTY, SCREEN, OTHER, MARK = b"empty", b"01", b"02", b"mark"
 WASM = {"build": "wasm", "own_thread": True, "isolated": True, "files": {"a.wasm": {}}}
 APP = "http://a"
 
 
 class Phone:
     """A browser, its page and its clock at once: `does` is a list of (s since the
-    page opened, a picture or (event, what it tells))."""
+    page opened, a picture or (event, what it tells)); `mark` when the launch mark goes."""
 
-    def __init__(self, *does, ran=WASM, first=0.4):
+    def __init__(self, *does, ran=WASM, first=0.4, mark=0.0):
         self.now, self.does, self.ran, self.first = 1000.0, list(does), ran, first
         self.hears, self.opened, self.scripts = {}, 0.0, []
+        self.mark = mark
         self.chromium = self.browser = self
 
     def time(self):
@@ -218,6 +219,8 @@ class Phone:
         if "ttfb" in js:
             told = {"ttfb": 1, "fcp": 2, "first_frame": first, "lt": [], "heap": None}
             return told
+        if "getElementById('launch')" in js and self.now < self.opened + self.mark:
+            return None
         return None if first is None else self.opened * 1000 + first
 
 
@@ -306,6 +309,14 @@ class AnOpen(OnAPretendPhone):
                 self.assertIn(why, got["gave_up"])
                 with self.assertRaisesRegex(RuntimeError, "open 2: gave up after 20 s"):
                     start.summary([self.opened(*HEALTHY), got])
+
+    def test_the_launch_mark_holding_still_is_not_the_first_screen(self):
+        # 24 Dec 2026: the mark stays over Flutter's empty first frame until 01 is drawn.
+        got = self.opened((0.3, MARK), (4.0, SCREEN), mark=3.9)
+        self.assertAlmostEqual(got["settled"], 4000)
+        stuck = self.opened((0.3, MARK), mark=99)
+        self.assertIsNone(stuck["settled"])
+        self.assertIn("the launch mark never went", stuck["gave_up"])
 
 
 class AVisit(OnAPretendPhone):

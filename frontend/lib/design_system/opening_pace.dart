@@ -22,23 +22,31 @@ Future<void> pictureDrawn(
   required double Function() devicePixelRatio,
   required AssetBundle bundle,
   required bool Function() stop,
-}) async {
+}) => _drawn(stop, () async {
+  if (!await read) return;
+  while (!stop() &&
+      !await decodedByScreen(
+        picture,
+        devicePixelRatio: devicePixelRatio(),
+        bundle: bundle,
+      )) {
+    await SchedulerBinding.instance.endOfFrame;
+  }
+});
+
+/// Completes once the next frame has been drawn, by the same report, or
+/// [stop] says so.
+Future<void> frameDrawn({required bool Function() stop}) =>
+    _drawn(stop, () async {});
+
+Future<void> _drawn(bool Function() stop, Future<void> Function() ready) async {
   final scheduler = SchedulerBinding.instance;
   int? reported;
   void report(List<FrameTiming> frames) => reported = frames.last.frameNumber;
   // From the first frame: one begun with nobody listening is not reported.
   scheduler.addTimingsCallback(report);
   try {
-    if (await read) {
-      while (!stop() &&
-          !await decodedByScreen(
-            picture,
-            devicePixelRatio: devicePixelRatio(),
-            bundle: bundle,
-          )) {
-        await scheduler.endOfFrame;
-      }
-    }
+    await ready();
     if (stop()) return;
     await scheduler.endOfFrame;
     final showing = scheduler.platformDispatcher.frameData.frameNumber;

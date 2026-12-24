@@ -190,9 +190,15 @@ async function open(context, url, label) {
   // fast the worker a first visit registers installs: once active it claims the open page.
   await page.addInitScript(() => {
     if (window.top === window) window.mvHeldAtOpen = !!navigator.serviceWorker && navigator.serviceWorker.controller != null;
+    // Flutter's first frame is empty: the launch mark must outlive it, letting touches through.
+    window.addEventListener('flutter-first-frame', () => queueMicrotask(() => {
+      const mark = document.getElementById('launch');
+      const touched = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+      window.mvMarkAtFirstFrame = !mark ? 'gone' : mark.contains(touched) ? 'in the way' : 'up';
+    }));
   });
   await page.goto(url);
-  // The launch mark goes on Flutter's first frame (web/flutter_bootstrap.js).
+  // The launch mark goes once the app's first screen is drawn (web/flutter_bootstrap.js).
   const painted = await page
     .waitForFunction(() => document.getElementById('launch') === null, null, { timeout: 30000 })
     .then(() => true, () => false);
@@ -205,6 +211,7 @@ async function open(context, url, label) {
       worker: r?.active?.scriptURL?.split('/').pop() ?? null,
       isolated: window.crossOriginIsolated,
       startFailed: window.mvWasmStartFailed === true,
+      markAtFirstFrame: window.mvMarkAtFirstFrame ?? null,
       // CanvasKit first: a WebAssembly build that failed to start may have left its skwasm.
       drawing: window.flutterCanvasKit ? 'canvaskit'
         : skwasm && skwasm.wasmMemory && skwasm.wasmMemory.buffer instanceof SharedArrayBuffer
@@ -213,7 +220,7 @@ async function open(context, url, label) {
   });
   const code = ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js'].filter((f) => fetched.includes(`/${f}`));
   if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(state), logs.join(' | '));
-  console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
+  console.log(`     ${label}: ${painted ? `first screen in ${Date.now() - started} ms` : 'no first screen'}, ` +
     `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
     `code [${code.join(', ')}]`);
   return { page, painted, errors, navigations, code, ...state };
@@ -260,6 +267,8 @@ async function liveBuild(page, want, ms = 30000) {
     // 1. A first visit: the app paints, nothing waited for.
     const first = await open(context, url, 'first visit');
     check(first.painted && first.build === 'A', 'a first visit loads the app');
+    check(first.markAtFirstFrame === 'up',
+      `the launch mark outlives Flutter's empty first frame and lets touches through (${first.markAtFirstFrame})`);
     check(!first.controlled, 'a first visit is not held by a service worker');
     onItsThread(first, 'a first visit');
     // The worker is registered once the app's own start is in.
