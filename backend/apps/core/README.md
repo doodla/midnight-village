@@ -16,7 +16,8 @@ durable timers: the parts any game uses. What each request and event carries:
 | `consumers.py` | the lobby's socket, and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`) |
 | `presence.py`, `online.py` | socket rows with heartbeats; the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
-| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; a read timeout longer than the listener's wait, so a quiet connection stays open; a send or a leave waits 4 s at most for a silent Redis, and for 10 s after that 1 s (`Patience`); the waits that run out take 8 s at most from one request, however many it sends |
+| `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; a read timeout longer than the listener's wait, so a quiet connection stays open; a send or a leave waits 4 s at most for a silent Redis, and for 10 s after that 1 s (`Patience`); the waits that run out take 8 s at most from one request, however many it sends, and 2 s from a connection that was cancelled (`hurry`) |
+| `loop_calls.py` | the only `async_to_sync` our code uses: a pool thread waits for the server's event loop while that loop runs, never after it (`LoopEndedError`), so a server told to stop ends |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
 | `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
 | `parsers.py`, `frames.py`, `server_timing.py`, `health.py` | bodies that cannot crash the server; no writes from a socket frame; the timing header; the deep health check |

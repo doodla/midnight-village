@@ -13,6 +13,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from . import frames
+from .channel_layer import hurry
 from .serializers import without_usernames
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     However the connection ends (the phone leaves, an error, a cancelled task),
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
-    leaves, so ``__call__``, which every ending passes, sees to the others.
+    leaves, so ``__call__``, which every ending passes, sees to the others. After a
+    cancelled one (a server stopping) a silent Redis is waited for briefly (``hurry``).
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -51,6 +53,9 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     async def __call__(self, scope, receive, send):
         try:
             return await super().__call__(scope, receive, send)
+        except asyncio.CancelledError:
+            hurry()
+            raise
         finally:
             await self._tidied()
 
@@ -75,6 +80,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         for step in self.tidy_steps():
             try:
                 await step()
+            except TimeoutError as error:
+                logger.warning("Tidying up after a %s: %s", type(self).__name__, error)
             except Exception:
                 logger.exception("Tidying up after a %s failed", type(self).__name__)
 

@@ -159,8 +159,9 @@ def queue_topic() -> str:
 
 def _send_to_vercel(topic: str, payload: dict[str, Any], delay_seconds: float) -> None:
     """The real sender: Vercel Queues (the package is imported only here)."""
-    from asgiref.sync import async_to_sync
     from vercel.queue import send
+
+    from apps.core.loop_calls import async_to_sync
 
     async_to_sync(send)(topic, payload, delay=max(0, math.ceil(delay_seconds)))
 
