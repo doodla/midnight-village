@@ -13,6 +13,7 @@ class TableSoundSwitch extends StatelessWidget {
     valueListenable: Sounds.on,
     builder: (context, on, _) => SoundSwitch(
       on: on,
+      onPanel: true,
       onTap: () => Sounds.turn(on: !on),
     ),
   );

@@ -16,10 +16,19 @@ import 'paper_piece.dart';
 /// arcs and a strip of paper laid slantwise across it, bone on navy. Still at
 /// rest; never amber (the button to press) nor red (death and Werewolves).
 class SoundSwitch extends StatelessWidget {
-  const SoundSwitch({super.key, required this.on, required this.onTap});
+  const SoundSwitch({
+    super.key,
+    required this.on,
+    required this.onTap,
+    this.onPanel = false,
+  });
 
   final bool on;
   final VoidCallback onTap;
+
+  /// It lies on a navy panel (02's): its silent paper is the night's own dark,
+  /// so it stands off the panel too.
+  final bool onPanel;
 
   /// The side of what a finger can hit, of the paper, and of the sign on it.
   static const side = IconAction.side;
@@ -32,8 +41,8 @@ class SoundSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bone = PaperPiece.fillOf(context, PaperPart.scrap);
-    // The night's own dark, so the paper stands off a navy panel too.
-    final navy = context.skin.night.ground;
+    final night = context.skin.night;
+    final navy = onPanel ? night.ground : night.panel;
     final dressed = context.dress.isPaper;
     final ink = !dressed
         ? context.ground.text
