@@ -27,7 +27,15 @@ from django.utils import timezone
 
 from apps.core import timers
 
-from . import basics, night_flow, night_window, presence, readiness, voting
+from . import (
+    basics,
+    look_stage,
+    night_flow,
+    night_window,
+    presence,
+    readiness,
+    voting,
+)
 from .models import Game, Phase, PlayerRole
 from .protocol import NIGHT_WINDOWS, in_look_stage
 
@@ -142,7 +150,7 @@ def _phase_timer_plan(
         # The look backstop (the allowance above never clears a deadline).
         delay = max(0.0, (game.phase_deadline - timezone.now()).total_seconds())
         return (
-            night_window._look_timer_key(game),
+            look_stage._look_timer_key(game),
             delay,
             "card_look",
             {"game_id": str(game.id)},
@@ -239,7 +247,7 @@ def ensure_timers(game: Game, player_roles: list[PlayerRole] | None = None) -> N
             return
 
     if looking:
-        plan_key = night_window._look_timer_key(game)
+        plan_key = look_stage._look_timer_key(game)
     elif game.phase == Phase.NIGHT:
         plan_key = basics._window_timer_key(game, game.current_wave)
     else:

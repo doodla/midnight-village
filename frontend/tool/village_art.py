@@ -229,6 +229,150 @@ def _light(paper, glass, inset, inner, middle, half) -> Image.Image:
     return _picture(np.dstack([colour, glass * 255]))
 
 
+# The far street: the same village seen from its roofs, on the sky's stage (390 x 844
+# points, two pixels each; `SkyStage`). The hill is new paper; the roofs are the dawn
+# gallows' own, laid where the stage lays them, with the ragged ridge that cutting the
+# gallows off left behind cut clean, and their two lit windows dark.
+STAGE = (780, 1688)
+ROOF_TOP = 876  # the stage's rows from here on are roofs.png
+HILL = (850, 240)  # hill.png's first row on the stage, and its height
+BLEED = 12
+LAID = (-434.5, 1.1)  # `SkyStage._roofsLeft`, `_roofsScale`
+
+LEFT = [(-9, 904), (118, 907), (250, 915), (345, 951)]
+MIDDLE = [(322, 903), (476, 927), (560, 950), (642, 983)]
+RIGHT = [(655, 972), (790, 983)]
+Points = list[tuple[int, int]]
+
+
+def _area(points: Points, blur: float = 0) -> np.ndarray:
+    """The polygon as a mask of the whole stage; none reaches under row 1280."""
+    big = Image.new("L", (STAGE[0] * 4, 1600))
+    ImageDraw.Draw(big).polygon([(x * 4, (y - 880) * 4) for x, y in points], fill=255)
+    small = big.resize((STAGE[0], 400), Image.Resampling.LANCZOS)
+    if blur:
+        small = small.filter(ImageFilter.GaussianBlur(blur))
+    mask = np.zeros(STAGE[::-1])
+    mask[880:1280] = np.array(small) / 255
+    return mask
+
+
+def _band(ridge: Points, deep: int) -> Points:
+    return [(x, y - 6) for x, y in ridge] + [(x, y + deep) for x, y in ridge[::-1]]
+
+
+def _roofs() -> Image.Image:
+    left, scale = LAID
+    stage = Image.new("RGBA", STAGE)
+    for name in ("roofs_mid", "roofs_near"):
+        layer = Image.open(
+            ART.parent / "layers" / "dawn-gallows" / f"{name}_bleed12.png"
+        ).convert("RGBA")
+        # Read back from the stage's pixels into the layer's.
+        to_layer = 1 / (2 * scale)
+        shift = (BLEED - left / scale, BLEED)
+        stage.alpha_composite(
+            layer.transform(
+                STAGE,
+                Image.Transform.AFFINE,
+                (to_layer, 0, shift[0], 0, to_layer, shift[1]),
+                Image.Resampling.BICUBIC,
+            )
+        )
+    a = np.array(stage).astype(float)
+    out, old = a[..., :3], a[..., 3] / 255
+    rows = np.arange(STAGE[1])[:, None]
+
+    left_roof = _area([*LEFT, (345, 1010), (-9, 1010)])
+    middle_roof = _area([*MIDDLE, (600, 1050), (365, 968), (337, 948)])
+    right_roof = _area([*RIGHT, (790, 1010), (700, 1100), (642, 985)])
+    whole = np.maximum.reduce(
+        [
+            _area([*LEFT, (420, 985), (420, 1270), (-9, 1270)]),
+            _area([*MIDDLE, (660, 1270), (345, 1270), (338, 950)]),
+            _area([(642, 985), *RIGHT, (790, 1270), (630, 1270)]),
+        ]
+    )
+    # What the old cut left (a pole, two chimneys, a step) goes under roof paper.
+    for spots, sample, within in (
+        (
+            [
+                _band(LEFT, 16),
+                [(155, 900), (275, 905), (275, 955), (155, 942)],
+                [(80, 890), (112, 890), (112, 924), (80, 924)],
+                [(-5, 898), (14, 898), (14, 938), (-5, 938)],
+                [(300, 915), (338, 925), (340, 950), (300, 945)],
+            ],
+            (120, 962, 200, 1010),
+            left_roof * (1 - middle_roof),
+        ),
+        (
+            [_band(MIDDLE, 14), [(318, 898), (334, 898), (344, 950), (333, 950)]],
+            (395, 945, 465, 990),
+            middle_roof,
+        ),
+        (
+            [
+                _band(RIGHT, 14),
+                [(640, 950), (700, 962), (700, 1040), (664, 1040), (645, 992)],
+            ],
+            (712, 1000, 772, 1050),
+            right_roof,
+        ),
+    ):
+        x0, y0, x1, y1 = sample
+        paper = _paper(a[y0:y1, x0:x1, :3], *STAGE)
+        mask = np.maximum.reduce([_area(spot, 2.2) for spot in spots])
+        mask = np.where(old < 0.98, 1, mask) * (within > 0.5)
+        out = out * (1 - mask[..., None]) + paper * mask[..., None]
+
+    # Each ridge its cut edge, and the middle roof its shadow on the left one.
+    notch = _area([(300, 895), (338, 895), (338, 950), (300, 950)])
+    cast = np.clip(_shift(middle_roof, -6, 5) - middle_roof, 0, 1) * left_roof * notch
+    out *= 1 - 0.55 * cast[..., None]
+    for roof, ridge, front in (
+        (left_roof, LEFT, 1 - middle_roof),
+        (middle_roof, MIDDLE, 1),
+        (right_roof, RIGHT, 1 - middle_roof),
+    ):
+        edge = np.clip(roof - _shift(roof, 0, 2), 0, 1) * _area(_band(ridge, 8)) * front
+        out += edge[..., None] * np.array([24.7, 23.9, 28.6])
+
+    # The two old lights, dark like the friends' windows.
+    light, warm = out.mean(-1), out[..., 0] > out[..., 2] + 4
+    for x0, y0, x1, y1 in ((0, 1114, 60, 1212), (609, 1069, 660, 1138)):
+        place = (slice(y0, y1), slice(x0, x1))
+        window, lit, level = out[place], warm[place], light[place]
+        near = Image.fromarray((lit * 255).astype("uint8")).filter(
+            ImageFilter.MaxFilter(9)
+        )
+        frame = (
+            np.array([0.62, 0.6, 0.92]) * np.minimum(level * 0.5 + 16, 60)[..., None]
+        )
+        window[lit] = frame[lit]
+        window[(level < 30) & (np.array(near) > 0)] = (21.6, 24, 46.4)
+    alpha = np.where(rows < 1000, whole, old)
+    return _picture(np.dstack([out, alpha * 255])).crop((0, ROOF_TOP, *STAGE))
+
+
+def _hill(house: Image.Image) -> Image.Image:
+    """The hill the far street stands on, its top torn; `SkyStage` knows its line."""
+    first, tall = HILL
+    x = np.arange(STAGE[0])
+    tear = np.cumsum(np.random.default_rng(3).normal(0, 0.28, x.size))
+    tear -= np.convolve(tear, np.ones(41) / 41, "same")
+    line = 2 * (441 - 7 * np.cos((x / 2 - 215) / 390 * 3.1) + (x / 2 - 195) * 0.02)
+    line = line + tear * 1.2 - first
+    rows = np.arange(tall)[:, None]
+    paper = _paper(np.array(house.convert("RGB"))[60:140, 120:250], STAGE[0], tall)
+    paper = (paper - paper.mean((0, 1))) * 0.8 + np.array([36, 39, 64])
+    # The cut edge catches the light, as the roofs' does; a step of shade under it.
+    under = rows - line
+    paper = paper + ((under >= 0) & (under < 2.6))[..., None] * 58
+    paper = paper - ((under >= 2.6) & (under < 7))[..., None] * 11
+    return _picture(np.dstack([paper, np.clip(rows - line, 0, 1) * 255]))
+
+
 def main() -> None:
     raw = Image.open(ART / "raw" / "houses.webp").convert("RGB")
     glass = _cut(GLASS) * (1 - _cut(BAR))
@@ -250,6 +394,9 @@ def main() -> None:
         image = _house(sheet, house, inset, glass)
         image.save(ART / f"house_{house.name}.png")
         print(f"house_{house.name}.png  {image.width}x{image.height}")
+        if house.name == "tall":
+            _hill(image).save(ART / "hill.png")
+    _roofs().save(ART / "roofs.png")
 
 
 if __name__ == "__main__":
