@@ -193,6 +193,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     }
     apply(event);
     _lineHeard();
+    if (ref.mounted) ref.read(socketHealthProvider).spoke();
   }
 
   /// One socket event (public for tests that drive events directly).
