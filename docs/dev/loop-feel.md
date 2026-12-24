@@ -76,4 +76,4 @@ In other hands: who is still to go on 04, 08 and 09 (#405).
 
 | Round | Change | Learned |
 |---|---|---|
-| 1 | The Doppelganger's card opens by itself and says who she is now (#344) | Every state must be drawn before review: the new role was the biggest word on three cards of eleven. A board kept up for a result must ask whether a card is open, not which window it is. |
+| 1 | The Doppelganger's card opens by itself and says who she is now (#344) | Every state must be drawn before review: the new role was the biggest word on three cards of eleven. A board kept up for a result must ask whether a card is open, not which window it is. The hand-over does not play whole games, so two scripts that stop at a new card were red only on GitHub: run `just test-harness` when a card opens by itself. |
