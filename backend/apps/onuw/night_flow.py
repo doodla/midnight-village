@@ -44,13 +44,11 @@ def start_night_phase(game: Game) -> None:
     game.refresh_from_db()
 
 
-def begin_night(game: Game, dealt: list[PlayerRole] | None = None) -> None:
+def begin_night(game: Game, dealt: list[PlayerRole]) -> None:
     """The deal's last step: open the night, through the look stage if the game
     asks for one (``card_look_seconds`` > 0), else straight into the first window,
     and time the phones that never open the game. ``dealt``: the game's rows as
-    ``_player_roles`` reads them, when the caller has."""
-    if dealt is None:
-        dealt = readiness._player_roles(game)
+    ``_player_roles`` reads them."""
     grace = readiness.deal_grace_timers(game, dealt)
     if look_stage.look_seconds(game) > 0:
         look_stage._start_look_stage(game, dealt, grace)

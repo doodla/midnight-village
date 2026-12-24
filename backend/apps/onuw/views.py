@@ -29,7 +29,7 @@ from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
 from . import look_stage, me, presence
-from .deal import deal_refusal, dealt_settings
+from .deal import NOT_WAITING, deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
 from .engine.decks import auto_deck
@@ -100,8 +100,9 @@ class GameStartView(APIView):
         # body's `deal.ok` reports too.
         refusal = deal_refusal(lobby, members)
         if refusal is not None:
+            code = {"code": "lobby_not_waiting"} if refusal == NOT_WAITING else {}
             return Response(
-                {"detail": refusal},
+                {"detail": refusal, **code},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

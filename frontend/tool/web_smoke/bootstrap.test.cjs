@@ -33,8 +33,10 @@ function storage(blocked) {
 
 async function open({
   worker = false, launch = true, fails = 0, engine = 'starts', wasm = true, store = storage(), version = '1234',
-  phone = {},
+  phone = {}, opened = 'https://x.test/', loaded = [], tells = false,
 } = {}) {
+  const told = [];
+  let takesOver;
   const asked = [];
   const started = [];
   let failing = fails;
@@ -61,8 +63,10 @@ async function open({
         },
       },
     },
+    location: { origin: 'https://x.test' },
     performance: {
-      getEntriesByType: () => (wasm ? [{ name: 'https://x.test/main.dart.mjs' }] : [{ name: 'https://x.test/main.dart.js' }]),
+      getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }]
+        : [wasm ? 'https://x.test/main.dart.mjs' : 'https://x.test/main.dart.js', ...loaded].map((name) => ({ name }))),
     },
     URL,
     document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
@@ -70,6 +74,10 @@ async function open({
       serviceWorker: {
         controller: worker ? {} : null,
         register: async (url) => { phone.registered = { url, ran: phone.ran }; },
+        addEventListener: (name, run, { once }) => {
+          assert.deepStrictEqual([name, once], ['controllerchange', true]);
+          takesOver = run;
+        },
       },
     },
     Response: class { constructor(text) { this.text = text; } },
@@ -96,7 +104,15 @@ async function open({
   page.mvStarted?.();
   await settle();
   const plain = (x) => JSON.parse(JSON.stringify(x));
-  return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true };
+  // The worker's `activate` has ended and it holds the page.
+  const held = (late = []) => {
+    assert.deepStrictEqual(told, [], 'nothing is said to a worker before it holds the page');
+    loaded.push(...late);
+    page.navigator.serviceWorker.controller = { postMessage: (said) => told.push(said) };
+    takesOver?.();
+    return plain(told);
+  };
+  return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true, ...(tells ? { held } : {}) };
 }
 
 const JS = { config: { renderer: 'canvaskit' } };
@@ -204,6 +220,24 @@ test('a phone that keeps no caches still registers the worker', async () => {
   const phone = { cachesBlocked: true };
   await open({ phone });
   assert.deepStrictEqual(phone.registered, { url: URL_1234, ran: undefined });
+});
+
+const ART = 'https://x.test/assets/a.webp';
+
+test('a first visit names what it loaded once the worker holds the page, up to that moment', async () => {
+  const { held } = await open({ tells: true, loaded: [ART, 'https://api.test/api/me/', 'https://x.test.evil/b.js'] });
+  assert.deepStrictEqual(held(['https://x.test/assets/late.webp']),
+    [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/late.webp'] }]);
+});
+
+test("a table's link is named as it was opened, which no worker keeps", async () => {
+  const { held } = await open({ tells: true, opened: 'https://x.test/join/ABCD' });
+  assert.deepStrictEqual(held(), [{ keep: ['join/ABCD', 'main.dart.mjs'] }]);
+});
+
+test('a return names nothing: its files came through the worker', async () => {
+  const { held } = await open({ tells: true, worker: true, loaded: [ART] });
+  assert.deepStrictEqual(held(), []);
 });
 
 test('nothing waits: no timer is set', () => {

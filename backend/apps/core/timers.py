@@ -299,7 +299,8 @@ class Plan(NamedTuple):
 
 def schedule_all(plans: list[Plan]) -> None:
     """``schedule`` for several timers, their rows stored in one statement and
-    marked as published in one more, however many they are.
+    marked as published in one more, however many they are. No two plans may share
+    a key: Postgres refuses the statement, and none of them is stored.
 
     A timer that cannot be sent is logged and its row dropped, as ``schedule`` drops
     it, and the others stand.
