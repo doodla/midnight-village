@@ -17,6 +17,7 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/standin/standin_art.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
@@ -31,6 +32,7 @@ import '../table_screen.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
+import 'standin/standin_board.dart';
 import 'table_changes.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
@@ -224,7 +226,11 @@ class _TableShellState extends ConsumerState<TableShell>
     if (_aheadFor == key) return;
     _aheadFor = key;
     final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
-    final uses = ArtAhead.of(shown.screen, me, context.skin, wolf);
+    final uses = [
+      ...ArtAhead.of(shown.screen, me, context.skin, wolf),
+      if (boardStandin && shown.screen != AppScreen.end)
+        ...standinLayoutOf(context, me).art(context.skin, wolf),
+    ];
     if (uses.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -323,9 +329,16 @@ class _TableShellState extends ConsumerState<TableShell>
       _ => _screen(shown, game, failing: failing, onRetry: readNow),
     };
     if (shown != null && kept == null) _boardShown(shown, game, key);
+    final onStandin = boardStandin && screen is StandinBoard;
     final stage = (
       key: key,
-      screen: kept != null ? _boardScreen : shown?.screen,
+      // One stage for the talk and the vote, so the board is never taken down
+      // between them.
+      screen: kept != null
+          ? _boardScreen
+          : onStandin
+          ? AppScreen.talk
+          : shown?.screen,
     );
     // Offline: a screen is shown and the fetches that keep it true fail (a
     // socket refused while fetches work changes nothing on the screen, and
@@ -339,7 +352,16 @@ class _TableShellState extends ConsumerState<TableShell>
             _fromTable(from.screen) &&
             _missedDeal(gameId)
         ? PhaseChange.crossfade
-        : TableChanges.between(from.screen, to.screen, held: held);
+        : TableChanges.between(
+            // The stand-in's one stage is left for the end board as the vote.
+            boardStandin &&
+                    from.screen == AppScreen.talk &&
+                    to.screen == AppScreen.end
+                ? AppScreen.vote
+                : from.screen,
+            to.screen,
+            held: held,
+          );
     return Stack(
       children: [
         Positioned.fill(
@@ -451,6 +473,21 @@ class _TableShellState extends ConsumerState<TableShell>
     final talk = at(GamePhase.discussion);
     final vote = at(GamePhase.voting);
     final end = at(GamePhase.results);
+    if (boardStandin &&
+        gameId != null &&
+        (shown.screen == AppScreen.talk || shown.screen == AppScreen.vote)) {
+      return (
+        ['board', gameId, _phoneOf(game?.me.playerId)].join('|'),
+        StandinBoard(
+          gameId: gameId,
+          game: game,
+          vote: shown.screen == AppScreen.vote,
+          failing: failing,
+          onRetry: onRetry,
+        ),
+        game == null,
+      );
+    }
     return switch (shown.screen) {
       // 01 to 03 (features/lobby) read the table and the lobby themselves.
       // The app's 01 is `HomeGate`'s own (one 01 through a busy way in);

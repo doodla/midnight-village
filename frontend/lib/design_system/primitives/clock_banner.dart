@@ -332,3 +332,32 @@ class ClockFigure extends StatelessWidget {
     );
   }
 }
+
+/// The time left alone, in [style], for a clock drawn on a paper of the
+/// screen's own (the stand-in board, `BOARD_STANDIN`).
+class ClockNumber extends StatelessWidget {
+  const ClockNumber({super.key, required this.countdown, required this.style});
+
+  final Countdown? countdown;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => ClockTick(
+    countdown: countdown,
+    builder: (context, reading) {
+      final seconds = reading.seconds;
+      if (seconds == null) return const SizedBox.expand();
+      final text = ClockBanner.format(seconds);
+      return Semantics(
+        label: text,
+        excludeSemantics: true,
+        child: ClockFigure(
+          text,
+          style: style,
+          alignment: Alignment.center,
+          textScaler: TextScaler.noScaling,
+        ),
+      );
+    },
+  );
+}

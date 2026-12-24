@@ -59,6 +59,14 @@ List<(ArtImage, Size)> deckArt(
   ],
 ];
 
+/// Portraits of [at] at the one size each is drawn (the stand-in board's
+/// piles), the Werewolf's [wolf].
+List<(ArtImage, Size)> portraitsAt(
+  Skin skin,
+  Iterable<(RoleId, Size)> at,
+  WerewolfPortrait wolf,
+) => [for (final (role, size) in at) (skin.art.role(role, wolf: wolf), size)];
+
 /// The picture the app opens on: 01's village (`TopArtLayout.fill`), which
 /// the opening wait shows too. Its bytes are read before [secretArt]'s
 /// (`SkinLoader`), so it is not queued behind the secrets' pictures on a slow

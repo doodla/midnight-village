@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 // main may have another Flutter, without the packages this change adds.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/game/presentation/shell/standin/standin_board.dart';
 
 import 'screen_catalogue.dart';
 
@@ -168,6 +169,12 @@ Future<void> _loadImages(WidgetTester tester) async {
         image: final image?,
       ))
         (image.image, element),
+    for (final element in find.byType(StandinBoard).evaluate())
+      for (final provider
+          in ((element as StatefulElement).state as StandinBoardState)
+              .pictures
+              .providers)
+        (provider, element),
   ];
   if (images.isEmpty) return;
   await tester.runAsync(
