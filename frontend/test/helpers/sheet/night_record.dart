@@ -106,7 +106,10 @@ class NightRecord {
         final team = info['role_acting_as'] == 'Mason' ? 'Mason' : 'Werewolf';
         final looked = info['center_card'] as Map?;
         return [
-          for (final n in (info['teammate_names'] as List).cast<String>())
+          // The one she copied is up beside her card already.
+          for (final n in [
+            ...(info['teammate_names'] as List).cast<String>(),
+          ]..remove(copiedName))
             card(n, team),
           if (looked != null)
             ...centre(seen: {looked['index'] as int: looked['role'] as String}),

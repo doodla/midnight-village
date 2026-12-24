@@ -27,7 +27,7 @@ part 'held_face_team.dart';
 /// Every secret, drawn as the role card it is (S04): a piece of paper with
 /// the portrait large across its top, the role's name as the hero line with
 /// its team tag beside it, the page's lines under them in the mock's body
-/// type. A face of several pages (My night, "You" after window 1) shows them
+/// type. A face of several pages (My night, "You" after a result) shows them
 /// all at once, stacked: the first page as above, each other page under it
 /// as a row, a small portrait beside its words, so nothing waits behind a
 /// gesture nobody finds (cold read on the real screens: two dots and no way

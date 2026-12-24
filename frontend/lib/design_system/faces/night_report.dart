@@ -62,8 +62,7 @@ class NightReport {
   FaceContent get card => FaceContent.roleText(dealt);
 
   /// "You" on the board for [prompt]: once the Doppelganger's look is back,
-  /// for the rest of the night, the role she is now; else the prompt, and
-  /// window 1's page in window 2.
+  /// for the rest of the night, the role she is now; else the prompt.
   FaceContent you(ChoosePrompt prompt) {
     final told = prompt.window == 2 ? saw : null;
     return switch (windowOne) {
@@ -72,12 +71,7 @@ class NightReport {
         prompt.kind,
         saw: told,
       ),
-      _ => FaceContent.nightYou(
-        dealt: dealt,
-        prompt: prompt.kind,
-        windowOne: prompt.window == 2 ? windowOne : null,
-        saw: told,
-      ),
+      _ => FaceContent.nightYou(dealt: dealt, prompt: prompt.kind, saw: told),
     };
   }
 

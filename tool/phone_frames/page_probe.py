@@ -1,8 +1,8 @@
 """What the tool reads inside the phone's page, and how it touches it.
 
 - RECORDER (an init script, before the app loads): every animation-frame callback
-  the app asks for (Flutter's frame: build, layout, paint and CanvasKit's drawing all
-  run in it), timed from its start to the next task (so the microtasks and the
+  the app asks for (Flutter's frame: build, layout and paint, and in the JavaScript
+  build the drawing too), timed from its start to the next task (so the microtasks and the
   browser's own paint of that frame count); the browser's long animation frames
   (`long-animation-frame`, with the scripts they ran) and long tasks; the first
   frame (`flutter-first-frame`); pointer downs and ups; and, while a step waits for
@@ -40,6 +40,15 @@ def phone_width(asked, film):
     """The phone's width: as asked, else the owner's for a film, else the speed one."""
     return asked or (FILM_WIDTH if film else WIDTH)
 
+
+# The drawing library's own memory (bytes; wasm memory only grows): CanvasKit's, or that of
+# skwasm, one memory its drawing thread shares, as Flutter's loader leaves it
+# (flutter.js). 0 before it is loaded.
+LIBRARY_MEMORY = """() => {
+  const ck = window.flutterCanvasKit, sk = window._flutter_skwasmInstance;
+  if (ck && ck.HEAPU8) return ck.HEAPU8.length;
+  return sk && sk.wasmMemory ? sk.wasmMemory.buffer.byteLength : 0;
+}"""
 
 RECORDER = r"""
 (() => {
@@ -102,19 +111,16 @@ RECORDER = r"""
     R.lt.push([e.startTime, e.duration]); }).observe({type: 'longtask', buffered: true});
   window.addEventListener('flutter-first-frame', () => { R.first = performance.now(); });
   // With `--trace` only (the measured numbers' page runs no timer of the tool's):
-  // memory once a second: the script heap, and the drawing library's own (CanvasKit's
-  // wasm memory, which only grows).
+  // memory once a second: the script heap, and the drawing library's own (LIBRARY_MEMORY).
   R.mem = [];
   if (window.__pfMem) setInterval(() => {
-    const ck = window.flutterCanvasKit;
     R.mem.push([performance.now(),
-      performance.memory ? performance.memory.usedJSHeapSize : 0,
-      ck && ck.HEAPU8 ? ck.HEAPU8.length : 0]);
+      performance.memory ? performance.memory.usedJSHeapSize : 0, LIBRARY_MEMORY()]);
   }, 1000);
   for (const k of ['pointerdown', 'pointerup'])
     window.addEventListener(k, e => R.touches.push([k, e.timeStamp]), true);
 })();
-"""
+""".replace("LIBRARY_MEMORY()", f"({LIBRARY_MEMORY})()")
 
 SLOW = r"""
 (() => {
@@ -174,30 +180,46 @@ FIND_ANY = r"""([re, nth]) => {
   return null;
 }"""
 
-# The frames the drawing thread owes the page (map pass only: the measured page is
-# left as it was). The WebAssembly build draws on a thread of its own (skwasm): the page
-# asks it for a frame ("renderPictures") and shows the frame when it answers
-# ("onRenderComplete"), after the page's own frame has ended. The JavaScript build
-# draws in the page's frame: it never owes one.
+# The frames the drawing thread owes the page. The WebAssembly build draws on a thread of
+# its own (skwasm): the page asks it for a frame ("renderPictures") and shows the frame
+# when it answers ("onRenderComplete"), after the page's own frame has ended. The
+# JavaScript build draws in the page's frame: it never owes one. The functions have names
+# of their own so a trace shows what counting costs the measured page.
+# `slow`: when the last picture owed for a caret's beat or longer was drawn. A caret's own
+# picture is drawn before its next one (0.14 to 0.3 s at 4x, two traced runs of 24 Dec).
+CARET = 500  # ms between two frames of a text field's caret (Flutter's)
 OWING = r"""
 (() => {
-  const D = window.__pfOwed = {asked: 0, drawn: 0};
-  const says = (data, word) => !!data && typeof data === 'object' &&
-    Object.values(data).includes(word);
+  const D = window.__pfOwed = {asked: 0, drawn: 0, at: -1e9, slow: 0}, since = [];
+  const says = function pfOwedSays(data, word) {
+    return !!data && typeof data === 'object' && Object.values(data).includes(word); };
   const heard = new WeakSet();
   const post = Worker.prototype.postMessage;
-  Worker.prototype.postMessage = function (data, ...rest) {
+  Worker.prototype.postMessage = function pfOwedPost(data, ...rest) {
     if (!heard.has(this)) {
       heard.add(this);
-      this.addEventListener('message', e => {
-        if (says(e.data, 'onRenderComplete')) D.drawn++; });
+      this.addEventListener('message', function pfOwedHeard(e) {
+        if (!says(e.data, 'onRenderComplete')) return;
+        D.drawn++; D.at = performance.now();
+        if (D.at - since.shift() >= CARET) D.slow = D.at; });
     }
-    if (says(data, 'renderPictures')) D.asked++;
+    if (says(data, 'renderPictures')) { D.asked++; since.push(performance.now()); }
     return post.call(this, data, ...rest);
   };
 })();
-"""
+""".replace("CARET", str(CARET))
 OWED = "() => { const D = window.__pfOwed; return D ? D.asked - D.drawn : 0; }"
+
+# How long (ms) since the app last asked for a frame; 0 while its picture is owed, or
+# drawn under SHOWN ms ago (a drawn picture reached the screencast in 32 to 40 ms at 4x).
+# Counted from the page's frame, not from the end of its drawing: a clock that ticks each
+# second would else never leave a gap to see.
+SHOWN = 150
+STILL = (
+    "() => { const now = performance.now(), D = window.__pfOwed;"
+    f" if (D && (D.asked > D.drawn || now - D.at < {SHOWN})) return 0;"
+    " const f = window.__pf.frames, l = f[f.length - 1]; return l ? now - l[0] : 1e9; }"
+)
 
 # Flutter's text field is a real <input> (with semantics off too): has it the keyboard,
 # and what does it hold?
@@ -237,14 +259,19 @@ class Page:
             self.requests.append((req.url, req.method, start, end))
 
         self.inflight = 0
+        self.loading = set()  # every request under way, the app's files too
+        self.ended = 0  # how many of those are over
         self.sent = []  # (url, method, epoch s) as each request leaves
 
         def sent(req):
+            self.loading.add(req)
             if "/api/" in req.url:
                 self.inflight += 1
                 self.sent.append((req.url, req.method, time.time()))
 
         def over(req):
+            self.loading.discard(req)
+            self.ended += 1
             if "/api/" in req.url:
                 self.inflight = max(0, self.inflight - 1)
 

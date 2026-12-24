@@ -18,7 +18,8 @@ latency, 9 Mbit/s down, 3 up) opens the app's first screen:
 
 For each open, from the page's own clock (0 = the navigation's start):
 `ttfb` the first byte of index.html; `fcp` the browser's first paint with content
-(the launch mark); `main_js` main.dart.js received; `first_frame` Flutter's
+(the launch mark); `program` the app's own file it fetched (main.dart.wasm, or
+main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
 1% before it held still for 1.5 s (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
@@ -199,7 +200,7 @@ class Open:
         mono = await cdp.send("Runtime.evaluate", {"expression": "0"})  # flush events
         del mono
         files = list(self.files.values())
-        main = [f for f in files if f["url"].endswith("main.dart.js") and f["end"]]
+        got_files = {f["url"].split("?")[0].split("/")[-1] for f in files if f["end"]}
         out = {
             "ttfb": got["ttfb"],
             "fcp": got["fcp"],
@@ -225,7 +226,7 @@ class Open:
                 ),
                 key=lambda f: -f["unpacked"],
             ),
-            "has_main_js": bool(main),
+            "program": sorted(got_files & {"main.dart.wasm", "main.dart.js"}),
         }
         if self.args.shot:
             await page.screenshot(path=self.args.shot)

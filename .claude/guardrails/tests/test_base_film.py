@@ -18,6 +18,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,34 @@ def by_letters(a, b):
         sum(x != y for x, y in zip(a, b, strict=False)) / 100
         + abs(len(a) - len(b)) / 100
     )
+
+
+class TheTool(unittest.TestCase):
+    def test_a_film_of_another_build_is_another_film(self):
+        said = set()
+        for env in (
+            {},
+            {"PHONE_FRAMES_BUILD": "js"},
+            {"PHONE_FRAMES_FLAGS": "--no-strip-wasm"},
+            {"PHONE_FRAMES_HEADERS": ""},
+            {"PHONE_FRAMES_DEFINES": "A=b"},
+        ):
+            clean = {k: v for k, v in os.environ.items() if "PHONE_FRAMES" not in k}
+            with unittest.mock.patch.dict(os.environ, {**clean, **env}, clear=True):
+                said.add(base_film.instrument())
+        self.assertEqual(len(said), 5)
+
+    def test_a_change_to_any_of_its_shell_scripts_is_another_tool(self):
+        here = Path(tempfile.mkdtemp()) / "phone_frames"
+        self.addCleanup(shutil.rmtree, here.parent)
+        shutil.copytree(base_film.HERE, here)
+        with unittest.mock.patch.object(base_film, "HERE", here):
+            said = {base_film.instrument()}
+            for name in ("run.sh", "build_kind.sh"):
+                with open(here / name, "a") as f:
+                    f.write("# another\n")
+                said.add(base_film.instrument())
+        self.assertEqual(len(said), 3)
 
 
 class MainsFilmIsMadeOnce(unittest.TestCase):
