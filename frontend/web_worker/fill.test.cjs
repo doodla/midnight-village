@@ -131,10 +131,10 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
 // The worker on a phone: its caches, and the browser's own copies of what a first visit loaded
 // (`held`: name to text). A copy's ETag is its MD5, as on our host.
 const ORIGIN = 'https://x.test';
-function phone({ held = {}, server = {}, stores = new Map(), full = [], noCaches = false } = {}) {
+function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false } = {}) {
   const asked = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
-  const answer = (text) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? `W/"${md5(text)}"` : null) }, clone: () => answer(text), json: async () => JSON.parse(text) });
+  const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
     match: async (key) => kept.get(at(key)),
     put: async (key, response) => {
@@ -157,7 +157,7 @@ function phone({ held = {}, server = {}, stores = new Map(), full = [], noCaches
     if (init.cache === 'only-if-cached') {
       assert.equal(init.mode, 'same-origin', 'the browser refuses it in any other mode');
       if (!(name in held)) throw new TypeError('Failed to fetch');
-      return answer(held[name]);
+      return untagged.includes(name) ? answer(held[name], null) : answer(held[name]);
     }
     asked.push(name);
     if (!(name in server)) throw new TypeError('Failed to fetch');
@@ -210,6 +210,14 @@ test('a release after the keeping drops what it changed and leaves the rest', as
   await old.activate();
   await old.say({ keep: Object.keys(ART) });
   await p.run(built({ 'assets/a.webp': 'new' })).activate();
+  assert.deepEqual(p.kept(), { 'assets/b.webp': 'b', 'assets/c.webp': 'c' });
+});
+
+test('a copy with no ETag cannot be told to be this build\'s, and is not kept', async () => {
+  const p = phone({ held: ART, untagged: ['assets/a.webp'] });
+  const w = p.run(built());
+  await w.activate();
+  await w.say({ keep: Object.keys(ART) });
   assert.deepEqual(p.kept(), { 'assets/b.webp': 'b', 'assets/c.webp': 'c' });
 });
 

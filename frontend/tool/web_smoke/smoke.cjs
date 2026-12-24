@@ -43,6 +43,9 @@ const build = path.resolve(process.argv[2] || 'build/web');
 // the browser runs it, JavaScript (main.dart.js) elsewhere (tool/vercel_build.sh).
 const CODE = ['main.dart.js', 'main.dart.mjs', 'main.dart.wasm'];
 const SCRIPTS = ['main.dart.js', 'main.dart.mjs'];
+// A picture and a font a first visit loads, which B changes, and the drawing engine, which it does not.
+const CHANGED = ['assets/assets/skins/shadow_paper/scenes/street_door.webp', 'assets/assets/fonts/gloock/Gloock-Regular.ttf'];
+const engine = '/canvaskit/skwasm.wasm';
 for (const name of CODE) {
   if (!fs.existsSync(path.join(build, name))) {
     console.error(`web-smoke: no ${name} in ${build} (a --wasm build: tool/web_smoke/run.sh)`);
@@ -75,15 +78,16 @@ function swap(bytes, from, to) {
   parts.push(bytes.subarray(at));
   return Buffer.concat(parts);
 }
-function deploy(name, version, commit, appCommit = commit) {
+function deploy(name, version, commit, appCommit = commit, changed = []) {
   const dir = path.join(root, name);
   fs.cpSync(build, dir, { recursive: true });
   const worker = path.join(dir, 'flutter_service_worker.js');
   let text = fs.readFileSync(worker, 'utf8');
-  for (const code of CODE) {
+  for (const code of [...CODE, ...changed]) {
     const file = path.join(dir, code);
     fs.writeFileSync(file, swap(fs.readFileSync(file), Buffer.from(COMMIT_A), Buffer.from(appCommit)));
     if (SCRIPTS.includes(code)) fs.appendFileSync(file, `\n;window.mvBuild=${JSON.stringify(name)};\n`);
+    if (changed.includes(code)) fs.appendFileSync(file, '\n');
     const key = code.replace(/\./g, '\\.');
     text = text.replace(new RegExp(`"${key}": "[0-9a-f]+"`), `"${code}": "${md5(file)}"`);
   }
@@ -96,7 +100,7 @@ function deploy(name, version, commit, appCommit = commit) {
   fs.writeFileSync(worker, text.replace(/"(\/|index\.html)": "[0-9a-f]+"/g, (_, page) => `"${page}": "${md5(index)}"`));
 }
 deploy('A', '1111', COMMIT_A);
-deploy('B', '2222', COMMIT_B);
+deploy('B', '2222', COMMIT_B, COMMIT_B, CHANGED);
 deploy('C', '3333', COMMIT_B, COMMIT_A);
 deploy('M', '5555', COMMIT_A);
 fallback.asMain(path.join(root, 'M'));
@@ -280,6 +284,15 @@ async function kept(page, name, deployed) {
   return new Map();
 }
 
+// After a release to B the phone holds B's picture and font, and no file that is not B's.
+async function allOfB(page, what) {
+  const files = await kept(page, `/${CHANGED[1]}`, 'B');
+  const wrong = [...files].filter(([, same]) => !same).map(([file]) => file);
+  const missing = [...CHANGED.map((file) => `/${file}`), engine].filter((file) => !files.has(file));
+  check(wrong.length === 0 && missing.length === 0,
+    `${what} holds all of the new build and none of the old (old: ${wrong.join(', ')}; missing: ${missing.join(', ')})`);
+}
+
 async function liveBuild(page, want, ms = 30000) {
   return page.waitForFunction((b) => window.mvBuild === b, want, { timeout: ms }).then(
     () => true,
@@ -313,10 +326,10 @@ async function liveBuild(page, want, ms = 30000) {
     check(firstCode.join() === 'main.dart.mjs,main.dart.wasm',
       `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
     check(first.errors.length === 0, `no page errors on the first visit ${first.errors.join(' | ')}`);
-    const engine = '/canvaskit/skwasm.wasm';
     const firstKept = await kept(first.page, engine, 'A');
     check(firstKept.has(engine) && [...firstKept.values()].every(Boolean),
       `the worker then keeps what that visit loaded, as it was sent (${firstKept.size} files)`);
+    check(CHANGED.every((file) => firstKept.has(`/${file}`)), '...the picture and the font the next deploy changes among them');
     check(!firstKept.has('/main.dart.js'), '...and not the build the phone does not run');
     await first.page.close();
 
@@ -343,6 +356,7 @@ async function liveBuild(page, want, ms = 30000) {
     // 3. A deploy: B served in A's place. Its first open runs B.
     current = 'B';
     codeSent();
+    asked = [];
     const deployed = await open(context, url, 'first open after a deploy');
     const newCode = codeSent();
     check(newCode.join() === 'main.dart.mjs,main.dart.wasm',
@@ -350,6 +364,8 @@ async function liveBuild(page, want, ms = 30000) {
     check(deployed.painted && deployed.build === 'B', 'the first open after a deploy runs the new build');
     check(deployed.errors.length === 0, `no page errors after the deploy ${deployed.errors.join(' | ')}`);
     onItsThread(deployed, 'the first open after a deploy');
+    await allOfB(deployed.page, 'a phone that kept files, after a deploy,');
+    check(!asked.includes(engine), '...and does not ask again for a file the deploy left as it was');
     await deployed.page.close();
 
     // 4. And it stays the new build, served by the new worker.
@@ -456,6 +472,10 @@ async function liveBuild(page, want, ms = 30000) {
     const mixed = await kept(early.page, engine, 'B');
     check(early.build === 'A' && lands === null && mixed.has(engine) && [...mixed.values()].every(Boolean),
       `the new worker keeps only its own build's files (${[...mixed].filter(([, same]) => !same).map(([file]) => file).join(', ')})`);
+    await early.page.close();
+    const after = await open(between, url, 'that phone comes back');
+    check(after.painted && after.build === 'B', 'that phone comes back to the new build');
+    await allOfB(after.page, 'that phone');
     await between.close();
 
     // 8-10. The phones the WebAssembly build is not for, a WebAssembly build that
