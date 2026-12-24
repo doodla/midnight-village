@@ -518,7 +518,7 @@ void main() {
           'gone': [if (left) esme],
         },
       });
-      Future<TagState> esmeOn({required bool left}) async {
+      Future<Map<String, TagState>> states({required bool left}) async {
         await pumpSkinned(
           tester,
           ProviderScope(
@@ -538,17 +538,21 @@ void main() {
           ),
         );
         return screen == '08'
-            ? _tags(tester).singleWhere((t) => t.name == 'Esme').state
-            : tester
-                  .widgetList<VoteSlip>(find.byType(VoteSlip))
-                  .singleWhere((s) => s.name == 'Esme')
-                  .state;
+            ? {for (final t in _tags(tester)) t.name: t.state}
+            : {
+                for (final s in tester.widgetList<VoteSlip>(
+                  find.byType(VoteSlip),
+                ))
+                  s.name: s.state,
+              };
       }
 
-      expect(await esmeOn(left: true), TagState.gone);
+      final without = await states(left: true);
+      expect(without['Esme'], TagState.gone);
+      expect(without['Dev'], TagState.pending);
       expect(find.text(CommonCopy.left), findsOneWidget);
-      expect(find.byType(WaitingMark), findsOneWidget, reason: 'Dev alone');
-      expect(await esmeOn(left: false), TagState.pending);
+      final back = await states(left: false);
+      expect(back['Esme'], TagState.pending);
       await tester.pumpAndSettle();
       expect(find.text(CommonCopy.left), findsNothing);
     });
