@@ -307,10 +307,20 @@ class UiHarness {
   /// Taps [finder] for a control whose handler makes a REAL HTTP request (a
   /// submit button). The tap runs inside `runAsync` so the request is made in
   /// the real zone (a request started under the fake zone never completes);
-  /// the screen is then pumped until [until] holds.
+  /// the screen is then pumped until [until] holds. The touch carries the
+  /// screen's time, as a phone's does (`tester.tap` stamps every touch zero,
+  /// so two of them, however far apart, are a double tap to the app).
   Future<void> tapAndSubmit(Finder finder, {bool Function()? until}) async {
     await tester.runAsync(() async {
-      await tester.tap(finder);
+      final now = Duration(
+        microseconds: tester.binding.clock.now().microsecondsSinceEpoch,
+      );
+      final finger = await tester.createGesture();
+      await finger.down(
+        tester.getCenter(finder, warnIfMissed: true, callee: 'tapAndSubmit'),
+        timeStamp: now,
+      );
+      await finger.up(timeStamp: now);
     });
     await pumpUntil(until ?? () => true, reason: 'after submitting');
     await settle();

@@ -21,7 +21,7 @@ import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
-import '../../../helpers/said.dart';
+import '../../../helpers/sent_screens.dart' show buttonSays;
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 
@@ -233,8 +233,8 @@ void main() {
       });
     }
 
-    testWidgets('04\'s village stays where it is when "Not sent." shows over '
-        'the button at $at', (tester) async {
+    testWidgets('04\'s village stays where it is when Ready got lost and its '
+        'button says "Try again" at $at', (tester) async {
       _phone(tester, size);
       final s = await ShellSetup.pump(
         tester,
@@ -249,7 +249,7 @@ void main() {
       s.failPost('/ready/');
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
-      expect(said(BannerCopy.notSent), findsOneWidget);
+      expect(buttonSays(BannerCopy.tryAgain), isTrue);
       expect(_village(tester, YourCardScreen), before);
       await s.close(tester);
     });

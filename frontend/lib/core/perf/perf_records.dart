@@ -176,8 +176,8 @@ class HttpRecord {
   double? get sat => _gap(netEnd, arrivedAt ?? doneAt);
 }
 
-/// The taps that got no usable answer, and those of them that landed later
-/// by themselves, counted by kind.
+/// The taps that got no usable answer, and those of them that landed later,
+/// counted by kind.
 class LostTaps {
   final lost = <PlayerTap, int>{};
   final landed = <PlayerTap, int>{};
@@ -329,6 +329,7 @@ const apiWords = {
   'ready',
   'recent-games',
   'refresh',
+  'rename',
   'report',
   'results',
   'reveal-votes',

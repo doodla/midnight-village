@@ -546,6 +546,18 @@ abstract final class TableChanges {
         _ => played,
       };
 
+  /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
+  /// left by hand; the end of the night and of the vote is never the player's,
+  /// the last one to act included; for any other their tap may have brought
+  /// it (null).
+  static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
+    (AppScreen.table, AppScreen.deck) ||
+    (AppScreen.deck, AppScreen.table) => true,
+    (AppScreen.yourCard || AppScreen.nightBoard, AppScreen.talk) ||
+    (AppScreen.vote, AppScreen.end) => false,
+    _ => null,
+  };
+
   /// What to decode while [screen] is up, each picture once: what the
   /// changes into it bring (a phone that lands on it mid-game), then what the
   /// changes out of it will.

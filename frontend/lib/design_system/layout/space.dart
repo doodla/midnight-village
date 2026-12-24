@@ -56,6 +56,10 @@ abstract final class Sizes {
   /// The least room for 02's code beside its QR code; with less, they stack.
   static const joinCodeBeside = 100.0;
 
+  /// 02's setup panel: the least width its chip, talk, sound switch and Edit
+  /// share one line in, at normal text; narrower, the talk has its own line.
+  static const setupLine = 210.0;
+
   /// Players at a table still about getting the others in (02 large).
   static const nearlyEmptyTable = 2;
 
@@ -305,6 +309,11 @@ abstract final class Motion {
   /// the new ones come in as long after.
   static const reshape = Duration(milliseconds: 100);
   static const wordsTurn = Duration(milliseconds: 40);
+
+  /// How long a new screen's foot takes no press (`FootGuard`): a hand on its
+  /// way to the last screen's button needs this long to see it has gone.
+  /// Nothing waits for it.
+  static const footWakes = Duration(milliseconds: 500);
 
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its

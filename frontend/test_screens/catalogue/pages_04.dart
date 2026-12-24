@@ -56,7 +56,11 @@ final _pages04 = <ScreenEntry>[
       pumpYourCardWaitFailing,
       scale: 1.6,
     ),
-    '-not-sent': const _NoMain(_done, pumpYourCardNotSent),
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpYourCardTapped(tester, Sent.onItsWay),
+    ),
+    '-not-sent': (tester) => pumpYourCardTapped(tester, Sent.lost),
     '-offline': pumpYourCardOffline,
   }),
 ];

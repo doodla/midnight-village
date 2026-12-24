@@ -7,7 +7,10 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 import 'control_taps.dart';
+import 'press_layer.dart';
 import 'press_paint.dart';
+
+export 'press_layer.dart';
 
 /// Draws a part's own answer to a finger: [press] runs from 0 (at rest) to 1
 /// (all the way down). Hand it to a paint-only layer ([PressSink],
@@ -47,6 +50,10 @@ typedef PressBuilder =
 /// still answers and its words say what is missing. Only a part that must
 /// not move at all (a dimmed vote row) turns [enabled] off.
 ///
+/// [held] keeps it down after the lift, for a tap still on its way: it stays
+/// as the finger left it, at rest there (nothing runs), takes no other press,
+/// and comes up as from a lift when [held] ends.
+///
 /// While it is pressed or settling it is its own repaint boundary
 /// ([PressLayer]): a press repaints the pressed part only. At rest it is
 /// none, so the part is drawn exactly as it would be without it.
@@ -57,6 +64,7 @@ class Pressable extends StatefulWidget {
     this.child,
     this.enabled = true,
     this.holds = false,
+    this.held = false,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -75,6 +83,9 @@ class Pressable extends StatefulWidget {
   /// stays down.
   final bool holds;
 
+  /// Down without a finger, until this ends.
+  final bool held;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -84,6 +95,7 @@ class _PressableState extends State<Pressable>
   // Unbounded: the settle dips just under rest.
   late final AnimationController _press = AnimationController.unbounded(
     vsync: this,
+    value: widget.held ? 1 : 0,
   );
 
   /// The finger that pressed (the first one down; others are ignored), and
@@ -136,7 +148,7 @@ class _PressableState extends State<Pressable>
     if (identical(down, _taken)) return;
     // Taken before a second finger is ignored: the part round stays up.
     _taken = down;
-    if (_pointer != null) return;
+    if (_pointer != null || widget.held) return;
     _pointer = event.pointer;
     _from = event.position;
     if (_reduced) {
@@ -205,7 +217,22 @@ class _PressableState extends State<Pressable>
   @override
   void didUpdateWidget(Pressable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled && _pointer != null) _release();
+    if (widget.held && !oldWidget.held) {
+      _stayDown();
+    } else if ((oldWidget.held && !widget.held) ||
+        (!widget.enabled && _pointer != null)) {
+      _release();
+    }
+  }
+
+  void _stayDown() {
+    _pointer = null;
+    _liftKept = false;
+    if (_reduced || _press.value == 1) {
+      _press.value = 1; // Down already: nothing left to run.
+    } else {
+      _press.animateTo(1, duration: Motion.press, curve: Motion.curve);
+    }
   }
 
   @override
@@ -225,66 +252,6 @@ class _PressableState extends State<Pressable>
       child: widget.builder(context, _press.view, widget.child),
     ),
   );
-}
-
-/// A repaint boundary only while [press] is away from rest: the frames of a
-/// press repaint this part alone, and at rest it draws as if it were not
-/// there (a layer of its own would move the antialiasing of its edges).
-class PressLayer extends SingleChildRenderObjectWidget {
-  const PressLayer({super.key, required this.press, super.child});
-
-  final Animation<double> press;
-
-  @override
-  RenderPressLayer createRenderObject(BuildContext context) =>
-      RenderPressLayer(press);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderPressLayer renderObject,
-  ) => renderObject.press = press;
-}
-
-/// [PressLayer]'s render object.
-class RenderPressLayer extends RenderProxyBox {
-  RenderPressLayer(this._press);
-
-  Animation<double> _press;
-  set press(Animation<double> value) {
-    if (value == _press) return;
-    if (attached) _press.removeListener(_moved);
-    _press = value;
-    if (attached) _press.addListener(_moved);
-    _moved();
-  }
-
-  var _layered = false;
-
-  void _moved() {
-    final layered = _press.value != 0;
-    if (layered == _layered) return;
-    _layered = layered;
-    // Its layer comes or goes: the parent draws it again, once.
-    markNeedsCompositingBitsUpdate();
-    markNeedsPaint();
-  }
-
-  @override
-  bool get isRepaintBoundary => _layered;
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _press.addListener(_moved);
-    _moved();
-  }
-
-  @override
-  void detach() {
-    _press.removeListener(_moved);
-    super.detach();
-  }
 }
 
 /// The press of the part a piece is drawn in, for a piece deep inside it
