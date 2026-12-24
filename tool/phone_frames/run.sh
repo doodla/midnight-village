@@ -146,6 +146,6 @@ if [ -n "$openings" ]; then
     ${chrome:+--chrome "$chrome"} "$@"
   exit
 fi
-PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 python tool/phone_frames/phone_frames.py \
+PHONE_FRAMES_FRONTEND=$front uv run --quiet --no-project "${with[@]}" --with httpx==0.29.0 --with websockets==17.4 python "${PHONE_FRAMES_DRIVER:-tool/phone_frames/phone_frames.py}" \
   --build "$build" --thread "$thread" --api "http://127.0.0.1:$api_port" --app "http://127.0.0.1:$app_port" \
   ${chrome:+--chrome "$chrome"} "$@"
