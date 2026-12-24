@@ -124,16 +124,16 @@ abstract final class TableChanges {
   );
 
   /// 04's data landing on its waiting frame once the nightfall has stood
-  /// it: the village stays; the wait's title and lantern fold away, top
-  /// down, as the card stands in its place from the frame the data lands
-  /// on, then the foot and the header as at the nightfall, the ground last.
+  /// it: the village and the title stay, the title with its number from the
+  /// frame the data lands on; the wait's lantern folds away as the card
+  /// stands in its place, then the foot as at the nightfall, the ground last.
   static const cardLands = PhaseChange(
     'card_lands',
+    stays: [ScreenPart.header],
     beats: [
       Beat.leave(
         length: Motion.fold,
-        parts: [ScreenPart.header, ScreenPart.board],
-        stagger: Motion.foldStagger,
+        parts: [ScreenPart.board],
         move: PartMove.fold,
         curve: Motion.fall,
       ),
@@ -148,13 +148,6 @@ abstract final class TableChanges {
         at: Motion.landParts,
         length: Motion.cardStand,
         parts: [Marked(upward: true, within: Motion.standWithin)],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.land(
-        at: Motion.landHeader,
-        length: Motion.cardStand,
-        parts: [ScreenPart.header],
         move: PartMove.fold,
         curve: Motion.stand,
       ),

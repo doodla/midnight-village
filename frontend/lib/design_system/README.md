@@ -65,8 +65,8 @@ its line out.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and
   the village goes as one to the band the end board tells it (`SkyHome`). Once it is home the board's own sky takes
   over, drawn the same, and the gallows, which only that band has, fade in where they stand (`LayeredArt.fades`).
-- A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village stays,
-  its title and lantern fold away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
+- A held frame's data landing once the frame stands lands on it (`SceneSwitcher.landed`): on 04's wait the village and
+  title stay, its lantern folds away and the card stands from that frame (`TableChanges.cardLands`, `card_lands_test.dart`);
   on 09's and 10's the board does (`TableChanges.boardLands`).
 - A full-screen tap that only finishes a motion (the end board) is no button to a screen reader (`excludeFromSemantics`); every button primitive carries its own tap in its semantics.
 
@@ -86,7 +86,7 @@ its line out.
   `screen_lantern`, `sealed_note`, `secondary_button`, `sheet_scaffold`, `skin_field`, `sky_stage`, `sky_stage_dusk`, `sliced_art`, `square_foot`, `story_card`, `swap_arrows`, `tag_chip`,
   `text_action`, `text_backing`, `tilted_paper`, `torn_paper`, `twine`, `until_touched`, `value_stepper`, `viewfinder`, `vote_slip`, `vote_tag`, `waiting_sign`, `you_seal`, `you_tag`
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
-- `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
+- `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_frame`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
 - `feel/`: `ambient`, `card_flight`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
 - `layout/`: `space`

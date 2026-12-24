@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_frame.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -110,18 +111,12 @@ class WaitPage extends StatelessWidget {
   const WaitPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topArt: skin.art.sleepingVillage,
-      topSlot: const ClockBanner(
-        title: CommonCopy.nightTitle,
-        countdown: Countdown.held(19),
-      ),
-      body: const SizedBox.shrink(),
-    );
-  }
+  Widget build(BuildContext context) => const NightFrame(
+    dress: Dress.paper,
+    title: CommonCopy.nightTitle,
+    countdown: Countdown.held(19),
+    body: SizedBox.shrink(),
+  );
 }
 
 /// 06: the night board, as [viewer]'s phone had it in the recorded game,

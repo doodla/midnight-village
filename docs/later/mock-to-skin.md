@@ -124,7 +124,7 @@ with no top picture or band starts `Space.screenTop` (40) down, plus the status 
 
 | Element | Primitive / role |
 |---|---|
-| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | `ScreenFrame(topArt: skin.art.sleepingVillage)` (`TopArtLayout.scene`; snap: fade from 160, body from 282) |
+| Sleeping-village picture 330, focus 50% 0%, fading from 200; title at 286 | **Replaced** by 06's own frame with no cards (`NightFrame`) |
 | "The village sleeps" 34, lh 1.05, centred | `type.screenTitle` |
 | Candle panel, candle 66 x 88, "19" 64 | **Replaced** by the `ClockBanner` |
 | "seconds / of night" 12/700 +0.14em lh 1.4 | **Cut** by the first-time play spec ("seconds of night"): the digits stand alone |

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -14,8 +15,8 @@ import '../../../helpers/contract/server_json.dart' show serverMyTable;
 import '../../../helpers/shell_setup.dart';
 
 // 04's data late past the nightfall lands on the waiting frame: the village
-// stays, the wait's title and lantern fold away as the card stands from the
-// frame the data lands on, the header after it; no frame changes it all.
+// and the title stay, the wait's lantern folds away as the card stands from
+// the frame the data lands on; no frame changes it all.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -109,27 +110,41 @@ void main() {
     expect(find.byType(CardWait), findsOneWidget, reason: 'the wait stays');
     final first = _looks(find.byType(YourCardScreen));
     expect(first[ScreenPart.board]!.height, lessThan(0.5), reason: '$first');
-    expect(first[ScreenPart.header]!.height, lessThan(0.01));
+    expect(first[ScreenPart.header]!.height, 1, reason: 'the title stays');
+    expect(first[ScreenPart.header]!.alpha, 1, reason: 'the title stays');
     expect(first[ScreenPart.foot]!.height, lessThan(0.01));
     expect(_body(find.byType(YourCardScreen)), 1, reason: 'the village');
 
-    int? cardUp, headerFrom, waitGone;
+    final title = tester.getRect(
+      find.descendant(
+        of: find.byType(CardWait),
+        matching: find.byType(ClockBanner),
+      ),
+    );
+    int? cardUp, waitGone;
     for (var at = 0; find.byType(CardWait).evaluate().isNotEmpty; at += 16) {
       final card = _looks(find.byType(YourCardScreen));
       final wait = _looks(find.byType(CardWait));
       if (card[ScreenPart.board]!.height >= 0.95) cardUp ??= at;
-      if (card[ScreenPart.header]!.height > 0.01) headerFrom ??= at;
-      if (wait[ScreenPart.header]!.height < 0.01 &&
-          wait[ScreenPart.board]!.height < 0.01) {
-        waitGone ??= at;
-      }
+      expect(card[ScreenPart.header]!.height, 1, reason: 'the title at $at');
+      expect(card[ScreenPart.header]!.alpha, 1, reason: 'the title at $at');
+      expect(
+        tester.getRect(
+          find.descendant(
+            of: find.byType(YourCardScreen),
+            matching: find.byType(ClockBanner),
+          ),
+        ),
+        title,
+        reason: 'the title moved at $at',
+      );
+      if (wait[ScreenPart.board]!.height < 0.01) waitGone ??= at;
       expect(_body(find.byType(CardWait)), 1, reason: 'the village stays');
       expect(at, lessThan(1000));
       await tester.pump(_ms * 16);
     }
     expect(cardUp, lessThanOrEqualTo(Motion.cardStand.inMilliseconds));
     expect(waitGone, lessThanOrEqualTo(Motion.cardStand.inMilliseconds));
-    expect(headerFrom, greaterThanOrEqualTo(cardUp!), reason: 'header after');
     for (final look in _looks(find.byType(YourCardScreen)).values) {
       expect(look.height, 1);
       expect(look.alpha, 1);
