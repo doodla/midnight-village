@@ -22,6 +22,7 @@ StreetPlan _plan(int houses, {double widestWord = 40, double room = 363}) =>
       widestWord: widestWord,
       nameSize: 16,
       padding: 20,
+      leastName: 14,
     );
 
 const _names = [
@@ -117,9 +118,9 @@ void main() {
     test('names never go under the reading floor before the row is shorter, '
         'and the widest word always fits its place', () {
       for (var n = 3; n <= 10; n++) {
-        for (var word = 30.0; word <= 150; word += 10) {
+        for (var word = 30.0; word <= 320; word += 10) {
           final plan = _plan(n, widestWord: word);
-          expect(plan.nameSize, greaterThanOrEqualTo(16 * 0.86));
+          expect(plan.nameSize, greaterThanOrEqualTo(14 * 0.99));
           expect(
             word * plan.nameSize / 16 + 20,
             lessThanOrEqualTo(plan.slip + 0.5),
@@ -159,24 +160,33 @@ void main() {
     debugOnRebuildDirtyWidget = null;
   });
 
-  testWidgets('ten long names on a narrow phone: at least three houses to a '
-      'row, no two slips touch and none leaves the screen', (tester) async {
+  testWidgets('long names, ten on a narrow phone and rows of four and three: '
+      'at least three houses to a row, no two slips touch and none leaves the '
+      'screen', (tester) async {
     const long = [
       'Christopher', 'Maximiliano', 'Rosalind Fairweather', 'Esmeralda', //
       'Bartholomew', 'Ida', 'Wolfgang Amadeus', 'Penelope', 'Jo', 'Theodora',
     ];
-    tester.view.physicalSize = const Size(360, 900);
+    const seven = [
+      'Christopher', 'Ben', 'Cleo', 'Dev', //
+      'Alexander Hamilton', 'Fin', 'Rosalind Fairweather',
+    ];
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    for (var own = 0; own < 10; own++) {
+    for (final (names, width, own) in [
+      for (var own = 0; own < 10; own++) (long, 360.0, own),
+      for (final width in [360.0, 390.0, 430.0])
+        for (var own = 0; own < 7; own++) (seven, width, own),
+    ]) {
+      tester.view.physicalSize = Size(width, 900);
       await pumpSkinned(
         tester,
         SizedBox(
-          width: 312,
+          width: width - 48,
           child: FriendStreet(
             fewest: 3,
             friends: [
-              for (final (i, name) in long.indexed)
+              for (final (i, name) in names.indexed)
                 StreetFriend(
                   id: i,
                   name: name,
@@ -195,7 +205,9 @@ void main() {
       }
       expect(rows.values, everyElement(greaterThanOrEqualTo(3)));
       // A lower name hangs from its own door.
-      expect(find.byType(Twine), findsAtLeastNWidgets(rows.length));
+      if (names == long) {
+        expect(find.byType(Twine), findsAtLeastNWidgets(rows.length));
+      }
       final slips = [
         for (final e in [
           ...find.byType(PaperPiece).evaluate(),
@@ -203,10 +215,10 @@ void main() {
         ])
           tester.getRect(find.byWidget(e.widget)),
       ];
-      expect(slips.length, greaterThanOrEqualTo(11));
+      expect(slips.length, greaterThanOrEqualTo(names.length + 1));
       for (final (i, slip) in slips.indexed) {
         expect(slip.left, greaterThanOrEqualTo(0));
-        expect(slip.right, lessThanOrEqualTo(360));
+        expect(slip.right, lessThanOrEqualTo(width));
         for (final other in slips.skip(i + 1)) {
           final both = slip.intersect(other);
           final inside =

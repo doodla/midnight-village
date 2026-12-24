@@ -22,6 +22,12 @@ class YouTag extends StatelessWidget {
     this.bleed,
   });
 
+  /// The room round the word on its own piece of paper.
+  static const pad = EdgeInsets.symmetric(
+    horizontal: Space.smPlus,
+    vertical: Space.xs,
+  );
+
   /// The colour of the words on what it sits on.
   final Color ink;
 
@@ -111,10 +117,7 @@ class _OutlineTag extends StatelessWidget {
         id: text,
         fill: ink,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.smPlus,
-            vertical: Space.xs,
-          ),
+          padding: YouTag.pad,
           child: FitWords(text, maxLines: 1, style: face),
         ),
       );

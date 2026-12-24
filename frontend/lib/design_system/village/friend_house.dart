@@ -89,8 +89,10 @@ class FriendHouse extends StatefulWidget {
   static List<(ArtImage, Size)> pictures(Skin skin) => [
     for (final piece in HousePiece.values)
       (skin.art.house(piece), _decoded(piece.pixels)),
-    for (final sign in skin.art.signs)
-      (sign, _decoded(const Size.square(_sign))),
+    // A practice player's sign may come a frame late: tables without one,
+    // nearly all, never unpack theirs.
+    for (final token in TokenId.people)
+      (skin.art.sign(token), _decoded(const Size.square(_sign))),
   ];
 
   /// The widest a house is drawn: a few friends are a street, not a poster.

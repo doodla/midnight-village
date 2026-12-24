@@ -28,7 +28,7 @@ class StepClock {
     _at.value = value;
   }
 
-  /// Moves it to [end] within [over], a [step] at a time, then [onEnd]; at
+  /// Moves it to [end] over [over] in whole [step]s, then [onEnd]; at
   /// once where there is no time to move in.
   void moveTo(
     double end, {

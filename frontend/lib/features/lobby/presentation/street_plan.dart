@@ -16,7 +16,7 @@ class StreetPlan {
     required this.nameSize,
     required this.slip,
     this.twoHeights = false,
-    this.inwards = 0,
+    this.ends = 0,
   });
 
   /// Houses side by side in a full row.
@@ -35,13 +35,17 @@ class StreetPlan {
   /// The widest a name's slip may be.
   final double slip;
 
-  /// Long names: every other slip hangs lower, so each may reach under its
-  /// neighbours' houses and the houses stay side by side.
+  /// Long names: some slips hang lower ([StreetHang]), so each may reach
+  /// under its neighbours' houses and the houses stay side by side.
   final bool twoHeights;
 
-  /// How far the slips at a row's two ends hang towards its middle, so they
-  /// stay on the screen.
-  final double inwards;
+  /// How far past a full row's two ends a slip may reach and stay on the
+  /// screen.
+  final double ends;
+
+  /// How far a slip in a row of [houses] may reach past the row's ends: a
+  /// shorter row has more room there.
+  double endsOf(int houses) => ends + place * (across - houses) / 2;
 
   /// From this many rows, and in one row on a short screen
   /// ([Sizes.shortScreen]), the houses are at most [low] wide.
@@ -61,17 +65,16 @@ class StreetPlan {
       nameSize == other.nameSize &&
       slip == other.slip &&
       twoHeights == other.twoHeights &&
-      inwards == other.inwards;
+      ends == other.ends;
 
   @override
   int get hashCode =>
-      Object.hash(across, place, house, nameSize, slip, twoHeights, inwards);
+      Object.hash(across, place, house, nameSize, slip, twoHeights, ends);
 
   /// The least a name shrinks to for one more house in the row.
   static const _leastShare = 0.875;
 
-  /// Where each row of [houses] starts and ends, as even as they can be, so no
-  /// house is left alone at the end.
+  /// Where each row of [houses] starts and ends, as even as they can be.
   List<(int, int)> rowsOf(int houses) {
     final rows = (houses / across).ceil();
     final ends = [
@@ -83,13 +86,15 @@ class StreetPlan {
   /// Plans [houses] in [room]. [widestWord] is the widest word of any name at
   /// [nameSize], text scale included; [padding] what its slip adds; [margin]
   /// how far past the room a slip at a row's end may reach; [short] a screen
-  /// with little room for the street's height.
+  /// with little room for the street's height. A name is never set under
+  /// [leastName]: before that, each house has a row of its own.
   static StreetPlan of({
     required int houses,
     required double room,
     required double widestWord,
     required double nameSize,
     required double padding,
+    double leastName = 0,
     double margin = 0,
     bool short = false,
   }) {
@@ -104,9 +109,12 @@ class StreetPlan {
             ? _slipAt(across, place, ends)
             : math.min(room / across, place + 2 * ends);
         final share = (slip - padding) / widestWord;
-        if (share < _leastShare && !(across == 2 && twoHeights)) continue;
         // The last hair is left out, so a word never meets its slip's edge.
         final fitted = share >= 1 ? 1.0 : math.max(0, share) * 0.99;
+        final last = across == 2 && twoHeights;
+        if (last ? nameSize * fitted < leastName : share < _leastShare) {
+          continue;
+        }
         // A name that needs more than a house keeps its place.
         final width = twoHeights
             ? place
@@ -123,7 +131,7 @@ class StreetPlan {
           nameSize: nameSize * fitted,
           slip: twoHeights ? slip : width,
           twoHeights: twoHeights,
-          inwards: twoHeights ? math.max(0, (slip - place) / 2 - ends) : 0,
+          ends: ends,
         );
       }
     }

@@ -185,8 +185,10 @@ void main() {
   });
 
   testWidgets('every picture a house shows is in the list to decode ahead, at '
-      'one size, whatever width it is drawn at', (tester) async {
-    for (final token in TokenId.values) {
+      'one size, whatever width it is drawn at; the practice signs are not', (
+    tester,
+  ) async {
+    for (final token in TokenId.people) {
       for (var shape = 0; shape < FriendHouse.shapes; shape++) {
         await pumpSkinned(
           tester,
@@ -202,6 +204,10 @@ void main() {
           for (final (image, size) in FriendHouse.pictures(context.skin))
             image.path: size,
         };
+        final practice = TokenId.values.where((t) => t.practice);
+        for (final sign in practice) {
+          expect(listed, isNot(contains(context.skin.art.sign(sign).path)));
+        }
         for (final picture in find.byType(ArtPicture).evaluate()) {
           final path = (picture.widget as ArtPicture).image.path;
           expect(listed[path], isNotNull, reason: path);

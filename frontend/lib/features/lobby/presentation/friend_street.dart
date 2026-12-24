@@ -18,6 +18,8 @@ import '../../../design_system/skin/art_set.dart';
 import '../../../design_system/skin/dress_style.dart';
 import '../../../design_system/skin/skin.dart';
 import '../../../design_system/village/friend_house.dart';
+import 'street_ground.dart';
+import 'street_hang.dart';
 import 'street_plan.dart';
 
 /// A friend at the table, as the street shows them.
@@ -211,6 +213,10 @@ class _FriendStreetState extends State<FriendStreet> {
           nameSize: style.fontSize!,
           padding: _Place.slipPad.horizontal + Space.xxs,
           margin: Space.gutter - Space.xxs,
+          leastName:
+              ReadingFloor.act *
+              style.fontSize! /
+              MediaQuery.textScalerOf(context).scale(style.fontSize!),
           short: MediaQuery.heightOf(context) < Sizes.shortScreen,
         );
         _places.removeWhere(
@@ -283,14 +289,11 @@ class _StreetRow extends StatelessWidget {
     for (var k = 0; k < places.length; k++) {
       tallest = math.max(tallest, FriendHouse.heightFor(plan.house, _shape(k)));
     }
-    // This phone's own slip, with its "You", is one of the lower ones.
-    final own = places.indexWhere((f) => f?.own ?? false);
-    bool low(int k) => plan.twoHeights && (own < 0 ? k : k - own + 1).isOdd;
-    var drop = 0.0;
-    for (final (k, friend) in places.indexed) {
-      if (!plan.twoHeights || low(k) || friend == null) continue;
-      drop = math.max(drop, _Place.slipHeight(context, friend, plan));
-    }
+    final slips = [
+      for (final friend in places)
+        friend == null ? null : _Place.slipSize(context, friend, plan),
+    ];
+    final hang = StreetHang.of(slips, plan);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -299,10 +302,8 @@ class _StreetRow extends StatelessWidget {
           left: -Space.gutter,
           right: -Space.gutter,
           top: tallest - Space.xxs,
-          bottom: 0,
-          child: CustomPaint(
-            painter: _GroundPaint(context.skin.night.panel, seed: index),
-          ),
+          bottom: -StreetGround.below,
+          child: StreetGround(seed: index),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -321,14 +322,9 @@ class _StreetRow extends StatelessWidget {
                     shape: _shape(k),
                     plan: plan,
                     street: tallest,
-                    drop: low(k) ? drop : 0,
-                    shift: places.length == 1
-                        ? 0
-                        : k == 0
-                        ? plan.inwards
-                        : k == places.length - 1
-                        ? -plan.inwards
-                        : 0,
+                    slip: slips[k]?.width ?? 0,
+                    drop: hang.drops[k],
+                    shift: hang.shifts[k],
                   ),
                 ),
               ),
@@ -344,41 +340,6 @@ class _StreetRow extends StatelessWidget {
   int _keyOf(int k) => places[k]?.id ?? -1 - index - k;
 }
 
-/// The ground the houses stand on: torn along its top, and gone into the
-/// village under the names.
-class _GroundPaint extends CustomPainter {
-  const _GroundPaint(this.color, {required this.seed});
-
-  final Color color;
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final torn = math.Random(seed);
-    final edge = Path()..moveTo(0, size.height);
-    for (var x = 0.0; x < size.width; x += 9 + torn.nextDouble() * 9) {
-      edge.lineTo(x, torn.nextDouble() * Space.xxs);
-    }
-    edge
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color, color.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GroundPaint old) =>
-      color != old.color || seed != old.seed;
-}
-
 class _Place extends StatefulWidget {
   const _Place({
     required this.friend,
@@ -387,6 +348,7 @@ class _Place extends StatefulWidget {
     required this.shape,
     required this.plan,
     required this.street,
+    required this.slip,
     required this.drop,
     required this.shift,
   });
@@ -403,38 +365,48 @@ class _Place extends StatefulWidget {
   /// How tall the row's tallest house is: every foot stands there.
   final double street;
 
-  /// How much lower the name hangs ([StreetPlan.twoHeights]).
+  /// How wide the name's slip is.
+  final double slip;
+
+  /// How much lower the name hangs ([StreetHang]).
   final double drop;
 
-  /// How far the name hangs to the right ([StreetPlan.inwards]).
+  /// How far the name hangs to the right ([StreetHang]).
   final double shift;
 
   /// The names' role at the one size every name of the street has.
   static TextStyle nameStyle(BuildContext context, StreetPlan plan) =>
       context.skin.typography.name.copyWith(fontSize: plan.nameSize);
 
-  /// How tall [friend]'s slip is in [plan], the gap under it included.
-  static double slipHeight(
+  /// The size of [friend]'s slip in [plan], the gap under it included.
+  static Size slipSize(
     BuildContext context,
     StreetFriend friend,
     StreetPlan plan,
   ) {
-    final type = context.skin.typography;
-    double tall(String text, TextStyle style) {
+    final tag = context.skin.typography.tag;
+    var size = Size(
+      slipPad.horizontal + Space.xxs,
+      slipPad.vertical + Space.xxs,
+    );
+    var widest = 0.0;
+    void add(String text, TextStyle style, [EdgeInsets pad = EdgeInsets.zero]) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
         textScaler: MediaQuery.textScalerOf(context),
         textDirection: Directionality.of(context),
       )..layout(maxWidth: plan.slip - slipPad.horizontal);
-      final height = painter.height;
+      for (final line in painter.computeLineMetrics()) {
+        widest = math.max(widest, line.width + pad.horizontal);
+      }
+      size = Size(size.width, size.height + painter.height + pad.vertical);
       painter.dispose();
-      return height;
     }
 
-    return tall(friend.name, nameStyle(context, plan)) +
-        (friend.practice ? tall(TableCopy.practice, type.tag) : 0) +
-        slipPad.vertical +
-        Space.xxs;
+    add(friend.name, nameStyle(context, plan));
+    if (friend.practice) add(TableCopy.practice, tag);
+    if (friend.own) add(NightCopy.you, tag, YouTag.pad);
+    return Size(math.min(size.width + widest, plan.slip), size.height);
   }
 
   static const slipPad = EdgeInsets.symmetric(
@@ -451,6 +423,7 @@ class _Place extends StatefulWidget {
       shape == other.shape &&
       plan == other.plan &&
       street == other.street &&
+      slip == other.slip &&
       drop == other.drop &&
       shift == other.shift;
 
@@ -503,13 +476,13 @@ class _PlaceState extends State<_Place> {
   }
 
   Widget _slipOf(StreetFriend friend) {
-    final _Place(:plan, :shift) = widget;
+    final _Place(:plan, :shift, :slip) = widget;
     final ink = PaperPiece.inkOf(context, PaperPart.tag);
     return Transform.translate(
       offset: Offset(shift, 0),
       child: OverflowBox(
         fit: OverflowBoxFit.deferToChild,
-        maxWidth: math.max(plan.slip, plan.place),
+        maxWidth: slip,
         alignment: Alignment.topCenter,
         child: Column(
           children: [

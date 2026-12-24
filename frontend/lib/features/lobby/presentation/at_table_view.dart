@@ -138,6 +138,9 @@ class AtTableView extends StatelessWidget {
               ),
               // Everyone here, a house each; the seats waited for stand dark.
               FriendStreet(
+                // A new host's page gains and loses lines round it: the same
+                // street goes on.
+                key: const ValueKey('street'),
                 fewest: minSeats,
                 seats: seats,
                 friends: [
