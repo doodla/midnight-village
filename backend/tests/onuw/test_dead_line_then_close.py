@@ -20,8 +20,10 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core import host, presence, queue_worker, timers
+from apps.core.consumers import LobbyConsumer
 from apps.core.models import LobbyMember, LobbySocket, ScheduledTimer
 from apps.onuw import game_presence
+from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Phase, PlayerRole, SocketPresence
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.stages import staged
@@ -217,18 +219,133 @@ def test_a_check_due_sooner_stands_and_nothing_is_sent(line, queue):
     assert (line.check().token, len(queue.sent)) == (before, sent)
 
 
-def test_a_queue_that_refuses_the_sooner_check_leaves_it_to_the_sweep(line, queue):
+def test_a_check_brought_forward_is_sent(line, queue):
     line.dead_beside_new()
+    line.closes("new")
+    message, delay = queue.for_key(line.key)[-1]
+    check = line.check()
+    assert message == {"key": line.key, "token": check.token}
+    assert delay == pytest.approx(18, abs=1) and check.published_at
 
-    def down(*_: Any) -> None:
+
+def test_an_ordinary_second_line_closing_sends_nothing(line, queue):
+    line.opens("first")
+    line.opens("second")
+    before, sent = line.check(), len(queue.sent)
+    assert line.closes("second") is False
+    assert (line.check().due_at, len(queue.sent)) == (before.due_at, sent)
+
+
+class Post(Queue):
+    """A queue that keeps time, and may refuse a message or lose it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.trouble = ""
+        self.waiting: list[tuple[float, dict[str, Any]]] = []
+
+    def __call__(self, topic: str, payload: dict[str, Any], delay: float) -> None:
+        if self.trouble == "refused":
+            raise RuntimeError("the queue is down")
+        super().__call__(topic, payload, delay)
+        if self.trouble != "lost":
+            self.waiting.append((delay, payload))
+
+    def a_second_passes(self) -> None:
+        later(1)
+        now = [(left - 1, message) for left, message in self.waiting]
+        self.waiting = [one for one in now if one[0] > 0]
+        for left, message in now:
+            if left <= 0:
+                queue_worker.handle_message(message)
+
+
+@pytest.fixture
+def post(queue) -> Post:
+    fake = Post()
+    timers.set_queue_sender(fake)
+    return fake
+
+
+def beats(table: Seated, scope: str, who: str) -> None:
+    """The database work of one beat of ``who``'s line, as the server runs it."""
+    consumer: Any = GameConsumer() if scope == "game" else LobbyConsumer()
+    consumer.channel_name = who
+    consumer.user_id = table.users[who].id
+    consumer.scope = {"user": table.users[who]}
+    consumer.game_id = str(table.game.id)
+    consumer.lobby_code = table.game.lobby.code
+    consumer._at_results = table.game.phase == Phase.RESULTS
+    consumer._beat_work()
+
+
+@pytest.mark.parametrize("trouble, latest", [("", 18), ("refused", 35), ("lost", 35)])
+@pytest.mark.parametrize("place", ["game", "results", "lobby"])
+def test_the_silence_is_noticed_whatever_the_queue_does(
+    table, post, place, trouble, latest
+):
+    """Only the messages the queue holds and a friend's beats: nothing sweeps a lobby's
+    check, nor a game's at its results."""
+    if place == "results":
+        table.game.phase = Phase.RESULTS
+        table.game.save()
+    scope = "lobby" if place == "lobby" else "game"
+    line = Line(table, scope)
+    Line(table, scope, "wolf").opens("wolf")
+    line.dead_beside_new()
+    where = table.game.lobby.pk if scope == "lobby" else table.game.id
+    params = presence.check_params(scope, where, line.user_id)
+    timers.schedule(line.key, 35, "presence_check", params)
+
+    post.trouble = trouble
+    line.closes("new")
+    post.trouble = ""
+    waited = 0
+    while line.rows.filter(channel_name="dead").exists() and waited < 200:
+        post.a_second_passes()
+        waited += 1
+        if waited % presence.heartbeat_seconds() == 0:
+            beats(table, scope, "wolf")
+    assert waited <= latest + 1, f"noticed after {waited} s"
+
+
+def test_the_message_left_over_does_nothing_to_the_next_check(line, queue):
+    line.dead_beside_new()
+    line.closes("new")
+    left_over = {"key": line.key, "token": line.check().token}
+    line.opens("newer")
+    line.check_is_due_in(0)
+    assert queue_worker.handle_message(left_over) == "ran"
+    line.check_is_due_in(0)
+    assert queue_worker.handle_message(left_over) == "stale"
+    assert line.check().token != left_over["token"]
+
+
+def test_a_refused_check_does_not_take_a_sooner_one_with_it(line, queue):
+    """The first is refused while a close brings the same row forward and is sent."""
+    line.opens("dead")
+    line.opens("new")
+    line.heard("dead", 22)
+
+    def refuse_after_the_close(*_: Any) -> None:
+        timers.set_queue_sender(queue)
+        line.closes("new")
         raise RuntimeError("the queue is down")
 
-    timers.set_queue_sender(down)
-    line.closes("new")
-    timers.set_queue_sender(queue)
-    later(timers.PUBLISH_GRACE_SECONDS + 1)
-    assert timers.sweep((line.key,)) == 1
+    timers.set_queue_sender(refuse_after_the_close)
+    with pytest.raises(RuntimeError):
+        timers.schedule(line.key, 40, "presence_check", {})
+    assert line.looks_in() == pytest.approx(18, abs=1)
     assert queue.for_key(line.key)[-1][0]["token"] == line.check().token
+
+
+def test_a_thread_is_brought_forward_too(line, settings):
+    settings.ONUW_TIMER_BACKEND = "memory"
+    line.dead_beside_new()
+    line.closes("new")
+    thread, armed = timers._registry[line.key], timers.is_scheduled(line.key)
+    timers.cancel(line.key)
+    assert armed and thread.interval == pytest.approx(18, abs=1)
 
 
 class Beside(threading.Thread):

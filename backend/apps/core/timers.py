@@ -255,10 +255,9 @@ def schedule(
 ) -> None:
     """Schedule (or replace) the timer under ``key``.
 
-    Upserts the row with a fresh token (so any earlier thread / message for the
-    key is now stale), then arms the backend. Callers run this after their
-    transaction commits. With ``unless_sooner`` a timer already due by then stands
-    as it is: this one can bring a timer forward, never put it off.
+    Upserts the row with a fresh token (any earlier thread / message for the key is
+    now stale), then arms the backend. Callers run this after their commit. With
+    ``unless_sooner`` a timer is only ever brought forward, by a second or more.
     """
     from apps.core.loop_calls import LoopEndedError
     from apps.core.models import ScheduledTimer
@@ -278,34 +277,35 @@ def schedule(
     }
     if not unless_sooner:
         ScheduledTimer.objects.update_or_create(key=key, defaults=values)
-    elif not _write_unless_sooner(key, values):
+    elif not (token := _write_unless_sooner(key, values)):
         return
     try:
         _arm(key, token, delay)
     except LoopEndedError:
-        raise  # this server is stopping, not the queue: another's sweep sends the row
+        raise  # this server is stopping, not the queue: another's sweep or beat sends it
     except Exception:
-        # Nothing will ever fire this row (the message could not be sent): drop
-        # it, so the lazy repair sees the timer as missing and schedules it again.
-        # One that may have replaced a live timer stays, for the sweep to send.
+        # Nothing will ever fire this row: drop it, so the lazy repair schedules it
+        # again. One brought forward, here or by a call meanwhile, has a message.
         if not unless_sooner:
-            ScheduledTimer.objects.filter(key=key, token=token).delete()
+            unsent = ScheduledTimer.objects.filter(key=key, token=token)
+            unsent.filter(published_at=None).delete()
         raise
     _mark_published(key, token)
 
 
-def _write_unless_sooner(key: str, values: dict[str, Any]) -> bool:
-    """Write the row unless one is due by then. Returns whether it wrote. The look
-    locks the row, so it waits for a firing that is claiming it, and of two calls at
-    once the sooner stands whichever comes last."""
+def _write_unless_sooner(key: str, values: dict[str, Any]) -> str:
+    """The token to arm, or "" if the row stands. One brought forward keeps its token:
+    if the new message is lost, the first runs it. The lock waits for a firing."""
     from apps.core.models import ScheduledTimer
 
     with transaction.atomic():
         row, created = ScheduledTimer.objects.select_for_update().get_or_create(
             key=key, defaults=values
         )
-        later = ScheduledTimer.objects.filter(pk=row.pk, due_at__gt=values["due_at"])
-        return created or later.update(**values) > 0
+        gains = Q(pk=row.pk, due_at__gte=values["due_at"] + timedelta(seconds=1))
+        values["token"] = row.token
+        moved = created or ScheduledTimer.objects.filter(gains).update(**values)
+        return row.token if moved else ""
 
 
 class Plan(NamedTuple):
