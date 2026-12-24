@@ -59,7 +59,9 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    server's limits are set for the 10 s (`backend/apps/core/channel_layer.py`). Read in the package, not timed.
 14. **Two tabs, a new name in each at once**: the later answer replaces the other's account. And a phone left with one
    account's tokens under another's name (the renewal above, before round 11) is asked for by the tokens until it takes
-   a new name. Both seen in a test only.
+   a new name. The opening's own renewal
+   (`tryRestoreSession`) has the hole round 11 closed in `AuthInterceptor`: it can save the old account's tokens over
+   one another tab made meanwhile. Seen in tests only.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,11 +17,23 @@ import '../../helpers/mock_http_client.dart';
 
 const _renew = '/auth/token/refresh/';
 
+/// A token that says whose it is, as the server's do.
+String _of(String user, String which) {
+  String part(Object value) =>
+      base64Url.encode(utf8.encode(json.encode(value))).replaceAll('=', '');
+  return '${part({'alg': 'HS256'})}.${part({'user_id': user, 'n': which})}.s';
+}
+
 class _Sender extends Mock implements ErrorInterceptorHandler {}
 
 void main() {
   setUpAll(
     () => registerFallbackValue(DioException(requestOptions: RequestOptions())),
+  );
+  setUpAll(
+    () => registerFallbackValue(
+      Response<dynamic>(requestOptions: RequestOptions()),
+    ),
   );
 
   late MockHttpClient http;
@@ -32,8 +46,8 @@ void main() {
 
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues({
-      'access_token': 'ann-access',
-      'refresh_token': 'ann-refresh',
+      'access_token': _of('ann', 'access'),
+      'refresh_token': _of('ann', 'refresh'),
     });
     http = MockHttpClient();
     tokens = TokenStorage(otherTabWrites: const Stream.empty());
@@ -50,8 +64,10 @@ void main() {
 
   tearDown(() => tokens.dispose());
 
-  Future<void> bobIsSaved() =>
-      tokens.saveTokens(accessToken: 'bob-access', refreshToken: 'bob-refresh');
+  Future<void> bobIsSaved() => tokens.saveTokens(
+    accessToken: _of('bob', 'access'),
+    refreshToken: _of('bob', 'refresh'),
+  );
 
   DioException refused(RequestOptions o) => DioException.badResponse(
     statusCode: 401,
@@ -67,18 +83,18 @@ void main() {
       refused(
         RequestOptions(
           path: '/me/table/',
-          headers: {'Authorization': 'Bearer ann-access'},
+          headers: {'Authorization': 'Bearer ${_of('ann', 'access')}'},
         ),
       ),
       sender,
     );
     final told = verify(() => sender.next(captureAny())).captured.single;
     expect((told as DioException).response, isNull, reason: 'not answered');
-    expect(await tokens.accessToken, 'bob-access');
-    expect(await tokens.refreshToken, 'bob-refresh');
+    expect(await tokens.accessToken, _of('bob', 'access'));
+    expect(await tokens.refreshToken, _of('bob', 'refresh'));
     expect(
       await const FlutterSecureStorage().read(key: 'refresh_token'),
-      'bob-refresh',
+      _of('bob', 'refresh'),
     );
     expect(signedOut, 0);
   }
@@ -117,5 +133,50 @@ void main() {
       throw refused(o);
     };
     await annIsRefusedAndBobStays();
+  });
+
+  test('a read of Ann\'s refused only after Bob is saved is not sent again as '
+      'Bob', () async {
+    await bobIsSaved();
+    var sent = 0;
+    again = (o) async {
+      sent++;
+      return Response<dynamic>(requestOptions: o, statusCode: 200);
+    };
+    await annIsRefusedAndBobStays();
+    expect(sent, 0);
+    expect(http.requests, isEmpty);
+  });
+
+  test('two tabs renew the same player at once: the later one\'s request goes '
+      'through as well', () async {
+    http.answer('POST', _renew, {
+      'access': _of('ann', 'access 3'),
+      'refresh': _of('ann', 'refresh 3'),
+    }, offContract: true);
+    final held = http.hold(method: 'POST', path: _renew);
+    final sender = _Sender();
+    final tap = ann.onError(
+      refused(
+        RequestOptions(
+          path: '/lobbies/K7QX4M/leave/',
+          headers: {'Authorization': 'Bearer ${_of('ann', 'access')}'},
+        ),
+      ),
+      sender,
+    );
+    while (held.length == 0) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await tokens.saveTokens(
+      accessToken: _of('ann', 'access 2'),
+      refreshToken: _of('ann', 'refresh 2'),
+    );
+    held.releaseAll();
+    await tap;
+
+    verify(() => sender.resolve(any())).called(1);
+    expect(await tokens.refreshToken, _of('ann', 'refresh 3'));
+    expect(signedOut, 0);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../storage/token_claims.dart';
 import '../storage/token_storage.dart';
 import 'api_client.dart';
 
@@ -75,6 +76,10 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
 
     if (currentAccessToken != null &&
         requestToken != 'Bearer $currentAccessToken') {
+      // Someone else's now (a new name's account): never sent as them.
+      if (_isAnothers(currentAccessToken, requestToken?.split(' ').last)) {
+        return handler.next(_unanswered(err, 'another sign-in took its place'));
+      }
       // Another request already refreshed the token — retry with the new one.
       err.requestOptions.headers['Authorization'] =
           'Bearer $currentAccessToken';
@@ -117,11 +122,25 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     }
   }
 
-  /// Whether the saved sign-in is still the one with [refreshToken]: a new
-  /// name's account, or another tab's, may have taken its place while the
-  /// server answered. What the server says of the old one is not about it.
-  Future<bool> _isStill(String refreshToken) async =>
-      await _tokenStorage.refreshToken == refreshToken;
+  /// Whether the two tokens are known to be two players'.
+  static bool _isAnothers(String token, String? other) {
+    final (a, b) = (
+      tokenOwner(token),
+      other == null ? null : tokenOwner(other),
+    );
+    return a != null && b != null && a != b;
+  }
+
+  /// Whether the saved sign-in is still that of [refreshToken]'s player
+  /// (another tab may have renewed it too: both work). A new name's account
+  /// may have taken its place while the server answered: what the server says
+  /// of the old one is not about it.
+  Future<bool> _isStill(String refreshToken) async {
+    final held = await _tokenStorage.refreshToken;
+    if (held == null || held == refreshToken) return held != null;
+    final owner = tokenOwner(held);
+    return owner != null && owner == tokenOwner(refreshToken);
+  }
 
   Future<HeldTokens> _renew(String refreshToken) async {
     final response = await _unauthenticatedClient.post<Map<String, dynamic>>(
