@@ -264,7 +264,7 @@ class ShellSetup {
               theme: ref.watch(appThemeProvider),
               builder: builder,
               // As home shows it: this phone's settings lie over every screen.
-              home: const SettingsLayer(child: TableShell()),
+              home: const SettingsLayer(atTable: true, child: TableShell()),
             );
           }
           return MaterialApp.router(

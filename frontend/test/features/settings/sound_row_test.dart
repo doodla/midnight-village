@@ -5,11 +5,13 @@ import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/primitives/sound_switch.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/audio/fake_audio_backend.dart';
 import '../../helpers/finger.dart';
+import '../../helpers/shell_setup.dart';
 import '../../helpers/table_setup.dart';
 
 // "Sound" in the settings and the loudspeaker on 02 are one switch.
@@ -84,6 +86,37 @@ void main() {
     _bothShow(tester, on: false);
     await s.close(tester);
   });
+
+  for (final (screen, sample) in [
+    ('06', 'me_choose_prompt_seer'),
+    ('08', 'me_talk_results_seen'),
+    ('09', 'me_voting_picked'),
+    ('12', 'me_results'),
+  ]) {
+    testWidgets('$screen has the row too, and it turns the sound on', (
+      tester,
+    ) async {
+      Sounds.reset();
+      addTearDown(Sounds.reset);
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe(sample),
+        learned: {...Cue.values},
+        appRoutes: true,
+        before: (s) => s.answerNightResultsSeen(),
+      );
+      await s.settle(tester);
+      await pressLikeAFinger(tester, find.byType(SettingsOpener));
+      await s.settle(tester);
+      expect(find.byType(SettingRow).first.evaluate(), _row.evaluate());
+      expect(tester.widget<SettingRow>(_row).on, isFalse);
+
+      await pressLikeAFinger(tester, _row);
+      await s.settle(tester);
+      expect(Sounds.on.value, isTrue);
+      expect(tester.widget<SettingRow>(_row).on, isTrue);
+    });
+  }
 
   testWidgets('no row on 01, at no table, nor on a phone that cannot sound', (
     tester,

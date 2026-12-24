@@ -38,7 +38,7 @@ class SettingsLayer extends ConsumerStatefulWidget {
     super.key,
     this.offered = true,
     this.openDay = false,
-    this.atTable = false,
+    required this.atTable,
     required this.child,
   });
 

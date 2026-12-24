@@ -52,6 +52,7 @@ Future<void> pumpEndBoardOn(
       // As the app shows it: this phone's settings lie over it.
       home: ProviderScope(
         child: SettingsLayer(
+          atTable: true,
           child: EndBoardView(
             outcome: outcome,
             viewerId: outcome.seats[viewer].id,

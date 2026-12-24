@@ -444,6 +444,7 @@ void main() {
           rule: BackRule.staysPut,
           place: 'test',
           child: SettingsLayer(
+            atTable: false,
             child: ValueListenableBuilder(
               valueListenable: arrived,
               builder: (_, there, _) => there

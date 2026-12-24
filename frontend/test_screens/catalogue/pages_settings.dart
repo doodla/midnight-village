@@ -8,6 +8,7 @@ final _pagesSettings = <ScreenEntry>[
     ('01-join-settings', pumpJoinAndroidWeb, 1),
     ('02-table-settings', pumpTableHost, 1),
     ('02-table-settings-x2', pumpTableHost, 2),
+    ('02-table-settings-sound', pumpTableHost, 1),
     ('06-night-board-settings', (t) => pumpNightBoard(t), 1),
     ('06-night-board-settings-x2', (t) => pumpNightBoard(t), 2),
     ('08-talk-settings', pumpTalkSeer, 1),
@@ -19,7 +20,9 @@ final _pagesSettings = <ScreenEntry>[
     ..._rebuilt(id, null, {
       '': _NoMain(
         _sheet,
-        (tester) => _openSettings(tester, pump),
+        (tester) => id.endsWith('-sound')
+            ? _soundOn(tester, pump)
+            : _openSettings(tester, pump),
         scale: scale,
       ),
     }),
@@ -34,4 +37,11 @@ Future<void> _openSettings(WidgetTester tester, _Pump pump) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
+}
+
+Future<void> _soundOn(WidgetTester tester, _Pump pump) async {
+  addTearDown(Sounds.reset);
+  await _openSettings(tester, pump);
+  await pressLikeAFinger(tester, find.text(SettingsCopy.sound));
+  await tester.pump(const Duration(milliseconds: 400));
 }

@@ -38,6 +38,7 @@ Future<ProviderContainer> _app(WidgetTester tester) async {
         // The day's dress: on the night's own ground nothing ever vibrates.
         builder: (_, _) => OpenDay(
           child: SettingsLayer(
+            atTable: false,
             child: Builder(
               builder: (context) => Text(
                 MediaQuery.disableAnimationsOf(context) ? 'still' : 'moving',
