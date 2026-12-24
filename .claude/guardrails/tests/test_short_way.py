@@ -81,8 +81,9 @@ class Release(ReleaseRepo):
         body = self.github(path)
         return (self.refused if self.refused_part in path else 200), body
 
-    def release(self, *argv: str) -> tuple[int, str]:
-        self.sh("switch", "-q", "--detach", "origin/main")
+    def release(self, *argv: str, fresh: bool = True) -> tuple[int, str]:
+        if fresh:
+            self.checkout()
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = promote_live.main(
@@ -118,13 +119,29 @@ class Release(ReleaseRepo):
         self.assertIn("main is red", said)
         self.assertEqual(promote_live.remote_head("live-server"), self.first)
 
+    def test_a_live_branch_that_moved_since_the_checkout_is_seen_where_it_is_now(self):
+        merge = self.merged()
+        self.checkout()
+        self.sh("switch", "-q", "--detach", self.first)
+        self.write({"backend/apps/a.py": "by hand\n"})
+        stray = self.commit("by hand")
+        self.go_live(stray, "server")
+        code, said = self.release(fresh=False)
+        self.assertEqual(code, 1, said)
+        self.assertIn(f"live-server holds {stray[:10]}, which is not in the", said)
+        (self.remote / "refs/heads/live-server").write_text("f" * 40 + "\n")
+        code, said = self.release(fresh=False)
+        self.assertEqual(code, 1, said)
+        self.assertIn("ffffffffff, which this checkout cannot see", said)
+        self.assertNotEqual(promote_live.remote_head("live-app"), merge)
+
     def test_checks_a_newer_merge_cancelled_are_not_a_red_main(self):
         """GitHub ends the gate job of a cancelled run as a failure."""
         old = self.merged()
         runs = self.github.check(old, "push", "main", status="completed")
         self.github.jobs[runs[0]["id"]][0]["conclusion"] = "failure"
         self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
-        self.sh("switch", "-q", "--detach", old)
+        self.checkout(old)
         said = []
         with self.assertRaises(promote_live.Refused) as refused:
             promote_live.wait_for_checks(old, 60, say=said.append)

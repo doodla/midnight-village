@@ -1,9 +1,8 @@
 part of 'face_content.dart';
 
 /// The team a role is told when it wakes (#341), as the held face draws it:
-/// the team's word over one card per other member, the end board's card with
-/// their name and the team's role; a word in their place when there is
-/// nobody to show.
+/// the team's word over one end-board card each, the viewer's own first where
+/// she is one of them; a word more when there is nobody else.
 @immutable
 class FaceTeam {
   const FaceTeam._(this.role, this.label, this.names, {required this.withYou});
@@ -29,13 +28,31 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
+  /// The line over the cards on "You": the team's word, or "No Werewolves"
+  /// for a Minion with none.
+  Words get heading =>
+      withYou || names.isNotEmpty ? label : NightCopy.noWerewolves;
+
   /// What stands in the cards' place when there are none: "Only you" for a
-  /// role alone, "No one" for a Minion with no Werewolves.
+  /// role alone, "No one" under a copied Minion's text.
   String? get alone => names.isNotEmpty
       ? null
       : withYou
       ? NightCopy.onlyYou
       : NightCopy.noOne;
+
+  /// The page that tells it on "You", [dealt] the viewer's role: her own name
+  /// for it only where the team's word does not say it.
+  FacePage pageFor(RoleId dealt) => FacePage(
+    portrait: RoleFacePortrait(dealt),
+    told: this,
+    tag: withYou ? null : NightCopy.you,
+    name: withYou ? null : dealt.displayName,
+    lines: const [],
+  );
+
+  /// What a screen reader says of it on "You": as drawn there.
+  String get spokenOnYou => heading == label ? spoken : heading;
 
   /// What a screen reader says of it: "Werewolves: You, Ida."
   String get spoken => SpokenCopy.team.fill({

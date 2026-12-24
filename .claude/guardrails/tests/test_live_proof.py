@@ -23,6 +23,7 @@ class TheShortWay(ReleaseRepo):
         self.api: live_proof.Api = self.github
 
     def ask(self, commit: str) -> str:
+        self.checkout(commit)
         proof = live_proof.Proof(promote_live.git, self.api, NAME, self.required)
         return proof.prove(
             commit,
@@ -187,6 +188,11 @@ class TheShortWay(ReleaseRepo):
         )
         proof = live_proof.Proof(promote_live.git, self.api, NAME, self.required)
         self.github.live_check(side)
+        self.checkout(merge)
+        with self.assertRaisesRegex(live_proof.Doubt, "not on one line"):
+            proof.prove(merge, self.first, side, self.floor)  # a commit not here
+        self.sh("push", "-q", "origin", f"{side}:refs/heads/aside")
+        self.checkout(merge)
         for server, app, says in (
             ("", self.first, "does not exist"),
             (self.first, "", "does not exist"),
