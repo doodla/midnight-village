@@ -4,14 +4,18 @@
 # served twice: with Vercel's isolation headers (Chrome runs the WebAssembly build) and,
 # for the JavaScript build, with main.dart.mjs hidden (the loader falls back to it).
 # usage: tool/playtest/serve.sh   (ports: PLAYTEST_API 8011, PLAYTEST_WASM 8012, PLAYTEST_JS 8013)
+# PLAYTEST_H2=8014: the app talks to the server through h2_front.mjs, over HTTP/2 as live.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 api=${PLAYTEST_API:-8011} wasm=${PLAYTEST_WASM:-8012} js=${PLAYTEST_JS:-8013}
+h2=${PLAYTEST_H2:-}
+origin="http://127.0.0.1:$api"
+if [ -n "$h2" ]; then origin="https://127.0.0.1:$h2"; fi
 out="$root/frontend/build/playtest_web"
-stamp="$(git -C "$root" rev-parse HEAD:frontend)-$api"
+stamp="$(git -C "$root" rev-parse HEAD:frontend)-$origin"
 if [ "$(cat "$out/.stamp" 2>/dev/null)" != "$stamp" ]; then
   (cd "$root/frontend" && "$root/tool/heavy.py" --name playtest-build -- flutter build web --wasm --release \
-    --no-web-resources-cdn --dart-define=ENV=prod --dart-define=API_ORIGIN="http://127.0.0.1:$api" \
+    --no-web-resources-cdn --dart-define=ENV=prod --dart-define=API_ORIGIN="$origin" \
     --dart-define=BUILD_COMMIT= --output "$out")
   echo "$stamp" > "$out/.stamp"
 fi
@@ -40,4 +44,10 @@ for port in "$wasm" "$js"; do
   uv run --quiet --no-project python -I "$app_server" serve "$out" "$port" "$iso" &
   servers+=($!)
 done
+if [ -n "$h2" ]; then
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=127.0.0.1 \
+    -keyout "$out/../playtest_h2.key" -out "$out/../playtest_h2.crt" 2>/dev/null
+  node "$root/tool/playtest/h2_front.mjs" "$h2" "$api" "$out/../playtest_h2.key" "$out/../playtest_h2.crt" &
+  servers+=($!)
+fi
 wait
