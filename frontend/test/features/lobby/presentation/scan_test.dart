@@ -566,11 +566,13 @@ void main() {
       expect(setup.scanners.single.disposed, isTrue);
       expect(container.read(scanSessionProvider).open, isFalse);
 
-      // The player is at no table again: 01, with no camera and no scanner.
+      // Their seat is freed, and they leave: 01, with no camera and no scanner.
       setup.lobby = null;
       setup.viewerId = null;
       setup.answerTable();
       container.invalidate(myTableProvider);
+      await setup.settle(tester);
+      await pressLikeAFinger(tester, find.text(CommonCopy.leave));
       await setup.settle(tester);
       expect(find.text(JoinCopy.joinTable), findsOneWidget);
       expect(find.byType(ScanView), findsNothing);

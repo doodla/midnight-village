@@ -100,6 +100,15 @@ class TableSendings extends Notifier<TableSending?> {
   /// Taps that ended with no answer: a copy may still have landed.
   final _doubted = <(TableTap, String)>{};
 
+  /// The table this phone left last, by its own Leave.
+  String? _left;
+
+  /// Whether this phone's own Leave from table [code] is on its way or done.
+  bool leaves(String code) =>
+      _left == code || (_now?.tap == TableTap.leave && _now?.code == code);
+
+  void hasLeft(String code) => _left = code;
+
   @override
   TableSending? build() {
     ref.onDispose(() => _now?.drop());
@@ -257,10 +266,12 @@ class TableSendings extends Notifier<TableSending?> {
   void dropAll() {
     _now?.drop();
     _doubted.clear();
+    _left = null;
   }
 
   /// The server says table [code] is gone (404).
   void tableGone(String code) {
+    _left = code;
     if (_now case final record? when record.code == code) {
       record.settled(_Reply.of(record.tap == TableTap.leave ? true : null));
     }
@@ -356,6 +367,7 @@ class TableSendings extends Notifier<TableSending?> {
             _player == player &&
             !_tooOld(record),
       );
+      if (value == true) _left = record.code;
       // It landed after the player went on: where the phone sits is read.
       if (record.dropped && ref.mounted && _player == player) askWhere(ref);
       record.isAnswered = true;
@@ -393,6 +405,7 @@ class TableSendings extends Notifier<TableSending?> {
       try {
         final left = await _hasLeft(record);
         if (record.isOver || left == null) return;
+        if (left) _left = record.code;
         final waited = record.waiting > 0;
         record.settled(_Reply.of(left));
         if (!waited && ref.mounted) askWhere(ref);
@@ -444,6 +457,7 @@ class TableSendings extends Notifier<TableSending?> {
     switch (record.tap) {
       case TableTap.leave:
         if (_leftBy(record, now) case final left?) {
+          if (left) _left = record.code;
           record.settled(_Reply.of(left));
         }
       case TableTap.start:

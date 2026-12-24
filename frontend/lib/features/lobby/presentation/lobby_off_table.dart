@@ -40,8 +40,21 @@ mixin _LobbyOffTable on _$LobbyNotifier {
       }
       _seatRev = (table: table, rev: rev);
     }
+    final sat = !_offTable;
     _offTable = told.players.every((p) => p.id != me);
+    if (_offTable && sat) _askIfFreed();
     if (_offTable && !read) _toldOff++;
+  }
+
+  /// Off the table with no Leave of this phone's: the host freed the seat.
+  /// `/me/table/` moves the phone on (`JoinFlow.seatGone`).
+  void _askIfFreed() {
+    if (ref.read(tableSendingsProvider.notifier).leaves(code)) return;
+    // After the change that said so is applied (never inside a build).
+    Timer.run(() {
+      if (!ref.mounted || !_offTable) return;
+      askWhere(ref, settledBy: (table) => table?.lobbyCode != code);
+    });
   }
 
   /// This phone's leave was answered. Word of it heard since the tap

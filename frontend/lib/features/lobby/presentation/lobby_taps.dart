@@ -359,6 +359,25 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
         : null;
   }
 
+  /// Frees [player]'s seat (host only). The table moved meanwhile (a game was
+  /// dealt, another host): it is read, and nothing is said. Throws when no
+  /// answer came.
+  Future<void> takeOff(LobbyPlayer player) async {
+    final service = ref.read(lobbyServiceProvider);
+    try {
+      final answer = await _hostAction(
+        () => playerRequest((door) => service.takeOff(door, code, player)),
+      );
+      if (ref.mounted) _showServer(_adopt(answer));
+    } on NoLongerHostException {
+      return;
+    } catch (e) {
+      if (!serverAnswered(e)) rethrow;
+      logger.d('The seat was not freed ($e)');
+      await refreshLobby();
+    }
+  }
+
   /// Leaves the table: sent until it is answered ([TableSendings]). Done when
   /// the server says so, and also when it says this phone is not at the table
   /// (an earlier copy reached it) or that the table is gone (the last one out
@@ -378,6 +397,7 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
     } catch (e) {
       if (e is NotFoundException ||
           (e is ValidationException && e.code == _notAMember)) {
+        ref.read(tableSendingsProvider.notifier).hasLeft(code);
         return true;
       }
       if (!serverAnswered(e)) rethrow;

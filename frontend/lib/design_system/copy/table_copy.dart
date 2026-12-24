@@ -37,6 +37,10 @@ abstract final class TableCopy {
   /// keeps the table): one stray tap must not hand the table away.
   static const stay = Words._('Stay');
 
+  /// On the slip a tap on a friend's house hangs from their name: their seat
+  /// is free again, and they may sit down again.
+  static const freeSeat = Template("Free {name}'s seat");
+
   /// Beside a practice player's name (a seat the server plays, switched on
   /// by the host's long press on 03's "Players"), at the table and in the
   /// vote, for everyone.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 
@@ -323,6 +325,12 @@ extension PracticeSeats on LobbyState {
   /// Who sits at the table as this phone shows it: the people, and the
   /// practice players with the changes on their way.
   int get seatedCount => players.length - practiceSeated + practiceCount;
+
+  /// Whether the server seats nobody more; a practice player makes room for
+  /// a friend.
+  bool get isFull =>
+      players.where((p) => !p.practice).length >=
+      math.min(table.seats ?? maxPlayers, maxPlayers);
 
   /// The most that may sit: the server's, or, before it has said (the switch
   /// on its way) or while a new number is on its way, every seat no person

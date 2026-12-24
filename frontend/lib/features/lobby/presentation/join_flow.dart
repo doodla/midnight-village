@@ -36,6 +36,8 @@ class JoinFlowState {
     this.goThere = false,
     this.seatUnread = false,
     this.door,
+    this.freed = false,
+    this.sitting = false,
   });
 
   /// The way in on its way ([JoinWay.start] or [JoinWay.join]).
@@ -59,6 +61,12 @@ class JoinFlowState {
   /// The code of the table this player waits at: it plays now, and seats
   /// them at its next game ([JoinFlow.knock]).
   final String? door;
+
+  /// They sat at [door] and their seat was freed: nothing is asked for them,
+  /// their own tap sits them down again ([JoinFlow.sitAgain]), [sitting]
+  /// while it goes; [retry] when it got no answer.
+  final bool freed;
+  final bool sitting;
 }
 
 enum JoinWay { start, join }
@@ -146,8 +154,9 @@ class JoinFlow extends _$JoinFlow {
   JoinFlowState build() {
     final storage = ref.read(tabStorageProvider);
     listenSelf((before, now) {
-      final door = now.door;
-      if (door == before?.door) return;
+      // One whose seat was freed is not seated again by a reload.
+      final door = now.freed ? null : now.door;
+      if (door == (before?.freed ?? false ? null : before?.door)) return;
       door == null
           ? storage.remove(joinDoorKey)
           : storage.write(joinDoorKey, door);
@@ -228,6 +237,71 @@ class JoinFlow extends _$JoinFlow {
       }
       state = said;
       return true;
+    }
+  }
+
+  /// `/me/table/` no longer names table [code], where this phone sat. Not by
+  /// its own Leave, and the table still there with room: its seat was freed,
+  /// and it says so. (A table that plays is found at the tap: the wait for
+  /// its next game.)
+  Future<void> seatGone(String code) async {
+    if (state.busy != null ||
+        state.door != null ||
+        ref.read(tableSendingsProvider.notifier).leaves(code)) {
+      return;
+    }
+    state = JoinFlowState(door: code, freed: true);
+    bool here() => ref.mounted && state.freed && state.door == code;
+    try {
+      final lobby = await ref.read(lobbyServiceProvider).fetchLobby(code);
+      if (here() && lobby.status == 'waiting' && lobby.isFull) {
+        state = const JoinFlowState(banner: BannerCopy.lobbyFull);
+      }
+    } on NotFoundException {
+      if (here()) doorGone();
+    } catch (e) {
+      logger.d('The table left is not read ($e)');
+    }
+  }
+
+  /// "Sit down again" after the seat was freed: the player's own Join.
+  Future<void> sitAgain() async {
+    final code = state.door;
+    final auth = ref.read(authProvider);
+    if (code == null ||
+        !state.freed ||
+        state.sitting ||
+        auth is! AuthAuthenticated) {
+      return;
+    }
+    bool here() => ref.mounted && state.freed && state.door == code;
+    state = JoinFlowState(door: code, freed: true, sitting: true);
+    try {
+      final lobby = await playerRequest(
+        (door) => _join(door, code),
+        wanted: here,
+      );
+      if (!here()) {
+        await _giveBack(code);
+        return;
+      }
+      ref.read(tableSendingsProvider.notifier).dropAll();
+      await _seated(auth.user.id, lobby);
+    } on NoLongerWanted {
+      return;
+    } catch (e) {
+      final said = _bannerFor(e);
+      if (!here()) {
+        if (said.retry) await _giveBack(code);
+      } else if (_codeOf(e) == 'lobby_closed') {
+        state = JoinFlowState(door: code);
+      } else if (said.retry) {
+        state = JoinFlowState(door: code, freed: true, retry: true);
+      } else if (e is NotFoundException) {
+        doorGone();
+      } else {
+        state = said;
+      }
     }
   }
 

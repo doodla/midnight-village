@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,7 @@ import '../../game/presentation/shell/table_shell.dart';
 import '../../game/presentation/new_build_provider.dart';
 import '../../game/presentation/table_screen.dart' show tableScreenProvider;
 import 'door_screen.dart';
+import 'freed_seat_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
 import 'where_am_i_provider.dart';
@@ -58,7 +61,8 @@ class HomeGate extends ConsumerWidget {
       // own change in place (the opening's village is 01's).
       child: SceneSwitcher<Type>(
         stage: switch (screen) {
-          TableShell() || DoorScreen() => screen.runtimeType,
+          TableShell() => TableShell,
+          DoorScreen() || FreedSeatScreen() => DoorScreen,
           _ => HomeGate,
         },
         changeBetween: _crossfade,
@@ -79,9 +83,13 @@ class HomeGate extends ConsumerWidget {
     // follows, must not be dropped between 01 and the table's shell (a second
     // read, and the opening shown for it, between 01 and 02).
     if (auth is AuthAuthenticated) {
-      ref.listen(myTableProvider, (_, table) {
+      ref.listen(myTableProvider, (was, table) {
         if (table.value != null) {
           ref.read(joinFlowProvider.notifier).atTable();
+        } else if (was?.value case final left? when table.hasValue) {
+          unawaited(
+            ref.read(joinFlowProvider.notifier).seatGone(left.lobbyCode),
+          );
         }
       });
       // 01's last failure ("Not sent.", a refusal) belongs to 01: once the
@@ -102,11 +110,16 @@ class HomeGate extends ConsumerWidget {
     // The table asked for plays now: waiting for its next game, until this
     // phone sits at a table.
     final door = ref.watch(joinFlowProvider.select((f) => f.door));
+    final freed = ref.watch(joinFlowProvider.select((f) => f.freed));
     if (door != null &&
         auth is AuthAuthenticated &&
         (link == null || link == door) &&
         ref.watch(myTableProvider.select((t) => t.value)) == null) {
-      return (BackRule.leavesApp, 'door', DoorScreen(code: door));
+      return (
+        BackRule.leavesApp,
+        'door',
+        freed ? const FreedSeatScreen() : DoorScreen(code: door),
+      );
     }
     // A way in worked and the seat cannot be read yet: the opening says so
     // (never 01 again, whose buttons ask for a second seat).

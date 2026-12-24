@@ -108,17 +108,51 @@ class _DoorScreenState extends ConsumerState<DoorScreen>
 
 /// [DoorScreen] drawn from plain values.
 class DoorView extends StatelessWidget {
-  const DoorView({
+  DoorView({
     super.key,
     required this.name,
-    this.asking = DoorAsking.on,
-    required this.onAgain,
+    DoorAsking asking = DoorAsking.on,
+    required VoidCallback onAgain,
     required this.onLeave,
-  });
+  }) : line = JoinCopy.nextGame,
+       under = switch (asking) {
+         DoorAsking.on => null,
+         // Lost, the table is asked on by itself: the screen's lantern says
+         // it.
+         DoorAsking.lost => const LostSign(spoken: BannerCopy.offline),
+         DoorAsking.stopped => Semantics(
+           container: true,
+           liveRegion: true,
+           child: SecondaryButton(
+             label: BannerCopy.tryAgain,
+             size: ButtonSize.compact,
+             onPressed: onAgain,
+           ),
+         ),
+       };
+
+  /// Their seat was freed: one tap sits them down again.
+  DoorView.freed({
+    super.key,
+    required this.name,
+    bool sitting = false,
+    bool notSent = false,
+    required VoidCallback onSit,
+    required this.onLeave,
+  }) : line = JoinCopy.seatEmpty,
+       under = SecondaryButton(
+         label: notSent ? BannerCopy.tryAgain : JoinCopy.sitAgain,
+         size: ButtonSize.compact,
+         busy: sitting,
+         onPressed: onSit,
+       );
 
   final String name;
-  final DoorAsking asking;
-  final VoidCallback onAgain;
+  final Words line;
+
+  /// Under the line; its room is always there, so nothing moves when it
+  /// comes.
+  final Widget? under;
   final VoidCallback onLeave;
 
   /// The picture comes down to the line and Leave, clear of them at the
@@ -168,31 +202,17 @@ class DoorView extends StatelessWidget {
               header: true,
               liveRegion: true,
               child: FitWords(
-                JoinCopy.nextGame,
+                line,
                 noWidow: true,
                 textAlign: TextAlign.center,
                 style: type.headline.copyWith(color: context.ground.text),
               ),
             ),
-            // Its room is always there, so nothing moves when it comes. Lost,
-            // the table is asked on by itself: the screen's lantern says it.
             ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: PaperScrap.touchHeight,
               ),
-              child: switch (asking) {
-                DoorAsking.on => null,
-                DoorAsking.lost => const LostSign(spoken: BannerCopy.offline),
-                DoorAsking.stopped => Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: SecondaryButton(
-                    label: BannerCopy.tryAgain,
-                    size: ButtonSize.compact,
-                    onPressed: onAgain,
-                  ),
-                ),
-              },
+              child: under,
             ),
           ],
         ),

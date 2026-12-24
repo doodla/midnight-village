@@ -37,6 +37,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
+import 'friend_offer.dart';
 import 'friend_street.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
@@ -90,6 +91,10 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   /// 02's Leave: busy in the frame of the tap and until the phone is off the
   /// table (01 is named), its failure its own (`Pending`).
   final _leave = Pending();
+
+  /// The seat the host frees, and whose slip hangs now.
+  final _free = Pending();
+  int? _offered;
   var _copied = false;
 
   /// What sends Start and Leave: it outlives this screen.
@@ -100,6 +105,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     super.initState();
     _sendings = ref.read(tableSendingsProvider.notifier);
     _leave.addListener(_leaveChanged);
+    _free.addListener(_leaveChanged);
     // A Leave tapped on the end board, on its way or lost: this screen's now.
     final going = ref.read(tableSendingsProvider);
     if (going != null && going.tap == TableTap.leave) {
@@ -122,6 +128,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     scheduleMicrotask(() => sendings.stop(TableTap.start));
     _dealt?.close();
     _leave.dispose();
+    _free.dispose();
     super.dispose();
   }
 
@@ -160,11 +167,17 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       dealing: _dealing,
       leaving: _leave.busy,
       notSent: lobby.notSent,
-      leaveFailure: _leave.failure,
+      leaveFailure: _leave.failure ?? _free.failure,
+      offered: _offered,
+      freeing: _free.busy,
+      onOffer: (id) => setState(() => _offered = id),
+      onFree: (friend) => unawaited(_freeSeat(notifier, friend)),
       copied: _copied,
       onRetry: () {
         if (_leave.failed) {
           unawaited(_leave.retry());
+        } else if (_free.failed) {
+          unawaited(_free.retry());
         } else {
           unawaited(notifier.retry());
         }
@@ -233,6 +246,11 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     });
     await notifier.deal();
     if (mounted) setState(() => _dealing = false);
+  }
+
+  Future<void> _freeSeat(LobbyNotifier notifier, LobbyPlayer friend) async {
+    await _free.run(() => notifier.takeOff(friend));
+    if (mounted && _offered == friend.id) setState(() => _offered = null);
   }
 
   void _leaveTable(String code, {bool lost = false}) {

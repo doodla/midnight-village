@@ -158,6 +158,26 @@ class LobbyService {
     }
   }
 
+  /// The host frees [player]'s seat: POST /lobbies/<code>/take-off/ with
+  /// `{"user_id", "joined_at"}` (this stay of theirs: one who sat down again
+  /// since keeps the seat, so it is safe to send twice). Answers the whole
+  /// lobby; 403 for a non-host, 409 while a game runs.
+  Future<LobbyState> takeOff(Door door, String code, LobbyPlayer player) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/take-off/',
+        data: {
+          'user_id': player.id,
+          'joined_at': player.joinedAt.toUtc().toIso8601String(),
+        },
+      );
+      return _parseLobbyResponse(response);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   /// Starts the game from the lobby (host only).
   ///
   /// POST /onuw/lobbies/<code>/start/

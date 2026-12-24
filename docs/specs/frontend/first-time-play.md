@@ -212,6 +212,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Every friend is a house on a street (`FriendStreet`): lit with their sign as they sit down, a dark one a seat still
   waited for. No seat left: the code to read aloud, no QR code, no Share.
 - A dropped member's house dims, with no words; a host handover changes that phone's layout, with no words.
+- The host taps a friend's house, lit or not: one slip (`TableCopy.freeSeat`) hangs from their name; a tap on it frees the
+  seat, one elsewhere puts it away. That phone: `JoinCopy.seatEmpty`, `JoinCopy.sitAgain`; nothing by itself.
 - A practice player's name carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 

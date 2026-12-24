@@ -26,6 +26,10 @@ class AtTableView extends StatelessWidget {
     this.onDeal,
     this.onLeave,
     this.onGoHome,
+    this.offered,
+    this.freeing = false,
+    this.onOffer,
+    this.onFree,
     this.dress,
   });
 
@@ -45,7 +49,8 @@ class AtTableView extends StatelessWidget {
   final bool leaving;
   final bool notSent;
 
-  /// Why the server refused this phone's leave (its words, from copy).
+  /// Why this phone's leave, or the seat it frees, did not go (its words,
+  /// from copy).
   final RequestFailure? leaveFailure;
   final bool copied;
   final VoidCallback? onRetry;
@@ -58,7 +63,28 @@ class AtTableView extends StatelessWidget {
   final VoidCallback? onLeave;
   final VoidCallback? onGoHome;
 
+  /// The friend whose seat the host may free: a slip hangs from their name.
+  /// [onOffer] brings another's (null: puts it away), [onFree] is the slip.
+  final int? offered;
+  final bool freeing;
+  final ValueChanged<int?>? onOffer;
+  final ValueChanged<LobbyPlayer>? onFree;
+
   bool get _host => lobby.hostId == viewerId;
+
+  /// Whether the host may free [player]'s seat now.
+  bool _mayFree(LobbyPlayer player) =>
+      _host &&
+      onOffer != null &&
+      player.id != viewerId &&
+      !player.practice &&
+      !dealing &&
+      !leaving &&
+      !lobby.tableClosed &&
+      lobby.startedGameId == null;
+
+  LobbyPlayer? get _offered =>
+      lobby.players.where((p) => p.id == offered && _mayFree(p)).firstOrNull;
 
   @override
   Widget build(BuildContext context) => DressScope(
@@ -76,11 +102,8 @@ class AtTableView extends StatelessWidget {
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
-    // The server seats nobody past either number; a practice player makes
-    // room for a friend.
-    final full =
-        lobby.players.where((p) => !p.practice).length >=
-        math.min(seats ?? lobby.maxPlayers, lobby.maxPlayers);
+    final full = lobby.isFull;
+    final freed = _offered;
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
     // is asked while a deal or a leave is on its way.
@@ -143,6 +166,19 @@ class AtTableView extends StatelessWidget {
                 key: const ValueKey('street'),
                 fewest: minSeats,
                 seats: seats,
+                onTap: (friend) =>
+                    onOffer?.call(friend.id == offered ? null : friend.id),
+                offer: freed == null
+                    ? null
+                    : FriendOffer(
+                        id: freed.id,
+                        label: TableCopy.freeSeat.fill({
+                          'name': freed.displayName,
+                        }),
+                        busy: freeing,
+                        onTap: () => onFree?.call(freed),
+                        onAway: () => onOffer?.call(null),
+                      ),
                 friends: [
                   for (final player in lobby.players)
                     StreetFriend(
@@ -155,11 +191,20 @@ class AtTableView extends StatelessWidget {
                       away:
                           player.id != viewerId &&
                           (!player.connected || away.contains(player.id)),
+                      taps: _mayFree(player),
                     ),
                 ],
               ),
               // The game as set up, face up for everyone; the host's opens 03.
-              _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
+              // It steps back while the slip hangs over it.
+              StepsBack(
+                on: freed != null,
+                child: _SetupPanel(
+                  lobby: lobby,
+                  host: host,
+                  onEdit: onEditDeck,
+                ),
+              ),
               // A guest has no main button: Leave is a quiet word right under
               // what there is to see, not alone at the foot of an empty screen.
               if (!host)

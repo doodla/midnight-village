@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show immutable, listEquals;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
@@ -14,43 +14,16 @@ import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/paper_piece.dart';
 import '../../../design_system/primitives/twine.dart';
 import '../../../design_system/primitives/you_tag.dart';
-import '../../../design_system/skin/art_set.dart';
 import '../../../design_system/skin/dress_style.dart';
 import '../../../design_system/skin/skin.dart';
 import '../../../design_system/village/friend_house.dart';
+import 'friend_offer.dart';
+import 'street_friend.dart';
 import 'street_ground.dart';
 import 'street_hang.dart';
 import 'street_plan.dart';
 
-/// A friend at the table, as the street shows them.
-@immutable
-class StreetFriend {
-  const StreetFriend({
-    required this.id,
-    required this.name,
-    required this.token,
-    this.own = false,
-    this.practice = false,
-    this.away = false,
-  });
-
-  final int id;
-  final String name;
-  final TokenId? token;
-  final bool own;
-  final bool practice;
-
-  /// Their phone dropped: the light burns low, sign and name stay.
-  final bool away;
-
-  /// Whether [other] looks the same on the street, their light aside.
-  bool looksLike(StreetFriend other) =>
-      id == other.id &&
-      name == other.name &&
-      token == other.token &&
-      own == other.own &&
-      practice == other.practice;
-}
+export 'street_friend.dart';
 
 /// Everyone at the table as a street: a house each, wall to wall, their window
 /// lit with their sign in it and their name on a slip at its foot. A dark house
@@ -63,6 +36,8 @@ class FriendStreet extends StatefulWidget {
     required this.friends,
     required this.fewest,
     this.seats,
+    this.onTap,
+    this.offer,
   });
 
   final List<StreetFriend> friends;
@@ -72,6 +47,12 @@ class FriendStreet extends StatefulWidget {
 
   /// The number the table is set for, if any.
   final int? seats;
+
+  /// A friend who [StreetFriend.taps] was tapped, house or name.
+  final ValueChanged<StreetFriend>? onTap;
+
+  /// What hangs from one friend's name now.
+  final FriendOffer? offer;
 
   @override
   State<FriendStreet> createState() => _FriendStreetState();
@@ -222,18 +203,26 @@ class _FriendStreetState extends State<FriendStreet> {
         _places.removeWhere(
           (key, _) => key >= 0 && !places.any((f) => f?.id == key),
         );
+        final offered = places.indexWhere(
+          (f) => f != null && f.id == widget.offer?.id,
+        );
         final rows = Column(
           // A lower name is nearer to its own house than to the next row's.
           spacing: plan.twoHeights ? Space.md : Space.xs,
           children: [
             for (final (from, to) in plan.rowsOf(places.length))
-              _StreetRow(
-                index: from,
-                places: places.sublist(from, to),
-                plan: plan,
-                lightOf: _lightOf,
-                arrives: _arriving.contains,
-                keep: _keep,
+              StepsBack(
+                on: offered >= 0 && from > offered,
+                child: _StreetRow(
+                  index: from,
+                  places: places.sublist(from, to),
+                  plan: plan,
+                  lightOf: _lightOf,
+                  arrives: _arriving.contains,
+                  keep: _keep,
+                  onTap: widget.onTap,
+                  offer: widget.offer,
+                ),
               ),
           ],
         );
@@ -273,6 +262,8 @@ class _StreetRow extends StatelessWidget {
     required this.lightOf,
     required this.arrives,
     required this.keep,
+    required this.onTap,
+    required this.offer,
   });
 
   /// The row's first place in the street.
@@ -282,6 +273,12 @@ class _StreetRow extends StatelessWidget {
   final HouseLight Function(StreetFriend? friend) lightOf;
   final bool Function(int? id) arrives;
   final _Place Function(int key, _Place place) keep;
+  final ValueChanged<StreetFriend>? onTap;
+  final FriendOffer? offer;
+
+  /// Where the slip of the [k]th place ends, from the row's top.
+  double _end(double tallest, StreetHang hang, List<Size?> slips, int k) =>
+      tallest + Space.xxs + hang.drops[k] + (slips[k]?.height ?? 0);
 
   @override
   Widget build(BuildContext context) {
@@ -294,6 +291,9 @@ class _StreetRow extends StatelessWidget {
         friend == null ? null : _Place.slipSize(context, friend, plan),
     ];
     final hang = StreetHang.of(slips, plan);
+    final low = [
+      for (var k = 0; k < places.length; k++) _end(tallest, hang, slips, k),
+    ].reduce(math.max);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -313,18 +313,31 @@ class _StreetRow extends StatelessWidget {
               SizedBox(
                 key: ValueKey(_keyOf(k)),
                 width: plan.place,
-                child: keep(
-                  _keyOf(k),
-                  _Place(
-                    friend: friend,
-                    light: lightOf(friend),
-                    arrives: arrives(friend?.id),
-                    shape: _shape(k),
-                    plan: plan,
-                    street: tallest,
-                    slip: slips[k]?.width ?? 0,
-                    drop: hang.drops[k],
-                    shift: hang.shifts[k],
+                child: OfferedPlace(
+                  onTap: friend != null && friend.taps && onTap != null
+                      ? () => onTap!(friend)
+                      : null,
+                  offer: friend != null && offer?.id == friend.id
+                      ? offer
+                      : null,
+                  name: Offset(
+                    plan.place / 2 + hang.shifts[k],
+                    _end(tallest, hang, slips, k),
+                  ),
+                  low: low,
+                  child: keep(
+                    _keyOf(k),
+                    _Place(
+                      friend: friend,
+                      light: lightOf(friend),
+                      arrives: arrives(friend?.id),
+                      shape: _shape(k),
+                      plan: plan,
+                      street: tallest,
+                      slip: slips[k]?.width ?? 0,
+                      drop: hang.drops[k],
+                      shift: hang.shifts[k],
+                    ),
                   ),
                 ),
               ),

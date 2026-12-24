@@ -21,6 +21,10 @@ abstract final class JoinCopy {
   /// Joined while the table plays: seated by itself when it can be.
   static const nextGame = Words._("You're in the next game");
 
+  /// The host freed this friend's seat, whether they had gone or not.
+  static const seatEmpty = Words._('Your seat is empty');
+  static const sitAgain = Words._('Sit down again');
+
   /// Only in an Android browser, at the foot: a quiet link to the app's file.
   static const getApp = Words._('Get the app');
 }
