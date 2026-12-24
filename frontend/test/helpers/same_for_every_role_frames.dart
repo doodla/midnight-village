@@ -64,15 +64,13 @@ class _Target {
 
 /// One element of a frame, as recorded (words not yet written as names).
 class _Line {
-  const _Line(
+  _Line(
     this.depth,
     this.kind,
     this.box,
     this.what, {
     this.rect,
-    this.parts = const {},
-    this.ink,
-    this.shows = const {},
+    this.says = const _Says(),
     this.cast = EdgeInsets.zero,
   });
 
@@ -84,6 +82,23 @@ class _Line {
   /// Where it is on the screen (for the pixels it covers).
   final Rect? rect;
 
+  /// What its widget alone says.
+  final _Says says;
+  Map<String, String> get parts => says.parts;
+  String? get ink => says.ink;
+  Set<String> get shows => says.shows;
+
+  /// How far past [rect] it paints, for the Volatiles it shows
+  /// ([Volatile.cast]).
+  final EdgeInsets cast;
+
+  late final String raw = '$depth|$kind|$box$what|$parts';
+}
+
+/// What a widget alone says of its part: read once (a widget never changes).
+class _Says {
+  const _Says({this.parts = const {}, this.ink, this.shows = const {}});
+
   /// Per Volatile, the words this part is drawn for.
   final Map<String, String> parts;
 
@@ -92,13 +107,16 @@ class _Line {
 
   /// The Volatiles whose [Volatile.shownBy] names it.
   final Set<String> shows;
-
-  /// How far past [rect] it paints, for the Volatiles it shows
-  /// ([Volatile.cast]).
-  final EdgeInsets cast;
-
-  String get raw => '$depth|$kind|$box$what|$parts';
 }
+
+/// A box's four corners on the screen, as written and as a rect.
+typedef _Placed = ({
+  Size size,
+  Offset origin,
+  List<Offset> corners,
+  String box,
+  Rect rect,
+});
 
 /// A frame's pixels, in tiles [size] of its pixels wide, each a hash.
 class _Tiles {
@@ -145,7 +163,6 @@ class _Frame {
   final Map<String, String> words;
   _Tiles? pixels;
   ui.Image? image;
-  late final String raw = lines.map((l) => l.raw).join('\n');
 }
 
 /// What one phone did: its frames, its tappable parts at rest (the opening's
@@ -446,10 +463,61 @@ class _Recorder {
     null => [tester.binding.rootElement!],
   };
 
+  /// The line each part last had: a part that is as it was keeps it, so it
+  /// is written, and compared, once.
+  final _lastLine = Expando<_Line>();
+  final _says = Expando<_Says>();
+  final _places = Expando<_Placed>();
+
+  _Says _saysOf(Widget w) => _Says(
+    parts: {
+      for (final MapEntry(:key, :value) in same.volatile.entries)
+        if (value.drawnFor?.call(w) case final words? when words.isNotEmpty)
+          key: words,
+    },
+    ink: switch (w) {
+      RichText() => w.text.toPlainText(),
+      ArtPicture() => w.image.path,
+      _ => null,
+    },
+    shows: {
+      for (final MapEntry(:key, :value) in same.volatile.entries)
+        if (value.shownBy?.call(w) ?? false) key,
+    },
+  );
+
+  /// Where [object] is, written from [origin]: anew only when it moved.
+  _Placed _placed(RenderBox object, Offset origin) {
+    final s = object.size;
+    final corners = _corners(object);
+    if (_places[object] case final was?
+        when was.size == s &&
+            was.origin == origin &&
+            listEquals(was.corners, corners)) {
+      return was;
+    }
+    String at(Offset p) {
+      final o = p - origin;
+      return '(${o.dx.toStringAsFixed(1)}, ${o.dy.toStringAsFixed(1)})';
+    }
+
+    return _places[object] = (
+      size: s,
+      origin: origin,
+      corners: corners,
+      box:
+          '${s.width.toStringAsFixed(1)}x${s.height.toStringAsFixed(1)} '
+          'at ${corners.take(3).map(at).join(' ')}; ',
+      rect: _rectOf(object),
+    );
+  }
+
   List<_Line> _lines() {
     _toScreen.clear();
+    _rects.clear();
+    _drawnFrom.clear();
     final roots = _roots;
-    if (roots.isEmpty) return const [_Line(0, 'nothing', '', '')];
+    if (roots.isEmpty) return [_Line(0, 'nothing', '', '')];
     final origin = same.under == null
         ? Offset.zero
         : _corner(roots.first.renderObject, Offset.zero);
@@ -460,60 +528,45 @@ class _Recorder {
       var box = '';
       Rect? rect;
       if (object == null) {
-        if (e.renderObject case final RenderBox made
+        if (_objectOf(e) case final RenderBox made
             when made.hasSize && made.attached) {
           rect = _rectOf(made);
         }
       }
       if (object is RenderBox && object.hasSize && object.attached) {
-        final s = object.size;
-        final corners = [
-          for (final p in [
-            Offset.zero,
-            Offset(s.width, 0),
-            Offset(0, s.height),
-            Offset(s.width, s.height),
-          ])
-            _corner(object, p),
-        ];
-        String at(Offset p) {
-          final o = p - origin;
-          return '(${o.dx.toStringAsFixed(1)}, ${o.dy.toStringAsFixed(1)})';
-        }
-
-        box =
-            '${s.width.toStringAsFixed(1)}x${s.height.toStringAsFixed(1)} '
-            'at ${corners.take(3).map(at).join(' ')}; ';
-        rect = _rectOf(object);
+        final placed = _placed(object, origin);
+        box = placed.box;
+        rect = placed.rect;
       }
-      out.add(
-        _Line(
-          depth,
-          w.runtimeType.toString(),
-          box,
-          _what(w, object),
-          rect: rect,
-          parts: {
-            for (final MapEntry(:key, :value) in same.volatile.entries)
-              if (value.drawnFor?.call(w) case final words?
-                  when words.isNotEmpty)
-                key: words,
-          },
-          ink: switch (w) {
-            RichText() => w.text.toPlainText(),
-            ArtPicture() => w.image.path,
-            _ => null,
-          },
-          shows: {
-            for (final MapEntry(:key, :value) in same.volatile.entries)
-              if (value.shownBy?.call(w) ?? false) key,
-          },
-          cast: [
-            for (final value in same.volatile.values)
-              if (value.shownBy?.call(w) ?? false) ?value.cast?.call(e),
-          ].fold(EdgeInsets.zero, _wider),
-        ),
-      );
+      final what = _what(w, object);
+      final says = _says[w] ??= _saysOf(w);
+      final cast = says.shows.isEmpty
+          ? EdgeInsets.zero
+          : [
+              for (final key in says.shows) ?same.volatile[key]!.cast?.call(e),
+            ].fold(EdgeInsets.zero, _wider);
+      final before = _lastLine[e];
+      if (before != null &&
+          identical(before.says, says) &&
+          before.depth == depth &&
+          before.box == box &&
+          before.rect == rect &&
+          before.cast == cast &&
+          before.what == what) {
+        out.add(before);
+      } else {
+        out.add(
+          _lastLine[e] = _Line(
+            depth,
+            typeName(w.runtimeType),
+            box,
+            what,
+            rect: rect,
+            says: says,
+            cast: cast,
+          ),
+        );
+      }
       e.visitChildren((child) => walk(child, depth + 1));
     }
 
