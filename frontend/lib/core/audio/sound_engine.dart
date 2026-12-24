@@ -29,6 +29,7 @@ class SoundEngine {
       _pathOf,
       _log,
       failed: _failed,
+      audible: () => !_hidden && _backend.state == AudioState.running,
       changed: () => _guard('theme', _reconcile),
     );
   }
@@ -107,22 +108,29 @@ class SoundEngine {
   /// A user gesture, [activates] when it is a user activation (a touch's
   /// pointerup, touchend or click, a key, a mouse's press; not a touch's
   /// pointerdown). Only an activating one opens the output (a context made
-  /// outside one starts suspended and may stay so). Every gesture asks a
+  /// outside one starts suspended and may stay so), and only where the
+  /// browser does not say whether the page has been touched: elsewhere
+  /// [quiet] opens it. Every gesture asks a
   /// stopped output to run again (Chrome on Android suspends it on its own):
   /// `resume()` is cheap and idempotent, and one asked on a pointerdown may
   /// stay pending, so nothing waits on an earlier one. Muted, nothing is
-  /// opened or woken. Never throws.
+  /// opened or woken, nor is the output woken for nothing (no theme wanted
+  /// and no cue in the set). Never throws.
   void gesture({required bool activates}) {
     if (!_started) return;
     _guard('gesture', () {
       _dropIfClosed();
       if (_hidden || _muted) return;
+      final any = _theme.wanted != null || _set.cues.isNotEmpty;
       if (!_backend.isOpen) {
         if (!activates) return;
+        if (_backend.activated != null && !(_closedLogged && any)) return;
         _backend.open(_volume);
         _opened();
       }
-      if (_backend.state != AudioState.running) _resume(activated: activates);
+      if (any && _backend.state != AudioState.running) {
+        _resume(activated: activates);
+      }
       _settle();
     });
   }
@@ -138,6 +146,7 @@ class SoundEngine {
       if (!_backend.isOpen) return;
       if (!shown) {
         _idle?.cancel();
+        _theme.cutFades();
         _quiet('suspend', _backend.suspend());
         return;
       }
@@ -174,10 +183,31 @@ class SoundEngine {
     _theme.wanted = variant;
     _guard('theme ${variant?.name}', () {
       _dropIfClosed();
+      _openAhead();
       _reconcile();
       _wake();
       _settle();
     });
+  }
+
+  /// Whether there is nothing left for a [quiet] moment to do.
+  bool get settled => _muted || _backend.isOpen;
+
+  /// A moment with no finger down and no screen changing: the output a theme
+  /// waits for is opened now, so no tap pays for it.
+  void quiet() => _guard('quiet', _openAhead);
+
+  /// A theme wanted with no output yet: opened, on a page that has been
+  /// touched ([AudioBackend.activated]); else its file is fetched ahead.
+  void _openAhead() {
+    if (!_started || _backend.isOpen || _muted || _hidden) return;
+    if (_theme.wanted == null) return;
+    if (_backend.activated != true) {
+      _theme.fetchAhead();
+      return;
+    }
+    _backend.open(_volume);
+    _opened();
   }
 
   void setMuted(bool muted) {
@@ -185,11 +215,15 @@ class SoundEngine {
     _muted = muted;
     _guard('mute', () {
       _dropIfClosed();
+      if (!muted) {
+        _theme.unmute();
+        _openAhead();
+      }
       if (!_backend.isOpen) return;
       final ramp = SoundTiming.seconds(SoundTiming.mute);
       _backend.master(muted ? 0 : _volume, ramp);
       if (muted) {
-        _theme.stop(ramp);
+        _theme.mute(ramp);
       } else {
         for (final file in _set.cues.values) {
           final path = _pathOf(file);
@@ -252,15 +286,15 @@ class SoundEngine {
   }
 
   /// Battery: an output left running renders silence. When nothing can
-  /// sound (muted, or no theme wanted) it is suspended once the mute ramp,
-  /// or the theme's fade out and the longest cue, are over
-  /// ([SoundTiming.idle]); the next gesture or [theme] wakes it.
+  /// sound (muted, or no theme wanted) it is suspended once the mute
+  /// ([SoundTiming.muteSettled]), or the theme's fade out and the longest cue
+  /// ([SoundTiming.idle]), are over; the next gesture or [theme] wakes it.
   void _settle() {
     _idle?.cancel();
     _idle = null;
     if (!_backend.isOpen || _hidden) return;
     if (!_muted && _theme.wanted != null) return;
-    _idle = Timer(_muted ? SoundTiming.mute : SoundTiming.idle, () {
+    _idle = Timer(_muted ? SoundTiming.muteSettled : SoundTiming.idle, () {
       _idle = null;
       _guard('idle', () {
         final quiet = _muted || _theme.wanted == null;
@@ -284,6 +318,7 @@ class SoundEngine {
     if (_hidden) return;
     final Future<void> resumed;
     try {
+      if (_theme.wanted == null) _theme.cutFades();
       resumed = _backend.resume();
     } on Object catch (e) {
       _log('SoundEngine: resume failed: $e');

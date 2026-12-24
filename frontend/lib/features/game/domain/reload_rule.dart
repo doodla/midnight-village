@@ -15,7 +15,7 @@ import 'screen_table.dart';
 /// - On the first screen (01), at once: nobody waits there, and its form is
 ///   kept across the reload.
 /// - On every other screen (the table 02 and the set-up page 03, "You're at
-///   another table.", and a running game: your card 04, the night board, the
+///   another table.", waiting for the next game, and a running game: your card 04, the night board, the
 ///   talk 08, the vote 09, the end board), NEVER because a screen changed or
 ///   a build was learned of or on the timer: friends wait for a table, and a
 ///   restart ("play again") must not stall on a full reload. Only when the
@@ -46,7 +46,8 @@ bool mayReloadNow({
     AppScreen.talk ||
     AppScreen.vote ||
     AppScreen.end ||
-    'elsewhere' => cameBack,
+    'elsewhere' ||
+    'door' => cameBack,
     _ => false,
   };
 }
