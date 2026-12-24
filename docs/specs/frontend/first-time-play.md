@@ -263,6 +263,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back; the count is on it (rule 8).
 - **Soundboard:** a horn beside the button opens a strip of pictures over the board's foot, no words; each plays its
   sound on this phone alone. A touch elsewhere closes it and still does what it does. No horn with this phone's sound off.
+  Until a phone has opened it, its horn swings once when the talk has opened.
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.

@@ -5,6 +5,7 @@ import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -49,10 +50,11 @@ Future<void> _show(
   WidgetTester tester, {
   VoidCallback? onReady,
   bool notSent = false,
+  Set<Cue>? learned,
 }) => pumpSkinned(
   tester,
   ProviderScope(
-    overrides: learnedOverrides({...Cue.values}),
+    overrides: learnedOverrides(learned ?? {...Cue.values}),
     child: TalkView(
       me: GameMe.fromJson(
         sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
@@ -68,13 +70,14 @@ Future<void> _show(
 Future<(FakeAudioBackend, List<int>)> _pump(
   WidgetTester tester, {
   Size size = const Size(360, 640),
+  Set<Cue>? learned,
 }) async {
   final backend = await _sound();
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final ready = <int>[];
-  await _show(tester, onReady: () => ready.add(1));
+  await _show(tester, onReady: () => ready.add(1), learned: learned);
   await tester.pump();
   return (backend, ready);
 }
@@ -180,6 +183,40 @@ void main() {
     await _leave(tester);
     expect(backend.on, isEmpty);
     expect(backend.current, AudioState.suspended);
+  });
+
+  testWidgets('the horn swings once until this phone has opened it, and then '
+      'never again', (tester) async {
+    double lean() {
+      final turn = tester.widget<Transform>(
+        find.descendant(of: _horn, matching: find.byType(Transform)).first,
+      );
+      return turn.transform.entry(1, 0);
+    }
+
+    Future<bool> swings() async {
+      expect(lean(), 0);
+      await tester.pump(Motion.dawn);
+      await tester.pump();
+      await tester.pump(Motion.beat * 0.25);
+      final swung = lean() != 0;
+      await tester.pump(Motion.beat);
+      await tester.pump();
+      expect(lean(), closeTo(0, 1e-9));
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+      return swung;
+    }
+
+    await _pump(tester, learned: {...Cue.values}..remove(Cue.horn));
+    expect(await swings(), isTrue);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    final phone = ProviderScope.containerOf(tester.element(_horn));
+    expect(phone.read(learnedCuesProvider), contains(Cue.horn));
+    await _leave(tester);
+    await _pump(tester);
+    expect(await swings(), isFalse);
+    await _leave(tester);
   });
 
   testWidgets('"Not sent." is never under the strip: it shuts', (tester) async {

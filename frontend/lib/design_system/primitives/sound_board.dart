@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../copy/copy.dart';
+import '../feel/ambient.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../feel/sounds.dart';
 import '../layout/space.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
+import '../teach/learned_store.dart';
 import 'art_picture.dart';
 import 'deckle.dart';
 import 'sound_shapes.dart';
@@ -23,7 +27,7 @@ import 'torn_paper.dart';
 /// barrier, no tap lost. No words, no vibration (a neighbour would feel it),
 /// nothing sent. Where this phone's sound is off, or cannot be, there is no
 /// horn: its place stays empty.
-class SoundBoard extends StatefulWidget {
+class SoundBoard extends ConsumerStatefulWidget {
   const SoundBoard({super.key, this.yields = false});
 
   /// Something the player must see has come where the strip lies (the foot's
@@ -34,16 +38,23 @@ class SoundBoard extends StatefulWidget {
   static const _edge = Space.sm;
 
   @override
-  State<SoundBoard> createState() => _SoundBoardState();
+  ConsumerState<SoundBoard> createState() => _SoundBoardState();
 }
 
-class _SoundBoardState extends State<SoundBoard> {
+class _SoundBoardState extends ConsumerState<SoundBoard> {
   final _strip = OverlayPortalController();
+
+  /// Until this device has opened a strip, the horn swings once
+  /// ([Cue.horn]), when the change that brought its screen is over.
+  Timer? _scene;
+  var _swings = false;
 
   @override
   void initState() {
     super.initState();
     Sounds.boarded.addListener(_left);
+    if (ref.read(learnedCuesProvider).contains(Cue.horn)) return;
+    _scene = Timer(Motion.dawn, () => setState(() => _swings = true));
   }
 
   @override
@@ -64,6 +75,7 @@ class _SoundBoardState extends State<SoundBoard> {
 
   @override
   void dispose() {
+    _scene?.cancel();
     Sounds.boarded.removeListener(_left);
     Sounds.leaveBoard();
     super.dispose();
@@ -73,6 +85,9 @@ class _SoundBoardState extends State<SoundBoard> {
 
   void _open() {
     Sounds.openBoard();
+    _scene?.cancel();
+    _swings = false;
+    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.horn));
     setState(_strip.show);
   }
 
@@ -95,7 +110,11 @@ class _SoundBoardState extends State<SoundBoard> {
               child: TapRegion(
                 groupId: this,
                 onTapOutside: (_) => _close(),
-                child: SoundHorn(open: _strip.isShowing, onTap: _toggle),
+                child: SoundHorn(
+                  open: _strip.isShowing,
+                  swings: _swings,
+                  onTap: _toggle,
+                ),
               ),
             ),
     );
@@ -122,17 +141,30 @@ class _SoundBoardState extends State<SoundBoard> {
 
 /// The horn on its nail, as large as its place lets it be.
 class SoundHorn extends StatelessWidget {
-  const SoundHorn({super.key, required this.open, required this.onTap});
+  const SoundHorn({
+    super.key,
+    required this.open,
+    required this.onTap,
+    this.swings = false,
+  });
 
   /// Whether the strip is open.
   final bool open;
+
+  /// Swings once, there and back, from when this is set.
+  final bool swings;
   final VoidCallback onTap;
+
+  static final _once = AmbientCue();
 
   static const _tallest = 72.0;
 
   /// How far it swings on its nail while the strip is open, away from the
   /// button, in turns.
   static const _raised = -0.03;
+
+  /// How far that one swing goes, in turns.
+  static const _swing = 0.05;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -160,16 +192,39 @@ class SoundHorn extends StatelessWidget {
               child: SizedBox(
                 width: wide,
                 height: wide / shape,
-                child: AnimatedRotation(
-                  turns: open ? _raised : 0,
-                  alignment: Alignment.topCenter,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : Motion.settle,
-                  child: PressSettle(
-                    press: press,
-                    child: ArtPicture(
-                      context.skin.art.end.piece(EndPiece.horn),
+                child: Ambient(
+                  id: 'horn',
+                  still: 0,
+                  period: Motion.beat,
+                  curve: Curves.linear,
+                  reverse: false,
+                  cue: _once,
+                  running: swings,
+                  builder: (context, at, child) => AnimatedBuilder(
+                    animation: at,
+                    builder: (context, child) => Transform.rotate(
+                      angle:
+                          -_swing *
+                          (1 - at.value / 2) *
+                          math.sin(at.value * 2 * math.pi) *
+                          2 *
+                          math.pi,
+                      alignment: Alignment.topCenter,
+                      child: child,
+                    ),
+                    child: child,
+                  ),
+                  child: AnimatedRotation(
+                    turns: open ? _raised : 0,
+                    alignment: Alignment.topCenter,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : Motion.settle,
+                    child: PressSettle(
+                      press: press,
+                      child: ArtPicture(
+                        context.skin.art.end.piece(EndPiece.horn),
+                      ),
                     ),
                   ),
                 ),

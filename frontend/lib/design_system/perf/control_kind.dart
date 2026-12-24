@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../feel/sounds.dart';
 import '../primitives/chips.dart';
 import '../primitives/deck_pile.dart';
 import '../primitives/face_down_card.dart';
@@ -26,7 +27,15 @@ String? _kind(Widget widget) => switch (widget) {
   IconAction() => 'icon_action',
   PaperScrap() => 'scrap',
   SoundSwitch() => 'sound',
-  SoundKey() => 'sound_key',
+  // Which one: what nobody taps goes (counted with the taps, no player named).
+  SoundKey(sound: Sfx(name: 'gasp')) => 'sound_gasp',
+  SoundKey(sound: Sfx(name: 'boo')) => 'sound_boo',
+  SoundKey(sound: Sfx(name: 'crickets')) => 'sound_crickets',
+  SoundKey(sound: Sfx(name: 'drum')) => 'sound_drum',
+  SoundKey(sound: Sfx(name: 'cat')) => 'sound_cat',
+  SoundKey(sound: Sfx(name: 'clock')) => 'sound_clock',
+  SoundKey(sound: Sfx(name: 'door')) => 'sound_door',
+  SoundKey(sound: Sfx(name: 'howl')) => 'sound_howl',
   SoundHorn() => 'horn',
   PresetChip() => 'preset',
   PlayerRow() => 'player_row',
