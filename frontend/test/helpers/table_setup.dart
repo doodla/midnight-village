@@ -268,6 +268,13 @@ class TableSetup {
             : AuthState.authenticated(
                 User(id: viewerId ?? userId ?? 900, displayName: name),
               ));
+    // Today (a saved sign-in's end is a real date), then on the test's clock,
+    // which starts years ago.
+    final opened = DateTime.now();
+    final since = tester.binding.clock.now();
+    DateTime phoneNow() => opened
+        .add(tester.binding.clock.now().difference(since))
+        .add(setup.slept);
     final client = AuthenticatedClient.forTesting(
       dio: http.dio,
       now: () => tester.binding.clock.now().add(setup.slept),
@@ -355,9 +362,7 @@ class TableSetup {
           healTimingProvider.overrideWithValue(healTiming),
           networkReturnsProvider.overrideWithValue(setup._network.stream),
           noNetworkProvider.overrideWithValue(() => setup.noNetwork),
-          clockProvider.overrideWithValue(
-            () => tester.binding.clock.now().add(setup.slept),
-          ),
+          clockProvider.overrideWithValue(phoneNow),
           wakelockServiceProvider.overrideWithValue(
             wakelock ?? FakeWakelockService(),
           ),
