@@ -194,6 +194,14 @@ class DeckViewState extends State<DeckView> {
               id: 'lengths',
               child: _Lengths(lobby: lobby, onLength: widget.onLength),
             ),
+            Glide(
+              id: 'notes',
+              child: Text(
+                DeckCopy.notes,
+                textAlign: TextAlign.center,
+                style: type.caption.copyWith(color: context.ground.text),
+              ),
+            ),
           ],
         ),
       ),

@@ -219,6 +219,7 @@ const _lengths = [
   // The Doppelganger's row (the role's name) and its caption, while the
   // deck holds one.
   DeckCopy.doppelgangerCaption,
+  DeckCopy.notes,
 ];
 
 final screens = <String, Screen>{

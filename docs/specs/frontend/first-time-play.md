@@ -221,6 +221,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
   Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
   explained). No length the page offers can freeze a game (the server's ranges).
+- The page's last line, small and quiet, tells players that notes are kept on their games (`DeckCopy.notes`).
 - **Practice players** (owner, 22 November 2026: a hidden switch, not visible to everyone): holding the word
   `DeckCopy.players` switches them on; nothing on any screen names the gesture; a hold with some seated does nothing,
   so a resting thumb never removes everyone. What to tell the owner: "On the set-up page, press and hold the word
