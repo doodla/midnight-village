@@ -212,9 +212,69 @@ void main() {
             refreshToken: tokenOf(2, refresh),
           ),
       ].wait;
+      // Nobody waits for a renewal's save: let it end.
+      await pumpEventQueue(times: 60);
 
       expect(browser.saved['access_token'], tokenOf(2, 'a2'));
       expect(browser.saved['refresh_token'], tokenOf(2, 'r2'));
+      await tab.tokens.dispose();
+    });
+
+    test('signed out while a renewal is still being written: nothing of it '
+        'stays saved', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final tab = browser.tab();
+      await tab.tokens.accessToken;
+      final slow = Completer<void>();
+      when(
+        () => tab.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((i) async {
+        await slow.future;
+        browser.saved[i.namedArguments[#key] as String] =
+            i.namedArguments[#value] as String;
+      });
+      final (access, refresh) = (tokenOf(1, 'new'), tokenOf(1, 'newer'));
+      unawaited(
+        tab.tokens.saveTokens(accessToken: access, refreshToken: refresh),
+      );
+      await pumpEventQueue();
+
+      unawaited(tab.tokens.deleteTokens());
+      await pumpEventQueue();
+      slow.complete();
+      await pumpEventQueue();
+
+      expect(browser.saved.keys, isNot(contains('access_token')));
+      expect(browser.saved.keys, isNot(contains('refresh_token')));
+      await tab.tokens.dispose();
+    });
+
+    test('a new name while the old one is still being deleted: it is saved, '
+        'whole', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final tab = browser.tab();
+      await tab.tokens.accessToken;
+      final slow = Completer<void>();
+      when(() => tab.delete(key: any(named: 'key'))).thenAnswer((i) async {
+        await slow.future;
+        browser.saved.remove(i.namedArguments[#key]);
+      });
+
+      unawaited(tab.tokens.deleteTokens());
+      await pumpEventQueue();
+      final (access, refresh) = (tokenOf(2, 'a'), tokenOf(2, 'r'));
+      unawaited(
+        tab.tokens.saveTokens(accessToken: access, refreshToken: refresh),
+      );
+      await pumpEventQueue();
+      slow.complete();
+      await pumpEventQueue();
+
+      expect(browser.saved['access_token'], access);
+      expect(browser.saved['refresh_token'], refresh);
       await tab.tokens.dispose();
     });
 

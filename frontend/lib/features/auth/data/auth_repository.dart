@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/requests/player_request.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/logging/app_logger.dart';
@@ -64,7 +66,11 @@ class AuthRepository {
 
   /// By the tokens this tab holds, or by [saved], another tab's: held here only
   /// once they are known to be one player's.
+  ///
+  /// An older try's late answer (the player asked for another meanwhile) changes
+  /// nothing once this tab holds another player ([SameSignIn.isStill]).
   Future<User?> _restore(int looks, [HeldTokens? saved]) async {
+    String? renewing;
     try {
       if (saved == null &&
           _tokenStorage.held == (access: null, refresh: null)) {
@@ -108,7 +114,13 @@ class AuthRepository {
         // is the server's); only the name kept beside it was another's.
         logger.w('Saved account in parts: following its sign-in');
         user = User(id: id ?? user.id, displayName: user.displayName);
-        await _userStorage.saveUser(id: user.id, displayName: user.displayName);
+        unawaited(
+          _userStorage
+              .correctId(user.id)
+              .catchError(
+                (Object e) => logger.w('Whose account it is is not saved: $e'),
+              ),
+        );
       }
 
       if (saved != null) _tokenStorage.follow(saved);
@@ -122,7 +134,11 @@ class AuthRepository {
       }
 
       logger.d('Access token expired, renewing...');
+      renewing = refreshToken;
       final tokens = await _authService.refreshToken(refreshToken);
+      if (!await _tokenStorage.isStill(refreshToken)) {
+        return await _restore(_looks);
+      }
       await _tokenStorage.saveTokens(
         accessToken: tokens.access,
         refreshToken: tokens.refresh,
@@ -132,6 +148,9 @@ class AuthRepository {
     } on UnauthorizedException catch (e) {
       // The server refused the saved tokens: the account is gone.
       logger.w('Session refused: $e');
+      if (renewing != null && !await _tokenStorage.isStill(renewing)) {
+        return await _restore(_looks);
+      }
       return await _cleanupSession() ? null : await _restore(_looks);
     } on ApiException catch (e) {
       // No usable answer: the account is kept, and asked about again.

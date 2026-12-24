@@ -87,6 +87,11 @@ class UserStorage {
     logger.d('UserStorage.saveUser: id=$id');
   }
 
+  /// Whose account it is, put right alone: the name stays as it is saved.
+  Future<void> correctId(int id) async {
+    await _storage.write(key: _userIdKey, value: '$id');
+  }
+
   Future<void> clear() async {
     await Future.wait([
       _storage.delete(key: _userIdKey),

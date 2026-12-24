@@ -30,10 +30,11 @@ extension WholePair on HeldTokens {
 /// after the finger.)
 ///
 /// A change made here is in memory at once (a token a refresh rotated is the
-/// next one sent) and then in storage, one change after another. A new
-/// sign-in that cannot be written is thrown, and memory is read again from
-/// storage; a renewed one goes on in memory alone, and storage keeps tokens of
-/// the same player.
+/// next one sent) and then in storage. A new sign-in that cannot be written is
+/// thrown, and memory is read again from storage; a renewed one goes on in
+/// memory alone, and storage keeps tokens of the same player. A write can hang
+/// for good, so no change waits for the one before it, and nobody waits for a
+/// renewed sign-in's: one that ends late is put right ([_putRight]).
 ///
 /// Two tabs of one browser share one saved session: a change another tab
 /// writes ([otherTabWrites]: the browser's `storage` event) is read back into
@@ -67,9 +68,6 @@ class TokenStorage {
   /// Moves on with every change made here and every read back started, so
   /// a read that began before it does not overwrite it.
   var _version = 0;
-
-  /// The writes to storage so far; never fails.
-  Future<void> _writing = Future.value();
 
   /// The tokens, without waiting: null only before storage has been read
   /// once (then [accessToken] and [refreshToken] read it).
@@ -136,12 +134,21 @@ class TokenStorage {
   static bool _isAnothers(HeldTokens tokens, String mine) =>
       _owners(tokens).any((owner) => owner != mine);
 
-  /// Runs [change] after the writes to storage before it.
-  Future<void> _inTurn(Future<void> Function() change) {
-    final turn = _writing.then((_) => change());
-    _writing = turn.then((_) {}, onError: (_) {});
-    return turn;
+  /// After a change to storage that left [owner]'s tokens there (null: none):
+  /// if this tab's player changed meanwhile, it may have ended on top of that
+  /// change, so what the tab holds is written again.
+  Future<void> _putRight(String? owner) async {
+    final held = _held;
+    if (held == null || _ownerOf(held) == owner) return;
+    if (!held.isWhole) return _delete();
+    await _storage.write(key: _accessTokenKey, value: held.access);
+    await _storage.write(key: _refreshTokenKey, value: held.refresh);
   }
+
+  Future<void> _delete() => Future.wait([
+    _storage.delete(key: _accessTokenKey),
+    _storage.delete(key: _refreshTokenKey),
+  ]);
 
   /// From here on this tab is the player of [saved], and signs as them.
   void follow(HeldTokens saved) {
@@ -179,18 +186,22 @@ class TokenStorage {
     final tokens = (access: accessToken, refresh: refreshToken);
     _version++;
     _held = tokens;
-    await _inTurn(() async {
-      if (before == null || before != _ownerOf(tokens)) {
-        return _write(accessToken, refreshToken);
-      }
-      try {
-        if (_isAnothers(await saved, before)) return;
-        await _storage.write(key: _accessTokenKey, value: accessToken);
-        await _storage.write(key: _refreshTokenKey, value: refreshToken);
-      } catch (e) {
-        logger.w('TokenStorage: a renewed sign-in is not saved: $e');
-      }
-    });
+    if (before == null || before != _ownerOf(tokens)) {
+      return _write(accessToken, refreshToken);
+    }
+    unawaited(_writeRenewed(before, accessToken, refreshToken));
+  }
+
+  /// Never fails.
+  Future<void> _writeRenewed(String mine, String access, String refresh) async {
+    try {
+      if (_isAnothers(await saved, mine)) return;
+      await _storage.write(key: _accessTokenKey, value: access);
+      await _storage.write(key: _refreshTokenKey, value: refresh);
+      await _putRight(mine);
+    } catch (e) {
+      logger.w('TokenStorage: a renewed sign-in is not saved: $e');
+    }
   }
 
   Future<void> _write(String accessToken, String refreshToken) async {
@@ -222,19 +233,15 @@ class TokenStorage {
     final mine = _ownerOf(_held);
     _version++;
     _held = (access: null, refresh: null);
-    await _inTurn(() async {
-      try {
-        if (mine != null && _isAnothers(await saved, mine)) return;
-        await Future.wait([
-          _storage.delete(key: _accessTokenKey),
-          _storage.delete(key: _refreshTokenKey),
-        ]);
-      } catch (_) {
-        _forget();
-        rethrow;
-      }
-      logger.d('TokenStorage.deleteTokens completed');
-    });
+    try {
+      if (mine != null && _isAnothers(await saved, mine)) return;
+      await _delete();
+      await _putRight(null);
+    } catch (_) {
+      _forget();
+      rethrow;
+    }
+    logger.d('TokenStorage.deleteTokens completed');
   }
 
   /// Stops reading other tabs' changes (a test's storage, thrown away).

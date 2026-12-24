@@ -215,6 +215,7 @@ void main() {
 
     _expectSaved(browser, _bob, 'Bob');
     expect(a.shows, (_bob, 'Bob'));
+    expect(tokenOwner(a._tab.tokens.held?.access ?? ''), '$_bob');
   });
 
   final bobs = OneBrowser.signIn(_bob, 'Bob', ends: _soon);
@@ -334,6 +335,102 @@ void main() {
     await a.open();
     await b.takesTheName(_bob, 'Bob');
     refusal.releaseAll();
+    await pumpEventQueue();
+
+    expect(a.shows, (_bob, 'Bob'));
+    _expectSaved(browser, _bob, 'Bob');
+  });
+
+  for (final status in [200, 401]) {
+    test('a try at start answered $status after a new name: the new name '
+        'stays', () async {
+      final browser = OneBrowser(OneBrowser.signIn(_ann, 'Ann', ends: _over));
+      final a = _App(browser)..renews(_ann);
+      if (status == 401) {
+        a.http.answer('POST', _renew, null, status: 401, offContract: true);
+      }
+      final first = a.http.hold(method: 'POST', path: _renew);
+      await a.open();
+      expect(first.length, 1);
+      a.http.stopHolding(method: 'POST', path: _renew);
+      a.renews(_ann);
+      a.container.invalidate(authProvider);
+      await pumpEventQueue();
+      expect(a.shows, (_ann, 'Ann'));
+
+      await a.takesTheName(_bob, 'Bob');
+      first.releaseAll();
+      await pumpEventQueue();
+      await a.asksForItsSeat();
+
+      expect(a.shows, (_bob, 'Bob'));
+      expect(a.sentAs(_seat), '$_bob');
+      _expectSaved(browser, _bob, 'Bob');
+    });
+  }
+
+  for (final full in [true, false]) {
+    test('a save that stopped halfway, on a browser whose storage '
+        '${full ? 'is full' : 'hangs'}: the sign-in stays', () async {
+      final browser = OneBrowser({
+        ...bobs,
+        'user_id': '$_ann',
+        'display_name': 'Ann',
+      });
+      final before = {...browser.saved};
+      final a = _App(browser);
+      when(
+        () => a._tab.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer(
+        (_) => full ? throw StateError('full') : Completer<void>().future,
+      );
+      await a.open();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(a.shows, (_bob, 'Ann'));
+      expect(browser.saved, before);
+    });
+  }
+
+  test('a save that stopped after the tokens: whose account it is is put '
+      'right', () async {
+    final browser = OneBrowser({
+      ...bobs,
+      'user_id': '$_ann',
+      'display_name': 'Ann',
+    });
+    await _App(browser).open();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    _expectSaved(browser, _bob, 'Ann');
+  });
+
+  test('a renewal whose save hangs for good: neither the tap it was for nor a '
+      'new name waits for it', () async {
+    final browser = OneBrowser(anns);
+    final a = _App(browser)
+      ..renews(_ann)
+      ..refusesTheOld(_ann);
+    await a.open();
+    when(
+      () => a._tab.write(
+        key: any(named: 'key'),
+        value: any(named: 'value'),
+      ),
+    ).thenAnswer((i) async {
+      final value = i.namedArguments[#value] as String;
+      if (tokenOwner(value) == '$_ann') await Completer<void>().future;
+      browser.saved[i.namedArguments[#key] as String] = value;
+    });
+
+    var answered = false;
+    unawaited(a.asksForItsSeat().then((_) => answered = true));
+    await pumpEventQueue();
+    expect(answered, isTrue);
+    unawaited(a.takesTheName(_bob, 'Bob'));
     await pumpEventQueue();
 
     expect(a.shows, (_bob, 'Bob'));
