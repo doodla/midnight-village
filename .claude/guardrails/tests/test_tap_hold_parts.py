@@ -27,8 +27,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "tap_hold"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import moments  # noqa: E402
 import parts  # noqa: E402
+from waits import BOUND  # noqa: E402
 
 
 def check_args(*argv):
@@ -162,7 +164,7 @@ class TwoChecksAtOnce(unittest.TestCase):
             self.assertEqual(self.choosing(tmp)[1], "40404", "port.sh: the lock")
             self.assertEqual(self.choosing(tmp, TAP_HOLD_PORT="5")[1], "5")
             first.stdin.close()
-            first.wait(10)
+            first.wait(BOUND)
             self.assertEqual(self.choosing(tmp)[1], "18777")
 
 
