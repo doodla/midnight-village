@@ -18,6 +18,7 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
@@ -32,6 +33,8 @@ import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
+import 'table_homes.dart';
+import 'table_sound.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
@@ -342,32 +345,36 @@ class _TableShellState extends ConsumerState<TableShell>
         : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
+        const Positioned.fill(child: TableSound()),
         Positioned.fill(
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
+            child: VillageScope(
+              homes: _homes.now(ref, shown, game),
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    // Every card of the game, on every screen of it, has the
+                    // game's one back; the screens that are not a game's (01 to
+                    // 03) the fallback.
+                    child: CardBackScope(
+                      back: gameId == null
                           ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
+                          : ref.watch(gameCardBackProvider(gameId)),
+                      child: WerewolfPortraitScope(
+                        portrait: gameId == null
+                            ? null
+                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                        child: screen,
+                      ),
                     ),
                   ),
                 ),
@@ -379,6 +386,8 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  final _homes = TableHomes();
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

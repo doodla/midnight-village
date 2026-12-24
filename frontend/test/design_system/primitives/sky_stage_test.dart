@@ -99,7 +99,7 @@ void main() {
 
   testWidgets('the nightfall starts as the table\'s own evening: its first '
       'frame is 02\'s ground, lantern pool and vignette, by pixel, top, '
-      'middle and roof line', (tester) async {
+      'middle and the hill\'s line', (tester) async {
     _phone(tester);
     final table = await _pixels(
       tester,
@@ -109,8 +109,8 @@ void main() {
       tester,
       const SkyStage(clock: AlwaysStoppedAnimation(0), turn: SkyTurn.nightfall),
     );
-    // The stage's roofs reach about 42 above its roof line.
-    final line = SkyStage.roofLine.round() - 44;
+    // The lowest sky there is, just over the hill.
+    final line = SkyStage.hillTop.round() - 2;
     for (final (x, y) in [
       (2, 2),
       (195, 2),
@@ -138,7 +138,7 @@ void main() {
     _phone(tester);
     const steps = 44;
     const turn = SkyTurn.nightfall;
-    final low = (SkyStage.roofLine * 0.85).round();
+    final low = SkyStage.hillTop.round() - 2;
     final topNight = await _skyAt(tester, 1, turn: turn);
     final lowNight = await _skyAt(tester, 1, y: low, x: 195, turn: turn);
     final lowEvening = await _skyAt(tester, 0, y: low, x: 195, turn: turn);

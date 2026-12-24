@@ -167,7 +167,7 @@ read anew every 15), the same bytes for every socket of one table, nothing about
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
-**`player_left`:** on the lobby socket it carries `username`; on the game socket it carries `player_id`.
+**`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
 ## 9. Sending a request twice
 
