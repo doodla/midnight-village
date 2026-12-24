@@ -39,10 +39,9 @@ class HoldPress extends InheritedWidget {
 /// shows until the player presses; [face] is drawn as a role card
 /// ([HeldFace]). [inPlace] (04, the card in your hand): the card turns over
 /// where it is, filling the cover's own frame, like a piece of paper
-/// ([PaperFlip]: a cut with reduce motion), with a light vibration as the face
-/// lands. Otherwise the face is drawn above the touch point,
-/// as large as fits there (below it, clear of the thumb, when above has
-/// less room).
+/// ([PaperFlip]: a cut with reduce motion). Nothing vibrates. Otherwise the
+/// face is drawn above the touch point, as large as fits there (below it,
+/// clear of the thumb, when above has less room).
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
 ///   long it is held (no cap: spec section 8).
