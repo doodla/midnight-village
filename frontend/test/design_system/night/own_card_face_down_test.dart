@@ -51,8 +51,17 @@ void main() {
           at.cardBack.path,
           at.skin.art.token(me.token!).path,
         }, reason: 'the back of 04 (`cardBack`) and the token, nothing else');
-        final name = harness.face.pages.first.name!;
-        expect(find.text(name), findsNothing);
+        // Among a team it was told, the team's word says the role.
+        final page = harness.face.pages.first;
+        final name = page.name ?? page.told!.label;
+        final secrets = {
+          name,
+          if (page.portrait case RoleFacePortrait(:final role))
+            role.displayName,
+        };
+        for (final secret in secrets) {
+          expect(find.textContaining(secret), findsNothing, reason: secret);
+        }
 
         final finger = await holdDown(tester, _own);
         expect(find.byType(HeldFace), findsOneWidget);
@@ -63,7 +72,9 @@ void main() {
         await finger.up();
         await tester.pump();
         expect(find.byType(HeldFace), findsNothing);
-        expect(find.text(name), findsNothing);
+        for (final secret in secrets) {
+          expect(find.textContaining(secret), findsNothing, reason: secret);
+        }
       });
     }
   }
