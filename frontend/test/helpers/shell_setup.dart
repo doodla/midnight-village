@@ -112,6 +112,9 @@ class ShellSetup {
     bool disableAnimations = false,
     bool sameDevice = false,
 
+    /// What the phone keeps its plain choices in (one that refuses, say).
+    DevicePreferences? preferences,
+
     /// A held answer times out after the app's own wait ([MockHttpClient]).
     bool timesOut = false,
     bool entry = false,
@@ -147,6 +150,7 @@ class ShellSetup {
     before?.call(setup);
     await tester.pumpWidget(
       setup._app(
+        preferences: preferences ?? DevicePreferences(),
         learned: learned,
         clock: clock ?? sampleClockStart,
         textScale: textScale,
@@ -186,6 +190,7 @@ class ShellSetup {
   GoRouter? _router;
 
   Widget _app({
+    required DevicePreferences preferences,
     required Set<Cue> learned,
     required DateTime clock,
     required double textScale,
@@ -198,7 +203,7 @@ class ShellSetup {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
       overrides: [
-        devicePreferencesProvider.overrideWithValue(DevicePreferences()),
+        devicePreferencesProvider.overrideWithValue(preferences),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),
         authProvider.overrideWithValue(
           AuthState.authenticated(User(id: userId, displayName: 'P$userId')),

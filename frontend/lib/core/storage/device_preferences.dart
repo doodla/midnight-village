@@ -62,6 +62,34 @@ class DevicePreferences {
     }
   }
 
+  /// Every text whose key starts with [prefix], read afresh: another tab of
+  /// this browser may have written since (empty when it could not be read).
+  Future<Map<String, String>> readStrings(String prefix) async {
+    try {
+      final preferences = await _open();
+      await preferences.reload();
+      return {
+        for (final key in preferences.getKeys())
+          if (key.startsWith(prefix))
+            if (preferences.get(key) case final String value) key: value,
+      };
+    } catch (e) {
+      logger.w('DevicePreferences: could not read $prefix*: $e');
+      return {};
+    }
+  }
+
+  Future<void> remove(Iterable<String> keys) async {
+    try {
+      final preferences = await _open();
+      for (final key in keys) {
+        await preferences.remove(key);
+      }
+    } catch (e) {
+      logger.w('DevicePreferences: could not remove: $e');
+    }
+  }
+
   /// Clears every flag whose key starts with [prefix].
   Future<void> clearFlags(String prefix) async {
     try {

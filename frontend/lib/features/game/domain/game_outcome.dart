@@ -18,6 +18,7 @@ class GameOutcome {
     required this.seats,
     required this.timeline,
     required this.marks,
+    required this.practice,
     required String body,
   }) : _body = body;
 
@@ -28,6 +29,10 @@ class GameOutcome {
       seats: NightSeat.seatsOf(data),
       timeline: timeline == null ? null : NightTimeline.fromJson(timeline),
       marks: EndMarks.fromResults(data),
+      practice: {
+        for (final p in (data['players'] as List).cast<Map<String, dynamic>>())
+          if (p['practice'] == true) p['player_id'] as int,
+      },
       body: jsonEncode(EndMarks.without(data)),
     );
   }
@@ -47,6 +52,7 @@ class GameOutcome {
     seats: seats,
     timeline: timeline,
     marks: next,
+    practice: practice,
     body: _body,
   );
 
@@ -58,6 +64,9 @@ class GameOutcome {
   int get hashCode => _body.hashCode;
 
   final GameResult result;
+
+  /// The practice players among them.
+  final Set<int> practice;
 
   /// Everyone who played, in seat order, with their tokens.
   final List<NightSeat> seats;

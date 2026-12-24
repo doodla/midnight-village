@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
 import '../../../../design_system/teach/learned_store.dart';
+import '../../../evenings/evenings.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
@@ -224,6 +225,14 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       return EndWaiting(failing: game?.outcomeFailing ?? false);
     }
     final me = game.me;
+    if (_reveal == null) {
+      // What the phone remembers of the evening: this board, once.
+      unawaited(
+        ref
+            .read(eveningsProvider)
+            .keep(widget.gameId, outcome, phase: me.phase, me: me.playerId),
+      );
+    }
     final reveal = _reveal ??= ref
         .read(endRevealLatchProvider)
         .take(widget.gameId);
