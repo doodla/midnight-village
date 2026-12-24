@@ -53,7 +53,7 @@ The Doppelganger is the most complex role in ONUW. This document specifies every
 
 **Werewolves do NOT know** that there are now two Minion-like roles in play.
 
-**Win condition:** Same as Minion. Doppelganger-as-Minion wins with Werewolf team. If no Werewolves are among players, Doppelganger-as-Minion wins if a non-Minion/non-Doppelganger player dies.
+**Win condition:** Same as Minion. Doppelganger-as-Minion wins with Werewolf team. If no Werewolves are among players, she wins by the Minion's rule (`voting-and-resolution.md`, Minion Special Rules).
 
 ---
 
