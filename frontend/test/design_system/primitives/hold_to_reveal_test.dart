@@ -19,6 +19,7 @@ final _seer = FaceContent.roleText(RoleId.seer);
 /// The recorded Seer's My night: two pages.
 final _myNight = Viewer.seer.myNight;
 const _cover = 'Face down';
+const _ms1 = Duration(milliseconds: 1);
 
 /// The line the Seer's face shows first.
 String get _secret => _seer.pages.first.lines.first;
@@ -183,9 +184,11 @@ void main() {
         await busyHold(tester, held: const Duration(milliseconds: 1600));
         expect(h.revealed, 1);
         expect(_face, findsOneWidget, reason: 'drawn once, so it was seen');
-        expect(h.changes, [true, false], reason: 'gone after that frame');
-        await tester.pump();
+        await tester.pump(HoldToReveal.flip - _ms1);
+        expect(_face, findsOneWidget, reason: 'a look, not a flash');
+        await tester.pump(_ms1);
         expect(_face, findsNothing);
+        expect(h.changes, [true, false]);
         await tester.pump(const Duration(seconds: 2));
         expect(h.revealed, 1, reason: 'once');
       });
@@ -216,7 +219,7 @@ void main() {
         expect(h.changes, isEmpty);
         await busyHold(tester, held: const Duration(milliseconds: 300));
         expect(h.revealed, 1);
-        await tester.pump();
+        await tester.pump(HoldToReveal.flip);
         expect(_face, findsNothing);
       });
 
@@ -228,8 +231,10 @@ void main() {
         // The next frame of a phone this slow.
         await tester.pump(const Duration(milliseconds: 500));
         expect(_face, findsOneWidget, reason: 'face up, not offstage');
-        expect(h.changes, [true, false]);
+        expect(h.changes, [true]);
+        await tester.pump(HoldToReveal.flip);
         await tester.pumpAndSettle();
+        expect(h.changes, [true, false]);
         expect(_face, findsNothing);
       });
 
