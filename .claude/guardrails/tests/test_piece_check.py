@@ -604,10 +604,12 @@ class TheOtherSide(unittest.TestCase):
     def test_every_app_test_known_to_read_another_side_is_found(self):
         """Red here: such a test names its file in a way `reads` does not see (mend it), or
         reads it no more (take it out)."""
-        for test, files in self.APP.items():
-            for file in files:
-                choice = app_tests.choose(REPO, [file])
-                self.assertIn(test, choice.tests + choice.left, file)
+        files = {file for names in self.APP.values() for file in names}
+        choice = app_tests.choose(REPO, sorted(files))
+        self.assertEqual({*choice.tests, *choice.left}, set(self.APP))
+        for test, names in self.APP.items():
+            for file in names:
+                self.assertTrue(app_tests.reads(REPO / "frontend" / test, [file]), file)
 
     def test_every_server_test_known_to_read_the_app_is_found(self):
         found = app_tests.server_tests(REPO, [self.SOCKET])
@@ -616,8 +618,8 @@ class TheOtherSide(unittest.TestCase):
         )
 
     def test_a_file_nobody_names_brings_nothing(self):
-        for file in ("backend/apps/onuw/voting.py", "docs/dev/status.md", "justfile"):
-            self.assertEqual(app_tests.choose(REPO, [file]).tests, [], file)
+        files = ["backend/apps/onuw/voting.py", "docs/dev/status.md", "justfile"]
+        self.assertEqual(app_tests.choose(REPO, files).tests, [])
         self.assertEqual(app_tests.server_tests(REPO, ["frontend/lib/app.dart"]), [])
 
     def test_the_plan_runs_them(self):
