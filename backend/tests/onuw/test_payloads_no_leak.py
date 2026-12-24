@@ -17,6 +17,7 @@ from apps.core.models import Lobby
 from apps.onuw.models import Phase, PlayerRole
 from tests.onuw.stages import staged
 from tests.onuw.test_night_windows import Night
+from tests.sockets import opening_view
 
 pytestmark = pytest.mark.integration
 
@@ -52,8 +53,30 @@ def reach(night: Night, phase: str) -> None:
     assert night.refresh().phase == Phase.VOTING
 
 
+def table_wide(source: str, me: dict[str, Any]) -> dict[str, Any]:
+    """Of the caller's own view the table-wide fields: the rest holds the caller's OWN
+    role by design."""
+    return {
+        f"{source}_players": me["players"],
+        f"{source}_night_results_seen": me["night_results_seen"],
+        f"{source}_stage": [
+            me[key]
+            for key in (
+                "stage",
+                "progress",
+                "ready",
+                "my_vote",
+                "vote_targets",
+                "stage_started_at",
+                "deadline",
+            )
+        ],
+    }
+
+
 def payloads_for(night: Night, name: str) -> dict[str, Any]:
-    """Every v2 payload one player gets, by endpoint."""
+    """Every v2 payload one player gets, by endpoint, and the view its socket sends
+    as it opens for a phone that is behind."""
     client = night.client
     client.force_authenticate(user=night.users[name])
     game_id = str(night.game.id)
@@ -72,22 +95,8 @@ def payloads_for(night: Night, name: str) -> dict[str, Any]:
         "lobby": client.get(
             reverse("core:lobby-detail", kwargs={"code": lobby_code})
         ).data,
-        # Of /me/ the table-wide fields: the rest holds the caller's OWN role
-        # by design.
-        "me_players": me["players"],
-        "me_night_results_seen": me["night_results_seen"],
-        "me_stage": [
-            me[key]
-            for key in (
-                "stage",
-                "progress",
-                "ready",
-                "my_vote",
-                "vote_targets",
-                "stage_started_at",
-                "deadline",
-            )
-        ],
+        **table_wide("me", me),
+        **table_wide("socket", opening_view(game_id, night.users[name]) or {}),
     }
 
 

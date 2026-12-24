@@ -15,7 +15,8 @@ What the viewer is told: every answer to a request it makes (status, headers, bo
 every frame its lobby and game sockets send. Those are the viewer's REAL consumers
 (``LobbyConsumer``, ``GameConsumer``): their own ``connect`` (the groups it joins, what it
 sends at once, the first beat), every group message the layer carries to a group they
-joined, through their own handlers, and one heartbeat at each stage. They run in the
+joined, through their own handlers, one heartbeat at each stage, and there the view a
+phone coming back is sent (``sockets.come_back``). They run in the
 test's own thread and database connection (``ViewerSocket``), so they see the test's
 transaction. At each stage, an answer from every route of the urlconf: GET, and each write
 its view takes (while voting, every write), each in a savepoint undone after; so the
@@ -42,7 +43,7 @@ from apps.onuw.consumers import GameConsumer
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
 from tests.privacy.plan import Place, Plan, reads
-from tests.privacy.sockets import ViewerSocket
+from tests.privacy.sockets import ViewerSocket, come_back
 
 ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
@@ -220,12 +221,14 @@ class ViewerTable(Table):
             pass
 
     def sweep(self, *, every_method: bool = False) -> None:
-        """A beat of each of the viewer's sockets, then the viewer asks every route,
-        and sends it each write its view takes (``every_method``: every write); a write
-        is undone after it is answered. So the host's own routes (advance the wave, end
+        """A beat of each of the viewer's sockets, each opened again as after a dead line
+        (``come_back``), then the viewer asks every route, and sends it each write its
+        view takes (``every_method``: every write); a write is undone after it is
+        answered. So the host's own routes (advance the wave, end
         the talk) answer the host at the stage they work in. At every stage the viewer
         also marks its night results seen, the one write a phone sends at any stage."""
         self.beat()
+        come_back(self)
         ids = [self.pid(n) for n in self.players]
         host = self.viewer == next(iter(self.players))
         for path in routes(self.code, self.game_id, [self.pid(self.viewer), *ids]):

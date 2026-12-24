@@ -5,6 +5,7 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
+from typing import Any
 
 from django.conf import settings
 
@@ -13,11 +14,15 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from . import frames
+from .channel_layer import hurry
+from .middleware import query_values
 from .serializers import without_usernames
 
 logger = logging.getLogger(__name__)
 
 TidyStep = Callable[[], Awaitable[None]]
+
+AT_LENGTH = 32
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -36,7 +41,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     However the connection ends (the phone leaves, an error, a cancelled task),
     ``tidy_steps`` run, once: Channels calls ``disconnect`` only for a phone that
-    leaves, so ``__call__``, which every ending passes, sees to the others.
+    leaves, so ``__call__``, which every ending passes, sees to the others. After a
+    cancelled one (a server stopping) a silent Redis is waited for briefly (``hurry``).
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -51,6 +57,9 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     async def __call__(self, scope, receive, send):
         try:
             return await super().__call__(scope, receive, send)
+        except asyncio.CancelledError:
+            hurry()
+            raise
         finally:
             await self._tidied()
 
@@ -75,8 +84,16 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         for step in self.tidy_steps():
             try:
                 await step()
+            except TimeoutError as error:
+                logger.warning("Tidying up after a %s: %s", type(self).__name__, error)
             except Exception:
                 logger.exception("Tidying up after a %s failed", type(self).__name__)
+
+    def _at(self) -> str | None:
+        """Where the phone says it is (``at`` in the socket's address), or None: it
+        does not say, says it twice, or at a length no stage has."""
+        said = query_values(self.scope, "at")
+        return said[0] if len(said) == 1 and len(said[0]) <= AT_LENGTH else None
 
     async def _leave_group(self, group: str) -> None:
         await self.channel_layer.group_discard(group, self.channel_name)
@@ -101,7 +118,9 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
 
 class LobbyConsumer(TolerantJsonWebsocketConsumer):
-    """WebSocket consumer for lobby real-time updates."""
+    """WebSocket consumer for lobby real-time updates. A phone that says in the address
+    it is still waiting for the deal (``at=waiting``) is told of a game that already
+    runs as its socket opens (``_missed_game``)."""
 
     # The lobby's ``rev`` for the next beat frame (None until read).
     _rev: int | None = None
@@ -139,7 +158,11 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         # Presence, for host handover only (never broadcast). Counted after
         # accept; a rejected connection is never counted.
         self._presence_counted = True
-        await self._count_connection(True)
+        news = await self._count_connection(True)
+        # Before the first beat: its ``rev`` would send a phone that missed the
+        # deal to read the lobby over HTTP.
+        if news is not None:
+            await self.game_started(news)
 
         # The first beat at once: the phone learns the pace (and the table's
         # ``rev``) from the start, so the first interval is watched too.
@@ -212,8 +235,9 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         )
 
     @database_sync_to_async
-    def _count_connection(self, opened: bool):
-        """Count this socket for host handover. Never fatal to the connection."""
+    def _count_connection(self, opened: bool) -> dict[str, Any] | None:
+        """Count this socket for host handover. Never fatal to the connection. As it
+        opens, returns the running game its phone missed (``_missed_game``)."""
         import logging
 
         from apps.core import host
@@ -223,7 +247,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev = self._read_rev()
+                self._rev, status = self._read_table()
+                return self._missed_game(status)
             else:
                 host.unregister_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
@@ -232,6 +257,22 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
             logging.getLogger(__name__).exception(
                 "Host handover bookkeeping failed for lobby %s", self.lobby_code
             )
+        return None
+
+    def _missed_game(self, status: str | None) -> dict[str, Any] | None:
+        """The game now running at this table, when the phone says it still waits for
+        the deal (``at=waiting``) and its player is in that game. The socket is in the
+        table's group already, so a deal after this look is heard there."""
+        from apps.core.games import hooks_for
+        from apps.core.models import Lobby
+
+        if status != Lobby.Status.IN_GAME or self._at() != "waiting":
+            return None
+        lobby = Lobby.objects.get(code=self.lobby_code)
+        # Asked again: play again since ``status`` was read leaves the ended game the newest.
+        if lobby.status != Lobby.Status.IN_GAME:
+            return None
+        return hooks_for(lobby).member_game(lobby, self.scope["user"].id)
 
     async def _send_beat(self):
         """The beat frame (``presence.beat_frame``) with the lobby's ``rev`` as
@@ -265,7 +306,7 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev = self._read_rev()
+                self._rev, _status = self._read_table()
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code
@@ -273,14 +314,11 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         finally:
             timers.release_connections()
 
-    def _read_rev(self) -> int | None:
+    def _read_table(self) -> tuple[int | None, str | None]:
         from apps.core.models import Lobby
 
-        return (
-            Lobby.objects.filter(code=self.lobby_code)
-            .values_list("rev", flat=True)
-            .first()
-        )
+        table = Lobby.objects.filter(code=self.lobby_code)
+        return table.values_list("rev", "status").first() or (None, None)
 
     @database_sync_to_async
     def _check_lobby_membership(self, code, user_id):
