@@ -14,14 +14,14 @@ class FakeWakelockService implements WakelockService {
   bool isEnabled = false;
 
   @override
-  Future<void> enable() async {
+  Future<void> enable(Object table) async {
     enableCount++;
     if (failing) throw StateError('wake lock refused');
     isEnabled = true;
   }
 
   @override
-  Future<void> disable() async {
+  Future<void> disable(Object table) async {
     disableCount++;
     if (failing) throw StateError('wake lock refused');
     isEnabled = false;

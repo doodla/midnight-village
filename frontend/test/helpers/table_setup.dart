@@ -181,6 +181,7 @@ class TableSetup {
     /// The page runs in an Android browser: 01 offers the app's download.
     bool androidWeb = false,
     bool timesOut = true,
+    WakelockService? wakelock,
     AuthState? authState,
 
     /// The lobby's socket is the app's own [ReconnectingWebSocket] over
@@ -332,7 +333,9 @@ class TableSetup {
             return camera;
           }),
           healTimingProvider.overrideWithValue(healTiming),
-          wakelockServiceProvider.overrideWithValue(FakeWakelockService()),
+          wakelockServiceProvider.overrideWithValue(
+            wakelock ?? FakeWakelockService(),
+          ),
         ],
         child: Consumer(
           builder: (context, ref, _) => MaterialApp.router(
