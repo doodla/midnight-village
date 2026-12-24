@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -33,6 +34,7 @@ sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import heavy  # noqa: E402
+import job_ask  # noqa: E402
 import job_run  # noqa: E402
 import jobs  # noqa: E402
 from job_run import FAILED  # noqa: E402
@@ -44,21 +46,22 @@ NOT_HELPER = ("CI", "HEAVY_SLOT", "HEAVY_JOB", "HEAVY_SAY_FD", "JOB_FOREGROUND")
 
 
 class Clock:
-    """The time an ask spends waiting, counted: a sleep adds its seconds and returns at
-    once, so a stall of the machine counts for nothing. What it does not see is real time
-    that is no sleep (git, reading /proc)."""
+    """The time follow() waits, counted: each of its polls adds its seconds and returns at
+    once. Nothing else is skipped or counted: a wait for a lock is a real one, and real
+    time in git or /proc is not in the count. No real time passes between two polls, so
+    another process must already be where the test needs it before the ask."""
 
     def __init__(self, bound: float):
-        self.bound, self.slept, self.began = bound, 0.0, time.monotonic()
+        self.bound, self.slept = bound, 0.0
 
     def monotonic(self) -> float:
-        return self.began + self.slept
+        return self.slept
 
     def sleep(self, seconds: float) -> None:
         self.slept += seconds
         if self.slept > self.bound:
             raise AssertionError(
-                f"the ask waited {self.slept:.1f} s, past its bound of {self.bound} s."
+                f"follow() polled for {self.slept:.1f} s, past its bound of {self.bound} s."
                 " Fix: job_run.py follow() ends a poll or two before foreground.left is 0"
             )
 
@@ -115,12 +118,17 @@ class Job(unittest.TestCase):
 
     @contextlib.contextmanager
     def counted(self, bound: float):
-        """An ask in here has `bound` seconds, counted by a Clock."""
-        clock = Clock(bound)
+        """An ask in here has `bound` seconds, counted by a Clock only follow() has: the
+        rest of job_run.py keeps the real one."""
+        clock, real = Clock(bound), job_run.follow
+        follow = types.FunctionType(
+            real.__code__, {**vars(job_run), "time": clock}, argdefs=real.__defaults__
+        )
         with (
             unittest.mock.patch.object(foreground, "FOREGROUND_SECONDS", bound),
-            unittest.mock.patch.object(time, "monotonic", clock.monotonic),
-            unittest.mock.patch.object(time, "sleep", clock.sleep),
+            unittest.mock.patch.object(foreground, "time", clock),
+            unittest.mock.patch.object(job_ask, "time", clock),
+            unittest.mock.patch.object(job_run, "follow", follow),
         ):
             yield clock
 
@@ -448,11 +456,8 @@ class Asking(Job):
             [("quick", self.root, self.py("pass")), ("long", self.root, self.py(wait))],
         )
         until(
-            lambda: (
-                (job_run.load(path) or {"steps": [{}]})["steps"][0].get("status")
-                == job_run.PASSED
-            ),
-            "the quick step passed",
+            (self.tmp / "go.started").exists,
+            "the quick step passed and the long one runs",
             self.running(path),
         )
         with self.counted(4) as clock:

@@ -55,7 +55,7 @@ class AskingAll(Job):
         with self.counted(4) as clock:
             code, out = self.ask_all()
         self.assertEqual(code, 1, out)
-        self.assertLess(clock.slept, 1, "a known failure waits on nothing")
+        self.assertEqual(clock.slept, 0, "a known failure waits on nothing")
         lines = self.job_lines(out)
         self.assertEqual(len(lines), 3, out)
         self.assertRegex(out, r"(?m)^job lint-1: PASSED after")
@@ -67,7 +67,8 @@ class AskingAll(Job):
     def test_still_running_wins_over_passed_and_never_past_the_bound(self):
         self.finished("lint", "pass")
         go, wait = self.gate("go")
-        self.start("screens", [("screens", self.root, self.py(wait))])
+        path = self.start("screens", [("screens", self.root, self.py(wait))])
+        until((self.tmp / "go.started").exists, "screens runs", self.running(path))
         with self.counted(4) as clock:
             code, out = self.ask_all(seconds=4)
         self.assertEqual(code, 3, out)
