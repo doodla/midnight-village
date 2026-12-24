@@ -8,6 +8,10 @@ every ~``ONUW_PRESENCE_HEARTBEAT_SECONDS`` (15) and a user is *connected* in a
 scope (a game or a lobby) while one of their rows has been seen within
 ``ONUW_PRESENCE_STALE_SECONDS`` (40). Nothing is ever reset at server start.
 
+The phone's side of the same line: a frame every ``ONUW_PRESENCE_FRAME_SECONDS``
+(5), which asks the database and Redis nothing. A phone drops a line after two
+and a half silent beats, so how often frames come is how soon it notices.
+
 Silent deaths. When a row is created or refreshed we make sure a durable
 ``presence_check`` timer exists for that (scope, user), due at
 ``last_seen + stale``. At most one is pending per scope and user, and a
@@ -26,6 +30,7 @@ services for a game (its own socket rows). A game app registers its scope with
 
 from __future__ import annotations
 
+import itertools
 import logging
 from collections.abc import Callable
 from datetime import timedelta
@@ -39,6 +44,7 @@ from apps.core import timers
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_FRAME_SECONDS = 5
 DEFAULT_HEARTBEAT_SECONDS = 15
 DEFAULT_STALE_SECONDS = 40
 
@@ -49,15 +55,21 @@ def heartbeat_seconds() -> float:
     )
 
 
+def frame_seconds() -> float:
+    """How often a socket sends its phone a frame: never rarer than the work."""
+    frame = getattr(settings, "ONUW_PRESENCE_FRAME_SECONDS", DEFAULT_FRAME_SECONDS)
+    return min(float(frame), heartbeat_seconds())
+
+
 def beat_frame(token: dict[str, Any] | None = None) -> dict[str, Any]:
-    """What a socket sends its phone as it opens and at each heartbeat. A phone
+    """What a socket sends its phone as it opens and every ``frame_seconds``. A phone
     counts its socket as up only while frames keep coming (within about two
     beats); ``every`` says how often they come, so the phone holds no number of
     ours. ``token`` is what every seat at the table already knows of where it is
     (the lobby's ``rev``; a game's ``phase``, ``window`` and ``moved_on``), the
     same for every socket of one table: a phone holding less reads once, so a
     frame lost on a socket that stays alive costs one read, not a stuck screen."""
-    return {"type": "beat", "every": heartbeat_seconds(), **(token or {})}
+    return {"type": "beat", "every": frame_seconds(), **(token or {})}
 
 
 def stale_seconds() -> float:
@@ -140,12 +152,13 @@ def connected_user_ids(*, lobby_id: Any = None) -> set[int]:
 
 
 async def heartbeat_loop(frame, work) -> None:
-    """Every heartbeat interval until cancelled (one task per consumer): ``await
-    frame()`` on time, then ``work()`` (the beat's database work) beside it.
+    """Until cancelled (one task per consumer): ``await frame()`` every
+    ``frame_seconds`` and, beside the frame nearest each ``heartbeat_seconds``,
+    ``work()`` (the beat's database work).
 
     The frame never waits for the database: a slow database must not make
-    every phone drop a healthy socket. A beat whose work from the last beat is
-    still running starts none (they never pile up). A failing frame or work is
+    every phone drop a healthy socket. While one turn's work still runs
+    the next turn starts none (they never pile up). A failing frame or work is
     logged and the loop carries on.
 
     Cancelling (the consumer tidying up) stops it at once, but work
@@ -156,17 +169,20 @@ async def heartbeat_loop(frame, work) -> None:
     cancelled meanwhile, the work stays shielded until it ends."""
     import asyncio
 
-    interval = heartbeat_seconds()
+    interval = frame_seconds()
+    frames_a_turn = round(heartbeat_seconds() / interval) if interval > 0 else 1
     running: asyncio.Future | None = None
     try:
-        while True:
+        for sent in itertools.count(1):
             await asyncio.sleep(interval)
             try:
                 await frame()
             except Exception:
                 logger.exception("Heartbeat frame failed")
+            if sent % frames_a_turn:
+                continue
             if running is not None and not running.done():
-                continue  # the last beat's work still runs: no second one
+                continue  # the last turn's work still runs: no second one
             _log_failure(running)
             running = asyncio.ensure_future(work())
     except asyncio.CancelledError:
