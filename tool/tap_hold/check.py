@@ -3,9 +3,9 @@ never its hold thing, and a held one does the hold thing, at each CPU speed.
 
 One phone (headless Chrome, the release web build) hosts a table with three bots
 (`tool/phone_frames/`'s): 03 (a role card, the players label), the deal, 04 (the
-card), the night (the phone's own card), the talk (My night). Each part is touched
-`--touches` times for each quick length under its hold time (by the touch's own
-pointer times, read in the page) and LONG times for a long one, at each speed
+card; a deal for each speed, `looks.py`), the night (the phone's own card), the talk
+(My night). Each part is touched `--touches` times for each quick length under its
+hold time (by the touch's own pointer times, read in the page) and LONG times for a long one, at each speed
 (`Emulation.setCPUThrottlingRate`) and in each `--busy` row: the page idle, and the
 page's main thread kept busy from the landing to past the hold (a phone's long
 frame), where Chrome hands the app the lift frames late.
@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "phone_frames"))
 from playwright.async_api import async_playwright
 
+from looks import LOOK_S, again, deals, looking, played, ran_out
 from moments import Run
 from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
@@ -44,7 +45,7 @@ LONG = 3  # long touches per part, speed and row: a hold either works or it does
 # The table's own lengths: long enough for every touch (the night is closed by
 # the debug backend's timer once its part is done).
 LENGTHS = {
-    "card_look_seconds": 120,
+    "card_look_seconds": LOOK_S,
     "night_wave_seconds": 3600,
     "night_min_window_seconds": 6,
     "night_doppelganger_window_seconds": 0,
@@ -424,22 +425,24 @@ async def play(args):
             },
         }
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]
-        await run.tap("deal", "^Start the game", ["Look first"])
-        game = seen["game"]
-        await bots_open(bots, game, names)
-        await run.quiet()
+        card = by.get("04 your card")
+        looks = deals(cpus, card is not None)
+        for n, at in enumerate(looks):
+            if n:
+                await again(run, bots, seen.pop("game"))
+            dealt = time.monotonic()
+            await run.tap("deal", "^Start the game", ["Look first"])
+            game = seen["game"]
+            await bots_open(bots, game, names)
+            await run.quiet()
+            if card:
+                await played(speeds(t, card, at), bots, game, at, dealt)
         try:
-            if "04 your card" in by:
-                await speeds(t, by["04 your card"], cpus)
             box = await P.find("^Your card, hidden")
         except LookupError as e:
-            if ((await bots.me(game, "Bea")).get("stage") or "").startswith("look"):
+            if await looking(bots, game):
                 raise
-            raise LookupError(
-                f"04's touches outlasted the look stage ({LENGTHS['card_look_seconds']} s,"
-                " the longest a table may set): each must settle sooner"
-                f" (Toucher.settle). {e}"
-            ) from e
+            raise LookupError(f"{ran_out(looks[-1])}. {e}") from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
         await run.tap("ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True)
         for n in names:
