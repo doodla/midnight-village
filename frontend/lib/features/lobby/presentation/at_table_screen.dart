@@ -19,7 +19,6 @@ import '../../../design_system/primitives/mood.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/paper_card.dart';
-import '../../../design_system/primitives/player_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/qr_picture.dart';
 import '../../../design_system/primitives/role_card.dart';
@@ -37,7 +36,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
-import 'seats_line.dart';
+import 'friend_street.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
 import 'table_sendings.dart';
@@ -54,8 +53,9 @@ part 'at_table_parts.dart';
 ///
 /// - Everyone: "Scan to join" over the QR code of the table's link, large and
 ///   centred, the code under it, Share beside the words (copied, "Copied",
-///   only where there is no share sheet); then everyone at the table as a
-///   row each, their own outlined, a dropped phone dimmed with no words.
+///   only where there is no share sheet), all but the code gone while no
+///   seat is left; then everyone at the table as a house each
+///   ([FriendStreet]), a dropped phone's dimmed with no words.
 /// - Host: the deck as its chip with its cards face up (the server's
 ///   `deck_preview`) or the custom deck's cards, with "Edit" (03); "Start
 ///   the game", amber, by the server's verdict on dealing ([DealState]), else

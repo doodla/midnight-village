@@ -19,6 +19,7 @@ class EndSky extends StatelessWidget {
     final scope = ChangeScope.maybeOf(context);
     final ink = scope?.ground;
     final dusk = scope?.change?.name == TableChanges.voteEnds.name;
+    final home = scope?.change?.name == TableChanges.playAgain.name;
     final sky = Stack(
       children: [
         Positioned.fill(
@@ -56,7 +57,7 @@ class EndSky extends StatelessWidget {
                         (dusk
                             ? scope!.clock.value >= Motion.duskHome.end
                             : ink.value > 0)
-                        ? 1
+                        ? (home ? ink.value.clamp(0.0, 1.0) : 1)
                         : 0,
                     child: sky,
                   ),

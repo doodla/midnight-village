@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
+import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
 
 import 'contract/contract_samples.dart';
 import 'truncated_text.dart';
@@ -45,6 +46,7 @@ Set<String> _treeNames() => {
           .byWidgetPredicate(
             (w) =>
                 w is PlayerRow ||
+                w is FriendStreet ||
                 w is VoteSlip ||
                 w is BoardCard ||
                 w is BoardCardBack ||
@@ -52,7 +54,9 @@ Set<String> _treeNames() => {
                 (w is FaceDownCard && !w.youName),
           )
           .evaluate())
-    if (switch (e.widget) {
+    if (e.widget case FriendStreet(:final friends))
+      ...friends.map((f) => f.name.trim())
+    else if (switch (e.widget) {
           PlayerRow(:final name) ||
           VoteSlip(:final name) ||
           VoteTag(:final name) => name,

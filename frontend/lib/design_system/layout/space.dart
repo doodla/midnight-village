@@ -50,6 +50,10 @@ abstract final class Sizes {
   static const qrScannable = 160.0;
   static const qrLargest = 220.0;
 
+  /// A screen shorter than this (a small phone with the browser's bars up)
+  /// keeps its largest pieces at their least, so what matters is in view.
+  static const shortScreen = 680.0;
+
   /// The scanner's window (01b), at most this wide and always square.
   static const viewfinderLargest = 320.0;
 
@@ -58,11 +62,6 @@ abstract final class Sizes {
 
   /// Players at a table still about getting the others in (02 large).
   static const nearlyEmptyTable = 2;
-
-  /// From this many at the table, 02's rows go two to a line where each
-  /// half is at least [playerColumn] wide.
-  static const twoUpPlayers = 5;
-  static const playerColumn = 150.0;
 
   /// A role card in the deck builder's grid, width over height: the
   /// portrait and its name under it (S03).
@@ -283,6 +282,15 @@ abstract final class Motion {
   static const endGround = Duration(milliseconds: _endGround);
   static const _endGround = 1600;
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
+
+  /// Play again (the end board back to the table): the friends' windows light
+  /// on the hill in the table's evening ([windowsHome]), then the table stands.
+  static const playAgain = Duration(milliseconds: _playAgain);
+  static const _playAgain = 1000;
+  static const windowsHome = Interval(150 / _playAgain, 520 / _playAgain);
+  static const homesGo = Interval(560 / _playAgain, 680 / _playAgain);
+  static const tableStand = Duration(milliseconds: 560);
+  static const tableGround = Duration(milliseconds: 830);
 
   /// A part of a screen folding down flat where it stands ([fall]), each
   /// [foldStagger] after the one above it; or standing up where it will

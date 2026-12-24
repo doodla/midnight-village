@@ -296,6 +296,28 @@ abstract final class TableChanges {
     ],
   );
 
+  /// Play again (the end board to the table).
+  static const playAgain = PhaseChange(
+    'play_again',
+    lasts: Motion.playAgain,
+    sky: _eveningSky,
+    beats: [
+      ..._folds,
+      Beat.land(
+        at: Motion.tableGround,
+        length: Motion.groundArrives,
+        parts: [ScreenPart.ground],
+      ),
+      Beat.land(
+        at: Motion.tableStand,
+        length: Motion.cardStand,
+        parts: [Marked(upward: true, within: Motion.standWithin)],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+    ],
+  );
+
   /// 09's or 10's data landing on its waiting frame once the frame is up:
   /// the wait folds flat, and from the frame the data lands on the board
   /// stands as one piece, as at the scene into it, then its other parts
@@ -394,6 +416,13 @@ abstract final class TableChanges {
         homes: VillageScope.homesOf(context),
       );
 
+  static Widget _eveningSky(BuildContext context, Animation<double> clock) =>
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.evening,
+        homes: VillageScope.homesOf(context),
+      );
+
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.afternoon);
 
@@ -469,6 +498,13 @@ abstract final class TableChanges {
       to: {AppScreen.end},
       ready: _stage,
     ),
+    if (!bool.fromEnvironment('PLAIN'))
+      TableChange(
+        playAgain,
+        from: {AppScreen.end},
+        to: {AppScreen.table},
+        ready: _stage,
+      ),
   ];
 
   /// The day the dawn brings: its stage, the talk, then the vote's sigils,

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
@@ -41,8 +41,8 @@ Future<TableSetup> _pumpAt(
 void _expectAllInView(WidgetTester tester, {required int players}) {
   final deal = tester.getRect(find.byType(PrimaryButton).last);
   final limit = deal.top - _fade;
-  final rows = find.byType(PlayerRow);
-  expect(rows, findsNWidgets(players));
+  final rows = find.byType(FriendStreet);
+  expect(tester.widget<FriendStreet>(rows).friends, hasLength(players));
   for (final rect in [
     for (final e in rows.evaluate()) tester.getRect(find.byWidget(e.widget)),
     for (final e in find.byType(RoleCard).evaluate())
@@ -56,6 +56,26 @@ void _expectAllInView(WidgetTester tester, {required int players}) {
 }
 
 void main() {
+  testWidgets('a full table shows its code without the picture to scan: '
+      'nobody can join it; one place free, the picture is there', (
+    tester,
+  ) async {
+    // Nine at the table; [seats] the number it is set for, if any.
+    for (final (places, seats, pictures) in [
+      (9, null, findsNothing),
+      (10, null, findsOneWidget),
+      (10, 9, findsNothing),
+      (10, 10, findsOneWidget),
+    ]) {
+      final body = v2Lobby('detail_auto_deck_9')..['max_players'] = places;
+      if (seats != null) (body['settings'] as Map)['seats'] = seats;
+      final setup = await _pumpAt(tester, const Size(390, 844), body, 'Ana');
+      expect(find.byType(QrPicture), pictures, reason: '$places, $seats');
+      expect(find.text(body['code'] as String), findsOneWidget);
+      await setup.close(tester);
+    }
+  });
+
   testWidgets('six at 390 x 844: the rows, the deck and Deal in view', (
     tester,
   ) async {

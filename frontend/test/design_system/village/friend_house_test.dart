@@ -177,7 +177,7 @@ void main() {
   });
 
   testWidgets('every picture a house shows is in the list to decode ahead, at '
-      'the size it is drawn', (tester) async {
+      'one size, whatever width it is drawn at', (tester) async {
     for (final token in TokenId.values) {
       for (var shape = 0; shape < FriendHouse.shapes; shape++) {
         await pumpSkinned(
@@ -191,14 +191,14 @@ void main() {
         );
         final context = tester.element(find.byType(FriendHouse));
         final listed = {
-          for (final (image, size) in FriendHouse.pictures(context.skin, 65))
+          for (final (image, size) in FriendHouse.pictures(context.skin))
             image.path: size,
         };
         for (final picture in find.byType(ArtPicture).evaluate()) {
           final path = (picture.widget as ArtPicture).image.path;
           expect(listed[path], isNotNull, reason: path);
-          expect(listed[path]!.width, closeTo(picture.size!.width, 0.01));
-          expect(listed[path]!.height, closeTo(picture.size!.height, 0.01));
+          final drawnFrom = (picture.widget as ArtPicture).decodeAt;
+          expect(drawnFrom, listed[path], reason: 'one decode at any width');
         }
       }
     }

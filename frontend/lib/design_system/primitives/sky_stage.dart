@@ -37,6 +37,10 @@ enum SkyTurn {
   /// sky reddens, and the village goes to the end board's band
   /// ([SkyHome]), which takes over once it is home.
   dusk,
+
+  /// The end board (10) back to the table (02), Play again: the table's own
+  /// evening, and the friends' windows on the hill light again. No disc.
+  evening,
 }
 
 /// Where the nightfall's moon ends ([SkyStage.home]).
@@ -281,6 +285,14 @@ class SkyStage extends StatelessWidget {
             bottom: bottom,
             turn: _Dusk.turnOf(clock),
           ),
+          SkyTurn.evening => _Dusk(
+            night: parts.nightSky,
+            palette: skin.mood,
+            lightAt: skin.mood.lanternHighAt,
+            top: top,
+            bottom: bottom,
+            turn: const AlwaysStoppedAnimation((0, 0)),
+          ),
           SkyTurn.afternoon || SkyTurn.dusk => _Sky(
             from: parts.dawnSky,
             to: parts.dawnSky,
@@ -364,7 +376,7 @@ class SkyStage extends StatelessWidget {
           children: [
             ground,
             disc,
-            if (turn == SkyTurn.nightfall || turn == SkyTurn.dawn)
+            if (turn != SkyTurn.afternoon)
               Positioned.fill(
                 child: _FarStreet(
                   clock: clock,
@@ -525,6 +537,7 @@ enum _Disc {
       switch (turn) {
         SkyTurn.afternoon => t < Motion.voteSunCovered ? sun : none,
         SkyTurn.dusk => t < Motion.sunSets.end ? sun : none,
+        SkyTurn.evening => none,
         SkyTurn.dawn =>
           t < SkyStage.moonGone
               ? moon

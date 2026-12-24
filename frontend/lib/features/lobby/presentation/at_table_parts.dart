@@ -68,7 +68,29 @@ class _JoinCard extends StatelessWidget {
               ?shareButton,
             ],
           );
-          if (link == null) return codeBlock;
+          // Nobody to scan it: one line, and the room is the street's. The code
+          // is large as it is, so it grows less than the text.
+          if (link == null) {
+            return Row(
+              spacing: Space.sm,
+              children: [
+                Text(
+                  JoinCopy.codeHint,
+                  style: type.caption.copyWith(color: ink),
+                ),
+                Expanded(
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: FitLine(
+                      code,
+                      style: type.heroCode.copyWith(color: ink),
+                      alignment: AlignmentDirectional.centerStart,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
           // Wraps between words beside a small QR code, never set small.
           final scan = Semantics(
             header: headline,

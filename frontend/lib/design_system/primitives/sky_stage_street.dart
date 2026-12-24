@@ -73,14 +73,22 @@ class _FarStreetState extends State<_FarStreet> {
 
   /// How much of [seat]'s light shows at [t].
   double _shown(int seat, double t) {
-    final lights = widget.turn == SkyTurn.dawn;
-    final all = lights ? Motion.windowsLight : Motion.windowsDark;
+    final lights = widget.turn != SkyTurn.nightfall;
+    final all = switch (widget.turn) {
+      SkyTurn.dawn => Motion.windowsLight,
+      SkyTurn.evening => Motion.windowsHome,
+      _ => Motion.windowsDark,
+    };
     final from =
         all.begin +
         (all.end - all.begin) *
             seat /
             math.min(_homes.length, _FarStreet._most);
-    final length = lights ? Motion.dawn : Motion.nightfall;
+    final length = switch (widget.turn) {
+      SkyTurn.dawn => Motion.dawn,
+      SkyTurn.evening => Motion.playAgain,
+      _ => Motion.nightfall,
+    };
     final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
     return lights ? passed : 1 - passed;
@@ -115,29 +123,45 @@ class _FarStreetState extends State<_FarStreet> {
 
     Widget layer(Widget pieces) =>
         Positioned.fill(child: RepaintBoundary(child: pieces));
+    // Play again: the houses go as the table's own street stands up.
+    Widget going(Widget layer) => widget.turn != SkyTurn.evening
+        ? layer
+        : Positioned.fill(
+            child: FadeTransition(
+              opacity: _Watch(
+                widget.clock,
+                (t) => 1 - Motion.homesGo.transform(t.clamp(0.0, 1.0)),
+              ),
+              child: Stack(children: [layer]),
+            ),
+          );
     // Cut to the stage inside a picture drawn once: no clip in any frame.
     Widget still(List<Widget> pieces) =>
         layer(ClipRect(child: Stack(children: pieces)));
     return Stack(
       children: [
-        still([
-          for (var seat = 0; seat < count; seat++)
-            piece(
-              art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
-              box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+        going(
+          still([
+            for (var seat = 0; seat < count; seat++)
+              piece(
+                art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
+                box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+              ),
+          ]),
+        ),
+        going(
+          layer(
+            Stack(
+              children: [
+                for (var seat = 0; seat < count; seat++)
+                  if (_homes[seat] != HouseLight.out)
+                    piece(
+                      art.house(_light(seat)),
+                      box(seat, _light(seat)),
+                      opacity: _Watch(widget.clock, (t) => _shown(seat, t)),
+                    ),
+              ],
             ),
-        ]),
-        layer(
-          Stack(
-            children: [
-              for (var seat = 0; seat < count; seat++)
-                if (_homes[seat] != HouseLight.out)
-                  piece(
-                    art.house(_light(seat)),
-                    box(seat, _light(seat)),
-                    opacity: _Watch(widget.clock, (t) => _shown(seat, t)),
-                  ),
-            ],
           ),
         ),
         still([

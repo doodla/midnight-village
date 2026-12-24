@@ -5,29 +5,14 @@ import '../../../design_system/layout/space.dart';
 import '../../../design_system/skin/skin.dart';
 import '../../../design_system/primitives/dots.dart';
 
-/// Who is here of how many, at a table set for a number (02 and 03, host and
-/// guests alike): "3 of 8" and a seat for each, the taken ones filled. The
+/// Who is here of how many, at a table set for a number (03, host and guests
+/// alike; 02 shows it as its street): "3 of 8" and a seat for each, the taken ones filled. The
 /// one way the table's wait is said; never card arithmetic.
-/// Which seats [SeatsLine] draws.
-enum SeatDots {
-  /// Every seat, the taken ones filled (03).
-  all,
-
-  /// Only the places not taken (02, under which the players' rows are).
-  empty,
-}
-
 class SeatsLine extends StatelessWidget {
-  const SeatsLine({
-    super.key,
-    required this.present,
-    required this.seats,
-    this.dots = SeatDots.all,
-  });
+  const SeatsLine({super.key, required this.present, required this.seats});
 
   final int present;
   final int seats;
-  final SeatDots dots;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +31,7 @@ class SeatsLine extends StatelessWidget {
               spacing: Space.xs,
               runSpacing: Space.xs,
               children: [
-                for (var i = dots == SeatDots.all ? 0 : present; i < seats; i++)
+                for (var i = 0; i < seats; i++)
                   SeatDot(
                     taken: i < present,
                     side: Sizes.seat,
