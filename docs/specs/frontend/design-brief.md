@@ -69,7 +69,7 @@ one illustrator tidies the set so they look like one hand made them.
 - **"My night" box.** One identical press-and-hold box for every player during the talk.
   It shows your dealt card, what you saw, and who your teammates were.
   A player who had no action sees "You slept." Progress is a count and the names still to go (`first-time-play.md`, copy rule 8).
-- **Play again.** The host taps it and everyone still connected returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
+- **Play again.** The host taps it and everyone who has not left returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
 - **The Doppelganger is in version 1.** It needs its own versions of screen 6 and of the "My night" pages for each role it can copy, and its result must say what it became.
 - **Home screen extras.** Online count and recent games are in version 1. Photo avatars are last.
 
