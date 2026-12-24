@@ -9,7 +9,7 @@ from django.conf import settings as django_settings
 
 from apps.core.games import EndBoard, GameHooks
 
-from . import deal, groups, presence
+from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
 from .engine.validation import seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
@@ -58,10 +58,12 @@ class OnuwHooks(GameHooks):
         game = _newest_game(lobby)
         if game is None:
             return {}
+        # Not the deal's own stamps (``readiness._never_opened``): they are no sign the
+        # person left the table, whose lobby socket is what says so.
         return dict(
-            PlayerRole.objects.filter(
-                game=game, disconnected_at__isnull=False
-            ).values_list("user_id", "disconnected_at")
+            PlayerRole.objects.filter(game=game, disconnected_at__isnull=False)
+            .exclude(disconnected_at__in=readiness.deal_stamps(game))
+            .values_list("user_id", "disconnected_at")
         )
 
     def newest_game_finished(self, lobby) -> bool:

@@ -143,6 +143,7 @@
   },
   "results": null,
   "pending_timers": [
+    "grace:deal",
     "wave:2"
   ]
 }

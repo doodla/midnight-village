@@ -244,7 +244,7 @@ async def test_a_row_that_cannot_be_taken_out_does_not_stop_the_rest(
     assert await _left(kind, ben) == {"heartbeats": 0, "rows": 1, "places": 0}
 
 
-async def test_a_connection_cancelled_while_it_tidies_still_finishes(
+async def test_a_connection_cancelled_while_it_tidies_finishes_and_then_ends_cancelled(
     kind: Kind,
 ) -> None:
     game, (_ana, ben, _cleo) = await _table()
@@ -265,7 +265,8 @@ async def test_a_connection_cancelled_while_it_tidies_still_finishes(
             socket.future.cancel()
             await asyncio.sleep(0.01)
         go_on.set()
-        with contextlib.suppress(asyncio.CancelledError):
+        # Whoever cancelled it must see that it was: not a connection that ended well.
+        with pytest.raises(asyncio.CancelledError):
             await socket.future
 
     assert await _left(kind, ben) == NOTHING
