@@ -66,7 +66,6 @@ Rect _drawn(WidgetTester tester, NameTag tag) {
   );
 }
 
-/// The tag's own name, where it is drawn.
 Rect _nameOn(WidgetTester tester, NameTag tag) => tester.getRect(
   find.descendant(of: find.byWidget(tag), matching: find.text(tag.name)),
 );

@@ -221,7 +221,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
       SealedNote.heightOf(context, context.skin.typography.buttonLabel) +
       Space.md;
 
-  /// The width of the board inside its frame, on this page.
   static double _boardWidthOf(BuildContext context) =>
       math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
       BoardFrame.ends.horizontal;
