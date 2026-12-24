@@ -319,9 +319,8 @@ void main() {
       in _stages.entries) {
     group('opened anew at a kept 02 seat, the game at $stage', () {
       for (final lands in ['before the word', 'after the word', 'never']) {
-        testWidgets('its lobby read lands $lands: one question where it sits', (
-          tester,
-        ) async {
+        testWidgets('its lobby read lands $lands: straight to the stage, where '
+            'it sits asked twice in all', (tester) async {
           final me = sample();
           final (:setup, :table, :view, :lobby) = await openedAnew(
             tester,
@@ -335,7 +334,6 @@ void main() {
           seen.addAll(await _watch(tester, trip));
           if (lands == 'after the word') lobby.releaseAll();
           seen.addAll(await _watch(tester, trip * 2));
-          expect(tableAsks(setup), 1);
           expect(seen, {_Seen.opening});
 
           table.releaseAll();
@@ -345,7 +343,40 @@ void main() {
 
           expect(seen.difference(fromTheOpening[stage]!), isEmpty);
           expect(_seen(tester), {_lands[stage]});
+          // As the app opens, and as the game's socket does.
+          expect(tableAsks(setup), 2);
           lobby.releaseAll();
+          await setup.close(tester);
+        });
+      }
+
+      for (final fails in [true, false]) {
+        testWidgets('told while where it sits is being read, which then '
+            '${fails ? 'fails' : 'hangs'}: the word and the lobby are enough', (
+          tester,
+        ) async {
+          final me = sample();
+          final (:setup, :table, :view, :lobby) = await openedAnew(
+            tester,
+            me,
+            phase,
+            seatRead: (s) =>
+                s.http.answer('GET', '/me/table/', 'Server Error', status: 503),
+          );
+          final seen = await _watch(tester, trip);
+          toldAtOpening(setup, me);
+          seen.addAll(await _watch(tester, trip));
+          if (fails) table.releaseAll();
+          seen.addAll(await _watch(tester, trip));
+          lobby.releaseAll();
+          seen.addAll(await _watch(tester, trip));
+          expect(seen, {_Seen.opening});
+          view.releaseAll();
+          seen.addAll(await _watch(tester, const Duration(seconds: 3)));
+
+          expect(seen.difference(fromTheOpening[stage]!), isEmpty);
+          expect(_seen(tester), {_lands[stage]});
+          table.releaseAll();
           await setup.close(tester);
         });
       }

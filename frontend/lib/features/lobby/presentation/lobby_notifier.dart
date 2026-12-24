@@ -235,7 +235,9 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final lobbyState = _first(await service.fetchLobby(code));
+    final read = await service.fetchLobby(code);
+    if (!ref.mounted) return read;
+    final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
     return lobbyState;
   }

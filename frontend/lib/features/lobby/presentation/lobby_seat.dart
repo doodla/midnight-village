@@ -75,12 +75,10 @@ mixin _LobbySeat on _$LobbyNotifier {
     unawaited(refreshLobby());
   }
 
-  /// A start this phone's table already names (a second word of the same
-  /// deal, a late `game_started` for a game it is in or past) changes
-  /// nothing: an event never moves the screen back (the model's `late`).
-  bool _alreadyIn(String gameId) =>
-      ref.read(myTableProvider.exists) &&
-      ref.read(myTableProvider).value?.gameId == gameId;
+  /// A start this phone already follows (a second word of the same deal, a
+  /// late `game_started` for a game it is in or past) changes nothing: an
+  /// event never moves the screen back (the model's `late`).
+  bool _alreadyIn(String gameId) => _tableHeld?.hasStarted(gameId) ?? false;
 
   /// The starts acted on while the lobby read now out was awaited (each once),
   /// with the table this phone held as each came.
@@ -119,12 +117,12 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
   /// nightfall starts at once; the game's `/me/` fills it in. Told late
-  /// ([DealHeard]) the seat names no stage ([MyTable.gamePhase]), and as the
-  /// app opens (nothing known yet, the first `/me/table/` out) that read
-  /// answers instead. A seat from an event is built from this phone's own
-  /// player list, which may be behind (it left): the game's socket opening
-  /// reads `/me/table/` behind it, and a `/me/` refused (not a player) reads
-  /// it too (`LiveGameNotifier`).
+  /// ([DealHeard]) the seat names no stage ([MyTable.gamePhase]). With no
+  /// lobby loaded yet, a `/me/table/` already out answers instead, or the
+  /// lobby once it is ([_startReplayed]). A seat from an event is built from
+  /// this phone's own player list, which may be behind (it left): the game's
+  /// socket opening reads `/me/table/` behind it, and a `/me/` refused (not a
+  /// player) reads it too (`LiveGameNotifier`).
   void _seatIn(String gameId, {LobbyState? lobby}) {
     lobby ??= _current;
     final heard = ref.read(dealHeardProvider).of(gameId);
@@ -132,7 +130,7 @@ mixin _LobbySeat on _$LobbyNotifier {
       AuthAuthenticated(:final user) => user.id,
       _ => null,
     };
-    final seat = lobby == null || viewer == null || !heard && _opening
+    final seat = lobby == null || viewer == null
         ? null
         : MyTable.seatedAt(
             lobby,
@@ -144,13 +142,5 @@ mixin _LobbySeat on _$LobbyNotifier {
     } else {
       askWhere(ref, settledBy: (table) => table?.gameId == gameId);
     }
-  }
-
-  /// The first `/me/table/` is out: nothing is known yet of where this phone
-  /// sits.
-  bool get _opening {
-    if (!ref.read(myTableProvider.exists)) return false;
-    final table = ref.read(myTableProvider);
-    return table.isLoading && !table.hasValue && !table.hasError;
   }
 }
