@@ -258,7 +258,9 @@ class FitWords extends StatelessWidget {
   /// The width of [words]' widest word (between spaces, a hyphen is no
   /// break), or 0 where every word surely fits [room]: [whole], set on one
   /// line, tells which could be the widest, and those are measured alone;
-  /// every word is, where some run right to left.
+  /// every word is, where some run right to left. A word whose last letter
+  /// stands off the space after it (ľ, ď) needs that room at a line's end
+  /// too, so it counts as wide as it is in [whole].
   static double _widestWord(SetWords words, TextPainter whole, double room) {
     final straight = SetWords.runsLeftToRight(whole);
     final about = [
@@ -273,14 +275,21 @@ class FitWords extends StatelessWidget {
     return [
       for (final (word, across) in about)
         if (across >= most - 2 * words.kerned)
-          SetWords.line(
-            word,
-            words.span.style!,
-            scaler: words.scaler,
-            direction: words.direction,
-          ).width,
+          _wider(
+            SetWords.line(
+              word,
+              words.span.style!,
+              scaler: words.scaler,
+              direction: words.direction,
+            ).width,
+            across,
+          ),
     ].fold(0.0, math.max);
   }
+
+  /// [across] where it is truly more than [alone], not by a rounding.
+  static double _wider(double alone, double across) =>
+      across > alone + _hair ? across : alone;
 
   /// Under this much to spare, one line is not sure to stay one.
   static const _hair = 0.01;

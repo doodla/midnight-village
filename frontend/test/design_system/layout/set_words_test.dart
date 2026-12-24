@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/layout/set_words.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
@@ -46,6 +47,14 @@ class _Counting extends TextScaler {
   @override
   double get textScaleFactor => _factor;
 }
+
+/// Code that sets out words for itself, however it comes by the painter.
+final _setsOut = RegExp(
+  r'\b(?:TextPainter|ParagraphBuilder|RenderParagraph)'
+  r'(?:(?:\.compute\w+)?\(|\.new\b)'
+  r'|\b(?:extends|implements)\s+(?:\w+\.)?'
+  r'(?:TextPainter|ParagraphBuilder|RenderParagraph)\b',
+);
 
 const _style = TextStyle(fontSize: 20, fontFamily: 'Nunito');
 
@@ -126,16 +135,36 @@ void main() {
       // Tries smaller sizes inside one kept answer.
       'lib/design_system/primitives/fit_line.dart': 1,
     };
-    final painter = RegExp(r'\bTextPainter(\.compute\w+)?\(');
     expect(
       {
         for (final file in libFiles())
-          if (painter.allMatches(file.code).length case final n when n > 0)
+          if (_setsOut.allMatches(file.code).length case final n when n > 0)
             file.path: n,
       },
       own,
       reason: 'measure with SetWords, which keeps it',
     );
+  });
+
+  for (final code in [
+    'final p = TextPainter(text: span);',
+    'TextPainter.computeWidth(text: span)',
+    'spans.map(TextPainter.new)',
+    'TextPainter.new(text: span)',
+    'class Mine extends TextPainter {',
+    'class Mine extends painting.TextPainter {',
+    'final b = ui.ParagraphBuilder(style);',
+    'styles.map(ui.ParagraphBuilder.new)',
+    'final r = RenderParagraph(span, textDirection: way);',
+    'class Mine extends RenderParagraph {',
+  ]) {
+    test('words set out by `$code` are seen', () {
+      expect(_setsOut.allMatches(code), hasLength(1));
+    });
+  }
+
+  test('a painter only named sets out nothing', () {
+    expect(_setsOut.hasMatch('void measure(TextPainter painter) {}'), isFalse);
   });
 
   group('fitted words', () {
@@ -165,6 +194,27 @@ void main() {
       return (size: text.text.style!.fontSize!, width: text.size.width);
     }
 
+    /// The lines [text] is drawn in, left to right.
+    List<String> drawnLines(WidgetTester tester, String text) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byType(FitWords),
+          matching: find.byType(RichText),
+        ),
+      );
+      final lines = <double, String>{};
+      for (var i = 0; i < text.length; i++) {
+        final top = paragraph
+            .getOffsetForCaret(TextPosition(offset: i), Rect.zero)
+            .dy;
+        lines.update(top, (line) => line + text[i], ifAbsent: () => text[i]);
+      }
+      return [for (final line in lines.values) line.trim()];
+    }
+
+    /// Whether no line of [lines] starts inside a word of [text].
+    bool whole(List<String> lines, String text) => lines.join(' ') == text;
+
     double widest(String text, TextStyle style, double scale) => text
         .split(' ')
         .map((word) => _words(word, style: style, scale: scale).width)
@@ -178,7 +228,6 @@ void main() {
         1.0,
       ),
       ('whose last letter leans over', 'MatthewW Al', type.screenTitle, 2.0),
-      ('beside one that stands off', 'Danieľ Mason', type.screenTitle, 2.0),
     ]) {
       testWidgets('never break a word $what', (tester) async {
         final word = widest(text, style, scale);
@@ -196,6 +245,53 @@ void main() {
           );
         }
       });
+    }
+
+    for (final (style, called) in [
+      (type.name, 'a name'),
+      (type.screenTitle, 'a title'),
+    ]) {
+      for (final scale in [1.0, 1.3, 1.6]) {
+        testWidgets('are drawn whole where a letter stands off the space, '
+            '$called at $scale', (tester) async {
+          for (final text in ['Danieľ Mason', 'Kráľ Jo', 'Naď Jo']) {
+            final word = widest(text, style, scale);
+            for (final under in [-1.0, 0.25, 1.0, 3.0, 6.0]) {
+              final room = word - under;
+              Future<List<String>> linesAt(
+                TextStyle style,
+                bool noWidow,
+              ) async {
+                await drawn(
+                  tester,
+                  FitWords(text, style: style, noWidow: noWidow),
+                  room,
+                  scale: scale,
+                );
+                return drawnLines(tester, text);
+              }
+
+              final least = style.copyWith(
+                fontSize: ReadingFloor.caption / scale,
+              );
+              final fits = whole(await linesAt(least, false), text);
+              for (final noWidow in [false, true]) {
+                final lines = await linesAt(style, noWidow);
+                expect(
+                  whole(lines, text),
+                  fits,
+                  reason:
+                      '$lines, $under under the widest word, noWidow $noWidow'
+                      '${fits ? '' : ' (no size over the floor fits)'}',
+                );
+              }
+              if (under <= 3) {
+                expect(fits, isTrue, reason: '$text, $under under');
+              }
+            }
+          }
+        });
+      }
     }
 
     testWidgets('never break one in a crowd of both ways', (tester) async {
