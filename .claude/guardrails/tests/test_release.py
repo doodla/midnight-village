@@ -143,6 +143,21 @@ class Groups(ReleaseRepo):
         late["conclusion"] = "failure"
         self.refuses("pr-description.yml ended failure", "1", step=release.finish)
 
+    def test_the_newest_run_of_each_workflow_decides_as_on_github(self):
+        """A description mended by an edit; a pull request closed and opened again."""
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"}, checked=False)
+        head = pull["head"]["sha"]
+        for run, ended in zip(
+            self.github.check(head, "pull_request", "b1"),
+            ("cancelled", "cancelled", "failure"),
+            strict=True,
+        ):
+            run["conclusion"] = ended
+        self.refuses("ended cancelled", "1", step=release.finish)
+        self.github.check(head, "pull_request", "b1")
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(pull["state"], "closed")
+
     def test_a_git_that_fails_is_a_refusal_in_gits_words(self):
         self.sh("remote", "set-url", "origin", "/nowhere")
         said = io.StringIO()

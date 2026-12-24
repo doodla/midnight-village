@@ -59,6 +59,7 @@ class FakeGitHubAndServer:
             sha = url.split("head_sha=")[1].split("&")[0]  # and one by hand
             events = {1: ("push", "main"), 2: ("pull_request", "main")}
             events[3] = ("workflow_dispatch", "main")
+            events[4] = ("push", "release/1-2-on-x")
             return 200, {
                 "workflow_runs": [
                     {"check_suite_id": i, "head_sha": sha, "event": e, "head_branch": b}
@@ -79,6 +80,7 @@ class FakeGitHubAndServer:
                     (1, self.runs),
                     (2, self.elsewhere),
                     (3, self.elsewhere),
+                    (4, self.elsewhere),
                 )
                 for n, rows in found.items()
                 for i, s, c, app in rows
@@ -324,6 +326,28 @@ class PromoteLive(unittest.TestCase):
         code, _ = self.attempt("--checks-wait", "60")
         self.assertEqual(code, 1)
         self.assertEqual(self.live(), first)
+
+    def test_one_lost_answer_refuses_nothing(self):
+        self.run_it()
+        head = self.merge({"backend/apps/a.py": "2"})
+        real, lost = self.fake, []
+
+        def flaky(url, headers):
+            if "/check-runs" in url and len(lost) < 2:
+                lost.append(url)
+                return (0, None) if len(lost) == 1 else (502, None)
+            return real(url, headers)
+
+        self.promote.fetch_json = flaky
+        self.assertEqual(self.run_it()["server"], head)
+
+    def test_by_hand_without_a_token_the_note_stops_nothing(self):
+        self.run_it()
+        head = self.merge({"backend/apps/a.py": "2"})
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "", "GITHUB_TOKEN": ""}):
+            code, said = self.attempt("--skip-waits")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.promote.remote_head("live-server"), head)
 
     def test_a_re_run_that_passed_replaces_the_failure(self):
         self.run_it()

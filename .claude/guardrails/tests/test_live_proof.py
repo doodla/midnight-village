@@ -149,10 +149,11 @@ class TheShortWay(ReleaseRepo):
         head = pull["head"]["sha"]
         first = next(r for r in self.runs(head) if r["path"] == FILES[2])
         late = self.github.check(head, "pull_request", "b1")
-        first["conclusion"] = "cancelled"
         for run in late[:2]:
             self.github.runs.remove(run)
-        self.ask(merge)
+        for ended in ("cancelled", "failure"):
+            first["conclusion"] = ended
+            self.ask(merge)
         late[2]["conclusion"] = "cancelled"
         self.doubt(merge, "PR description")
         late[2]["conclusion"] = "success"
@@ -272,6 +273,8 @@ class TheShortWay(ReleaseRepo):
                 "backend/tests/tiers.py",
                 "backend/tests/conftest.py",
                 "frontend/dart_test.yaml",
+                "frontend/pubspec.yaml",
+                "frontend/pubspec.lock",
             ),
             start=10,
         ):

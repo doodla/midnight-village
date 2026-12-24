@@ -48,7 +48,7 @@ DESCRIPTION = "PR description"
 PROTECTED = re.compile(
     r"^(\.github/|\.claude/|(backend/|frontend/)?tool/|docs/dev/main-ruleset\.json$"
     r"|(.*/)?(justfile|vercel\.json|pyproject\.toml|uv\.lock|conftest\.py"
-    r"|dart_test\.yaml|analysis_options\.yaml)$|backend/tests/tiers\.py$)"
+    r"|dart_test\.yaml|analysis_options\.yaml|pubspec\.yaml|pubspec\.lock)$|backend/tests/tiers\.py$)"
 )
 MIGRATION = re.compile(r"^backend/apps/[^/]+/migrations/")
 LOOK_BACK = 30  # merges between what is live and the merge; more is a doubt
@@ -163,7 +163,8 @@ class Proof:
         return homes
 
     def green(self, commit: str, event: str, branch: str, first_try: bool) -> None:
-        """Every required check succeeded on `commit`, in this repository's own runs."""
+        """Every required check succeeded on `commit`, in this repository's own runs; with
+        `first_try` (a proof) every such run did, at its first attempt."""
         runs = _list(
             self.api(
                 f"actions/runs?head_sha={commit}&event={event}&exclude_pull_requests=true&per_page=100"
@@ -181,14 +182,10 @@ class Proof:
                 and _text(r, "repository", "full_name") == self.repo
                 and _text(r, "head_repository", "full_name") == self.repo
             ]
-            if wanted == [DESCRIPTION] and mine:
-                # editing the description soon after opening cuts off the first reading
-                last = max(r["id"] for r in mine)
-                mine = [
-                    r
-                    for r in mine
-                    if r["id"] == last or r.get("conclusion") != "cancelled"
-                ]
+            if mine and (not first_try or wanted == [DESCRIPTION]):
+                # the newest decides, as on GitHub: a description is judged again when it
+                # is edited, and a pull request closed and opened again leaves cut-off runs
+                mine = [max(mine, key=lambda r: r["id"])]
             if not mine:
                 raise NotYet(f"{path} has no run on {commit[:10]}")
             for run in mine:

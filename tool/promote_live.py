@@ -46,7 +46,6 @@ changes, and the command that undoes them) to $GITHUB_OUTPUT.
 
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -58,6 +57,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import MAIN
 from live_proof import LIVE_CHECK, Doubt, NotYet, Proof
+from release_note import release_note
 
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = {
@@ -290,7 +290,12 @@ def ask_github(path: str) -> tuple[int, object]:
         )
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     headers = {"Authorization": f"Bearer {token}", "X-GitHub-Api-Version": "2022-11-28"}
-    return fetch_json(f"{api}/repos/{repo}/{path}", headers)
+    for _ in range(3):
+        status, body = fetch_json(f"{api}/repos/{repo}/{path}", headers)
+        if status and status < 500:
+            break
+        sleep(5)  # no answer, or GitHub's own trouble: one lost answer refuses nothing
+    return status, body
 
 
 def suites_of_main(sha: str) -> set[int]:
@@ -492,21 +497,7 @@ def carried_words(moving: list[Plan], plans: list[Plan], head: str) -> str:
         for m in merges(p.side, proven, p.holds)
     ]
     before = [m for m in dict.fromkeys(before) if m not in mine]
-    tail = [re.search(r"\(#(\d+)\)$", line) for line in mine]
-    names = [m[1] if m else line.split()[0] for m, line in zip(tail, mine, strict=True)]
-    words = [f"This release carries {len(mine)} change(s):", *(f"  {m}" for m in mine)]
-    if not proven:
-        words.append("(Whether what was live before it had passed is not known.)")
-    if before:
-        words += [
-            "Already live, but no live check has passed since, so look at these too:",
-            *(f"  {m}" for m in before),
-        ]
-    words.append(
-        f"To undo it: `just revert-release {' '.join(names)}`"
-        " (or only the one that broke it), then merge that pull request."
-    )
-    return "\n".join(words)
+    return release_note(mine, before, bool(proven))
 
 
 def tell(**outputs: str) -> None:
@@ -551,12 +542,14 @@ def promote(
     else:
         ask = (lambda: short_way(head, plans)) if may_be_short else None
         wait_for_checks(head, checks_wait, proved=ask)
-    words = carried_words(moving, list(plans.values()), head)
-    if words:
-        print(words)
-        tell(carries=words)
+    try:
+        words = carried_words(moving, list(plans.values()), head)
+    except Refused as why:  # by hand with skip_waits and no token: a note stops nothing
+        words = f"What this release carries could not be worked out: {why}"
     if plans["server"].move:
         result["server"] = push(plans["server"], head)
+        print(words)
+        tell(carries=words)
     if plans["app"].move:
         if not skip_waits:
             if not api:
@@ -565,6 +558,9 @@ def promote(
                 )
             wait_for_server(api, result["server"], plans["app"].holds, health_wait)
         result["app"] = push(plans["app"], head)
+        if not plans["server"].move:
+            print(words)
+            tell(carries=words)
     return result
 
 

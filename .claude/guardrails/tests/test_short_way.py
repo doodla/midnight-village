@@ -234,6 +234,18 @@ class Release(ReleaseRepo):
         self.assertNotEqual(promote_live.remote_head("live-server"), self.first)
         self.assertIn("just revert-release 1", self.output.read_text())
 
+    def test_a_push_that_is_refused_says_nothing_went_live(self):
+        self.merged()
+        hook = self.remote / "hooks" / "pre-receive"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        code, said = self.release()
+        self.assertEqual(code, 1, said)
+        self.assertEqual(promote_live.remote_head("live-server"), self.first)
+        self.assertNotIn("This release carries", said)
+        self.assertFalse(self.output.exists())
+
     def test_it_says_what_it_carries_and_how_to_undo_it(self):
         self.squash(self.pull(1, {"docs/a.md": "1\n"}))
         self.squash(self.pull(2, {"backend/apps/a.py": "2\n"}))
