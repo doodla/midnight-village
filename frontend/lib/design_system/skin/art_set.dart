@@ -293,12 +293,15 @@ class ArtImage {
 
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
-  /// `DefaultAssetBundle`).
-  ImageProvider decodedFor(Size box, double devicePixelRatio) => ResizeImage(
-    AssetImage(path),
-    width: decodeWidth(box, devicePixelRatio),
-    allowUpscaling: false,
-  );
+  /// `DefaultAssetBundle`). At its own full size the file as it is: asked for
+  /// a size, even that one, a browser decodes it twice (once to read its size).
+  ImageProvider decodedFor(Size box, double devicePixelRatio) {
+    final width = decodeWidth(box, devicePixelRatio);
+    final whole = AssetImage(path);
+    return width >= pixels.width.round()
+        ? whole
+        : ResizeImage(whole, width: width, allowUpscaling: false);
+  }
 
   @override
   bool operator ==(Object other) =>

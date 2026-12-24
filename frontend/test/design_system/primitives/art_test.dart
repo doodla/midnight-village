@@ -73,6 +73,45 @@ void main() {
       expect(portrait.decodeWidth(Size.infinite, 1), 576);
     });
 
+    // Asked for a size, a browser decodes the file once to learn its own size
+    // and again to draw it (dart:ui's `instantiateImageCodecWithSize`).
+    testWidgets('at its full size it is decoded with no size asked for, so '
+        'once; a smaller one is asked for at its size', (tester) async {
+      Future<List<int?>> asked(Size box) async {
+        final widths = <int?>[];
+        final config = ImageConfiguration(
+          bundle: rootBundle,
+          devicePixelRatio: 1,
+        );
+        final provider = portrait.decodedFor(box, 1);
+        await tester.runAsync(() async {
+          final loaded = Completer<void>();
+          final key = await provider.obtainKey(config);
+          provider
+              // ignore: invalid_use_of_protected_member
+              .loadImage(key, (buffer, {getTargetSize}) {
+                widths.add(getTargetSize?.call(576, 768).width);
+                return ui.instantiateImageCodecWithSize(
+                  buffer,
+                  getTargetSize: getTargetSize,
+                );
+              })
+              .addListener(
+                ImageStreamListener((image, _) {
+                  expect(image.image.width, portrait.decodeWidth(box, 1));
+                  image.dispose();
+                  loaded.complete();
+                }),
+              );
+          await loaded.future;
+        });
+        return widths;
+      }
+
+      expect(await asked(HeldFace.portraitBox), [null]);
+      expect(await asked(const Size(44, 58)), [144]);
+    });
+
     testWidgets('ArtPicture asks for the decoded size of its box', (
       tester,
     ) async {
