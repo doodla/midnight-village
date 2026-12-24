@@ -29,12 +29,17 @@ class FootRow extends StatelessWidget {
   /// opener and [aside]'s words are as far from the phone's side.
   static const clear = Space.xs;
 
-  /// Between the button and what stands at either side of it.
+  /// Between the button and what stands at either side of it, at most: on a
+  /// narrow phone it gives way before [aside] is less than a finger wide.
   static const apart = Space.lg;
 
   /// The button's width on this phone.
   static double widthOf(BuildContext context) =>
       share * math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth);
+
+  /// The corner beside the button, from the phone's [edge] to the button.
+  static double _cornerOf(BuildContext context) =>
+      widthOf(context) * (1 - share) / share / 2 - edge;
 
   /// How far a piece standing [over] a large button must be lifted to clear the
   /// opener in the corner, in a foot that ends [end] from the safe bottom: the
@@ -59,11 +64,16 @@ class FootRow extends StatelessWidget {
           child: switch (aside) {
             null => const SizedBox.shrink(),
             final aside => Padding(
-              padding: const EdgeInsets.only(left: apart),
+              padding: EdgeInsets.only(
+                left: (_cornerOf(context) - Sizes.finger).clamp(0, apart),
+              ),
               child: Align(
                 alignment: Alignment.centerRight,
                 heightFactor: 1,
-                child: aside,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: Sizes.finger),
+                  child: aside,
+                ),
               ),
             ),
           },

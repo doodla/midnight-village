@@ -190,7 +190,7 @@ class EndFootBand extends StatelessWidget {
   /// when it fits there (on two lines if that makes it fit), else under them;
   /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
   Widget _rows(BuildContext context, double width, double between) {
-    final cards = _MiddleCards(roles: centre);
+    final cards = _MiddleCards(roles: centre, room: width);
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
@@ -389,12 +389,13 @@ double _textWidth(BuildContext context, String text, TextStyle style) {
   return w;
 }
 
-/// The three cards nobody held, face up, side by side and level; past the
-/// width they have, they wrap to a second row, right-aligned.
+/// The three cards nobody held, face up, side by side and level, within
+/// [room]: where the largest text needs more, all three give way alike.
 class _MiddleCards extends StatelessWidget {
-  const _MiddleCards({required this.roles});
+  const _MiddleCards({required this.roles, required this.room});
 
   final List<RoleId> roles;
+  final double room;
 
   /// Each card's size at this phone's text size.
   List<Size> _sizes(BuildContext context) {
@@ -418,16 +419,16 @@ class _MiddleCards extends StatelessWidget {
         for (final faces in [story.dealt, ...story.steps.map((s) => s.after)])
           if (i < faces.centre.length) faces.centre[i].strip,
     ];
-    return [
+    final wide = [
       for (var i = 0; i < roles.length; i++)
-        Size(
-          held(i)
-                  .map((r) => _textWidth(context, r.displayName, type.tag))
-                  .fold(_middleLeast - _middleRoom, math.max) +
-              _middleRoom,
-          height,
-        ),
+        held(i)
+                .map((r) => _textWidth(context, r.displayName, type.tag))
+                .fold(_middleLeast - _middleRoom, math.max) +
+            _middleRoom,
     ];
+    final free = room - _middleApart * (wide.length - 1);
+    final fit = math.min(1.0, free / wide.fold(0.0, (a, w) => a + w));
+    return [for (final w in wide) Size(w * fit, height)];
   }
 
   double widthIn(BuildContext context) {
