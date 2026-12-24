@@ -10,18 +10,22 @@ import 'skin.dart';
 /// Werewolves; outside a game it is [fallback].
 enum WerewolfPortrait {
   /// Mid-lunge, jaws wide, a claw reaching out. The one outside a game.
-  lunge('lunge'),
+  lunge('lunge', 0.4),
 
   /// Still, mouth shut, the cold stare.
-  stare('stare'),
+  stare('stare', 0.59),
 
   /// Head low between the shoulders, snarling.
-  snarl('snarl');
+  snarl('snarl', 0.67);
 
-  const WerewolfPortrait(this.fileName);
+  const WerewolfPortrait(this.fileName, this.face);
 
   /// The picture's name in the skin's `roles/` folder after `werewolf_`.
   final String fileName;
+
+  /// How far down the picture the middle of the face is, as a share of its
+  /// height: a low window is cut round it.
+  final double face;
 
   static const fallback = lunge;
 

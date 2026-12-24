@@ -21,12 +21,14 @@ For each open, from the page's own clock (0 = the navigation's start):
 (the launch mark); `program` the app's own file it fetched (main.dart.wasm, or
 main.dart.js: the JavaScript build, also fallen back to); `first_frame` Flutter's
 `flutter-first-frame`; `settled` the last moment the picture changed by more than
-1% before it held still for 1.5 s (the screen is all there); and every file
+1% before it held still for 1.5 s with no file coming (the screen is all there); and every file
 fetched before `settled`: how many, their bytes over the wire, their bytes
 unpacked, and where each came from (network, HTTP cache, service worker).
 
-Numbers are the median of the runs with their lowest and highest. It only reads
-the app, as any phone opening it does.
+An open that gave up (nothing drawn, or never still, in `--most` s) or lost a file of the
+app's (404, dropped) has no number: the run ends and says which. The others' numbers are
+their median with the lowest and highest. It only reads the app, as any phone opening
+it does.
 """
 
 import argparse
@@ -34,28 +36,27 @@ import asyncio
 import base64
 import glob
 import io
-import itertools
 import json
 import os
 import statistics
 import sys
 import time
+from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright
 
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "phone_frames")
 )
+from opening_times import ICON, Coming, empty, there
+
+from app_server import NETS
 from capture import Capture
 
 UA = (
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0.0.0 Mobile Safari/537.36"
 )
-NETS = {
-    "phone": {"latency": 150, "down": 9e6 / 8, "up": 3e6 / 8},
-    "none": None,
-}
 WIDTH, HEIGHT, DPR = 411, 915, 2.625
 STILL_S = 1.5
 CHANGE = 0.01
@@ -102,14 +103,24 @@ def share_changed(a, b):
     return diff.histogram()[255] / (x.size[0] * x.size[1])
 
 
+def colours(shot):
+    from PIL import Image
+
+    return Image.open(io.BytesIO(shot)).convert("RGB").getextrema()
+
+
 class Open:
     """One open of the app in `ctx`: its times and its fetches."""
+
+    SCRIPTS = (PROBE,)
 
     def __init__(self, ctx, args):
         self.ctx, self.args = ctx, args
         self.shots = []
-        self.files = {}
+        self.files, self.failed, self.called_off = {}, [], set()
         self.acks = set()
+        self.compared, self.last = 0, None
+        self.coming = Coming()
 
     def _frame(self, cdp, f):
         self.shots.append((f["metadata"]["timestamp"], base64.b64decode(f["data"])))
@@ -119,8 +130,21 @@ class Open:
         self.acks.add(ack)
         ack.add_done_callback(self.acks.discard)
 
+    def _lost(self, e):
+        url = self.coming.now.get(e["requestId"])
+        self.coming.came(e["requestId"], time.time())
+        path = urlsplit(url or "").path
+        if e.get("canceled"):
+            self.called_off.add(path)
+        elif url and not path.startswith("/api/"):
+            self.failed.append(f"{path} (dropped)")
+
     def _response(self, e):
         r = e["response"]
+        path = urlsplit(r["url"]).path
+        own = r["url"].startswith(self.args.app) and not path.startswith("/api/")
+        if own and path != ICON and r["status"] >= 400:
+            self.failed.append(f"{path} ({r['status']})")
         self.files[e["requestId"]] = {
             "url": r["url"].split("?")[0],
             "type": e.get("type", ""),
@@ -141,16 +165,14 @@ class Open:
             f["unpacked"] += e.get("dataLength", 0)
 
     def _finished(self, e):
+        self.coming.came(e["requestId"], time.time())
         f = self.files.get(e["requestId"])
         if f:
             f["wire"] = e.get("encodedDataLength", 0)
             f["end"] = e["timestamp"]
 
-    async def run(self):
-        page = await self.ctx.new_page()
-        await page.add_init_script(PROBE)
-        cdp = await self.ctx.new_cdp_session(page)
-        await cdp.send("Network.enable")
+    async def prepare(self, cdp):
+        """Before the page opens: the phone's network."""
         net = NETS[self.args.net]
         if net:
             await cdp.send(
@@ -162,8 +184,24 @@ class Open:
                     "uploadThroughput": net["up"],
                 },
             )
+
+    async def look(self, cdp):
+        """Every tenth of a second or so until the screen is there."""
+
+    async def run(self):
+        page = await self.ctx.new_page()
+        for script in self.SCRIPTS:
+            await page.add_init_script(script)
+        cdp = await self.ctx.new_cdp_session(page)
+        await cdp.send("Network.enable")
+        await self.prepare(cdp)
         await cdp.send("Emulation.setCPUThrottlingRate", {"rate": self.args.cpu})
         cdp.on("Page.screencastFrame", lambda f: self._frame(cdp, f))
+        cdp.on(
+            "Network.requestWillBeSent",
+            lambda e: self.coming.asked(e["requestId"], e["request"]["url"]),
+        )
+        cdp.on("Network.loadingFailed", self._lost)
         cdp.on("Network.responseReceived", self._response)
         cdp.on("Network.dataReceived", self._data)
         cdp.on("Network.loadingFinished", self._finished)
@@ -173,11 +211,14 @@ class Open:
         )
         wall0 = time.time()
         await page.goto(self.args.app + self.args.path, wait_until="commit")
-        # Until the picture has held still for STILL_S after Flutter's first frame.
+        # Until the picture has held still for STILL_S after Flutter's first frame, with
+        # no file still coming.
         end = time.monotonic() + self.args.most
-        last_change = None
+        last_change = gave_up = None
+        blank = False
         while time.monotonic() < end:
             await asyncio.sleep(0.1)
+            await self.look(cdp)
             first = await page.evaluate(
                 "window.__start && window.__start.first !== null"
                 " ? performance.timeOrigin + window.__start.first : null"
@@ -186,8 +227,14 @@ class Open:
                 continue
             # Never before Flutter's own first frame: the launch mark holds still too.
             last_change = max(self._last_change(), first / 1000)
-            if time.time() - last_change > STILL_S:
+            blank = empty(colours(self.shots[-1][1]))
+            if there(time.time(), last_change, self.coming, STILL_S, blank):
                 break
+        else:
+            last_change = None
+            waited = self._waited_for(first, blank)
+            gave_up = f"gave up after {self.args.most:.0f} s: {waited}"
+            print(f"[start] {gave_up}")
         origin = await page.evaluate("performance.timeOrigin") / 1000
         got = await page.evaluate(
             """() => { const n = performance.getEntriesByType('navigation')[0];
@@ -202,10 +249,14 @@ class Open:
         files = list(self.files.values())
         got_files = {f["url"].split("?")[0].split("/")[-1] for f in files if f["end"]}
         out = {
+            "origin": origin,
+            "longtasks": got["lt"],
             "ttfb": got["ttfb"],
             "fcp": got["fcp"],
             "first_frame": got["first_frame"],
             "settled": settled,
+            "gave_up": gave_up,
+            "failed": self.failed,
             "longtask_ms_before_first_frame": sum(
                 d for s, d in got["lt"] if got["first_frame"] and s < got["first_frame"]
             ),
@@ -232,13 +283,25 @@ class Open:
             await page.screenshot(path=self.args.shot)
         return page, out
 
+    def _waited_for(self, first, blank):
+        if first is None:
+            return "Flutter's first frame never came"
+        if not self.shots:
+            return "a picture never came"
+        if self.coming.now:
+            return f"still waiting for {', '.join(sorted(self.coming.now.values()))}"
+        return "the screen was still empty" if blank else "the picture never held still"
+
     def _last_change(self):
-        shots = sorted(self.shots, key=lambda s: s[0])
-        last = shots[0][0]
-        for before, after in itertools.pairwise(shots):
+        """When the picture last changed; each picture is compared once."""
+        if self.last is None:
+            self.last = self.shots[0][0]
+        while self.compared < len(self.shots) - 1:
+            before, after = self.shots[self.compared : self.compared + 2]
             if share_changed(before[1], after[1]) > CHANGE:
-                last = after[0]
-        return last
+                self.last = after[0]
+            self.compared += 1
+        return self.last
 
 
 async def worker_active(page, most=60.0):
@@ -281,7 +344,21 @@ KEYS = (
 )
 
 
+def refused(got):
+    """Why an open has no number: it gave up, or lost a file of the app's. None: it has."""
+    if got["gave_up"]:
+        return got["gave_up"]
+    if got["failed"]:
+        lost = ", ".join(dict.fromkeys(got["failed"]))
+        return f"not the app's own first screen, it lost {lost}"
+    return None
+
+
 def summary(opens):
+    for n, got in enumerate(opens, 1):
+        why = refused(got)
+        if why:
+            raise RuntimeError(f"open {n}: {why}")
     out = {k: spread([o[k] for o in opens]) for k in KEYS}
     out["from"] = opens[-1]["from"]
     return out

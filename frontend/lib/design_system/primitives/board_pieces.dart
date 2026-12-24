@@ -66,6 +66,7 @@ class BoardCard extends StatelessWidget {
     this.headerHeight = defaultHeaderHeight,
     this.semantics,
     this.picture,
+    this.window,
     this.decodeAt,
   });
 
@@ -75,6 +76,10 @@ class BoardCard extends StatelessWidget {
 
   /// Drawn in the portrait's window instead of [role]'s art (No one's rope).
   final Widget? picture;
+
+  /// The portrait's window where it is wider than 4:3 (under a long name);
+  /// null: [portraitWidth] at 4:3.
+  final Size? window;
 
   /// The player's name; null on a card nobody held (the middle).
   final String? name;
@@ -190,9 +195,8 @@ class BoardCard extends StatelessWidget {
     final fill = _fill(context);
     // No portrait (a name-only card): the words stand on the paper itself.
     final nameOnly = portraitWidth <= 0;
-    final window = SizedBox(
-      width: portraitWidth,
-      height: portraitWidth * 3 / 4,
+    final opening = SizedBox.fromSize(
+      size: window ?? Size(portraitWidth, portraitWidth * 3 / 4),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
         child: portrait,
@@ -258,7 +262,7 @@ class BoardCard extends StatelessWidget {
                   )
                 else
                   const SizedBox(height: inset),
-                if (!nameOnly) window,
+                if (!nameOnly) opening,
               ],
             ),
             if (strip.isNotEmpty) stripBar,

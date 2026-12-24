@@ -36,7 +36,7 @@ from page_probe import NODES, RECORDER, Page
 from parts import PARTS, hold_ms, lift_frames
 from phone_frames import UA, Bots
 from seeded import Seeded
-from tables import TABLES
+from tables import TABLES, bots_open
 
 DECK = TABLES["four"].deck
 QUICK = (80, 150)
@@ -426,6 +426,7 @@ async def play(args):
         forced["center"] = ["Werewolf", "Troublemaker", "Insomniac"]
         await run.tap("deal", "^Start the game", ["Look first"])
         game = seen["game"]
+        await bots_open(bots, game, names)
         await run.quiet()
         try:
             if "04 your card" in by:

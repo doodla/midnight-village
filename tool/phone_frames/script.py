@@ -276,6 +276,7 @@ async def game(run, t, tag, mine, table, guest=False):
             [look_first],
             screen=True,
         )
+    await t.all_open()
     await run.rest(f"{tag}: 04 your card")
     if film:
         await run.watch(f"{tag}: 04 its clock", 3)
