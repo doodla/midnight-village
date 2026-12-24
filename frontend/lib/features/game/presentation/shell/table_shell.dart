@@ -18,6 +18,7 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
@@ -32,6 +33,8 @@ import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
+import 'table_homes.dart';
+import 'table_sound.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
@@ -59,7 +62,7 @@ import 'your_card_screen.dart';
 ///   the arriving one stands up (at the nightfall and the dawn, its button
 ///   first). 04 to the board carries the card. With reduce motion it is
 ///   instant. Every control of the arriving screen takes a touch from the
-///   first frame: the touch settles the change
+///   first frame (its foot: `FootGuard`): the touch settles the change
 ///   and is the press of what it lands on; nothing waits for any of it. A
 ///   screen whose `/me/` is loading is the change's destination, held: its
 ///   data stands up on its frame from when it comes (04, 09 and the end
@@ -109,6 +112,10 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// What the board last said through [NightBoard.onKeep].
   var _boardKeeps = BoardKeep.nothing;
+
+  /// The board was up past its turn with a card open: only the player's touch
+  /// puts that away, and it brings the next screen.
+  var _keptOpen = false;
 
   void _keep(BoardKeep keeps) {
     if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
@@ -301,6 +308,9 @@ class _TableShellState extends ConsumerState<TableShell>
     }
 
     final kept = shown == null ? null : _kept(shown, game);
+    final putAway =
+        _keptOpen && kept == null && _boardKeeps == BoardKeep.nothing;
+    _keptOpen = kept != null && _boardKeeps == BoardKeep.open;
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
         _boardKey!,
@@ -342,32 +352,39 @@ class _TableShellState extends ConsumerState<TableShell>
         : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
       children: [
+        const Positioned.fill(child: TableSound()),
         Positioned.fill(
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
+            child: VillageScope(
+              homes: _homes.now(ref, shown, game),
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    byHand: (from, to) => putAway
+                        ? true
+                        : TableChanges.byHand(from.screen, to.screen),
+                    // Every card of the game, on every screen of it, has the
+                    // game's one back; the screens that are not a game's (01 to
+                    // 03) the fallback.
+                    child: CardBackScope(
+                      back: gameId == null
                           ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
+                          : ref.watch(gameCardBackProvider(gameId)),
+                      child: WerewolfPortraitScope(
+                        portrait: gameId == null
+                            ? null
+                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                        child: screen,
+                      ),
                     ),
                   ),
                 ),
@@ -379,6 +396,8 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  final _homes = TableHomes();
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

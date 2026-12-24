@@ -7,6 +7,7 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
@@ -380,10 +381,18 @@ abstract final class TableChanges {
   ];
 
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.dawn);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.dawn,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.nightfall);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.nightfall,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.afternoon);
@@ -398,12 +407,22 @@ abstract final class TableChanges {
   static Widget _nightSkyOnBoard(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.ground);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.ground,
+    homes: VillageScope.homesOf(context),
+  );
 
   static Widget _nightSkyOnWait(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.backdrop);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.backdrop,
+    homes: VillageScope.homesOf(context),
+  );
 
   static const all = <TableChange>[
     TableChange(
@@ -518,6 +537,18 @@ abstract final class TableChanges {
           nightfallOnBoard,
         _ => played,
       };
+
+  /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
+  /// left by hand; the end of the night and of the vote is never the player's,
+  /// the last one to act included; for any other their tap may have brought
+  /// it (null).
+  static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
+    (AppScreen.table, AppScreen.deck) ||
+    (AppScreen.deck, AppScreen.table) => true,
+    (AppScreen.yourCard || AppScreen.nightBoard, AppScreen.talk) ||
+    (AppScreen.vote, AppScreen.end) => false,
+    _ => null,
+  };
 
   /// What to decode while [screen] is up, each picture once: what the
   /// changes into it bring (a phone that lands on it mid-game), then what the

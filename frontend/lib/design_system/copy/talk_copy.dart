@@ -6,6 +6,9 @@ abstract final class TalkCopy {
   static const myNight = Words._('My night');
   static const readyToVote = Words._('Ready to vote');
 
+  /// Under "Try again", when taking ready back was lost.
+  static const notReady = Words._('Not ready');
+
   /// My night's first page.
   static const dealt = Template('Started as {role}');
 

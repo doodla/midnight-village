@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
+import '../../../core/healing/read_on_return.dart';
 import '../../../core/host/host_change.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
@@ -17,6 +18,7 @@ import '../../../design_system/primitives/pending.dart' show RequestRefused;
 import '../../../features/auth/domain/auth_state.dart';
 import '../../../features/auth/presentation/auth_notifier.dart';
 import '../../game/domain/game_me.dart' show GamePhase;
+import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../data/lobby_service.dart';
 import '../domain/lobby_state.dart';
 import '../domain/same_deal.dart';
@@ -161,6 +163,7 @@ class LobbyNotifier extends _$LobbyNotifier
     if (_me case final me?) _lane = _lane.hosting(isHost: base.hostId == me);
     state = AsyncData(_lane.over(base));
     _askWhereIfMoved(base);
+    _followHost(base);
   }
 
   /// Whether a lobby the server sent is shown: not older than the newest
@@ -215,10 +218,11 @@ class LobbyNotifier extends _$LobbyNotifier
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final read = await service.fetchLobby(code);
+    final read = await readOnReturn(ref, () => service.fetchLobby(code));
     if (!ref.mounted) return read;
     final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
+    _followHost(_base ?? lobbyState);
     return lobbyState;
   }
 

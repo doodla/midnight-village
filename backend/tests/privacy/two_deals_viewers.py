@@ -51,6 +51,7 @@ ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
+RENAME = "/lobbies/{code}/rename/"
 # Server-Timing's only noise: the measured times of the connection and of the whole answer
 TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 # Requests a game refuses whoever sends them, at any stage: bodies of the wrong type,
@@ -104,7 +105,7 @@ def script_check(ok: object, why: str) -> None:
 
 
 def route_of(path: str) -> str:
-    """The urlconf's pattern that answers an app path (``api/lobbies/<str:code>/``)."""
+    """The urlconf's pattern that answers an app path (``api/lobbies/<code:code>/``)."""
     return resolve("/api" + path).route
 
 
@@ -226,7 +227,8 @@ class ViewerTable(Table):
         view takes (``every_method``: every write); a write is undone after it is
         answered. So the host's own routes (advance the wave, end
         the talk) answer the host at the stage they work in. At every stage the viewer
-        also marks its night results seen, the one write a phone sends at any stage."""
+        also sends the two writes answered at any stage: its own name again, and its
+        night results seen."""
         self.beat()
         come_back(self)
         ids = [self.pid(n) for n in self.players]
@@ -238,6 +240,7 @@ class ViewerTable(Table):
             takes = [m for m in methods_of(path) if m != "GET"]
             for method in WRITES if every_method else takes:
                 self.undone(method, path, {})
+        self.undone("POST", RENAME, {"display_name": self.viewer})
         if self.game_id:
             self.undone("POST", SEEN, {"seen": 1})
             self.refused()
