@@ -1983,15 +1983,16 @@ def _deal_table(
 ) -> None:
     """Deal the given cards at a table (play again first unless it is
     the table's first game), open the sockets and let everyone look at their card:
-    the night opens."""
+    the night opens. The first player dealt is the host."""
+    host = next(iter(dealt))
     if again:
-        t.call("POST", "Ana", PLAY_AGAIN)
+        t.call("POST", host, PLAY_AGAIN)
     deck: dict[str, int] = {}
     for role in [*dealt.values(), *center]:
         deck[role] = deck.get(role, 0) + 1
     t.call(
         "PATCH",
-        "Ana",
+        host,
         LOBBY,
         {"settings": {"deck": "custom", "roles": deck, **(settings or {})}},
     )
@@ -2027,8 +2028,8 @@ def _lock_votes(t: Table, votes: dict[str, str]) -> None:
         t.call("POST", voter, VOTE, {"target_player_id": t.pid(target), "lock": True})
 
 
-def _record_results(t: Table, name: str, about: str) -> None:
-    t.record(f"game/{name}", "GET", "Ana", RESULTS, status=200, about=about)
+def _record_results(t: Table, name: str, about: str, who: str = "Ana") -> None:
+    t.record(f"game/{name}", "GET", who, RESULTS, status=200, about=about)
 
 
 SIX = ["Ana", "Ben", "Cleo", "Dev", "Esme", "Fin"]
@@ -2828,6 +2829,7 @@ def record_all(run: Recording) -> None:
     # Last, in order, so nothing above moves (imported here: they use this module).
     from . import (
         asked_scenarios,
+        moved_scenarios,
         no_one_scenarios,
         pass_scenarios,
         story_scenarios,
@@ -2839,3 +2841,4 @@ def record_all(run: Recording) -> None:
     stream_scenarios.stream_table(run)
     pass_scenarios.pass_table(run)
     no_one_scenarios.no_one_table(run)
+    moved_scenarios.moved_table(run)

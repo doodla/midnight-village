@@ -1,0 +1,791 @@
+{
+  "winning_teams": [
+    "village"
+  ],
+  "reason": "A Werewolf was eliminated.",
+  "eliminated_players": [
+    {
+      "player_id": 132,
+      "display_name": "Jo",
+      "role": "Werewolf",
+      "elimination_reason": "vote"
+    }
+  ],
+  "players": [
+    {
+      "player_id": 123,
+      "display_name": "Annabelle Whitlock",
+      "token": "crow",
+      "seat": 0,
+      "original_role": "Robber",
+      "final_role": "Drunk",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 124,
+      "display_name": "Rosalind Fairweather",
+      "token": "hare",
+      "seat": 1,
+      "original_role": "Drunk",
+      "final_role": "Tanner",
+      "team": "neutral",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 125,
+      "display_name": "Christopher",
+      "token": "scythe",
+      "seat": 2,
+      "original_role": "Troublemaker",
+      "final_role": "Troublemaker",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 126,
+      "display_name": "Maximiliano",
+      "token": "moth",
+      "seat": 3,
+      "original_role": "Seer",
+      "final_role": "Robber",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 127,
+      "display_name": "Bartholomew",
+      "token": "lantern",
+      "seat": 4,
+      "original_role": "Mason",
+      "final_role": "Mason",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 128,
+      "display_name": "Esmeralda",
+      "token": "antler",
+      "seat": 5,
+      "original_role": "Mason",
+      "final_role": "Mason",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 129,
+      "display_name": "Penelope",
+      "token": "key",
+      "seat": 6,
+      "original_role": "Insomniac",
+      "final_role": "Insomniac",
+      "team": "village",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "win",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 130,
+      "display_name": "Wolfgang",
+      "token": "bell",
+      "seat": 7,
+      "original_role": "Minion",
+      "final_role": "Minion",
+      "team": "werewolf",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 131,
+      "display_name": "Ida",
+      "token": "thorn",
+      "seat": 8,
+      "original_role": "Werewolf",
+      "final_role": "Werewolf",
+      "team": "werewolf",
+      "is_eliminated": false,
+      "elimination_reason": null,
+      "outcome": "lose",
+      "vote_target_id": 132,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    },
+    {
+      "player_id": 132,
+      "display_name": "Jo",
+      "token": "spindle",
+      "seat": 9,
+      "original_role": "Werewolf",
+      "final_role": "Werewolf",
+      "team": "werewolf",
+      "is_eliminated": true,
+      "elimination_reason": "vote",
+      "outcome": "lose",
+      "vote_target_id": 131,
+      "voted_no_one": false,
+      "again": false,
+      "left": false
+    }
+  ],
+  "center_cards": [
+    "Villager",
+    "Hunter",
+    "Seer"
+  ],
+  "night_actions_log": [
+    {
+      "wave": 2,
+      "result": {
+        "masons": [
+          128
+        ]
+      },
+      "targets": {},
+      "player_id": 127,
+      "action_type": "see_team",
+      "role_acting_as": "Mason",
+      "timestamp_order": 0
+    },
+    {
+      "wave": 2,
+      "result": {
+        "masons": [
+          127
+        ]
+      },
+      "targets": {},
+      "player_id": 128,
+      "action_type": "see_team",
+      "role_acting_as": "Mason",
+      "timestamp_order": 1
+    },
+    {
+      "wave": 2,
+      "result": {
+        "werewolves": [
+          131,
+          132
+        ]
+      },
+      "targets": {},
+      "player_id": 130,
+      "action_type": "see_team",
+      "role_acting_as": "Minion",
+      "timestamp_order": 2
+    },
+    {
+      "wave": 2,
+      "result": {
+        "werewolves": [
+          132
+        ]
+      },
+      "targets": {},
+      "player_id": 131,
+      "action_type": "see_team",
+      "role_acting_as": "Werewolf",
+      "timestamp_order": 3
+    },
+    {
+      "wave": 2,
+      "result": {
+        "werewolves": [
+          131
+        ]
+      },
+      "targets": {},
+      "player_id": 132,
+      "action_type": "see_team",
+      "role_acting_as": "Werewolf",
+      "timestamp_order": 4
+    },
+    {
+      "wave": 3,
+      "result": {},
+      "targets": {},
+      "player_id": 126,
+      "action_type": "skip",
+      "role_acting_as": "Seer",
+      "timestamp_order": 0
+    },
+    {
+      "wave": 3,
+      "result": {
+        "new_role": "Drunk"
+      },
+      "targets": {
+        "player_id": 124
+      },
+      "player_id": 123,
+      "action_type": "swap_with_player",
+      "role_acting_as": "Robber",
+      "timestamp_order": 1
+    },
+    {
+      "wave": 3,
+      "result": {},
+      "targets": {
+        "player_ids": [
+          124,
+          126
+        ]
+      },
+      "player_id": 125,
+      "action_type": "swap_others",
+      "role_acting_as": "Troublemaker",
+      "timestamp_order": 2
+    },
+    {
+      "wave": 3,
+      "result": {},
+      "targets": {
+        "center_index": 2
+      },
+      "player_id": 124,
+      "action_type": "swap_with_center",
+      "role_acting_as": "Drunk",
+      "timestamp_order": 3
+    },
+    {
+      "wave": 4,
+      "result": {
+        "current_role": "Insomniac"
+      },
+      "targets": {},
+      "player_id": 129,
+      "action_type": "none",
+      "role_acting_as": "Insomniac",
+      "timestamp_order": 0
+    }
+  ],
+  "night_timeline": {
+    "seats": [
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132
+    ],
+    "cards": [
+      {
+        "card_id": "k0",
+        "role": "Robber",
+        "werewolf": false
+      },
+      {
+        "card_id": "k1",
+        "role": "Drunk",
+        "werewolf": false
+      },
+      {
+        "card_id": "k2",
+        "role": "Troublemaker",
+        "werewolf": false
+      },
+      {
+        "card_id": "k3",
+        "role": "Seer",
+        "werewolf": false
+      },
+      {
+        "card_id": "k4",
+        "role": "Mason",
+        "werewolf": false
+      },
+      {
+        "card_id": "k5",
+        "role": "Mason",
+        "werewolf": false
+      },
+      {
+        "card_id": "k6",
+        "role": "Insomniac",
+        "werewolf": false
+      },
+      {
+        "card_id": "k7",
+        "role": "Minion",
+        "werewolf": false
+      },
+      {
+        "card_id": "k8",
+        "role": "Werewolf",
+        "werewolf": true
+      },
+      {
+        "card_id": "k9",
+        "role": "Werewolf",
+        "werewolf": true
+      },
+      {
+        "card_id": "k10",
+        "role": "Villager",
+        "werewolf": false
+      },
+      {
+        "card_id": "k11",
+        "role": "Hunter",
+        "werewolf": false
+      },
+      {
+        "card_id": "k12",
+        "role": "Tanner",
+        "werewolf": false
+      }
+    ],
+    "dealt": {
+      "players": {
+        "123": "k0",
+        "124": "k1",
+        "125": "k2",
+        "126": "k3",
+        "127": "k4",
+        "128": "k5",
+        "129": "k6",
+        "130": "k7",
+        "131": "k8",
+        "132": "k9"
+      },
+      "center": [
+        "k10",
+        "k11",
+        "k12"
+      ]
+    },
+    "steps": [
+      {
+        "step": 1,
+        "window": 2,
+        "order_group": 2,
+        "role": "Werewolf",
+        "actors": [
+          131,
+          132
+        ],
+        "doppelganger_actors": [],
+        "action": "see_team",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [
+          131,
+          132
+        ],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "123": "k0",
+            "124": "k1",
+            "125": "k2",
+            "126": "k3",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "window": 2,
+        "order_group": 2,
+        "role": "Minion",
+        "actors": [
+          130
+        ],
+        "doppelganger_actors": [],
+        "action": "see_team",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [
+          131,
+          132
+        ],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "123": "k0",
+            "124": "k1",
+            "125": "k2",
+            "126": "k3",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "window": 2,
+        "order_group": 2,
+        "role": "Mason",
+        "actors": [
+          127,
+          128
+        ],
+        "doppelganger_actors": [],
+        "action": "see_team",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [
+          127,
+          128
+        ],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "123": "k0",
+            "124": "k1",
+            "125": "k2",
+            "126": "k3",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 4,
+        "window": 2,
+        "order_group": 3,
+        "role": "Seer",
+        "actors": [
+          126
+        ],
+        "doppelganger_actors": [],
+        "action": "skip",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "123": "k0",
+            "124": "k1",
+            "125": "k2",
+            "126": "k3",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 5,
+        "window": 2,
+        "order_group": 3,
+        "role": "Robber",
+        "actors": [
+          123
+        ],
+        "doppelganger_actors": [],
+        "action": "swap_with_player",
+        "made_by_server": false,
+        "looked_at": [
+          {
+            "player_id": 124,
+            "card_id": "k1"
+          }
+        ],
+        "team": [],
+        "copied_role": null,
+        "moves": [
+          {
+            "card_id": "k0",
+            "from": {
+              "player_id": 123
+            },
+            "to": {
+              "player_id": 124
+            }
+          },
+          {
+            "card_id": "k1",
+            "from": {
+              "player_id": 124
+            },
+            "to": {
+              "player_id": 123
+            }
+          }
+        ],
+        "positions_after": {
+          "players": {
+            "123": "k1",
+            "124": "k0",
+            "125": "k2",
+            "126": "k3",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 6,
+        "window": 2,
+        "order_group": 3,
+        "role": "Troublemaker",
+        "actors": [
+          125
+        ],
+        "doppelganger_actors": [],
+        "action": "swap_others",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [],
+        "copied_role": null,
+        "moves": [
+          {
+            "card_id": "k0",
+            "from": {
+              "player_id": 124
+            },
+            "to": {
+              "player_id": 126
+            }
+          },
+          {
+            "card_id": "k3",
+            "from": {
+              "player_id": 126
+            },
+            "to": {
+              "player_id": 124
+            }
+          }
+        ],
+        "positions_after": {
+          "players": {
+            "123": "k1",
+            "124": "k3",
+            "125": "k2",
+            "126": "k0",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k12"
+          ]
+        }
+      },
+      {
+        "step": 7,
+        "window": 2,
+        "order_group": 3,
+        "role": "Drunk",
+        "actors": [
+          124
+        ],
+        "doppelganger_actors": [],
+        "action": "swap_with_center",
+        "made_by_server": false,
+        "looked_at": [],
+        "team": [],
+        "copied_role": null,
+        "moves": [
+          {
+            "card_id": "k3",
+            "from": {
+              "player_id": 124
+            },
+            "to": {
+              "center_index": 2
+            }
+          },
+          {
+            "card_id": "k12",
+            "from": {
+              "center_index": 2
+            },
+            "to": {
+              "player_id": 124
+            }
+          }
+        ],
+        "positions_after": {
+          "players": {
+            "123": "k1",
+            "124": "k12",
+            "125": "k2",
+            "126": "k0",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k3"
+          ]
+        }
+      },
+      {
+        "step": 8,
+        "window": 2,
+        "order_group": 4,
+        "role": "Insomniac",
+        "actors": [
+          129
+        ],
+        "doppelganger_actors": [],
+        "action": "look_own",
+        "made_by_server": false,
+        "looked_at": [
+          {
+            "player_id": 129,
+            "card_id": "k6"
+          }
+        ],
+        "team": [],
+        "copied_role": null,
+        "moves": [],
+        "positions_after": {
+          "players": {
+            "123": "k1",
+            "124": "k12",
+            "125": "k2",
+            "126": "k0",
+            "127": "k4",
+            "128": "k5",
+            "129": "k6",
+            "130": "k7",
+            "131": "k8",
+            "132": "k9"
+          },
+          "center": [
+            "k10",
+            "k11",
+            "k3"
+          ]
+        }
+      }
+    ],
+    "final": {
+      "players": {
+        "123": "k1",
+        "124": "k12",
+        "125": "k2",
+        "126": "k0",
+        "127": "k4",
+        "128": "k5",
+        "129": "k6",
+        "130": "k7",
+        "131": "k8",
+        "132": "k9"
+      },
+      "center": [
+        "k10",
+        "k11",
+        "k3"
+      ]
+    },
+    "center_moved": [
+      false,
+      false,
+      true
+    ]
+  }
+}

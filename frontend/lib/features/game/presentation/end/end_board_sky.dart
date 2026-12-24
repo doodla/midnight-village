@@ -136,3 +136,23 @@ class _NightBanner extends StatelessWidget {
     );
   }
 }
+
+/// The banner; in the reveal furled on the roof until its beat.
+Widget _unrolled(
+  BuildContext context,
+  Widget banner, {
+  required double width,
+  required double height,
+  required double restDrop,
+}) {
+  final driver = EndRevealScope.maybeOf(context);
+  return driver == null
+      ? banner
+      : revealUnroll(
+          driver,
+          banner,
+          width: width,
+          height: height,
+          restDrop: restDrop,
+        );
+}

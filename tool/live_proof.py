@@ -48,7 +48,7 @@ DESCRIPTION = "PR description"
 PROTECTED = re.compile(
     r"^(\.github/|\.claude/|(backend/|frontend/)?tool/|docs/dev/main-ruleset\.json$"
     r"|(.*/)?(justfile|vercel\.json|pyproject\.toml|uv\.lock|conftest\.py"
-    r"|dart_test\.yaml|analysis_options\.yaml|pubspec\.yaml|pubspec\.lock)$|backend/tests/tiers\.py$)"
+    r"|(ruff|ty|uv)\.toml|dart_test\.yaml|analysis_options\.yaml|pubspec\.yaml|pubspec\.lock)$|backend/tests/tiers\.py$)"
 )
 MIGRATION = re.compile(r"^backend/apps/[^/]+/migrations/")
 LOOK_BACK = 30  # merges between what is live and the merge; more is a doubt

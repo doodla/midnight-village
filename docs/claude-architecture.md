@@ -101,6 +101,8 @@ branch's own run after each merge, and on main said in one issue, "main is red" 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
+Tools may still be joined and checked once, but never what the required checks or the release
+run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check
@@ -140,7 +142,7 @@ A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` bl
 | PreToolUse Agent, Task, Workflow; `mcp__` tools | `.claude/guardrails/runner.py`: repo agents only, model and effort pinned; no connector for a subagent |
 | PreToolUse Bash | `.claude/hooks/git_guard.py` (what skips the commit gate; a merge into main by hand instead of `just release`, `merge_rules.py`), `.claude/hooks/poll_guard.py` (sleep loops, long waits) |
 | PreToolUse Read; PreCompact | `.claude/hooks/builder_context.py`, builders only: a long file read whole gets 150 lines; compaction keeps the piece |
-| SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base |
+| SessionStart startup, resume, compact | `.claude/hooks/session-start.sh`: the commit gate on, Postgres up, warns when behind its base or a hand-over died |
 | SessionStart, UserPromptSubmit | `.claude/hooks/lead_state.py`: the lead's notes back in context, only for the session that ran `tool/lead_mode.py on` |
 | PostToolUse Edit, Write | `.claude/hooks/post-edit-format.sh` |
 | Stop | `.claude/hooks/verify-done.sh`: the fast checks uncommitted `.py`/`.dart` work touches |
