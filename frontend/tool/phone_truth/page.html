@@ -5,55 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Midnight Village on this phone</title>
-  <meta name="claude:search" content="The end of one made-up round of the party game Midnight Village, from the talk through the vote to the end board, with a meter for how smoothly it moves on this phone. A player taps Today or New, votes, then compares the two versions side by side and copies the results. Dark blue paper-cut look; a smoothness test, frame rate check.">
+  <meta name="claude:search" content="The end of one made-up game of the party game Midnight Village, from the talk through the vote to the end board, played in today's app or in the new one. A player taps Today or New, votes for Cleo, and plays again. It saves by itself how smoothly it ran, for its owner alone. Dark blue paper-cut look.">
   <style>
-    html, body { margin: 0; height: 100%; background: #0b0d1c; color: #f3ead7; font: 14px/1.35 system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; background: #0b0d1c; color: #f3ead7; font: 16px/1.3 system-ui, sans-serif; }
     body { display: flex; flex-direction: column; height: 100dvh; }
-    #line { flex: none; padding: 6px 12px; min-height: 20px; text-align: center; }
+    [hidden] { display: none !important; }
+    #row { flex: none; box-sizing: border-box; height: 60px; padding: 6px 12px; display: flex; align-items: center; gap: 8px; }
+    #line { flex: 1; text-align: center; }
     #app { flex: 1; position: relative; overflow: hidden; background: #14172F; }
-    #start, #result { position: fixed; z-index: 9; background: #0b0d1c; box-sizing: border-box; padding: 20px; }
-    #start { inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; font-size: 17px; }
-    #start h1 { margin: 0; font-size: 26px; line-height: 1.15; }
-    #start p { margin: 0; }
-    #result { inset: auto 0 0 0; max-height: 70vh; overflow: auto; border-top: 2px solid #e7a53c; }
-    #start[hidden], #result[hidden] { display: none; }
-    button { font: 600 17px system-ui, sans-serif; min-height: 48px; padding: 0 22px; border: 0; border-radius: 6px;
+    #start { position: fixed; inset: 60px 0 0; background: #0b0d1c; padding: 24px 20px; font-size: 18px; }
+    #start p { margin: 0 0 14px; }
+    #end { position: fixed; inset: auto 0 0; box-sizing: border-box; height: 84px; padding: 16px 12px; background: #0b0d1c; }
+    #end button { width: 100%; }
+    button { font: 600 17px system-ui, sans-serif; height: 48px; padding: 0 16px; border: 0; border-radius: 6px;
       background: #e7a53c; color: #14172f; }
-    button.plain { background: #2a2f5c; color: #f3ead7; }
-    #start .buttons { display: flex; gap: 12px; }
-    #start .buttons button { flex: 1; }
-    #result button { padding: 0 16px; }
-    .both { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .both h2 { font-size: 20px; margin: 18px 0 0; }
-    .plain-words { font-size: 16px; font-weight: 600; margin: 10px 0 4px; }
-    .line { font-size: 12px; }
-    .facts { margin: 14px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.35 ui-monospace, monospace; user-select: text; }
+    [aria-pressed="false"] { background: #2a2f5c; color: #f3ead7; }
   </style>
 </head>
 <body>
-  <div id="line" data-meter="off">Starting</div>
-  <div id="app"></div>
-  <div id="start" data-meter="off">
-    <h1>How smoothly does the game move on this phone?</h1>
-    <p data-from="talk" hidden>One made-up game with ten players, from the talk to the end: half a minute. When the vote comes, vote for Cleo. Play it both ways, as often as you like.</p>
-    <p data-from="whole" hidden>One made-up game with ten players, about 90 seconds. It plays by itself; you hold your card, pick Cleo at night and vote for Cleo. Play it both ways.</p>
-    <p>The real game runs better than this page.</p>
-    <div class="buttons">
-      <button data-version="today" type="button">Today</button>
-      <button data-version="new" type="button">New</button>
-    </div>
+  <div id="row" data-meter="off">
+    <button data-way="today" type="button">Today</button>
+    <button data-way="new" type="button">New</button>
+    <div id="line" role="status"></div>
   </div>
-  <div id="result" data-meter="off" hidden>
-    <button data-again="today" type="button">Today</button>
-    <button data-again="new" type="button">New</button>
-    <button id="copy" class="plain" type="button">Copy</button>
-    <button id="hide" class="plain" type="button">Hide</button>
-    <div id="results"></div>
+  <div id="app"></div>
+  <!-- Over the end board's own Leave and Play again: the made-up game has no next one. -->
+  <div id="end" data-meter="off" hidden><button id="again" type="button">Play again</button></div>
+  <div id="start" data-meter="off">
+    <p>The end of one made-up game with ten players: half a minute. When the vote comes, vote for Cleo.</p>
+    <p>The real game runs better than this page.</p>
   </div>
   <script src="meter.js"></script>
   <script src="moving.js"></script>
-  <script src="page.js"></script>
+  <script src="saver.js"></script>
   <script src="game.js"></script>
+  <script src="page.js"></script>
   <script src="flutter.js"></script>
   <script src="start.js"></script>
 </body>

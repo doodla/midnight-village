@@ -6,6 +6,7 @@
 // it. So each moment also has its two longest waits apart, `starts()`: what the meter calls the
 // moment's worst gap is the longer of the two.
 // Not seen: the app's work on a message before it asks for a frame.
+// It tells the page too: `onMoving` and `onStill`, in any stretch, and `onMoment` as a moment begins.
 // Load it after meter.js and before the app.
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make;
@@ -25,7 +26,8 @@
   let asked = 0;
   let owed = null;
   let check = null;
-  let onStill = () => {};
+  let awake = false;
+  const tell = { still: () => {}, moving: () => {}, moment: () => {} };
   let since = 0;
   let first = true;
   const waits = {};
@@ -39,6 +41,7 @@
   function to(next) {
     if (next === name) return;
     name = next;
+    if (name) tell.moment(name);
     if (open === null) return;
     const before = open;
     open = name;
@@ -65,18 +68,23 @@
   }
 
   function settle() {
-    if (asked || open === null) return;
+    if (asked || !awake) return;
     const waited = owed === null ? 0 : page.performance.now() - owed;
     if (owed !== null && waited < NO_PICTURE) return later(NO_PICTURE - waited);
     owed = null;
-    meter.end(open);
+    if (open !== null) meter.end(open);
     open = null;
-    onStill();
+    awake = false;
+    tell.still();
   }
 
   const frame = page.requestAnimationFrame;
   page.requestAnimationFrame = (callback) => {
     asked++;
+    if (!awake) {
+      awake = true;
+      tell.moving();
+    }
     if (open === null && name) {
       open = name;
       begin();
@@ -113,8 +121,10 @@
       if (next === 'hold' && name === 'hold') return;
       to(moment);
     },
-    still: () => open === null,
+    still: () => !awake,
     starts: () => waits,
-    set onStill(listener) { onStill = listener; },
+    set onStill(listener) { tell.still = listener; },
+    set onMoving(listener) { tell.moving = listener; },
+    set onMoment(listener) { tell.moment = listener; },
   };
 });

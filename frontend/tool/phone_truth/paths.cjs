@@ -103,14 +103,14 @@ async function visit(chromium, folder, worker, then) {
 
 /** Starts the page, waits for its end, and says what keeps the run from counting. */
 async function toTheEnd(page, worker) {
-  await page.click('[data-version="today"]');
+  await page.click('[data-way="today"]');
   await page.waitForFunction(() => document.getElementById('line').textContent === 'Done.', null,
     { timeout: 240000, polling: 500 });
   const ran = await page.evaluate(() => ({ ...meter.result(), facts: truthFacts(), isolated: crossOriginIsolated }));
-  const started = Number(ran.facts.match(/workers started (\d+)/)[1]);
+  const started = ran.facts.drawnBy.includes('workers:');
   const wrong = [
-    !ran.facts.includes('errors none') && 'errors on the page',
-    (ran.isolated !== worker || (started > 0) !== worker) && 'not the path it was meant to take',
+    ran.facts.errors.length > 0 && 'errors on the page',
+    (ran.isolated !== worker || started !== worker) && 'not the path it was meant to take',
     !ran.rate.sound && 'no sound rate',
   ].filter(Boolean);
   return { ...ran, wrong };
@@ -164,7 +164,7 @@ async function counted(once) {
     const run = await once();
     console.log(`${run.side}: ${run.wrong.length ? `thrown away, ${run.wrong.join(', ')}` : 'counts'}`);
     if (!run.wrong.length) return run;
-    if (tried === TRIES) throw new Error(`${TRIES} runs in a row did not count\n${run.facts}`);
+    if (tried === TRIES) throw new Error(`${TRIES} runs in a row did not count\n${JSON.stringify(run.facts)}`);
   }
 }
 

@@ -3,7 +3,8 @@
 # measured on a real phone with no server: today's app, or the new one behind its switch. One page
 # holds both and plays one at a time. Start here: phone_truth.dart is the app's start with other
 # edges, scripted_server.dart those edges, game.cjs the game, page.html, page.js and start.js the page
-# around the app, site.cjs the folder, meter.js the meter, moving.js what counts as moving, paths.cjs
+# around the app, site.cjs the folder, meter.js the meter, moving.js what counts as moving, saver.js what
+# saves each run in the database of the page that holds it (with none, it plays all the same), paths.cjs
 # (in the lab only) what the drawing takes.
 # The build is the live one's (tool/vercel_build.sh) but for its entry and an address that cannot exist.
 # The folder works under any sub-path, in a sandboxed frame, with no service worker and no isolation

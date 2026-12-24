@@ -34,7 +34,7 @@ const [config, other] = Object.values(builds).map((built) => fs.readFileSync(pat
 if (config !== other) throw new Error('the two builds do not start the same way: were they made by one Flutter?');
 if (!config) throw new Error('flutter_bootstrap.js no longer holds _flutter.buildConfig on one line');
 fs.copyFileSync(path.join(__dirname, 'page.html'), path.join(site, 'index.html'));
-for (const name of ['meter.js', 'moving.js', 'page.js']) fs.copyFileSync(path.join(__dirname, name), path.join(site, name));
+for (const name of ['meter.js', 'moving.js', 'saver.js', 'page.js']) fs.copyFileSync(path.join(__dirname, name), path.join(site, name));
 fs.writeFileSync(path.join(site, 'start.js'),
   fs.readFileSync(path.join(__dirname, 'start.js'), 'utf8').replace('__BUILD_CONFIG__', () => config));
 const game = pack(from);

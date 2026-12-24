@@ -120,6 +120,23 @@ test('a touch gives what follows its own moment, until the next step', async () 
   assert.equal(p.whole().shown, 9);
 });
 
+test('the page is told of every stretch, measured or not, and of each moment once', async () => {
+  const p = await played();
+  const told = [];
+  p.moving.onMoving = () => told.push('moving');
+  p.moving.onStill = () => told.push('still');
+  p.moving.onMoment = (name) => told.push(name);
+  p.moves(3);
+  p.pass(500);
+  p.moving.step('vote');
+  p.moves(3);
+  p.touch();
+  p.touch();
+  p.moves(3);
+  p.pass(500);
+  assert.deepEqual(told, ['moving', 'still', 'talk-vote', 'moving', 'vote-pick', 'still']);
+});
+
 test('nothing is measured before the first step or after the last', async () => {
   const p = await played();
   p.moves(5);
