@@ -78,6 +78,32 @@ Widget _app(
   ),
 );
 
+/// Two parts, the first with a part of its own that only stands
+/// ([ChangePart.standing]) when [inner].
+class _Holding extends StatelessWidget {
+  const _Holding({required this.inner});
+
+  final bool inner;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final part in ['board', 'foot'])
+        Expanded(
+          child: ChangePart(
+            name: part,
+            child: inner && part == 'board'
+                ? ChangePart.standing(
+                    name: ScreenPart.cards,
+                    child: SizedBox.expand(key: Key('from-$part')),
+                  )
+                : SizedBox.expand(key: Key('from-$part')),
+          ),
+        ),
+    ],
+  );
+}
+
 PartLook _look(WidgetTester tester, String screen, Object part) {
   final box = tester.renderObject<RenderBox>(find.byKey(Key('$screen-$part')));
   RenderObject? node = box;
@@ -168,6 +194,42 @@ void main() {
     expect(_beats.length, _ms(400));
     expect(_beats.landsAt, _ms(200));
     expect(PhaseChange.crossfade.length, Motion.settle);
+  });
+
+  testWidgets('a part that only stands is none in any other change: it goes '
+      'with what holds it, and takes no step of the wave', (tester) async {
+    const wave = PhaseChange(
+      'wave',
+      beats: [
+        Beat.leave(
+          length: Duration(milliseconds: 100),
+          parts: [Marked()],
+          stagger: Duration(milliseconds: 50),
+        ),
+      ],
+    );
+    Future<List<double>> inks({required bool inner}) async {
+      Widget app(String stage, Widget child) => MaterialApp(
+        theme: skinTheme(SkinId.fallback.skin),
+        home: SceneSwitcher<String>(
+          key: ValueKey(inner),
+          stage: stage,
+          changeBetween: (_, _) => wave,
+          child: child,
+        ),
+      );
+      final from = _Holding(inner: inner);
+      await tester.pumpWidget(app('from', from));
+      await tester.pumpWidget(app('to', const SizedBox.expand()));
+      await tester.pump(_ms(75));
+      return [
+        for (final part in ['board', 'foot']) _look(tester, 'from', part).ink,
+      ];
+    }
+
+    final plain = await inks(inner: false);
+    expect(plain.first, lessThan(plain.last));
+    expect(await inks(inner: true), plain);
   });
 
   group('parts a screen marks', () {
