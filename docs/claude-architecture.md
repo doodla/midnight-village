@@ -88,6 +88,7 @@ The release tools' tests judge from a clone that holds only what a real one woul
 
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
+A job records what passed before its state says so (`publish` in `tool/jobs.py`): a rerun may come at that moment.
 
 **A rule holds per change.** A check that reads the whole tree can be passed by two pull
 requests separately and fail once both are merged, for a builder who did neither. So a rule
