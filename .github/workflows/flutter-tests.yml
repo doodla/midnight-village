@@ -29,7 +29,8 @@ name: Flutter Tests
 
 on:
   push:
-    branches: ["main", "spec/**"]
+    # release/<numbers>: approved changes joined and checked once (tool/release.py)
+    branches: ["main", "spec/**", "release/**"]
   pull_request:
     branches: ["main", "spec/**"]
     # No `edited`: editing the description reruns none of this (it is judged by "PR
@@ -42,10 +43,12 @@ on:
         type: boolean
         default: false
 
-# A newer push to the same pull request cancels the run still in progress (never on main).
+# A newer push to the same pull request, or a newer merge on main, cancels the run still in
+# progress: main's newest run holds every merge before it, and waiting for an older one only
+# delays the release. (A run started by hand cancels nothing.)
 concurrency:
   group: flutter-tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
   # ─── Analyze and Format ────────────────────────────────────────────────────

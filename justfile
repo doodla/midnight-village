@@ -114,9 +114,15 @@ replay *args:
 heavy *args:
     @tool/heavy.py {{args}}
 
+# The one way to merge to main: one approved change, or up to four joined, checked once and released
+# together (tool/release.py). It keeps the turns: nobody cuts off main's checks of the merge before.
+# Usage: just release --merge <PR> | just release <PR> <PR> ... and, once that branch is green, --merge
+release *args:
+    @tool/release.py {{args}}
+
 # The way back from a bad release: a branch from main that undoes one merge, and what happens
 # next (which side redeploys, its migrations, the floor). Pushes only with --push; never a live branch.
-# Usage: just revert-release <PR number or commit> [--push]
+# Usage: just revert-release <PR number or commit> [<another> ...] [--push]
 revert-release *args:
     @tool/revert_release.py {{args}}
 
