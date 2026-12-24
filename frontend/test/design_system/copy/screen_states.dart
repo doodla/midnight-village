@@ -260,9 +260,9 @@ final screens = <String, Screen>{
         text(JoinCopy.nameHint),
         button(JoinCopy.join),
       ],
-      // Came while the table plays (then, asking no more, the way to ask).
+      // Came while the table plays.
       'at the door': [headline(JoinCopy.nextGame), button(CommonCopy.leave)],
-      'at the door, no answer': [
+      'at the door, asking no more': [
         button(BannerCopy.tryAgain),
         button(CommonCopy.leave),
       ],

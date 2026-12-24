@@ -11,10 +11,14 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/mood.dart';
+import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/paper_piece.dart';
 import '../../../design_system/primitives/paper_scrap.dart';
+import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
+import '../../../design_system/primitives/secondary_button.dart';
 import '../../../design_system/primitives/text_action.dart';
+import '../../../design_system/skin/art_set.dart';
 import '../../../design_system/skin/dress_style.dart';
 import '../../../design_system/skin/ground.dart';
 import '../../../design_system/skin/skin.dart';
@@ -117,9 +121,6 @@ class DoorView extends StatelessWidget {
   final VoidCallback onAgain;
   final VoidCallback onLeave;
 
-  /// Under the feet of the one before the door, as shares of 01's picture.
-  static const feet = Offset(506 / 768, 846 / 1024);
-
   /// The picture comes down to the line and Leave, clear of them at the
   /// phone's text size (large, the line takes two rows).
   static double _wordsRoom(BuildContext context) =>
@@ -138,7 +139,7 @@ class DoorView extends StatelessWidget {
       topArt: skin.art.streetDoor,
       topArtLayout: TopArtLayout.fill,
       onArt: (
-        feet,
+        Scene.doorstep,
         PaperPiece(
           part: PaperPart.tag,
           id: name,
@@ -173,24 +174,25 @@ class DoorView extends StatelessWidget {
                 style: type.headline.copyWith(color: context.ground.text),
               ),
             ),
-            // Its room is always there, so nothing moves when it comes. No
-            // lantern beside it (the picture has its own lamp): a screen
-            // reader hears what is lost.
-            Semantics(
-              container: true,
-              liveRegion: true,
-              label: asking == DoorAsking.lost ? BannerCopy.offline : null,
-              child: Visibility(
-                visible: asking != DoorAsking.on,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: Semantics(
-                  container: true,
-                  liveRegion: asking == DoorAsking.stopped,
-                  child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
-                ),
+            // Its room is always there, so nothing moves when it comes. Lost,
+            // the table is asked on by itself: the screen's lantern says it.
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: PaperScrap.touchHeight,
               ),
+              child: switch (asking) {
+                DoorAsking.on => null,
+                DoorAsking.lost => const LostSign(spoken: BannerCopy.offline),
+                DoorAsking.stopped => Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: SecondaryButton(
+                    label: BannerCopy.tryAgain,
+                    size: ButtonSize.compact,
+                    onPressed: onAgain,
+                  ),
+                ),
+              },
             ),
           ],
         ),

@@ -161,8 +161,10 @@ void main() {
     await _wait(tester, const Duration(minutes: 1));
     expect(_reads(s) - reads, inInclusiveRange(5, 7));
 
-    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsNothing);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    final line = tester.getRect(find.text(JoinCopy.nextGame));
     await _wait(tester, const Duration(minutes: 55));
+    expect(tester.getRect(find.text(JoinCopy.nextGame)), line);
     expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
     expect(lock.isEnabled, isFalse);
     final asked = _reads(s);
@@ -235,22 +237,24 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('no answer twice: Try again, said as lost, until one comes', (
-    tester,
-  ) async {
-    final s = await _ben(tester);
-    final line = tester.getRect(find.text(JoinCopy.nextGame));
-    s.http.answer('GET', _table, 'Server Error', status: 503);
-    await _wait(tester, const Duration(seconds: 11));
-    expect(said(BannerCopy.offline), findsOneWidget);
-    expect(tester.getRect(find.text(JoinCopy.nextGame)), line);
-    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
-    _playing(s);
-    await _wait(tester, const Duration(seconds: 6));
-    expect(said(BannerCopy.offline), findsNothing);
-    expect(find.byType(DoorScreen), findsOneWidget);
-    await s.close(tester);
-  });
+  testWidgets(
+    'no answer twice: the lantern goes out, said as lost, until one comes',
+    (tester) async {
+      final s = await _ben(tester);
+      final line = tester.getRect(find.text(JoinCopy.nextGame));
+      s.http.answer('GET', _table, 'Server Error', status: 503);
+      await _wait(tester, const Duration(seconds: 11));
+      expect(said(BannerCopy.offline), findsOneWidget);
+      expect(tester.getRect(find.text(JoinCopy.nextGame)), line);
+      // It asks on by itself: nothing to tap.
+      expect(find.text(BannerCopy.tryAgain), findsNothing);
+      _playing(s);
+      await _wait(tester, const Duration(seconds: 6));
+      expect(said(BannerCopy.offline), findsNothing);
+      expect(find.byType(DoorScreen), findsOneWidget);
+      await s.close(tester);
+    },
+  );
 
   // The seat is learned from /me/table/, before the knock's own answer or
   // without it.

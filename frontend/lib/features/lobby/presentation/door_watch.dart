@@ -96,7 +96,9 @@ class DoorWatch extends Notifier<DoorAsking> {
       state = DoorAsking.stopped;
       return;
     }
-    state = _missed > 1 ? DoorAsking.lost : DoorAsking.on;
+    // Said only when it changes: the same word again would wake the page.
+    final now = _missed > 1 ? DoorAsking.lost : DoorAsking.on;
+    if (now != state) state = now;
     if (_hidden) return;
     _next = Timer(
       _opening

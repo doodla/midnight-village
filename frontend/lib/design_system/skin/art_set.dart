@@ -58,6 +58,9 @@ enum Scene {
   const Scene(this.fileName);
 
   final String fileName;
+
+  /// Under the feet of the one before the door, as shares of [streetDoor].
+  static const doorstep = Offset(506 / 768, 846 / 1024);
 }
 
 /// The dawn's own pieces (`SkyStage`), each at its size in pixels; the rest of

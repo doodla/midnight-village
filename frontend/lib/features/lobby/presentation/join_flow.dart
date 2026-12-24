@@ -15,6 +15,7 @@ import '../../../design_system/copy/copy.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
+import '../domain/table_link.dart';
 import '../domain/where_am_i.dart';
 import 'lobby_notifier.dart';
 import 'table_sendings.dart';
@@ -99,9 +100,6 @@ class JoinDraft {
 /// Where this tab keeps 01's form across the page's own reload (the app
 /// renewing itself for a newer build): the same key for write and read.
 const joinDraftKey = 'mv.joinDraft.v1';
-
-/// Where this tab keeps the table it waits at (a phone drops a hidden page).
-const joinDoorKey = 'mv.joinDoor.v1';
 
 class JoinDraftNotifier extends Notifier<JoinDraft> {
   /// What the tab kept before this page was reloaded (`TabStorage`), so the
