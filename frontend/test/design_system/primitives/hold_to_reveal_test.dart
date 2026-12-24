@@ -31,7 +31,7 @@ class _Harness {
   final changes = <bool>[];
   var revealed = 0;
 
-  Widget build({bool inPlace = false}) => MaterialApp(
+  Widget build({bool inPlace = false, bool open = false}) => MaterialApp(
     theme: skinTheme(skinsUnderTest.values.first),
     builder: (context, child) =>
         GroundScope(ground: GroundKind.night, child: child!),
@@ -43,6 +43,7 @@ class _Harness {
             target: 'Your card',
             face: face,
             inPlace: inPlace,
+            open: open,
             onRevealChanged: changes.add,
             onRevealed: () => revealed++,
             cover: SizedBox.square(dimension: 200, child: const Text(_cover)),
@@ -255,11 +256,79 @@ void main() {
         expect(_face, findsNothing);
       });
 
+      testWidgets('a result that opens by itself in a late face\'s last moment '
+          'stays up', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        await tester.pumpWidget(h.build(open: true));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(_face, findsOneWidget);
+        expect(h.changes, [true]);
+      });
+
+      testWidgets('read out in a late face\'s last moment: it stays up', (
+        tester,
+      ) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        await _activate(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(_face, findsOneWidget);
+        expect(h.changes, [true]);
+      });
+
+      testWidgets('taken for a hold by the timer, and the lift says it was a '
+          'tap: gone at once', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build(inPlace: true));
+        await busyHold(
+          tester,
+          held: const Duration(milliseconds: 80),
+          handled: const Duration(milliseconds: 300),
+        );
+        expect(h.changes, [true, false]);
+      });
+
+      testWidgets('handled when the app is no longer in front: not left up', (
+        tester,
+      ) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        expect(h.changes, [true, false]);
+        expect(_face, findsNothing);
+      });
+
+      testWidgets('taken off the screen in a late face\'s last moment: '
+          'nothing is left to run', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build());
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('held again before the last face has gone: it stays while '
           'the finger does', (tester) async {
         final h = _Harness();
         await tester.pumpWidget(h.build(inPlace: true));
         await busyHold(tester, held: const Duration(milliseconds: 1600));
+        // Drawn face up: its last moment has begun.
+        await tester.pump(_ms1);
         const landed = Duration(seconds: 40);
         final finger = TestPointer(11);
         await tester.sendEventToBinding(

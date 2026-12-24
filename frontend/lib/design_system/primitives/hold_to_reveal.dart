@@ -48,7 +48,7 @@ class HoldPress extends InheritedWidget {
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
 ///   long it is held (no cap: spec section 8); let go of before it was ever
-///   drawn (a busy phone), it is drawn, up for one [flip], and goes.
+///   drawn (a busy phone), it is drawn, up for a moment, and goes.
 /// - [onRevealed] fires the moment the face shows: a reveal counts then (it
 ///   learns the `hold` cue and opens gates), with no minimum time up (owner,
 ///   8 December 2026: once they see it, allow them to ready up). The face is
@@ -165,6 +165,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// The finger holding the card: once its face is up, only its own events
   /// end the hold.
   int? _finger;
+  var _landed = Duration.zero;
 
   /// The frames still to draw before a held face has been seen at all, and
   /// whether the finger has already let go of it.
@@ -192,6 +193,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _open() {
     if (_covered || _shown == _Shown.opened) return;
+    _stay();
     final wasVisible = _visible;
     setState(() {
       _shown = _Shown.opened;
@@ -300,10 +302,13 @@ class _HoldToRevealState extends State<HoldToReveal>
     }
   }
 
-  void _release() {
-    if (_shown != _Shown.held) return;
-    if (_letGo) return;
-    _undrawn > 0 ? _letGo = true : _hide();
+  /// [tap]: the lift says it was no hold after all (the timer took it first).
+  void _release({bool tap = false}) {
+    if (_shown != _Shown.held || _letGo) return;
+    final away =
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed &&
+        WidgetsBinding.instance.lifecycleState != null;
+    _undrawn > 0 && !tap && !away ? _letGo = true : _hide();
   }
 
   /// Whether showing it is a turn ([PaperFlip]), not a cut.
@@ -341,6 +346,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _leave(Duration after, Stopwatch drawn) {
     _leaving = SchedulerBinding.instance.scheduleFrameCallback((_) {
       _leaving = null;
+      if (_shown != _Shown.held) return;
       drawn.elapsed >= after ? _hide() : _leave(after, drawn);
     });
   }
@@ -370,13 +376,15 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _fingerOn(PointerDownEvent event) {
     if (_finger != null && _shown == _Shown.held) return;
     _finger = event.pointer;
+    _landed = event.timeStamp;
   }
 
   void _fingerOff(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
     if (_gaveUp) setState(() => _gaveUp = false);
-    _release();
+    final held = fingerTime(_landed, event.timeStamp);
+    _release(tap: held > Duration.zero && held < HoldToReveal.holdDelay);
   }
 
   void _lostFocus() {
