@@ -326,7 +326,8 @@ for eight.
 
 **Every stage-scoped request names its stage.** `/me/` carries an opaque `stage` that changes whenever what a tap
 would mean changes; a request for a stage that has passed is `409 wrong_stage`, the same for every role, and does
-nothing: a late tap never lands in the next stage.
+nothing: a late tap never lands in the next stage. Where the server then acts for the player (a Drunk's card), the
+board lifts what the server took, never what was tapped.
 
 **No delays, and no assumed lengths.** Every length is the table's setting (the defaults are the server's).
 

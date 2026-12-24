@@ -68,8 +68,8 @@ part 'night_board_pieces.dart';
 /// - What the board shows of its choose is [choose] alone: on its way, or
 ///   answered and not stored, the button is down; lost it says "Try again";
 ///   landed, "Chosen"; refused, the board is armed again, the picks still
-///   lifted. What the server sends back
-///   belongs on a held face.
+///   lifted. What the server sends back belongs on a held face; of it the
+///   board takes only which cards the turn took ([took]).
 ///
 /// Hidden information: the role reaches the board only as [face], while held,
 /// and the prompt's rule only decides what the player's own taps select; the
@@ -84,6 +84,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.face,
     this.told = false,
     this.became = false,
+    this.took,
     required this.countdown,
     required this.onChoose,
     this.choose = ChooseState.none,
@@ -125,6 +126,12 @@ class NightBoard extends ConsumerStatefulWidget {
   /// [told], whatever the turn: her look's answer arms her follow-up too, and
   /// a look that timed out comes with the next window.
   final bool became;
+
+  /// The cards the server says this turn took (`NightReport.tookOn`), read as
+  /// a pressed turn's result comes ([told], [became]): where they are not the
+  /// picks, the choose came too late, and the board lifts these instead. Null:
+  /// not known, the picks stand.
+  final Set<NightPick>? took;
 
   /// Told what the board has to stay up for when the table moves on
   /// ([BoardKeep]); the caller keeps it on its turn for that.
@@ -188,10 +195,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// has not come: the answer can bring it, or the view of the window's close.
   var _awaiting = false;
 
+  /// Whether the server did something for this pressed turn, once its result
+  /// has said so ([_follow]).
+  bool? _done;
+
   /// The server has this turn's choose, as far as this phone knows.
   bool get _chosen => switch (widget.choose) {
     ChooseState.landed => true,
-    ChooseState.none => widget.prompt.used,
+    ChooseState.none => _done ?? widget.prompt.used,
     ChooseState.sending || ChooseState.lost || ChooseState.notStored => false,
   };
 
@@ -233,17 +244,33 @@ class _NightBoardState extends ConsumerState<NightBoard>
         old.prompt.turn != widget.prompt.turn) {
       _picks = [];
       _awaiting = false;
+      _done = null;
       // Her look's answer and her follow-up's turn come one after the other:
       // the new turn arms the board under the face she is reading.
       if (old.prompt.stage != widget.prompt.stage) _opened = false;
-    } else if (widget.told && !old.told) {
-      _opened = true;
-      _awaiting = false;
+    } else {
+      final told = widget.told && !old.told;
+      if (told || (widget.became && !old.became)) _follow();
+      if (told) {
+        _opened = true;
+        _awaiting = false;
+      }
     }
     if (widget.became && !old.became) {
       _opened = true;
       _awaiting = false;
     }
+  }
+
+  /// This pressed turn's result is here: the picks and the button are what the
+  /// server did, whatever was tapped. "You" alone takes no card, so a result
+  /// that names none agrees with it.
+  void _follow() {
+    final took = widget.took;
+    if (took == null || !_awaiting || _onItsWay) return;
+    final kept = _picks.length == 1 && _picks.single is SelfPick;
+    _done = took.isNotEmpty || kept;
+    if (took.isEmpty ? !kept : !took.containsAll(_picks)) _picks = [...took];
   }
 
   void _tellKeep() {

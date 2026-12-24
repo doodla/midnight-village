@@ -515,6 +515,15 @@ final screens = <String, Screen>{
             button(ready ?? CommonCopy.progress),
             ..._face(value),
           ],
+      // The button of a lost tap, over what it tries.
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+        'lost, $tries': [
+          headline(TalkCopy.headline),
+          text(TalkCopy.myNight),
+          text(TalkCopy.deckCount),
+          button(BannerCopy.tryAgain),
+          text(tries),
+        ],
       'a player left': [
         headline(TalkCopy.headline),
         text(TalkCopy.myNight),

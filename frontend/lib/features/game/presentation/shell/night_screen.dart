@@ -67,6 +67,7 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.toldOn(prompt),
       became: me.report.became,
+      took: me.report.tookOn(prompt, me.seats),
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,

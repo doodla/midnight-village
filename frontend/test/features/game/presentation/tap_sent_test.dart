@@ -426,7 +426,7 @@ void main() {
     () {
       final screen = sentScreens[2];
 
-      /// The finger down for [held], as long as a quick tap's.
+      /// The finger comes down at the time [at] and lifts 40 ms later.
       Future<void> press(WidgetTester tester, Duration at) async {
         final finger = await tester.createGesture();
         await finger.down(tester.getCenter(sentButton.last), timeStamp: at);
