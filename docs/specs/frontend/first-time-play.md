@@ -80,7 +80,8 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
 up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
-under the thumb. Every phone has a face at the same moment, so a held
+under the thumb, but for a role's card (24 December 2026): 04's turns over where it lies, and on 06 on a short phone it
+reaches down under the finger, the same for every role, where its words would else be under 14 px. Every phone has a face at the same moment, so a held
 thumb only means "looking".
 
 **The three cues** (`hold` on 04's card, `night_choose` the first board's wave, `vote_lock` the first vote's

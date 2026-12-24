@@ -549,12 +549,14 @@ class _HoldToRevealState extends State<HoldToReveal>
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
     // No finger is on a card that opened by itself: short of room above the
-    // held card it reaches down over it, as far as its lower edge. A role's
-    // card also reaches down under a finger, as 04's lies under it, where its
-    // words would else be under the reading floor.
-    final own = HeldFace.leastTall(widget.face!);
+    // held card it reaches down over it, as far as its lower edge. On the
+    // night board a role's card also reaches down under a finger, as 04's lies
+    // under it, where its words would else be under the reading floor.
+    final least = widget.clearOf == null
+        ? 0.0
+        : HeldFace.leastTall(widget.face!);
     final reaches = widget.clearOf == null || _shown == _Shown.held
-        ? math.max(aboveEnds, math.min(bottom, top + own))
+        ? math.max(aboveEnds, math.min(bottom, top + least))
         : math.min(
             MatrixUtils.transformPoint(
               info.childPaintTransform,
