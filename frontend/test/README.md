@@ -89,7 +89,7 @@ build where WebAssembly cannot run or fails to start, and a phone on main's depl
   (`tool/state_reach.py`): each `ScreenEntry` records where it was registered (`registeredAt`), and a helper only the
   sweep's judging code uses reaches no state. A file the drawing loads for every state is named and draws all.
 - The films of one moment (`just scene-frames`, `night-frames`, `vote-frames`, `end-reveal-frames`) and
-  `just story-pictures`: `just --list` in `frontend/` says what each draws.
+  `just story-pictures`: the comment above each in `frontend/justfile` says what it draws.
 
 - `/debug` route (dev-only, gated by const `Env.isDev` so it tree-shakes out of prod) — the debug toolbar:
   spin up a table, switch player perspectives, god panel, auto-drive everyone but the phone shown
