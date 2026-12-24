@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
@@ -59,6 +60,26 @@ List<HouseLight> _lights(WidgetTester tester) => [
     house.light,
 ];
 
+/// How much of each window's lit glass shows now.
+List<double> _glass(WidgetTester tester) => [
+  for (final glass in tester.widgetList<ArtPicture>(
+    find.byWidgetPredicate(
+      (w) => w is ArtPicture && w.image.path.contains('/light_'),
+    ),
+  ))
+    glass.opacity!.value,
+];
+
+/// How much of [name]'s slip shows now.
+double _name(WidgetTester tester, String name) => tester
+    .widget<FadeTransition>(
+      find
+          .ancestor(of: find.text(name), matching: find.byType(FadeTransition))
+          .first,
+    )
+    .opacity
+    .value;
+
 void main() {
   group('the plan', () {
     test('up to five stand in one row, then two even rows', () {
@@ -100,6 +121,35 @@ void main() {
         }
       }
     });
+  });
+
+  testWidgets('a friend who sits down builds their own house and no other, and '
+      'their light draws nothing else again', (tester) async {
+    var drawn = 0;
+    Widget street(List<StreetFriend> friends) => Column(
+      children: [
+        CustomPaint(size: const Size(300, 9), painter: _Counts(() => drawn++)),
+        SizedBox(
+          width: 312,
+          child: FriendStreet(fewest: 3, seats: 5, friends: friends),
+        ),
+      ],
+    );
+    await pumpSkinned(tester, street([_friend(1), _friend(2)]));
+    await tester.pumpAndSettle();
+    final built = <int>[];
+    debugOnRebuildDirtyWidget = (e, _) {
+      if (e.widget case FriendHouse(:final sign?)) built.add(sign.index);
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await pumpSkinned(tester, street([_friend(1), _friend(2), _friend(3)]));
+    expect(built, [3]);
+    built.clear();
+    drawn = 0;
+    await tester.pumpAndSettle();
+    expect(built, isEmpty);
+    expect(drawn, 0, reason: 'the rest of the page is not drawn again');
+    debugOnRebuildDirtyWidget = null;
   });
 
   testWidgets('ten long names on a narrow phone: at least three houses to a '
@@ -196,15 +246,35 @@ void main() {
     expect(find.text('Ben'), findsOneWidget);
   });
 
-  testWidgets('a friend who sits down: their house is dark for one frame, then '
-      'its light comes on', (tester) async {
+  testWidgets('a friend who sits down: their house and name are dark at first, '
+      'then come on; at once with reduced motion', (tester) async {
     final three = [for (var i = 0; i < 3; i++) _friend(i)];
     await _pump(tester, three);
     await _pump(tester, [...three, _friend(3)]);
-    expect(_lights(tester).last, HouseLight.out);
-    await tester.pump();
-    expect(_lights(tester), everyElement(HouseLight.lit));
+    expect(_glass(tester), [1, 1, 1, 0]);
+    expect(_name(tester, 'Dev'), 0);
+    expect(_name(tester, 'Cleo'), 1);
     await tester.pumpAndSettle();
+    expect(_glass(tester), [1, 1, 1, 1]);
+    expect(_name(tester, 'Dev'), 1);
+
+    await _pump(tester, [...three, _friend(3), _friend(4)], still: true);
+    expect(_glass(tester), everyElement(1));
+    expect(_name(tester, 'Esme'), 1);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('a house that moves to the second row stays lit: only the new '
+      'friend arrives', (tester) async {
+    final four = [for (var i = 0; i < 4; i++) _friend(i)];
+    await _pump(tester, four);
+    await _pump(tester, [...four, _friend(4)]);
+    await tester.pumpAndSettle();
+    await _pump(tester, [...four, _friend(4), _friend(5)]);
+    expect(_glass(tester), [1, 1, 1, 1, 1, 0]);
+    expect(_name(tester, 'Esme'), 1);
+    await tester.pumpAndSettle();
+    expect(_glass(tester), everyElement(1));
   });
 
   testWidgets('their phone is heard a moment after the join: the light comes '
@@ -293,4 +363,16 @@ void main() {
     await _pump(tester, four, still: true);
     expect(_lights(tester), everyElement(HouseLight.lit));
   });
+}
+
+class _Counts extends CustomPainter {
+  _Counts(this.onPaint);
+
+  final VoidCallback onPaint;
+
+  @override
+  void paint(Canvas canvas, Size size) => onPaint();
+
+  @override
+  bool shouldRepaint(_Counts old) => false;
 }

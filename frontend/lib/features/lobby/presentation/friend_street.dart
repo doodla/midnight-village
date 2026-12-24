@@ -38,6 +38,14 @@ class StreetFriend {
 
   /// Their phone dropped: the light burns low, sign and name stay.
   final bool away;
+
+  /// Whether [other] looks the same on the street, their light aside.
+  bool looksLike(StreetFriend other) =>
+      id == other.id &&
+      name == other.name &&
+      token == other.token &&
+      own == other.own &&
+      practice == other.practice;
 }
 
 /// Everyone at the table as a street: a house each, wall to wall, their window
@@ -66,9 +74,18 @@ class FriendStreet extends StatefulWidget {
 }
 
 class _FriendStreetState extends State<FriendStreet> {
-  /// Sat down since the last frame: dark for that one frame, so the light is
-  /// seen to come on.
+  /// Sat down since the last frame ([_Place.arrives]).
   final _arriving = <int>{};
+
+  /// Each place as last built, by its key: one that has not changed is handed
+  /// back as it was, so a friend who sits down builds no other house again.
+  final _places = <int, _Place>{};
+
+  _Place _keep(int key, _Place place) {
+    final last = _places[key];
+    if (last != null && last.sameAs(place)) return last;
+    return _places[key] = place;
+  }
 
   /// Left: their house stands dark for a moment where it was.
   final _leaving = <int, (int, StreetFriend)>{};
@@ -131,11 +148,11 @@ class _FriendStreetState extends State<FriendStreet> {
       _gone.remove(id)?.cancel();
     }
     _arriving.addAll(arrived);
-    if (_arriving.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(_arriving.clear);
-      });
-    }
+    // Once lit, a place that moves to another row does not arrive again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _arriving.forEach(_places.remove);
+      _arriving.clear();
+    });
     for (final (at, friend) in old.friends.indexed) {
       if (now.contains(friend.id)) continue;
       _leaving[friend.id] = (at, friend);
@@ -193,6 +210,9 @@ class _FriendStreetState extends State<FriendStreet> {
           padding: _Place.slipPad.horizontal + Space.xxs,
           margin: Space.gutter - Space.xxs,
         );
+        _places.removeWhere(
+          (key, _) => key >= 0 && !places.any((f) => f?.id == key),
+        );
         final rows = Column(
           // A lower name is nearer to its own house than to the next row's.
           spacing: plan.twoHeights ? Space.md : Space.xs,
@@ -203,6 +223,8 @@ class _FriendStreetState extends State<FriendStreet> {
                 places: places.sublist(from, to),
                 plan: plan,
                 lightOf: _lightOf,
+                arrives: _arriving.contains,
+                keep: _keep,
               ),
           ],
         );
@@ -224,9 +246,7 @@ class _FriendStreetState extends State<FriendStreet> {
   }
 
   HouseLight _lightOf(StreetFriend? friend) {
-    if (friend == null ||
-        _arriving.contains(friend.id) ||
-        _leaving.containsKey(friend.id)) {
+    if (friend == null || _leaving.containsKey(friend.id)) {
       return HouseLight.out;
     }
     return friend.away && !_new.containsKey(friend.id)
@@ -242,6 +262,8 @@ class _StreetRow extends StatelessWidget {
     required this.places,
     required this.plan,
     required this.lightOf,
+    required this.arrives,
+    required this.keep,
   });
 
   /// The row's first place in the street.
@@ -249,6 +271,8 @@ class _StreetRow extends StatelessWidget {
   final List<StreetFriend?> places;
   final StreetPlan plan;
   final HouseLight Function(StreetFriend? friend) lightOf;
+  final bool Function(int? id) arrives;
+  final _Place Function(int key, _Place place) keep;
 
   @override
   Widget build(BuildContext context) {
@@ -283,22 +307,26 @@ class _StreetRow extends StatelessWidget {
           children: [
             for (final (k, friend) in places.indexed)
               SizedBox(
-                key: ValueKey(friend?.id ?? -1 - index - k),
+                key: ValueKey(_keyOf(k)),
                 width: plan.place,
-                child: _Place(
-                  friend: friend,
-                  light: lightOf(friend),
-                  shape: _shape(k),
-                  plan: plan,
-                  street: tallest,
-                  drop: low(k) ? drop : 0,
-                  shift: places.length == 1
-                      ? 0
-                      : k == 0
-                      ? plan.inwards
-                      : k == places.length - 1
-                      ? -plan.inwards
-                      : 0,
+                child: keep(
+                  _keyOf(k),
+                  _Place(
+                    friend: friend,
+                    light: lightOf(friend),
+                    arrives: arrives(friend?.id),
+                    shape: _shape(k),
+                    plan: plan,
+                    street: tallest,
+                    drop: low(k) ? drop : 0,
+                    shift: places.length == 1
+                        ? 0
+                        : k == 0
+                        ? plan.inwards
+                        : k == places.length - 1
+                        ? -plan.inwards
+                        : 0,
+                  ),
                 ),
               ),
           ],
@@ -308,6 +336,9 @@ class _StreetRow extends StatelessWidget {
   }
 
   int _shape(int k) => FriendHouse.shapeOf(index + k);
+
+  /// A friend's place is theirs; one waited for is its spot in the street.
+  int _keyOf(int k) => places[k]?.id ?? -1 - index - k;
 }
 
 /// The ground the houses stand on: torn along its top, and gone into the
@@ -345,10 +376,11 @@ class _GroundPaint extends CustomPainter {
       color != old.color || seed != old.seed;
 }
 
-class _Place extends StatelessWidget {
+class _Place extends StatefulWidget {
   const _Place({
     required this.friend,
     required this.light,
+    required this.arrives,
     required this.shape,
     required this.plan,
     required this.street,
@@ -358,6 +390,10 @@ class _Place extends StatelessWidget {
 
   final StreetFriend? friend;
   final HouseLight light;
+
+  /// They sat down just now: the light and the name are seen to come on. Read
+  /// once, as the place is built.
+  final bool arrives;
   final int shape;
   final StreetPlan plan;
 
@@ -399,7 +435,110 @@ class _Place extends StatelessWidget {
     vertical: Space.xxs,
   );
 
+  /// Whether [other] would look exactly as this does.
+  bool sameAs(_Place other) =>
+      (friend == null
+          ? other.friend == null
+          : other.friend != null && friend!.looksLike(other.friend!)) &&
+      light == other.light &&
+      shape == other.shape &&
+      plan == other.plan &&
+      street == other.street &&
+      drop == other.drop &&
+      shift == other.shift;
+
+  @override
+  State<_Place> createState() => _PlaceState();
+}
+
+class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
+  /// How much of the name shows. The light and the name come on by paint
+  /// alone: a rebuild in here would lay the whole page out again.
+  late final _shown = AnimationController(vsync: this);
+  bool _placed = false;
+
+  /// A sixth of the way to switched off when away: still read.
+  double get _share => switch (widget.light) {
+    HouseLight.lit => 1,
+    HouseLight.dimmed => 1 - (1 - context.skin.dimmed) / 6,
+    HouseLight.out => 0,
+  };
+
+  void _show() => unawaited(
+    _shown.animateTo(
+      _share,
+      duration: Motion.within(context, Motion.quick),
+      curve: Motion.curve,
+    ),
+  );
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  /// The name's slip, kept while only the light changes.
+  Widget? _slip;
+
+  @override
+  void didUpdateWidget(_Place old) {
+    super.didUpdateWidget(old);
+    _slip = null;
+    if (old.light != widget.light) _show();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _slip = null;
+    if (_placed) return;
+    _placed = true;
+    widget.arrives ? _show() : _shown.value = _share;
+  }
+
+  Widget _slipOf(StreetFriend friend) {
+    final skin = context.skin;
+    final _Place(:plan, :shift) = widget;
+    final ink = PaperPiece.inkOf(context, PaperPart.tag);
+    return Transform.translate(
+      offset: Offset(shift, 0),
+      child: OverflowBox(
+        fit: OverflowBoxFit.deferToChild,
+        maxWidth: math.max(plan.slip, plan.place),
+        alignment: Alignment.topCenter,
+        child: Column(
+          children: [
+            PaperPiece(
+              part: PaperPart.tag,
+              id: friend.name,
+              child: Padding(
+                padding: _Place.slipPad,
+                child: Column(
+                  children: [
+                    FitWords(
+                      friend.name,
+                      textAlign: TextAlign.center,
+                      style: skin.typography.name.copyWith(
+                        color: ink,
+                        fontSize: plan.nameSize,
+                      ),
+                    ),
+                    if (friend.practice) PracticeTag(ink: ink),
+                    // On the slip: navy on the night has no edge.
+                    if (friend.own) YouTag(ink: ink),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   TwineRoute get _thread {
+    final _Place(:plan, :shift, :drop) = widget;
     final from = Offset(plan.place / 2, -Space.xxs);
     final to = Offset(plan.place / 2 + shift, Space.sm + drop);
     return TwineRoute(from, Offset.lerp(from, to, 0.5)!, to);
@@ -407,80 +546,41 @@ class _Place extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = context.skin;
-    final friend = this.friend;
-    final ink = PaperPiece.inkOf(context, PaperPart.tag);
+    final _Place(:friend, :light, :shape, :plan, :street, :drop) = widget;
     return MergeSemantics(
-      child: Column(
-        children: [
-          SizedBox(
-            height: street,
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: ExcludeSemantics(
-                child: FriendHouse(
-                  width: plan.house,
-                  light: light,
-                  // Goes with the light when a friend leaves.
-                  sign: light == HouseLight.out ? null : friend?.token,
-                  shape: shape,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            height: Space.xxs + drop,
-            width: plan.place,
-            // A lower name hangs from its own door.
-            child: drop == 0 || friend == null || light == HouseLight.out
-                ? null
-                : Twine(route: _thread),
-          ),
-          if (friend != null)
-            AnimatedOpacity(
-              duration: Motion.within(context, Motion.quick),
-              // A sixth of the way to switched off: away, and still read.
-              opacity: switch (light) {
-                HouseLight.lit => 1,
-                HouseLight.dimmed => 1 - (1 - skin.dimmed) / 6,
-                HouseLight.out => 0,
-              },
-              child: Transform.translate(
-                offset: Offset(shift, 0),
-                child: OverflowBox(
-                  fit: OverflowBoxFit.deferToChild,
-                  maxWidth: math.max(plan.slip, plan.place),
-                  alignment: Alignment.topCenter,
-                  child: Column(
-                    children: [
-                      PaperPiece(
-                        part: PaperPart.tag,
-                        id: friend.name,
-                        child: Padding(
-                          padding: slipPad,
-                          child: Column(
-                            children: [
-                              FitWords(
-                                friend.name,
-                                textAlign: TextAlign.center,
-                                style: skin.typography.name.copyWith(
-                                  color: ink,
-                                  fontSize: plan.nameSize,
-                                ),
-                              ),
-                              if (friend.practice) PracticeTag(ink: ink),
-                              // On the slip: navy on the night has no edge.
-                              if (friend.own) YouTag(ink: ink),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+      // A light or a name that comes or goes draws its own place again, never
+      // the page.
+      child: RepaintBoundary(
+        child: Column(
+          children: [
+            SizedBox(
+              height: street,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ExcludeSemantics(
+                  child: FriendHouse(
+                    width: plan.house,
+                    light: light,
+                    // Goes with the light when a friend leaves.
+                    sign: light == HouseLight.out ? null : friend?.token,
+                    shape: shape,
+                    arrives: widget.arrives,
                   ),
                 ),
               ),
             ),
-        ],
+            SizedBox(
+              height: Space.xxs + drop,
+              width: plan.place,
+              // A lower name hangs from its own door.
+              child: drop == 0 || friend == null || light == HouseLight.out
+                  ? null
+                  : Twine(route: _thread),
+            ),
+            if (friend != null)
+              FadeTransition(opacity: _shown, child: _slip ??= _slipOf(friend)),
+          ],
+        ),
       ),
     );
   }

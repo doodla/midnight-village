@@ -47,6 +47,21 @@ class StreetPlan {
   static const lowRows = 3;
   static const low = 72.0;
 
+  @override
+  bool operator ==(Object other) =>
+      other is StreetPlan &&
+      across == other.across &&
+      place == other.place &&
+      house == other.house &&
+      nameSize == other.nameSize &&
+      slip == other.slip &&
+      twoHeights == other.twoHeights &&
+      inwards == other.inwards;
+
+  @override
+  int get hashCode =>
+      Object.hash(across, place, house, nameSize, slip, twoHeights, inwards);
+
   /// The least a name shrinks to for one more house in the row.
   static const _leastShare = 0.875;
 

@@ -32,8 +32,9 @@ enum HouseLight {
 /// says how tall one is; [shape] picks the front.
 ///
 /// When [light] goes from out to lit while the house is up, the window warms,
-/// flares and settles ([Motion.breath]); a house first built lit is lit, and so is
-/// any with reduced motion. Every other change fades. All of it is paint:
+/// flares and settles ([Motion.breath]), and so does a house built as its
+/// friend sits down ([arrives]); any other first built lit is lit, and so is
+/// every one with reduced motion. Every other change fades. All of it is paint:
 /// pictures decoded once, laid over each other, and two flat steps of warm
 /// light on the wall, inside the house's own [RepaintBoundary],
 /// so one house changing draws no other again.
@@ -50,6 +51,7 @@ class FriendHouse extends StatefulWidget {
     required this.light,
     this.sign,
     this.shape = 0,
+    this.arrives = false,
   }) : assert(shape >= 0 && shape < shapes);
 
   final double width;
@@ -60,6 +62,10 @@ class FriendHouse extends StatefulWidget {
 
   /// Which of the [shapes] fronts.
   final int shape;
+
+  /// Its friend sits down as it is built: the light comes on from dark. Read
+  /// once.
+  final bool arrives;
 
   static const shapes = 3;
 
@@ -119,6 +125,17 @@ class _FriendHouseState extends State<FriendHouse>
 
   /// The sign on show: a friend who left takes theirs with the light.
   late TokenId? _sign = widget.sign;
+
+  late bool _arrives = widget.arrives;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_arrives) return;
+    _arrives = false;
+    _glass = _ember = kAlwaysDismissedAnimation;
+    _change(from: HouseLight.out);
+  }
 
   @override
   void didUpdateWidget(FriendHouse old) {
