@@ -520,8 +520,11 @@ Future<void> pumpTalkSounds(WidgetTester tester) async {
   await tester.pump();
   await pressLikeAFinger(tester, find.byType(SoundKey).last);
   await tester.pump();
-  // Nothing left to put to sleep when the picture is taken down.
-  backend.discard();
+  // Nothing left to put to sleep when the picture is taken down, whatever is
+  // touched on it: the output is gone and opens no more.
+  backend
+    ..discard()
+    ..everything = StateError('no output');
 }
 
 /// 08 where this phone's sound was turned off: no horn.
