@@ -9,6 +9,8 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
+import 'drawn_straight.dart';
+
 // The amber rule (docs/specs/frontend/first-time-play.md, copy rule 10): one
 // amber fill per screen, and it is the primary button; nothing else is amber
 // (art aside). Seen by what is painted, not by what paints it: the screen is
@@ -81,10 +83,12 @@ List<AmberPaint> amberPainted(Set<Color> amber) {
     },
   );
   context = _LookingContext(canvas);
-  for (final view in TestWidgetsFlutterBinding.instance.renderViews) {
-    final root = view.child;
-    if (root != null) context.paintChild(root, Offset.zero);
-  }
+  drawnStraight(() {
+    for (final view in TestWidgetsFlutterBinding.instance.renderViews) {
+      final root = view.child;
+      if (root != null) context.paintChild(root, Offset.zero);
+    }
+  });
   return found;
 }
 

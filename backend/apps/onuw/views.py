@@ -13,7 +13,6 @@ import secrets
 from typing import cast
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from rest_framework import status
@@ -29,15 +28,13 @@ from apps.core.lobbies import bump_rev, ensure_tokens
 from apps.core.models import Lobby
 from apps.core.seed import BadSeedError, debug_seed, seeded_id
 
-from . import game_presence, readiness
+from . import me, readiness
 from .deal import deal_refusal, dealt_settings
 from .debug import ForcedAssignmentError, parse_forced_assignment
 from .engine.assignment import assign_roles
 from .engine.decks import auto_deck
-from .models import Game, Phase, PlayerRole
+from .models import Game, Phase
 from .night_flow import begin_night
-from .own_view import me_body
-from .repair import lazy_repair
 from .serializers import (
     GameStartResponseSerializer,
 )
@@ -203,39 +200,18 @@ class GameMeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, game_id: str) -> Response:
-        # Look up game
         try:
-            game = Game.objects.select_related("lobby").get(id=game_id)
-        except Game.DoesNotExist, ValueError, ValidationError:
+            return Response(me.read_me(game_id, request.user))
+        except me.NoSuchGameError:
             return Response(
                 {"detail": "Game not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        # Look up player role -- 403 if not in this game
-        try:
-            player_role = PlayerRole.objects.get(game=game, user=request.user)
-        except PlayerRole.DoesNotExist:
+        except me.NotAPlayerError:
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-
-        game_presence.opened_by_reading(game, player_role)
-
-        # Fetch all player roles for the players list (public info only)
-        all_player_roles = list(game.player_roles.select_related("user").all())
-
-        # The lazy repair (``repair.py``: a lost practice move, a lost or
-        # unregistered timer), also run by the game socket's heartbeat; this read
-        # shows the game after it.
-        reread = lazy_repair(game, all_player_roles)
-        if reread is not None:
-            player_role.refresh_from_db()
-            all_player_roles = reread
-
-        # The one builder of a player's view, the socket's own view too.
-        return Response(me_body(game, player_role, all_player_roles))
 
 
 class SweepTimersView(APIView):

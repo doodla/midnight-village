@@ -458,18 +458,17 @@ class FaceContent {
   }
 
   /// "You" on the night board: the dealt role's name and what the prompt
-  /// asks; in window 2, after a window 1, what window 1 told this phone on a
-  /// second page (every phone has one). A role told its team when it woke
+  /// asks. Another window is never told here: "You slept." under the result of
+  /// a turn just taken reads as wrong. A role told its team when it woke
   /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
   /// page, drawn larger than the role's name, and a sleeper's card leaves its
-  /// instruction to the foot, which says it. Once the choose's answer has brought a result already
-  /// settled ([saw]: the Seer's look, the Robber's new card, the
-  /// Troublemaker's swap, the Drunk's slot, a lone Werewolf's look), it is
-  /// the first page, as on My night.
+  /// instruction to the foot, which says it. Once the choose's answer has
+  /// brought a result already settled ([saw]: the Seer's look, the Robber's
+  /// new card, the Troublemaker's swap, the Drunk's slot, a lone Werewolf's
+  /// look), it is the first page, as on My night.
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
-    WindowOneResult? windowOne,
     NightResult? saw,
   }) {
     final told =
@@ -488,7 +487,6 @@ class FaceContent {
             prompt.instruction,
         ],
       ),
-      ?windowOne?.page,
     ]);
   }
 

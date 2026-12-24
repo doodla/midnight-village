@@ -596,6 +596,116 @@ class CausesMainTest(unittest.TestCase):
         self.assertNotIn("cut this trace short", said)
 
 
+def stacks(*samples, names=None):
+    """A profile of page samples 1 ms apart from page 500 ms on, each the functions on
+    the stack, outermost first; the first name is under the root."""
+    nodes, ids, seen = [{"id": 1, "callFrame": {"functionName": "(root)"}}], [], {}
+    for stack in samples:
+        parent = 1
+        for name in stack:
+            if (parent, name) not in seen:
+                seen[(parent, name)] = len(nodes) + 1
+                frame = {
+                    "codeType": "wasm",
+                    "url": "https://x/main.dart.wasm",
+                    "functionName": (names or {}).get(name, name),
+                }
+                if name.startswith("("):
+                    frame = {"codeType": "other", "functionName": name}
+                nodes.append(
+                    {"id": len(nodes) + 1, "parent": parent, "callFrame": frame}
+                )
+            parent = seen[(parent, name)]
+        ids.append(parent)
+    head = {"ph": "P", "pid": 1, "tid": 1, "id": "0x1"}
+    data = {
+        "cpuProfile": {"nodes": nodes, "samples": ids},
+        "timeDeltas": [1000] * len(ids),
+    }
+    start = {"data": {"startTime": 1_399_000}}
+    return [
+        {**head, "name": "Profile", "ts": 1_399_000, "args": start},
+        {**head, "name": "ProfileChunk", "ts": 1_399_001, "args": {"data": data}},
+    ]
+
+
+class PhasesTest(unittest.TestCase):
+    """phases.py: a phase has the time of everything that ran inside it."""
+
+    BUILD, LAYOUT = "BuildOwner.buildScope", "PipelineOwner.flushLayout"
+    PAINT, TORN = "PipelineOwner.flushPaint", "DeckleParts.paint"
+    TEXT, DECODE = "TextPainter.layout", "createImageBitmap"
+    FRAME = (
+        [(BUILD,)] * 3
+        + [(BUILD, "a"), (LAYOUT,)]
+        + [(LAYOUT, BUILD)] * 2
+        + [(LAYOUT, TEXT), (PAINT,)]
+        + [(PAINT, TORN, "b")] * 2
+        + [(DECODE,), ("(idle)",), ("(idle)",)]
+    )
+
+    def ranked(self, *moments, frame=FRAME, names=None):
+        run = CausesMainTest().run_main
+        _, said = run(list(moments), False, extra=stacks(*frame, names=names))
+        return said
+
+    def test_a_phase_has_all_that_ran_inside_it_and_phases_overlap(self):
+        said = self.ranked({"t0": 500, "t1": 800})
+        line = (
+            "by phase, overlapping: build 6; layout 4; paint 3; torn edges 2;"
+            " text layout 1; picture decoding 1"
+        )
+        self.assertIn(line, said)
+        self.assertIn("| m | 12 | 6 | 4 | 3 | 2 | 1 | 1 |", said)
+        self.assertIn("do not add them up", said)
+        self.assertIn("LayoutBuilder", said)
+
+    def test_a_moment_and_its_worst_frame_have_their_own_part(self):
+        run = CausesMainTest().run_main
+        _, said = run(
+            {"t0": 500, "t1": 800},
+            False,
+            frames=[[508, 3, 3], [505, 1, 1]],
+            extra=stacks(*self.FRAME),
+        )
+        worst = said.split("its worst frame")[1]
+        self.assertIn("build 0; layout 0; paint 3; torn edges 2;", worst)
+
+    def test_a_name_the_trace_never_holds_is_a_dash_never_a_zero(self):
+        # A build without names, or a function renamed: 0 would read as free.
+        said = self.ranked(
+            {"t0": 500, "t1": 800}, names={self.PAINT: "xY", self.TORN: "zZ"}
+        )
+        self.assertIn("| m | 12 | 6 | 4 | - | - | 1 | 1 |", said)
+        self.assertIn("--no-strip-wasm", said)
+
+    def test_a_phase_this_moment_never_ran_is_zero_when_the_trace_knows_it(self):
+        said = self.ranked({"t0": 500, "t1": 503})
+        self.assertIn("| m | 3 | 3 | 0 | 0 | 0 | 0 | 0 |", said)
+        self.assertNotIn("--no-strip-wasm", said)
+
+    def test_a_sample_that_outlasts_the_moment_counts_only_to_its_end(self):
+        phases = by_path.load(BENCH / "phases.py")
+        one = [(0, frozenset({"build"})), (10_000, frozenset())]
+        self.assertEqual(phases.spent(one, 0, 4_000)["build"], 4)
+        self.assertEqual(phases.spent(one, 0, 20_000)["build"], 10)
+
+    def test_the_ranking_is_dearest_first_and_leaves_out_what_was_not_traced(self):
+        said = self.ranked(
+            {"name": "small", "t0": 508, "t1": 510},
+            {"name": "large", "t0": 500, "t1": 508},
+            {"name": "late", "t0": 4000, "t1": 5000},
+        )
+        table = said.split("| step |")[1]
+        self.assertLess(table.index("| large |"), table.index("| small |"))
+        self.assertNotIn("| late |", table)
+
+    def test_the_apps_own_name_for_torn_edges_is_still_in_the_app(self):
+        phases = by_path.load(BENCH / "phases.py")
+        code = (REPO / "frontend/lib/design_system/primitives/deckle.dart").read_text()
+        self.assertRegex(code, rf"class {phases.PHASES['torn edges']}")
+
+
 class CutAnywhereTest(unittest.TestCase):
     """One whole game read whole, then cut at each of its event times (each thread
     stops at its own time): whatever the cut trace still says must be what the whole

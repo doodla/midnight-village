@@ -12,7 +12,8 @@ the table's ``game_results`` (``data.results``), not in every view. A phone that
 holds a view of that stage when the group event comes reads nothing; one that does
 not (an older server, a lost message) reads ``/me/`` as before. Within a game the
 stage only moves forward (phase, then window: ``protocol``) and a view goes out only
-when a stage opens (``tests/onuw/test_own_view.py`` fails one sent within a stage),
+when a stage opens (``tests/onuw/test_own_view.py`` fails one sent within a stage) or
+to a phone whose socket opens at an earlier stage (``GameConsumer._view_at_opening``),
 so "newest wins" is a compare of the stage's place, on the phone.
 
 Hidden information, by construction (principle 2):
@@ -95,14 +96,14 @@ def views_for(game: Game, all_player_roles: list[PlayerRole]) -> list[dict[str, 
 def _own_message(game_id: Any, view: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """One player's view on that player's own group: the group is named from the
     view's own ``player_id``, so a view can only be addressed to its owner. It is
-    rendered as ``GET /me/`` renders it (``_as_http``)."""
+    rendered as ``GET /me/`` renders it (``as_http``)."""
     return player_group(game_id, view["player_id"]), {
         "type": OWN_VIEW,
-        "me": _as_http(view),
+        "me": as_http(view),
     }
 
 
-def _as_http(body: dict[str, Any]) -> dict[str, Any]:
+def as_http(body: dict[str, Any]) -> dict[str, Any]:
     """``body`` as the HTTP answer carries it: through the API's own JSON
     renderer and back, so the socket's view has exactly the shape of ``GET
     /me/``'s (keys strings, times and ids as their text) and only what JSON
@@ -141,7 +142,7 @@ def stage_batch(game_id: Any, table: Messages) -> tuple[Messages, Messages]:
         prs = list(game.player_roles.select_related("user").all())
         views = [_own_message(game.id, view) for view in views_for(game, prs)]
         results = (
-            _as_http(results_body(game, prs)) if game.phase == Phase.RESULTS else None
+            as_http(results_body(game, prs)) if game.phase == Phase.RESULTS else None
         )
     if results is not None:
         table = [(group, _with_results(message, results)) for group, message in table]
