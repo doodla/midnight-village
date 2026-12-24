@@ -33,11 +33,23 @@ abstract final class Sounds {
   /// Each path must be in `pubspec.yaml`'s assets (`sounds_test.dart`).
   static final catalogue = SoundSet(
     theme: {
-      ThemeVariant.table: SoundFile(const [
-        'assets/sounds/n.ogg',
-        'assets/sounds/n.m4a',
-      ], loop: LoopPoints.samples(4096, 6287677, rate: 48000)),
+      ThemeVariant.table: _tune(Tone.open),
+      // Its low strings, far off; it sinks as the light goes. Under 800 Hz, not
+      // lower: a phone's speaker gives nothing below 350.
+      ThemeVariant.night: _tune(
+        const Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4)),
+      ),
+      ThemeVariant.dawn: _tune(
+        const Tone(level: 0.63, leave: Duration(seconds: 3)),
+      ),
     },
+  );
+
+  /// The one tune, for every stage.
+  static SoundFile _tune(Tone tone) => SoundFile(
+    const ['assets/sounds/n.ogg', 'assets/sounds/n.m4a'],
+    loop: LoopPoints.samples(4096, 6287677, rate: 48000),
+    tone: tone,
   );
 
   /// Muted, the volume and where this phone plays, remembered on this device.

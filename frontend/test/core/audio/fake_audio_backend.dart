@@ -322,6 +322,7 @@ class FakeAudioBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
   }) {
     _maybeThrow();
     final l = FakeLoop(

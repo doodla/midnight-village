@@ -199,22 +199,38 @@ class WebAudioBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
   }) {
     final context = _context!;
     final gain = context.createGain();
     gain.gain
       ..setValueAtTime(0, at)
-      ..linearRampToValueAtTime(1, at + fadeIn);
+      ..linearRampToValueAtTime(tone.level, at + fadeIn);
     gain.connect(_master!);
     final source = loopSource(
       context,
       clip.native as web.AudioBuffer,
       points: points,
     );
-    source.connect(gain);
+    web.AudioNode last = source;
+    if (tone.lowPass case final hertz?) {
+      for (final q in _steep) {
+        final filter = context.createBiquadFilter()
+          ..type = 'lowpass'
+          ..frequency.value = hertz
+          ..Q.value = q;
+        last.connect(filter);
+        last = filter;
+      }
+    }
+    last.connect(gain);
     source.start(at, offset);
     return Voice((source, gain), variant);
   }
+
+  /// Two filters in a row, 24 dB an octave with no bump (Butterworth; a
+  /// low-pass's Q is in decibels).
+  static const _steep = [-5.33, 2.32];
 
   /// A looping source on [buffer], over [points] when given (the proof
   /// renders the same node offline).

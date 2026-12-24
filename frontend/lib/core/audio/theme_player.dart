@@ -85,7 +85,8 @@ class ThemePlayer {
     _prune();
     final wanted = this.wanted;
     if (wanted == null) {
-      stop(SoundTiming.seconds(SoundTiming.themeOut));
+      final leave = _set.theme[_current?.variant]?.tone.leave;
+      stop(SoundTiming.seconds(leave ?? SoundTiming.themeOut));
       return;
     }
     if (_current?.variant == wanted) return;
@@ -105,7 +106,9 @@ class ThemePlayer {
   void _switchTo(Clip clip, ThemeVariant variant, SoundFile file) {
     final old = _current;
     final fade = SoundTiming.seconds(
-      old == null ? SoundTiming.themeIn : SoundTiming.crossfade,
+      old == null
+          ? SoundTiming.themeIn
+          : file.tone.turn ?? SoundTiming.crossfade,
     );
     if (old != null) _cutOutgoing();
     // The start is scheduled from the clock read at the moment of the call,
@@ -127,6 +130,7 @@ class ThemePlayer {
       offset: loopPosition(at - t0, clip.seconds, file.loop),
       fadeIn: fade,
       points: file.loop,
+      tone: file.tone,
     );
     if (old != null) _fadeOut(old, fade, at: at);
   }

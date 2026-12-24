@@ -160,15 +160,67 @@ void main() {
       stage.at(screen);
       await tester.pump();
       await tester.pump(TableSound.quiet);
-      expect(
-        Sounds.wanted,
-        screen == AppScreen.table || screen == AppScreen.deck
-            ? ThemeVariant.table
-            : null,
-        reason: '$screen',
-      );
+      expect(Sounds.wanted, switch (screen) {
+        AppScreen.table || AppScreen.deck => ThemeVariant.table,
+        AppScreen.yourCard || AppScreen.nightBoard => ThemeVariant.night,
+        AppScreen.talk => ThemeVariant.dawn,
+        _ => null,
+      }, reason: '$screen');
     }
     expect(backend.opens, 0);
+  });
+
+  testWidgets('the night is one piece through every window; the talk brings '
+      'the light back, then has its quiet', (tester) async {
+    await _sound(tester);
+    final stage = await _pumpStage(tester);
+    await tester.pump(TableSound.quiet);
+    stage.at(AppScreen.yourCard);
+    await tester.pump();
+    expect(Sounds.wanted, ThemeVariant.night, reason: 'with the light');
+    for (final screen in [
+      AppScreen.nightBoard,
+      AppScreen.yourCard,
+      AppScreen.nightBoard,
+    ]) {
+      stage.at(screen);
+      await tester.pump();
+      expect(Sounds.wanted, ThemeVariant.night);
+    }
+    stage.at(AppScreen.talk);
+    await tester.pump();
+    expect(Sounds.wanted, ThemeVariant.dawn);
+    await tester.pump(TableSound.dawn);
+    expect(Sounds.wanted, isNull);
+    await tester.pump(TableSound.dawn);
+    expect(Sounds.wanted, isNull);
+  });
+
+  testWidgets('a phone opened in the talk hears nothing; put away at the dawn, '
+      'it does not hear it again', (tester) async {
+    await _sound(tester);
+    final stage = await _pumpStage(tester);
+    stage.at(AppScreen.talk);
+    await tester.pump();
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, isNull);
+
+    stage.at(AppScreen.nightBoard);
+    await tester.pump();
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, ThemeVariant.night);
+    stage.at(AppScreen.talk);
+    await tester.pump();
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(TableSound.quiet);
+    expect(Sounds.wanted, isNull);
   });
 
   testWidgets('a finger held still is no quiet moment', (tester) async {
