@@ -220,6 +220,7 @@ void main() {
             child: _Learned(
               child: VoteView(
                 me: me,
+                pick: me.myVote?.choice,
                 clock: Countdown.held(72),
                 onPick: (_) {},
                 onLock: (_) {},
@@ -248,6 +249,7 @@ void main() {
           child: _Learned(
             child: VoteView(
               me: three,
+              pick: null,
               clock: Countdown.held(72),
               onPick: (_) {},
               onLock: (_) {},
