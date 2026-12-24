@@ -30,7 +30,7 @@ export 'reach.dart' show reachProblems;
 //   without scrolling, not under another piece, and a finger's press reaches
 //   it (`pressLikeAFinger`); on the cobbles (08, 09) it lies in their middle.
 //   A state with no main action (a wait, a lock) says so, with why: the one
-//   opt-out;
+//   opt-out. One faded right out takes no press;
 // - everything a finger can tap or hold, the main action with the rest, is
 //   48 to touch where the finger lands and a screen reader can say and press
 //   it (`reachProblems`, reach.dart: from the tree a finger hits, never the
@@ -175,12 +175,13 @@ List<String> apartProblems(Apart apart) {
 /// amber [PrimaryButton]; on a screen the kit gives none (01's Join and
 /// Start), its [SecondaryButton]s. A waiting or done button does not act; a
 /// button a lazy list never built is not here, nor one faded right out: a
-/// state that needs one fails.
-List<Element> actingMainButtons() {
+/// state that needs one fails. [faded] gives those instead: no finger may
+/// reach one.
+List<Element> actingMainButtons({bool faded = false}) {
   bool front(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
   List<Element> acting(Type type) => [
     for (final e in find.byType(type).evaluate())
-      if (isAction(e.widget) && front(e) && !fadedOut(e)) e,
+      if (isAction(e.widget) && front(e) && fadedOut(e) == faded) e,
   ];
   final amber = find.byType(PrimaryButton).evaluate().where(front);
   return amber.isNotEmpty ? acting(PrimaryButton) : acting(SecondaryButton);
@@ -298,6 +299,13 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
     if (!reachable(tester, e) && !_underHeldFace(tester, e)) {
       problems.add('main button under a piece (${_onTop(tester, e)}): $r');
     }
+  }
+  for (final e in actingMainButtons(faded: true)) {
+    if (!reachable(tester, e)) continue;
+    problems.add(
+      'a main button faded right out still takes a press: ${paintedRect(e)}. '
+      'Fix: an IgnorePointer over it while it is out of sight',
+    );
   }
   // The cobbles' plaque (08, 09: `SquareFoot`) lies in their middle on every
   // phone, as the mocks have it.

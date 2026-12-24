@@ -209,6 +209,28 @@ void main() {
     expect(problems.join('\n'), contains('no main button acts'));
   });
 
+  testWidgets('a main button faded right out that still takes a press is '
+      'reported; one no finger reaches is not', (tester) async {
+    Future<String> faded({required bool ignoring}) async {
+      final problems = await sweepScreen(
+        tester,
+        (t) => pumpSkinned(
+          t,
+          IgnorePointer(
+            ignoring: ignoring,
+            child: Opacity(opacity: 0, child: _page(const SizedBox.shrink())),
+          ),
+        ),
+        SweepPlan.noMainAction('faded out'),
+      );
+      return problems.join('\n');
+    }
+
+    const takes = 'faded right out still takes a press';
+    expect(await faded(ignoring: false), contains(takes));
+    expect(await faded(ignoring: true), isNot(contains(takes)));
+  });
+
   testWidgets('a press a finger loses is reported', (tester) async {
     final problems = await sweepScreen(
       tester,

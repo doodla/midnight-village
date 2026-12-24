@@ -3,6 +3,13 @@
 // beside the phone can read its night from it. Held, it shows; let go, it
 // hides; the first hold is the ack. Nothing on it at rest tells a role that
 // woke from one that slept: the seal stirs for the unlearned hold alone.
+//
+// Its four comparisons (the hold learned or not, on two phones) are long, so
+// each is a part, one test file each (`talk_opens_sealed_1of4_test.dart` ...),
+// which run side by side; the first part has the rest too. A comparison is
+// never cut: its roles share one recording of what they are compared with.
+// talk_opens_sealed_all.dart is every part in one file, for a deliberate
+// break to run one named test of it.
 
 import 'dart:math' as math;
 
@@ -202,12 +209,43 @@ void _sealedNow(Duration t) {
   if (find.byType(TalkView).evaluate().isNotEmpty) _expectSealed('at $t');
 }
 
-void main() {
+/// How many parts the comparisons are dealt over.
+const talkOpensSealedParts = 4;
+
+/// The `main` of part [part] (1 to [talkOpensSealedParts]), or of every part (null).
+void runTalkOpensSealed(int? part) {
   test('every role has a recorded talk', () {
     expect(_talks.length, greaterThan(20));
     expect(_talks, contains(_slept));
   });
 
+  if (part == null || part == 1) {
+    _everyRoleSealed();
+    _fromTheNightBoard();
+  }
+  var dealt = 0;
+  bool mine() => dealt++ % talkOpensSealedParts == part! - 1;
+  for (final (cues, learned) in [
+    ('learned', Cue.values.toSet()),
+    ('not learned', <Cue>{}),
+  ]) {
+    for (final (at, phone) in [
+      ('', _large),
+      (', the smallest phone and largest text', _small),
+    ]) {
+      if (part != null && !mine()) continue;
+      sameForEveryRole(
+        _sealed,
+        label: ', the hold $cues$at',
+        roles: _talks,
+        pump: _talkOf(learned, phone),
+        everyFrame: _sealedNow,
+      );
+    }
+  }
+}
+
+void _everyRoleSealed() {
   for (final name in _talks) {
     testWidgets('$name: sealed from the first frame and at rest; held it '
         'shows and acknowledges; let go it hides', (tester) async {
@@ -267,25 +305,9 @@ void main() {
       }
     });
   }
+}
 
-  for (final (cues, learned) in [
-    ('learned', Cue.values.toSet()),
-    ('not learned', <Cue>{}),
-  ]) {
-    for (final (at, phone) in [
-      ('', _large),
-      (', the smallest phone and largest text', _small),
-    ]) {
-      sameForEveryRole(
-        _sealed,
-        label: ', the hold $cues$at',
-        roles: _talks,
-        pump: _talkOf(learned, phone),
-        everyFrame: _sealedNow,
-      );
-    }
-  }
-
+void _fromTheNightBoard() {
   const seer = 'me_discussion_choose_seer';
   sameForEveryRole(
     _sealed.narrowed(

@@ -4,7 +4,8 @@ part of breaks_app.APP): nothing 08 draws, says or buzzes tells what the night d
 from breaks_kit import Break, Edit
 
 TALK = "frontend/lib/features/game/presentation/shell/talk_screen.dart"
-SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_test.dart"
+SEALED_TEST = "frontend/test/features/game/presentation/talk_opens_sealed_all.dart"
+SEALED_RUN = SEALED_TEST.replace("_all.dart", "_run.dart")  # what it runs
 # One role that woke against the one that slept, the hold learned (same_for_every_role.dart).
 SEER_AS_VILLAGER = (
     f"{SEALED_TEST}::08 before a hold, the hold learned: me_discussion_choose_seer draws as"
@@ -182,15 +183,14 @@ ROLES: tuple[Break, ...] = (
         "talk_screen_tinted_by_night",
         "the talk is tinted red around its view for a player whose night told them something:"
         " outside the part a comparison once watched",
-        "    final me = widget.game.me;\n    return TalkView(",
-        "    final me = widget.game.me;\n"
+        "    return TalkView(\n      me: me,\n      tap: tap,",
         "    return ColoredBox(\n"
         "      color: me.hasUnseenResults ? const Color(0xffff0000) : const Color(0x00000000),\n"
-        "      child: TalkView(",
+        "      child: TalkView(\n      me: me,\n      tap: tap,",
         Edit(
             TALK,
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    );\n",
-            "      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),\n    ));\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    );\n",
+            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    ));\n",
         ),
     ),
     _tag_leak(
@@ -302,7 +302,7 @@ ROLES: tuple[Break, ...] = (
         " a phone that wrote its role would pass",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "    'their seat': Volatile(\n",
                 "    'their card': Volatile(\n"
                 "      'the card they were dealt',\n"
@@ -311,7 +311,7 @@ ROLES: tuple[Break, ...] = (
                 "    'their seat': Volatile(\n",
             ),
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "import 'package:midnight_village/design_system/layout/space.dart';\n",
                 "import 'package:midnight_village/design_system/layout/space.dart';\n"
                 "import 'package:midnight_village/design_system/models/role.dart';\n",
@@ -325,7 +325,7 @@ ROLES: tuple[Break, ...] = (
         " the recorded roles, as the first sealed-talk test did and missed three leaks",
         edits=(
             Edit(
-                SEALED_TEST,
+                SEALED_RUN,
                 "final _talks = recordedRoles('me_discussion_');\n",
                 "final _talks = recordedRoles('me_discussion_');\n\n"
                 "String _seen(WidgetTester tester) {\n"
