@@ -36,8 +36,9 @@ part 'board_layout_table.dart';
 ///   gaps' room: they close up as far as it needs, never past a picked
 ///   card's lift. A board with its cards at [smallest] keeps its gaps.
 /// - A card still under [sign] is too small to be one: every seat is its
-///   friend's sign over the name instead, and the room goes to the band's
-///   cards.
+///   friend's sign over the name instead, in words no larger than at the
+///   phone's own text size where larger ones leave the signs no room. A
+///   board too low even so (the band's cards under [small]) keeps its cards.
 /// - The seats' rows are balanced and never leave one card alone on a row
 ///   (4 is 4 or 2 + 2, 7 is 4 + 3, 8 is 4 + 4, 9 is 5 + 4 or 3 + 3 + 3).
 /// - Of splits whose names are as good, where none keeps every card at
@@ -191,7 +192,8 @@ class BoardLayout {
   static final smallest = FaceDownSize.player.mock.width * 0.6;
 
   /// A seat's card narrower than this is its friend's sign instead, this
-  /// wide or as wide as the band's cards, up to [signMost].
+  /// wide or as wide as the band's cards, up to [signMost]. Only a board too
+  /// low for signs and its names draws one.
   static const sign = 28.0;
   static const signMost = 34.0;
 
@@ -298,16 +300,13 @@ class BoardLayout {
     double plate = 0,
     double labelBleed = 0,
   }) {
-    _Candidate? best;
-    late _Table chosen;
-    for (final give in _Give.values) {
+    _Table tableFor(_Give give) {
       final words = give.wordScale == null
           ? scaler
           : scaler.clamp(maxScaleFactor: give.wordScale!);
       final captionHeight = _lineHeight(captionStyle, words);
       final ruleRoom = captionHeight + ruleSlack + 2 * labelBleed;
-      _Candidate? here;
-      final table = _Table(
+      return _Table(
         names: [for (final n in names) _Need.of(n, nameStyle, words)],
         you: _Need.of(you, nameStyle, words),
         nameStyle: nameStyle,
@@ -320,18 +319,31 @@ class BoardLayout {
         plate: plate,
         give: give,
       );
-      for (final rows in splits(others)) {
-        final candidate = table.lay(rows);
-        if (here == null || candidate.beats(here)) here = candidate;
-      }
+    }
+
+    _Candidate bestOf(_Table table) =>
+        splits(others).map(table.lay).reduce((a, b) => b.beats(a) ? b : a);
+
+    _Candidate? best;
+    late _Table chosen;
+    for (final give in _Give.values) {
+      final table = tableFor(give);
+      final here = bestOf(table);
       final shares = give == _Give.columns;
-      if (best == null || here!.gains(best, under: shares ? modest : small)) {
+      if (best == null || here.gains(best, under: shares ? modest : small)) {
         best = here;
         chosen = table;
       }
-      if (best!.whole && (shares || best.layout.cardWidth >= modest)) break;
+      if (best.whole && (shares || best.layout.cardWidth >= modest)) break;
     }
-    return chosen.closedUp(best!.layout);
+    final layout = chosen.closedUp(best!.layout);
+    if (layout.cardWidth >= sign || chosen.give.wordScale != null) {
+      return layout;
+    }
+    // Larger words are what leaves no room for the signs.
+    final calmer = tableFor(_Give.largeWords);
+    final signs = calmer.closedUp(bestOf(calmer).layout);
+    return signs.signs ? signs : layout;
   }
 
   static double _lineHeight(TextStyle style, TextScaler scaler) {

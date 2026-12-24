@@ -9,6 +9,11 @@ import 'package:midnight_village/design_system/night/board_layout.dart';
 import 'package:midnight_village/design_system/primitives/card_back_paper.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
+import 'package:midnight_village/design_system/primitives/paper_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/player_token.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'board_harness.dart' show card;
 import 'package:midnight_village/design_system/skin/ground.dart';
@@ -108,6 +113,24 @@ double _leastName(Size phone, _Names names, int seats, double scale) {
   };
 }
 
+/// The boards too low for their friends' signs: with every name at its least
+/// size and every tap a thumb high, a sign for each friend leaves the table's
+/// cards nothing. They alone keep cards narrower than [BoardLayout.sign].
+bool _tooLow(Size phone, _Names names, int seats, double scale) =>
+    switch (phone) {
+      _barsOnSmallest => switch (names) {
+        _Names.short => scale > 1 && seats >= 7,
+        _Names.wrapping => seats >= 6,
+        _ => seats >= 5,
+      },
+      Size(width: 320, height: 568) => names == _Names.widest && seats == 9,
+      Size(width: 360, height: 560) =>
+        names == _Names.widest && scale > 1 && (seats == 8 || seats == 10),
+      Size(width: 375, height: 553) =>
+        names == _Names.widest && scale > 1 && seats >= 8,
+      _ => false,
+    };
+
 /// The size each seat's name is drawn at, in the phone's own pixels.
 Map<String, double> _nameSizes(WidgetTester tester) => {
   for (final element in find.byType(FaceDownCard).evaluate())
@@ -167,16 +190,46 @@ List<String> _rowGaps(WidgetTester tester) {
   ];
 }
 
-/// What is wrong with the friends' signs: some seats a sign and some a card, "You"
-/// a sign, or a sign outside its sizes.
-List<String> _signs(WidgetTester tester) {
+/// The plate "You" is on where it hangs over the lower edge of its paper.
+List<String> _youPlate(WidgetTester tester) {
+  final you = find.byKey(OwnNightCard.boardKey);
+  final plate = tester.getRect(
+    find.descendant(
+      of: you,
+      matching: find.byWidgetPredicate(
+        (w) => w is PaperPiece && w.id == NightCopy.you,
+      ),
+    ),
+  );
+  final paper = tester.getRect(
+    find.ancestor(of: you, matching: find.byType(PaperCard)).first,
+  );
+  return [
+    if (paper.bottom - plate.bottom < 0.9)
+      'the plate of "You" ends ${(paper.bottom - plate.bottom).toStringAsFixed(1)} '
+          'px above the end of its paper',
+  ];
+}
+
+/// What is wrong with the friends' signs: cards too small to be one on a board
+/// that is not [tooLow] for signs, some seats a sign and some a card, "You" a
+/// sign, or a sign outside its sizes.
+List<String> _signs(WidgetTester tester, {required bool tooLow}) {
   final cards = tester.widgetList<FaceDownCard>(find.byType(FaceDownCard));
   final seats = [
     for (final c in cards)
       if (c.ownerName != null && c.ownerName != NightCopy.you) c,
   ];
-  if (!seats.any((c) => c.signOnly)) return const [];
+  if (!seats.any((c) => c.signOnly)) {
+    final width = seats.first.cardWidth!;
+    return [
+      if (width < BoardLayout.sign != tooLow)
+        'cards ${width.toStringAsFixed(1)} wide on a board '
+            '${tooLow ? 'said to be too low for signs' : 'with room for signs'}',
+    ];
+  }
   return [
+    if (tooLow) 'signs on a board said to be too low for them',
     if (!seats.every((c) => c.signOnly)) 'signs and cards among the seats',
     for (final c in seats)
       if (c.cardWidth! < BoardLayout.sign ||
@@ -265,7 +318,12 @@ void main() {
               for (final word in brokenWords(tester)) '$where: $word',
               for (final card in offBoard(tester)) '$where: $card',
               for (final gap in _rowGaps(tester)) '$where: $gap',
-              for (final sign in _signs(tester)) '$where: $sign',
+              for (final plate in _youPlate(tester)) '$where: $plate',
+              for (final sign in _signs(
+                tester,
+                tooLow: _tooLow(phone, names, seats, scale),
+              ))
+                '$where: $sign',
               for (final MapEntry(key: name, value: size) in _nameSizes(
                 tester,
               ).entries)
@@ -498,6 +556,120 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.widget<FaceDownCard>(card(friend)).selected, isTrue);
       expect(find.text('Swap with $friend'), findsOneWidget);
+    });
+  }
+
+  // Between the phones above: a board with room for the signs has them, though
+  // "You" and the table's cards come out smaller for it, and larger text gives
+  // way to them.
+  for (final (phone, scale, names, seats) in const [
+    (Size(390, 520), 1.0, _Names.long, 10),
+    (Size(390, 550), 1.0, _Names.widest, 9),
+    (Size(375, 580), 1.3, _Names.widest, 10),
+    (Size(320, 600), 1.3, _Names.widest, 7),
+  ]) {
+    testWidgets('$seats ${names.name} names on a ${phone.width.round()} x '
+        '${phone.height.round()} phone, text x$scale: signs, not cards too '
+        'small to see, over names at their size', (tester) async {
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        BoardPage(
+          viewer: Viewer.drunk,
+          textScale: scale,
+          table: (_) => _table(seats, names),
+        ),
+      );
+      final cards = tester.widgetList<FaceDownCard>(find.byType(FaceDownCard));
+      expect([
+        ..._signs(tester, tooLow: false),
+        ..._youPlate(tester),
+        ...truncatedText(tester),
+        ...offBoard(tester),
+        for (final MapEntry(key: name, value: size) in _nameSizes(
+          tester,
+        ).entries)
+          if (size < _leastName(phone, names, seats, scale)) '$name at $size',
+        for (final c in cards)
+          if (c.cardWidth! < BoardLayout.small) 'a card ${c.cardWidth} wide',
+        for (final c in cards)
+          if (tester.getSize(find.byWidget(c)).height < _leastTap(phone))
+            '${c.semanticLabel} is under a thumb',
+      ], isEmpty);
+    });
+  }
+
+  for (final phone in const [Size(375, 553), Size(360, 560), Size(320, 568)]) {
+    testWidgets('a sign wears its tick at its right edge, halfway down, clear '
+        'of every name, label and sign beside it, on a '
+        '${phone.width.round()} x ${phone.height.round()} phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Rect of(Finder finder) => tester.getRect(finder);
+      // The paper [words] are on: more of the board than the words.
+      Rect plate(String words) =>
+          of(find.byWidgetPredicate((w) => w is PaperPiece && w.id == words));
+      final findings = <String>[];
+      for (final (seats, names) in [
+        (9, _Names.long),
+        (10, _Names.long),
+        (10, _Names.widest),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          BoardPage(
+            viewer: Viewer.seer,
+            table: (me) => tableOf(
+              me,
+              add: seats - NightSeat.seatsOf(me).length,
+              rename: names.rename,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 2));
+        final friends = [
+          for (final c in tester.widgetList<FaceDownCard>(
+            find.byType(FaceDownCard),
+          ))
+            if (c.signOnly) c.ownerName!,
+        ];
+        expect(friends, hasLength(seats - 1));
+        for (final friend in friends) {
+          await pressLikeAFinger(tester, card(friend));
+          await tester.pump(const Duration(milliseconds: 400));
+          final mark = of(
+            find.descendant(of: card(friend), matching: find.byType(PaperMark)),
+          );
+          Rect sign(String name) => of(
+            find.descendant(of: card(name), matching: find.byType(PlayerToken)),
+          );
+          final own = sign(friend);
+          if ((mark.center.dy - own.center.dy).abs() > 0.5) {
+            findings.add('$friend: the tick is not halfway down');
+          }
+          if (own.right - mark.left > mark.width / 4 || own.right < mark.left) {
+            findings.add('$friend: the tick is not at the edge of the sign');
+          }
+          for (final (what, rect) in [
+            (NightCopy.seerSeats, plate(NightCopy.seerSeats)),
+            (NightCopy.seerOr, plate(NightCopy.seerOr)),
+            for (final other in friends) ...[
+              (other, plate(other)),
+              if (other != friend) ("$other's sign", sign(other)),
+            ],
+          ]) {
+            if (rect.overlaps(mark)) findings.add('$friend: over $what');
+          }
+          if (mark.right > phone.width) findings.add('$friend: off the phone');
+        }
+      }
+      expect(findings, isEmpty);
     });
   }
 

@@ -175,6 +175,11 @@ class FaceDownCard extends StatefulWidget {
   static const nameBleed = 4.0;
   static const nameBleedUp = 3.0;
 
+  /// How far a pick's mark reaches over a sign's edge ([signOnly]), and a
+  /// picked sign's lift: the most that keeps the mark off the label above.
+  static const signMarkOver = 4.0;
+  static const signLift = 4.0;
+
   /// The share of its slab's shadow the hero keeps under a finger (04): it
   /// sinks the rest of the way toward it. Half: a card under a thumb, not a
   /// button pushed home.
@@ -262,7 +267,7 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
               curve: Motion.curve,
               transform: Matrix4.translationValues(
                 0,
-                widget.selected ? -FaceDownCard.lift : 0,
+                widget.selected ? -_lift : 0,
                 0,
               ),
               child: PressSink(

@@ -3,21 +3,35 @@ part of 'face_down_card.dart';
 /// Whose card it is: the owner's name under the token, and the token that
 /// stands for a card too small to draw.
 mixin _FaceDownCardWords on State<FaceDownCard> {
-  /// The owner's token [width] wide, with a pick's mark on it.
-  Widget _sign(BuildContext context, TokenId? owner, double width) =>
-      PaperMarkCorner(
-        shown: widget.selected,
-        child: SizedBox.square(
-          dimension: width,
-          child: FittedBox(
-            child: PlayerToken(
-              owner,
-              size: TokenSize.card,
-              ringColor: widget.selected ? context.ground.selection : null,
-            ),
+  double get _lift =>
+      widget.signOnly ? FaceDownCard.signLift : FaceDownCard.lift;
+
+  /// The owner's token [width] wide. A pick's mark is beside it, halfway down
+  /// and just over its edge: a token is too small to wear it on a corner, and
+  /// above it is the name of the row before.
+  Widget _sign(BuildContext context, TokenId? owner, double width) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      SizedBox.square(
+        dimension: width,
+        child: FittedBox(
+          child: PlayerToken(
+            owner,
+            size: TokenSize.card,
+            ringColor: widget.selected ? context.ground.selection : null,
           ),
         ),
-      );
+      ),
+      if (widget.selected && context.dress.isPaper)
+        Positioned(
+          left: width - FaceDownCard.signMarkOver,
+          top: (width - PaperMarkCorner.size) / 2,
+          child: const IgnorePointer(
+            child: PaperMark(size: PaperMarkCorner.size),
+          ),
+        ),
+    ],
+  );
 
   /// The owner's name under the token.
   Widget _name(BuildContext context, String name) =>

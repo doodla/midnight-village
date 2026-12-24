@@ -139,7 +139,8 @@ class _Table {
 
   /// [board], its gaps closed up as far as its cards need to be
   /// [BoardLayout.smallest]; where they are still under [BoardLayout.sign],
-  /// the friends' signs in their place, if that gives the band larger cards.
+  /// the friends' signs in their place, unless the room is so low that the
+  /// band's cards would go under [BoardLayout.small] for it.
   /// The rows and the names stay as they are.
   BoardLayout closedUp(BoardLayout board) {
     var best = board;
@@ -150,7 +151,8 @@ class _Table {
     }
     if (best.cardWidth >= BoardLayout.sign) return best;
     final signs = _Table._closing(this, 1).lay(board.rows, signs: true).layout;
-    return signs.bandCard > best.bandCard ? signs : best;
+    final seen = math.min(BoardLayout.small, best.bandCard);
+    return signs.bandCard >= seen ? signs : best;
   }
 
   /// The names a place in the rows may hold: every phone leaves its own seat
@@ -268,13 +270,14 @@ class _Table {
       final cell =
           BoardLayout.heightOf(b) + FaceDownCard.captionGap + captionHeight;
       final strip = cell + BoardLayout.heightOf(b) * (turn - 1);
-      final tap = give.thumbs
-          ? math.max(_inset, BoardLayout.thumb - math.min(place, cell))
-          : _inset;
-      return (
-        height: _inset + _labelRoom + math.max(place, strip) + tap,
-        tap: tap,
-      );
+      final tallest = math.max(place, strip);
+      final tap = [
+        _inset,
+        // However far the gaps close, the paper ends below the plate of "You".
+        BoardLayout.bandPadding - (tallest - place),
+        if (give.thumbs) BoardLayout.thumb - math.min(place, cell),
+      ].reduce(math.max);
+      return (height: _inset + _labelRoom + tallest + tap, tap: tap);
     }
 
     double heightFor(double card) =>
