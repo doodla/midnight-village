@@ -13,6 +13,8 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
   builder past tool/foreground.py's bound: a step still running then is stopped and moves,
   with the rest, to the background. There every step runs and says its result, a failure
   or not: none needs another's (the file says FAILED at the first, and fills in).
+- The slow steps GitHub runs on the pull request are asked for, not run here
+  (tool/handover_github.py), while the ones only this machine can do run.
 - One background run per worktree: it holds `frontend/build/handover/background.lock` for
   its life, so two runs never share the build folders. A second `just handover` on the same
   tip attaches to it, or returns its result; a new tip stops the old run first.
@@ -40,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
+import handover_github  # noqa: E402
 import handover_target  # noqa: E402
 import job_run  # noqa: E402
 import piece_kept  # noqa: E402
@@ -136,10 +139,12 @@ def steps_state(steps, fast, before: dict | None, again: bool, kept=None) -> lis
             step.update(
                 status=PASSED, seconds=old["seconds"], kept=old.get("kept", True)
             )
+            step.update({k: old[k] for k in ("by", "here") if k in old})
         elif old and old["status"] == FAILED and part == "slow" and not again:
             step.update(
                 {k: old[k] for k in ("status", "seconds", "log", "first_failure")}
             )
+            step.update({k: old[k] for k in ("by", "here") if k in old})
         elif kept and in_piece_check(kept, folder, command):
             step.update(status=PASSED, seconds=0, kept=handover_file.IN_PIECE_CHECK)
         else:
@@ -258,6 +263,7 @@ def background(path: Path) -> int:
         publish_,
         progress,
         go_on=True,
+        ask=handover_github.Asking(),
     )
     said = handover_file.verdict(load(path) or state)
     print(f"handover: the background run ended: {said}", flush=True)
