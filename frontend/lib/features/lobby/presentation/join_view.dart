@@ -364,16 +364,17 @@ class _JoinViewState extends State<JoinView> {
                               : widget.bannerAction,
                           onAction: widget.onBannerAction,
                         ),
-                      if (link != null && widget.seated)
-                        const SizedBox.shrink()
-                      else if (link != null)
-                        _join(
-                          plaque: plaque,
-                          code: link,
-                          size: ButtonSize.large,
-                          busy: busy,
-                        )
-                      else ...[
+                      if (link != null) ...[
+                        // Seated elsewhere: only the notice, and no gap under
+                        // it, so the foot stays clear of the fade.
+                        if (!widget.seated)
+                          _join(
+                            plaque: plaque,
+                            code: link,
+                            size: ButtonSize.large,
+                            busy: busy,
+                          ),
+                      ] else ...[
                         if (_codeOpen)
                           LayoutBuilder(
                             builder: (context, room) => Row(

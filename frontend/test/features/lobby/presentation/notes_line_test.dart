@@ -107,6 +107,14 @@ void main() {
     });
   }
 
+  testWidgets('a link opened while seated elsewhere fits the phone, so the '
+      'line is not in the fade', (tester) async {
+    phone(tester, const Size(360, 640));
+    await pumpJoinLinkElsewhere(tester);
+    final page = Scrollable.of(tester.element(find.byType(NotesLine)));
+    expect(page.position.maxScrollExtent, 0);
+  });
+
   testWidgets('a link\'s keyboard comes up over the line: the form moves only '
       'when it is reached, and stands on the margin over it', (tester) async {
     Future<double> join(double keyboard) async {
