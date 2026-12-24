@@ -261,6 +261,15 @@ class ArtImage {
   final Size pixels;
   final Alignment focus;
 
+  /// The focus that cuts a low [window] of this picture round [middle], a
+  /// share of its height; a window that shows its whole height has none.
+  Alignment focusRound(double middle, Size window) {
+    final seen = pixels.aspectRatio / window.aspectRatio;
+    if (!(seen < 1)) return Alignment.center;
+    final from = (middle - seen / 2).clamp(0.0, 1 - seen);
+    return Alignment(0, 2 * from / (1 - seen) - 1);
+  }
+
   /// How many halvings below the full size a picture may be decoded at.
   static const _steps = 2;
 

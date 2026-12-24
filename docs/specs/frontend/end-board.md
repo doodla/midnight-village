@@ -24,7 +24,10 @@ once; a guest's marks them as wanting another game.
 - **The host's Play again never waits on marks,** whoever is marked or gone.
 - **Touch targets:** at least 48 tall, even where the scrap looks smaller.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
-  happened plays, the moon is the light.
+  happened plays, the moon is the light. **The hanged are never darkened nor greyed,** won or lost (24 December 2026:
+  the cards people point at were the hardest to see); their size is still a loser's or a winner's.
+- **A Werewolf's card is cut round the face of the portrait the game drew** (`WerewolfPortrait.face`, 24 December 2026:
+  the snarl showed only its ears).
 - **One death mark: the black ribbon.** HANGED is a stamp seen only during the reveal, then it lifts off.
 - **The dealt card** shows only when the dealt role differs from the final one, on your own card as on every other.
 - **Hidden information:** everything here is public once the game has ended; only the seal ("you"), the banner's
@@ -59,7 +62,10 @@ once; a guest's marks them as wanting another game.
 Computed once from the results: night faces, hidden tags and the reveal never move a card.
 
 1. **Order.** Living winners, living losers (each in seat order), then the dead in the order they died; No one last.
-2. **Rows of two;** a single card is centred; a lone living card joins the dead row.
+   At seven players or more, when someone hanged, the living Werewolves (what the card plays at the end) stand last of
+   the living (24 December 2026: who got away is seen beside who hanged). By the table, not the phone: one order for all.
+2. **Rows of two;** a single card is centred; a lone living card joins the dead row, a Werewolf put last only beside
+   a hanged card (a long name may still give it a row of its own under the votes, rule 3).
 3. **A name that does not fit its slot takes a row on its own.**
 4. **Sizes are fixed.** Cards are never made smaller to fit; small tables may grow cards up to 1.3x.
 5. **Nothing hangs over a card or a name** (the hard rule, `coversNothing`).
@@ -68,8 +74,9 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 8. **Nobody hanged.** No dead row and no ribbon; every card carries its tags; the gallows hangs empty.
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
    close up in steps (`EndFit`) to fit a 360 x 780 phone where the hard rule lets them (the owner's wish); the line
-   (3a) makes a few of them scroll a little. It opens showing the hanged, their votes and your own card; opened at its
-   top, the edge cuts a card. Where not all fit, the votes win, then the hanged cards.
+   (3a) makes a few of them scroll a little. It opens showing the hanged, their votes, the living Werewolves and your
+   own card, which gives way first (24 December 2026); opened at its top, the edge cuts a card. Where not all fit, the
+   votes win, then the hanged cards.
    Votes that do not fit under a whole hanged card are cut by the foot, at least a third of each first tag in view
    (`EndMetrics.tagShows`): a clean edge would look like the end. On a phone low for its text size
    (`EndMetrics.lowPhone`) a guest's slip stands beside "What happened", not under it.
