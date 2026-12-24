@@ -418,9 +418,12 @@ def unregister_lobby_connection(
             rows = rows.filter(pk=newest.pk) if newest else rows.none()
         if not rows.delete()[0]:
             return False
-        if presence.fresh_rows(lobby_id=lobby.pk, user_id=user_id).exists():
+        left = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
+        age = presence.seconds_since_newest(left)
+        if age is not None and age <= presence.stale_seconds():
+            presence.look_again("lobby", lobby.pk, user_id, age)
             return False
-        LobbySocket.objects.filter(lobby=lobby, user_id=user_id).delete()
+        left.delete()
         after_commit(
             lambda: timers.cancel(presence.check_key("lobby", lobby.pk, user_id))
         )
@@ -451,14 +454,6 @@ def check_lobby_presence(lobby_id: Any, user_id: int) -> bool:
     dead rows and go offline exactly as a clean close. Returns True if the
     member went offline."""
 
-    def rearm(age: float) -> None:
-        schedule_after_commit(
-            presence.check_key("lobby", lobby_id, user_id),
-            presence.next_check_delay(age),
-            "presence_check",
-            presence.check_params("lobby", lobby_id, user_id),
-        )
-
     rows = LobbySocket.objects.filter(lobby_id=int(lobby_id), user_id=user_id)
     age = presence.seconds_since_newest(rows)
     if age is None:
@@ -466,7 +461,7 @@ def check_lobby_presence(lobby_id: Any, user_id: int) -> bool:
         _announce_if_dropped(lobby_id, user_id)
         return False
     if age <= presence.stale_seconds():
-        rearm(age)
+        presence.look_again("lobby", lobby_id, user_id, age)
         return False
     with transaction.atomic():
         lobby = _lock(int(lobby_id))
@@ -482,7 +477,7 @@ def check_lobby_presence(lobby_id: Any, user_id: int) -> bool:
         if age is None or member is None:
             return False
         if age <= presence.stale_seconds():
-            rearm(age)
+            presence.look_again("lobby", lobby_id, user_id, age)
             return False
         rows.delete()
         _lobby_went_offline(lobby, member, user_id)
