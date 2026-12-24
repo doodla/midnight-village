@@ -43,6 +43,7 @@ Open: ten players on a small phone, and whether name tags can be moved.
 
 | # | Moment | What is wrong | Who, how often |
 |---|---|---|---|
+| 0 | Night, a result | In a game with a Doppelganger, whoever acts in window 2 reads "You slept." under their own result. On My night the player she copied is drawn twice when they are also her fellow. | Every game with a Doppelganger; found by the playtester |
 | 1 | Night, teams | Two Werewolves, the Minion and the Masons read "Nothing to do". Who the partner is sits under a hold nothing asks for. | A Werewolf pair is dealt in 1 game in 3 at 5 players, 1 in 2 at 7; the Minion and the Masons besides |
 | 2 | Night and My night, the Robber | After the swap the pictures still say "You: Robber", "Ana: Seer". Nothing says which card, and so which side, is now the player's. | One player, most games |
 | 3 | The talk | Nothing says to talk or gives a first-timer something to say; the only bright thing is "Ready to vote". | Everyone, every game |
