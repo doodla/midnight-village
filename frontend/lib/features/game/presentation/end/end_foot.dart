@@ -225,7 +225,7 @@ class EndFootBand extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (beside != null) ...[scrap(beside), const Spacer()],
-              cards,
+              Flexible(flex: beside == null ? 1 : 0, child: cards),
             ],
           ),
         ),

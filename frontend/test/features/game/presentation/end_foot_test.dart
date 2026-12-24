@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night_foot.dart';
 
 import '../../../helpers/end_board_plans.dart';
@@ -79,6 +81,35 @@ void main() {
         greaterThan(tester.getRect(happened).bottom),
         reason: '$size x$scale',
       );
+    }
+  });
+
+  testWidgets('three long middle cards at large text stay on the screen: the '
+      'last goes to a second line', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 360.0, 393.0]) {
+      tester.view.physicalSize = Size(width, 852);
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results_werewolves_win'),
+        scale: 2,
+      );
+      expect(tester.takeException(), isNull, reason: '$width');
+      final cards = find.descendant(
+        of: find.byType(EndFootBand),
+        matching: find.byType(BoardCard),
+      );
+      final middle = [
+        for (final card in cards.evaluate())
+          tester.getRect(find.byWidget(card.widget)),
+      ];
+      expect(middle.length, greaterThanOrEqualTo(3));
+      for (final card in middle) {
+        expect(card.left, greaterThanOrEqualTo(0), reason: '$width');
+        expect(card.right, lessThanOrEqualTo(width), reason: '$width');
+      }
     }
   });
 }
