@@ -188,7 +188,12 @@ class Asking:
         try:
             self.proved = self.proved or proof()
             names = {n for s in mine for n in s["github"]}
-            said = read(self.proved, state["head"], state["branch"], names)
+            heard = read(self.proved, state["head"], state["branch"], names)
+            if any(what == "passed" for what, _ in heard.values()):
+                # what was one pull request into this base may not be any more
+                base = state["onto"].split("/", 1)[1]
+                pull_request(state["branch"], base, state["head"], self.proved.api)
+            said = heard
         except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)
             why = in_words(doubt)
         if any(what != "waiting" or more for what, more in said.values()):
