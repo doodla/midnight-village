@@ -25,6 +25,7 @@ usage: tool/guardrail_run.py [--within SECONDS] [--list]
 """
 
 import fnmatch
+import json
 import os
 import secrets
 import shutil
@@ -44,7 +45,8 @@ from path_without import path_without  # noqa: E402
 PY_TESTS = ".claude/guardrails/tests"
 SH_TESTS = ".claude/hooks"
 DISCOVER = "test*.py"
-WORKERS = min(4, os.cpu_count() or 1)
+# one more than the processors, up to five: several of the longest files mostly wait
+WORKERS = min(4, os.cpu_count() or 1) + 1
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
@@ -93,6 +95,21 @@ def stop_on_signals() -> None:
         signal.signal(number, stop)
 
 
+def git_config(file: Path) -> str:
+    """The person's own git settings, without what only costs time in a repository a test
+    throws away: signing each commit (80 ms in a cloud session), tidying up after it, and
+    asking twice before a push. Only the tests read it: real commits are signed as ever."""
+    given = os.environ.get("GIT_CONFIG_GLOBAL")
+    own = [given] if given else [Path.home() / ".config/git/config"]
+    own += [] if given else [Path.home() / ".gitconfig"]
+    includes = "".join(f"[include]\n\tpath = {json.dumps(str(p))}\n" for p in own)
+    file.write_text(
+        f"{includes}[commit]\n\tgpgSign = false\n[tag]\n\tgpgSign = false\n"
+        "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[push]\n\tnegotiate = false\n"
+    )
+    return str(file)
+
+
 class Run:
     """The test processes of one run: each in a session of its own, each carrying the
     run's mark in its environment, so what it starts is found too."""
@@ -102,7 +119,10 @@ class Run:
         self.scratch = scratch
         self.mark = f"GUARDRAIL_RUN_{secrets.token_hex(6)}"
         path = path_without(["flutter", "dart"], os.environ.get("PATH", ""), scratch)
-        self.env = dict(os.environ, PATH=path, **{self.mark: "1"})
+        config = git_config(scratch / "gitconfig")
+        self.env = dict(
+            os.environ, PATH=path, GIT_CONFIG_GLOBAL=config, **{self.mark: "1"}
+        )
         self.running: dict[str, tuple[subprocess.Popen, float]] = {}
 
     def start(self, test: str) -> None:

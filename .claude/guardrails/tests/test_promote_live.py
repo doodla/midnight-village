@@ -13,6 +13,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,9 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 import by_path  # noqa: E402
 from live_proof import Proof  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from release_repo import read_once  # noqa: E402
 
 SCRIPT = REPO / "tool" / "promote_live.py"
 RULESET = REPO / "docs" / "dev" / "main-ruleset.json"
@@ -118,28 +122,17 @@ class FakeGitHubAndServer:
 
 
 class PromoteLive(unittest.TestCase):
+    start: tempfile.TemporaryDirectory | None = None
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
-        self.remote = base / "remote.git"
-        self.root = base / "work"
-        subprocess.run(
-            ["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True
-        )
-        subprocess.run(
-            ["git", "clone", "-q", str(self.remote), str(self.root)],
-            check=True,
-            capture_output=True,
-        )
-        self.git("config", "user.email", "t@t")
-        self.git("config", "user.name", "t")
+        self.remote, self.root = base / "remote.git", base / "work"
+        shutil.copytree(self.template(), base, dirs_exist_ok=True)
+        self.git("remote", "set-url", "origin", str(self.remote))
         self.promote = load(self.root)
-        # the throwaway main carries the real ruleset and workflows: the checks waited for are its own
-        self.floor = self.merge(
-            {"docs/dev/main-ruleset.json": RULESET.read_text()} | WORKFLOWS
-        )
-        self.promote.FLOOR = self.floor
-        self.merge({"backend/apps/a.py": "1", "frontend/lib/a.dart": "1"})
+        self.promote.git = read_once(self.promote.git, self.remote)
+        self.floor = self.promote.FLOOR = self.git("rev-parse", "HEAD^")
         self.fake = FakeGitHubAndServer(self)
         self.promote.fetch_json = self.fake
         self.now = 0.0
@@ -152,6 +145,26 @@ class PromoteLive(unittest.TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def template(self) -> str:
+        """The start of every test, made once: the floor, then one merge."""
+        if PromoteLive.start is None:
+            PromoteLive.start = tempfile.TemporaryDirectory()
+            base, kept = Path(PromoteLive.start.name), (self.remote, self.root)
+            self.remote, self.root = base / "remote.git", base / "work"
+            for args in (
+                ["init", "-q", "--bare", "-b", "main", str(self.remote)],
+                ["clone", "-q", str(self.remote), str(self.root)],
+            ):
+                subprocess.run(["git", *args], check=True, capture_output=True)
+            self.git("config", "user.email", "t@t")
+            self.git("config", "user.name", "t")
+            # the throwaway main carries the real ruleset and workflows: the checks
+            # waited for are its own
+            self.merge({"docs/dev/main-ruleset.json": RULESET.read_text()} | WORKFLOWS)
+            self.merge({"backend/apps/a.py": "1", "frontend/lib/a.dart": "1"})
+            self.remote, self.root = kept
+        return PromoteLive.start.name
 
     def advance(self, seconds):
         self.now += seconds

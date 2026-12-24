@@ -15,6 +15,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -56,6 +57,32 @@ def alive(pid: int) -> bool:
     except OSError:
         return False
     return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+class GitForTheTests(unittest.TestCase):
+    def test_a_commit_in_a_test_is_not_signed_and_the_persons_settings_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            own, home = Path(folder) / "own", Path(folder) / "repo"
+            given = "[commit]\n\tgpgSign = true\n[gpg]\n\tprogram = false\n"
+            own.write_text(given + "[user]\n\tname = Ada\n\temail = a@b\n")
+            with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=str(own)):
+                run = guardrail_run.Run(REPO, Path(folder))
+
+            def git(*args, env=run.env):
+                return subprocess.run(
+                    ["git", "-C", folder, *args],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+
+            git("init", "-q", str(home))
+            signed = dict(run.env, GIT_CONFIG_GLOBAL=str(own))
+            commit = ("-C", "repo", "commit", "-q", "--allow-empty", "-m", "x")
+            self.assertNotEqual(git(*commit, env=signed).returncode, 0)
+            self.assertEqual(git(*commit).returncode, 0)
+            self.assertEqual(git("config", "user.name").stdout, "Ada\n")
+            self.assertEqual(own.read_text().count("gpgSign = true"), 1)
 
 
 class Tree(unittest.TestCase):
