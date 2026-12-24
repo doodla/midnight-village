@@ -31,6 +31,33 @@ WHY = (
 )
 
 
+# A commit asks git at most three things: together under the 30 s settings.json gives the hook.
+PATIENCE = 8
+
+
+class NoAnswer(Exception):
+    """Git did not answer, so nobody can tell what the command would do."""
+
+
+def ask_git(cwd: str, *args: str) -> subprocess.CompletedProcess:
+    """What git says; NoAnswer, never a guess, when it says nothing in time."""
+    try:
+        got = subprocess.run(
+            ["git", "-C", cwd, *args], capture_output=True, text=True, timeout=PATIENCE
+        )
+        if got.returncode >= 0:
+            return got
+        why = "was killed"
+    except subprocess.TimeoutExpired:
+        why = f"took over {PATIENCE} s"
+    except OSError as e:
+        why = f"could not run ({e})"
+    raise NoAnswer(
+        f"`git {' '.join(args)}` {why}, so this command could not be checked and was"
+        " not run. The machine is probably busy: run the same command again."
+    )
+
+
 def where_current_goes(cwd: str) -> list[str]:
     """The current branch, and the branch `git push` would send it to (when it says)."""
     names = []
@@ -38,12 +65,7 @@ def where_current_goes(cwd: str) -> list[str]:
         ["symbolic-ref", "--short", "-q", "HEAD"],
         ["rev-parse", "--symbolic-full-name", "@{push}"],
     ):
-        try:
-            got = subprocess.run(
-                ["git", "-C", cwd, *args], capture_output=True, text=True, timeout=5
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
+        got = ask_git(cwd, *args)
         if got.returncode == 0 and got.stdout.strip():
             name = got.stdout.strip()
             # refs/remotes/<remote>/<branch>: the branch on the remote

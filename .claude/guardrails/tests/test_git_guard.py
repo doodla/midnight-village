@@ -3,6 +3,9 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -14,6 +17,7 @@ HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 sys.path.insert(0, str(HOOKS))
 
 import git_guard  # noqa: E402
+import push_rules  # noqa: E402
 import shell_text  # noqa: E402 (the guard's reading of shell text, beside it)
 
 HEREDOC_MESSAGE = """git commit -q -F - <<'EOF'
@@ -326,6 +330,55 @@ class GitGuard(unittest.TestCase):
             self.assertTrue(git_guard.problems_with("git ci -m x", repo)[0])
             self.assertTrue(git_guard.problems_with("git sh -m x", repo)[0])
             self.assertEqual(git_guard.problems_with("git st", repo), ([], False))
+
+    def test_a_command_git_does_not_answer_about_is_refused_in_words(self):
+        """A slow git once read as "no alias", and `commit -n` under another name went on."""
+        real = subprocess.run
+
+        def silent_on(word):
+            def run(command, **how):
+                if word in command:
+                    raise subprocess.TimeoutExpired(command, how["timeout"])
+                return real(command, **how)
+
+            return run
+
+        for command, asked in (
+            ("git ci -m x", "alias.ci"),
+            ("git push", "symbolic-ref"),
+            ("git push origin HEAD", "@{push}"),
+            ("git commit -m x", "--show-toplevel"),
+            ("git commit -m x", "core.hooksPath"),
+        ):
+            call = {"cwd": str(HOOKS), "tool_input": {"command": command}}
+            said = io.StringIO()
+            with (
+                self.subTest(command=command, asked=asked),
+                mock.patch.object(push_rules.subprocess, "run", silent_on(asked)),
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(call))),
+                contextlib.redirect_stderr(said),
+            ):
+                self.assertEqual(git_guard.main(), 2)
+                self.assertIn("could not be checked and was not run", said.getvalue())
+                self.assertIn("run the same command again", said.getvalue())
+
+    def test_a_git_that_was_killed_said_nothing(self):
+        killed = subprocess.CompletedProcess([], -9, "", "")
+        with (
+            mock.patch.object(push_rules.subprocess, "run", return_value=killed),
+            self.assertRaisesRegex(push_rules.NoAnswer, "was killed"),
+        ):
+            git_guard.problems_with("git ci -m x", self.repo)
+
+    def test_the_guard_answers_before_its_own_time_is_up(self):
+        settings = json.loads((HOOKS.parent / "settings.json").read_text())
+        (limit,) = [
+            hook["timeout"]
+            for group in settings["hooks"]["PreToolUse"]
+            for hook in group["hooks"]
+            if "git_guard.py" in hook["command"]
+        ]
+        self.assertLess(3 * push_rules.PATIENCE, limit)
 
     def test_a_push_from_a_live_branch_or_to_one_by_its_upstream_is_blocked(self):
         """No refspec (or HEAD) pushes the current branch where git would send it."""
