@@ -61,6 +61,7 @@ Open: ten players on a small phone, and whether name tags can be moved.
 | 16 | End board, a guest's Play again | It turns into "Go again" and nothing else happens. | Every guest, every game |
 | 17 | Talk, night order | The key to who moved what is a wordless column of small faces. | Everyone, first games most |
 | 18 | Set-up | "1 of 8" people and "5 of 11" cards side by side (#8); seven timers before a first game. | Some hosts |
+| 19 | Night, choosing | A second tap on a chosen card unchooses it: on a slow phone someone taps again and ends with nothing picked, unnoticed. | Slow phones; not seen yet |
 
 In other hands: who is still to go on 04, 08 and 09 (#405).
 
