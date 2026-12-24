@@ -89,7 +89,7 @@ its line out.
 - `faces/`: `face_content`, `face_night_prompt`, `face_team`, `held_face`, `night_report`, `spoken_pieces`
 - `night/`: `board_layout`, `choose_prompt`, `night_board`, `night_pick`, `night_story`, `night_story_view`, `own_night_card`, `pick_rule`, `story_plan`
 - `teach/`: `cue_wave`, `hold_cue`, `learned_store`, `teach_once`, `teaching_hold`
-- `feel/`: `ambient`, `card_flight`, `control_taps`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
+- `feel/`: `ambient`, `card_flight`, `control_taps`, `glide`, `haptics`, `lost_fingers`, `part_mark`, `parted_screen`, `parted_screen_parts`, `phase_change`, `press`, `press_paint`, `sounds`
 - `layout/`: `space`
 - `skin/`: `art_set`, `card_back`, `card_back_scope`, `dress`, `dress_inventory`, `dress_style`, `elevation`, `end_art`, `game_scopes`, `ground`, `ground_scope`, `mood_palette`, `paper_parts`, `skin`,
   `skin_choice`, `skin_id`, `skin_shape`, `skin_theme`, `skin_tilt`, `skin_type`, `system_bars`, `werewolf_portrait`
