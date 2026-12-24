@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/value_stepper.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
@@ -23,11 +24,17 @@ import 'harness/live_table.dart';
 import 'harness/time_budget.dart';
 import 'harness/ui_harness.dart';
 
+/// 02's street: the houses somebody has, of how many.
+(int, int) _houses(WidgetTester tester) {
+  final all = tester.widgetList<FriendHouse>(find.byType(FriendHouse));
+  return (all.where((h) => h.light != HouseLight.out).length, all.length);
+}
+
 /// UI runner, the host's phone against a real server: the owner's set-up.
 /// The host sets the table for eight before anyone joins (and, in one run,
 /// builds a deck of their own for eight), the others arrive one by one
-/// through the API while 02 counts them ("3 of 8", "Start the game" locked, the
-/// cards needed never moving), only seven come, the host taps "Play with 7"
+/// through the API while 02 counts them (three of eight houses lit, "Start the
+/// game" locked, the cards needed never moving), only seven come, the host taps "Play with 7"
 /// (the automatic deck follows; the own deck, one over, opens 03 with its
 /// count and the host takes one card out), and deals. And the owner's leave: the host alone
 /// leaves and is at 01, never "Not sent.". Filmstrips:
@@ -106,8 +113,8 @@ void main() {
         ].indexed) {
           await run.join(guest);
           await ui.pumpUntil(
-            () => run.text(guest) && run.text('${i + 2} of 8'),
-            reason: '02 counts ${i + 2} of 8',
+            () => run.text(guest) && _houses(tester) == (i + 2, 8),
+            reason: '02 shows ${i + 2} of 8 houses lit',
           );
           final lobby = await run.lobby();
           expect((lobby['deal'] as Map)['need'], 11, reason: 'never moves');
