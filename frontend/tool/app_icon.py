@@ -119,7 +119,8 @@ MOON = Mark(
     mono_warm=(432.0, 412.0, 496.0, 486.0),
 )
 
-# Tried, shown on the review sheet, not shipped.
+# Tried, shown on the review sheet, not shipped: it is one of the ten seat tokens, so the app
+# would look like a player's badge.
 LANTERN = Mark(
     name="lantern",
     source=ART / "tokens" / "lantern.jpg",

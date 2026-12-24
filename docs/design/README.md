@@ -22,21 +22,6 @@ Nothing ships that nothing draws: a picture or layer no skin uses is removed, wi
 
 ## How the art was made
 
-Generated, then meant to be tidied by one illustrator later. Style prompt for portraits:
-
-> Cut-paper shadow theatre illustration for a folk horror tale, layered cut paper with sharp
-> angular edges and deep hard shadows between layers, visible paper grain, restricted palette
-> of midnight indigo, bone white, dried-blood red and a little lantern amber, elongated severe
-> faces with narrow eyes and no smile, eerie and tense, not cute, not childlike, centered
-> portrait bust of <subject>, no text, no letters, no border
-
-Tokens: "Cut-paper emblem for a folk horror tale, a single round medallion token filling the
-frame, ... bone white paper silhouette of <thing> on a midnight indigo paper disc with a thin
-dried-blood red rim, flat frontal view, centered, plain dark indigo background outside the
-disc, no text, no letters". Avoid emblems that read as religious or national symbols. A token is
-shown in a circle; the practice players' nine are each the thing they are named for, never handed
-to a person (made 22 November 2026 with `gpt-image-2` from `key.jpg` and `lantern.jpg` as the style
-reference, plus "no face, not cute", each checked by eye beside the ten).
-
+Generated, then meant to be tidied by one illustrator later; the prompts are in the folders' `PROVENANCE.md`. Avoid emblems that read as religious or national symbols.
 All art is original to this app. Do not copy the published game's card art. Ask the owner before
 generating a large batch.
