@@ -37,10 +37,7 @@ hand. It uses only public addresses (no Vercel, database or Redis account):
 
 Every answer must be JSON with the expected status: a page of HTML where JSON
 belongs (what a broken rewrite serves) fails the step that met it.
-
-What this proves that the "Web page smoke" check does not: that check builds
-the page and opens it in a browser against no server; it never makes a request
-through the deployed routing. This one does, against what players are using.
+The "Web page smoke" check never makes a request through the deployed routing.
 
 usage: tool/deployed_check.py --api https://<server> [--app https://<app>]
                               [--commit <sha>] [--wait <seconds>] [--sockets]
@@ -64,6 +61,7 @@ import by_path
 
 GUEST_NAMES = ("Deploy check A", "Deploy check B")
 TIMEOUT = 30
+PAUSED = ("DEPLOYMENT_PAUSED", "DEPLOYMENT_DISABLED")  # said in a header only
 
 
 class Failed(Exception):
@@ -92,6 +90,8 @@ def call(method, url, body=None, token=None, origin=None, headers=None):
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
             return resp.status, resp.headers, resp.read()
     except urllib.error.HTTPError as e:
+        if (said := e.headers.get("x-vercel-error")) in PAUSED:
+            raise Failed(f"{method} {url}: {said}") from e
         return e.code, e.headers, e.read()
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise Failed(f"{method} {url}: no answer ({e})") from e
@@ -529,9 +529,10 @@ def run(
         try:
             step()
             print(f"ok    {name}")
-        except Failed as e:
-            print(f"FAIL  {name}: {e}")
-            failures.append(f"{name}: {e}")
+        except Exception as e:  # noqa: BLE001 (however it breaks, it is this step's failure)
+            said = e if isinstance(e, Failed) else repr(e)
+            print(f"FAIL  {name}: {said}")
+            failures.append(f"{name}: {said}")
             if name == "the merged commit is live":
                 # No deploy arrived (Vercel skipped it, or it failed): the rest
                 # checks the builds that ARE serving, which players are on.

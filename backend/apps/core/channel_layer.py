@@ -68,6 +68,9 @@ SILENCE_SECONDS = 10.0
 # the 10 s the app gives it, with room for the tap's own work. A send may use half of
 # what is left, so the first four wait as above and every later one is still tried.
 REQUEST_SECONDS = 8.0
+# The same for tidying up after a connection that was cancelled, which is how a server
+# told to stop ends each one: it stops only once one of them has finished.
+CANCELLED_SECONDS = 2.0
 
 # The highest score this process has given: every new one is at least a step above
 # it, so two batches keep their order however close together they go out and even
@@ -105,8 +108,8 @@ return over_capacity
 
 
 class _Allowance:
-    def __init__(self) -> None:
-        self.left = REQUEST_SECONDS
+    def __init__(self, seconds: float) -> None:
+        self.left = seconds
 
 
 # Shared by reference: a send runs in another thread, on a copy of the tap's context.
@@ -115,15 +118,21 @@ _allowance: contextvars.ContextVar[_Allowance | None] = contextvars.ContextVar(
 )
 
 
+def hurry() -> None:
+    """From here on this task, and what it starts, waits ``CANCELLED_SECONDS`` in all."""
+    _allowance.set(_Allowance(CANCELLED_SECONDS))
+
+
 class RequestAllowanceMiddleware:
-    """Gives each HTTP request its ``REQUEST_SECONDS``. Work outside one (a socket, a
-    timer in this process) has none: there each wait has its own limit only."""
+    """Gives each HTTP request its ``REQUEST_SECONDS``. Work outside one (a socket that
+    was not cancelled, a timer in this process) has none: there each wait has its own
+    limit only."""
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        token = _allowance.set(_Allowance())
+        token = _allowance.set(_Allowance(REQUEST_SECONDS))
         try:
             return self.get_response(request)
         finally:
@@ -133,7 +142,8 @@ class RequestAllowanceMiddleware:
 class Patience:
     """How long work waits for Redis: ``ANSWER_SECONDS``, and once that has run out,
     ``SILENT_ANSWER_SECONDS`` until Redis answers or ``SILENCE_SECONDS`` have passed;
-    inside an HTTP request, never more than half of what is left of its allowance.
+    where there is an allowance (an HTTP request, a cancelled connection), never more
+    than half of what is left of it.
 
     Shared by everything this process sends, since they wait in line: a tap's batches
     one after another, and every socket's presence on the one database thread. Each is

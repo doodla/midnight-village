@@ -17,7 +17,6 @@ class GamePlace {
 
 final gamePlaceProvider = Provider.autoDispose.family<GamePlace, String>(
   (ref, gameId) => GamePlace(),
-  name: 'gamePlaceProvider',
 );
 
 /// The game's socket (`/ws/game/<id>/`), open while a game listens to it
@@ -30,7 +29,7 @@ final gameWebSocketProvider = Provider.autoDispose
       final place = ref.watch(gamePlaceProvider(gameId));
       final ws = ref.watch(socketOpenerProvider)(
         ref.watch(tokenStorageProvider),
-        '/ws/game/$gameId/',
+        SocketPath.game(gameId),
         at: () => place.says(),
       );
       ref.onDispose(ws.dispose);

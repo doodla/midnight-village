@@ -18,21 +18,30 @@ import copy
 import logging
 import time
 from collections.abc import Callable
+from functools import wraps
 from typing import Any
 
 from django.db import transaction
 
-from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
 from apps.core import server_timing, timers
+from apps.core.loop_calls import LoopEndedError, async_to_sync
 
 logger = logging.getLogger(__name__)
 
 
 def after_commit(func: Callable[[], None]) -> None:
     """Run func once the outermost atomic block commits (robust: log, don't abort)."""
-    transaction.on_commit(func, robust=True)
+
+    @wraps(func)  # Django names it when it logs a failure
+    def run() -> None:
+        try:
+            func()
+        except LoopEndedError as ended:
+            logger.warning("Left undone after a commit: %s", ended)
+
+    transaction.on_commit(run, robust=True)
 
 
 def send_after_commit(
@@ -95,6 +104,8 @@ def send_built_after_commit(
             try:
                 _deliver(channel_layer, [*first, *amended])
                 return
+            except LoopEndedError:
+                raise
             except Exception:
                 logger.exception("Could not send the %s: the rest goes alone", what)
         if original:
@@ -109,6 +120,8 @@ def _deliver_twice(
     """``_deliver``, tried once more when it fails (the second failure raises)."""
     try:
         _deliver(channel_layer, messages)
+    except LoopEndedError:
+        raise
     except Exception:
         logger.exception("Could not send the table's messages: trying once more")
         _deliver(channel_layer, messages)

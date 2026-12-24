@@ -89,7 +89,7 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
   // Whoever holds a lobby waits for a deal: a game this phone is in already
   // is told again as news it has ([LobbyNotifier._alreadyIn]).
   return (lobbyCode) =>
-      open(tokenStorage, '/ws/lobby/$lobbyCode/', at: () => 'waiting');
+      open(tokenStorage, SocketPath.lobby(lobbyCode), at: () => 'waiting');
 }
 
 /// Manages lobby state for a given lobby code.
@@ -225,6 +225,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     _buffering = true;
     _buffered.clear();
     _startsHeld.clear();
+    _offTable = false;
     final seed = ref.read(lobbySeedProvider).take(code);
     _readWhenUp = seed?.settled != true;
     _connectWebSocket(code);
@@ -235,7 +236,9 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     if (seed != null) return _first(seed.lobby);
 
     // Fetch initial lobby state
-    final lobbyState = _first(await service.fetchLobby(code));
+    final read = await service.fetchLobby(code);
+    if (!ref.mounted) return read;
+    final lobbyState = _first(read);
     _askWhereIfMoved(_base ?? lobbyState);
     return lobbyState;
   }
@@ -311,8 +314,11 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
       final message = _decoded(rawMessage);
       if (message == null) return;
       if (_buffering) {
-        if (message case {'type': 'game_started', 'game_id': final String id}) {
-          _startWhileReading(id);
+        switch (message) {
+          case {'type': 'game_started', 'game_id': final String id}:
+            _startWhileReading(id);
+          case {'type': 'lobby_update', 'data': final Map<String, dynamic> now}:
+            _noteSeat(LobbyState.fromJson(now));
         }
         return;
       }
@@ -512,6 +518,8 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     final data = message['data'] as Map<String, dynamic>?;
     if (data == null) return;
     final fresh = LobbyState.fromJson(data);
+    // Held for a read, it was noted as it came.
+    if (_working == null) _noteSeat(fresh);
     _showServer(
       fresh.copyWith(
         startedGameId: current.startedGameId,
@@ -567,6 +575,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
   }
 
   /// This phone's player (null: not signed in).
+  @override
   int? get _me => switch (ref.read(authProvider)) {
     AuthAuthenticated(:final user) => user.id,
     _ => null,
