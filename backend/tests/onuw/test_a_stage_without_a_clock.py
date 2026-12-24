@@ -672,7 +672,7 @@ class TestATableThatComesBack:
             assert t.stage()[0] == Phase.DISCUSSION
             assert owner not in t.gone(), "waited for again"
             away = host._Presence(t.lobby_row).away_seconds(owner, timezone.now())
-            assert away is not None and slept <= away < slept + 1
+            assert away is not None and slept <= away < slept + GRACE
             t.drop(name)
             t.passes(30)
 
