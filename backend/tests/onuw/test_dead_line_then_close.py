@@ -20,7 +20,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core import host, presence, queue_worker, timers
-from apps.core.models import LobbySocket, ScheduledTimer
+from apps.core.models import LobbyMember, LobbySocket, ScheduledTimer
 from apps.onuw import game_presence
 from apps.onuw.models import Phase, PlayerRole, SocketPresence
 from tests.onuw.seating import Seated, seat_game
@@ -45,19 +45,20 @@ STAMPS = (
     (LobbySocket, ("last_seen",)),
     (ScheduledTimer, ("due_at", "scheduled_at", "published_at")),
     (PlayerRole, ("disconnected_at",)),
+    (LobbyMember, ("disconnected_at",)),
 )
 
 
 class Line:
-    """The seer's lines at one table, on the game or on its lobby."""
+    """One player's lines at one table, on the game or on its lobby."""
 
     rows: Any
     place: Any
     opens_: Callable[..., bool]
     closes_: Callable[..., bool]
 
-    def __init__(self, table: Seated, scope: str = "game") -> None:
-        self.user_id = table.users["seer"].id
+    def __init__(self, table: Seated, scope: str = "game", who: str = "seer") -> None:
+        self.user_id = table.users[who].id
         lobby = table.game.lobby
         if scope == "game":
             self.rows, self.place = SocketPresence.objects, table.game.id
@@ -181,6 +182,24 @@ def test_a_phone_whose_first_line_lives_is_never_called_gone(table):
         a_second_passes(table, "first")
         assert not table.game.player_roles.exclude(disconnected_at=None).exists()
     assert table.game.phase == Phase.DISCUSSION
+
+
+def test_the_host_role_passes_on_a_period_after_the_dead_line_goes_stale(table):
+    lobby = table.game.lobby
+    hosts, friend = Line(table, "lobby", "wolf"), Line(table, "lobby")
+    friend.opens("friend")
+    hosts.dead_beside_new()
+    assert hosts.closes("new") is False
+    waited = 0
+    while lobby.acting_host_id is None and waited < 200:
+        later(1)
+        friend.heard("friend")
+        fire_what_is_due()
+        lobby.refresh_from_db()
+        waited += 1
+    assert lobby.acting_host_id == friend.user_id
+    due = presence.stale_seconds() - 22 + host.handover_seconds(lobby)
+    assert waited == pytest.approx(due, abs=1), f"waited {waited} s"
 
 
 def test_a_close_brings_the_check_forward_to_the_line_that_is_left(line):
