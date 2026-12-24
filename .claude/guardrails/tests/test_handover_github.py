@@ -57,6 +57,16 @@ def run(number, path, **other):
     return fields | other
 
 
+def pull(number, state="open", base="main", head=HEAD):
+    return {
+        "number": number,
+        "draft": True,
+        "state": state,
+        "base": {"ref": base},
+        "head": {"sha": head},
+    }
+
+
 class FakeGitHub:
     def __init__(self):
         self.down = False
@@ -72,13 +82,16 @@ class FakeGitHub:
         }
         self.jobs[2] = list({j["name"]: j for j in self.jobs[2]}.values())
         self.jobs[2] = [j for j in self.jobs[2] if j["name"] != "Backend Checks"]
-        self.pulls: object = [{"number": 7, "draft": True, "base": {"ref": "main"}}]
+        self.pulls: object = [pull(7)]
+        self.events = [{"event": "labeled"}]
 
     def __call__(self, path):
         if self.down:
             raise Doubt("GitHub did not answer")
         if path.startswith("pulls?"):
             return self.pulls
+        if path.startswith("issues/"):
+            return self.events
         found = re.match(r"actions/runs/(\d+)/jobs", path)
         if found:
             return {"jobs": copy.deepcopy(self.jobs[int(found[1])])}
@@ -247,6 +260,16 @@ class TheWaitEnds(Asked):
         self.assertTrue(self.later())
         self.runs_here(step, "did not answer")
 
+    def test_no_error_while_asking_ends_the_run(self):
+        for error in (OSError("gone"), promote_live.Refused("no list"), KeyError("x")):
+            with self.subTest(error):
+                self.setUp()
+                step = self.step()
+                with unittest.mock.patch.object(github, "read", side_effect=error):
+                    self.assertFalse(self.ask(self.state))
+                    self.assertTrue(self.later(github.SILENT))
+                self.runs_here(step, str(error))
+
     def test_a_check_still_running_long_past_the_usual_runs_here(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
         self.hub.jobs[1] = [job("Backend checks and tests", status="in_progress")]
@@ -270,6 +293,7 @@ class WhichSteps(unittest.TestCase):
         return {
             "branch": "piece",
             "onto": "origin/main",
+            "head": HEAD,
             "changed": changed,
             "steps": [
                 {"what": "x", "status": handover_file.WAITING, "part": "slow"}
@@ -309,8 +333,10 @@ class WhichSteps(unittest.TestCase):
     def test_without_one_open_pull_request_into_main_it_runs_here(self):
         for pulls in (
             [],
-            [{"number": 7, "base": {"ref": "spec/x"}}],
-            [{"number": n, "base": {"ref": "main"}} for n in (7, 8)],
+            [pull(7, base="spec/x")],
+            [pull(7), pull(8)],
+            [pull(7), pull(6, state="closed", base="spec/x")],
+            [pull(7, state="closed")],
             {"message": "no"},
         ):
             with self.subTest(pulls):
@@ -318,6 +344,21 @@ class WhichSteps(unittest.TestCase):
                 hub.pulls = pulls
                 state = self.state(["a.txt"], ["just", "test-fast"])
                 self.assertIn("GitHub was not asked", github.mark(state, hub))
+                self.assertNotIn("github", state["steps"][0])
+
+    def test_an_older_pull_request_of_another_commit_does_not_matter(self):
+        hub = FakeGitHub()
+        hub.pulls = [pull(7), pull(6, state="closed", head="0" * 40)]
+        state = self.state(["a.txt"], ["just", "test-fast"])
+        self.assertIn("#7", github.mark(state, hub))
+
+    def test_one_that_once_had_another_base_runs_here(self):
+        for event in ("base_ref_changed", "automatic_base_change_succeeded"):
+            with self.subTest(event):
+                hub = FakeGitHub()
+                hub.events = [{"event": event}]
+                state = self.state(["a.txt"], ["just", "test-fast"])
+                self.assertIn("another base", github.mark(state, hub))
                 self.assertNotIn("github", state["steps"][0])
 
     def test_each_named_check_is_required_and_runs_what_the_step_runs(self):
@@ -412,7 +453,9 @@ class InTheRun(Tip):
                 log="https://x/log",
             )
 
-        self.play(steps, answer)
+        done = self.play(steps, answer)
+        # its command would have written its own failure over GitHub's
+        self.assertEqual(done["steps"][1]["log"], "https://x/log")
         first = seen.read_text().splitlines()[0]
         self.assertIn("NOT READY", first)
         self.assertIn("Widget Tests is red: https://x/log", first)
@@ -437,6 +480,17 @@ class InTheRun(Tip):
         self.assertTrue(text.startswith("**READY**"), text[:200])
         self.assertIn("| passed | 1 s | GitHub | on github |", text)
         self.assertRegex(text, r"\| passed \| .* \| here \| pictures")
+
+    def test_a_second_hand_over_still_says_who_passed_it(self):
+        was = {"status": handover_file.PASSED, "seconds": 1, "command": ["a"]}
+        for kept in ({"by": "GitHub"}, {"here": "it was skipped"}):
+            step = handover_run.steps_state(
+                [("on github", ".", ["a"])],
+                lambda command: False,
+                {"steps": [was | kept]},
+                False,
+            )[0]
+            self.assertEqual(kept.items() & step.items(), kept.items())
 
     def test_a_step_github_will_not_answer_runs_here_and_says_why(self):
         ran = Path(self.tmp.name) / "ran"

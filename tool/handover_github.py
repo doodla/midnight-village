@@ -66,15 +66,25 @@ def api(path: str) -> object:
     raise Doubt(f"GitHub refused {path.split('?')[0]}")
 
 
+def in_words(error: Exception) -> str:
+    if isinstance(error, (Doubt, promote_live.Refused)):
+        return str(error)
+    return f"its answer could not be read ({error!r})"
+
+
 def proof() -> Proof:
     return Proof(promote_live.git, api, REPO, promote_live.required_checks())
 
 
-def pull_request(branch: str, base: str, get=api) -> int:
-    """The one open pull request of this branch, draft or not, into `base`."""
-    pulls = get(f"pulls?state=open&head={REPO.split('/')[0]}:{branch}&per_page=100")
-    if not isinstance(pulls, list):
+def pull_request(branch: str, base: str, head: str, get=api) -> int:
+    """The one open pull request of this branch, draft or not, into `base`. GitHub tests a
+    commit merged into its pull request's base and does not test again when the base
+    changes: one that ever had another base, or a commit of two, proves nothing."""
+    owner = REPO.split("/")[0]
+    every = get(f"pulls?state=all&head={owner}:{branch}&per_page=100")
+    if not isinstance(every, list) or len(every) >= 100:
         raise Doubt("GitHub answered something this does not understand")
+    pulls = [p for p in every if p["state"] == "open"]
     if not pulls:
         raise Doubt(
             "no open pull request for this branch (open it first, as a draft:"
@@ -82,7 +92,15 @@ def pull_request(branch: str, base: str, get=api) -> int:
         )
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
         raise Doubt(f"this branch's pull request is not one, into {base}")
-    return pulls[0]["number"]
+    number = pulls[0]["number"]
+    if any(p["head"]["sha"] == head and p["number"] != number for p in every):
+        raise Doubt(f"another pull request than #{number} had this commit too")
+    events = get(f"issues/{number}/events?per_page=100")
+    if not isinstance(events, list) or len(events) >= 100:
+        raise Doubt(f"GitHub did not list what happened to #{number}")
+    if any(e["event"].startswith(("base_ref", "automatic_base")) for e in events):
+        raise Doubt(f"#{number} once had another base")
+    return number
 
 
 def mark(state: dict, get=api) -> str:
@@ -102,9 +120,10 @@ def mark(state: dict, get=api) -> str:
             " game, and a change to that runs whole here"
         )
     try:
-        number = pull_request(state["branch"], state["onto"].split("/", 1)[1], get)
-    except (Doubt, KeyError, TypeError) as doubt:
-        return f"GitHub was not asked: {doubt}"
+        base = state["onto"].split("/", 1)[1]
+        number = pull_request(state["branch"], base, state["head"], get)
+    except (Doubt, KeyError, TypeError, AttributeError) as doubt:
+        return f"GitHub was not asked: {in_words(doubt)}"
     for step in mine:
         step["github"] = list(checks_for(step["command"]))
     return f"GitHub answers for {len(mine)} of the steps, on pull request #{number}"
@@ -170,10 +189,8 @@ class Asking:
             self.proved = self.proved or proof()
             names = {n for s in mine for n in s["github"]}
             said = read(self.proved, state["head"], state["branch"], names)
-        except (Doubt, KeyError, TypeError, ValueError, AttributeError) as doubt:
-            why = str(doubt) or repr(doubt)
-        except promote_live.Refused as refused:
-            why = str(refused)
+        except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)
+            why = in_words(doubt)
         if any(what != "waiting" or more for what, more in said.values()):
             self.heard = now
         settled = [self.settle(s, said, why, now) for s in mine]
