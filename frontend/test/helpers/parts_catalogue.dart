@@ -282,15 +282,14 @@ final List<PartSample> partsCatalogue = [
       ),
     ),
   PartSample('PlayerToken', PartState.rest, (c) => const PlayerToken(null)),
-  for (final state in [PartState.rest, PartState.locked])
+  for (final (state, light) in [
+    (PartState.rest, HouseLight.lit),
+    (PartState.locked, HouseLight.dimmed),
+  ])
     PartSample(
       'FriendHouse',
       state,
-      (c) => FriendHouse(
-        width: 72,
-        light: state == PartState.rest ? HouseLight.lit : HouseLight.out,
-        sign: state == PartState.rest ? TokenId.hare : null,
-      ),
+      (c) => FriendHouse(width: 72, light: light, sign: TokenId.hare),
     ),
   for (final state in [PartState.rest, PartState.locked])
     PartSample(

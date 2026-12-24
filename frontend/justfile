@@ -299,8 +299,8 @@ record-assets:
 skin-art:
     uv run --quiet tool/skin_art.py
 
-# Cut the friends' houses and their light (docs/design/art/village/) out of the raw
-# picture. Deterministic. Run `just skin-art` after. Needs uv.
+# Deterministic, needs uv; `just skin-art` after.
+# Cut the friends' houses and their light (docs/design/art/village/) from the raw picture.
 village-art:
     uv run --quiet tool/village_art.py
 

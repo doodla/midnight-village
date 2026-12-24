@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/village/friend_house.dart';
 
 import '../../helpers/pump_skinned.dart';
@@ -21,6 +22,12 @@ double _light(WidgetTester tester) => _shown(tester, 'light_');
 
 Finder _sign(TokenId token) => find.byWidgetPredicate(
   (w) => w is ArtPicture && w.image.path.endsWith('sign_${token.name}.webp'),
+);
+
+/// What draws the light on the wall.
+final _wall = find.descendant(
+  of: find.byType(FriendHouse),
+  matching: find.byType(CustomPaint),
 );
 
 Future<void> _pump(
@@ -97,6 +104,102 @@ void main() {
     expect(_light(tester), closeTo(before, 0.001));
     await tester.pumpAndSettle();
     expect(_light(tester), 0);
+  });
+
+  testWidgets('the wall round a window lights up as a friend sits down, and is '
+      'dark again at rest', (tester) async {
+    await _pump(tester, HouseLight.out, sign: null);
+    expect(_wall, paintsNothing);
+    await _pump(tester, HouseLight.lit);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 360));
+    expect(
+      _wall,
+      paints
+        ..path()
+        ..path(),
+    );
+    await tester.pumpAndSettle();
+    expect(_wall, paintsNothing);
+  });
+
+  testWidgets('a friend who drops as they sit down: the wall light fades, it '
+      'is not cut off', (tester) async {
+    await _pump(tester, HouseLight.out, sign: null);
+    await _pump(tester, HouseLight.lit);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 360));
+    await _pump(tester, HouseLight.dimmed);
+    expect(
+      _wall,
+      paints
+        ..path()
+        ..path(),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      _wall,
+      paints
+        ..path()
+        ..path(),
+    );
+    await tester.pumpAndSettle();
+    expect(_wall, paintsNothing);
+    expect(_light(tester), HouseLight.dimmed.strength);
+  });
+
+  testWidgets('a friend back before their light is out keeps their sign', (
+    tester,
+  ) async {
+    await _pump(tester, HouseLight.lit);
+    await _pump(tester, HouseLight.out, sign: null);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    await _pump(tester, HouseLight.lit);
+    await tester.pumpAndSettle();
+    expect(_light(tester), 1);
+    expect(_sign(TokenId.hare), findsOneWidget);
+  });
+
+  testWidgets('a sign changed or taken from a lit window changes at once', (
+    tester,
+  ) async {
+    await _pump(tester, HouseLight.lit);
+    await _pump(tester, HouseLight.lit, sign: TokenId.bell);
+    expect(_sign(TokenId.bell), findsOneWidget);
+    expect(_sign(TokenId.hare), findsNothing);
+    await _pump(tester, HouseLight.lit, sign: null);
+    expect(_sign(TokenId.bell), findsNothing);
+    expect(_light(tester), 1);
+  });
+
+  testWidgets('every picture a house shows is in the list to decode ahead, at '
+      'the size it is drawn', (tester) async {
+    for (final token in TokenId.values) {
+      for (var shape = 0; shape < FriendHouse.shapes; shape++) {
+        await pumpSkinned(
+          tester,
+          FriendHouse(
+            width: 65,
+            light: HouseLight.lit,
+            sign: token,
+            shape: shape,
+          ),
+        );
+        final context = tester.element(find.byType(FriendHouse));
+        final listed = {
+          for (final (image, size) in FriendHouse.pictures(context.skin, 65))
+            image.path: size,
+        };
+        for (final picture in find.byType(ArtPicture).evaluate()) {
+          final path = (picture.widget as ArtPicture).image.path;
+          expect(listed[path], isNotNull, reason: path);
+          expect(listed[path]!.width, closeTo(picture.size!.width, 0.01));
+          expect(listed[path]!.height, closeTo(picture.size!.height, 0.01));
+        }
+      }
+    }
   });
 
   testWidgets('with reduced motion every change is there at once', (

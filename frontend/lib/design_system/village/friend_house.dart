@@ -37,6 +37,10 @@ enum HouseLight {
 /// steps of warm paper on the wall, inside the house's own [RepaintBoundary],
 /// so one house changing draws no other again.
 ///
+/// A friend who leaves is [HouseLight.out] and no [sign] in one change: the
+/// sign goes with the light. Key each house by its friend, so one friend's
+/// house never becomes another's.
+///
 /// It says nothing to a screen reader: the name beside it does.
 class FriendHouse extends StatefulWidget {
   const FriendHouse({
@@ -64,6 +68,16 @@ class FriendHouse extends StatefulWidget {
 
   /// How far the eaves reach past the wall on each side.
   static double eaves(double width) => _eave * width / _wall;
+
+  /// Every picture a street of houses [width] wide can show, each at its size,
+  /// for `precacheArt`: a friend's sign and light are then there when they
+  /// sit down, not fetched at that moment.
+  static List<(ArtImage, Size)> pictures(Skin skin, double width) => [
+    for (final piece in HousePiece.values)
+      (skin.art.house(piece), piece.pixels * (width / _wall)),
+    for (final token in TokenId.values)
+      (skin.art.sign(token), const Size.square(_sign) * (width / _wall)),
+  ];
 
   /// The master's measures, in its pixels (`tool/village_art.py`).
   static const _wall = 300.0;
@@ -107,7 +121,12 @@ class _FriendHouseState extends State<FriendHouse>
     _light = _clock.drive(
       strength.chain(CurveTween(curve: arrives ? _warms : Motion.curve)),
     );
-    _flare = arrives ? _clock.drive(_flares) : kAlwaysDismissedAnimation;
+    // From where the wall's light is, so a change in the middle of an arrival
+    // never cuts it off.
+    final wall = _flare.value;
+    _flare = arrives || wall > 0
+        ? _clock.drive(arrives ? _flares(wall) : Tween(begin: wall, end: 0.0))
+        : kAlwaysDismissedAnimation;
     _clock
       ..duration = arrives ? Motion.breath : Motion.settle
       ..forward(from: 0).whenComplete(_settled);
@@ -121,9 +140,12 @@ class _FriendHouseState extends State<FriendHouse>
 
   /// The glass is full before the wall is brightest.
   static const _warms = Interval(0, 0.25, curve: Motion.curve);
-  static final _flares = TweenSequence([
+  static Animatable<double> _flares(double from) => TweenSequence([
     TweenSequenceItem(
-      tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Motion.curve)),
+      tween: Tween(
+        begin: from,
+        end: 1.0,
+      ).chain(CurveTween(curve: Motion.curve)),
       weight: 30,
     ),
     TweenSequenceItem(
@@ -184,6 +206,7 @@ class _FriendHouseState extends State<FriendHouse>
                   const Size.square(FriendHouse._sign),
                   FriendHouse._signFoot,
                   ArtPicture(
+                    key: ValueKey(sign),
                     skin.art.sign(sign),
                     opacity: _light.drive(_signShows),
                   ),
