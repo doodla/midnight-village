@@ -1,46 +1,54 @@
 """The last day in a few words, for the deep health answer (``apps.core.health``).
 
-The answer is public, so words only: ``played`` is ``yes`` or ``no``; the others are
+The answer is public, so words only: ``game_ended`` is ``yes`` or ``no``; the others are
 ``none``, ``some`` or ``many`` (``MANY`` and more). No number, no kind of tap (a night
-action would say what somebody did), no build, no hour. It sets off nothing by itself.
+action would say what somebody did), no build, no hour. It sets off nothing by itself,
+and what phones send is open to anyone, so it is a hint, never a proof.
+
+Anybody may ask, as often as they like: the database adds up and hands over one row,
+whatever strangers have sent.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
-from typing import Any
+from django.db import connection
 
-from django.utils import timezone
-
-from . import counts
-from .models import FieldSummary
+from .models import FieldSummary, ServerCount
 
 MANY = 10
 
+_SQL = f"""
+    WITH day AS (
+      SELECT body FROM {FieldSummary._meta.db_table}
+      WHERE received_at >= STATEMENT_TIMESTAMP() - INTERVAL '24 hours'
+    ), taps AS (
+      SELECT SUM(COALESCE((t.value->>'lost')::int, 0))
+             - SUM(COALESCE((t.value->>'landed')::int, 0)) AS never
+      FROM day, jsonb_each(COALESCE(day.body->'lost_taps', '{{}}'::jsonb)) t
+      GROUP BY t.key
+    )
+    SELECT
+      EXISTS (SELECT 1 FROM day WHERE body->>'end' = 'end_board'),
+      (SELECT SUM(n) FROM {ServerCount._meta.db_table}
+       WHERE hour >= STATEMENT_TIMESTAMP() - INTERVAL '24 hours'),
+      (SELECT SUM(COALESCE((f.value->>'no_answer')::int, 0)
+                  + COALESCE((f.value->>'server_error')::int, 0))
+       FROM day, jsonb_each(COALESCE(day.body->'failed', '{{}}'::jsonb)) f),
+      (SELECT SUM(GREATEST(never, 0)) FROM taps)
+"""  # noqa: S608 (the table names from the models)
 
-def _word(n: int) -> str:
-    return "none" if n <= 0 else "some" if n < MANY else "many"
 
-
-def _sum(tallies: list[dict[str, Any] | None], name: str) -> int:
-    return sum(n.get(name, 0) for t in tallies if t for n in t.values())
+def _word(n: int | None) -> str:
+    return "none" if not n else "some" if n < MANY else "many"
 
 
 def last_day() -> dict[str, str]:
-    """Two reads: the server's own counts, and of the day's summaries only the parts
-    that say something failed."""
-    rows = list(
-        FieldSummary.objects.filter(
-            received_at__gte=timezone.now() - timedelta(hours=24)
-        ).values_list("body__failed", "body__lost_taps")
-    )
-    failed = [r[0] for r in rows]
-    taps = [r[1] for r in rows]
+    with connection.cursor() as cursor:
+        cursor.execute(_SQL)
+        ((ended, server, requests, taps),) = cursor.fetchall()
     return {
-        "played": "yes" if rows else "no",
-        "server_failures": _word(sum(counts.totals()["last_day"].values())),
-        "requests_failed": _word(
-            _sum(failed, "no_answer") + _sum(failed, "server_error")
-        ),
-        "taps_lost": _word(_sum(taps, "lost") - _sum(taps, "landed")),
+        "game_ended": "yes" if ended else "no",
+        "server_failures": _word(server),
+        "requests_failed": _word(requests),
+        "taps_lost": _word(taps),
     }

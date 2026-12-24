@@ -39,7 +39,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `apps.core.failures`. Not counted: a database that is down or full.
   A 500 waits at most 0.3 s for its count.
   No game, player or table.
-- `last_day.last_day()`: the last day in words only (`played`, and `none`, `some` or `many`
+- `last_day.last_day()`: the last day in words only (`game_ended`, and `none`, `some` or `many`
   failures and lost taps), shown to everyone in the deep health answer (`backend/apps/core/health.py`).
 
 Samples: `contract_samples/http/observe/` (`backend/tests/contract/observe_scenarios.py`) and

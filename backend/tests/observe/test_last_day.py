@@ -5,13 +5,14 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from django.db import connection
 from django.utils import timezone
 
 import pytest
 
 from apps.observe import counts
 from apps.observe.last_day import MANY, last_day
-from apps.observe.models import FieldSummary
+from apps.observe.models import FieldSummary, ServerCount
 
 from .summaries import summary
 
@@ -31,22 +32,26 @@ def _sent(hours_ago: int = 1, **parts: Any) -> None:
 
 def test_a_quiet_day_a_good_evening_and_one_with_trouble_read_apart() -> None:
     quiet = {
-        "played": "no",
+        "game_ended": "no",
         "server_failures": "none",
         "requests_failed": "none",
         "taps_lost": "none",
     }
     _sent(hours_ago=30, lost_taps={"vote": {"lost": 50}})
+    ServerCount.objects.create(
+        word="timer_failed", hour=timezone.now() - timedelta(hours=30), n=5
+    )
+    _sent(end="hidden")
     assert last_day() == quiet
 
     _sent()
-    assert last_day() == {**quiet, "played": "yes"}
+    assert last_day() == {**quiet, "game_ended": "yes"}
 
     _sent(failed={VOTE: {"no_answer": MANY - 1, "server_error": 1}})
     _sent(lost_taps={"choose": {"lost": 1}})
     counts.add("timer_failed")
     assert last_day() == {
-        "played": "yes",
+        "game_ended": "yes",
         "server_failures": "some",
         "requests_failed": "many",
         "taps_lost": "some",
@@ -64,8 +69,21 @@ def test_the_public_words_never_say_which_tap_or_which_request() -> None:
     assert set(last_day().values()) <= {"yes", "no", "none", "some", "many"}
 
 
-def test_it_costs_two_reads(django_assert_num_queries) -> None:
+def test_one_kind_that_landed_does_not_hide_another_that_never_did() -> None:
+    _sent(lost_taps={"choose": {"lost": 1}, "vote": {"landed": 1}})
+    assert last_day()["taps_lost"] == "some"
+
+
+def test_whatever_was_sent_the_open_answer_fetches_one_row() -> None:
     for _ in range(5):
-        _sent()
-    with django_assert_num_queries(2):
+        _sent(lost_taps={"vote": {"lost": 1}}, failed={VOTE: {"no_answer": 1}})
+    fetched = []
+
+    def watch(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        fetched.append(context["cursor"].rowcount)
+        return result
+
+    with connection.execute_wrapper(watch):
         last_day()
+    assert fetched == [1], "Fix: add up in the database, hand over one row"

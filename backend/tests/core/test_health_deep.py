@@ -7,6 +7,7 @@ hangs, and never say more than "ok", "failed" or "not used" per part.
 
 import time
 
+from django.db import connection, connections
 from django.test import override_settings
 from django.urls import reverse
 
@@ -19,7 +20,7 @@ pytestmark = pytest.mark.integration
 
 ALLOWED = {"ok", "failed", "not used"}
 QUIET = {
-    "played": "no",
+    "game_ended": "no",
     "server_failures": "none",
     "requests_failed": "none",
     "taps_lost": "none",
@@ -107,6 +108,43 @@ class TestDeepHealth:
             assert response.status_code == 200
             assert response.json()["last_day"] == "not known"
             assert response.json()["database"] == "ok"
+
+    def test_a_database_that_hangs_is_waited_for_once(self, api_client, monkeypatch):
+        asked = []
+        monkeypatch.setattr(health, "TIMEOUT", 0.4)
+        monkeypatch.setattr(health, "database_answers", lambda: time.sleep(2) or True)
+        monkeypatch.setattr(health, "_last_day", lambda: asked.append(1) or {})
+        started = time.monotonic()
+        response = deep(api_client)
+        assert time.monotonic() - started < 0.75
+        assert response.json()["last_day"] == "not known"
+        assert asked == []
+
+    def test_a_slow_database_leaves_the_last_day_only_the_time_that_is_left(
+        self, api_client, monkeypatch
+    ):
+        monkeypatch.setattr(health, "TIMEOUT", 0.6)
+        monkeypatch.setattr(health, "database_answers", lambda: time.sleep(0.4) or True)
+        monkeypatch.setattr(health, "_last_day", lambda: time.sleep(2) or {})
+        started = time.monotonic()
+        response = deep(api_client)
+        assert time.monotonic() - started < 0.9
+        assert response.json()["last_day"] == "not known"
+
+    def test_the_last_day_leaves_no_connection_open(self, api_client, monkeypatch):
+        used = []
+
+        def reads():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+            used.append(connections["default"])
+            return QUIET
+
+        monkeypatch.setattr(health, "_last_day", reads)
+        assert deep(api_client).json()["last_day"] == QUIET
+        (theirs,) = used
+        assert theirs is not connections["default"], "another thread's"
+        assert theirs.connection is None
 
 
 class FakeServer:
