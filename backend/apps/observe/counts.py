@@ -78,7 +78,12 @@ def on_request_exception(**_: Any) -> None:
             _counting.release()
 
     thread = threading.Thread(target=count, name="count-a-failure", daemon=True)
-    thread.start()
+    try:
+        thread.start()
+    except RuntimeError:  # no thread to be had: this count is lost, the next is not
+        _counting.release()
+        logger.warning("Could not count a failed request: no thread")
+        return
     thread.join(PATIENCE)
 
 

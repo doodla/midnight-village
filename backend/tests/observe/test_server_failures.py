@@ -151,6 +151,16 @@ def test_a_count_that_hangs_holds_no_answer_and_piles_up_no_threads() -> None:
     assert _counted() == {"request_failed": 1}, "once they end it counts again"
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_thread_that_cannot_start_loses_one_count_not_all_that_follow() -> None:
+    no_thread = RuntimeError("can't start new thread")
+    with patch.object(counts.threading.Thread, "start", side_effect=no_thread):
+        for _ in range(counts.AT_ONCE + 1):
+            assert _ask(ValueError()) == 500
+    assert _ask(ValueError()) == 500
+    assert _counted() == {"request_failed": 1}
+
+
 @pytest.mark.django_db
 def test_a_timer_that_fails_is_counted_and_still_goes_back_to_the_queue() -> None:
     with (
