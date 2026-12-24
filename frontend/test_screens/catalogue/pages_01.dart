@@ -30,8 +30,14 @@ final _pages01 = <ScreenEntry>[
     '-no-table': pumpJoinRefused,
     '-full': (tester) =>
         pumpJoinRefused(tester, sample: 'join_full', status: 400),
-    '-playing': (tester) =>
-        pumpJoinRefused(tester, sample: 'join_closed', status: 400),
+  }),
+  // Came while the table plays: waiting for its next game.
+  ..._rebuilt('01-door', null, {
+    '': const _NoMain(_atTheDoor, pumpAtTheDoor),
+    '-long-name': const _NoMain(_atTheDoor, _pumpDoorLongName),
+    '-lost': const _NoMain(_atTheDoor, pumpDoorLost),
+    '-stopped': const _NoMain(_atTheDoor, pumpDoorStopped),
+    '-x2': const _NoMain(_atTheDoor, _pumpDoorLongName, scale: 2),
   }),
   ..._rebuilt('01-join', '01-join.png', {
     '': pumpJoinFresh,
@@ -58,3 +64,8 @@ final _pages01 = <ScreenEntry>[
     '-keyboard-x2': const _AtText(2.0, pumpJoinKeyboard),
   }),
 ];
+
+const _atTheDoor = 'waiting for the next game: nothing to do';
+
+Future<void> _pumpDoorLongName(WidgetTester tester) =>
+    pumpAtTheDoor(tester, name: 'Maximilianne Rosalin');

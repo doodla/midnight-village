@@ -117,6 +117,8 @@ class ScreenFrame extends StatelessWidget {
     this.topSceneFrom,
     this.topArtExtra = 0,
     this.topArtLayout = TopArtLayout.scene,
+    this.onArt,
+    this.artFoot,
     this.topSlot,
     this.actionGap = Space.mdPlus,
     this.fitsHeight = false,
@@ -167,6 +169,16 @@ class ScreenFrame extends StatelessWidget {
   /// where a screen has air to spare, the picture takes it.
   final double topArtExtra;
   final TopArtLayout topArtLayout;
+
+  /// With [TopArtLayout.fill]: what lies on the picture, its top centred on
+  /// a spot of it (a share of the picture's width and height), kept inside
+  /// the page's gutters. It stays with the picture.
+  final (Offset, Widget)? onArt;
+
+  /// With [TopArtLayout.fill]: how far above the body's foot the picture's
+  /// foot stands, where the body is lower than 01's form
+  /// ([TopArtLayout.artFoot], which is 01's).
+  final double? artFoot;
 
   /// A full-width part above the body (`ClockBanner`), under the status
   /// bar; it lays out its own safe-area inset. With a top picture, the
@@ -293,6 +305,8 @@ class ScreenFrame extends StatelessWidget {
                 width: box.maxWidth,
                 foot: box.maxHeight + keyboard - foot,
                 fadeTo: _fade(context, colors),
+                on: onArt,
+                above: artFoot ?? TopArtLayout.fill.artFoot,
               ),
               _ScrollBody(
                 fadeTo: _fade(context, colors),

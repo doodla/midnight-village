@@ -35,7 +35,8 @@ tool/heavy_uses.py tool/job_ask.py tool/job_run.py tool/jobs.py tool/live_proof.
 tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
 tool/previous_build_check.sh tool/promote_live.py tool/pub_flag.py tool/release.py
 tool/release_note.py tool/repo_files.py tool/revert_release.py tool/root_recipes.py tool/skills.py
-tool/state_reach.py tool/tool_imports.py tool/train.py tool/words_added.py
+tool/state_reach.py tool/test_parts.py tool/test_times.py tool/tool_imports.py tool/train.py
+tool/words_added.py
 """.split()
 )
 # What judges this tool itself: weakened beside others, nobody would look at it.
