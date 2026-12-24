@@ -82,13 +82,13 @@ owner sees them before the pass merges. A reviewer checks, yes or no:
 
 ## 6. Sound
 
-The owner asked for sound on 24 November 2026: a nice, eerie loopable main theme and proper effects. The same day he asked
-for a focus on performance, as every tap was delayed. So the rule: **sound never delays a start, a tap or a frame.**
+The owner's rule (24 November 2026, when every tap was delayed): **sound never delays a start, a tap or a frame.**
 
-`Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; the theme has
-one owner, the shell; a cue starts in the same call as its tap or is dropped; hidden is silent. The engine's doc
-comments (`frontend/lib/core/audio/`) hold the rest.
+`Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; a cue starts in
+the same call as its tap or is dropped; hidden is silent. The engine's doc comments (`frontend/lib/core/audio/`) hold
+the rest.
 
-**Still to choose (the owner, by ear):** which cues exist and where they fire; which stages take which variant and
-whether the night has the theme at all; the default volume; where a mute control sits. Until then nothing calls
-`Sounds`.
+One tune, the owner's choice by ear, at the table only today; every cue is still to choose. **One phone plays it**,
+softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
+and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
+board kept up past the dawn must not be heard.
