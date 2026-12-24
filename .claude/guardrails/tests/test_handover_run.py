@@ -33,7 +33,8 @@ PY = sys.executable
 class Clock:
     """The tool's clock in this process, moved only by what the tool sleeps: a stretch is
     as long as the tool made it, however busy the machine. With `begun` it stands still
-    until that file has text (the step that writes it runs), and is then at the bound."""
+    until that file has text (the step that writes it runs), and is then a second before
+    the bound: a stop that comes too early shows too."""
 
     def __init__(self, case: unittest.TestCase, begun: Path | None = None):
         self.started = self.now = time.monotonic()
@@ -47,7 +48,7 @@ class Clock:
         self.rest(min(seconds, 0.05))
         if self.begun is not None:
             if self.begun.exists() and self.begun.read_text():
-                self.now, self.begun = foreground.deadline(self.started), None
+                self.now, self.begun = foreground.deadline(self.started) - 1, None
             return
         self.now += seconds
         if self.now > foreground.deadline(self.started) + 60 and not self.over:
