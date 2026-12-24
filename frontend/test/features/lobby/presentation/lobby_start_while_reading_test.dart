@@ -40,14 +40,15 @@ const _game = 'game-two';
 
 const _seats = [(id: _ana, name: 'Ana'), (id: 2, name: 'Bo')];
 
-LobbyState _lobby() => FromSample.lobby(
-  serverLobby(
+LobbyState _lobby({int? rev}) => FromSample.lobby({
+  ...serverLobby(
     code: _code,
     seats: _seats,
     hostId: 2,
     roles: const {'Werewolf': 2},
   ),
-);
+  'rev': ?rev,
+});
 
 /// A connection that has carried no beat yet.
 class _JustOpened extends Fake implements ReconnectingWebSocket {
@@ -120,9 +121,9 @@ class _Phone {
     expect(reads, hasLength(1));
   }
 
-  Future<void> atTheTable() async {
+  Future<void> atTheTable({int? rev}) async {
     await open();
-    reads.single.complete(_lobby());
+    reads.single.complete(_lobby(rev: rev));
     await tick();
     expect(lobby, isNotNull);
   }
@@ -130,6 +131,10 @@ class _Phone {
   /// At 02 with a read of the lobby hanging.
   Future<void> reading() async {
     await atTheTable();
+    await readsAgain();
+  }
+
+  Future<void> readsAgain() async {
     unawaited(container.read(lobbyProvider(_code).notifier).refreshLobby());
     await tick();
     expect(reads, hasLength(2));
@@ -157,11 +162,21 @@ class _Phone {
   }
 
   /// The table's word that this player is no longer at it.
-  String tableWithout() => GameEvents.lobbyUpdate(
+  String tableWithout({int? rev}) => GameEvents.lobbyUpdate(
     roleConfig: {'Werewolf': 2},
     code: _code,
     seats: _seats.sublist(1),
     hostId: 2,
+    rev: rev,
+  );
+
+  /// The table's word that this player is at it.
+  String tableWith({required int rev}) => GameEvents.lobbyUpdate(
+    roleConfig: {'Werewolf': 2},
+    code: _code,
+    seats: _seats,
+    hostId: 2,
+    rev: rev,
   );
 
   /// Every game `/me/table/` puts this phone in from here on.
@@ -437,6 +452,76 @@ void main() {
       expect(p.table?.status, TableStatus.inGame);
     });
   }
+
+  // At the table, and `/me/table/` hangs: the next game seats the player at
+  // once, whatever older word of the table came late.
+  for (final reading in [true, false]) {
+    test('back at the table, and the update without it arrives late '
+        '${reading ? 'while a lobby read is out' : 'with no read out'}: the '
+        'next game seats this phone', () async {
+      final p = _Phone();
+      await p.atTheTable(rev: 100);
+      if (reading) await p.readsAgain();
+      p.tableIsNotTold(hangs: true);
+
+      await p.hears(p.tableWith(rev: 102));
+      await p.hears(p.tableWithout(rev: 101));
+      await p.hears(started);
+
+      expect(p.table?.gameId, _game);
+    });
+  }
+
+  test('off the table, then a newer lobby read lists it: the next game seats '
+      'this phone', () async {
+    final p = _Phone();
+    await p.atTheTable(rev: 100);
+    p.tableIsNotTold(hangs: true);
+    await p.hears(p.tableWithout(rev: 101));
+    await p.readsAgain();
+    p.reads.last.complete(_lobby(rev: 102));
+    await p.tick();
+
+    await p.hears(started);
+
+    expect(p.table?.gameId, _game);
+  });
+
+  test('left, and a read from before that lands: the next game does not seat '
+      'this phone', () async {
+    final p = _Phone();
+    await p.atTheTable(rev: 100);
+    await p.readsAgain();
+    p.tableIsNotTold(hangs: true);
+    final games = p.gamesSeatedIn();
+
+    await p.leaves();
+    p.reads.last.complete(_lobby(rev: 100));
+    await p.tick();
+    await p.hears(started);
+
+    expect(games, isEmpty);
+  });
+
+  test('its leave answered only after it was heard of and the player is back: '
+      'the next game seats this phone', () async {
+    final p = _Phone();
+    await p.atTheTable(rev: 100);
+    p.tableIsNotTold(hangs: true);
+    final answer = Completer<void>();
+    when(
+      () => p.service.leaveLobby(any(), _code),
+    ).thenAnswer((_) => answer.future);
+    final leave = p.container.read(lobbyProvider(_code).notifier).leave();
+
+    await p.hears(p.tableWithout(rev: 101));
+    await p.hears(p.tableWith(rev: 102));
+    answer.complete();
+    await leave;
+    await p.hears(started);
+
+    expect(p.table?.gameId, _game);
+  });
 
   test('the other events wait for the read, in their order', () async {
     final p = _Phone();
