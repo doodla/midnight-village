@@ -32,6 +32,7 @@ import 'package:midnight_village/design_system/primitives/scrap_label.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/skin_field.dart';
+import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -41,6 +42,8 @@ import 'package:midnight_village/design_system/primitives/viewfinder.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 
@@ -154,6 +157,12 @@ final List<PartSample> partsCatalogue = [
         label: 'Share',
         onPressed: state == PartState.locked ? null : () {},
       ),
+    ),
+  for (final on in [true, false])
+    PartSample(
+      'SoundSwitch',
+      on ? PartState.picked : PartState.rest,
+      (c) => SoundSwitch(on: on, onTap: () {}),
     ),
   for (final state in [PartState.rest, PartState.picked, PartState.locked])
     PartSample(
@@ -280,6 +289,15 @@ final List<PartSample> partsCatalogue = [
       ),
     ),
   PartSample('PlayerToken', PartState.rest, (c) => const PlayerToken(null)),
+  for (final (state, light) in [
+    (PartState.rest, HouseLight.lit),
+    (PartState.locked, HouseLight.dimmed),
+  ])
+    PartSample(
+      'FriendHouse',
+      state,
+      (c) => FriendHouse(width: 72, light: light, sign: TokenId.hare),
+    ),
   for (final state in [PartState.rest, PartState.locked])
     PartSample(
       'RoleCard',

@@ -24,6 +24,7 @@ LAYERS = (
     "basics",
     "turns",
     "readiness",
+    "look_stage",
     "night_window",
     "night_flow",
     "voting",

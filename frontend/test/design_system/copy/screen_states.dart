@@ -260,6 +260,12 @@ final screens = <String, Screen>{
         text(JoinCopy.nameHint),
         button(JoinCopy.join),
       ],
+      // Came while the table plays.
+      'at the door': [headline(JoinCopy.nextGame), button(CommonCopy.leave)],
+      'at the door, asking no more': [
+        button(BannerCopy.tryAgain),
+        button(CommonCopy.leave),
+      ],
       // Only a page in an Android browser: a quiet link under the numbers.
       'in an Android browser, Get the app': [
         headline(JoinCopy.title),
@@ -683,6 +689,11 @@ final screens = <String, Screen>{
       ],
     },
   ),
+  'Held sideways': (
+    states: {
+      'over any screen': [headline(CommonCopy.upright)],
+    },
+  ),
 };
 
 const _storyLines = [
@@ -774,6 +785,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // 02's sound switch.
+  SpokenCopy.sound,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

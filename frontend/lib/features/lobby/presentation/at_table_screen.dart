@@ -9,6 +9,8 @@ import '../../../core/requests/player_request.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/control_taps.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
@@ -39,6 +41,8 @@ import 'deck_screen.dart'
 import 'seats_line.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
+import 'table_sendings.dart';
+import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';
@@ -71,8 +75,8 @@ part 'at_table_parts.dart';
 /// Everything shown is the lobby ([lobbyProvider]: its body, its socket,
 /// this phone's own changes merged over it), read until it answers ("One
 /// moment" meanwhile); which screen shows is `/me/table/`'s: the deal puts
-/// this phone in the game at once (the lobby's seat), a handover reads it
-/// again.
+/// this phone in the game at once (the lobby's seat), a handover that is this
+/// phone's reads it again (`LobbyNotifier`).
 class AtTableScreen extends ConsumerStatefulWidget {
   const AtTableScreen({super.key});
 
@@ -88,10 +92,24 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   final _leave = Pending();
   var _copied = false;
 
+  /// What sends Start and Leave: it outlives this screen.
+  late final TableSendings _sendings;
+
   @override
   void initState() {
     super.initState();
+    _sendings = ref.read(tableSendingsProvider.notifier);
     _leave.addListener(_leaveChanged);
+    // A Leave tapped on the end board, on its way or lost: this screen's now.
+    final going = ref.read(tableSendingsProvider);
+    if (going != null && going.tap == TableTap.leave) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final now = mounted ? ref.read(tableSendingsProvider) : null;
+        if (now?.tap == TableTap.leave && now?.code == going.code) {
+          _leaveTable(going.code, lost: now!.lost);
+        }
+      });
+    }
   }
 
   void _leaveChanged() {
@@ -100,6 +118,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
 
   @override
   void dispose() {
+    final sendings = _sendings;
+    scheduleMicrotask(() => sendings.stop(TableTap.start));
     _dealt?.close();
     _leave.dispose();
     super.dispose();
@@ -121,6 +141,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     }
     final code = table.lobbyCode;
     ref.listen(lobbyProvider(code), _follow);
+    ref.listen(tableSendingsProvider, (was, now) => _goesAgain(was, now, code));
     final read = ref.watch(lobbyProvider(code));
     final lobby = read.value;
     final viewer = _viewer;
@@ -164,9 +185,23 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     );
   }
 
-  /// What the lobby's changes mean beyond what it shows: a handover moves
-  /// `/me/table/` on, so it is read again. A deal names its game (the deal's
-  /// answer, or `game_started`) and has already put this phone in it
+  /// A tap that was lost is being sent again by itself (the line is back):
+  /// its control is busy again, as if "Try again" was pressed. A Leave the
+  /// player took back by staying: its line goes, and Leave is free.
+  void _goesAgain(TableSending? was, TableSending? now, String code) {
+    if (_sendings.staying) return _leave.abandon();
+    if (now == null || now.lost || now.code != code || was?.lost != true) {
+      return;
+    }
+    if (now.tap == TableTap.leave) {
+      _leaveTable(code);
+    } else if (now.tap == TableTap.start && !_dealing) {
+      unawaited(_deal(ref.read(lobbyProvider(code).notifier)));
+    }
+  }
+
+  /// What the lobby's changes mean beyond what it shows. A deal names its game
+  /// (the deal's answer, or `game_started`) and has already put this phone in it
   /// (`LobbyNotifier`: the seat, no read): that game's `/me/` is read from
   /// the same moment, and the game's screen finds it on its way.
   void _follow(AsyncValue<LobbyState>? before, AsyncValue<LobbyState> now) {
@@ -175,10 +210,6 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     final was = before?.value;
     final started = lobby.startedGameId;
     final moved = started != null && started != was?.startedGameId;
-    final hostMoved = was != null && was.hostId != lobby.hostId;
-    if (hostMoved) {
-      askWhereIn(ProviderScope.containerOf(context, listen: false));
-    }
     if (moved) {
       _dealt?.close();
       _dealt = ref.listenManual(liveGameProvider(started), (_, _) {});
@@ -204,24 +235,22 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     if (mounted) setState(() => _dealing = false);
   }
 
-  void _leaveTable(String code) {
+  void _leaveTable(String code, {bool lost = false}) {
     // A question answered after the table gave way (the sheet closes with
     // its screen, but never leave from a screen that is gone).
     if (!mounted || _leave.busy) return;
     setState(() => _copied = false);
     final container = ProviderScope.containerOf(context, listen: false);
     final lobby = ref.read(lobbyProvider(code).notifier);
-    unawaited(
-      _leave.run(
-        lobby.leave,
-        // Off the table: `/me/table/` says where to go (01 Join). Busy until
-        // it does; a read that fails frees the button and the lantern goes out.
-        settle: (again) async {
-          container.invalidate(myTableProvider);
-          return readAnsweredIn(container, myTableProvider);
-        },
-      ),
-    );
+    // Off the table: `/me/table/` says where to go (01 Join). Busy until it
+    // does; a read that fails frees the button and the lantern goes out.
+    Future<bool> settle(bool again) {
+      container.invalidate(myTableProvider);
+      return readAnsweredIn(container, myTableProvider);
+    }
+
+    if (lost) return _leave.lost(lobby.leave, settle: settle);
+    unawaited(_leave.run(lobby.leave, settle: settle));
   }
 }
 

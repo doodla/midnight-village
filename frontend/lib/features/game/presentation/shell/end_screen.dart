@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
 import '../../../../design_system/teach/learned_store.dart';
-import '../../../lobby/domain/where_am_i.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
+import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../end/end_board_view.dart';
 import '../live_game.dart';
@@ -61,8 +61,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 /// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
 /// - Play again while What happened is open: the phone stays in it
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
-///   started; at its end, or stepped back from, the phone goes to 02. A
-///   deal first takes it into the new game, as on any board.
+///   started; at its end, stepped back from, or on a tap on "Play again",
+///   the phone goes to 02. That tap sends no mark (there is none to set any
+///   more); it only reads where the phone sits. A deal first takes the phone
+///   into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -85,13 +87,22 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   /// The guest's last mark got no answer: the mark it asked for.
   bool? _markLost;
 
+  /// The steps as they were at the guest's last tap on "Play again": What
+  /// happened opened since then is the later wish, and that tap's refusal
+  /// does not close it.
+  StepRecord? _markedAt;
+
   /// Whether this board plays its reveal: asked of the latch once, the first
   /// time the results are here.
   bool? _reveal;
 
+  /// What sends Play again and Leave: it outlives this screen.
+  late final TableSendings _sendings;
+
   @override
   void initState() {
     super.initState();
+    _sendings = ref.read(tableSendingsProvider.notifier);
     _pending.addListener(_changed);
   }
 
@@ -101,6 +112,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
 
   @override
   void dispose() {
+    final sendings = _sendings;
+    scheduleMicrotask(() => sendings.stop(TableTap.playAgain));
     _pending.dispose();
     super.dispose();
   }
@@ -128,14 +141,66 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     );
   }
 
+  /// A tap that was lost is being sent again by itself (the line is back):
+  /// its control is busy again, as if "Try again" was pressed. A Leave the
+  /// player took back by staying: its line goes, and the foot is free.
+  void _goesAgain(TableSending? was, TableSending? now) {
+    if (_sendings.staying) return _pending.abandon();
+    if (now == null || now.lost || was?.lost != true) return;
+    if (now.code != widget.game?.me.lobbyCode) return;
+    final act = switch (now.tap) {
+      TableTap.leave => EndAct.leave,
+      TableTap.playAgain => EndAct.playAgain,
+      TableTap.start => null,
+    };
+    if (act == null) return;
+    _pending.failed && _act == act ? unawaited(_pending.retry()) : _run(act);
+  }
+
+  /// The host has played again, and this phone has heard it.
+  bool get _newGame =>
+      ref.read(myTableProvider).value?.waitsAfter(widget.gameId) ?? false;
+
+  /// "Play again" once there is a new game: to the table. Where the phone
+  /// sits is read too, as a deal may have gone unheard. A Leave on its way
+  /// leads elsewhere, and goes on.
+  void _toTable() {
+    if (_pending.busy) return;
+    _story(open: false);
+    ref.invalidate(myTableProvider);
+  }
+
   /// A guest's "Play again": the mark set or cleared. It shows on the tap;
-  /// one that gets no answer goes back and says so.
+  /// one that gets no answer goes back and says so. One refused because the
+  /// table has moved on counts as a tap after the news, but for a Leave
+  /// tapped since.
   Future<void> _mark(bool again) async {
     setState(() => _markLost = null);
+    if (_newGame) return _toTable();
+    _markedAt = ref.read(localStepsProvider);
     try {
-      await ref.read(liveGameProvider(widget.gameId).notifier).setAgain(again);
+      final stands = await ref
+          .read(liveGameProvider(widget.gameId).notifier)
+          .setAgain(again);
+      if (stands || !mounted) return;
+      if (identical(_markedAt, ref.read(localStepsProvider)) &&
+          !_pending.busy) {
+        _story(open: false);
+      }
     } catch (_) {
       if (mounted) setState(() => _markLost = again);
+    }
+  }
+
+  void _playAgain() => _newGame ? _toTable() : _run(EndAct.playAgain);
+
+  void _tryAgain() {
+    if (_markLost case final lost? when _pending.failure == null) {
+      unawaited(_mark(lost));
+    } else if (_act == EndAct.playAgain && _newGame) {
+      _toTable();
+    } else {
+      unawaited(_pending.retry());
     }
   }
 
@@ -153,6 +218,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     if (game != null && !game.me.isHost) {
       ref.listen(lobbyProvider(game.me.lobbyCode), (_, _) {});
     }
+    ref.listen<TableSending?>(tableSendingsProvider, _goesAgain);
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
       return EndWaiting(failing: game?.outcomeFailing ?? false);
@@ -163,8 +229,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
         .take(widget.gameId);
     final busy = _pending.busy ? _act : null;
     final marks = game.marksFor(me.playerId);
-    final lost = _markLost;
-    final markFailed = lost != null && _pending.failure == null;
+    final markFailed = _markLost != null && _pending.failure == null;
     final table = ref.watch(myTableProvider.select((t) => t.value));
     return EndBoardView(
       outcome: outcome,
@@ -177,14 +242,12 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
       onStepTaught: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
-      newGame:
-          table?.status == TableStatus.waiting &&
-          table?.gameId == widget.gameId,
+      newGame: table?.waitsAfter(widget.gameId) ?? false,
       onStory: (open) => _story(open: open),
       busy: busy,
       failure: markFailed ? RequestFailure.notSent : _pending.failure,
-      onTryAgain: () => unawaited(markFailed ? _mark(lost) : _pending.retry()),
-      onPlayAgain: () => _run(EndAct.playAgain),
+      onTryAgain: _tryAgain,
+      onPlayAgain: _playAgain,
       onLeave: () => _run(EndAct.leave),
       marks: marks,
       onMark: () => unawaited(_mark(!marks.marked(me.playerId))),

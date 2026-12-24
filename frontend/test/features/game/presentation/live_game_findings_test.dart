@@ -1,7 +1,11 @@
 // The paths a model of the phone found (docs/dev/models/), each replayed
 // against the real notifier from recorded payloads. Each test states the
 // rule it holds the app to.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
@@ -49,7 +53,7 @@ void main() {
       expect(setup.meFetches, 2, reason: 'the one fetch after a taken choose');
       // The network is back. No event comes, the deadline is far away.
       setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
-      await setup.wait(const Duration(milliseconds: 150));
+      await setup.until(() => setup.game.me.prompt?.turn == 1);
       expect(setup.game.me.prompt!.turn, 1, reason: 'her follow-up turn');
       expect(setup.game.me.prompt!.used, isFalse);
     });
@@ -63,7 +67,9 @@ void main() {
       setup.container.listen(liveGameProvider(setup.gameId), (_, _) {});
       await setup.settle();
       setup.answerMe(look); // the notifier's own retry loads it
-      await setup.wait(const Duration(milliseconds: 40));
+      await setup.until(
+        () => setup.container.read(liveGameProvider(setup.gameId)).hasValue,
+      );
       expect(
         setup.container.read(liveGameProvider(setup.gameId)).value != null,
         isTrue,
@@ -82,9 +88,48 @@ void main() {
       setup.answerMe(recordedMe('me_choose_doppelganger_followup'));
       posts.releaseAll();
       expect((await first).forBoard, ChooseAnswer.taken);
-      await setup.wait(const Duration(milliseconds: 50));
+      await setup.until(() => setup.game.me.prompt?.turn == 1);
       expect(setup.game.me.prompt!.turn, 1, reason: 'follow-up armed');
       expect(setup.posts('/action/'), 1);
+    });
+
+    test('the socket is back while failed results wait for their next try: '
+        'read now, once', () async {
+      final setup = LiveGameSetup.create(
+        recordedMe('me_results'),
+        timing: const HealTiming(firstRetry: Duration(minutes: 1)),
+      );
+      addTearDown(setup.dispose);
+      final results = '/onuw/games/${setup.gameId}/results/';
+      setup.failGet(results);
+      await setup.load();
+      await setup.settle();
+      expect(setup.game.outcomeFailing, isTrue);
+
+      setup.answerResults();
+      setup.reconnect();
+      await setup.settle();
+      expect(setup.game.outcome, isNotNull);
+      expect(setup.http.requests.where((r) => r.path == results), hasLength(2));
+    });
+
+    test('the socket is back at the end board: the results held are read '
+        'again, whenever a read of the game that was out lands', () async {
+      for (var turns = 0; turns < 6; turns++) {
+        final setup = await phone(recordedMe('me_results'));
+        final results = '/onuw/games/${setup.gameId}/results/';
+        int reads() =>
+            setup.http.requests.where((r) => r.path == results).length;
+        expect(setup.game.outcome, isNotNull);
+        final before = reads();
+        unawaited(setup.notifier.refresh());
+        for (var i = 0; i < turns; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        setup.reconnect();
+        await setup.settle();
+        expect(reads(), before + 1, reason: 'back after $turns turns');
+      }
     });
 
     test('F5: at the results a failed GET results/ is fetched again, with no '
@@ -96,7 +141,7 @@ void main() {
       await setup.settle();
       expect(setup.game.outcome, isNull);
       setup.answerResults();
-      await setup.wait(const Duration(milliseconds: 150));
+      await setup.until(() => setup.game.outcome != null);
       expect(setup.game.outcome, isNotNull);
     });
 

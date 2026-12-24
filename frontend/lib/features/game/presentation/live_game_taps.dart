@@ -116,14 +116,15 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// answer reaches the caller as it is. The answer is the table's lobby,
   /// waiting, with this game still its newest: 02 shows it ([LobbySeed]) and
   /// `/me/table/` takes it ([seatFromServer]), so nothing is asked after the
-  /// tap.
-  Future<void> playAgain() => _atTable((door) async {
-    final LobbyState lobby;
+  /// tap. Sent until it is answered ([TableSendings]); a table found to have
+  /// moved on already is the same success.
+  Future<void> playAgain() => _atTable(() async {
+    final LobbyState? lobby;
     _playingAgain = true;
     try {
       lobby = await ref
-          .read(lobbyServiceProvider)
-          .playAgain(door, _game.server.lobbyCode);
+          .read(tableSendingsProvider.notifier)
+          .playAgain(_game.server.lobbyCode, gameId: gameId);
     } catch (e) {
       // The table moved on (its event said so) but this answer is not there
       // to seat the phone: where it sits is read.
@@ -133,7 +134,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
       _playingAgain = false;
       _movedWhilePlaying = false;
     }
-    if (!ref.mounted) return true;
+    if (!ref.mounted || lobby == null) return true;
     // Others may leave before 02's socket listens: read once more then.
     ref.read(lobbySeedProvider).put(lobby, settled: false);
     if (ref.read(authProvider) case AuthAuthenticated(:final user)) {
@@ -158,13 +159,16 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// mark. It shows at once ([LiveGame.againTap]); taps in a row go out one
   /// at a time, the latest last, and each answer is put on the results'
   /// marks. No answer: the mark goes back to the server's and the caller
-  /// hears it (its "Not sent."). A refusal (the game has moved on, the
-  /// phone has left) says nothing: where the phone sits is read.
-  Future<void> setAgain(bool again) async {
+  /// hears it (its "Not sent."). A refusal (the table has moved on, the
+  /// phone has left) says nothing: where the phone sits is read. False: the
+  /// table has moved on (`wrong_stage`), so there is no mark to set any more.
+  /// A tap queued behind one in flight gets true at once: only the caller
+  /// whose tap is in flight hears a refusal, or no answer.
+  Future<bool> setAgain(bool again) async {
     _update((s) => s.copyWith(againTap: again));
     if (_againOut) {
       _againNext = again;
-      return;
+      return true;
     }
     _againOut = true;
     var send = again;
@@ -175,7 +179,7 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
               .read(lobbyServiceProvider)
               .setAgain(door, _game.server.lobbyCode, again: send),
         );
-        if (!ref.mounted) return;
+        if (!ref.mounted) return true;
         final viewer = _game.server.playerId;
         _update(
           (s) => switch (s.outcome) {
@@ -193,12 +197,14 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
         send = next;
       }
       _update((s) => s.copyWith(clearAgainTap: true));
+      return true;
     } catch (e) {
       _againNext = null;
-      if (!ref.mounted) return;
+      if (!ref.mounted) return true;
       _update((s) => s.copyWith(clearAgainTap: true));
       if (!serverAnswered(e)) rethrow;
       askWhere(ref);
+      return !(e is UnhandledHttpException && e.code == 'wrong_stage');
     } finally {
       _againOut = false;
     }
@@ -206,12 +212,13 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
 
   /// Leaves the table this game was played at (a table already gone: the
   /// same, with "This table has closed." on 01; a phone already off it
-  /// counts as left, as at 02).
-  Future<void> leaveTable() => _atTable((door) async {
+  /// counts as left, as at 02). Sent until it is answered
+  /// ([TableSendings]).
+  Future<void> leaveTable() => _atTable(() async {
     try {
       await ref
-          .read(lobbyServiceProvider)
-          .leaveLobby(door, _game.server.lobbyCode);
+          .read(tableSendingsProvider.notifier)
+          .leave(_game.server.lobbyCode);
     } catch (e) {
       if (e is ValidationException && e.code == 'not_in_lobby') return false;
       throw _refused(e, BannerCopy.cannotLeave) ?? e;
@@ -231,9 +238,9 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// put the phone where it sits ([seatFromServer]); else `/me/table/` is
   /// read after it. Read again after a seat was put, it would be asked for
   /// all the same whenever the seat had been taken in between.
-  Future<void> _atTable(Future<bool> Function(Door door) call) async {
+  Future<void> _atTable(Future<bool> Function() call) async {
     try {
-      final seated = await playerRequest(call);
+      final seated = await call();
       // The tap worked. A screen that has already moved on (the server said
       // so first: this notifier went with it) has nothing left to read, and
       // is no failure.
@@ -249,6 +256,9 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// not name ([_named]) and no tap of this phone's: nothing (it stops).
   void _tableGone({bool tapped = false}) {
     _dropTaps();
+    if (state.value case final game? when _named) {
+      ref.read(tableSendingsProvider.notifier).tableGone(game.server.lobbyCode);
+    }
     if (!tapped && !_named) {
       _retryTimer?.cancel();
       _healTimer?.cancel();

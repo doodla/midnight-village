@@ -126,7 +126,12 @@ class Asked(unittest.TestCase):
             "status": handover_file.WAITING,
             "github": list(checks),
         }
-        self.state = {"head": HEAD, "branch": "piece", "steps": [step]}
+        self.state = {
+            "head": HEAD,
+            "branch": "piece",
+            "onto": "origin/main",
+            "steps": [step],
+        }
         return step
 
     def later(self, seconds=github.EVERY):
@@ -197,6 +202,13 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertIn("github", step)
+
+    def test_a_second_pull_request_opened_while_waiting_takes_the_pass_away(self):
+        self.hub.pulls = [pull(7), pull(8, base="spec/x")]
+        step = self.step()
+        self.assertFalse(self.ask(self.state))
+        self.assertTrue(self.later(github.SILENT))
+        self.runs_here(step, "is not one")
 
     def test_a_step_with_two_checks_needs_both(self):
         self.hub.runs[1].update(status="in_progress", conclusion=None)
@@ -350,7 +362,19 @@ class WhichSteps(unittest.TestCase):
         hub = FakeGitHub()
         hub.pulls = [pull(7), pull(6, state="closed", head="0" * 40)]
         state = self.state(["a.txt"], ["just", "test-fast"])
-        self.assertIn("#7", github.mark(state, hub))
+        self.assertIn("on pull request #7", github.mark(state, hub))
+        self.assertIn("github", state["steps"][0])
+
+    def test_a_list_that_may_be_cut_short_proves_nothing(self):
+        for name in ("pulls", "events"):
+            with self.subTest(name):
+                hub = FakeGitHub()
+                more = [pull(n, state="closed", head="0" * 40) for n in range(8, 107)]
+                full = {"pulls": [pull(7), *more], "events": [{"event": "x"}] * 100}
+                setattr(hub, name, full[name])
+                state = self.state(["a.txt"], ["just", "test-fast"])
+                self.assertIn("GitHub was not asked", github.mark(state, hub))
+                self.assertNotIn("github", state["steps"][0])
 
     def test_one_that_once_had_another_base_runs_here(self):
         for event in ("base_ref_changed", "automatic_base_change_succeeded"):

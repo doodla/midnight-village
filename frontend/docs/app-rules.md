@@ -89,11 +89,12 @@ touch the thing its rule is about.
 ## The other rules
 
 - **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
-- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
+- **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`; back online: `readOnReturn`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
 - **Taps change what others can see at once, never on the response, through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
+  the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.

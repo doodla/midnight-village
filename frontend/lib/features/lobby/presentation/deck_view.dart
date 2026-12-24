@@ -146,70 +146,82 @@ class DeckViewState extends State<DeckView> {
     ),
     build: (context, shows) => ScreenFrame(
       ground: GroundKind.night,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.lg,
-        // Each on its own layer: one that changes does not paint the others.
-        children: [
-          RepaintBoundary(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                header: true,
-                child: FitLine(
-                  DeckCopy.headline,
-                  style: context.skin.typography.headline,
-                ),
-              ),
-            ),
-          ),
-          RepaintBoundary(
-            child: _Part(read: _Players.read, build: _players),
-          ),
-          RepaintBoundary(
-            child: _Part(
-              read: (page) => switch (page.lobby.table) {
-                final table when table.autoDeck => table.deckChip?.index,
-                _ => null,
-              },
-              build: (context, selected) => _Chips(
-                labels: DeckCopy.chips,
-                selected: selected,
-                onTap: (i) => widget.onChip(DeckChip.values[i]),
-              ),
-            ),
-          ),
-          if (shows.counted)
+      // The count comes and goes with the first card changed: what is under it
+      // makes room, never jumps.
+      body: GlideGround(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Space.lg,
+          // Each on its own layer (a Glide is one): one that changes does not
+          // paint the others.
+          children: [
             RepaintBoundary(
-              child: Nudge(
-                key: _nudge,
-                child: _Part(
-                  read: (page) => (
-                    picked: page.lobby.pickedCards,
-                    need: page.lobby.cardsNeeded ?? 0,
-                  ),
-                  build: (context, count) => DeckCount(
-                    key: _count,
-                    picked: count.picked,
-                    need: count.need,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  header: true,
+                  child: FitLine(
+                    DeckCopy.headline,
+                    style: context.skin.typography.headline,
                   ),
                 ),
               ),
             ),
-          _Grid(
-            onAdd: (role) => _change(role, RoleConfig.stepSize(role)),
-            onRemove: (role) => _change(role, -RoleConfig.stepSize(role)),
-          ),
-          RepaintBoundary(
-            child: _Part(
-              read: _Lengths.read,
-              build: (context, rows) => _Lengths(
-                rows: rows,
-                onLength: (length, seconds) => widget.onLength(length, seconds),
+            RepaintBoundary(
+              child: _Part(read: _Players.read, build: _players),
+            ),
+            Glide(
+              id: 'chips',
+              child: _Part(
+                read: (page) => switch (page.lobby.table) {
+                  final table when table.autoDeck => table.deckChip?.index,
+                  _ => null,
+                },
+                build: (context, selected) => _Chips(
+                  labels: DeckCopy.chips,
+                  selected: selected,
+                  onTap: (i) => widget.onChip(DeckChip.values[i]),
+                ),
               ),
             ),
-          ),
-        ],
+            if (shows.counted)
+              Glide(
+                id: 'count',
+                child: Nudge(
+                  key: _nudge,
+                  child: _Part(
+                    read: (page) => (
+                      picked: page.lobby.pickedCards,
+                      need: page.lobby.cardsNeeded ?? 0,
+                    ),
+                    build: (context, count) => DeckCount(
+                      key: _count,
+                      picked: count.picked,
+                      need: count.need,
+                    ),
+                  ),
+                ),
+              ),
+            Glide(
+              id: 'cards',
+              child: _Grid(
+                onAdd: (role) => _change(role, RoleConfig.stepSize(role)),
+                onRemove: (role) => _change(role, -RoleConfig.stepSize(role)),
+              ),
+            ),
+            Glide(
+              id: 'lengths',
+              child: _Part(
+                read: _Lengths.read,
+                build: (context, rows) => _Lengths(
+                  rows: rows,
+                  onLength: (length, seconds) =>
+                      widget.onLength(length, seconds),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         if (shows.notSent)

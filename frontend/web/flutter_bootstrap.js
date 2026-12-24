@@ -46,6 +46,44 @@ async function mvNoteBuild() {
   } catch (e) {}
 }
 
+// The files of this site among [entries], by the names the service worker knows them by.
+function mvNames(entries) {
+  var site = location.origin + '/';
+  return entries
+    .filter(function (entry) { return entry.name.startsWith(site); })
+    .map(function (entry) { return entry.name.slice(site.length) || '/'; });
+}
+
+// A first visit's files pass no worker until one holds the page, so the page names them for the
+// worker's `keep`: those in as it takes the page, then each still on its way, as it arrives.
+// Listened for from the start, since the browser's own list is no record: the app empties it
+// (lib/core/perf/perf_env_web.dart), and a refreshed page may be taken before its start is in.
+function mvKeepVisit(workers) {
+  var names = [];
+  var listening = true;
+  function add(entries) {
+    mvNames(entries).forEach(function (name) { if (names.indexOf(name) < 0) names.push(name); });
+  }
+  function tell() {
+    if (!workers.controller || !names.length) return;
+    workers.controller.postMessage({ keep: names });
+    names = [];
+  }
+  try {
+    new PerformanceObserver(function (list) {
+      add(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
+      tell();
+    }).observe({ type: 'resource', buffered: true });
+  } catch (e) {
+    listening = false;
+  }
+  workers.addEventListener('controllerchange', function () {
+    if (!listening) add(performance.getEntriesByType('resource'));
+    names = mvNames(performance.getEntriesByType('navigation')).concat(names);
+    tell();
+  }, { once: true });
+}
+
 function mvLoad(settings, version) {
   var fellBack = false;
   function fallBack(error) {
@@ -96,6 +134,7 @@ function mvLoad(settings, version) {
   // calls this), since its install would compete with that start.
   mvLoad(settings, version);
   if (workers && version) {
+    mvKeepVisit(workers);
     window.mvStarted = function () {
       window.mvStarted = undefined;
       mvNoteBuild().then(function () {

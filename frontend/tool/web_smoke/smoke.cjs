@@ -13,7 +13,8 @@
 // reloads itself for the new one when it is resumed (once, never in a loop,
 // even when the shell it reloads into is still the old one); and Vercel's two
 // scripts (recorded copies, vercel/) send a table link's route pattern, never
-// its code, in their bodies or their Referer. The phones the WebAssembly build is
+// its code, in their bodies or their Referer; and a picture still on its way as the first
+// visit's worker takes the page is kept as the others are. The phones the WebAssembly build is
 // not for, a WebAssembly build that fails to start, and a phone that held main's
 // JavaScript-only deploy: fallback.cjs.
 //
@@ -43,6 +44,11 @@ const build = path.resolve(process.argv[2] || 'build/web');
 // the browser runs it, JavaScript (main.dart.js) elsewhere (tool/vercel_build.sh).
 const CODE = ['main.dart.js', 'main.dart.mjs', 'main.dart.wasm'];
 const SCRIPTS = ['main.dart.js', 'main.dart.mjs'];
+// A picture and a font a first visit loads, which B changes, and the drawing engine, which it does not.
+const CHANGED = ['assets/assets/skins/shadow_paper/scenes/street_door.webp', 'assets/assets/fonts/gloock/Gloock-Regular.ttf'];
+const engine = '/canvaskit/skwasm.wasm';
+// A picture 01 loads ahead, after its first frame.
+const LATE = '/assets/assets/skins/shadow_paper/layers/night_village/clouds_cream.webp';
 for (const name of CODE) {
   if (!fs.existsSync(path.join(build, name))) {
     console.error(`web-smoke: no ${name} in ${build} (a --wasm build: tool/web_smoke/run.sh)`);
@@ -75,28 +81,29 @@ function swap(bytes, from, to) {
   parts.push(bytes.subarray(at));
   return Buffer.concat(parts);
 }
-function deploy(name, version, commit, appCommit = commit) {
+function deploy(name, version, commit, appCommit = commit, changed = []) {
   const dir = path.join(root, name);
   fs.cpSync(build, dir, { recursive: true });
   const worker = path.join(dir, 'flutter_service_worker.js');
   let text = fs.readFileSync(worker, 'utf8');
-  for (const code of CODE) {
+  for (const code of [...CODE, ...changed]) {
     const file = path.join(dir, code);
     fs.writeFileSync(file, swap(fs.readFileSync(file), Buffer.from(COMMIT_A), Buffer.from(appCommit)));
     if (SCRIPTS.includes(code)) fs.appendFileSync(file, `\n;window.mvBuild=${JSON.stringify(name)};\n`);
+    if (changed.includes(code)) fs.appendFileSync(file, '\n');
     const key = code.replace(/\./g, '\\.');
     text = text.replace(new RegExp(`"${key}": "[0-9a-f]+"`), `"${code}": "${md5(file)}"`);
   }
-  fs.writeFileSync(worker, text);
   fs.writeFileSync(path.join(dir, 'commit.txt'), `${commit}\n`);
   const index = path.join(dir, 'index.html');
   fs.writeFileSync(
     index,
     fs.readFileSync(index, 'utf8').replace(/var version = "\d+"/, `var version = "${version}"`),
   );
+  fs.writeFileSync(worker, text.replace(/"(\/|index\.html)": "[0-9a-f]+"/g, (_, page) => `"${page}": "${md5(index)}"`));
 }
 deploy('A', '1111', COMMIT_A);
-deploy('B', '2222', COMMIT_B);
+deploy('B', '2222', COMMIT_B, COMMIT_B, CHANGED);
 deploy('C', '3333', COMMIT_B, COMMIT_A);
 deploy('M', '5555', COMMIT_A);
 fallback.asMain(path.join(root, 'M'));
@@ -105,6 +112,14 @@ let current = 'A';
 // The app's code sent in full (a 304 is not) since the last ask, to the page or its worker.
 let sent = [];
 const codeSent = () => sent.splice(0).sort();
+// Every file asked for since the last ask, unchanged or not, and a deploy that lands as
+// the worker's script is asked for (step 6b).
+let asked = [];
+let lands = null;
+// The network is gone: every request is dropped.
+let unreachable = false;
+// A file answered late: given a path, what its answer waits for (step 11).
+let slow = null;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
@@ -118,8 +133,10 @@ const vercelScripts = {
   '/_vercel/insights/script.js': path.join(__dirname, 'vercel', 'insights.js'),
 };
 const vercelSent = [];
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  if (unreachable) return req.socket.destroy();
   const url = decodeURIComponent(req.url.split('?')[0]);
+  if (slow) await slow(url);
   if (url.startsWith('/_vercel/')) {
     if (vercelScripts[url]) {
       res.writeHead(200, { 'Content-Type': 'text/javascript' });
@@ -136,6 +153,8 @@ const server = http.createServer((req, res) => {
     });
     return undefined;
   }
+  asked.push(url);
+  if (lands && url === '/flutter_service_worker.js') [current, lands] = [lands, null];
   const dir = path.join(root, current);
   const isFile = (p) => {
     const file = path.join(dir, p === '/' ? 'index.html' : p);
@@ -181,6 +200,8 @@ async function open(context, url, label) {
   page.on('console', (m) => logs.push(m.text().slice(0, 120)));
   const fetched = [];
   page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+  const answered = new Set();
+  page.on('response', (r) => answered.add(new URL(r.url()).pathname));
   // Page loads of the tab itself (the worker's own network fetch of the page,
   // which the server sees, is not one: the reload no longer drops the worker).
   const navigations = { count: 0 };
@@ -216,7 +237,7 @@ async function open(context, url, label) {
   console.log(`     ${label}: ${painted ? `first frame in ${Date.now() - started} ms` : 'no first frame'}, ` +
     `build ${state.build}, served by the worker: ${state.controlled}, isolated ${state.isolated}, ${state.drawing}, ` +
     `code [${code.join(', ')}]`);
-  return { page, painted, errors, navigations, code, ...state };
+  return { page, painted, errors, navigations, code, answered, ...state };
 }
 
 // The default app: WebAssembly drawing on its own thread, which needs the page
@@ -241,6 +262,49 @@ async function resume(page) {
     set('hidden');
     set('visible');
   });
+}
+
+// The names in the worker's cache once it holds all that [wanted] names, asked each time (a page
+// goes on loading), and neither has grown for a second, each with whether it is, byte for byte,
+// the file of the deploy [deployed]. One that never comes is a failure.
+async function kept(page, wanted, deployed) {
+  let last = '';
+  let missing = [];
+  for (let i = 0; i < 60; i++) {
+    const files = await page.evaluate(async () => {
+      if (!(await caches.has('flutter-app-cache'))) return {};
+      const cache = await caches.open('flutter-app-cache');
+      const files = {};
+      for (const request of await cache.keys()) {
+        const sum = await crypto.subtle.digest('SHA-256', await (await cache.match(request)).arrayBuffer());
+        files[new URL(request.url).pathname] = Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      return files;
+    });
+    const names = wanted();
+    const now = [...Object.keys(files).sort(), '', ...names].join();
+    missing = names.filter((name) => !(name in files));
+    if (missing.length === 0 && now === last) {
+      return new Map(Object.entries(files).map(([file, sum]) => {
+        const bytes = fs.readFileSync(path.join(root, deployed, file === '/' ? 'index.html' : file));
+        return [file, sum === crypto.createHash('sha256').update(bytes).digest('hex')];
+      }));
+    }
+    last = now;
+    await page.waitForTimeout(1000);
+  }
+  check(false, `the worker's files are all in within a minute (missing: ${missing.join(', ')})`);
+  return new Map();
+}
+
+// After a release to B the phone holds B's picture and font, and no file that is not B's.
+async function allOfB(page, what) {
+  const all = [...CHANGED.map((file) => `/${file}`), engine];
+  const files = await kept(page, () => all, 'B');
+  const wrong = [...files].filter(([, same]) => !same).map(([file]) => file);
+  const missing = all.filter((file) => !files.has(file));
+  check(wrong.length === 0 && missing.length === 0,
+    `${what} holds all of the new build and none of the old (old: ${wrong.join(', ')}; missing: ${missing.join(', ')})`);
 }
 
 async function liveBuild(page, want, ms = 30000) {
@@ -276,7 +340,24 @@ async function liveBuild(page, want, ms = 30000) {
     check(firstCode.join() === 'main.dart.mjs,main.dart.wasm',
       `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
     check(first.errors.length === 0, `no page errors on the first visit ${first.errors.join(' | ')}`);
+    const listed = fs.readFileSync(path.join(root, 'A', 'flutter_service_worker.js'), 'utf8');
+    const askedFor = () => [...new Set([...asked, LATE])].filter((file) => !['/', '/index.html'].includes(file) && listed.includes(`"${file.slice(1)}": "`));
+    let loaded = new Set();
+    const firstKept = await kept(first.page, () => [...(loaded = new Set(askedFor()))], 'A');
+    const pageLoaded = [...loaded].filter((file) => first.answered.has(file));
+    check(firstKept.has(engine) && [...firstKept.values()].every(Boolean),
+      `the worker then keeps what that visit loaded, as it was sent (${firstKept.size} files)`);
+    check(CHANGED.every((file) => firstKept.has(`/${file}`)), '...the picture and the font the next deploy changes among them');
+    check(!firstKept.has('/main.dart.js'), '...and not the build the phone does not run');
     await first.page.close();
+
+    // 1b. The same evening with no network: the address opens the app from the phone.
+    unreachable = true;
+    const offline = await open(context, url, 'no network, after a first visit').catch((e) => ({ why: e.message.split('\n')[0] }));
+    check(offline.painted === true && offline.build === 'A', `...and it opens with no network (${offline.why ?? offline.build})`);
+    await Promise.all(context.pages().map((page) => page.close()));
+    unreachable = false;
+    asked = [];
 
     // 2. A return: the worker serves it.
     const back = await open(context, url, 'return');
@@ -284,12 +365,22 @@ async function liveBuild(page, want, ms = 30000) {
     check(back.controlled, 'a return is served by the service worker');
     onItsThread(back, 'a return through the worker');
     check(back.errors.length === 0, `no page errors on the return ${back.errors.join(' | ')}`);
-
+    let unasked = pageLoaded;
+    for (let i = 0; i < 120 && unasked.length; i++) {
+      unasked = pageLoaded.filter((file) => !back.answered.has(file));
+      if (unasked.length) await back.page.waitForTimeout(500);
+    }
+    check(pageLoaded.includes(LATE) && unasked.length === 0,
+      `a return loads the ${pageLoaded.length} files the first visit's page loaded (not yet: ${unasked.join(', ')})`);
+    const reasked = asked.filter((file) => loaded.has(file));
+    check(loaded.has(engine) && reasked.length === 0,
+      `a return asks again for none of the ${loaded.size} files the first visit loaded (${reasked.join(', ')})`);
     await back.page.close();
 
     // 3. A deploy: B served in A's place. Its first open runs B.
     current = 'B';
     codeSent();
+    asked = [];
     const deployed = await open(context, url, 'first open after a deploy');
     const newCode = codeSent();
     check(newCode.join() === 'main.dart.mjs,main.dart.wasm',
@@ -297,6 +388,8 @@ async function liveBuild(page, want, ms = 30000) {
     check(deployed.painted && deployed.build === 'B', 'the first open after a deploy runs the new build');
     check(deployed.errors.length === 0, `no page errors after the deploy ${deployed.errors.join(' | ')}`);
     onItsThread(deployed, 'the first open after a deploy');
+    await allOfB(deployed.page, 'a phone that kept files, after a deploy,');
+    check(!asked.includes(engine), '...and does not ask again for a file the deploy left as it was');
     await deployed.page.close();
 
     // 4. And it stays the new build, served by the new worker.
@@ -394,6 +487,21 @@ async function liveBuild(page, want, ms = 30000) {
     check(linked.errors.length === 0, `no page errors on that visit ${linked.errors.join(' | ')}`);
     await fresh.close();
 
+    // 6b. A deploy lands between a first visit's page and its worker: the page is A's, the
+    // worker B's, and it keeps no file of A's that B changed.
+    const between = await browser.newContext();
+    current = 'A';
+    lands = 'B';
+    const early = await open(between, url, 'a first visit on A as B is deployed');
+    const mixed = await kept(early.page, () => [engine], 'B');
+    check(early.build === 'A' && lands === null && mixed.has(engine) && [...mixed.values()].every(Boolean),
+      `the new worker keeps only its own build's files (${[...mixed].filter(([, same]) => !same).map(([file]) => file).join(', ')})`);
+    await early.page.close();
+    const after = await open(between, url, 'that phone comes back');
+    check(after.painted && after.build === 'B', 'that phone comes back to the new build');
+    await allOfB(after.page, 'that phone');
+    await between.close();
+
     // 8-10. The phones the WebAssembly build is not for, a WebAssembly build that
     // fails to start, a phone on main's JavaScript-only deploy (fallback.cjs).
     await fallback.rows({
@@ -443,6 +551,29 @@ async function liveBuild(page, want, ms = 30000) {
     );
     if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(all));
     await phone.close();
+
+    // 11. A picture still on its way as the worker takes the page: the worker's script waits
+    // until the picture is asked for, the picture until the worker holds the page.
+    const slowly = await browser.newContext();
+    await slowly.addInitScript(() => {
+      navigator.serviceWorker?.addEventListener('controllerchange', () => setTimeout(() => { window.mvTaken = true; }));
+    });
+    current = 'A';
+    let wanted;
+    let arrive;
+    const isWanted = new Promise((done) => { wanted = done; });
+    const mayArrive = new Promise((done) => { arrive = done; });
+    slow = (file) => {
+      if (file === LATE) wanted();
+      return file === LATE ? mayArrive : file === '/flutter_service_worker.js' ? isWanted : undefined;
+    };
+    const waiting = await open(slowly, url, 'a first visit, one picture slow');
+    const taken = await waiting.page.waitForFunction(() => window.mvTaken, null, { timeout: 30000 }).then(() => true, () => false);
+    arrive();
+    slow = null;
+    check(taken && (await kept(waiting.page, () => [LATE], 'A')).get(LATE) === true,
+      `a picture that arrives after the worker took the page is kept too (taken: ${taken})`);
+    await slowly.close();
   } finally {
     await browser.close();
     server.close();

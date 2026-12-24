@@ -150,20 +150,29 @@ class AuthenticatedClient {
     );
   }
 
+  static Options _through(Door door) =>
+      Options(extra: {AuthInterceptor.door: door});
+
   /// The writes take the [Door] (`core/requests/player_request.dart`): the
   /// one door every request a player's tap makes goes through.
   Future<Response<T>> post<T>(Door door, String path, {Object? data}) {
     door.require('POST $path');
-    return inThisTask(() => _dio.post<T>(path, data: data));
+    return inThisTask(
+      () => _dio.post<T>(path, data: data, options: _through(door)),
+    );
   }
 
   Future<Response<T>> patch<T>(Door door, String path, {Object? data}) {
     door.require('PATCH $path');
-    return inThisTask(() => _dio.patch<T>(path, data: data));
+    return inThisTask(
+      () => _dio.patch<T>(path, data: data, options: _through(door)),
+    );
   }
 
   Future<Response<T>> delete<T>(Door door, String path, {Object? data}) {
     door.require('DELETE $path');
-    return inThisTask(() => _dio.delete<T>(path, data: data));
+    return inThisTask(
+      () => _dio.delete<T>(path, data: data, options: _through(door)),
+    );
   }
 }

@@ -16,6 +16,7 @@ the phone stays out of the way unless it is needed.
 - 3 to 10 players, about 10 minutes a game.
 - Guests only. No accounts.
 - Version 1 is for phones held upright, including a phone's browser. On a wider screen the phone layout is shown centered. Tablet and landscape layouts are later.
+  A phone held sideways shows one screen over the whole app, "Turn your phone"; upright again, the player is where they were.
 
 ## 2. The look
 
@@ -48,7 +49,7 @@ Rules for the look:
 
 ### Role art
 
-All 12 role pictures are generated from one style reference (`docs/design/README.md`, "How the art was made"), then
+All 12 role pictures are generated from one style reference (`docs/design/art/roles/PROVENANCE.md`), then
 one illustrator tidies the set so they look like one hand made them.
 
 ## 3. Rules every screen follows
@@ -126,7 +127,7 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 
 ## 7. Sound
 
-- **No narrator voice in version 1.** The narrator's lines appear as text.
+- **No narrator in version 1**, neither a voice nor lines on the screen.
 - The design keeps one narrator slot so a single voice can be added later. When it is, it plays from the host's phone only and its lines contain no player names.
 - No sound effect or vibration may reveal who acted (rule 3).
 

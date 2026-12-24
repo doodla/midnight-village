@@ -66,6 +66,14 @@ const inventory = <PartEntry>[
         'plain serif words in full ink, no underline, no paper; dims when pressed',
   ),
   PartEntry(
+    'SoundSwitch',
+    'primitives/sound_switch.dart',
+    part: PaperPart.scrap,
+    plain: 'the loudspeaker in the ground\'s ink, no paper',
+    paper:
+        'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',
@@ -378,7 +386,7 @@ const inventory = <PartEntry>[
     'primitives/viewfinder.dart',
     plain: 'a paper window with four corners; a closed one is outlined',
     paper:
-        'the same window; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
+        'the same window in a torn frame; a closed one is a recess of paper (the corners are a drawing, allowed: `Drawn.scanner`)',
   ),
   // ---- The end board
   PartEntry(
@@ -500,6 +508,13 @@ const inventory = <PartEntry>[
     paper:
         'the paper lantern, lit with a warm glow laid on with the screen blend; unlit, the same lantern with no glow',
   ),
+  PartEntry(
+    'FriendHouse',
+    'village/friend_house.dart',
+    plain: 'the same house: pictures of the art set',
+    paper:
+        'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
+  ),
 ];
 
 /// Files in `primitives/` that are not a component a player sees as one: what
@@ -531,7 +546,6 @@ const notAComponent = <String, String>{
   'primitives/deckled_paper.dart':
       'the paper decoration helper `PaperPiece` uses',
   'primitives/drawn.dart': 'the allow-list of drawings',
-  'primitives/faint_art.dart': 'a faint picture behind a screen',
   'primitives/fit_line.dart': 'text fitting; draws only words',
   'primitives/finger_hold.dart':
       'a hold timed from the finger; a gesture, draws nothing',

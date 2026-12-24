@@ -112,6 +112,19 @@ class GameHooks:
         table goes."""
         return set()
 
+    def lock_games(self, lobby, username_prefix: str = "") -> set[int]:
+        """Lock the row of every game of this table, before anything of theirs is
+        deleted with it: whatever is under way in one of them has ended by then, and
+        whatever comes after finds no game. Returns ``played_user_ids``, which is
+        all a game without this hook does. The caller holds the Lobby row and no game
+        of the table is running."""
+        return self.played_user_ids(lobby, username_prefix)
+
+    def in_running_game(self, user_id: int, since: datetime) -> bool:
+        """Whether the user was dealt into a game that still runs, at any table active
+        since ``since``, and whether or not they have left that table."""
+        return False
+
 
 _NO_GAME = GameHooks()
 _registry: dict[str, GameHooks] = {}
@@ -130,3 +143,9 @@ def hooks_for(lobby) -> GameHooks:
 def hooks_for_type(game_type: str) -> GameHooks:
     """The hooks registered for a ``game_type`` (do-nothing hooks if none)."""
     return _registry.get(game_type, _NO_GAME)
+
+
+def in_running_game(user_id: int, since: datetime) -> bool:
+    """Whether the user plays in a running game of any game app
+    (``GameHooks.in_running_game``)."""
+    return any(hooks.in_running_game(user_id, since) for hooks in _registry.values())
