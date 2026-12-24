@@ -152,6 +152,9 @@ class AuthRepository {
     return owner == null || '$owner' == '${user.id}';
   }
 
+  /// Whether this device holds a complete pair of tokens.
+  Future<bool> get hasAccount => _tokenStorage.hasTokens;
+
   /// Creates a guest account and stores tokens.
   ///
   /// [displayName] is optional - server generates one if not provided.

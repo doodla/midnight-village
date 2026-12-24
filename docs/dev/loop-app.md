@@ -13,7 +13,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 6 | The network's return or change reopens the socket at once (`reopenOnNetworkReturn`); one still opening is really given up (`LiveWebSocketChannel`) | A deal seen after about 33 s | 0.2 to 1.1 s | A dead socket looks open. Chrome opens no second socket to an address while a first is opening, and the package closes one only once open (`hung_socket.test.cjs` holds it). Not tried on a real phone. |
 | 7 | Play again moves a phone whose game has not loaded (`_seatBackAtTable`) | 15.5 to 28.7 s | 0.4 to 0.5 s | The table's code comes from the seat, not the first `/me/`. An event that threw cost only itself. |
 | 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
-| 11 | A new name that fails leaves the player signed in as they were, so "Try again" sends it again (`AuthNotifier.createGuest`) | "Try again" after a failed new name sent nothing, 0 of 3 ways in | 3 of 3, after three failures each | The failure signed the player out of the app while their account was still saved, and the guard of a saved account then refused in silence. Widget tests only; not tried on a real phone. |
+| 11 | "Try again" after a new name that failed sends it again (`AuthNotifier._kept`); what the server says late of a replaced sign-in changes nothing saved (`AuthInterceptor`) | "Try again" after a failed new name sent nothing, 0 of 3 ways in; a renewal of the old sign-in landing after the new account wrote over it | 3 of 3, after three failures each; the new account stays | The failure forgot whose account the device still held, and the guard of a saved account refused in silence. Staying signed in while the name is out was tried: a phone that woke meanwhile renewed the old sign-in over the new one. Widget tests only; not tried on a real phone. |
 
 ## Candidates
 
@@ -57,6 +57,9 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
 13. **In Chrome a tap nobody answers waits 20 s, not 10.** `dio_web_adapter` 2.2.2 allows a request connect plus receive
    time, and its own 10 s connect timer stops when a body starts to go up; a GET, with none, still ends at 10 s. The
    server's limits are set for the 10 s (`backend/apps/core/channel_layer.py`). Read in the package, not timed.
+14. **Two tabs, a new name in each at once**: the later answer replaces the other's account. And a phone left with one
+   account's tokens under another's name (the renewal above, before round 11) is asked for by the tokens until it takes
+   a new name. Both seen in a test only.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms

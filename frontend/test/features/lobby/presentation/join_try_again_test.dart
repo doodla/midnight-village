@@ -120,18 +120,13 @@ List<Object?> _namesAsked(TableSetup setup) => [
 AuthState _auth(WidgetTester tester, TableSetup setup) =>
     setup.container(tester).read(authProvider);
 
-void _expectAnn(WidgetTester tester, TableSetup setup) {
-  expect(
-    _auth(tester, setup),
-    isA<AuthAuthenticated>().having((a) => a.user.id, 'who', _ann),
-  );
-  expect(setup.saved, {
-    'access_token': _tokenOf(_ann),
-    'refresh_token': 'saved-refresh',
-    'user_id': '$_ann',
-    'display_name': 'Ann',
-  });
-}
+/// Ann's account is still this device's own.
+void _expectAnnKept(TableSetup setup) => expect(setup.saved, {
+  'access_token': _tokenOf(_ann),
+  'refresh_token': 'saved-refresh',
+  'user_id': '$_ann',
+  'display_name': 'Ann',
+});
 
 void main() {
   group('a saved account, another name typed, the server out of reach', () {
@@ -148,7 +143,7 @@ void main() {
           expect(said(BannerCopy.notSent), findsOneWidget);
           if (failed < 3) await _press(tester, setup, BannerCopy.tryAgain);
         }
-        _expectAnn(tester, setup);
+        _expectAnnKept(setup);
 
         _up(setup, way);
         await _press(tester, setup, BannerCopy.tryAgain);
@@ -174,7 +169,7 @@ void main() {
       await tester.pump(AuthenticatedClient.timeout);
       await setup.settle(tester);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      _expectAnn(tester, setup);
+      _expectAnnKept(setup);
 
       setup.http.stopHolding(method: 'POST', path: _guest);
       await _press(tester, setup, BannerCopy.tryAgain);
@@ -250,30 +245,53 @@ void main() {
 
       expect(_namesAsked(setup), ['Bob']);
       expect(setup.count('POST', '/lobbies/'), 1);
-      _expectAnn(tester, setup);
+      _expectAnnKept(setup);
+      expect(
+        _auth(tester, setup),
+        isA<AuthAuthenticated>().having((a) => a.user.id, 'who', _ann),
+      );
       await setup.close(tester);
     });
 
-    testWidgets('01 stays as it was: the typed name, the last game, and '
-        'nothing read again', (tester) async {
-      final setup = await _open(tester, lastWon: true);
+    testWidgets('01 stays as it was: the typed name, and nothing read again', (
+      tester,
+    ) async {
+      final setup = await _open(tester);
       _down(setup);
       final view = tester.state(find.byType(JoinView));
       final reads = setup.count('GET', '/me/table/');
-      final games = setup.count('GET', '/onuw/me/recent-games/');
       await _typeName(tester, 'Bob');
       await _go(tester, setup, _Way.start);
 
       expect(tester.state(find.byType(JoinView)), same(view));
       expect(find.text('Bob'), findsOneWidget);
-      expect(tester.widget<JoinView>(find.byType(JoinView)).lastWon, isTrue);
       expect(setup.count('GET', '/me/table/'), reads);
-      expect(setup.count('GET', '/onuw/me/recent-games/'), games);
       await setup.close(tester);
     });
 
-    testWidgets('a name the server refuses leaves them signed in too, and '
-        '"Try again" sends it again', (tester) async {
+    testWidgets('made after a failure, with no seat yet: the last game of the '
+        'account before is not said of the new one', (tester) async {
+      final setup = await _open(tester, lastWon: true);
+      bool? lastWon() => tester.widget<JoinView>(find.byType(JoinView)).lastWon;
+      expect(lastWon(), isTrue);
+      _down(setup);
+      await _typeName(tester, 'Bob');
+      await _go(tester, setup, _Way.start);
+
+      _up(setup, _Way.start);
+      setup.http
+        ..answerEach(method: 'POST', path: '/lobbies/', answer: (_) {})
+        ..answer('POST', '/lobbies/', 'Server Error', status: 503)
+        ..answer('GET', '/onuw/me/recent-games/', 'Server Error', status: 503);
+      await _press(tester, setup, BannerCopy.tryAgain);
+
+      expect(setup.saved['display_name'], 'Bob');
+      expect(lastWon(), isNull);
+      await setup.close(tester);
+    });
+
+    testWidgets('a name the server refuses leaves their account kept too, '
+        'and "Try again" sends it again', (tester) async {
       final setup = await _open(tester);
       setup.http.answer(
         'POST',
@@ -284,11 +302,11 @@ void main() {
       await _typeName(tester, 'Bob');
       await _go(tester, setup, _Way.start);
       expect(said(BannerCopy.notSent), findsOneWidget);
-      _expectAnn(tester, setup);
+      _expectAnnKept(setup);
 
       await _press(tester, setup, BannerCopy.tryAgain);
       expect(_namesAsked(setup), ['Bob', 'Bob']);
-      _expectAnn(tester, setup);
+      _expectAnnKept(setup);
       await setup.close(tester);
     });
   });

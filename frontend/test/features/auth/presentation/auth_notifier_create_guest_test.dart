@@ -12,8 +12,8 @@ import 'package:mocktail/mocktail.dart';
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
 
-// A new account the server made and this device could not save. Whoever's
-// tokens are left is who is signed in, and the next try is sent.
+// A new account the server made and this device could not save: the next try
+// is sent.
 
 class _Storage extends Mock implements FlutterSecureStorage {
   _Storage(this.values) {
@@ -42,14 +42,9 @@ class _Storage extends Mock implements FlutterSecureStorage {
 }
 
 void main() {
-  for (final (full, stillAnn) in [
-    ('access_token', true),
-    ('refresh_token', false),
-    ('user_id', false),
-  ]) {
-    test('the new account\'s $full cannot be saved: '
-        '${stillAnn ? 'still signed in as before' : 'signed out'}, and the '
-        'next try is sent and works', () async {
+  for (final full in ['access_token', 'refresh_token', 'user_id']) {
+    test('the new account\'s $full cannot be saved: the next try is sent and '
+        'works', () async {
       final http = MockHttpClient()
         ..answer(
           'POST',
@@ -86,11 +81,8 @@ void main() {
           .createGuest(Door.forTest(), displayName: 'Ana');
 
       storage.full = full;
-      await expectLater(make(), throwsA(isA<GuestNotMade>()));
-      expect(
-        container.read(authProvider),
-        stillAnn ? isA<AuthAuthenticated>() : isA<AuthError>(),
-      );
+      expect(await make(), isTrue, reason: 'it was sent');
+      expect(container.read(authProvider), isA<AuthError>());
 
       storage.full = null;
       expect(await make(), isTrue);

@@ -92,28 +92,38 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
       return handler.next(err);
     }
 
-    final String newAccess;
+    final HeldTokens renewed;
     try {
-      newAccess = await _renew(refreshToken);
+      renewed = await _renew(refreshToken);
     } on DioException catch (renewal) {
-      if (renewal.response?.statusCode == 401) return _refused(err, handler);
+      if (renewal.response?.statusCode == 401) {
+        return _refused(err, handler, refreshToken);
+      }
       return handler.next(_unanswered(err, renewal));
     } catch (unreadable) {
       return handler.next(_unanswered(err, unreadable));
     }
 
-    err.requestOptions.headers['Authorization'] = 'Bearer $newAccess';
+    err.requestOptions.headers['Authorization'] = 'Bearer ${renewed.access}';
     try {
       return handler.resolve(await _retryFetch(err.requestOptions));
     } on DioException catch (retryErr) {
-      if (retryErr.response?.statusCode == 401) return _refused(err, handler);
+      if (retryErr.response?.statusCode == 401) {
+        return _refused(err, handler, renewed.refresh!);
+      }
       return handler.next(retryErr);
     } catch (unreadable) {
       return handler.next(_unanswered(err, unreadable));
     }
   }
 
-  Future<String> _renew(String refreshToken) async {
+  /// Whether the saved sign-in is still the one with [refreshToken]: a new
+  /// name's account, or another tab's, may have taken its place while the
+  /// server answered. What the server says of the old one is not about it.
+  Future<bool> _isStill(String refreshToken) async =>
+      await _tokenStorage.refreshToken == refreshToken;
+
+  Future<HeldTokens> _renew(String refreshToken) async {
     final response = await _unauthenticatedClient.post<Map<String, dynamic>>(
       '/auth/token/refresh/',
       data: {'refresh': refreshToken},
@@ -122,18 +132,24 @@ class AuthInterceptor extends QueuedInterceptorsWrapper {
     // The refresh token is rotated: both come back.
     final data = response.data!;
     final access = data['access'] as String;
-    await _tokenStorage.saveTokens(
-      accessToken: access,
-      refreshToken: data['refresh'] as String,
-    );
-    return access;
+    final refresh = data['refresh'] as String;
+    if (!await _isStill(refreshToken)) {
+      throw StateError('Another sign-in took this one\'s place');
+    }
+    await _tokenStorage.saveTokens(accessToken: access, refreshToken: refresh);
+    return (access: access, refresh: refresh);
   }
 
-  /// The server refused the saved sign-in itself: signed out.
+  /// The server refused the sign-in with [refreshToken] itself: signed out,
+  /// unless another has taken its place.
   Future<void> _refused(
     DioException err,
     ErrorInterceptorHandler handler,
+    String refreshToken,
   ) async {
+    if (!await _isStill(refreshToken)) {
+      return handler.next(_unanswered(err, 'another sign-in took its place'));
+    }
     await _tokenStorage.deleteTokens();
     _onAuthFailure();
     handler.next(err);
