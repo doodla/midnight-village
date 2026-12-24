@@ -174,15 +174,25 @@ List<String> apartProblems(Apart apart) {
 /// open sheet is not the screen's main action while the sheet is up): its
 /// amber [PrimaryButton]; on a screen the kit gives none (01's Join and
 /// Start), its [SecondaryButton]s. A waiting or done button does not act; a
-/// button a lazy list never built is not here: a state that needs one fails.
+/// button a lazy list never built is not here, nor one faded right out: a
+/// state that needs one fails.
 List<Element> actingMainButtons() {
   bool front(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
   List<Element> acting(Type type) => [
     for (final e in find.byType(type).evaluate())
-      if (isAction(e.widget) && front(e)) e,
+      if (isAction(e.widget) && front(e) && !fadedOut(e)) e,
   ];
   final amber = find.byType(PrimaryButton).evaluate().where(front);
   return amber.isNotEmpty ? acting(PrimaryButton) : acting(SecondaryButton);
+}
+
+/// A fade over [element] is at nothing: no one sees it.
+bool fadedOut(Element element) {
+  for (var up = element.renderObject; up != null; up = up.parent) {
+    if (up is RenderAnimatedOpacity && up.opacity.value == 0) return true;
+    if (up is RenderOpacity && up.opacity == 0) return true;
+  }
+  return false;
 }
 
 /// A finger at the centre of [element] reaches it: nothing lies over it.
