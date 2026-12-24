@@ -137,7 +137,8 @@ The Minion has unique win conditions:
 | Werewolves among players, a Werewolf dies | No (loses with Werewolf team) |
 | Minion dies but no Werewolf dies | Yes (Werewolf team still wins) |
 | No Werewolves among players, a non-Minion/non-Doppelganger-as-Minion, non-Tanner player dies | Yes |
-| No Werewolves among players, only the Tanner dies | No (**decided 18 Nov 2026:** the Tanner wins alone. If another non-Minion dies too, the Minion wins beside the Tanner) |
+| No Werewolves among players, only the Tanner dies | No (**decided 18 Nov 2026:** the Tanner wins alone) |
+| No Werewolves among players, the Tanner and another non-Minion die | Yes, beside the Tanner (what the server does; written down 24 Dec 2026) |
 | No Werewolves among players, only Minion dies | No |
 | No Werewolves among players, no one dies | No (Village wins) |
 

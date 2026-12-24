@@ -127,7 +127,7 @@ The official rulebook uses specific language to indicate whether each role's act
 | Doppelganger follow-up | **As the copied role** | "Do it now" (imperative) | Only the Drunk's is mandatory |
 
 **Note on Doppelganger follow-up optionality:** the rulebook is unclear (the base game says "do it now", Daybreak "may").
-Decided: she inherits the copied role's optionality.
+The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may be left undone, the Drunk must swap.
 
 In the digital implementation, optional actions can be submitted as a "skip" (or allowed to time out).
 Mandatory actions should be enforced — the client must submit a valid action before the timer expires.
