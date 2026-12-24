@@ -99,11 +99,6 @@ def assert_in_wake_order(steps: list[dict[str, Any]]) -> None:
     assert keys == sorted(keys), keys
 
 
-def holder_roles(result: dict[str, Any]) -> list[str]:
-    """The roles the players hold at the end, by seat."""
-    return [result["final"].player_roles[uid] for uid in result["ids"]]
-
-
 @pytest.mark.parametrize("game", GAMES, ids=[f"game_{g['num']}" for g in GAMES])
 def test_timeline_matches_reference_games(game: dict) -> None:
     ch = dict(game["ch"])

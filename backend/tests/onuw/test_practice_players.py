@@ -58,21 +58,6 @@ LENGTHS = {
     "night_doppelganger_window_seconds": 0,
 }
 
-ROLE_NAMES = {
-    "Werewolf",
-    "Minion",
-    "Mason",
-    "Seer",
-    "Robber",
-    "Troublemaker",
-    "Drunk",
-    "Insomniac",
-    "Hunter",
-    "Tanner",
-    "Doppelganger",
-    "Villager",
-}
-
 
 _people_made = iter(range(1, 10_000))
 

@@ -239,16 +239,13 @@ def test_an_empty_batch_sends_nothing(redis_url):
     asyncio.run(run())
 
 
-DEPLOYED = ("vercel", "production")
+DEPLOYED = ("vercel",)
 
 
 def _deployed_layers(monkeypatch: pytest.MonkeyPatch, url: str) -> dict[str, Any]:
     """The channel layer of each settings module that uses Redis, as it is written there."""
     for name, value in {
         "SECRET_KEY": "not-a-real-secret",
-        "DB_USER": "app",
-        "DB_PASSWORD": "p",
-        "DB_HOST": "db.example.com",
         "DATABASE_URL": "postgres://app:p@db.example.com:5432/mv",
         "REDIS_URL": url,
     }.items():

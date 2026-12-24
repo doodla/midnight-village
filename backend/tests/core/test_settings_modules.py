@@ -19,9 +19,6 @@ from config.settings import base
 
 NEEDED = {
     "SECRET_KEY": "not-a-real-secret",
-    "DB_USER": "app",
-    "DB_PASSWORD": "p",
-    "DB_HOST": "db.example.com",
     "DATABASE_URL": "postgres://app:p@db.example.com:5432/mv",
     "REDIS_URL": "redis://cache.example.com:6379",
 }
