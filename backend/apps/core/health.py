@@ -4,7 +4,7 @@
 
     {"status": "ok", "commit": "<sha>", "database": "ok", "redis": "ok"}
 
-with 200 when every part is ok and 503 when one is ``"failed"``. It says no more of them:
+with 200 when every part is ok and 503 when one is ``"failed"``. It says nothing else:
 no error text, no host, no timing (the reason is logged on the server). ``redis`` is
 ``"not used"`` where the channel layer is in memory (development, tests).
 
@@ -16,14 +16,10 @@ reader that does not know it needs nothing new.
 Each part runs on its own thread with its own connection and has ``TIMEOUT`` seconds;
 a part that does not answer in time is ``"failed"`` and the answer does not wait for it.
 The database part opens a fresh connection (never the request's), runs ``SELECT 1`` and
-closes it; the Redis part sends one ``PING`` on a fresh client. So a call costs two
-connections to the database, one to Redis with one command, and writes nothing. It wakes
-a sleeping Neon compute, which is what the scheduled watch wants to know about
-(docs/dev/deploy-vercel.md, "The watch between merges").
-
-An app that watches the play may add ``last_day`` (``tell_last_day``): a few words on how
-the last day went, read once the database has said ok. It is beside the point of the
-check, so it never makes it ``failed``: in time or not at all (``"not known"``).
+closes it; the Redis part sends one ``PING`` on a fresh client. So a call costs one
+connection each and one Redis command, and writes nothing. It wakes a sleeping Neon
+compute, which is what the scheduled watch wants to know about (docs/dev/deploy-vercel.md,
+"The watch between merges").
 """
 
 from __future__ import annotations
@@ -31,7 +27,6 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as PartTimedOut
 from typing import Any
@@ -46,13 +41,6 @@ logger = logging.getLogger(__name__)
 TIMEOUT = 5.0  # seconds per part: a Neon compute wakes in about one
 
 WHY = ("slow", "slow_query", "refused", "error")
-
-_last_day: Callable[[], dict[str, str]] | None = None
-
-
-def tell_last_day(read: Callable[[], dict[str, str]]) -> None:
-    global _last_day
-    _last_day = read
 
 
 class RefusedError(Exception):
@@ -108,18 +96,9 @@ def redis_answers(url: str) -> bool:
         client.close()
 
 
-def _read_last_day() -> dict[str, str]:
-    from .timers import release_connections
-
-    try:
-        return _last_day() if _last_day else {}
-    finally:
-        release_connections()
-
-
-def deep_health() -> tuple[dict[str, str], dict[str, str] | str]:
-    """{"database": ..., "redis": ...}: each "ok", "failed" or (Redis) "not used", with
-    ``database_why`` when the database failed; and the last day's words."""
+def deep_health() -> dict[str, str]:
+    """{"database": ..., "redis": ...}: each "ok", "failed" or (Redis) "not used"; and
+    ``database_why`` when the database failed."""
     url = redis_url()
     connected = threading.Event()
     parts = {"database": lambda: database_answers(connected)}
@@ -148,13 +127,6 @@ def deep_health() -> tuple[dict[str, str], dict[str, str] | str]:
             result[name] = "failed"
         if name == "database" and result[name] == "failed":
             result["database_why"] = why
-    last_day: dict[str, str] | str = "not known"
-    if result["database"] == "ok":  # one that is down is not asked twice
-        try:
-            left = max(0.0, deadline - time.monotonic())
-            last_day = pool.submit(_read_last_day).result(timeout=left)
-        except Exception as e:
-            logger.warning("deep health: the last day: %s", type(e).__name__)
     pool.shutdown(wait=False, cancel_futures=True)  # never wait for a part that hangs
     result.setdefault("redis", "not used")
-    return result, last_day
+    return result

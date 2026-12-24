@@ -10,7 +10,7 @@ import http.client
 import socket
 import time
 
-from django.db import connection, connections
+from django.db import connections
 from django.db.backends.postgresql.base import DatabaseWrapper
 from django.test import override_settings
 from django.urls import reverse
@@ -26,13 +26,6 @@ from .door import Door
 pytestmark = pytest.mark.integration
 
 ALLOWED = {"ok", "failed", "not used"}
-QUIET = {
-    "game_ended": "no",
-    "server_failures": "none",
-    "requests_failed": "none",
-    "taps_lost": "none",
-    "storage": "plenty",
-}
 SECRET = "postgres://owner:hunter2@db.example.com/live"
 
 
@@ -50,7 +43,6 @@ class TestDeepHealth:
             "commit": "",
             "database": "ok",
             "redis": "not used",
-            "last_day": QUIET,
         }
         assert "no-store" in response["Cache-Control"]
         plain = api_client.get(reverse("core:health-check"))
@@ -69,14 +61,7 @@ class TestDeepHealth:
         assert body["status"] == "failed"
         assert body["database"] == "failed"
         assert body["database_why"] == "error"
-        assert set(body) == {
-            "status",
-            "commit",
-            "database",
-            "database_why",
-            "redis",
-            "last_day",
-        }
+        assert set(body) == {"status", "commit", "database", "database_why", "redis"}
         assert "hunter2" not in response.content.decode()
 
     def test_a_part_that_hangs_is_failed_within_the_limit(
@@ -177,78 +162,12 @@ class TestDeepHealth:
         assert body["redis"] == "failed"
         assert body["database"] == "ok"
         assert "database_why" not in body
-        assert body.pop("last_day") == QUIET
         assert set(body.values()) - {""} <= ALLOWED
 
     def test_a_redis_that_answers_is_ok(self, api_client, monkeypatch):
         monkeypatch.setattr(health, "redis_url", lambda: "redis://example.test:6379/0")
         monkeypatch.setattr(health, "redis_answers", lambda url: True)
         assert deep(api_client).json()["redis"] == "ok"
-
-    def test_a_last_day_that_cannot_be_read_is_not_known_and_fails_nothing(
-        self, api_client, monkeypatch
-    ):
-        def broken():
-            raise RuntimeError(SECRET)
-
-        for read, limit in ((broken, 5.0), (lambda: time.sleep(2) or {}, 0.3)):
-            monkeypatch.setattr(health, "TIMEOUT", limit)
-            monkeypatch.setattr(health, "_last_day", read)
-            response = deep(api_client)
-            assert response.status_code == 200
-            assert response.json()["last_day"] == "not known"
-            assert response.json()["database"] == "ok"
-
-    def test_a_database_that_hangs_is_waited_for_once(self, api_client, monkeypatch):
-        asked = []
-        monkeypatch.setattr(health, "TIMEOUT", 0.4)
-        monkeypatch.setattr(health, "database_answers", lambda _: time.sleep(2) or True)
-        monkeypatch.setattr(health, "_last_day", lambda: asked.append(1) or {})
-        started = time.monotonic()
-        response = deep(api_client)
-        assert time.monotonic() - started < 0.75
-        assert response.json()["last_day"] == "not known"
-        assert asked == []
-
-    def test_a_database_that_is_down_is_not_asked_for_the_last_day(
-        self, api_client, monkeypatch
-    ):
-        def down(_):
-            raise RuntimeError(SECRET)
-
-        asked = []
-        monkeypatch.setattr(health, "database_answers", down)
-        monkeypatch.setattr(health, "_last_day", lambda: asked.append(1) or {})
-        assert deep(api_client).json()["last_day"] == "not known"
-        assert asked == []
-
-    def test_a_slow_database_leaves_the_last_day_only_the_time_that_is_left(
-        self, api_client, monkeypatch
-    ):
-        monkeypatch.setattr(health, "TIMEOUT", 0.6)
-        monkeypatch.setattr(
-            health, "database_answers", lambda _: time.sleep(0.4) or True
-        )
-        monkeypatch.setattr(health, "_last_day", lambda: time.sleep(2) or {})
-        started = time.monotonic()
-        response = deep(api_client)
-        assert time.monotonic() - started < 0.9
-        assert response.json()["last_day"] == "not known"
-
-    def test_the_last_day_leaves_no_connection_open(self, api_client, monkeypatch):
-        used = []
-
-        def reads():
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-            used.append(connections["default"])
-            return QUIET
-
-        monkeypatch.setattr(health, "_last_day", reads)
-        assert deep(api_client).json()["last_day"] == QUIET
-        (theirs,) = used
-        assert theirs is not connections["default"], "another thread's"
-        assert theirs.connection is None
 
 
 OK = (200, b'{"status": "ok", "commit": "", "database": "ok", "redis": "ok"}')

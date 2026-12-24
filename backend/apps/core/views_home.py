@@ -46,18 +46,16 @@ def health_check(request: Request) -> Response:
 
         With ``?deep=1`` it also says whether this build reaches its database and its
         Redis (``apps/core/health.py``): ``"ok"`` or ``"failed"`` per part, 503 when one
-        failed, with a word for why the database did; and how the last day went, in a
-        few words (``last_day``). Without it the answer is as it always was (old callers
-        read only these).
+        failed, with a word for why the database did. Without it the answer is as it
+        always was (old callers read only these).
     """
     commit = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")
     if not request.query_params.get("deep"):
         return Response({"status": "ok", "commit": commit}, status=status.HTTP_200_OK)
-    parts, last_day = deep_health()
+    parts = deep_health()
     healthy = all(v in ("ok", "not used") for v in parts.values())
     response = Response(
-        {"status": "ok" if healthy else "failed", "commit": commit, **parts}
-        | {"last_day": last_day},
+        {"status": "ok" if healthy else "failed", "commit": commit, **parts},
         status=status.HTTP_200_OK if healthy else status.HTTP_503_SERVICE_UNAVAILABLE,
     )
     patch_cache_control(response, no_store=True)
