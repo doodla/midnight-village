@@ -1,5 +1,5 @@
-// The night board's small moments in motion: picking a card, and the clock
-// banner across a window, one PNG per 17 ms step (real speed for a 60 Hz phone) into
+// The night board's small moments in motion: picking a card, a team meeting,
+// and the clock banner across a window, one PNG per 17 ms step (real speed for a 60 Hz phone) into
 // a folder, for a recording. Run it with `just night-frames` (see
 // frontend/test/README.md); it is not part of `just flutter-test`.
 import 'dart:io';
@@ -144,6 +144,32 @@ void main() {
     await again.up();
     await film.run(tester, const Duration(milliseconds: 510), 'back');
     await film.run(tester, const Duration(milliseconds: 170), 'rest');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  testWidgets('meeting: 04 gives way to the board, a pack of Werewolves meets, '
+      'its cards settle into the sign', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final pack = recordedMe('me_choose_prompt_werewolf_pack');
+    final s = await ShellSetup.pump(tester, {
+      ...recordedMe('me_look_ready'),
+      for (final key in ['game_id', 'player_id', 'players', 'your_role'])
+        key: pack[key],
+    });
+    await s.settle(tester);
+    await _loadPictures(tester);
+    final film = _Film('meeting');
+    await film.frame(tester, 'card');
+    s.answerMe(pack);
+    s.resume();
+    await film.run(tester, const Duration(milliseconds: 34), 'opens');
+    await _loadPictures(tester);
+    await film.run(tester, const Duration(milliseconds: 1020), 'opens');
+    await _loadPictures(tester);
+    await film.run(tester, NightBoard.meeting, 'meets');
+    await film.run(tester, const Duration(milliseconds: 680), 'signs');
     debugDisableShadows = true;
     await s.close(tester);
   });
