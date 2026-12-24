@@ -25,7 +25,8 @@ and one of the play before its tab was hidden. This keeps only:
   ``lost`` and how many of those ``landed`` later, by themselves or by Try again (one
   lost in the summary before may land in this one). A pick is a ``vote``, given or not;
   the same name again while the first is unanswered is one loss, another name is a
-  second. An ``ack`` counts only for a player with night results. Never what was picked.
+  second. An ``ack`` counts only for a player with night results; Leave, Play again and
+  Start are not counted. Never what was picked.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
