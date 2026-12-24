@@ -394,12 +394,11 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   static const _notAMember = 'not_in_lobby';
 
   /// This player's own name, changed ([RenameSending] sends it): the table's
-  /// answer is shown, and the name is this phone's from now on, wherever the
-  /// player has gone meanwhile. Throws the server's refusal, the lobby read
-  /// again as after any refused change, or the loss.
+  /// answer is shown, and the name is this phone's from now on ([OwnName]),
+  /// wherever the player has gone meanwhile. Throws the server's refusal, the
+  /// lobby read again as after any refused change, or the loss.
   Future<void> rename(Door door, String name) async {
-    final me = _me;
-    final account = ref.read(authProvider.notifier);
+    final ownName = ref.read(ownNameProvider);
     final LobbyState answer;
     try {
       answer = await ref.read(lobbyServiceProvider).rename(door, code, name);
@@ -407,7 +406,6 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
       if (serverAnswered(e) && ref.mounted) unawaited(refreshLobby());
       rethrow;
     }
-    if (me != null) unawaited(account.renamed(me, answer.nameOf(me) ?? name));
-    if (ref.mounted) _showServer(_adopt(answer));
+    ref.mounted ? _showServer(_adopt(answer)) : ownName.late(answer);
   }
 }

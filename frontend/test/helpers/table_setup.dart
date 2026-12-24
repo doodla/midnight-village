@@ -48,6 +48,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart' show testHealTiming;
+import 'signed_in.dart';
 import 'text_scale.dart';
 
 // 01 Join, 02 Table and 03 Deck through the app's real routes and providers
@@ -334,7 +335,7 @@ class TableSetup {
             ),
             apiClientProvider.overrideWithValue(ApiClient(dio: http.dio)),
           ] else
-            authProvider.overrideWithValue(auth),
+            accountOf(auth),
           authenticatedClientProvider.overrideWith(
             (ref) => askAgainOnReturn(ref, client),
           ),

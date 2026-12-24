@@ -15,7 +15,7 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 | The saved account | `frontend/lib/features/auth/` (`AuthNotifier`, `AuthRepository.tryRestoreSession`) |
 | The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`; its waiting read: `readOnReturn`) |
 | The lobby's state and the host's changes | `lobbyProvider(code)`; `LobbyNotifier` in `lobby_notifier.dart` (what comes in) and `lobby_taps.dart` (what goes out); the lane's rules in `frontend/lib/features/lobby/domain/settings_lane.dart` |
-| Your own name changed at the waiting table | `frontend/lib/features/lobby/presentation/rename_sheet.dart` (`showRenameSheet`; nothing on 02 opens it yet), 01's field `name_field.dart` (`NameField`), sent by `rename_sending.dart` (`RenameSending`) |
+| Your own name changed at the waiting table | `frontend/lib/features/lobby/presentation/rename_sheet.dart` (`showRenameSheet`; nothing on 02 opens it yet), 01's field `name_field.dart` (`NameField`), sent by `rename_sending.dart` (`RenameSending`); the name kept on the phone, `own_name.dart` (`OwnName`) |
 | Leave, Play again and Start until the server has them | `frontend/lib/features/lobby/presentation/table_sendings.dart` (`TableSendings`), also for the end board; when each goes again: `frontend/lib/core/requests/resending.dart` |
 
 ## Rules that bite here
@@ -42,8 +42,10 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
   Leave goes until answered, and stops when this phone sits down anywhere.
 - **A new name goes until the server has it**, for as long as its sheet is open; a refusal closes the
-  sheet with no words. Kept with `AuthNotifier.renamed`, never `saveUser`: a half-written account
-  loses the seat.
+  sheet with no words.
+- **The player's own name is the table's**: `OwnName` gives the account the name in every lobby the
+  phone shows; nothing else calls `AuthNotifier.renamed`, and never `saveUser`: a half-written
+  account loses the seat.
 - **A tap is asked whether it is still wanted right before every write** (`Door.wanted`): the phone may
   have slept since the copy began.
 - **A Leave once told lost ends at the next tap to stay**: any control but Leave and "What happened"

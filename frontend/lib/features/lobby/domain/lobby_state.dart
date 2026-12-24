@@ -307,6 +307,12 @@ abstract class LobbyState with _$LobbyState {
   }
 }
 
+extension TableIdentity on LobbyState {
+  /// Which table this is: its code (used again once a table is gone) with when
+  /// it was opened.
+  Object get tableId => (code, createdAt);
+}
+
 extension MemberNames on LobbyState {
   /// The name of member [id]; null when they are not at the table.
   String? nameOf(int id) =>

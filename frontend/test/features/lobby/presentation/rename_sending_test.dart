@@ -33,12 +33,7 @@ class _Account extends AuthNotifier {
   static AuthState _as(int id) =>
       AuthState.authenticated(User(id: id, displayName: 'P$id'));
 
-  final names = <String>[];
-
   void become(int id) => state = _as(id);
-
-  @override
-  Future<void> renamed(int id, String name) async => names.add('$id $name');
 }
 
 class _Lobby extends LobbyNotifier {
@@ -162,6 +157,68 @@ void main() {
     });
   });
 
+  test('another name while one is on its way goes when that one has ended: '
+      'answered, not a name, told by the table, or lost', () {
+    for (final (how, ends)
+        in <(String, void Function(_Phone, Completer<void>))>[
+          ('answered', (_, line) => line.complete()),
+          (
+            'not a name',
+            (_, line) => line.completeError(const ValidationException({})),
+          ),
+          ('told', (phone, _) => phone.lobby.hears('Anna')),
+          ('lost', (phone, _) => phone.pass(60)),
+        ]) {
+      _on((phone) {
+        final first = Completer<void>();
+        phone
+          ..line = (() => first.future)
+          ..ask('Anna')
+          ..ask('Annie')
+          ..ask('Anne');
+        expect(phone.sent, [(0, 'Anna')], reason: how);
+        expect(phone.now, const Renaming(RenameStep.sending, 'Anne'));
+        phone.line = Future<void>.value;
+        ends(phone, first);
+        phone.pass(0);
+        expect(phone.sent.last.$2, 'Anne', reason: how);
+        expect(phone.sent.map((s) => s.$2), isNot(contains('Annie')));
+        expect(phone.now, const Renaming(RenameStep.renamed, 'Anne'));
+      });
+    }
+  });
+
+  test('the first name again, while another waits for it: the other is not '
+      'sent', () {
+    _on((phone) {
+      final first = Completer<void>();
+      phone
+        ..line = (() => first.future)
+        ..ask('Anna')
+        ..ask('Annie')
+        ..ask('Anna');
+      expect(phone.now, const Renaming(RenameStep.sending, 'Anna'));
+      first.complete();
+      phone.pass(60);
+      expect(phone.now, const Renaming(RenameStep.renamed, 'Anna'));
+      expect(phone.sent, [(0, 'Anna')]);
+    });
+  });
+
+  test('refused at this table: the name waiting behind is not sent', () {
+    _on((phone) {
+      final first = Completer<void>();
+      phone
+        ..line = (() => first.future)
+        ..ask('Anna')
+        ..ask('Annie');
+      first.completeError(const ForbiddenException());
+      phone.pass(60);
+      expect(phone.now.step, RenameStep.refused);
+      expect(phone.sent, hasLength(1));
+    });
+  });
+
   test('the table saying the new name is as good as the answer', () {
     _on((phone) {
       phone
@@ -170,7 +227,6 @@ void main() {
         ..lobby.hears('Anna')
         ..pass(0);
       expect(phone.now, const Renaming(RenameStep.renamed, 'Anna'));
-      expect(phone.account.names, ['1 Anna']);
       final copies = phone.sent.length;
       phone.pass(60);
       expect(phone.sent, hasLength(copies));

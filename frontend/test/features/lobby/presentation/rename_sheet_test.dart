@@ -97,10 +97,15 @@ List<Object?> _asked(TableSetup s) => [
     if (r.path == _path(s)) (r.data as Map)['display_name'],
 ];
 
-/// With no name in the field and the keyboard put away, a tap on Done only
-/// asks for one.
-Future<void> _asksForAName(WidgetTester tester, TableSetup s) async {
-  expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+/// Enter on what is typed, not waited for.
+Future<void> _sends(WidgetTester tester) async {
+  await tester.testTextInput.receiveAction(TextInputAction.go);
+  await tester.pump();
+}
+
+/// A tap on the button, the keyboard put away, nudges the field, brings the
+/// keyboard back and takes a screen reader to the field.
+Future<void> _nudges(WidgetTester tester, TableSetup s) async {
   final field = find.byType(EditableText);
   tester.testTextInput.hide();
   final read = <Object?>[];
@@ -129,8 +134,17 @@ Future<void> _asksForAName(WidgetTester tester, TableSetup s) async {
   expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
   expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard');
   final node = tester.getSemantics(field);
-  expect(node.label, contains(JoinCopy.nameHint));
   expect(read, [node.id], reason: 'a screen reader goes to the field');
+}
+
+/// With no name in the field "Done" is as ever, and a tap only asks for one.
+Future<void> _asksForAName(WidgetTester tester, TableSetup s) async {
+  expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+  await _nudges(tester, s);
+  expect(
+    tester.getSemantics(find.byType(EditableText)).label,
+    contains(JoinCopy.nameHint),
+  );
 }
 
 void main() {
@@ -369,8 +383,7 @@ void main() {
     _takes(s, 'Anna');
     final held = s.http.hold(method: 'POST', path: _path(s));
     await _type(tester, 'Anna');
-    await tester.testTextInput.receiveAction(TextInputAction.go);
-    await tester.pump();
+    await _sends(tester);
     await _type(tester, '');
     await _asksForAName(tester, s);
     expect(held.length, 1);
@@ -388,10 +401,8 @@ void main() {
     _takes(s, 'Anna');
     final held = s.http.hold(method: 'POST', path: _path(s));
     await _type(tester, 'Anna');
-    await tester.testTextInput.receiveAction(TextInputAction.go);
-    await tester.pump();
-    await tester.testTextInput.receiveAction(TextInputAction.go);
-    await tester.pump();
+    await _sends(tester);
+    await _sends(tester);
     expect(held.length, 1);
     expect(tester.widget<PrimaryButton>(_button).busy, isTrue);
     await pressAtLikeAFinger(tester, const Offset(180, 20));
@@ -409,7 +420,6 @@ void main() {
     ('the table is dealt', 'http/lobby/rename_in_game', 409),
     ('not at this table', 'http/lobby/rename_not_member', 403),
     ('no such table', 'http/lobby/not_found', 404),
-    ('not a name', 'http/lobby/rename_no_name', 400),
   ]) {
     testWidgets('refused ($what): the sheet closes with no words, the table '
         'is read again, the name is as it was', (tester) async {
@@ -433,6 +443,125 @@ void main() {
       await s.close(tester);
     });
   }
+
+  testWidgets('a name the server does not take: the sheet stays with it and '
+      'nudges the field, each time', (tester) async {
+    final s = await _open(tester);
+    s.http.answer(
+      'POST',
+      _path(s),
+      ContractSamples.map('http/lobby/rename_no_name'),
+      status: 400,
+    );
+    await _type(tester, 'Anna');
+    for (var time = 1; time <= 2; time++) {
+      await _nudges(tester, s);
+      expect(_asked(s), hasLength(time));
+      expect(_typed(tester), 'Anna');
+      expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+    }
+    expect(_signedInAs(tester, s), 'Ana');
+    _takes(s, 'Anne');
+    await _type(tester, 'Anne');
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+    expect(_signedInAs(tester, s), 'Anne');
+    await s.close(tester);
+  });
+
+  for (final (how, send) in <(String, Future<void> Function(WidgetTester))>[
+    ('Done', (t) => pressLikeAFinger(t, find.text(DeckCopy.done))),
+    ('Enter', (t) => t.testTextInput.receiveAction(TextInputAction.go)),
+  ]) {
+    testWidgets('$how with another name while one is on its way: the newer '
+        'one goes as soon as that has ended', (tester) async {
+      final s = await _open(tester);
+      final held = s.http.hold(method: 'POST', path: _path(s));
+      _takes(s, 'Anna');
+      await _type(tester, 'Anna');
+      await _sends(tester);
+      _takes(s, 'Annie');
+      await _type(tester, 'Annie');
+      expect(tester.widget<PrimaryButton>(_button).busy, isFalse);
+      await send(tester);
+      await tester.pump();
+      expect(tester.widget<PrimaryButton>(_button).busy, isTrue);
+      expect(_asked(s), ['Anna']);
+      held.release();
+      await s.settle(tester);
+      expect(_asked(s), ['Anna', 'Annie']);
+      expect(_sheet, findsOneWidget);
+      held.release();
+      await s.settle(tester);
+      expect(_sheet, findsNothing);
+      expect(find.text('Annie'), findsOneWidget);
+      expect(_signedInAs(tester, s), 'Annie');
+      expect(s.saved['display_name'], 'Annie');
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('the name they had, asked for while another is on its way, is '
+      'theirs again', (tester) async {
+    final s = await _open(tester);
+    final held = s.http.hold(method: 'POST', path: _path(s));
+    _takes(s, 'Anna');
+    await _type(tester, 'Anna');
+    await _sends(tester);
+    _takes(s, 'Ana');
+    await _type(tester, 'Ana');
+    await _sends(tester);
+    expect(_sheet, findsOneWidget);
+    held.release();
+    await s.settle(tester);
+    held.release();
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(_asked(s), ['Anna', 'Ana']);
+    expect(_signedInAs(tester, s), 'Ana');
+    await s.close(tester);
+  });
+
+  testWidgets('Back closes the sheet and nothing else, and asks nothing', (
+    tester,
+  ) async {
+    final s = await _open(tester);
+    await _type(tester, 'Anna');
+    await tester.binding.handlePopRoute();
+    await s.settle(tester);
+    expect(_sheet, findsNothing);
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    expect(_asked(s), isEmpty);
+    expect(_signedInAs(tester, s), 'Ana');
+    await s.close(tester);
+  });
+
+  testWidgets('taken off the table while it is open: 01, with no sheet over '
+      'it', (tester) async {
+    final s = await _open(tester);
+    await _type(tester, 'Anna');
+    s.http
+      ..answer(
+        'GET',
+        '/me/table/',
+        ContractSamples.map('http/lobby/my_table_none'),
+      )
+      ..answer(
+        'GET',
+        '/lobbies/${s.code}/',
+        ContractSamples.map('http/lobby/not_found'),
+        status: 404,
+        offContract: true,
+      );
+    s.lobbySocketDown(tester, s.code);
+    for (var i = 0; i < 5; i++) {
+      await s.settle(tester);
+    }
+    expect(_sheet, findsNothing);
+    expect(find.byType(JoinScreen), findsOneWidget);
+    expect(_asked(s), isEmpty);
+    await s.close(tester);
+  });
 
   testWidgets('an older server without the route: the sheet closes, the table '
       'stays', (tester) async {

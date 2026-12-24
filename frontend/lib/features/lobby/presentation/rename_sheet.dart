@@ -19,9 +19,11 @@ import 'rename_sending.dart';
 /// - "Done" or Enter asks for the name, and the sheet closes when the table
 ///   has it. A name with no answer yet stays in the field and is sent again
 ///   by itself; the button says "Try again" until something else is typed.
+///   Another name asked for meanwhile goes after it.
 /// - The name they have already closes it. With no name "Done" is as ever, and
 ///   a tap on it asks for one ([NameFieldState.ask]).
-/// - A refusal closes it with no words, and the table is read again; a deal
+/// - A refusal closes it with no words, and the table is read again; only a
+///   name the server does not take leaves it open and nudges the field. A deal
 ///   closes it as it does every sheet over 02 (`BackPolicy`).
 ///
 /// [context] is one under 02's `ScreenFrame` ([showSkinSheet]).
@@ -66,10 +68,10 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
     final typed = NameField.typed(_name);
     if (typed.isEmpty) return _field.currentState?.ask();
     final step = ref.read(renameSendingProvider(widget.code)).step;
-    if (step == RenameStep.sending) return;
-    // With a name lost, the one before it is asked for too: the lost one may
-    // have landed.
-    if (step != RenameStep.lost && typed == _mine) return _close();
+    // With another on its way or lost, the name they have is asked for too:
+    // that one may land.
+    final out = step == RenameStep.sending || step == RenameStep.lost;
+    if (!out && typed == _mine) return _close();
     ref.read(renameSendingProvider(widget.code).notifier).send(typed);
   }
 
@@ -87,6 +89,8 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
         // Typed on since: that name is not asked for yet.
         case RenameStep.renamed when now.name == NameField.typed(_name):
           _close();
+        case RenameStep.notAName when now.name == NameField.typed(_name):
+          _field.currentState?.ask();
         case _:
       }
     });
@@ -116,7 +120,8 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
   }
 
   Widget _button(Renaming sending, String typed) {
-    final lost = sending.step == RenameStep.lost && sending.name == typed;
+    final asked = sending.name == typed;
+    final lost = asked && sending.step == RenameStep.lost;
     return Semantics(
       container: true,
       liveRegion: lost,
@@ -124,7 +129,7 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       child: PrimaryButton(
         label: lost ? BannerCopy.tryAgain : DeckCopy.done,
         onPressed: _done,
-        busy: sending.step == RenameStep.sending && typed.isNotEmpty,
+        busy: asked && sending.step == RenameStep.sending,
       ),
     );
   }
