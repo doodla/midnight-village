@@ -13,7 +13,7 @@
 `--alone` takes every slot, for a job whose numbers another job beside it would skew (a
 speed measurement: `just speed-verdict`, `just phone-frames`). It waits its turn like any
 job, keeps the slots it has while the rest free, and while it waits or runs nothing
-behind it starts.
+behind it starts. Inside a command that holds one slot it runs there, and says so.
 
 A whole-suite Flutter test, a web build, the phone-frames run and the backend suite each
 take gigabytes and every core. Five at once restarted the machine; one at a time (an
@@ -50,7 +50,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from heavy_uses import clash, uses
+from heavy_uses import clash, uses, whole_machine
 
 # One figure for every job: the largest peak in history.jsonl, 6,041 MB (11 Dec 2026, 15 GB:
 # whole-suite Flutter runs 5.0 to 6.0 GB; five builds at once restarted the machine). A figure
@@ -461,16 +461,8 @@ def passes_through(env) -> bool:
 
 
 LIGHT = {
-    "check",
-    "check-backend",
-    "analyze",
-    "format-check",
-    "flutter-format-check",
-    "test-guardrails",
-    "guard-edits",
-    "description-check",
-    "lint",
-    "typecheck",
+    *("check", "check-backend", "lint", "typecheck", "analyze", "format-check"),
+    *("flutter-format-check", "test-guardrails", "guard-edits", "description-check"),
 }
 
 
@@ -555,7 +547,10 @@ def main(argv: list[str]) -> int:
     if not args:
         print(__doc__, file=sys.stderr)
         return 2
+    alone = alone or whole_machine(args)
     if passes_through(os.environ):
+        if alone and os.environ.get("HEAVY_SLOT", "alone") != "alone":
+            say("heavy: NOT alone: this runs inside a command that holds one slot.")
         os.execvp(args[0], args)
     queue = Queue(state_dir(), slot_count())
     info = {
@@ -572,7 +567,7 @@ def main(argv: list[str]) -> int:
         say(f"heavy: got a slot after {span(waited)}.")
     # The command is inside this slot: a recipe it calls runs at once (HEAVY_SLOT).
     env = {k: v for k, v in os.environ.items() if k != "HEAVY_SAY_FD"}
-    env["HEAVY_SLOT"] = "1"
+    env["HEAVY_SLOT"] = "alone" if alone else "1"
     started = time.monotonic()
     code, peak = run_command(args, env)
     took = time.monotonic() - started

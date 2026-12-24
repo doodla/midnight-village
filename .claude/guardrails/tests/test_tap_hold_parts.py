@@ -13,6 +13,7 @@ servers (port.sh)."""
 
 import asyncio
 import contextlib
+import io
 import os
 import re
 import shutil
@@ -46,7 +47,7 @@ def check_args(*argv):
         with (
             mock.patch.object(check, "play", play),
             mock.patch.object(check, "verdicts", lambda _: ([], [])),
-            mock.patch.object(check, "print", create=True),
+            contextlib.redirect_stderr(io.StringIO()),
             mock.patch.object(sys, "argv", ["check.py", *argv]),
             contextlib.suppress(SystemExit),
         ):

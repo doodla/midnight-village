@@ -19,27 +19,40 @@ async def looking(bots, game):
     return ((await bots.me(game, "Bea")).get("stage") or "").startswith("look")
 
 
-def ran_out(cpus):
+def ran_out(cpus, dealt):
+    """Why a look is over that the check still needed (`dealt`: when the deal was
+    tapped, on the monotonic clock, so never later than the look began)."""
     at = f"04 at {cpus[0]:g}x" if cpus else "04"
+    took = time.monotonic() - dealt
+    if took < LOOK_S:
+        return (
+            f"{at}: the look ended after {int(took)} s, before its {LOOK_S} s: the game"
+            " closed it (a fault of the game, not of the machine)"
+        )
     return (
-        f"{at} outlasted its look ({LOOK_S} s, the longest a table may set), so nothing"
-        " is judged: the machine is too slow or too busy, or a touch settles too late"
-        " (Toucher.settle)"
+        f"{at} outlasted its look ({LOOK_S} s, the longest a table may set): the"
+        " machine is too slow or too busy, or a touch settles too late (Toucher.settle)"
     )
 
 
-async def played(rows, bots, game, cpus, dealt):
-    """04's rows of one deal, and how much of its look they took (`dealt`: when the
-    deal was tapped, on the monotonic clock)."""
+async def played(rows, bots, game, cpus, dealt, kept):
+    """04's rows of one deal, and how much of its look they took. A look that is over
+    before they are leaves its touches unjudged: some fell on another screen."""
+    before = len(kept.results)
+    error = None
     try:
         await rows
     except LookupError as e:
-        if await looking(bots, game):
-            raise
-        raise LookupError(f"{ran_out(cpus)}. {e}") from e
+        error = e
     took = time.monotonic() - dealt
     if not await looking(bots, game):
-        raise LookupError(f"{ran_out(cpus)}. Its rows took {took:.0f} s")
+        kept.judged = before
+        why = error or f"Its rows took {took:.0f} s"
+        raise LookupError(
+            f"{ran_out(cpus, dealt)}. Its touches are not judged. {why}"
+        ) from error
+    if error:
+        raise error
     print(
         f"[tap-hold] 04 at {cpus[0]:g}x: {took:.0f} s of its look's {LOOK_S} s",
         flush=True,

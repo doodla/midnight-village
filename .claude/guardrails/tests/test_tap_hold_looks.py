@@ -1,7 +1,7 @@
 """04's rows over the deals of tap-hold (tool/tap_hold/looks.py), on a pretend phone.
 
 Each speed has a deal of its own (looks.py says why): every row is played, on the same
-cards, and a look that runs out all the same is never a verdict.
+cards, and the touches of a look that ended under them are never a verdict.
 
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import io
 import json
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool" / "tap_hold"))
 sys.path.insert(0, str(ROOT / "tool" / "phone_frames"))
 import looks  # noqa: E402
+import misses  # noqa: E402
 
 # The browser's and the network's packages are the tools' own: both are pretend here.
 with mock.patch.dict(
@@ -34,19 +36,38 @@ BOTS = ["Bea", "Cal", "Dan"]
 STAGES = ["look", "night", "discussion", "voting", "results"]
 
 
+TIMING = {
+    "downs": [[0, 0]], "ups": [[500, 500]], "cancels": [], "shown": [], "frames": [],
+    "came": 0, "sent": [0, 0], "box": dict.fromkeys("xywh", 0), "after": None,
+}  # fmt: skip
+
+
 class NightReached(Exception):
     """04 is over."""
 
 
 class Table:
-    """The server, the bots and the phone at once. `slow`: the speeds whose touches
-    take longer than the look; `late`: it ends as the bots press Ready."""
+    """The server, the bots and the phone at once. `rows`: how long the rows at a speed
+    take, in seconds (else 10); `closed`: the speeds the game ends the look under;
+    `lost`: those whose part is not found; `missed`: those with a touch that did not
+    hold; `ready`: how long the bots' Ready takes, which is then refused; `stuck`: the
+    game never closes; `ended`: the end board shows."""
 
-    def __init__(self, slow=(), late=False):
-        self.late = late
-        self.slow, self.log, self.hears = slow, [], {}
+    def __init__(
+        self, rows=None, closed=(), lost=(), missed=(), ready=0,
+        stuck=False, ended=True,
+    ):  # fmt: skip
+        self.took, self.closed, self.lost, self.missed = (
+            rows or {},
+            closed,
+            lost,
+            missed,
+        )
+        self.ready, self.stuck, self.ended = ready, stuck, ended
+        self.clock, self.kept = 1000.0, misses.Kept()
+        self.log, self.hears = [], {}
         self.route: Any = None
-        self.games, self.stage = 0, "results"
+        self.games, self.stage, self.dealt = 0, "results", 0.0
         self.players = {n: (i, {}) for i, n in enumerate(BOTS, 1)}
         self.c = SimpleNamespace(
             patch=mock.AsyncMock(return_value=SimpleNamespace(status_code=200))
@@ -56,7 +77,7 @@ class Table:
         pass
 
     async def call(self, method, path, name, **_):
-        if path.endswith("/debug-fire-timer/"):
+        if path.endswith("/debug-fire-timer/") and not self.stuck:
             self.stage = STAGES[STAGES.index(self.stage) + 1]
         if path.endswith("/me/"):
             self.log.append(("read", path.split("/")[3], name))
@@ -67,10 +88,15 @@ class Table:
         return {"phase": phase, "stage": f"{self.stage}:1"}
 
     async def staged(self, game, name, *_a, **_k):
-        if self.late:
-            self.stage = "night"
+        if self.ready:
+            self.passes(self.ready)
             raise RuntimeError(f"{name} ready refused: 409")
         self.log.append(("ready", game, name))
+
+    def passes(self, seconds):
+        self.clock += seconds
+        if self.clock - self.dealt >= looks.LOOK_S and self.stage == "look":
+            self.stage = "night"
 
     async def tap(self, name, pattern, *_a, **_k):
         if name == "start":
@@ -86,6 +112,7 @@ class Table:
             sent = json.loads(route.continue_.call_args.kwargs["post_data"])
             assert self.stage == "results", "the game before is not over: refused"
             self.games, self.stage = self.games + 1, "look"
+            self.dealt = self.clock
             self.log.append(("deal", sent["debug"]["forced_assignment"]))
             await self.answered("/start/", game_id=f"g{self.games}")
 
@@ -101,15 +128,23 @@ class Table:
     async def speeds(self, _toucher, part, cpus):
         for cpu in cpus:
             self.log.append(("rows", f"g{self.games}", part.name, cpu))
-            if cpu in self.slow:
+            held = cpu not in self.missed
+            self.kept.results.append(
+                (part.name, cpu, 0, "long", 500, 500, 120, False, held, TIMING)
+            )
+            self.passes(self.took.get(cpu, 10))
+            if cpu in self.closed:
                 self.stage = "night"
+            if cpu in self.lost:
+                raise LookupError("nothing on screen matches")
 
     async def want(self, words):
         if "Choose" in words:
             raise NightReached
 
-    def play(self, speeds, parts="04 your card"):
-        """What the check did up to the night, or the error it ended with."""
+    @contextlib.contextmanager
+    def pretend(self):
+        """The check's browser, bots, waits and clock are this table's."""
         page = mock.AsyncMock()
         page.on = self.hears.__setitem__
 
@@ -126,12 +161,11 @@ class Table:
         phone = mock.AsyncMock(want=self.want)
         phone.text.return_value = ""
         run = mock.AsyncMock(tap=self.tap)
+        run.P.seen.return_value = 1 if self.ended else None
         toucher = mock.AsyncMock()
         toucher.has.return_value = False
-        args = argparse.Namespace(
-            api="http://a", app="http://b", parts=parts, speeds=speeds, chrome="",
-            dump="",
-        )  # fmt: skip
+        clock = SimpleNamespace(monotonic=lambda: self.clock)
+        waits = SimpleNamespace(sleep=mock.AsyncMock())
         self.said = io.StringIO()
         with (
             mock.patch.object(check, "async_playwright", playwright),
@@ -140,9 +174,36 @@ class Table:
             mock.patch.object(check, "Run", lambda *_: run),
             mock.patch.object(check, "Toucher", lambda *_: toucher),
             mock.patch.object(check, "speeds", self.speeds),
+            mock.patch.object(check, "Kept", lambda: self.kept),
+            mock.patch.object(check, "time", clock),
+            mock.patch.object(looks, "time", clock),
+            mock.patch.object(looks, "asyncio", waits),
             contextlib.redirect_stdout(self.said),
+            contextlib.redirect_stderr(self.said),
         ):
+            yield
+
+    def play(self, speeds, parts="04 your card"):
+        """What the check did up to the night, or the error it ended with."""
+        args = argparse.Namespace(
+            api="http://a", app="http://b", parts=parts, speeds=speeds, chrome="",
+            dump="", kept=self.kept,
+        )  # fmt: skip
+        with self.pretend():
             asyncio.run(check.play(args))
+
+    def run(self, speeds):
+        """The whole check's exit code."""
+        line = ["check.py", "--api", "http://a", "--app", "http://b"]
+        line += ["--parts", "04", "--speeds", speeds]
+        try:
+            with self.pretend(), mock.patch.object(sys, "argv", line):
+                check.main()
+        except SystemExit as e:
+            return e.code
+        finally:
+            if self.kept.made:
+                shutil.rmtree(self.kept.made)
 
     def of(self, kind):
         return [said[1:] for said in self.log if said[0] == kind]
@@ -193,22 +254,60 @@ class PlayedOnAPretendPhone(unittest.TestCase):
             table.play("1,4", parts="06")
         self.assertEqual((len(table.of("deal")), table.of("rows")), (1, []))
 
+    def ends(self, table, words, error: type[Exception] = LookupError):
+        with self.assertRaisesRegex(error, words):
+            table.play("1,4")
+
     def test_a_look_that_runs_out_says_so_whichever_deal_it_is(self):
         for slow in (1.0, 4.0):
-            with (
-                self.subTest(slow=slow),
-                self.assertRaisesRegex(
-                    LookupError,
-                    rf"04 at {slow:g}x outlasted its look .*nothing is judged",
-                ),
-            ):
-                Table(slow=(slow,)).play("1,4")
+            for lost in ((), (slow,)):
+                with self.subTest(slow=slow, lost=lost):
+                    table = Table(rows={slow: 130}, lost=lost)
+                    self.ends(
+                        table, rf"^04 at {slow:g}x outlasted its look .*not judged"
+                    )
 
-    def test_a_look_that_runs_out_before_every_ready_says_so_too(self):
-        with self.assertRaisesRegex(
-            LookupError, r"04 at 4x outlasted its look .*nothing is judged.*Bea ready"
+    def test_a_look_the_game_closed_early_is_not_the_machines_fault(self):
+        for closed in (1.0, 4.0):
+            with self.subTest(closed=closed):
+                self.ends(
+                    Table(rows={closed: 40}, closed=(closed,)),
+                    rf"^04 at {closed:g}x: the look ended after 40 s, before its 120 s:"
+                    " the game closed it",
+                )
+
+    def test_a_look_that_ends_before_every_ready_says_so_too(self):
+        self.ends(Table(ready=115), "^04 at 4x outlasted its look .*Bea ready")
+
+    def test_an_error_while_the_look_is_still_on_is_told_as_it_is(self):
+        for table, words, error in (
+            (Table(lost=(1.0,)), "^nothing on screen", LookupError),
+            (Table(ready=5), "^Bea ready refused", RuntimeError),
         ):
-            Table(late=True).play("1,4")
+            with self.subTest(words=words):
+                self.ends(table, words, error)
+
+    def test_a_game_that_does_not_end_is_not_dealt_over(self):
+        for table, words, error in (
+            (Table(stuck=True), "never closed", RuntimeError),
+            (Table(ended=False), "end board never showed", LookupError),
+        ):
+            with self.subTest(words=words):
+                self.ends(table, words, error)
+                self.assertEqual(len(table.of("deal")), 1)
+
+    def test_a_miss_of_an_earlier_deal_is_the_exit_code_whatever_comes_after(self):
+        for after in ({}, {"rows": {4.0: 130}}, {"lost": (4.0,)}):
+            with self.subTest(after=after):
+                table = Table(missed=(1.0,), **after)
+                self.assertEqual(table.run("1,4"), 1)
+                self.assertIn("did not hold", table.said.getvalue())
+
+    def test_a_touch_of_a_look_that_was_over_is_no_miss(self):
+        table = Table(missed=(4.0,), rows={4.0: 130})
+        self.assertEqual(table.run("1,4"), 2)
+        self.assertNotIn("FAIL", table.said.getvalue())
+        self.assertIn("04 your card at 1x: 1 of 1", table.said.getvalue())
 
     def test_how_much_of_each_look_was_used_is_said(self):
         table = Table()

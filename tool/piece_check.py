@@ -223,7 +223,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
 # 2026): a guess to plan by, said before anything runs, and the order steps run in.
 GUESSES = (
     ("the end-to-end harness", 220),
-    ("the tap/hold check", 650),
+    ("the tap/hold check", 890),
     ("checks", 15),
     ("all backend tests", 210),
     ("the migration tests", 15),
