@@ -10,13 +10,16 @@ import urllib.request
 from typing import Any
 
 ABOUT = """\
+Do not guess why. These lines say who waited and when, never the reason, and a guessed
+reason is mostly wrong. Answer with moments (the time, and what is seen there) and with
+questions for the table, not with conclusions.
+
 Friends at one table play One Night Ultimate Werewolf, each on a phone. Letters are
 people and mean nothing beyond their evening. Times are h:mm:ss since it began; the
 clock stands still during a night, and nothing is told of it, so a phone that was
 gone before a night may be back with no line saying so; after a night with a phone away it
 stands still until that phone is back or the next deal. "Still out" is who has not yet
-tapped ready, or voted, phones that are gone among them. The lines say who waited and
-when, never why: ask the table, do not guess."""
+tapped ready, phones that are gone among them. Of the vote only its length is told."""
 
 
 def fetch(api: str, last: int, headers: dict[str, str]) -> dict[str, Any]:

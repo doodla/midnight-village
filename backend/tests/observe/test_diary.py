@@ -59,7 +59,7 @@ CHOICE = (
 ALLOWED = re.compile(
     r"\d+ (?:"
     rf"table: {CHOICE}(?:, {CHOICE})*"
-    rf"|(?:look|talk|vote): \d+ done, still out {WHO}"
+    rf"|(?:look|talk): \d+ done, still out {WHO}"
     rf"|phone [A-Z]\d* (?:here|gone)|night part [12], {TIME}"
     rf"|(?:discussion|voting), {TIME}"
     r"|a knock for [A-Z]\d*|cards dealt|votes shown|game over|play again"
@@ -158,12 +158,14 @@ def test_a_whole_evening_is_told_in_the_allowed_words_only(
         "night part 2, ",
         "discussion, ",
         "phone D gone",
-        "vote: 4 done, still out E",
+        "voting, ",
         "votes shown\ngame over",
         "B wants another game",
         "play again",
     ):
         assert moment in told, told
+    voting = told[told.index("voting, ") : told.index("votes shown")]
+    assert "still out" not in voting, "who did not vote is nobody's to read"
     everything = "\n".join([*lines, *book.keys()])
     for secret in (*NAMES, table.code, table.game_id):
         assert secret not in everything
@@ -665,7 +667,7 @@ def test_the_owners_tool_prints_evenings_a_reader_can_follow(monkeypatch, capsys
         return capsys.readouterr().out
 
     said = prints("0 play again", "3725 votes shown")
-    assert said.startswith("Friends at one table")
+    assert said.startswith("Do not guess why.")
     assert said.endswith(
         "Evening of 2026-01-02 19h UTC\n0:00:00 play again\n1:02:05 votes shown\n"
     )

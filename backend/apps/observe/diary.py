@@ -9,7 +9,7 @@ nothing is sent, so nothing is written.
 What may be kept is an ALLOWED list, ``_says`` below: an event it does not name, and
 every field it does not read, stays out. A line is made of this file's own words, whole
 numbers, words of the closed lists and players as LETTERS. So never a name, a table's
-code, an id, who had which card, what anyone did at night, whom anyone voted for, or who
+code, an id, who had which card, what anyone did at night, who voted, for whom, or who
 won. The letters are drawn anew each evening. The list that knows whose they are is not
 part of the diary and goes ``PAUSE_SECONDS`` after the table's last event, which is also
 where an evening ends. Only the owner reads it (``views.DiaryView``).
@@ -301,7 +301,8 @@ def _cards(roles: dict[str, Any]) -> str:
     return " ".join(f"{role}*{n}" for role, n in cards)
 
 
-_STAGES = frozenset({"look", "talk", "vote"})
+# Not the vote's: its counts would tell who did not vote.
+_STAGES = frozenset({"look", "talk"})
 _PHASES = frozenset({"discussion", "voting"})
 _HOST = frozenset({"handover", "returned", "transferred", "left"})
 
