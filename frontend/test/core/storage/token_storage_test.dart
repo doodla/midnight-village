@@ -396,6 +396,50 @@ void main() {
       expect(await tokens.hasTokens, isFalse);
     });
 
+    for (final (which, held) in [
+      ('', false),
+      (' any more, while this tab holds its player', true),
+    ]) {
+      test('a saved token that cannot be read$which: deleting still clears it, '
+          'and the next sign-in is saved', () async {
+        final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+        final tab = browser.tab();
+        if (held) await tab.tokens.accessToken;
+        when(
+          () => tab.read(key: 'access_token'),
+        ).thenThrow(StateError('cannot be decrypted'));
+
+        await tab.tokens.deleteTokens();
+        expect(browser.saved.keys, isNot(contains('access_token')));
+        expect(browser.saved.keys, isNot(contains('refresh_token')));
+
+        final (access, refresh) = (tokenOf(2, 'a'), tokenOf(2, 'r'));
+        await tab.tokens.saveTokens(accessToken: access, refreshToken: refresh);
+        expect(tab.tokens.held, (access: access, refresh: refresh));
+        expect(browser.saved['access_token'], access);
+        expect(browser.saved['refresh_token'], refresh);
+        await tab.tokens.dispose();
+      });
+    }
+
+    test('a renewal is saved over a token that cannot be read any '
+        'more', () async {
+      final browser = OneBrowser(OneBrowser.signIn(1, 'Ann'));
+      final tab = browser.tab();
+      await tab.tokens.accessToken;
+      when(
+        () => tab.read(key: 'access_token'),
+      ).thenThrow(StateError('cannot be decrypted'));
+      final (access, refresh) = (tokenOf(1, 'new'), tokenOf(1, 'newer'));
+
+      await tab.tokens.saveTokens(accessToken: access, refreshToken: refresh);
+      await pumpEventQueue();
+
+      expect(browser.saved['access_token'], access);
+      expect(browser.saved['refresh_token'], refresh);
+      await tab.tokens.dispose();
+    });
+
     test('a failed read is tried again by the next reader', () async {
       final device = _Device(_saved);
       var fail = true;

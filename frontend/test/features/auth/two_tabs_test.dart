@@ -348,6 +348,30 @@ void main() {
     });
   }
 
+  for (final key in ['access_token', 'user_id']) {
+    test('a saved $key that cannot be read: the player takes a name '
+        'again', () async {
+      final browser = OneBrowser(anns);
+      final a = _App(browser);
+      var broken = true;
+      when(() => a._tab.read(key: key)).thenAnswer((_) async {
+        if (broken) throw StateError('cannot be decrypted');
+        return browser.saved[key];
+      });
+      when(() => a._tab.delete(key: key)).thenAnswer((_) async {
+        broken = false;
+        browser.saved.remove(key);
+      });
+      await a.open();
+      expect(a.shows, isA<AuthUnauthenticated>());
+
+      await a.takesTheName(_bob, 'Bob');
+
+      expect(a.shows, (_bob, 'Bob'));
+      _expectSaved(browser, _bob, 'Bob');
+    });
+  }
+
   test('asked again who it is while another is saved: the tab follows the '
       'saved one', () async {
     final browser = OneBrowser(anns);

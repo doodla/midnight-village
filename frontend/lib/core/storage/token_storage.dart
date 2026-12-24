@@ -144,6 +144,18 @@ class TokenStorage {
     ].nonNulls.map(tokenOwner).nonNulls.any((other) => other != owner);
   }
 
+  /// Whether another player than [mine]'s is saved now. What cannot be read is
+  /// nobody's: it can always be cleared and written over.
+  Future<bool> _anothersIsSaved(HeldTokens? mine) async {
+    if (mine?.owner == null) return false;
+    try {
+      return _isAnothers(await saved, mine);
+    } catch (e) {
+      logger.w('TokenStorage: what is saved cannot be read: $e');
+      return false;
+    }
+  }
+
   /// After a change to storage that left [owner]'s tokens there (null: none):
   /// if this tab's player changed meanwhile, it may have ended on top of that
   /// change, so what the tab holds is written again, until it is still the
@@ -211,9 +223,9 @@ class TokenStorage {
   /// in which another tab's new name is written over, it does not close it.
   Future<void> _writeRenewed(HeldTokens? before, HeldTokens renewed) async {
     try {
-      if (_isAnothers(await saved, before)) return;
+      if (await _anothersIsSaved(before)) return;
       await _storage.write(key: _accessTokenKey, value: renewed.access);
-      if (!_isAnothers(await saved, before)) {
+      if (!await _anothersIsSaved(before)) {
         await _storage.write(key: _refreshTokenKey, value: renewed.refresh);
       }
       await _putRight(renewed.owner);
@@ -252,7 +264,7 @@ class TokenStorage {
     _version++;
     _held = (access: null, refresh: null);
     try {
-      if (_isAnothers(await saved, mine)) return;
+      if (await _anothersIsSaved(mine)) return;
       await _delete();
       await _putRight(null);
     } catch (_) {

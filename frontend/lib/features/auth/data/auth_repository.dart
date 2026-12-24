@@ -254,11 +254,17 @@ class AuthRepository {
   }
 
   /// Clears this tab's account, and the saved one when it is the same: false
-  /// when another tab has saved another player's, which stays.
+  /// when another tab has saved another player's, which stays. One that cannot
+  /// be read is cleared too: it would keep every new name out.
   Future<bool> _cleanupSession() async {
     final mine = _tokenStorage.held?.owner;
     if (mine != null) {
-      final saved = await _userStorage.getUser();
+      User? saved;
+      try {
+        saved = await _userStorage.getUser();
+      } catch (e) {
+        logger.w('The saved player cannot be read: $e');
+      }
       if (saved != null && '${saved.id}' != mine) {
         await _tokenStorage.deleteTokens();
         return false;
