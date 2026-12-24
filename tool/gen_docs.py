@@ -115,6 +115,8 @@ def comment(justfile: str, name: str) -> str:
         if re.match(rf"^@?{re.escape(name)}(?:\s[^:]*)?:(?!=)", line)
     )
     block = []
+    while lines[at - 1].startswith("["):  # `[no-cd]` and its like
+        at -= 1
     while at > 0 and lines[at - 1].startswith("#"):
         at -= 1
         block.insert(0, lines[at].lstrip("#").strip())

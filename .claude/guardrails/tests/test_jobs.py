@@ -661,6 +661,54 @@ class OneWriter(Job):
         return out.getvalue()
 
 
+class Cancelling(Job):
+    def cancel(self, path: Path) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = jobs.cancel(path.parent.name)
+        return code, out.getvalue()
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+
+    def test_a_running_job_and_a_queued_one_stop_and_say_so(self):
+        os.environ["HEAVY_SLOTS"] = "1"
+        _, first = self.gate("first")
+        _, second = self.gate("second")
+        runs = self.start("runs", [("it", self.root, self.py(first))])
+        until((self.tmp / "first.started").exists, "the first runs", self.running(runs))
+        waits = self.start("waits", [("it", self.root, self.py(second))])
+        until(lambda: jobs.alive(waits), "the second is in line")
+        for path in (waits, runs):
+            code, said = self.cancel(path)
+            self.assertEqual((code, jobs.alive(path)), (0, False), said)
+            self.assertIn("STOPPED", said)
+            self.assertIn("cancelled", jobs.result_of(path).read_text())
+            self.assertEqual(self.ask(path.parent.name)[0], 4)
+        self.assertFalse((self.tmp / "second.started").exists(), "the queued one ran")
+
+    def test_a_job_that_passed_stays_passed(self):
+        path = self.start("quick", [("it", self.root, self.py("pass"))])
+        self.ended(path)
+        code, said = self.cancel(path)
+        self.assertEqual(code, 0)
+        self.assertIn("PASSED", said)
+
+    def test_another_worktrees_job_is_left_alone(self):
+        go, code = self.gate("theirs")
+        path = self.start("theirs", [("it", self.root, self.py(code))])
+        until((self.tmp / "theirs.started").exists, "it runs", self.running(path))
+        other = self.tmp / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        os.chdir(other)
+        self.assertEqual(self.cancel(path)[0], 2)
+        self.assertTrue(jobs.alive(path))
+        go.write_text("")
+        self.assertEqual(self.ended(path)["steps"][0]["status"], job_run.PASSED)
+
+
 class KilledOutright(Job):
     def test_a_run_killed_hard_leaves_nothing_running_and_says_stopped(self):
         """#277's review: `kill -9` of the run left its step's child running and the file

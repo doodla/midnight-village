@@ -32,8 +32,32 @@ FLUTTER = re.compile(
 ALONE = {"tap-hold"}
 
 
+def command_of(args: list[str]) -> tuple[list[str], str]:
+    """The command in `args`, after `--` or as it stands, or none and why, when it starts
+    with an option nobody knows. One text with blanks is a shell's line."""
+    if args[:1] == ["--"]:
+        args = args[1:]
+    elif args and args[0].startswith("-"):
+        return [], (
+            f"heavy: no option {args[0]}, and nothing was run. Known: --status, --start,"
+            " --ask, --again, --cancel <job>, --name, --alone, --help."
+        )
+    if len(args) == 1 and len(args[0].split()) > 1 and not Path(args[0]).exists():
+        return ["bash", "-c", args[0]], ""
+    return args, ""
+
+
+def commands_in(command: list[str]) -> list[list[str]]:
+    """The commands a shell's line holds (`bash -c "cd x && flutter test"`), else itself."""
+    if command[1:2] == ["-c"] and Path(command[0]).name in ("bash", "sh"):
+        return [c for part in re.split(r"[;&|\n]+", command[2]) if (c := part.split())]
+    return [command]
+
+
 def whole_machine(command: list[str]) -> bool:
-    return command[:1] == ["just"] and not ALONE.isdisjoint(command[1:2])
+    return any(
+        c[:1] == ["just"] and not ALONE.isdisjoint(c[1:2]) for c in commands_in(command)
+    )
 
 
 def toplevel(cwd: Path) -> Path:
@@ -71,12 +95,13 @@ def uses(command: list[str], cwd: Path) -> list[str]:
     folders, when it runs in frontend/, runs flutter or dart, or a tool or recipe that does.
     A plain `flutter test` shares them (`SHARED`)."""
     root = toplevel(cwd)
-    words = [w for w in command[:4] if not w.startswith("-")]
-    recipe = command[:1] == ["just"] and len(command) > 1
+    each = commands_in(command)
+    words = [w for c in each for w in c[:4] if not w.startswith("-")]
+    recipes = {c[1] for c in each if c[0] == "just" and len(c) > 1}
     if (
         Path(cwd).resolve().is_relative_to(root / "frontend")
         or any(FLUTTER.search(w) for w in words)
-        or (recipe and command[1] in frontend_recipes(root))
+        or recipes & frontend_recipes(root)
     ):
         shared = SHARED if plain_test(command) else ""
         return [f"{shared}the Flutter build folders of {root}"]
