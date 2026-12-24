@@ -205,8 +205,6 @@ class AtTableView extends StatelessWidget {
         else
           SizedBox(height: ButtonSize.large.primaryHeight),
       ],
-      // Leave is a quiet word in the corner, where the end board has it. The
-      // host's asks first.
       aside: Builder(
         builder: (context) => TextAction(
           label: CommonCopy.leave,

@@ -19,6 +19,7 @@ import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/end/end_night_foot.dart';
 import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 import 'package:midnight_village/features/settings/presentation/settings_sheet.dart';
@@ -118,6 +119,10 @@ void _cogStandsClear(WidgetTester tester, Size phone, String on) {
     expect(button.left - cog.right, greaterThanOrEqualTo(15.9), reason: on);
     expect(button.center.dx, closeTo(phone.width / 2, 0.1), reason: on);
   }
+  for (final scrap in find.byType(NightScrap).hitTestable().evaluate()) {
+    final what = tester.getRect(find.byWidget(scrap.widget));
+    expect(what.overlaps(cog), isFalse, reason: '$on: What happened');
+  }
   final leave = find.text(CommonCopy.leave).hitTestable();
   if (leave.evaluate().isEmpty) return;
   final word = tester.getRect(leave);
@@ -173,12 +178,14 @@ void main() {
           _cogStandsClear(tester, phone, screen.number);
 
           final cog = tester.getRect(_cog);
+          final own = _buttons(tester).single;
           await _press(tester, _cog);
           expect(_sheet, findsOneWidget);
           expect(tester.getRect(_cog), cog, reason: 'the cog stays');
           final close = tester.getRect(_close);
           expect(_buttons(tester), [close], reason: 'one button, Close');
           expect(close.left - cog.right, greaterThanOrEqualTo(15.9));
+          expect(close.bottom, closeTo(own.bottom, 0.1), reason: 'on one line');
           expect(
             find.text(CommonCopy.leave).hitTestable(),
             findsNothing,
