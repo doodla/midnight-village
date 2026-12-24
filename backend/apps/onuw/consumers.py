@@ -242,7 +242,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def _send_beat(self):
         """The beat frame (``presence.beat_frame``): the table's token as the
-        last beat's work read it (``beat.py``), the same for every socket of
+        last turn of work read it (``beat.py``), the same for every socket of
         the game. On time, whatever the database is doing."""
         await self.send_json(presence.beat_frame(self._beat_token))
 
