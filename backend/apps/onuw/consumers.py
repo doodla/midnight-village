@@ -286,12 +286,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def _beat_db(self):
         """One heartbeat's database work, beside its frame: this socket's row,
-        the token for the next frame and, from the game's oldest fresh socket,
+        the token (a new one is told at once) and, from the game's oldest fresh socket,
         the game's lazy repair (``repair.py``: a lost timer or practice move must
         not wait for a phone to read)."""
         # Not thread-sensitive: a pool thread does the beat and releases its
         # database connection, so nothing stays open between beats and the beats
         # never queue behind (or close the connection of) other consumers' work.
+        told = self._beat_token
         came_back = await database_sync_to_async(
             self._beat_work, thread_sensitive=False
         )()
@@ -299,6 +300,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await database_sync_to_async(_host_presence)(
                 self.game_id, self.user_id, True
             )
+        await self._beat_if_moved(told, self._beat_token)
 
     def _beat_work(self) -> bool:
         """The presence first (it drives grace periods and host handover), then

@@ -83,6 +83,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             except Exception:
                 logger.exception("Tidying up after a %s failed", type(self).__name__)
 
+    async def _send_beat(self) -> None:
+        """The heartbeat's frame; each socket says its own."""
+        raise NotImplementedError
+
+    async def _beat_if_moved(self, told: Any, found: Any) -> None:
+        """A beat at once when a turn of work found the table elsewhere than the last
+        frame said, so a phone that missed the message hears of it now and not at the
+        next frame. Nothing on a socket that is closing."""
+        if found != told and self._tidying is None:
+            await self._send_beat()
+
     def _at(self) -> str | None:
         """Where the phone says it is (``at`` in the socket's address), or None: it
         does not say, says it twice, or at a length no stage has."""
@@ -278,7 +289,9 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         """One heartbeat's database work, beside its frame. Not thread-sensitive:
         a pool thread does it and releases its connection (nothing stays open
         between beats)."""
+        told = self._rev
         await database_sync_to_async(self._beat_work, thread_sensitive=False)()
+        await self._beat_if_moved(told, self._rev)
 
     def _beat_work(self) -> None:
         """This socket's row refreshed and the lobby's ``rev`` read, in one

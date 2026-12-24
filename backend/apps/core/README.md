@@ -14,7 +14,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | `host.py` | host handover and the owner leaving |
 | `again.py` | the end board's "Play again" marks and leaves, told on the finished game's socket (`GameHooks.end_board`) |
 | `consumers.py`, `middleware.py` | the lobby's socket (a phone that says it still waits, `at=waiting`, is told of a running game as it opens), and what the game's socket shares with it (`TolerantJsonWebsocketConsumer`); who a socket is, and what its address says |
-| `presence.py`, `online.py` | socket rows with heartbeats (a frame to the phone every 5 s, database work every 15 s); the players-at-tables count |
+| `presence.py`, `online.py` | socket rows with heartbeats (a frame to the phone every 5 s, database work every 15 s, and a frame at once when that work finds the table moved); the players-at-tables count |
 | `timers.py`, `queue_worker.py` | durable timers (`ScheduledTimer`) and the Vercel Queues subscriber |
 | `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; a read timeout longer than the listener's wait, so a quiet connection stays open; a send or a leave waits 4 s at most for a silent Redis, and for 10 s after that 1 s (`Patience`); the waits that run out take 8 s at most from one request, however many it sends |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |

@@ -108,3 +108,46 @@ async def test_a_frame_asks_the_database_and_redis_nothing(consumer_class) -> No
 def test_frames_are_never_rarer_than_the_work(heartbeat: float) -> None:
     with override_settings(ONUW_PRESENCE_HEARTBEAT_SECONDS=heartbeat):
         assert presence.beat_frame()["every"] == heartbeat
+
+
+def _turn_of_work(consumer_class: Any, reads: Any) -> tuple[Any, list[dict[str, Any]]]:
+    """A socket whose turn of work reads ``reads``, and what it sends."""
+    consumer: Any = consumer_class()
+    sent: list[dict[str, Any]] = []
+    held = "_rev" if consumer_class is LobbyConsumer else "_beat_token"
+
+    async def base_send(message: dict[str, Any]) -> None:
+        sent.append(json.loads(message["text"]))
+
+    consumer.base_send = base_send
+    consumer._beat_work = lambda: setattr(consumer, held, reads)
+    return consumer, sent
+
+
+@pytest.mark.parametrize(
+    ("consumer_class", "first", "second"),
+    [
+        (LobbyConsumer, 7, 8),
+        (
+            GameConsumer,
+            {"phase": "night", "window": 1, "moved_on": False},
+            {"phase": "night", "window": 2, "moved_on": False},
+        ),
+    ],
+)
+async def test_work_that_finds_the_table_moved_tells_the_phone_at_once(
+    consumer_class, first, second
+) -> None:
+    """One frame when what the work read is new, not at the next frame's turn; none when
+    it is what the phone was told already, and none on a socket that is closing."""
+    consumer, sent = _turn_of_work(consumer_class, first)
+    await consumer._beat_db()
+    told = {"rev": first} if consumer_class is LobbyConsumer else first
+    assert sent == [presence.beat_frame(told)]
+    await consumer._beat_db()
+    assert len(sent) == 1
+
+    closing, sent = _turn_of_work(consumer_class, second)
+    closing._tidying = asyncio.get_running_loop().create_future()
+    await closing._beat_db()
+    assert sent == []

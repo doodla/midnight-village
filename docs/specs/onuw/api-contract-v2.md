@@ -154,7 +154,7 @@ and the beat then tells the phone to read. Whether anything is sent depends on t
 never on a card (`test_game_socket_at.py`, `test_lobby_socket_at.py`, the two-deals tests).
 
 **`beat`: the heartbeat,** sent by each socket to its own phone as it opens and every `every` seconds (5; the token is
-read anew every 15), the same bytes for every socket of one table, nothing about anyone
+read anew every 15, and a new one is sent at once), the same bytes for every socket of one table, nothing about anyone
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
