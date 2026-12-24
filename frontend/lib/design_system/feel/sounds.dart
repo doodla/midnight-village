@@ -80,7 +80,8 @@ abstract final class Sounds {
 
   /// The soundboard was opened in this talk: a phone that does not play the
   /// tune may sound until the talk is left.
-  static bool _boarded = false;
+  static ValueListenable<bool> get boarded => _boarded;
+  static final _boarded = ValueNotifier(false);
 
   /// Whether this platform can sound: where not, no switch is drawn. The
   /// tests draw what the web does.
@@ -138,7 +139,7 @@ abstract final class Sounds {
   /// The soundboard was opened, by the tap being handled: only now are its
   /// files asked for, the first time.
   static void openBoard() {
-    _boarded = true;
+    _boarded.value = true;
     _follow();
     _engineDo('board', (engine) => engine.board(open: true));
   }
@@ -146,10 +147,11 @@ abstract final class Sounds {
   static void closeBoard() =>
       _engineDo('board', (engine) => engine.board(open: false));
 
-  /// The talk is over: nothing of the board sounds on.
+  /// The talk is over (the server's word, or the screen gone): the board shuts
+  /// ([boarded]) and nothing of it sounds on.
   static void leaveBoard() {
-    if (!_boarded) return;
-    _boarded = false;
+    if (!_boarded.value) return;
+    _boarded.value = false;
     _engineDo(
       'board',
       (engine) => engine
@@ -175,7 +177,7 @@ abstract final class Sounds {
   }
 
   static bool _mutedAt(SoundLevel level) =>
-      level.muted || !(level.soundsAt(_table) || _boarded);
+      level.muted || !(level.soundsAt(_table) || _boarded.value);
 
   /// Makes the caller the theme's one owner. A shell that arrives while the
   /// one before it is still leaving takes it over: the earlier handle drives
@@ -227,7 +229,7 @@ abstract final class Sounds {
     _wanted = null;
     _driver = null;
     _table = null;
-    _boarded = false;
+    _boarded.value = false;
     _on.value = false;
     _struck.value = null;
   }

@@ -37,7 +37,20 @@ class _SoundBoardState extends State<SoundBoard> {
   final _strip = OverlayPortalController();
 
   @override
+  void initState() {
+    super.initState();
+    Sounds.boarded.addListener(_left);
+  }
+
+  /// The talk is over while its screen still stands: the strip lies over
+  /// every screen, so it goes at once.
+  void _left() {
+    if (!Sounds.boarded.value) _close();
+  }
+
+  @override
   void dispose() {
+    Sounds.boarded.removeListener(_left);
     Sounds.leaveBoard();
     super.dispose();
   }

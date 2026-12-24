@@ -5,11 +5,14 @@ import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/primitives/sound_shapes.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
+import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,6 +21,7 @@ import '../../../helpers/component_sheet.dart' show learnedOverrides;
 import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
+import '../../../helpers/shell_setup.dart';
 
 // 08's soundboard under a finger: the horn opens it, a picture sounds as the
 // finger lands, and a touch elsewhere closes it without being lost.
@@ -25,7 +29,7 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 final _horn = find.byType(SoundHorn);
 final _keys = find.byType(SoundKey);
 
-Future<(FakeAudioBackend, List<int>)> _pump(WidgetTester tester) async {
+Future<FakeAudioBackend> _sound() async {
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   Sounds.reset();
@@ -36,7 +40,15 @@ Future<(FakeAudioBackend, List<int>)> _pump(WidgetTester tester) async {
     () => backend,
     watchLifecycle: false,
   );
-  tester.view.physicalSize = const Size(360, 640);
+  return backend;
+}
+
+Future<(FakeAudioBackend, List<int>)> _pump(
+  WidgetTester tester, {
+  Size size = const Size(360, 640),
+}) async {
+  final backend = await _sound();
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final ready = <int>[];
@@ -156,5 +168,63 @@ void main() {
     await _leave(tester);
     expect(backend.on, isEmpty);
     expect(backend.current, AudioState.suspended);
+  });
+
+  testWidgets('a hold on what shows of My night closes the strip and shows the '
+      'night, in one go', (tester) async {
+    await _pump(tester, size: const Size(411, 914));
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    final note = tester.getRect(find.byType(SealedNote));
+    final strip = tester.getRect(_keys.first).top - 12;
+    expect(note.top, lessThan(strip - 6), reason: 'some of it shows');
+    final finger = await tester.startGesture(
+      Offset(note.center.dx, (note.top + strip) / 2),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_keys, findsNothing);
+    expect(find.byType(NightStoryView), findsOneWidget);
+    await finger.up();
+    await _leave(tester);
+  });
+
+  testWidgets('a sound struck as the talk ends is cut when the vote opens', (
+    tester,
+  ) async {
+    final backend = await _sound();
+    final phone = await ShellSetup.pump(
+      tester,
+      recordedMe('me_talk_ready'),
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    await phone.settle(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    await pressLikeAFinger(tester, _keys.last);
+    expect(backend.on, hasLength(1));
+    final horn = tester.getCenter(_horn);
+    phone
+      ..answerMe(recordedMe('me_voting_unpicked'))
+      ..resume();
+    var frames = 0;
+    while (phone.screenOn(tester) != AppScreen.vote) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(++frames, lessThan(200));
+    }
+    var late = 0;
+    while (backend.on.isNotEmpty && late < 200) {
+      await tester.pump(const Duration(milliseconds: 16));
+      late++;
+    }
+    expect(late, lessThanOrEqualTo(2));
+    expect(_keys, findsNothing);
+    // The talk's own horn, while its screen still stands.
+    expect(find.byType(TalkScreen), findsOneWidget);
+    await tester.tapAt(horn);
+    await tester.pump();
+    expect(_keys, findsNothing);
+    await phone.close(tester);
+    await tester.pump(const Duration(seconds: 5));
   });
 }
