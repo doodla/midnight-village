@@ -38,6 +38,12 @@ List<String> missingAssets(SoundSet sounds, String pubspec) {
   ];
 }
 
+/// The shell of a phone at a table it opened.
+ThemeDriver _atOwnTable() {
+  Sounds.opened('K7QX4M');
+  return Sounds.claimTheme()..at('K7QX4M');
+}
+
 void main() {
   final pubspec = File('pubspec.yaml').readAsStringSync();
 
@@ -58,8 +64,9 @@ void main() {
     expect(missingAssets(sounds, pubspec), ['assets/sounds/knock.ogg']);
   });
 
-  test('nothing is chosen yet: the catalogue is empty', () {
-    expect(Sounds.catalogue.isEmpty, isTrue);
+  test('the tune plays at the table and nowhere else yet', () {
+    expect(Sounds.catalogue.theme.keys, [ThemeVariant.table]);
+    expect(Sounds.catalogue.cues, isEmpty);
   });
 
   group('Sounds', () {
@@ -92,7 +99,7 @@ void main() {
     test('a theme asked for before the start plays on the first touch', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();
-        Sounds.claimTheme().set(ThemeVariant.night);
+        _atOwnTable().set(ThemeVariant.night);
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
         expect(backend.opens, 0);
@@ -102,20 +109,24 @@ void main() {
       });
     });
 
-    test('the theme has one owner: a second claim fails, a released one '
-        'drives nothing and frees the claim', () {
+    test('the theme has one owner: a shell that arrives takes it over, the '
+        'one before drives nothing, and the last one gone it fades', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
+        final leaving = _atOwnTable()..set(ThemeVariant.night);
         backend.tap();
-        final shell = Sounds.claimTheme()..set(ThemeVariant.night);
-        expect(Sounds.claimTheme, throwsStateError);
-        shell.release();
+        final arriving = Sounds.claimTheme();
         async.flushMicrotasks();
-        shell.set(null);
+        leaving
+          ..set(null)
+          ..at(null)
+          ..release();
         expect(backend.loops.single.fadedAt, isNull, reason: 'still plays');
-        expect(Sounds.claimTheme, returnsNormally);
+        expect(Sounds.on.value, isTrue);
+        arriving.release();
+        expect(backend.loops.single.fadedAt, isNotNull);
       });
     });
 
@@ -124,18 +135,22 @@ void main() {
         final backend = FakeAudioBackend();
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
+        _atOwnTable();
         backend.tap();
         Sounds.setVolume(0.25);
         async.flushMicrotasks();
         expect(backend.masterGain, 0.25);
-        Sounds.setMuted(true);
+        Sounds.turn(on: false);
         async.flushMicrotasks();
         expect(backend.masterGain, 0);
 
         final again = SoundSettings();
         again.restore();
         async.flushMicrotasks();
-        expect(again.value, const SoundLevel(muted: true, volume: 0.25));
+        expect(
+          again.value,
+          const SoundLevel(muted: true, volume: 0.25, playsAt: 'K7QX4M'),
+        );
       });
     });
 
@@ -163,13 +178,74 @@ void main() {
       fakeAsync((async) {
         SharedPreferences.setMockInitialValues({SoundSettings.mutedKey: '1'});
         final backend = FakeAudioBackend();
-        Sounds.claimTheme().set(ThemeVariant.night);
+        Sounds.claimTheme()
+          ..at('K7QX4M')
+          ..set(ThemeVariant.night);
         Sounds.startWith(sounds, () => backend, watchLifecycle: false);
         async.flushMicrotasks();
         backend.tap();
         async.flushMicrotasks();
         expect(backend.opens, 0);
         expect(backend.decodes, isEmpty);
+      });
+    });
+
+    test('one phone at a table plays: a phone that joined fetches and opens '
+        'nothing until its player turns the sound on', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(sounds, () => backend, watchLifecycle: false);
+        async.flushMicrotasks();
+        Sounds.claimTheme()
+          ..at('K7QX4M')
+          ..set(ThemeVariant.night);
+        backend.touch();
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isFalse);
+        expect(backend.opens, 0);
+        expect(backend.fetches, isEmpty);
+
+        Sounds.turn(on: true);
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isTrue);
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.loops.single.variant, ThemeVariant.night);
+      });
+    });
+
+    test('the phone that opened a table plays there, not at the next one it '
+        'joins; turned off, it stays off at the next one it opens', () {
+      fakeAsync((async) {
+        final shell = Sounds.claimTheme();
+        Sounds.opened('AAAAAA');
+        shell.at('AAAAAA');
+        expect(Sounds.on.value, isTrue);
+        shell.at('BBBBBB');
+        expect(Sounds.on.value, isFalse);
+        Sounds.turn(on: true);
+        expect(Sounds.on.value, isTrue);
+        Sounds.turn(on: false);
+        Sounds.opened('CCCCCC');
+        shell.at('CCCCCC');
+        expect(Sounds.on.value, isFalse);
+        Sounds.turn(on: true);
+        expect(Sounds.on.value, isTrue);
+      });
+    });
+
+    test('a table opened while the device is still being read is not '
+        'forgotten', () {
+      fakeAsync((async) {
+        SharedPreferences.setMockInitialValues({
+          SoundSettings.playsAtKey: 'AAAAAA',
+        });
+        final shell = Sounds.claimTheme();
+        Sounds.startWith(sounds, FakeAudioBackend.new, watchLifecycle: false);
+        Sounds.opened('BBBBBB');
+        shell.at('BBBBBB');
+        async.flushMicrotasks();
+        expect(Sounds.on.value, isTrue);
       });
     });
   });

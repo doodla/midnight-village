@@ -53,6 +53,12 @@ class ThemePlayer {
   final _held = <String, Clip>{};
   String? _decoding;
 
+  /// Files whose failed fetch has been logged (once a visit).
+  final _unfetched = <String>{};
+
+  /// Muted: nothing decoded is kept (12 MB for a tune nobody hears).
+  bool _keepNothing = false;
+
   /// Bumped when the output is dropped: a decode from before is stale.
   int _generation = 0;
 
@@ -117,6 +123,22 @@ class ThemePlayer {
       points: file.loop,
     );
     if (old != null) _fadeOut(old, fade, at: at);
+  }
+
+  /// Muted: out over [fade] seconds, and what was decoded let go of.
+  void mute(double fade) {
+    _keepNothing = true;
+    stop(fade);
+    _evict();
+  }
+
+  void unmute() => _keepNothing = false;
+
+  /// Fetches what is wanted ahead, with no output open yet.
+  void fetchAhead() {
+    if (_wantedPath case final path? when !_failed.contains(path)) {
+      _backend.fetch(path).ignore();
+    }
   }
 
   /// The theme out over [fade] seconds; the next variant starts afresh.
@@ -191,8 +213,9 @@ class ThemePlayer {
   /// Releases the least recent decoded variants that are not sounding and
   /// not wanted while more than [keep] are held.
   void _evict({int keep = keptVariants}) {
+    if (_keepNothing) keep = 0;
     final sounding = _soundingPaths;
-    final wantedPath = _wantedPath;
+    final wantedPath = _keepNothing ? null : _wantedPath;
     for (final path in [..._held.keys]) {
       if (_held.length <= keep) return;
       if (sounding.contains(path) || path == wantedPath) continue;
@@ -200,19 +223,53 @@ class ThemePlayer {
     }
   }
 
+  /// Fetches [path], then decodes it if it is still wanted: a tune that lands
+  /// after the deal is not decoded while the night falls (its bytes are kept
+  /// for the next time). A failed fetch is tried again the next time the
+  /// theme is asked for; a file that does not decode is given up on.
   void _decode(String path) {
     if (_decoding != null || _failed.contains(path)) return;
     _evict(keep: keptVariants - 1);
     if (_held.length >= keptVariants) return;
     final generation = _generation;
+    final Future<void> fetched;
+    try {
+      fetched = _backend.fetch(path);
+    } on Object catch (e) {
+      _notFetched(path, e);
+      return;
+    }
+    _decoding = path;
+    unawaited(
+      fetched.then(
+        (_) {
+          if (generation != _generation) return;
+          if (path == _wantedPath && !_keepNothing) {
+            _decodeFetched(path, generation);
+            return;
+          }
+          _decoding = null;
+          _changed();
+        },
+        onError: (Object e) {
+          _notFetched(path, e);
+          if (generation != _generation) return;
+          _decoding = null;
+          if (path != _wantedPath) _changed();
+        },
+      ),
+    );
+  }
+
+  void _decodeFetched(String path, int generation) {
     final Future<Clip> decoded;
     try {
       decoded = _backend.decode(path);
     } on Object catch (e) {
+      _decoding = null;
       _gaveUp(path, e);
       return;
     }
-    _decoding = path;
     unawaited(
       decoded.then(
         (clip) {
@@ -221,7 +278,7 @@ class ThemePlayer {
             return;
           }
           _decoding = null;
-          if (path == _wantedPath) {
+          if (path == _wantedPath && !_keepNothing) {
             _held[path] = clip;
           } else {
             _release(clip);
@@ -236,6 +293,11 @@ class ThemePlayer {
         },
       ),
     );
+  }
+
+  void _notFetched(String path, Object e) {
+    if (!_unfetched.add(path)) return;
+    _log('SoundEngine: could not fetch $path (asked again later): $e');
   }
 
   void _gaveUp(String path, Object e) {

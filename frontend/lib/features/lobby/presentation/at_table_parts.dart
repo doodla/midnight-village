@@ -190,26 +190,38 @@ class _SetupPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.smPlus,
         children: [
-          Row(
-            spacing: Space.sm,
-            children: [
-              if (chip != null)
-                PresetChip(
-                  label: deckChipLabel(chip),
-                  selected: true,
-                  onTap: null,
-                ),
-              // The talk's length: the room left, wrapping between words.
-              Expanded(
-                child: talk == null
-                    ? const SizedBox.shrink()
-                    : FitWords(
-                        '${DeckCopy.talk} ${lengthText(talk, Length.talk)}',
-                        style: type.action.copyWith(color: ink),
-                      ),
-              ),
-              if (edit != null) const ScrapLabel(TableCopy.editDeck),
-            ],
+          LayoutBuilder(
+            builder: (context, room) {
+              final scaler = MediaQuery.textScalerOf(context);
+              final oneLine = room.maxWidth >= scaler.scale(Sizes.setupLine);
+              final words = talk == null
+                  ? const SizedBox.shrink()
+                  : FitWords(
+                      '${DeckCopy.talk} ${lengthText(talk, Length.talk)}',
+                      style: type.action.copyWith(color: ink),
+                    );
+              final line = Row(
+                spacing: Space.sm,
+                children: [
+                  if (chip != null)
+                    PresetChip(
+                      label: deckChipLabel(chip),
+                      selected: true,
+                      onTap: null,
+                    ),
+                  // The talk's length: the room left, wrapping between words.
+                  Expanded(child: oneLine ? words : const SizedBox.shrink()),
+                  const TableSoundSwitch(),
+                  if (edit != null) const ScrapLabel(TableCopy.editDeck),
+                ],
+              );
+              if (oneLine) return line;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Space.sm,
+                children: [line, words],
+              );
+            },
           ),
           if (cards.isNotEmpty) _DeckStrip(cards: cards, onRead: read),
         ],

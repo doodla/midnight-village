@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/audio/audio_backend.dart';
@@ -19,23 +20,34 @@ export '../../core/audio/sound_settings.dart' show SoundLevel, SoundSettings;
 /// the engine or the browser's audio). Never throws, never waits: a cue
 /// fires in the frame of its tap or not at all.
 ///
-/// The theme has ONE owner: the shell that maps the stage to its variant
-/// claims it ([claimTheme]) and drives it. Screens never drive it: the
-/// scene switcher keeps the arriving and the leaving screen alive together,
-/// so a screen setting it (worse, clearing it from `dispose`) would fight
-/// the other, the last call winning.
+/// The theme has ONE owner: the table's shell (`table_sound.dart`) claims it
+/// ([claimTheme]) and maps the server's stage to its variant. Screens never
+/// drive it (`sounds_only_here_test.dart`): the scene switcher keeps the
+/// arriving and the leaving screen alive together, so they would fight.
 ///
-/// Nothing is chosen yet (the owner is picking by ear): [catalogue] is
-/// empty, nothing calls [play] or claims the theme, and with an empty
-/// catalogue [start] does nothing at all.
+/// ONE phone at a table plays: the one that opened it ([opened]), and any
+/// other whose player turns the sound on ([turn]). Everywhere else nothing is
+/// fetched and no output is opened. [on] is what the switch shows.
 abstract final class Sounds {
   /// Every cue and theme variant, by name, to its files in the bundle.
-  /// Each path must be in `pubspec.yaml`'s assets (`sound_set_test.dart`).
-  static const catalogue = SoundSet.empty;
+  /// Each path must be in `pubspec.yaml`'s assets (`sounds_test.dart`).
+  static final catalogue = SoundSet(
+    theme: {
+      ThemeVariant.table: SoundFile(const [
+        'assets/sounds/n.ogg',
+        'assets/sounds/n.m4a',
+      ], loop: LoopPoints.samples(4096, 6287677, rate: 48000)),
+    },
+  );
 
-  /// Muted and the volume, remembered on this device; listenable for the
-  /// control a later piece builds.
-  static final settings = SoundSettings();
+  /// Muted, the volume and where this phone plays, remembered on this device.
+  static final settings = SoundSettings()..addListener(_follow);
+
+  /// Whether this phone sounds at the table it is at.
+  static ValueListenable<bool> get on => _on;
+  static final _on = ValueNotifier(false);
+
+  static String? _table;
 
   static SoundEngine? _engine;
   static ThemeVariant? _wanted;
@@ -61,14 +73,13 @@ abstract final class Sounds {
         backend(),
         set,
         log: logger.w,
-        muted: level.muted,
+        muted: !level.soundsAt(_table),
         volume: level.volume,
       );
       _engine = engine;
       engine
-        ..theme(_wanted)
-        ..start();
-      settings.addListener(_follow);
+        ..start()
+        ..theme(_wanted);
       if (watchLifecycle) {
         _lifecycle = AppLifecycleListener(
           onHide: () => engine.visible(false),
@@ -90,18 +101,14 @@ abstract final class Sounds {
     }
   }
 
-  /// Makes the caller the theme's one owner (the shell that maps the stage
-  /// to it, once). A second claim while the first holds throws: two owners
-  /// would fight, the last call winning.
-  static ThemeDriver claimTheme() {
-    if (_driver != null) {
-      throw StateError(
-        'Sounds: the theme already has its owner (the shell that maps the '
-        'stage to it); a screen never drives it',
-      );
-    }
-    return _driver = ThemeDriver._();
-  }
+  /// Makes the caller the theme's one owner. A shell that arrives while the
+  /// one before it is still leaving takes it over: the earlier handle drives
+  /// nothing from then on.
+  static ThemeDriver claimTheme() => _driver = ThemeDriver._();
+
+  /// The piece of the theme asked for (the tests).
+  @visibleForTesting
+  static ThemeVariant? get wanted => _wanted;
 
   static void _theme(ThemeVariant? variant) {
     _wanted = variant;
@@ -112,26 +119,43 @@ abstract final class Sounds {
     }
   }
 
-  static void setMuted(bool muted) => unawaited(settings.setMuted(muted));
+  /// This phone opened [table]: it is the one that plays there (unless it was
+  /// turned off on this phone before: that is remembered).
+  static void opened(String table) => unawaited(settings.setPlaysAt(table));
+
+  /// The switch: on, this phone plays at the table it is at, whoever opened
+  /// it; off, it is silent, here and at the next table, until turned on.
+  static void turn({required bool on}) {
+    final table = _table;
+    if (on && table != null) unawaited(settings.setPlaysAt(table));
+    unawaited(settings.setMuted(!on));
+  }
 
   static void setVolume(double volume) => unawaited(settings.setVolume(volume));
 
   static void _follow() {
     final level = settings.value;
-    _engine
-      ?..setMuted(level.muted)
-      ..setVolume(level.volume);
+    _on.value = level.soundsAt(_table);
+    try {
+      _engine
+        ?..setMuted(!_on.value)
+        ..setVolume(level.volume);
+    } on Object catch (e) {
+      logger.w('Sounds: settings: $e');
+    }
   }
 
   /// Forgets the engine (the tests).
   @visibleForTesting
   static void reset() {
-    settings.removeListener(_follow);
+    settings.forget();
     _lifecycle?.dispose();
     _lifecycle = null;
     _engine = null;
     _wanted = null;
     _driver = null;
+    _table = null;
+    _on.value = false;
   }
 }
 
@@ -139,19 +163,35 @@ abstract final class Sounds {
 final class ThemeDriver {
   ThemeDriver._();
 
-  bool _released = false;
+  bool get _drives => identical(Sounds._driver, this);
+
+  /// The table this phone is at (its code; null at none).
+  void at(String? table) {
+    if (!_drives || table == Sounds._table) return;
+    Sounds._table = table;
+    Sounds._follow();
+  }
 
   /// The stage's piece of the theme; null lets it fade out. Asked before the
   /// first touch, it starts on that touch; the same one again does nothing.
   /// Never throws, never waits.
   void set(ThemeVariant? variant) {
-    if (!_released) Sounds._theme(variant);
+    if (_drives) Sounds._theme(variant);
   }
 
-  /// Gives the theme up without changing what plays (the next owner sets
-  /// it). Nothing is set from a `dispose`.
+  /// A moment at rest: what [set] asked for may be opened, fetched and
+  /// decoded now. False while it still waits for the page's first touch.
+  bool quiet() {
+    if (!_drives) return true;
+    Sounds._engine?.quiet();
+    return Sounds._engine?.settled ?? false;
+  }
+
+  /// Gives the theme up: it fades out, unless another shell has taken it
+  /// over.
   void release() {
-    _released = true;
-    if (identical(Sounds._driver, this)) Sounds._driver = null;
+    if (!_drives) return;
+    set(null);
+    Sounds._driver = null;
   }
 }

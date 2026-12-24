@@ -30,6 +30,19 @@ void main() {
     expect(offenders, isEmpty);
   });
 
+  test('only the table\'s shell drives the theme', () {
+    expect([
+      for (final file in libFiles(
+        allowed: const {
+          'lib/design_system/feel/sounds.dart': 'where it is',
+          'lib/features/game/presentation/shell/table_sound.dart':
+              'the one owner',
+        },
+      ))
+        if (file.text.contains('claimTheme')) file.path,
+    ], isEmpty);
+  });
+
   test('the engine is pure Dart: no Flutter in core/audio but the '
       'settings', () {
     final flutter = [

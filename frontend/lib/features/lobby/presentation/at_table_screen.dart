@@ -39,6 +39,7 @@ import 'deck_screen.dart'
 import 'seats_line.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
+import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';

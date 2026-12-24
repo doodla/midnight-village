@@ -56,6 +56,10 @@ abstract final class Sizes {
   /// The least room for 02's code beside its QR code; with less, they stack.
   static const joinCodeBeside = 100.0;
 
+  /// 02's setup panel: the least width its chip, talk, sound switch and Edit
+  /// share one line in, at normal text; narrower, the talk has its own line.
+  static const setupLine = 210.0;
+
   /// Players at a table still about getting the others in (02 large).
   static const nearlyEmptyTable = 2;
 

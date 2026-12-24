@@ -32,6 +32,7 @@ import 'package:midnight_village/design_system/primitives/scrap_label.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/design_system/primitives/skin_field.dart';
+import 'package:midnight_village/design_system/primitives/sound_switch.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_action.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
@@ -154,6 +155,12 @@ final List<PartSample> partsCatalogue = [
         label: 'Share',
         onPressed: state == PartState.locked ? null : () {},
       ),
+    ),
+  for (final on in [true, false])
+    PartSample(
+      'SoundSwitch',
+      on ? PartState.picked : PartState.rest,
+      (c) => SoundSwitch(on: on, onTap: () {}),
     ),
   for (final state in [PartState.rest, PartState.picked, PartState.locked])
     PartSample(

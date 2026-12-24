@@ -32,6 +32,7 @@ import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
+import 'table_sound.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
@@ -340,43 +341,45 @@ class _TableShellState extends ConsumerState<TableShell>
             _missedDeal(gameId)
         ? PhaseChange.crossfade
         : TableChanges.between(from.screen, to.screen, held: held);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: CardFlight<_Stage>(
-            stage: stage,
-            changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
+    return TableSound(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: CardFlight<_Stage>(
+              stage: stage,
+              changeBetween: changeBetween,
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    // Every card of the game, on every screen of it, has the
+                    // game's one back; the screens that are not a game's (01 to
+                    // 03) the fallback.
+                    child: CardBackScope(
+                      back: gameId == null
                           ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
+                          : ref.watch(gameCardBackProvider(gameId)),
+                      child: WerewolfPortraitScope(
+                        portrait: gameId == null
+                            ? null
+                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                        child: screen,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        if (offline) const _OfflineBanner(),
-      ],
+          if (offline) const _OfflineBanner(),
+        ],
+      ),
     );
   }
 
