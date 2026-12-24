@@ -50,6 +50,13 @@ void main() {
     expect(opened, 1);
     returns.add(null);
     expect(opened, 2);
+    // And one that has only begun to open, which `verify` would leave alone:
+    // microtasks alone, so that no answer from the network comes in between.
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.value();
+    }
+    returns.add(null);
+    expect(opened, 3);
     ws.dispose();
     expect(returns.hasListener, isFalse);
   }
