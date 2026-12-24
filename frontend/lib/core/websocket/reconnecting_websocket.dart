@@ -40,6 +40,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     Duration maxBackoff = const Duration(seconds: 2),
     Duration openTimeout = const Duration(seconds: 10),
     WebSocketChannelFactory? channelFactory,
+    this.at,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
        _url = url,
@@ -51,6 +52,12 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
        _currentBackoff = initialBackoff;
 
   final String _url;
+
+  /// Where this phone is, in the server's words (`at=` in the address, asked
+  /// anew at each opening): a server that sees the phone is behind sends what
+  /// it missed as the new connection's first frame. The stage alone, which
+  /// the whole table knows; never a role or anything of this player's.
+  final String Function()? at;
   final TokenStorage _tokenStorage;
   final Duration _initialBackoff;
 
@@ -108,6 +115,10 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// [verify] compares, since a phone's timers may not run while it sleeps.
   DateTime? _lastHeard;
   bool _heardBeat = false;
+
+  /// Whether the connection now up has heard its first beat. The server sends
+  /// it after what the phone missed: a frame from before it may be old news.
+  bool get heardBeat => _heardBeat;
 
   /// When the connection now opening was started, on the same clock (null:
   /// none is opening).
@@ -484,6 +495,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     if (token != null) {
       params['token'] = token;
     }
+    if (at case final at?) params['at'] = at();
     return base.replace(queryParameters: params);
   }
 

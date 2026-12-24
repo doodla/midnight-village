@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/storage/token_storage.dart';
+import 'package:midnight_village/core/websocket/open_socket.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -15,6 +17,7 @@ import 'package:midnight_village/features/game/presentation/live_game.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'contract/contract_samples.dart';
 import 'contract/server_json.dart';
@@ -78,6 +81,11 @@ String httpDate(DateTime time) {
       '${t.year} ${two(t.hour)}:${two(t.minute)}:${two(t.second)} GMT';
 }
 
+class _NoTokens extends Mock implements TokenStorage {
+  @override
+  Future<String?> get accessToken async => null;
+}
+
 /// A [LiveGameNotifier] (and the table screen) wired to the strict
 /// HTTP mock and a fake game socket, every answer a recorded server payload.
 class LiveGameSetup {
@@ -92,6 +100,9 @@ class LiveGameSetup {
   /// verifying it); otherwise [ws] is the socket's stream and the connection
   /// is driven by hand ([drop], [back], ...).
   ///
+  /// [channels]: the app opens its own socket over these connections (its
+  /// address and all).
+  ///
   /// [browserAsksFirst]: a browser on another host than the server's, whose
   /// asking ahead is answered.
   factory LiveGameSetup.create(
@@ -100,6 +111,7 @@ class LiveGameSetup {
     Duration Function()? stopwatch,
     HealTiming timing = testHealTiming,
     ReconnectingWebSocket? socket,
+    WebSocketChannelFactory? channels,
     bool browserAsksFirst = false,
   }) {
     final userId = me['player_id'] as int;
@@ -131,13 +143,18 @@ class LiveGameSetup {
           authenticatedClientProvider.overrideWithValue(client),
           gameServiceProvider.overrideWithValue(GameService(client: client)),
           lobbyServiceProvider.overrideWithValue(LobbyService(client: client)),
-          gameWebSocketProvider.overrideWith((ref, id) => socket),
-          gameWebSocketStreamProvider.overrideWith(
-            (ref, id) => socket?.stream ?? ws.stream,
-          ),
-          gameConnectionStateProvider.overrideWith(
-            (ref, id) => socket?.connectionState ?? connection.stream,
-          ),
+          if (channels != null) ...[
+            tokenStorageProvider.overrideWithValue(_NoTokens()),
+            webSocketChannelsProvider.overrideWithValue(channels),
+          ] else ...[
+            gameWebSocketProvider.overrideWith((ref, id) => socket),
+            gameWebSocketStreamProvider.overrideWith(
+              (ref, id) => socket?.stream ?? ws.stream,
+            ),
+            gameConnectionStateProvider.overrideWith(
+              (ref, id) => socket?.connectionState ?? connection.stream,
+            ),
+          ],
           appResumesProvider.overrideWith((ref) => resumes.stream),
           healTimingProvider.overrideWithValue(timing),
           clockProvider.overrideWithValue(clock ?? () => sampleClockStart),
