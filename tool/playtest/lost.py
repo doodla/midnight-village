@@ -74,6 +74,19 @@ CUT_BEFORE = {  # the cuts of a plan that send a stage's last tap into a dead li
 }
 
 
+def sends(p):
+    """How often the app sent a tap since the line went, and what it was answered."""
+    gone = max(
+        i
+        for i, (_, k, _) in enumerate(p.heard)
+        if k == "bench" and "gone" in p.heard[i][2]
+    )
+    since = [k for _, k, _ in p.heard[gone:]]
+    asked = [k for k in since if re.match(r"asked (POST|PUT|PATCH) /onuw/", k)]
+    got = [k.split()[-1] for k in since if re.match(r"(POST|PUT|PATCH) /onuw/", k)]
+    return f"sent {len(asked)} times, answers {got}"
+
+
 def verdict(t, p, stage, ends, tapped):
     """One line for the table at the end of a run: what became of a tap that was lost."""
     if not {(p.name, cut) for cut in CUT_BEFORE[stage]} & set(t.plan):
@@ -83,8 +96,11 @@ def verdict(t, p, stage, ends, tapped):
         t.fault(f"{p.name}'s {stage}: only the clock moved the table on")
         t.verdicts.append(f"{p.name}'s {stage}: LOST, the clock ran out")
     else:
-        since = f"{now - p.back_at:.0f} s after the line was back"
-        t.verdicts.append(f"{p.name}'s {stage}: in{how}, {since}")
+        back = p.back and p.back.done()
+        since = (
+            f"{now - p.back_at:.1f} s after the line was back" if back else "line gone"
+        )
+        t.verdicts.append(f"{p.name}'s {stage}: in{how}, {since}, {sends(p)}")
 
 
 async def landed(t, p, stage):
@@ -102,7 +118,7 @@ async def landed(t, p, stage):
                 t.note(
                     f"{p.name}: {stage} over or counted, {time.time() - began:.0f} s"
                 )
-                verdict(t, p, stage, ends, tapped)
+            verdict(t, p, stage, ends, tapped)
             return shown is None or me["phase"] == during
         seen = await p.text()
         said = [w for w in seen if w.startswith((*offers, "Not sent"))]
@@ -135,6 +151,8 @@ async def landed(t, p, stage):
 
 
 async def tap_ready(t, p):
+    if await p.says("^Close$"):
+        await p.tap("^Close$")
     await p.wait("^Ready to vote", 40, on=True)
     await p.tap("^Ready to vote")
     for _ in range(100):
@@ -145,26 +163,58 @@ async def tap_ready(t, p):
 
 
 async def all_gone(t, away):
-    """A talk with no clock: all but the last of `away` {name: seconds} are ready, every
-    phone's line goes at once and comes back in that order. When does the talk end?"""
+    """A talk with no clock: all but the last of `away` are ready, then every line goes,
+    {name: (gone at, back at)} in seconds, back None for never. When does the talk end,
+    and what is each shown then?"""
     *ready, last = (t.by[name] for name in away)
     await t.every(lambda p: tap_ready(t, p), ready)
     began = time.time()
-    await t.every(lambda p: p.cut((away[p.name],)))
-    while time.time() - began < max(away.values()) + 30:
-        if (await t.oracle())["phase"] != "discussion":
-            back = [n for n in away if t.by[n].back and t.by[n].back.done()]
-            t.verdicts.append(
-                f"the talk ended {time.time() - began:.0f} s in, {back} back"
-            )
-            return
-        await asyncio.sleep(0.3)
-    count = (await t.me(t.host))["progress"]
-    t.verdicts.append(f"all back for 30 s, the talk still open: {count}")
-    await t.every(lambda p: p.shot("talk still open"))
-    await tap_ready(t, last)
-    await t.phase("voting", 20)
-    t.verdicts.append(f"it ended once {last.name} was ready")
+
+    async def lose(p):
+        at, back = away[p.name]
+        await asyncio.sleep(at)
+        if back is None:
+            p.absent = True
+            p.line.lose()
+        else:
+            await p.cut((back - at,))
+
+    await t.every(lose)
+    here = [t.by[n] for n, (_, back) in away.items() if back is not None]
+
+    async def over(until):
+        while time.time() - began < until:
+            if (await t.oracle())["phase"] != "discussion":
+                back = [p.name for p in here if p.back.done()]
+                t.verdicts.append(
+                    f"the talk ended {time.time() - began:.0f} s in, {back} back"
+                )
+                return True
+            await asyncio.sleep(0.3)
+        return False
+
+    ended = await over(max(back or 0 for _, back in away.values()) + 60)
+    await asyncio.gather(*(p.back for p in here))
+    await asyncio.sleep(12)
+    for p in here:
+        t.verdicts.append(f"{p.name} is shown {(await p.text())[:4]}")
+        await p.shot("back")
+    if ended:
+        return
+    count = (await t.me(here[0]))["progress"]
+    t.verdicts.append(f"60 s after the last is back the talk is still open: {count}")
+    if last in here:  # here and not ready: the table is right to wait
+        await tap_ready(t, last)
+    else:  # can those who are back free the table themselves?
+        t.fault(
+            f"{last.name} is gone for good, the others ready, and the talk stays open"
+        )
+        await here[0].tap("^Ready ✓")
+        await tap_ready(t, here[0])
+    word = "ended it" if await over(time.time() - began + 20) else "did not end it"
+    t.verdicts.append(
+        f"{(last if last in here else here[0]).name}'s tap on Ready {word}"
+    )
 
 
 async def still_open(t, dead, grace):

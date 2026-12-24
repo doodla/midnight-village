@@ -417,16 +417,25 @@ for word, how in (("told", ()), ("kept", (False, True))):
             ],
         }
 
-# Nobody there to end a talk with no clock: every phone gone for longer than the grace
-# period, back one by one; and a phone that read the game and died before its socket.
-# Cal, the one not ready, is back within one more grace period of the first, or late.
-for word, back in (("inside", (75, 78, 81, 85)), ("late", (75, 80, 85, 95))):
+# Nobody there to end a talk with no clock: the ready ones' lines go, then Cal's, who is
+# not ready; Ada is back first, Cal last or never. And everyone gone in one moment; and
+# a phone that read the game and died before its socket.
+for word, cal in (
+    ("last_back", (12, 99)),
+    ("last_never", (12, None)),
+    ("at_once", (0, 99)),
+):
     EVENINGS[f"all_gone_{word}"] = {
         "players": FOUR,
         "games": [
             g(
                 *SAT,
-                all_gone=dict(zip(("Ada", "Bea", "Dan", "Cal"), back, strict=True)),
+                all_gone={
+                    "Ada": (0, 87),
+                    "Bea": (0, 92),
+                    "Dan": (0, 95),
+                    "Cal": cal,
+                },
                 lengths={"discussion_seconds": 0, "disconnect_grace_seconds": 15},
             )
         ],
@@ -449,12 +458,36 @@ EVENINGS["reads_and_dies"] = {
     ],
 }
 
+# A guest leaves on a line that is gone or just back, from the end board and from the
+# table, and the others deal: nothing of the next game may reach the one who left.
+for word, first, second in (
+    ("recovering", "leave recovering", "leave offline"),
+    ("offline", "leave offline", "leave recovering"),
+):
+    EVENINGS[f"leaves_{word}"] = {
+        "players": [*FOUR, "Eve"],
+        "games": [
+            g(*small([*FOUR, "Eve"], "Bea", "Cal")),
+            g(
+                *small(["Ada", "Bea", "Dan", "Eve"], "Eve", "Dan"),
+                at_end=[("Cal", first)],
+            ),
+            g(*small(["Ada", "Bea", "Eve"], "Bea", "Eve"), at_table=[("Dan", second)]),
+        ],
+    }
+
 # Sets of evenings played by one name. lost_taps: every tap the table waits for goes into
 # a dead line and nobody taps again; each must land by itself. The same run before and
 # after a change: `tool/playtest/run.sh --h2 8014 lost_taps --times 2`.
 SETS = {
     # A stage with no clock and phones that are gone, or here and silent.
-    "no_clock": ["all_gone_inside", "all_gone_late", "reads_and_dies", "no_clock_vote"],
+    "no_clock": [
+        "all_gone_last_back",
+        "all_gone_last_never",
+        "all_gone_at_once",
+        "reads_and_dies",
+        "no_clock_vote",
+    ],
     # What a phone shows when it is back: after a missed stage, a missed deal, a reload.
     "comes_back": [
         "missed_told_5",
@@ -467,6 +500,8 @@ SETS = {
         "deal_kept_40",
         "reloads",
         "cuts_short",
+        "leaves_recovering",
+        "leaves_offline",
     ],
     "lost_taps": [
         "lost_ready_40_left",

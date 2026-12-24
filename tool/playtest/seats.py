@@ -295,8 +295,15 @@ class Phone:
         await self.shot("knocked")
         return await self.text()
 
-    async def leave(self):
+    async def leave(self, when=None):
+        """`when` its line is gone for 5 s: "offline", 1 s before it is back, or
+        "recovering", the moment it is."""
         await asyncio.sleep(2)  # the board before this one may still be going
+        if when:
+            await self.cut((5,))
+            await asyncio.sleep(4)
+            while when == "recovering" and self.back and not self.back.done():
+                await asyncio.sleep(0.05)
         await self.tap("^Leave$")
         await asyncio.sleep(1)
         if await self.says("^Stay$"):  # a host at the table is asked first
@@ -425,8 +432,11 @@ class Table:
         code = self.host.code
         for name, act in steps:
             who = self.by[name]
-            if act == "leave":
-                self.note(f"{name} leaves, then sees {(await who.leave())[:5]}")
+            if act.startswith("leave"):
+                seen = await who.leave(act.partition(" ")[2] or None)
+                self.note(f"{name} {act}s, then sees {seen[:6]}")
+                await self.is_out(who, code)
+                self.returning.append(asyncio.ensure_future(self.stays_out(who)))
             else:
                 await who.join(code)
                 self.note(f"{name} joins, then sees {(await who.text())[:8]}")
@@ -440,6 +450,31 @@ class Table:
             self.host = host[0]
             self.host.code = code
             self.note(f"the host is {self.host.name}")
+
+    async def is_out(self, who, code):
+        """The server has let `who` go; how long it took."""
+        began, other = time.time(), next(p for p in self.phones if not p.absent)
+        while time.time() - began < 30:
+            table = await self.call(other, "GET", f"/lobbies/{code}/")
+            if who.user not in [m["user"]["id"] for m in table["players"]]:
+                self.note(f"{who.name} is out after {time.time() - began:.0f} s more")
+                return
+            await asyncio.sleep(0.5)
+        raise Fault(f"{who.name} left, and is still at the table 30 s later")
+
+    async def stays_out(self, who):
+        """A phone that left shows the door, and nothing of the table's next game."""
+        end = time.time() + 45
+        while time.time() < end and who.absent:
+            seen = await who.text()
+            if any(
+                re.search("Your card|village (wakes|sleeps)|^Ready|Who d", w)
+                for w in seen
+            ):
+                await who.shot("in the next game")
+                self.fault(f"{who.name} left, and is shown the next game: {seen[:6]}")
+                return
+            await asyncio.sleep(0.2)
 
     async def deal(self, roles, centre, lengths):
         """The host's own Start, the roles forced through a DEBUG server's `debug`."""
