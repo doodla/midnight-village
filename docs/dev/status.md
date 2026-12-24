@@ -28,7 +28,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 ## Follow-ups (found by builders and reviewers)
 
-- `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
 - `backend/apps/onuw/engine/phases.py`: only the change to voting asks the table of phase changes; the others set the phase directly.
 - `docs/dev/models/README.md`: the models are not run in CI.
 - `tool/brief_areas.py`: the models brief prints the whole models README.
