@@ -504,6 +504,11 @@ class ArtSet {
   /// Every sign there is, to decode ahead: a friend's own is the server's.
   List<ArtImage> get signs => [for (final token in TokenId.values) sign(token)];
 
+  /// The signs people carry, without the practice players'.
+  List<ArtImage> get peopleSigns => [
+    for (final token in TokenId.people) sign(token),
+  ];
+
   ArtImage get table => scene(Scene.table);
   ArtImage get streetDoor => scene(Scene.streetDoor);
   ArtImage get sleepingVillage => scene(Scene.sleepingVillage);
