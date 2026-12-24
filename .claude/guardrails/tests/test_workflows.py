@@ -883,6 +883,11 @@ class TheDescriptionIsJudgedByOneLightCheck(unittest.TestCase):
         for name in sorted(description_readers() - {"description-check"}):
             self.assertRegex(recipe, rf"\bjust {name}\b", f"does not run `just {name}`")
 
+    def test_it_judges_the_title_the_squash_commit_will_have(self):
+        self.assertIn("PR_TITLE: ${{ github.event.pull_request.title }}", self.code())
+        recipe = (ROOT / "justfile").read_text().split("\nguard-edits ", 1)[1]
+        self.assertIn("commit_msg.py --title", recipe.split("\n\n", 1)[0])
+
     def test_it_is_given_the_description_and_never_cancels_a_heavy_run(self):
         self.assertIn(DESCRIPTION_ENV, self.code())
         group = grab(r"(?m)^  group:\s*(.+?)\s*$", self.code())
