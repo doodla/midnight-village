@@ -34,6 +34,10 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   in flight, the latest tap last.
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.
+- Each stage asks ahead for the addresses of its taps and the next stage's (`GameService.askAhead`): a
+  browser asks the server for permission before the first request to each address, a whole trip, and a game's
+  addresses are new. A new tap on a new address goes there too
+  (`frontend/test/features/game/presentation/ask_ahead_test.dart`).
 - Only Leave exits a game: Back on 04 to 10 does nothing (`frontend/test/features/back_test.dart`
   tries every screen).
 - 04, 08 and 09 show who is still to go by name, the same on every phone (`Waiting`, from

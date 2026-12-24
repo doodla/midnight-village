@@ -5,7 +5,8 @@
 // revalidating every file). A first visit loads, a return loads (from
 // Flutter's service worker), and a second build served in the first one's
 // place (a deploy) runs on its first open, each cross-origin isolated and drawing
-// with WebAssembly on its own thread; a table's link
+// with WebAssembly on its own thread; neither downloads the code twice, or the build the
+// phone does not run; a table's link
 // (`/join/<code>`) opens the app, as a return and as a first visit that
 // registers the whole site's worker; a made-up picture is a 404 and
 // `/commit.txt` is the commit built; and an app left open on the old build
@@ -101,6 +102,9 @@ deploy('M', '5555', COMMIT_A);
 fallback.asMain(path.join(root, 'M'));
 
 let current = 'A';
+// The app's code sent in full (a 304 is not) since the last ask, to the page or its worker.
+let sent = [];
+const codeSent = () => sent.splice(0).sort();
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
@@ -158,6 +162,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(304, headers);
     return res.end();
   }
+  if (CODE.includes(url.slice(1))) sent.push(url.slice(1));
   res.writeHead(200, { ...headers, 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
   res.end(body);
 });
@@ -267,6 +272,9 @@ async function liveBuild(page, want, ms = 30000) {
       if (!registered) await first.page.waitForTimeout(500);
     }
     check(registered, 'the first visit then registers the service worker');
+    const firstCode = codeSent();
+    check(firstCode.join() === 'main.dart.mjs,main.dart.wasm',
+      `a first visit and its worker download the WebAssembly code once, the JavaScript never (${firstCode.join(', ')})`);
     check(first.errors.length === 0, `no page errors on the first visit ${first.errors.join(' | ')}`);
     await first.page.close();
 
@@ -281,7 +289,11 @@ async function liveBuild(page, want, ms = 30000) {
 
     // 3. A deploy: B served in A's place. Its first open runs B.
     current = 'B';
+    codeSent();
     const deployed = await open(context, url, 'first open after a deploy');
+    const newCode = codeSent();
+    check(newCode.join() === 'main.dart.mjs,main.dart.wasm',
+      `the first open after a deploy downloads the WebAssembly code once, the JavaScript never (${newCode.join(', ')})`);
     check(deployed.painted && deployed.build === 'B', 'the first open after a deploy runs the new build');
     check(deployed.errors.length === 0, `no page errors after the deploy ${deployed.errors.join(' | ')}`);
     onItsThread(deployed, 'the first open after a deploy');
@@ -385,7 +397,7 @@ async function liveBuild(page, want, ms = 30000) {
     // 8-10. The phones the WebAssembly build is not for, a WebAssembly build that
     // fails to start, a phone on main's JavaScript-only deploy (fallback.cjs).
     await fallback.rows({
-      browser, url, open, check, onItsThread, deployed: (name) => { current = name; },
+      browser, url, open, check, onItsThread, codeSent, deployed: (name) => { current = name; },
     });
     current = 'B';
 

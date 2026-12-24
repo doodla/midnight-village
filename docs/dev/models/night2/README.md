@@ -19,7 +19,9 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
 
 Left out: other roles, the picks' meaning, card movements and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
-backend's retries, the sweep, host handover, play again, more than one dropped phone.
+backend's retries, the sweep, host handover, play again, more than one dropped phone;
+the grace timers `ensure_timers` plans on a read and the note that a drop is dealt with
+(`backend/tests/onuw/test_grace_told_once.py` covers both).
 
 Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept`,
 `FollowUpFromFollowUpRequest`, `FollowUpNotRefused`, and the temporal `PhaseForward`,

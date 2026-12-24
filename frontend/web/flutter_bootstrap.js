@@ -32,6 +32,20 @@ function mvRanWasm() {
   });
 }
 
+// Which of the two builds this phone runs, noted for the service worker, whose
+// install then downloads that one only (web_worker/flutter_service_worker.js).
+// A phone whose WebAssembly start failed is left unknown: it needs the
+// JavaScript build now and tries WebAssembly again after the next deploy.
+var MV_RAN_BUILD = 'mv-ran-build';
+
+async function mvNoteBuild() {
+  try {
+    var noted = await caches.open(MV_RAN_BUILD);
+    if (window.mvWasmStartFailed) await noted.delete('/' + MV_RAN_BUILD);
+    else await noted.put('/' + MV_RAN_BUILD, new Response(mvRanWasm() ? 'wasm' : 'js'));
+  } catch (e) {}
+}
+
 function mvLoad(settings, version) {
   var fellBack = false;
   function fallBack(error) {
@@ -72,19 +86,22 @@ function mvLoad(settings, version) {
     // the worker is updated first (Flutter's loader, at most 4 s), so the new
     // build loads, not the one in the cache.
     settings.serviceWorkerSettings = { serviceWorkerVersion: version };
+    window.mvStarted = mvNoteBuild;
     mvLoad(settings, version);
     return;
   }
   // A first visit: the app loads at once, nothing waited for. The worker,
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
-  // calls this), since installing it downloads the app again.
+  // calls this), since its install would compete with that start.
   mvLoad(settings, version);
   if (workers && version) {
     window.mvStarted = function () {
       window.mvStarted = undefined;
-      workers.register('flutter_service_worker.js?v=' + version)
-        .catch(function () {});
+      mvNoteBuild().then(function () {
+        workers.register('flutter_service_worker.js?v=' + version)
+          .catch(function () {});
+      });
     };
   }
 })();

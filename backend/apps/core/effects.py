@@ -6,6 +6,9 @@ until it has committed: otherwise a rollback would leave players told about
 something that never happened (and its timer cancelled). ``transaction.on_commit``
 runs at once when there is no open transaction.
 
+Every message to a group goes through here: a send that fails is logged, so a tap that
+worked is never answered with an error (``test_unsent_message_is_not_a_failed_tap.py``).
+
 Shared by every app (game logic, host handover, presence, durable timers).
 """
 
@@ -32,19 +35,31 @@ def after_commit(func: Callable[[], None]) -> None:
     transaction.on_commit(func, robust=True)
 
 
-def send_after_commit(messages: list[tuple[str, dict[str, Any]]]) -> None:
+def send_after_commit(
+    messages: list[tuple[str, dict[str, Any]]],
+    *,
+    then: Callable[[], None] | None = None,
+) -> None:
     """Send channel messages (group, event) once the transaction commits.
 
     The payloads are built by the caller inside the transaction, so they
     describe the state that is about to be committed. One call is one batch: its
     messages go out in the order given, together where the layer can
     (``group_send_many``); separate calls stay separate, in the order they were
-    made, like every other after-commit effect between them.
+    made, like every other after-commit effect between them. ``then`` runs once
+    they are sent (or when there is nothing to send), and never after a send that
+    failed.
     """
     channel_layer = get_channel_layer()
-    if channel_layer is None or not messages:
-        return
-    after_commit(lambda: _deliver(channel_layer, messages))
+
+    def run() -> None:
+        if channel_layer is not None and messages:
+            _deliver(channel_layer, messages)
+        if then is not None:
+            then()
+
+    if then is not None or (channel_layer is not None and messages):
+        after_commit(run)
 
 
 Messages = list[tuple[str, dict[str, Any]]]

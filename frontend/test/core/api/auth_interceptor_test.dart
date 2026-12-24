@@ -298,6 +298,87 @@ void main() {
           verify(() => handler.next(any())).called(1);
         },
       );
+
+      group('what became of the request reaches its sender', () {
+        Future<DioException> passedOn({
+          Future<Response<dynamic>> Function(RequestOptions)? retryFetch,
+        }) async {
+          when(
+            () => mockStorage.accessToken,
+          ).thenAnswer((_) async => 'old_access');
+          when(
+            () => mockStorage.refreshToken,
+          ).thenAnswer((_) async => 'my_refresh');
+          final handler = MockErrorInterceptorHandler();
+          await buildInterceptor(retryFetch: retryFetch).onError(
+            make401(headers: {'Authorization': 'Bearer old_access'}),
+            handler,
+          );
+          return verify(() => handler.next(captureAny())).captured.single
+              as DioException;
+        }
+
+        for (final status in [400, 429, 503]) {
+          test(
+            'a renewal answered $status: no answer, and still signed in',
+            () async {
+              http.answer(
+                'POST',
+                '/auth/token/refresh/',
+                'No',
+                status: status,
+                offContract: true,
+              );
+
+              final error = await passedOn();
+
+              expect(error.response, isNull);
+              expect(error.requestOptions.path, '/api/resource/');
+              expect(authFailureCount, 0);
+              verifyNever(() => mockStorage.deleteTokens());
+            },
+          );
+        }
+
+        test('a renewal answered by a page that is not the server\'s: no '
+            'answer, and still signed in', () async {
+          http.answer(
+            'POST',
+            '/auth/token/refresh/',
+            const <String, dynamic>{},
+            offContract: true,
+          );
+
+          expect((await passedOn()).response, isNull);
+          expect(authFailureCount, 0);
+        });
+
+        test('renewed: the failure of the request sent again', () async {
+          http.answer('POST', '/auth/token/refresh/', _refreshed);
+          final late = DioException.badResponse(
+            statusCode: 409,
+            requestOptions: RequestOptions(path: '/api/resource/'),
+            response: Response(
+              requestOptions: RequestOptions(path: '/api/resource/'),
+              statusCode: 409,
+            ),
+          );
+
+          expect(await passedOn(retryFetch: (_) async => throw late), late);
+          expect(authFailureCount, 0);
+        });
+
+        test('renewed, and refused again: signed out', () async {
+          http.answer('POST', '/auth/token/refresh/', _refreshed);
+
+          final error = await passedOn(
+            retryFetch: (_) async => throw make401(),
+          );
+
+          expect(error.response?.statusCode, 401);
+          expect(authFailureCount, 1);
+        });
+      });
     });
   });
 }
