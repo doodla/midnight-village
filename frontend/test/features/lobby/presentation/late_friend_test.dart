@@ -145,11 +145,29 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('every phone at the table has gone: the asking stops, and a tap '
-      'asks again', (tester) async {
+  testWidgets('every phone at the table locked for minutes, then back: the '
+      'friend is still seated', (tester) async {
     final s = await _ben(tester);
     s.http.answer('GET', _table, _gone());
-    await _wait(tester, const Duration(minutes: 2));
+    await _wait(tester, const Duration(minutes: 6));
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(seconds: 11));
+    final before = _joins(s);
+    await _wait(tester, const Duration(seconds: 15));
+    expect(_joins(s) - before, inInclusiveRange(7, 10), reason: 'quick again');
+    _open(s);
+    await _wait(tester, const Duration(seconds: 2));
+    await s.settle(tester);
+    expect(_seated, findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('every phone at the table gone for good: the asking stops, and '
+      'a tap asks again', (tester) async {
+    final s = await _ben(tester);
+    s.http.answer('GET', _table, _gone());
+    await _wait(tester, const Duration(minutes: 11));
     final asked = _joins(s) + _reads(s);
     await _wait(tester, const Duration(minutes: 5));
     expect(_joins(s) + _reads(s), asked);
@@ -157,6 +175,17 @@ void main() {
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await _wait(tester, const Duration(seconds: 5));
     expect(_joins(s) + _reads(s), greaterThan(asked + 1));
+    await s.close(tester);
+  });
+
+  testWidgets('ten minutes after a result nobody plays on from, it asks '
+      'slowly', (tester) async {
+    final s = await _ben(tester);
+    _playing(s, status: 'finished');
+    await _wait(tester, const Duration(minutes: 11));
+    final before = _joins(s);
+    await _wait(tester, const Duration(seconds: 30));
+    expect(_joins(s) - before, inInclusiveRange(2, 4));
     await s.close(tester);
   });
 

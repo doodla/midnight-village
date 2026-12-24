@@ -75,15 +75,18 @@ class DoorWatch extends Notifier<DoorAsking> {
   void again() {
     _hidden = false;
     _since = _now;
-    _looked = _asleep = null;
+    _over = _looked = _asleep = null;
     if (state == DoorAsking.stopped) state = DoorAsking.on;
     unawaited(_ask());
   }
 
-  /// Within [HealTiming.doorOpeningFor] of the game's end.
+  /// Within [HealTiming.doorOpeningFor] of the game's end, somebody still
+  /// there to play again. With nobody the table is read each time, slowly.
   bool get _opening {
     final over = _over;
-    return over != null && _now - over < _timing.doorOpeningFor;
+    return _asleep == null &&
+        over != null &&
+        _now - over < _timing.doorOpeningFor;
   }
 
   Future<void> _ask() async {
@@ -103,7 +106,10 @@ class DoorWatch extends Notifier<DoorAsking> {
     final waited = _now - _since;
     final asleep = _asleep;
     if (waited >= _timing.doorStopsAfter ||
-        asleep != null && _now - asleep >= _timing.doorTableAsleep) {
+        // Seen gone just now, never by an old look.
+        asleep != null &&
+            _missed == 0 &&
+            _now - asleep >= _timing.doorTableAsleep) {
       state = DoorAsking.stopped;
       return;
     }
