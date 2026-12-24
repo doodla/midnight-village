@@ -6,6 +6,7 @@ import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
+import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
@@ -184,6 +185,53 @@ void main() {
       expect(_namesAsked(setup), ['Bob', 'Bob']);
       expect(setup.count('POST', '/lobbies/'), 1);
       expect(find.byType(JoinView), findsNothing, reason: 'at the table');
+      await setup.close(tester);
+    });
+
+    testWidgets('two quick taps with a new name ask for one account and one '
+        'seat', (tester) async {
+      final setup = await _open(tester);
+      _up(setup, _Way.start);
+      final asked = setup.http.hold(method: 'POST', path: _guest);
+      await _typeName(tester, 'Bob');
+      final button = tester.getCenter(find.text(JoinCopy.startTable).last);
+      for (var tap = 0; tap < 2; tap++) {
+        final finger = await tester.startGesture(button);
+        await tester.pump(fingerFrame);
+        // No frame between this lift and the next touch.
+        await finger.up();
+      }
+      await setup.settle(tester);
+      expect(asked.length, 1);
+
+      asked.releaseAll();
+      await setup.settle(tester);
+
+      expect(_namesAsked(setup), ['Bob']);
+      expect(setup.count('POST', '/lobbies/'), 1);
+      expect(find.byType(JoinView), findsNothing, reason: 'at the table');
+      await setup.close(tester);
+    });
+
+    testWidgets('a second start before the screen has drawn the first asks for '
+        'nothing more', (tester) async {
+      final setup = await _open(tester);
+      _up(setup, _Way.start);
+      final asked = setup.http.hold(method: 'POST', path: _guest);
+      final flow = setup.container(tester).read(joinFlowProvider.notifier);
+
+      final first = flow.start('Bob');
+      final second = flow.start('Bob');
+      await setup.settle(tester);
+      expect(asked.length, 1);
+      expect(await second, isFalse);
+
+      asked.releaseAll();
+      await setup.settle(tester);
+
+      expect(await first, isTrue);
+      expect(_namesAsked(setup), ['Bob']);
+      expect(setup.count('POST', '/lobbies/'), 1);
       await setup.close(tester);
     });
 
