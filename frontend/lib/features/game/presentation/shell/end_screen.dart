@@ -88,10 +88,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   /// The guest's last mark got no answer: the mark it asked for.
   bool? _markLost;
 
-  /// The steps as they were at the guest's last tap on "Play again": What
-  /// happened opened since then is the later wish, and that tap does not
-  /// close it.
-  StepRecord? _markedAt;
+  /// The guest's last tap on "Play again": the mark it asked for, and the
+  /// steps as they were. What happened opened since then is the later wish,
+  /// and that tap does not close it.
+  ({bool on, StepRecord steps})? _asked;
 
   /// Whether this board plays its reveal: asked of the latch once, the first
   /// time the results are here.
@@ -178,7 +178,7 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   Future<void> _mark(bool again) async {
     setState(() => _markLost = null);
     if (_newGame) return _toTable();
-    _markedAt = ref.read(localStepsProvider);
+    _asked = (on: again, steps: ref.read(localStepsProvider));
     try {
       final stands = await ref
           .read(liveGameProvider(widget.gameId).notifier)
@@ -189,11 +189,14 @@ class _EndScreenState extends ConsumerState<EndScreen> {
     }
   }
 
-  /// Ends What happened for a guest whose last wish was "Play again": not
-  /// when it was opened since that tap, nor while a Leave is on its way.
+  /// Ends What happened for a guest whose last tap was "Play again": not
+  /// when it was opened since that tap, nor while a Leave is out, on its way
+  /// or lost (it still goes by itself; a refused one does not).
   void _endStory() {
-    if (!mounted || _pending.busy) return;
-    if (!identical(_markedAt, ref.read(localStepsProvider))) return;
+    final leaveLost =
+        _act == EndAct.leave && (_pending.failure?.canRetry ?? false);
+    if (!mounted || _pending.busy || leaveLost) return;
+    if (!identical(_asked?.steps, ref.read(localStepsProvider))) return;
     _story(open: false);
   }
 
@@ -203,11 +206,11 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   };
 
   /// The table waits again and this phone's mark is on, whichever came last:
-  /// on to the table with the host.
+  /// on to the table with the host. Not when the mark is on only because
+  /// taking it back was lost.
   void _goWithHost() {
-    if (_newGame && _marked(ref.read(liveGameProvider(widget.gameId)))) {
-      _endStory();
-    }
+    if (!_newGame || _asked?.on != true) return;
+    if (_marked(ref.read(liveGameProvider(widget.gameId)))) _endStory();
   }
 
   void _playAgain() => _newGame ? _toTable() : _run(EndAct.playAgain);
