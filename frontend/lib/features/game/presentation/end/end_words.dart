@@ -1,8 +1,27 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/skin_type.dart';
 import '../../domain/end_board_metrics.dart';
+
+/// The order a screen reader goes through the end board: the banner, then
+/// this phone's own line, though it lies under the board.
+enum EndRead {
+  banner,
+  own,
+  board,
+  foot;
+
+  /// [child] read in this place. Every part of the page says its own: one
+  /// left out would be read before them all.
+  Widget part(Widget child) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    sortKey: OrdinalSortKey(index.toDouble()),
+    child: child,
+  );
+}
 
 /// The end board's words as this phone sets them: in its type, text size and
 /// direction. Equal for the same three, so a plan keyed on it is made again
