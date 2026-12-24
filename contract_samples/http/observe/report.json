@@ -225,6 +225,32 @@
       }
     ]
   },
+  "failed": {
+    "summaries_with_any": 1,
+    "by": {
+      "POST /api/onuw/games/·/vote/": {
+        "no_answer": 2,
+        "server_error": 1
+      },
+      "GET /api/onuw/games/·/me/": {
+        "no_answer": 1,
+        "server_error": 0
+      }
+    }
+  },
+  "lost_taps": {
+    "summaries_with_any": 1,
+    "by": {
+      "vote": {
+        "lost": 2,
+        "landed": 1
+      },
+      "ready": {
+        "lost": 1,
+        "landed": 0
+      }
+    }
+  },
   "stalls": {
     "measured": 1,
     "with_any": 1,
@@ -463,6 +489,32 @@
             "outside": 550.0
           }
         ]
+      },
+      "failed": {
+        "summaries_with_any": 1,
+        "by": {
+          "POST /api/onuw/games/·/vote/": {
+            "no_answer": 2,
+            "server_error": 1
+          },
+          "GET /api/onuw/games/·/me/": {
+            "no_answer": 1,
+            "server_error": 0
+          }
+        }
+      },
+      "lost_taps": {
+        "summaries_with_any": 1,
+        "by": {
+          "vote": {
+            "lost": 2,
+            "landed": 1
+          },
+          "ready": {
+            "lost": 1,
+            "landed": 0
+          }
+        }
       },
       "stalls": {
         "measured": 1,

@@ -44,6 +44,10 @@ HOSTILE: list[tuple[bytes, str]] = [
     (b'{"v": 1e999, "n": NaN, "x": -Infinity}', "application/json"),
     (b'{"v": 1, "v": 2, "taps": {"a": 1, "a": 2}}', "application/json"),
     (b'{"v": 1, "s": "\\u0000\\ud800"}', "application/json"),
+    (
+        b'{"v": 1, "requests": {"GET /api/me/table/": {"n": 1' + b"0" * 400 + b"}}}",
+        "text/plain",
+    ),
     (b"\xff\xfe\x00", "application/json"),
     (b"\xff\xfe\x00", "text/plain"),
 ]
