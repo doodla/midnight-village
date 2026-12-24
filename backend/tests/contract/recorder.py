@@ -635,7 +635,12 @@ def recording(capture_on_commit: Callable[..., Any]) -> Generator[Recording]:
         )
     clock = Clock(START)
     with (
-        override_settings(CHANNEL_LAYERS=RECORDING_LAYER),
+        # A phone grows quiet by the database's clock, which nothing here stops: on a
+        # slow machine a seat would be gone in one run and not in the next. Half an
+        # hour: longer than any run; a test that wants one gone ages its row by more.
+        override_settings(
+            CHANNEL_LAYERS=RECORDING_LAYER, ONUW_PRESENCE_STALE_SECONDS=1800
+        ),
         patch("django.utils.timezone.now", new=clock),
         patch("apps.core.models.generate_lobby_code", side_effect=iter(LOBBY_CODES)),
         patch("apps.core.timers._arm"),
