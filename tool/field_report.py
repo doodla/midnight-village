@@ -217,6 +217,23 @@ def server_text(server: dict[str, Any]) -> list[str]:
     return ["", "The server's own failures:", *(lines or ["  none in 30 days"])]
 
 
+def rung_text(rung: dict[str, Any]) -> list[str]:
+    """On how many days an alarm raised by play would have rung; it told nobody."""
+    if not rung:  # a server from before it
+        return []
+    return [
+        "",
+        "An alarm that is only tried out (nobody was told), over at most 30 days, "
+        f"{rung['days_played']} of them with a finished game "
+        f"({rung['summaries_at_game_end']} summaries; each phone in a game sends one):",
+        *(
+            f"  at {n} in one hour: on {at['days']} days "
+            f"(the server's own failures {at['server']}, phones' {at['phones']})"
+            for n, at in rung["at"].items()
+        ),
+    ]
+
+
 def heading(group: dict[str, Any]) -> str:
     ends = f" ({group['at_game_end']} at game end)"
     n = group["summaries"]
@@ -278,7 +295,8 @@ def text(report: dict[str, Any]) -> str:
             else "no summaries yet (the live app sends one per game)."
         )
         server = server_text(report.get("server") or {})
-        return "\n".join([f"Field report: {why}", *server])
+        rung = rung_text(report.get("would_have_rung") or {})
+        return "\n".join([f"Field report: {why}", *server, *rung])
     out.append(
         f"Field report: {rows} summaries ({report['at_game_end']} at a game's end, the "
         f"rest the play before a tab was hidden), {report['first'][:13]}h to "
@@ -355,6 +373,7 @@ def text(report: dict[str, Any]) -> str:
             f"{_ms(one.get('server'))} ms, connect {_ms(one.get('connect'))} ms{quiet}"
         )
     out.extend(server_text(report.get("server") or {}))
+    out.extend(rung_text(report.get("would_have_rung") or {}))
     out.extend(groups_text(report))
     return "\n".join(out)
 

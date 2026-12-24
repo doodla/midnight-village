@@ -37,7 +37,7 @@ from rest_framework.views import APIView
 
 from apps.core.throttles import ClientAddressThrottle
 
-from . import counts, report
+from . import counts, rehearsal, report
 from .models import FieldSummary
 from .summary import RENDERERS, clean
 
@@ -141,4 +141,11 @@ class ReportView(APIView):
         # ``server``: what the server counted of itself over the last 30 days
         # (``counts.py``: a closed word and a number, no ids).
         built = report.build(rows[:last], groups)
-        return Response({**built, "filter": only, "server": counts.totals()})
+        return Response(
+            {
+                **built,
+                "filter": only,
+                "server": counts.totals(),
+                "would_have_rung": rehearsal.would_have_rung(),
+            }
+        )

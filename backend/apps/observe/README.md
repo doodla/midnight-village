@@ -19,7 +19,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   `idle`; per phone the screens with most long frames and the screen changes timed from their cause
   (`uncaused`: the rest); requests, with `setup`, `before` and `wait` where `Timing-Allow-Origin`
   allows; cold starts; `failed`, `lost_taps`, `stalls`, `restarts`; `server`: the server's own
-  counts, `last_day` and `last_30_days`. `by`: the same per (commit, renderer, device, `isolated`,
+  counts, `last_day` and `last_30_days`; `would_have_rung`: on how many days an alarm raised by
+  play would have rung (`rehearsal.py`, worked out as it is read; nothing rings). `by`: the same per (commit, renderer, device, `isolated`,
   `fallback`), newest first, `groups=N` of them (6; at most 12), `groups_left_out` the rest.
   `commit` and `renderer` pick before `last`; a bad value is 400. 60 an hour (`field_report`). `just
   field-report [args]` prints it, with `FIELD_REPORT_KEY` set (`tool/field_report.py`).

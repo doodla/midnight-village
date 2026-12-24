@@ -534,5 +534,26 @@
   "server": {
     "last_day": {},
     "last_30_days": {}
+  },
+  "would_have_rung": {
+    "summaries_at_game_end": 1,
+    "days_played": 1,
+    "at": {
+      "2": {
+        "days": 0,
+        "server": 0,
+        "phones": 0
+      },
+      "3": {
+        "days": 0,
+        "server": 0,
+        "phones": 0
+      },
+      "5": {
+        "days": 0,
+        "server": 0,
+        "phones": 0
+      }
+    }
   }
 }
