@@ -122,8 +122,12 @@ class AtTableView extends StatelessWidget {
                 onShare: onShare,
                 headline: host,
                 // Set for a number there is more to show (the places, the
-                // deck): the QR code at its scannable least.
-                compact: !roomy || seats != null,
+                // deck): the QR code at its scannable least. A short screen
+                // too, or the street starts below it.
+                compact:
+                    !roomy ||
+                    seats != null ||
+                    MediaQuery.heightOf(context) < Sizes.shortScreen,
               ),
               // Everyone here, a house each; the seats waited for stand dark.
               FriendStreet(

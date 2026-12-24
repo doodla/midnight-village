@@ -50,6 +50,10 @@ abstract final class Sizes {
   static const qrScannable = 160.0;
   static const qrLargest = 220.0;
 
+  /// A screen shorter than this (a small phone with the browser's bars up)
+  /// keeps its largest pieces at their least, so what matters is in view.
+  static const shortScreen = 680.0;
+
   /// The scanner's window (01b), at most this wide and always square.
   static const viewfinderLargest = 320.0;
 
