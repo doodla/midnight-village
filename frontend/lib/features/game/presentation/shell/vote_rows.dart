@@ -166,6 +166,10 @@ typedef _Layout = ({
 });
 
 class _VoteRowsState extends State<VoteRows> {
+  /// The board's edge, kept inside the scroll: a picked slip's mark hangs into
+  /// it, and a scroll cuts what hangs past its own box.
+  static const _inset = EdgeInsets.all(Space.md);
+
   /// What [_layout] was measured for: the names (and who is practice), the
   /// room and the text scale. The screen rebuilds every second for its
   /// timer; the names are measured again only when one of these changes.
@@ -242,34 +246,37 @@ class _VoteRowsState extends State<VoteRows> {
     builder: (context, room) {
       final (:size, :gap, :fits, :stretch, :spread) = _layoutFor(
         context,
-        room.biggest,
+        _inset.deflateSize(room.biggest),
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onFits?.call(_layout.fits);
       });
-      final column = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: gap - VoteRows._lift + spread,
-        children: [
-          for (final (i, seat) in widget.seats.indexed)
+      final rows = Padding(
+        padding: _inset,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap - VoteRows._lift + spread,
+          children: [
+            for (final (i, seat) in widget.seats.indexed)
+              CueWave(
+                play: widget.nudge,
+                index: i,
+                distance: CueWave.rowNudge,
+                child: _row(context, i, seat, size, stretch),
+              ),
             CueWave(
               play: widget.nudge,
-              index: i,
+              index: widget.seats.length,
               distance: CueWave.rowNudge,
-              child: _row(context, i, seat, size, stretch),
+              child: _row(context, widget.seats.length, null, size, stretch),
             ),
-          CueWave(
-            play: widget.nudge,
-            index: widget.seats.length,
-            distance: CueWave.rowNudge,
-            child: _row(context, widget.seats.length, null, size, stretch),
-          ),
-        ],
+          ],
+        ),
       );
       return Align(
         alignment: fits ? Alignment.center : Alignment.topCenter,
-        child: fits ? column : FadingScroll(child: column),
+        child: fits ? rows : FadingScroll(child: rows),
       );
     },
   );
