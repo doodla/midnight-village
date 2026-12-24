@@ -106,7 +106,7 @@ void main() {
         expectDone(tester);
         await s.settle(tester);
         await tester.pump(Motion.quick);
-        expect(downOf(tester), closeTo(0, 0.001));
+        expect(downOf(tester), closeTo(screen.stays ? 1 : 0, 0.001));
         expect(_box(tester), box, reason: 'the button has not moved');
         expect(s.posts(screen.path), 1);
         await s.close(tester);
@@ -266,7 +266,7 @@ void main() {
         answers.releaseAll();
         await _nextFrame(tester);
         expectDone(tester);
-        expect(downOf(tester), 0);
+        expect(downOf(tester), screen.stays ? 1 : 0);
         await s.close(tester);
       });
     });
@@ -324,8 +324,8 @@ void main() {
       matching: find.byType(PaperMark),
     );
 
-    /// On its cream paper with the true count and its tick; [lost], with
-    /// "Try again" over what is tried in their place.
+    /// Its own words over the true count, and its tick; [lost], with "Try
+    /// again" over what is tried in their place.
     void stillReady(WidgetTester tester, {bool lost = false}) {
       expect(plaqueOf(tester).phase, ButtonPhase.on);
       expect(buttonSays('1 of 5 ready'), !lost);
@@ -355,8 +355,8 @@ void main() {
       }
       expect(
         _sunk(tester, '1 of 5 ready', rest),
-        closeTo(_edge, 0.01),
-        reason: 'as far as the gold one',
+        closeTo(0, 0.01),
+        reason: 'it was down already',
       );
       await pressLikeAFinger(tester, sentButton.last);
       expect(s.posts('/ready/'), 1);
@@ -370,7 +370,7 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('lost, it is up on its cream paper, "Try again" over what it '
+    testWidgets('lost, it comes up, "Try again" over what it '
         'tries, no tick, as tall as before; a tap sends the same again', (
       tester,
     ) async {
@@ -588,7 +588,7 @@ void main() {
         expect(s.posts('/ready/'), sent, reason: 'the lift sends nothing');
         expect(s.lastBody('/ready/'), body);
         expect(plaqueOf(tester).phase, landed);
-        expect(downOf(tester), closeTo(0, 0.001));
+        expect(downOf(tester), closeTo(back ? 0 : 1, 0.001));
 
         // The next tap is a new one.
         await pressLikeAFinger(tester, sentButton.last);

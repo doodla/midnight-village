@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../skin/ground.dart';
 import '../skin/skin_type.dart';
 
 /// The mocks' button sizes, shrunk with the type (the owner's type choice of
@@ -54,9 +55,9 @@ enum ButtonPhase {
 
   /// Done: its label is the state in one word ("Chosen", "Locked",
   /// "Ready ✓"). Settled: no fill and no outline, only a check and the word
-  /// in quiet ink where the button was, so it reads neither as a [locked]
-  /// gate nor as something to tap. (08's ready is a toggle, [on]: the same
-  /// check and words, on paper, still a button.)
+  /// in full ink where the button was, so it reads neither as a [locked]
+  /// gate nor as something to tap; or, where the button stays
+  /// (`PrimaryButton.stays`, 04's Ready), the button itself, pressed down.
   done,
 
   /// It acts, but is never amber: a button that must not be the loudest
@@ -64,9 +65,9 @@ enum ButtonPhase {
   quiet,
 
   /// It acts, and it is on: a toggle the player has pressed (08's ready,
-  /// tapped again to take it back). The check and the words as [done] has
-  /// them, on bone paper where the amber was, so it still reads as something to
-  /// tap; the dark plate only ever means not yet.
+  /// tapped again to take it back). The button itself, pressed down and
+  /// darker, the check before its words; the dark plate only ever means not
+  /// yet.
   on,
 }
 
@@ -90,4 +91,25 @@ enum ButtonTap {
 
   /// Its words are "Try again".
   bool get again => this == lost || this == sendingAgain;
+}
+
+/// A waiting slot's cut edge: a hard dark lip along the inside of its top, a
+/// share of its height (about 5 px at the regular size), the paper above it
+/// casting into the recess.
+BoxDecoration slotEdge(Ground ground, BorderRadius radius) {
+  const lip = 0.09;
+  return BoxDecoration(
+    borderRadius: radius,
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: const [0, lip, lip, 1],
+      colors: [
+        ground.shadow,
+        ground.shadow,
+        Colors.transparent,
+        Colors.transparent,
+      ],
+    ),
+  );
 }

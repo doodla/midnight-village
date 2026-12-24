@@ -9,6 +9,14 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// Ready, pressed down (04, 08), before the count it carries; on 08 a tap
+  /// takes it back.
+  static const isPressed = Words._('Pressed');
+  static const pressedWith = Template('Pressed, {count}');
+  static Words pressed(String? count) =>
+      count == null ? isPressed : pressedWith.fill({'count': count});
+  static const takeBack = Words._('Tap to take it back');
+
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
   static const tryAgain = Template('Try again, {action}');

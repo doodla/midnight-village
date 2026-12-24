@@ -49,7 +49,7 @@ const inventory = <PartEntry>[
     plain:
         'amber fill, hard offset shadow, ink edge by day; waiting, locked and quiet are a 2 px outline',
     paper:
-        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "2 of 5 ready"): bone paper laid lower where the amber was, its words ink; done: words and the paper mark, no paper',
+        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; Ready pressed (04, 08): the same amber paper down on the ground, darker, more so under its top edge, the paper mark left of its words; done: words and the paper mark, no paper',
   ),
   PartEntry(
     'SecondaryButton',
@@ -499,7 +499,7 @@ const inventory = <PartEntry>[
     plain:
         'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is the same paper with the coiled rope on the sigil\'s disc',
   ),
   PartEntry(
     'EndLantern',
@@ -543,6 +543,8 @@ const notAComponent = <String, String>{
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
   'primitives/primary_button_words.dart':
       "part of the PrimaryButton row: its label and the line under it",
+  'primitives/title_words.dart':
+      "part of the ClockBanner row: its title, and how a new one comes",
   'primitives/sent_tap.dart':
       'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
   'primitives/deckle.dart': 'the torn-edge shape',

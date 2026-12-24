@@ -87,7 +87,11 @@ class ButtonsPage extends StatelessWidget {
         reason: SpokenCopy.working,
       ),
       PrimaryButton.locked(label: CardCopy.readyLocked, onLockedTap: () {}),
-      const PrimaryButton.done(label: CommonCopy.readyDone),
+      PrimaryButton.done(
+        label: CardCopy.ready,
+        detail: CommonCopy.progress.fill({'d': '1', 'n': '5'}),
+        stays: true,
+      ),
       const Note('Secondary: rest, off, paper'),
       Row(
         spacing: Space.smPlus,

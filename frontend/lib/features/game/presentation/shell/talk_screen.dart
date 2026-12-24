@@ -436,8 +436,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, how many are ready under its words, and
-  /// alone on it once this phone is ready.
+  /// On the cobbles: the one button, how many are ready under its words; it
+  /// stays pressed down once this phone is ready.
   Widget _foot(GameMe me) {
     final progress = me.progress;
     final count = progress == null
@@ -445,10 +445,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = me.ready ?? false
         ? PrimaryButton.on(
-            label: count ?? CommonCopy.readyDone,
+            label: TalkCopy.readyToVote,
+            detail: count,
             roomForDetail: true,
             roomForMark: true,
-            roomFor: TalkCopy.readyToVote,
             tap: widget.tap,
             tries: TalkCopy.notReady,
             onPressed: widget.onReady,
@@ -459,6 +459,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForDetail: true,
             roomForMark: true,
             tap: widget.tap,
+            stays: true,
             onPressed: widget.onReady,
           );
     return SquareFoot(action: DoublePressOnce(child: button));
