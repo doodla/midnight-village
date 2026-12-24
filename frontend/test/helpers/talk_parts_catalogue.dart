@@ -187,6 +187,11 @@ final List<PartSample> talkPartsCatalogue = [
   ),
   PartSample(
     'SealedNote',
+    PartState.rest,
+    (c) => const SealedNote(label: 'My night', token: TokenId.crow, low: true),
+  ),
+  PartSample(
+    'SealedNote',
     PartState.pressed,
     (c) =>
         const SealedNote(label: 'My night', token: TokenId.crow, pressed: true),

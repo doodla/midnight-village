@@ -145,14 +145,6 @@ const inventory = <PartEntry>[
         'filled paper disc or slip; empty ones a darker paper disc, no outline',
   ),
   PartEntry(
-    'ProgressPips',
-    'primitives/progress_pips.dart',
-    part: PaperPart.pip,
-    plain: 'plain pips (filled ink, empty hairline) and "N of M"',
-    paper:
-        'punched paper dots with a shadow; the unlit one a darker paper that keeps 3:1 against the ground',
-  ),
-  PartEntry(
     'ScrapLabel',
     'primitives/scrap_label.dart',
     part: PaperPart.scrap,
@@ -483,7 +475,7 @@ const inventory = <PartEntry>[
     part: PaperPart.scrap,
     plain: 'its words ("My night")',
     paper:
-        'a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player\'s own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it)',
+        'a folded note of bone paper, the flap a fold of the same paper (filled, no line), sealed with the player\'s own wax; held, it sinks into its shadow; until learned its seal lifts and settles once (the hold taught by doing it); low, where height is short, the flap folds in from its side and the words stand beside the seal',
   ),
   PartEntry(
     'SquareFoot',

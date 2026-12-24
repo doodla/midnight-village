@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
-import 'ground.dart';
 import 'skin_tilt.dart';
 
 /// The paper parts' sizes, angles and edges.
@@ -199,10 +198,6 @@ class PaperParts {
   /// A drop of wax's edge (a count): rounder and more uneven than a cut disc.
   final double waxDepth;
   final double waxStep;
-
-  /// An unlit progress dot: the ground's ink laid half-way into the ground,
-  /// so it keeps 3:1 against it.
-  Color pipUnlit(Ground ground) => Color.lerp(ground.ground, ground.text, 0.5)!;
 
   /// A locked piece (a button that cannot act yet) is the QUIETEST form of
   /// button, never the brightest: dark indigo paper, [lockedWell] of the way

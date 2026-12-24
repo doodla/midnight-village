@@ -13,7 +13,6 @@ import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/progress_pips.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -31,8 +30,8 @@ import 'waiting_tags.dart';
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is
 /// locked until the card has been turned on this phone in this stage (a
 /// tap on it replays the hold cue), then sends `ready` through the game's
-/// outbox and shows "Ready ✓". Under the button, how many are ready, and
-/// under that who the table still waits on: a small tag with the hourglass
+/// outbox and shows "Ready ✓". On the button, how many are ready, and under
+/// it who the table still waits on: a small tag with the hourglass
 /// for each player still to look ([WaitingTags]; none where the server did
 /// not say who). Their room is kept from the start, so the card is one size
 /// all through the stage and the button is in one place. The time
@@ -127,7 +126,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
 
   Widget _screen(BuildContext context) {
     final me = widget.game.me;
-    final progress = me.progress;
     final unsent = widget.game.unsent.contains(OutboxLane.ready);
     return ScreenFrame(
       ground: GroundKind.night,
@@ -161,16 +159,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
       actions: [
         if (unsent) _notSent(),
         _button(me),
-        if (progress != null)
-          ProgressPips(
-            done: progress.done,
-            total: progress.needed,
-            label: CommonCopy.progress.fill({
-              'd': progress.done,
-              'n': progress.needed,
-            }),
-            centred: true,
-          ),
         if (WaitingTags.shows(me)) WaitingTags(me),
       ],
     );
@@ -205,21 +193,31 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   );
 
   Widget _button(GameMe me) {
+    final progress = me.progress;
+    final count = progress == null
+        ? null
+        : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     if (me.ready ?? false) {
-      return const PrimaryButton.done(
+      return PrimaryButton.done(
         label: CommonCopy.readyDone,
+        detail: count,
+        roomForDetail: true,
         size: ButtonSize.large,
       );
     }
     if (_revealedIn != me.stage) {
       return PrimaryButton.locked(
         label: CardCopy.readyLocked,
+        detail: count,
+        roomForDetail: true,
         onLockedTap: _replay.replay,
         size: ButtonSize.large,
       );
     }
     return PrimaryButton(
       label: CardCopy.ready,
+      detail: count,
+      roomForDetail: true,
       onPressed: () => unawaited(_notifier.setReady(true)),
       size: ButtonSize.large,
     );

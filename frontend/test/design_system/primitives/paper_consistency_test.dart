@@ -16,14 +16,12 @@ import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/secondary_button.dart';
 import 'package:midnight_village/design_system/primitives/tag_chip.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/primitives/tilted_paper.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/dress_style.dart';
-import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 import 'package:midnight_village/design_system/teach/hold_cue.dart';
 
@@ -472,33 +470,6 @@ void main() {
         }
       });
     }
-  });
-
-  group('7. progress dots are punched paper that shows', () {
-    test('an unlit dot keeps 3:1 against every ground', () {
-      for (final kind in GroundKind.values) {
-        final skin = skinsUnderTest.values.first;
-        final dressed = skin.dressedUp ?? skin;
-        final ground = dressed.ground(kind);
-        expect(
-          contrast(dressed.parts.pipUnlit(ground), ground.ground),
-          greaterThanOrEqualTo(3),
-          reason: kind.name,
-        );
-      }
-    });
-
-    testWidgets('they are paper pieces with a shadow', (tester) async {
-      await _paper(
-        tester,
-        const ProgressPips(done: 2, total: 5, label: '2 of 5 ready'),
-      );
-      final pips = piecesOf(tester).where((p) => p.part == PaperPart.pip);
-      expect(pips, hasLength(5));
-      for (final p in pips) {
-        expect(p.shadowed, isTrue);
-      }
-    });
   });
 }
 

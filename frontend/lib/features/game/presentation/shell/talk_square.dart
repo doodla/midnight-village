@@ -33,9 +33,11 @@ abstract final class SquareMetrics {
   static const rowGap = Space.lg;
   static const edgeGap = Space.sm;
 
-  /// Between two rows of name-only cards where [rowGap] would make them
-  /// scroll.
+  /// Between two rows of name-only cards, and over the first, where [rowGap]
+  /// and [edgeGap] would make them scroll (under the last, only the gap to the
+  /// tags).
   static const tightRowGap = Space.sm;
+  static const tightEdgeGap = Space.xs;
 
   /// How far a pile's foot may reach into the fade over a scrolling board
   /// and still count as whole in view: under a pixel, where the fade has
@@ -86,9 +88,7 @@ class SquareBoard extends StatelessWidget {
       width: width,
       child: Column(
         children: [
-          SizedBox(
-            height: SquareMetrics.edgeGap + spare * parts.squareSpareAbove,
-          ),
+          SizedBox(height: plan.over + spare * parts.squareSpareAbove),
           for (final (i, row) in plan.rows.indexed) ...[
             if (i > 0) SizedBox(height: plan.rowGap),
             // A row that is too wide (only where the board scrolls) wraps.
@@ -113,7 +113,7 @@ class SquareBoard extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: SquareMetrics.edgeGap),
+          SizedBox(height: plan.under),
         ],
       ),
     );
@@ -172,6 +172,8 @@ class _Plan {
     required this.rows,
     required this.gaps,
     required this.rowGap,
+    required this.over,
+    required this.under,
     required this.portrait,
     required this.strip,
     required this.nameOnly,
@@ -187,6 +189,10 @@ class _Plan {
   final List<List<Pile>> rows;
   final List<double> gaps;
   final double rowGap;
+
+  /// The least room over the first row and under the last.
+  final double over;
+  final double under;
   final double portrait;
 
   /// The cards are their words alone (the portraits would be too small).
@@ -274,8 +280,11 @@ class _Plan {
       double portrait, {
       required bool fits,
       List<List<Pile>> grid = const [],
-      double rowGap = SquareMetrics.rowGap,
+      bool tight = false,
     }) {
+      final rowGap = tight ? SquareMetrics.tightRowGap : SquareMetrics.rowGap;
+      final over = tight ? SquareMetrics.tightEdgeGap : SquareMetrics.edgeGap;
+      final under = tight ? 0.0 : SquareMetrics.edgeGap;
       final rows = portrait > 0 ? grid : packed;
       final gaps = <double>[];
       var cardHeight = 0.0;
@@ -309,10 +318,10 @@ class _Plan {
         );
       }
       final deck = rows.length * cardHeight + (rows.length - 1) * rowGap;
-      final used = 2 * SquareMetrics.edgeGap + deck;
+      final used = over + deck + under;
       // Scrolling, the column is as tall as its rows draw; the fade covers
       // what is under the view's foot.
-      final drawn = 2 * SquareMetrics.edgeGap + rowTop - rowGap;
+      final drawn = over + rowTop - rowGap + under;
       final view = fits
           ? double.infinity
           : room.height -
@@ -321,6 +330,8 @@ class _Plan {
         rows: rows,
         gaps: gaps,
         rowGap: rowGap,
+        over: over,
+        under: under,
         portrait: portrait,
         strip: strip,
         nameOnly: portrait <= 0,
@@ -328,10 +339,7 @@ class _Plan {
         spare: math.max(0.0, room.height - used),
         fits: fits,
         pilesInView: pileFeet
-            .where(
-              (foot) =>
-                  SquareMetrics.edgeGap + foot <= view + SquareMetrics.intoFade,
-            )
+            .where((foot) => over + foot <= view + SquareMetrics.intoFade)
             .length,
       );
     }
@@ -373,9 +381,9 @@ class _Plan {
     // row: name-only cards, before the board ever scrolls.
     final names = at_(0, fits: true);
     if (names.used <= room.height) return names;
-    final tight = at_(0, fits: true, rowGap: SquareMetrics.tightRowGap);
+    final tight = at_(0, fits: true, tight: true);
     if (tight.used <= room.height) return tight;
-    return at_(0, fits: false, rowGap: SquareMetrics.tightRowGap);
+    return at_(0, fits: false, tight: true);
   }
 }
 

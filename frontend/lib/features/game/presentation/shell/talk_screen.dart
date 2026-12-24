@@ -85,8 +85,9 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck gives
-/// way first (smaller portraits, then names alone, then it scrolls), then the
-/// tags are set smaller ([TagPlan]); every size leaves the deck [_deckLeast].
+/// way first (smaller portraits, then names alone), then the tags are set
+/// smaller ([TagPlan]), then "My night" is a lower note (`SealedNote.low`);
+/// only then does the deck scroll, never in less than [_deckLeast].
 ///
 /// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
 /// on it (its own [GameMe.ready]).
@@ -171,7 +172,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             _storyLeastOf(context, me),
             _deckLeast + _tagsGap + _tagsLeastOf(context, me),
           ].reduce(math.max) +
-          _besideOf(context),
+          _besideOf(context, low: true),
     );
     return ScreenFrame(
       ground: GroundKind.night,
@@ -183,6 +184,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       foot: _foot(me),
       body: LayoutBuilder(
         builder: (context, box) {
+          final low = _lowNote(context, me, box.maxHeight);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -194,11 +196,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: _boardAndRail(context, me, box.maxHeight),
+                          child: _boardAndRail(context, me, box.maxHeight, low),
                         ),
                         const SizedBox(height: Space.sm),
-                        Center(child: _note(me, pressed: _held)),
-                        const SizedBox(height: Space.md),
+                        Center(
+                          child: _note(me, pressed: _held, low: low),
+                        ),
+                        SizedBox(height: _underNote(low)),
                       ],
                     ),
                   ),
@@ -215,11 +219,40 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// (08 is always dressed in paper), and the note with the gaps round it.
   /// The body keeps the rail's least over it, so held, its "You" tag is
   /// never cut.
-  static double _besideOf(BuildContext context) =>
+  static double _besideOf(BuildContext context, {required bool low}) =>
       BoardFrame.ends.vertical +
       Space.sm +
-      SealedNote.heightOf(context, context.skin.typography.buttonLabel) +
-      Space.md;
+      SealedNote.heightOf(
+        context,
+        context.skin.typography.buttonLabel,
+        low: low,
+      ) +
+      _underNote(low);
+
+  static double _underNote(bool low) => low ? Space.sm : Space.md;
+
+  /// Whether the note is the lower one: over the tall one the deck would not
+  /// be whole. It hangs on the public table alone (names, deck, phone), never
+  /// on the night in it.
+  bool _lowNote(BuildContext context, GameMe me, double body) {
+    final width = _boardWidthOf(context);
+    final room = Size(width, body - _besideOf(context, low: false));
+    return room.height - _tagsGap - _tagsPlanOf(context, me, room).height <
+        SquareBoard.leastWholeOf(context, me.deck, width);
+  }
+
+  /// The tags in [room], the deck's and theirs: as large as leaves the deck
+  /// most of it.
+  TagPlan _tagsPlanOf(BuildContext context, GameMe me, Size room) => _tags.plan(
+    context,
+    me,
+    most: context.skin.typography.name.fontSize!,
+    width: room.width - 2 * _tagsGap,
+    room: math.min(
+      room.height * _tagsShare,
+      room.height - _deckLeast - _tagsGap,
+    ),
+  );
 
   static double _boardWidthOf(BuildContext context) =>
       math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
@@ -248,62 +281,56 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The deck, the night order beside it where it fits, and the tags under
   /// both; held, My night takes the place of the deck and the tags, the order
   /// beside it. [body] is the body's height, to check [_besideOf] by.
-  Widget _boardAndRail(BuildContext context, GameMe me, double body) =>
-      LayoutBuilder(
-        builder: (context, box) {
-          assert(
-            (body - box.maxHeight - _besideOf(context)).abs() < 0.5,
-            'TalkScreen: the note and the frame take '
-            '${body - box.maxHeight}, not ${_besideOf(context)}. Fix: keep '
-            '_besideOf true to the body.',
-          );
-          if (_held) {
-            return _besideRail(context, me, _panelOf(me), box.biggest);
-          }
-          final plan = _tags.plan(
-            context,
-            me,
-            most: context.skin.typography.name.fontSize!,
-            width: box.maxWidth - 2 * _tagsGap,
-            room: math.min(
-              box.maxHeight * _tagsShare,
-              box.maxHeight - _deckLeast - _tagsGap,
-            ),
-          );
-          // The gap under the tags is what the whole deck leaves.
-          final under = clampDouble(
-            box.maxHeight -
-                _tagsGap -
-                plan.height -
-                SquareBoard.leastWholeOf(context, me.deck, box.maxWidth),
-            0,
-            Space.md,
-          );
-          final deck = Size(
-            box.maxWidth,
-            box.maxHeight - _tagsGap - plan.height - under,
-          );
-          return Column(
-            children: [
-              SizedBox.fromSize(
-                size: deck,
-                child: _besideRail(
-                  context,
-                  me,
-                  SquareBoard(deck: me.deck),
-                  deck,
-                ),
-              ),
-              const SizedBox(height: _tagsGap),
-              ChangePart(
-                name: ScreenPart.tag,
-                child: BoardTags(me: me, plan: plan),
-              ),
-              SizedBox(height: under),
-            ],
-          );
-        },
+  Widget _boardAndRail(
+    BuildContext context,
+    GameMe me,
+    double body,
+    bool low,
+  ) => LayoutBuilder(
+    builder: (context, box) {
+      assert(
+        (body - box.maxHeight - _besideOf(context, low: low)).abs() < 0.5,
+        'TalkScreen: the note and the frame take '
+        '${body - box.maxHeight}, not ${_besideOf(context, low: low)}. '
+        'Fix: keep _besideOf true to the body.',
       );
+      if (_held) {
+        return _besideRail(context, me, _panelOf(me), box.biggest);
+      }
+      final plan = _tagsPlanOf(
+        context,
+        me,
+        Size(box.maxWidth, body - _besideOf(context, low: false)),
+      );
+      // The gap under the tags is what the whole deck leaves.
+      final under = clampDouble(
+        box.maxHeight -
+            _tagsGap -
+            plan.height -
+            SquareBoard.leastWholeOf(context, me.deck, box.maxWidth),
+        0,
+        Space.md,
+      );
+      final deck = Size(
+        box.maxWidth,
+        box.maxHeight - _tagsGap - plan.height - under,
+      );
+      return Column(
+        children: [
+          SizedBox.fromSize(
+            size: deck,
+            child: _besideRail(context, me, SquareBoard(deck: me.deck), deck),
+          ),
+          const SizedBox(height: _tagsGap),
+          ChangePart(
+            name: ScreenPart.tag,
+            child: BoardTags(me: me, plan: plan),
+          ),
+          SizedBox(height: under),
+        ],
+      );
+    },
+  );
 
   /// [child] in [room], the night order beside it where it is drawn.
   Widget _besideRail(BuildContext context, GameMe me, Widget child, Size room) {
@@ -327,7 +354,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   }
 
   /// The sealed note: held, the night shows on the board.
-  Widget _note(GameMe me, {required bool pressed}) {
+  Widget _note(GameMe me, {required bool pressed, required bool low}) {
     final mine = me.seats.where((s) => s.id == me.playerId).firstOrNull;
     final note = HoldToReveal(
       away: true,
@@ -350,6 +377,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             token: mine?.token,
             pressed: pressed,
             stir: _stirs,
+            low: low,
           ),
         ),
       ),

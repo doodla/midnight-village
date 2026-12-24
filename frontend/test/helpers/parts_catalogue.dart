@@ -24,7 +24,6 @@ import 'package:midnight_village/design_system/primitives/paper_seal.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/player_token.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/qr_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
@@ -261,14 +260,6 @@ final List<PartSample> partsCatalogue = [
             outline: c.ground.outline,
           ),
       ],
-    ),
-  ),
-  PartSample(
-    'ProgressPips',
-    PartState.rest,
-    (c) => const SizedBox(
-      width: 220,
-      child: ProgressPips(done: 2, total: 5, label: '2 of 5 ready'),
     ),
   ),
   PartSample('ScrapLabel', PartState.rest, (c) => const ScrapLabel('Edit')),

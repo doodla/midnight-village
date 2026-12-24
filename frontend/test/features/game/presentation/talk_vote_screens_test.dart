@@ -12,7 +12,6 @@ import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
-import 'package:midnight_village/design_system/primitives/progress_pips.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -146,7 +145,6 @@ void main() {
       expect(find.byType(DeckPile), findsNWidgets(parsed.deck.length));
 
       expect(_done(tester), 0);
-      expect(find.byType(ProgressPips), findsNothing);
       expect(_button(tester), TalkCopy.readyToVote);
       expect(_phase(tester), ButtonPhase.ready, reason: 'the one amber');
 

@@ -33,14 +33,16 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - **08:** every player's tag (`NameTag`, `TagState`) lies on the board between the deck and My night. Still to go:
      bright, raised, the hourglass over its corner. Done: pressed flat and dimmed. Left (`progress.gone`): torn, dark,
      `CommonCopy.left` after the name. Where names need more room the deck gives way: its cards become names, then
-     scroll. The tags never scroll, fade or shrink under 14 px, so nobody still to go has to be searched for.
-   - **04:** under the count, a tag for each player still to go; when that is everyone but you, `CommonCopy.everyoneElse`.
+     My night is a lower note (`SealedNote.low`, whatever the role), and only then does the deck scroll. The tags
+     never scroll, fade or shrink under 14 px, so nobody still to go has to be searched for.
+   - **04:** under the button, a tag for each player still to go; when that is everyone but you, `CommonCopy.everyoneElse`.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
      name is on no row, so while you are to vote the hourglass is on the plaque.
    - Your own tag says `NightCopy.you` where the others have their sigil, and is no wider for it: the tags lie the
      same whichever seat, role or night is yours (`talk_opens_sealed_test.dart`).
-   - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, on 04 with the
-     pips. When the server does not say who is pending, the tags are plain and the count says it alone.
+   - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
+     words, no dots (names and count say it already). When the server does not say who is pending, the tags are plain
+     and the count says it alone.
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
      moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
@@ -214,8 +216,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
-  `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Pips read `CommonCopy.progress` (playtest: a bare count read as
-  cards), and under them stand the tags of those still to go (rule 8), the button in one place in every state.
+  `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
+  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
   After Ready the button keeps `CommonCopy.readyDone`. The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
   closes up; the rows keep their places.

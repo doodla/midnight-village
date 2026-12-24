@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -13,11 +15,16 @@ import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/text_backing.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
+import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waiting_tags.dart';
 
 import '../../../../test_screens/shell_fixtures.dart';
+import '../../../helpers/component_sheet.dart' show learnedOverrides;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
+import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
@@ -138,6 +145,19 @@ void main() {
       final note = tester.getRect(find.byType(SealedNote));
       final board = _part(tester, ScreenPart.board);
       expect(note.bottom, lessThan(board.bottom));
+      final deck = tester.getRect(find.byType(SquareBoard));
+      final piles = find.byType(DeckPile);
+      for (final e in piles.evaluate()) {
+        final pile = _rectOf(tester, e.widget);
+        expect(deck.intersect(pile), pile, reason: 'the whole deck in view');
+      }
+      expect(
+        find.descendant(
+          of: find.byType(SquareBoard),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+      );
       expect(board.bottom, lessThanOrEqualTo(button.top));
       final tags = _tags(tester);
       expect(
@@ -471,6 +491,68 @@ void main() {
       isTrue,
     );
   });
+
+  // The server says who left, whatever their phone did before: one that never
+  // opened the game was never still to go here, and reads "Left" all the same.
+  for (final (screen, sample) in [
+    ('08', 'me_talk_ready'),
+    ('09', 'me_voting_locked'),
+  ]) {
+    testWidgets('$screen: a player whose phone never opened the game reads '
+        '"Left" from the first frame, and is waited for if they come', (
+      tester,
+    ) async {
+      _phone(tester, _small);
+      final me = sheet.pendingOnly(sheet.tableOf(sheet.recordedMe(sample)), {
+        'Dev',
+        'Esme',
+      });
+      final progress = me['progress'] as Map<String, dynamic>;
+      final [dev, esme] = progress['pending'] as List;
+      GameMe told({required bool left}) => GameMe.fromJson({
+        ...me,
+        'progress': {
+          ...progress,
+          'needed': (progress['needed'] as int) - (left ? 1 : 0),
+          'pending': [dev, if (!left) esme],
+          'gone': [if (left) esme],
+        },
+      });
+      Future<TagState> esmeOn({required bool left}) async {
+        await pumpSkinned(
+          tester,
+          ProviderScope(
+            overrides: learnedOverrides({...Cue.values}),
+            child: screen == '08'
+                ? TalkView(
+                    me: told(left: left),
+                    clock: null,
+                    onReady: () {},
+                  )
+                : VoteView(
+                    me: told(left: left),
+                    clock: null,
+                    onPick: (_) {},
+                    onLock: (_) {},
+                  ),
+          ),
+        );
+        return screen == '08'
+            ? _tags(tester).singleWhere((t) => t.name == 'Esme').state
+            : tester
+                  .widgetList<VoteSlip>(find.byType(VoteSlip))
+                  .singleWhere((s) => s.name == 'Esme')
+                  .state;
+      }
+
+      expect(await esmeOn(left: true), TagState.gone);
+      expect(find.text(CommonCopy.left), findsOneWidget);
+      expect(find.byType(WaitingMark), findsOneWidget, reason: 'Dev alone');
+      expect(await esmeOn(left: false), TagState.pending);
+      await tester.pumpAndSettle();
+      expect(find.text(CommonCopy.left), findsNothing);
+    });
+  }
 
   // The hourglass is a shape; a screen reader hears it.
   testWidgets('a screen reader hears who is still to go and who left', (
