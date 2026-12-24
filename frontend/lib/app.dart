@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/router/back_policy.dart';
 import 'design_system/copy/copy.dart';
+import 'design_system/feel/lost_fingers.dart';
 import 'design_system/load_once_bundle.dart';
 import 'design_system/skin/ground.dart';
 import 'design_system/skin/ground_scope.dart';
@@ -39,8 +40,9 @@ class App extends ConsumerWidget {
       // The browser's history holds one entry for the app, so its Back is
       // the phone's Back (`BackPolicy`).
       routerConfig: oneHistoryEntry(ref.watch(appRouterProvider)),
-      builder: (context, child) =>
-          GroundScope(ground: GroundKind.night, child: child!),
+      builder: (context, child) => LostFingers(
+        child: GroundScope(ground: GroundKind.night, child: child!),
+      ),
     );
   }
 }

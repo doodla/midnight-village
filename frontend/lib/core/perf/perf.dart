@@ -30,6 +30,10 @@ abstract final class Perf {
   };
 }
 
+/// The taps whose loss is counted ([PerfRecorder.tapLost]): the kind only,
+/// never what was picked. The server's `vocabulary.LOST_TAPS`.
+enum PlayerTap { choose, vote, ready, ack }
+
 /// What the app tells the recorder. Nothing here may carry a player's name,
 /// a role, a card or a vote: the hooks take kinds, paths and times only.
 abstract interface class PerfRecorder {
@@ -40,6 +44,13 @@ abstract interface class PerfRecorder {
 
   /// A player request ([playerRequest]) starts: its mark, or null.
   RequestMark? playerRequestStarted();
+
+  /// A tap got no usable answer (none in time, or the server failed) and the
+  /// phone knows it: once per tap, not per try.
+  void tapLost(PlayerTap kind);
+
+  /// A tap that was lost reached the server without another tap.
+  void tapLanded(PlayerTap kind);
 
   /// A message arrived on the socket at [url] (never recorded: only its
   /// kind, lobby or game).
@@ -92,6 +103,12 @@ final class PerfOff implements PerfRecorder {
   RequestMark? playerRequestStarted() => null;
 
   @override
+  void tapLost(PlayerTap kind) {}
+
+  @override
+  void tapLanded(PlayerTap kind) {}
+
+  @override
   void socketMessage(String url, Object? message) {}
 
   @override
@@ -142,6 +159,12 @@ final class GuardedRecorder implements PerfRecorder {
         final RequestMark mark => _GuardedRequestMark(mark),
         null => null,
       };
+
+  @override
+  void tapLost(PlayerTap kind) => quietly(() => inner.tapLost(kind));
+
+  @override
+  void tapLanded(PlayerTap kind) => quietly(() => inner.tapLanded(kind));
 
   @override
   void socketMessage(String url, Object? message) =>
