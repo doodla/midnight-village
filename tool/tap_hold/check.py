@@ -441,14 +441,16 @@ async def play(args):
                 await played(speeds(t, card, at), bots, game, at, dealt)
         try:
             box = await P.find("^Your card, hidden")
-        except LookupError as e:
+            await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
+            await run.tap(
+                "ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True
+            )
+            for n in names:
+                await bots.staged(game, n, "ready", {"ready": True}, look=True)
+        except (LookupError, RuntimeError) as e:
             if await looking(bots, game):
                 raise
             raise LookupError(f"{ran_out(looks[-1])}. {e}") from e
-        await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
-        for n in names:
-            await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])
         if await P.seen(60) is None:
             raise LookupError("the night never opened")

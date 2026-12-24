@@ -40,9 +40,10 @@ class NightReached(Exception):
 
 class Table:
     """The server, the bots and the phone at once. `slow`: the speeds whose touches
-    take longer than the look."""
+    take longer than the look; `late`: it ends as the bots press Ready."""
 
-    def __init__(self, slow=()):
+    def __init__(self, slow=(), late=False):
+        self.late = late
         self.slow, self.log, self.hears = slow, [], {}
         self.route: Any = None
         self.games, self.stage = 0, "results"
@@ -66,6 +67,9 @@ class Table:
         return {"phase": phase, "stage": f"{self.stage}:1"}
 
     async def staged(self, game, name, *_a, **_k):
+        if self.late:
+            self.stage = "night"
+            raise RuntimeError(f"{name} ready refused: 409")
         self.log.append(("ready", game, name))
 
     async def tap(self, name, pattern, *_a, **_k):
@@ -199,6 +203,12 @@ class PlayedOnAPretendPhone(unittest.TestCase):
                 ),
             ):
                 Table(slow=(slow,)).play("1,4")
+
+    def test_a_look_that_runs_out_before_every_ready_says_so_too(self):
+        with self.assertRaisesRegex(
+            LookupError, r"04 at 4x outlasted its look .*nothing is judged.*Bea ready"
+        ):
+            Table(late=True).play("1,4")
 
     def test_how_much_of_each_look_was_used_is_said(self):
         table = Table()
