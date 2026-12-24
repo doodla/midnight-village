@@ -260,7 +260,6 @@ final List<PartSample> talkPartsCatalogue = [
       ),
     ),
   ),
-  // ---- This phone's settings
   for (final on in [true, false])
     PartSample(
       'SettingRow / PaperSwitch / SlipWord',
