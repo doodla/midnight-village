@@ -50,6 +50,8 @@ LENGTHS = {
     "night_doppelganger_window_seconds": 0,
     "discussion_seconds": 3600,
     "voting_seconds": 120,
+    # The bots read and open no socket: silent while the touches go on, not gone.
+    "disconnect_grace_seconds": 0,
 }
 # Each touch, recorded by the page as it happens and read once it settled: the
 # landing and the lift (their own times and when they reached the page), the

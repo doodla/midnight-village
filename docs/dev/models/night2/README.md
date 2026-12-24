@@ -14,14 +14,17 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
   duplicate and stale deliveries are no-ops.
 - `GET /me/` reads the Game unlocked, then `ensure_timers` schedules from that snapshot: two steps.
 - `v` drops, its grace runs out (`Tick`) and it comes back; the clock is abstracted.
+- `v` may be dealt in without opening the game (`STARTS`), and may read it with no socket (`Read`).
+- The server may stop once between a commit and its timers (`Lose`), and another phone's read or beat plans the
+  grace timer of a stage that should have ended (`Repair`).
 - The Doppelganger may resend her look once as if its answer was lost, then send her follow-up.
 - A given vote (or one for no one) may move until the reveal.
 
 Left out: other roles, the picks' meaning, card movements and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
-backend's retries, the sweep, host handover, play again, more than one dropped phone;
-the grace timers `ensure_timers` plans on a read and the note that a drop is dealt with
-(`backend/tests/onuw/test_grace_told_once.py` covers both).
+backend's retries, the sweep, host handover, play again, more than one dropped phone (so not a whole
+table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`); the note that a drop is
+dealt with (`backend/tests/onuw/test_grace_told_once.py`).
 
 Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept`,
 `FollowUpFromFollowUpRequest`, `FollowUpNotRefused`, and the temporal `PhaseForward`,
@@ -34,6 +37,7 @@ Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept
 | `Night2.tla` | The model; its header says what each part was modelled from. |
 | `Night2.cfg` | Every rule, `VIEW NormView` (timer rows and ops of a passed stage count as equal). |
 | `rest.cfg` | The same without the two bug rules. |
+| `gone.cfg` | A phone that is not there: the server may stop once, and `NobodyWaitsForGood`. With `FIX_GONE = FALSE` it breaks in 5 steps (a phone that read once and died) and, with `STARTS = {"on"}`, in 14 (a grace timer lost in the talk). |
 | `view.mjs` | Names for each state and arrow, for a chart of a run. |
 
 ```bash

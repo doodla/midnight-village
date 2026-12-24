@@ -60,6 +60,16 @@ def _evaluate_presence(
     )
 
 
+def _asked_with(entry: dict[str, str]) -> CombinedExpression:
+    """``asked`` with ``entry`` added by the database: the phone's taps stay."""
+    return CombinedExpression(
+        F("asked"),
+        "||",
+        Value(entry, output_field=JSONField()),
+        output_field=JSONField(),
+    )
+
+
 def _note_drop_told(pr: PlayerRole) -> None:
     """Remember that this drop's grace period is dealt with, so ``ensure_timers``
     does not plan its timer again. One statement on one row, no Game lock: it adds
@@ -68,12 +78,7 @@ def _note_drop_told(pr: PlayerRole) -> None:
     if pr.disconnected_at is None:
         return
     PlayerRole.objects.filter(pk=pr.pk, disconnected_at=pr.disconnected_at).update(
-        asked=CombinedExpression(
-            F("asked"),
-            "||",
-            Value(readiness.drop_mark(pr.disconnected_at), output_field=JSONField()),
-            output_field=JSONField(),
-        )
+        asked=_asked_with(readiness.drop_mark(pr.disconnected_at))
     )
 
 
@@ -155,11 +160,11 @@ def register_connection(
 
     Inserts the socket's row under row locks. If the player had no fresh row
     before, this is "coming back": it cancels any grace timer, tells the table
-    the player is back, and (at night or in the vote) re-checks whether the game
-    can now proceed (the player holding a night window open by being inside
-    their grace period no longer does). Also makes sure a presence check is
-    pending for this player. Returns True if the player just went from offline
-    to online.
+    the player is back, and re-checks whether the game can now proceed (at night
+    the player no longer holds the window open by being inside their grace period;
+    in the talk only one who was gone changes who it waits for). Also makes sure a
+    presence check is pending for this player. Returns True if the player just went
+    from offline to online.
     """
     channel_name = channel_name or _new_channel_name()
     with transaction.atomic():
@@ -212,41 +217,69 @@ def register_connection(
                 )
             ]
         )
-        if game.phase == Phase.DISCUSSION and was_gone:
-            basics._send_after_commit(
-                [
-                    (
-                        f"game_{game.id}",
-                        {"type": "progress", **readiness.talk_progress(game)},
-                    )
-                ]
-            )
-        if game.phase in (Phase.NIGHT, Phase.VOTING):
+        if game.phase in (Phase.NIGHT, Phase.VOTING) or (
+            game.phase == Phase.DISCUSSION and was_gone
+        ):
             try:
                 with transaction.atomic():  # a savepoint: never costs the connect
-                    _evaluate_presence(game, announce=was_gone)
+                    if game.phase == Phase.DISCUSSION:
+                        _back_at_the_talk(game, grace)
+                    else:
+                        _evaluate_presence(game, announce=was_gone)
             except Exception:
                 logger.exception("Presence check failed for game %s", game_id)
         return True
 
 
+def _back_at_the_talk(game: Game, grace: int) -> None:
+    """A phone that was gone from the talk is back: end it if everyone it waits for is
+    ready, else tell the table the count.
+
+    The first phone back at a talk every phone had left may already be ready, with
+    the others seconds behind it. So before a talk ends here, everyone gone from their
+    socket gets one more grace period: it waits for those who are not ready, and a vote
+    that opens waits for them all. Caller holds the Game lock."""
+    count = readiness.talk_progress(game)
+    if voting._counted_ready(count) and _wait_again_for_those_behind(game, grace):
+        count = readiness.talk_progress(game)
+    if not voting._advance_if_counted_ready(game, count):
+        basics._send_after_commit([(f"game_{game.id}", {"type": "progress", **count})])
+
+
+def _wait_again_for_those_behind(game: Game, grace: int) -> bool:
+    """Start the grace period again for everyone gone whose socket had opened. Returns
+    whether there was anyone."""
+    now = timezone.now()
+    behind = [
+        pr.pk
+        for pr in game.player_roles.all()
+        if pr.disconnected_at is not None
+        and not readiness._no_socket_yet(game, pr)
+        and readiness.seconds_away(game, pr.disconnected_at, now) >= grace
+    ]
+    if behind:
+        PlayerRole.objects.filter(pk__in=behind).update(disconnected_at=now)
+        readiness._schedule_grace_timers_after_commit(game)
+    return bool(behind)
+
+
 def opened_by_reading(game: Game, pr: PlayerRole) -> None:
-    """The player's phone read the game (``GET /me/``): it has opened it, whether or
-    not its socket ever does. Writes once per player and deal. If the table had
-    stopped waiting for them, it is told the count again.
+    """The player's phone read the game (``GET /me/``) and has not opened its socket: it
+    is here for now, as after a socket's beat (``readiness.note_life``); its socket ends
+    the wait. If the table had stopped waiting for them, it is told the count again.
 
     The write takes no Game lock, so the grace timer can run around it. Whether they
     were gone is therefore asked AFTER the write: a timer that still saw them away saw
     it before the write, when their grace period was over."""
     stamp = pr.disconnected_at
-    if stamp is None or not readiness._never_opened(game, pr):
+    if stamp is None or not readiness.note_life(game, pr):
         return
     opened = PlayerRole.objects.filter(id=pr.id, disconnected_at=stamp).update(
-        disconnected_at=None
+        disconnected_at=pr.disconnected_at,
+        asked=_asked_with({readiness.ONLY_READ: pr.asked[readiness.ONLY_READ]}),
     )
     if not opened:
         return  # Their socket, or another read, came first and told the table.
-    pr.disconnected_at = None
     grace = readiness._grace_seconds(game)
     if grace <= 0 or readiness.seconds_away(game, stamp, timezone.now()) < grace:
         return

@@ -59,6 +59,8 @@ LENGTHS = {
     "night_doppelganger_window_seconds": 0,
     "discussion_seconds": 180,
     "voting_seconds": 120,
+    # The bots read and open no socket: silent while a film holds, not gone.
+    "disconnect_grace_seconds": 0,
 }
 
 

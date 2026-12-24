@@ -18,7 +18,8 @@ commit.
   8 December 2026: wherever readying or voting is a thing, everyone must see who is pending. Everyone looks,
   readies and votes, so the list tells no card; a pick or a changed vote does not show. Who left past the grace
   period, or has not opened the game that long after the deal (a phone that was connected to the
-  lobby or its last game at the deal: 40 s longer, as for one that drops silently), is `progress.gone` (player ids in seat order, the same on
+  lobby or its last game at the deal: 40 s longer, as for one that drops silently; one that has only read or tapped,
+  its socket never open: 55 s longer, from its last sign), is `progress.gone` (player ids in seat order, the same on
   every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the

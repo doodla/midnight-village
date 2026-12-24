@@ -213,6 +213,7 @@ def submit_vote(
         voter_pr.asked = ask.noted(voter_pr.asked, ["vote"], stage, asked)
         voter_pr.has_acted = lock
         noted = [] if asked is None else ["asked"]
+        noted += readiness.note_life(game, voter_pr)
         voter_pr.save(update_fields=["vote_target", "vote_no_one", "has_acted", *noted])
         if not lock:
             return []
@@ -330,7 +331,7 @@ def set_ready(
         if changed:
             pr.phase_ready = ready
             pr.asked = ask.noted(pr.asked, ["ready"], stage, asked)
-            pr.save(update_fields=changed)
+            pr.save(update_fields=[*changed, *readiness.note_life(game, pr)])
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count
             if told is not None:

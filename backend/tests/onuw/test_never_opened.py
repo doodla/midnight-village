@@ -116,9 +116,14 @@ class Table(PracticeTable):
         PlayerRole.objects.filter(game=self.game).update(
             disconnected_at=F("disconnected_at") - back
         )
-        for pr in PlayerRole.objects.filter(game=self.game, asked__has_key="gone"):
-            told = datetime.fromisoformat(pr.asked["gone"]) - back
-            pr.asked |= readiness.drop_mark(told)
+        marks = (readiness.GONE_TOLD, readiness.ONLY_READ)
+        for pr in PlayerRole.objects.filter(
+            game=self.game, asked__has_any_keys=list(marks)
+        ):
+            for mark in marks:
+                if mark in pr.asked:
+                    then = datetime.fromisoformat(pr.asked[mark]) - back
+                    pr.asked[mark] = then.isoformat()
             pr.save(update_fields=["asked"])
 
     def grace_ends(self) -> None:

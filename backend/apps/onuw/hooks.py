@@ -58,13 +58,15 @@ class OnuwHooks(GameHooks):
         game = _newest_game(lobby)
         if game is None:
             return {}
-        # Not the deal's own stamps (``readiness._never_opened``): they are no sign the
-        # person left the table, whose lobby socket is what says so.
-        return dict(
-            PlayerRole.objects.filter(game=game, disconnected_at__isnull=False)
-            .exclude(disconnected_at__in=readiness.deal_stamps(game))
-            .values_list("user_id", "disconnected_at")
-        )
+        # Not the stamps of phones that never opened a socket on the game: they are no
+        # sign the person left the table, whose lobby socket is what says so.
+        return {
+            pr.user_id: pr.disconnected_at
+            for pr in PlayerRole.objects.filter(
+                game=game, disconnected_at__isnull=False
+            )
+            if pr.disconnected_at is not None and not readiness._no_socket_yet(game, pr)
+        }
 
     def newest_game_finished(self, lobby) -> bool:
         game = _newest_game(lobby)

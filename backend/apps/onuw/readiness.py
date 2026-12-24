@@ -38,6 +38,10 @@ GRACE_PHASES = (Phase.NIGHT, Phase.DISCUSSION, Phase.VOTING)
 # matches an older mark.
 GONE_TOLD = "gone"
 
+# ``PlayerRole.asked[ONLY_READ]``: the ``disconnected_at`` a read or a tap gave a phone
+# that has not opened its socket. A real drop has another stamp, so it never matches.
+ONLY_READ = "read"
+
 # Who a grace timer is for when it is not one dropped player: the people who have not
 # opened the game and whose phone was away from the table at the deal, or was there:
 # at the table is a socket on the lobby or on any game of it (``presence.at_the_table``).
@@ -58,6 +62,40 @@ def drop_is_told(pr: PlayerRole) -> bool:
         pr.disconnected_at is not None
         and pr.asked.get(GONE_TOLD) == drop_mark(pr.disconnected_at)[GONE_TOLD]
     )
+
+
+def _only_read(pr: PlayerRole) -> bool:
+    """The player's phone has read this game (or tapped in it) and not opened a socket."""
+    return (
+        pr.disconnected_at is not None
+        and pr.asked.get(ONLY_READ) == pr.disconnected_at.isoformat()
+    )
+
+
+def heard_lately(pr: PlayerRole, now: datetime) -> bool:
+    """A phone without a socket that read a moment ago: its wait has not begun."""
+    return (
+        _only_read(pr) and pr.disconnected_at is not None and pr.disconnected_at > now
+    )
+
+
+def note_life(game: Game, pr: PlayerRole) -> list[str]:
+    """A phone with no socket yet was heard (a read, a tap): set on ``pr`` when it
+    counts as away if nothing more is heard, and return the fields to save (none when
+    there is nothing to write).
+
+    A read counts as a socket's beat does: silent for the stale timeout, it is away,
+    and its grace period starts. Written at most once a beat, so a beat is added: no
+    phone gets less than that after its last read."""
+    if pr.disconnected_at is None or not _no_socket_yet(game, pr):
+        return []
+    beat = timedelta(seconds=presence.heartbeat_seconds())
+    away_at = timezone.now() + timedelta(seconds=presence.stale_seconds()) + beat
+    if _only_read(pr) and away_at - pr.disconnected_at < beat:
+        return []
+    pr.disconnected_at = away_at
+    pr.asked = {**pr.asked, ONLY_READ: away_at.isoformat()}
+    return ["disconnected_at", "asked"]
 
 
 def _progress(
@@ -95,9 +133,9 @@ def vote_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, 
     return _progress(game, "vote", lambda pr: bool(pr.has_acted), prs)
 
 
-def talk_progress(game: Game) -> dict[str, Any]:
+def talk_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, Any]:
     """The talk's count: players who are ready to vote."""
-    return _progress(game, "talk", lambda pr: bool(pr.phase_ready))
+    return _progress(game, "talk", lambda pr: bool(pr.phase_ready), prs)
 
 
 def look_progress(game: Game, prs: list[PlayerRole] | None = None) -> dict[str, Any]:
@@ -156,9 +194,16 @@ def _never_opened(game: Game, pr: PlayerRole) -> bool:
     return pr.disconnected_at in deal_stamps(game)
 
 
+def _no_socket_yet(game: Game, pr: PlayerRole) -> bool:
+    """True while the player's phone has opened no socket since the deal, whether or
+    not it has read the game."""
+    return _never_opened(game, pr) or _only_read(pr)
+
+
 def seconds_away(game: Game, stamp: datetime, now: Any) -> float:
     """Seconds a phone with this ``disconnected_at`` counts as away; below 0 while a
-    phone that was there at the deal may still be finding out that its line is dead."""
+    phone that was there at the deal may still be finding out that its line is dead,
+    and while one without a socket was heard lately (``note_life``)."""
     away = (now - stamp).total_seconds()
     if stamp == deal_stamp(game, HERE_AT_DEAL):
         # ONUW_PRESENCE_STALE_SECONDS (config/settings/base.py): what a phone that
@@ -185,8 +230,8 @@ def _is_gone(game: Game, pr: PlayerRole, grace: int, now: Any) -> bool:
 
 def _is_recently_dropped(game: Game, pr: PlayerRole, grace: int, now: Any) -> bool:
     """True while a phone that was here is disconnected but still inside the grace
-    period. One that has not opened the game yet did not drop."""
-    if grace <= 0 or _never_opened(game, pr):
+    period. One that has not opened its socket yet did not drop."""
+    if grace <= 0 or _no_socket_yet(game, pr):
         return False
     away = _seconds_disconnected(game, pr, now)
     return away is not None and away < grace
@@ -326,7 +371,8 @@ def _grace_timer_plan(
 def _schedule_grace_timers_after_commit(game: Game) -> None:
     """Time the grace period of every player who is already disconnected.
 
-    Used when voting opens, so the vote times every phone still away.
+    Used when voting opens, so the vote times every phone still away, and when a
+    talk waits again for phones that were gone (``game_presence``).
     """
     prs = list(game.player_roles.filter(disconnected_at__isnull=False))
     for user_id, delay in _grace_timer_plan(game, prs, include_expired=False):

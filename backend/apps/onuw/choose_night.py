@@ -202,7 +202,8 @@ def _take_choose(
                 data[turns.early_key(window)] = early
         pr.night_action_data = data
         pr.has_acted = True
-        pr.save(update_fields=["night_action_data", "has_acted"])
+        heard = readiness.note_life(game, pr)
+        pr.save(update_fields=["night_action_data", "has_acted", *heard])
 
         # The Doppelganger's look resolves here (her copy must be known to the
         # follow-up and to the close): the one role-dependent step of a request.

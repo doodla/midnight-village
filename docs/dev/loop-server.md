@@ -12,45 +12,35 @@ before, and writes its line here.
 | 5 | A Redis that connects and never answers costs one bounded wait | A deal 32.1 s; the app gives up at 10 s | 7.1 s; at most 8 s of waiting from one request | One limit served two jobs: silence is normal for a listener, a fault for a send. Limit what one request waits in all, and measure the table that sends the most. |
 | 6 | A phone notices a dead line sooner: a frame every 5 s, the database work still every 15 | Noticed after 37.0 s | 12.0 s | One rhythm served two jobs. Two of the app's limits follow the pace: a line is reopened after more than 6 s of quiet, and an opening tried again after 12.5 s. |
 
+| 8 | A stage without a clock stops waiting for a phone that is not there | A phone that read once and died, a table that slept through its talk, a grace timer lost in the talk: each waited for good | Goes on 80 s after the last read, 25 s after the first ready phone is back, 25 to 40 s after the drop (grace 25 s) | "Here" needs an end as "gone" does: a sign of life counts for a while, not for good. One list of stages, not one per function. |
+
 ## Candidates, worst first
 
 What most often goes wrong or is slow for players, on the server's side. "Measured" and "run" were seen
-happen; "read" is from the code only. Ranked again after round 6.
+happen; "read" is from the code only. Ranked again after round 6; round 8 took out three.
 
 1. **A tap that asks the server takes about 0.7 s.** Every player, every tap: Ready, a vote, a seat. Measured at the
    owner's table (#268); the server's own share is about 50 ms, the rest is the trip. Idea: one trip instead of two (#270).
-2. **An untimed talk stays open though everyone is ready.** All phones drop for longer than the grace period and come
-   back; it waits until someone taps Ready off and on. Run. `register_connection` (`backend/apps/onuw/game_presence.py`)
-   asks again whether the stage can end in the night and the vote, not the talk. Idea: ask in the talk too.
-3. **An untimed stage waits for good for a phone that died right after the deal.** It read the game once (`GET /me/`) and
-   never opened its socket, so it counts as here and nothing ever says it left. Run. `opened_by_reading`, same file.
-   Idea: a read only puts the grace period off; the socket ends it.
-4. **An older tap or message can win over a newer one.** A changed vote goes back when the first request arrives late
+2. **An older tap or message can win over a newer one.** A changed vote goes back when the first request arrives late
    (#16); a count or a "left the table" that lands late stays on the screen until the next one, as presence, progress and
    marks carry no order number. Read. Idea: number them, as the lobby's `rev` does.
-5. **The table waits up to 40 s longer than its grace period for a phone that was there at the deal and never opens the
+3. **The table waits up to 40 s longer than its grace period for a phone that was there at the deal and never opens the
    game.** Run (round 2). The 40 s were for a phone that needed 38 s to see its line was dead; it now needs 13. Idea: a
    number of its own for the deal, about 20 s. The 40 s for a phone that drops in the game stay: they cover a late write.
-6. **A phone that missed a message shows the old stage for 5 to 20 s.** The beat's work reads the table's number every 15 s
+4. **A phone that missed a message shows the old stage for 5 to 20 s.** The beat's work reads the table's number every 15 s
    and the next frame, 5 s later, carries it (`heartbeat_loop`, `backend/apps/core/presence.py`). Read. Idea: send a
    frame as soon as the work finds a new number. Built and taken out: it can overtake the event it tells of, which
    today's app never expects, and costs a needless read.
-7. **A deal is the heaviest tap: 31 queries,** 14 of them while the table is locked. Measured
+5. **A deal is the heaviest tap: 31 queries,** 14 of them while the table is locked. Measured
    (`backend/tests/perf/tap_budget.json`). Idea: see which can be one statement.
-8. **An untimed talk waits for a phone that left, if the server stopped at that moment.** `ensure_timers`
-   (`backend/apps/onuw/recovery.py`) plans a lost grace timer again in the night and the vote only, and the sweep needs its
-   stored row. It ends when someone taps Ready again or the host moves on. Read; rare. Idea: fix it with number 2.
-9. **A phone opening its line while Redis does not answer waits up to 8 s.** `group_add` in
+6. **A phone opening its line while Redis does not answer waits up to 8 s.** `group_add` in
    `backend/apps/core/consumers.py` and `backend/apps/onuw/consumers.py`: round 5 bounded the send and the leave only.
    Read; rare. Idea: the same `Patience`, once it is known what the phone does with a
    refused socket.
-10. **Leaving can fail, or leave a table whose owner is not at it.** `LobbyLeaveView` (`backend/apps/core/views.py`) decides
-    who is the owner and who is a member before it locks the table: a guest leaving as the last other person closes it
-    gets a 500, and one made the owner at that moment could leave. Read; rare. Idea: lock first, then look.
-11. **Two servers can disagree for a moment about who is gone.** The grace period is measured on the instance's clock, not
-    the database's (`register_connection`, `opened_by_reading`). Read; small.
-12. **A server that is stopping has little time to tidy up after many connected phones.** What is left is noticed after
-    40 s. Read.
-
-Not a fault a player sees: the night2 model (`docs/dev/models/night2`) starts with every phone connected, so it has no
-player who never opens the game. `docs/dev/models/README.md` asks for a model change when a presence path changes.
+7. **Leaving can fail, or leave a table whose owner is not at it.** `LobbyLeaveView` (`backend/apps/core/views.py`) decides
+   who is the owner and who is a member before it locks the table: a guest leaving as the last other person closes it
+   gets a 500, and one made the owner at that moment could leave. Read; rare. Idea: lock first, then look.
+8. **Two servers can disagree for a moment about who is gone.** The grace period is measured on the instance's clock, not
+   the database's (`register_connection`, `opened_by_reading`). Read; small.
+9. **A server that is stopping has little time to tidy up after many connected phones.** What is left is noticed after
+   40 s. Read.
