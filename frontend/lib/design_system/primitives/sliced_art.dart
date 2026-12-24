@@ -352,7 +352,13 @@ class BannerSlice extends StatelessWidget {
 /// about how wide every stretch of its words is; only the breaks that could
 /// be the best are then measured line by line.
 class _Sentence {
-  const _Sentence._(this.text, this.words, this._ends, this._width);
+  const _Sentence._(
+    this.text,
+    this.words,
+    this._ends,
+    this._kerned,
+    this._width,
+  );
 
   factory _Sentence.of(String text, TextStyle style, TextDirection direction) {
     final words = text
@@ -360,15 +366,11 @@ class _Sentence {
         .where((w) => w.isNotEmpty)
         .toList();
     final joined = words.join(' ');
-    final ends = BannerSlice._alone(joined, style, direction).ask(#ends, (
-      painter,
-    ) {
+    final whole = BannerSlice._alone(joined, style, direction);
+    final ends = whole.ask(#ends, (painter) {
       painter.layout();
-      final boxes = painter.getBoxesForSelection(
-        TextSelection(baseOffset: 0, extentOffset: joined.length),
-      );
       final ends = <({double left, double right})>[];
-      if (boxes.any((box) => box.direction == TextDirection.rtl)) return ends;
+      if (!SetWords.runsLeftToRight(painter)) return ends;
       var at = 0;
       for (final word in words) {
         final left = SetWords.across(painter, 0, at);
@@ -382,6 +384,7 @@ class _Sentence {
       text,
       words,
       ends,
+      whole.kerned,
       (line) => BannerSlice._alone(line, style, direction).width,
     );
   }
@@ -392,6 +395,7 @@ class _Sentence {
   /// How far along the one line each word starts and ends; empty where part
   /// of it runs right to left, and every break is measured.
   final List<({double left, double right})> _ends;
+  final double _kerned;
   final double Function(String line) _width;
 
   double _about(int from, int to) =>
@@ -401,10 +405,10 @@ class _Sentence {
   double widestWord(double room) {
     final about = [for (var i = 0; i < words.length; i++) _about(i, i + 1)];
     final most = about.fold(0.0, math.max);
-    if (_ends.isNotEmpty && most < room - SetWords.kerned) return 0;
+    if (_ends.isNotEmpty && most < room - _kerned) return 0;
     return [
       for (final (i, word) in words.indexed)
-        if (about[i] >= most - 2 * SetWords.kerned) _width(word),
+        if (about[i] >= most - 2 * _kerned) _width(word),
     ].fold(0.0, math.max);
   }
 
@@ -440,7 +444,7 @@ class _Sentence {
   }
 
   /// Breaks this much wider than the best, by the one line, are not it.
-  static const _near = 2 * SetWords.kerned + 1;
+  double get _near => 2 * _kerned + 1;
 }
 
 /// How a banner's words are set: the [lines], and the text scale they are

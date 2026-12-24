@@ -257,17 +257,22 @@ class FitWords extends StatelessWidget {
 
   /// The width of [words]' widest word (between spaces, a hyphen is no
   /// break), or 0 where every word surely fits [room]: [whole], set on one
-  /// line, tells which could be the widest, and those are measured alone.
+  /// line, tells which could be the widest, and those are measured alone;
+  /// every word is, where some run right to left.
   static double _widestWord(SetWords words, TextPainter whole, double room) {
+    final straight = SetWords.runsLeftToRight(whole);
     final about = [
       for (final word in RegExp(r'\S+').allMatches(whole.plainText))
-        (word[0]!, SetWords.across(whole, word.start, word.end)),
+        (
+          word[0]!,
+          straight ? SetWords.across(whole, word.start, word.end) : 0.0,
+        ),
     ];
     final most = about.fold(0.0, (most, word) => math.max(most, word.$2));
-    if (most < room - SetWords.kerned) return 0;
+    if (straight && most < room - words.kerned) return 0;
     return [
       for (final (word, across) in about)
-        if (across >= most - 2 * SetWords.kerned)
+        if (across >= most - 2 * words.kerned)
           SetWords.line(
             word,
             words.span.style!,
