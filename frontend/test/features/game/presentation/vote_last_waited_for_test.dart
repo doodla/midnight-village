@@ -218,4 +218,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(_tags(tester), isEmpty);
   });
+
+  testWidgets('09 at ten on a very short phone: the tags are there however it '
+      'got its height', (tester) async {
+    // Under 500 high the board keeps its least height and the page scrolls.
+    _phone(tester, const Size(360, 480));
+    await _show(tester, _ten([_names[1]]));
+    expect(_tags(tester), hasLength(1), reason: 'opened at 480');
+    for (final height in [460.0, 420.0, 480.0, 640.0]) {
+      tester.view.physicalSize = Size(360, height);
+      await tester.pumpAndSettle();
+      expect(_tags(tester), hasLength(1), reason: 'turned to $height');
+    }
+  });
 }
