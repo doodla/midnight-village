@@ -15,38 +15,30 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - Scanning and table links are not checked on a real phone; a native build needs `PUBLIC_ORIGIN`.
 - The speed report is empty until a whole game is played in a browser (`just field-report`).
 - #11 the app takes too long to open.
-- #13 small phones: night board and Minion card text too small to read.
-- #8 deck editor: not obvious what a change to the deck does.
+- #13 short phones: ten names on the night board are too small to read.
 
 ## Decided, not built (the owner said yes; nobody has built it)
 
-- Village title B on the first screen (#41; mocks on branch `mock-village-title`).
-- Press-gaps: the card, the night board's papers and Ready press on the frame the finger lands.
-- Remove the plain look (`Dress.plain`, `skin.dart`), after the design items above.
-- #16 the phone sends `asked`, so a late request cannot overwrite a newer tap (server half is live).
-- The night's story as a pop-up, not a card on the results screen (owner, 23 November; unchecked).
+- Remove the plain look (`Dress.plain`, `skin.dart`), once the waiting screens are dressed.
+- #16 lobby settings and practice games send no `asked` yet; votes and Ready do.
 - #34 rename yourself while at a table.
-- #28 polish passes, screen by screen.
+- #41 the first screens as a village: the title is built, houses are being built (#534).
 - #12 rerun the cold-read playtest on the real screens.
 - Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`; #33 small sounds.
 
 ## Follow-ups (found by builders and reviewers)
 
-- `tool/revert_release.py:49`: a commit hash made only of digits is read as a pull request number (flake).
-- `.claude/hooks/post-edit-format.sh`: format-on-edit strips `# noqa` comments (unchecked).
 - `backend/apps/core/`: lobby settings accept unknown keys (unchecked).
-- `backend/apps/onuw/`: no transition table for the phases (unchecked).
+- `backend/apps/onuw/engine/phases.py`: only the change to voting asks the table of phase changes; the others set the phase directly.
 - `docs/dev/models/README.md`: the models are not run in CI.
 - `tool/brief_areas.py`: the models brief prints the whole models README.
 - `tool/handover.py`: it does not refuse a wrong branch name (unchecked).
-- Local tests are not shuffled (unchecked).
-- `.claude/hooks/git/pre-commit`: the commit gate's timeout counts time waiting in the queue (unchecked).
+- The app's tests are not shuffled (the server's are).
 - No check enforces ".claude/ change updates `docs/claude-architecture.md`".
 - Something sets `core.hooksPath` to an absolute path in the shared clone; the guard then blocks commits (seen 28 November).
-- The `/debug` toolbar (about 600 lines) stays: the check "Release has no debug toolbar" reads a marker from it.
+- The `/debug` toolbar (about 1,500 lines with `frontend/lib/core/debug`) stays: the check "Release has no debug toolbar" reads a marker from it.
 - Unused code: `LobbyTaps.useCustomDeck` (`lobby_taps.dart`), `deckledRing` (`deckled_paper.dart`), `SliceArt.withSlice` (`end_art.dart`).
 - A notice's and a text action's words must be a line of copy (buttons are done).
-- About 80 local worktrees; squash merges hide whether their work is in main.
 
 ## Parked (stopped on purpose)
 
@@ -55,17 +47,17 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - Other looks than Shadow paper: until Shadow paper is good.
 - Kept branches: `perf-server-2` (database pool) and `cheap-frames` (frame cost) wait for real-phone numbers.
 - Kept branches: `atmosphere-proto` (believed replaced; the owner confirms), `atmo-art` (art, plan, music pick).
-- Kept branches: `mock-village-title`, `mock-talk-top` (mocks for picks not built).
+- Kept branches: `mock-talk-top` (mocks for a pick not built), `mock-village-title` (built in #288).
+- Old branches, kept: `001-backend-setup` and `lobby-lane-gaps-2` (their files are main's, their drafts are not). Not checked, since squash merges
+  hide what is in main: `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`, `press-1-pictures`, `press-2-pictures`,
+  `screen-kit-guards`, sv/debug-harness, `talk-broken`.
 - Kept branch `sound-archive`: the ONLY copy of the 24 and 25 November tunes and sounds.
 
 ## Only the owner can do
 
 - Play one whole game in Chrome (fills the speed report; the report's key is already set on the server).
 - Click Enable for Web Analytics on Vercel (vitals' numbers, function latency and longer logs need Pro).
-- Delete these 12 dead branches on GitHub:
-- `001-backend-setup`, `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`, `discussion-square`, `end-board-3-reveal`, `end-board-5a-fit-wip`.
-- `lobby-lane-gaps-2`, `press-1-pictures`, `press-2-pictures`, `screen-kit-guards`, sv/debug-harness (July), `talk-broken`.
+- Delete two dead branches on GitHub (all they hold is in main): `ccr-2435dc07-33z3jn`, `ccr-3223d998-mc9fc0`.
 - Import the live-branches ruleset (`docs/dev/rulesets/`).
 - Detach the connectors unrelated to this repo.
 - Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock).
-- Answer the questions at #24.

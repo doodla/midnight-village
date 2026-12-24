@@ -44,6 +44,7 @@ from apps.onuw.engine.practice import practice_picks, practice_rng, practice_vot
 from apps.onuw.engine.state import GameState
 from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
+from tests.onuw.scheduling import scheduling
 from tests.onuw.test_night_windows import _Recorder
 
 pytestmark = pytest.mark.integration
@@ -126,7 +127,7 @@ class PracticeTable:
             )
 
         with (
-            patch("apps.core.timers.schedule", side_effect=schedule),
+            scheduling(schedule),
             patch("apps.core.effects.get_channel_layer", return_value=layer),
             patch("apps.core.effects.async_to_sync", side_effect=lambda f: f),
             self._capture(execute=True),
