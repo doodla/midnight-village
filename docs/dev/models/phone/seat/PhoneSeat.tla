@@ -140,7 +140,8 @@ Deliver ==
                   ELSE IF FIX_LATE /\ GameOf(tab) = GameOf(e.v)        \* _alreadyIn(id)
                        THEN UNCHANGED <<up, opening, tab, reads, judge, lq, lwhy, mq>>
                   ELSE IF lmem THEN Seed(e.v)                          \* seatedAt(own list)
-                  ELSE Ask /\ UNCHANGED <<up, opening, tab, lq, lwhy, mq>>
+                  \* a read out answers it (as the app opens, too)
+                  ELSE AskJudged /\ UNCHANGED <<up, opening, tab, lq, lwhy, mq>>
         ELSE IF e.v = 3 /\ FIX_SEED /\ Kind(tab) = "finished"         \* play_again at the end
              THEN Seed(e.v)
         ELSE IF e.v = 2 /\ FIX_ASKLESS                                 \* its view, then game_results
