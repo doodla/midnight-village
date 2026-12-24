@@ -16,10 +16,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 LOCKED_TOOLS = ("ruff", "ty")
-ART_STAGES = {
-    f"frontend/tool/layers/{name}.py"
-    for name in ("s04_layers2", "s04_export2", "s08_c", "s08_d", "s08_export")
-}
 
 
 def tracked(*patterns: str) -> list[Path]:
@@ -92,18 +88,16 @@ class LockedTools(unittest.TestCase):
 
 
 class TypeCheckExemptions(unittest.TestCase):
-    """ty skips only the five art stages that `exec` the stage before them. A skipped
-    folder (migrations run against the live database) has no type check at all."""
+    """ty skips nothing. A skipped folder (migrations run against the live database)
+    has no type check at all."""
 
-    def test_ty_skips_nothing_but_the_five_art_stages(self):
+    def test_ty_skips_nothing(self):
         config = tomllib.loads((REPO / "ty.toml").read_text())
-        for entry in config["src"].get("exclude", []):
-            self.assertIn(
-                entry,
-                ART_STAGES,
-                f"ty.toml excludes {entry}. Fix: check the code; an exemption is named"
-                " one file at a time with its reason in docs/claude-architecture.md",
-            )
+        self.assertEqual(
+            config["src"].get("exclude", []),
+            [],
+            "ty.toml excludes code from the type check. Fix: check the code.",
+        )
 
 
 class EnsureEnv(unittest.TestCase):

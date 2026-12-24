@@ -14,8 +14,8 @@ All of it is original to this app. Every piece was cut from the two flat picture
 (`flat.jpg`) and, where a hole had to be filled or a disc built, made from texture sampled out of the
 same art, with Pillow, numpy and OpenCV (scipy for one median filter). One image-model call was made
 (`gpt-image-2`, images/edits, to fill the hills behind the gallows); its result repainted the whole
-crop and was discarded, so no pixel of it is in any layer. The scripts were run in a scratch
-folder and are not kept here: the PNGs are the record, and `flat.jpg` is the check.
+crop and was discarded, so no pixel of it is in any layer. The scripts are in git's
+history only (commit a5100d5b): the PNGs are the record, and `flat.jpg` is the check.
 
 | Piece | Made by | Texture / content came from |
 |---|---|---|
@@ -29,24 +29,6 @@ folder and are not kept here: the PNGs are the record, and `flat.jpg` is the che
 | 08 `hills_far` | everything under the first ridge except the pale band; holes behind the gallows and roofs filled by a smoothed row fill with grain | 08 hills |
 | 08 `gallows`, `birds` | colour masks, rim alpha measured against what is behind | 08 |
 | 08 `roofs_mid`, `roofs_near` | one roof cut, then split along the seams read off the picture; the middle roofs continue 14 px under the near roofs | 08 roof paper |
-
-## Making them again
-
-`frontend/tool/layers/` holds the scripts that cut the two flat pictures into these layers, in the
-order run.sh runs them (numpy, OpenCV, Pillow, scipy, fetched by `uv`):
-
-    frontend/tool/layers/run.sh /some/work/folder
-    uv run --with numpy --with pillow python frontend/tool/layers/compare.py /some/work/folder/out
-
-run.sh copies each `flat.jpg` in, runs 04 (`s04_masks.py`: the moon's circle; `s04_sky.py`: a cubic sky
-model; `s04_seg.py`: the moon, clouds, tips and shadows; `s04_export2.py`, through `s04_build.py` and
-`s04_layers2.py`: the plate, the cloud and shadow layers, the torn tips, the bleed) and then 08 (`s08_a.py`
-and `s08_b.py`: the classes, the plate and the pale band; `s08_c.py`: the roofs and gallows, birds, the fill
-under them; `s08_d.py`, through `s08_export.py`: the split of the roofs along the seams, the layers and
-their bleed; `s08_sun.py`: the sun, cut from 04's moon paper), and leaves the layers as PNG and WebP in
-`<folder>/out/`. `compare.py` sets them against the masters here: the run reproduces every one exactly
-(mean difference 0). To change a piece, change the stage that makes it, run, copy the new PNG over the master
-here (without the `04_`/`08_` prefix), then `just skin-art` and the numbers it prints into the skin.
 
 ## What each layer may do (and why the skin keeps to it)
 
