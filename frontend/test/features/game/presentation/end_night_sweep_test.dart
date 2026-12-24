@@ -59,19 +59,20 @@ const _phones = [
   (who: 'host', viewer: 0, taught: false),
   (who: 'host, taught', viewer: 0, taught: true),
   (who: 'guest', viewer: 1, taught: false),
+  (who: 'guest, taught', viewer: 1, taught: true),
 ];
 
 /// Not yet whole (24 December 2026, as this sweep first took a guest's phone):
-/// at 360x640 and text 1.6 a guest's foot is 16 taller than the host's, and in
-/// these nights the lower row of a step in two rows of cards ends 14 under the
-/// lip. Only that is let by; a night here that fits again fails until it is
-/// taken off.
-const _guestTwoRows = {
-  'results',
-  'results_left',
-  'results_marked',
-  'results_ten_none_moved',
-  'ten',
+/// at 360x640 and text 1.6 a guest's foot is 16 taller than the host's, and the
+/// lower row of a step in two rows of cards ends 14 under the lip. Each night's
+/// steps that do, with the cards of that row: those cards at those steps are
+/// let by, by that much, and any more or fewer fail.
+const _guestTwoRows = <String, Set<(int, String)>>{
+  'results': {(4, 'Ben')},
+  'results_left': {(4, 'Ben')},
+  'results_marked': {(4, 'Ben')},
+  'results_ten_none_moved': {(4, 'Jo')},
+  'ten': {(5, 'Rosalind Fairweather')},
 };
 const _twoRowsShort = 14.0;
 
@@ -143,7 +144,8 @@ void main() {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          final viewer = outcomeOf(results()).seats[phone.viewer].id;
+          final seats = outcomeOf(results()).seats;
+          final viewer = seats[phone.viewer].id;
           await pumpEndBoardOn(
             tester,
             results(),
@@ -166,12 +168,12 @@ void main() {
             for (final MapEntry(:key) in story.dealt.players.entries)
               if (key == viewer) PlayerPlace(key),
           ];
-          final twoRows =
-              phone.who == 'guest' &&
-              size == const Size(360, 640) &&
-              scale == 1.6 &&
-              _guestTwoRows.contains(name);
-          var hidden = 0;
+          final names = {for (final seat in seats) seat.id: seat.name};
+          final low =
+              phone.viewer == 1 && size == const Size(360, 640) && scale == 1.6
+              ? _guestTwoRows[name] ?? const <(int, String)>{}
+              : const <(int, String)>{};
+          final under = <(int, String)>{};
           Rect? cueAt;
           for (var i = 0; i <= story.steps.length; i++) {
             if (i > 0) night.next();
@@ -181,16 +183,22 @@ void main() {
             await tester.pump(night.clock.duration);
             await tester.pump(Motion.scene);
             for (final place in places) {
-              if (twoRows && unseen(tester, night, place) != null) hidden++;
+              final card = switch (place) {
+                PlayerPlace(:final playerId) => (i, names[playerId]!),
+                CenterPlace() => null,
+              };
+              if (low.contains(card) && unseen(tester, night, place) != null) {
+                under.add(card!);
+              }
               expect(
                 unseen(
                   tester,
                   night,
                   place,
-                  short: twoRows ? _twoRowsShort : 0,
+                  short: low.contains(card) ? _twoRowsShort : 0,
                 ),
                 isNull,
-                reason: why,
+                reason: '$why: $card',
               );
             }
             // Nor does one of them lie on another (a card lifted to the
@@ -241,7 +249,7 @@ void main() {
               );
             }
           }
-          expect(hidden > 0, twoRows, reason: 'whole: off _guestTwoRows');
+          expect(under, low, reason: 'the rest are whole: off _guestTwoRows');
           night.next();
           await tester.pump();
           expect(night.on, isFalse, reason: 'a tap after the last: the result');

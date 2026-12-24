@@ -67,15 +67,19 @@ class EndOwnLine extends StatelessWidget {
 
   final OwnLine line;
 
-  /// A tap on the folded line: What happened, which tells its swaps.
+  /// A tap on the folded line: What happened, which tells its swaps. A finger's
+  /// only once the night has lifted ([EndNight.lifting]).
   final VoidCallback onTell;
 
   @override
   Widget build(BuildContext context) {
     final driver = EndRevealScope.maybeOf(context);
-    final night = EndNightScope.maybeOf(context)?.on ?? false;
+    final night = EndNightScope.maybeOf(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final takes = line.kind == OwnLineKind.folded && driver == null && !night;
+    final takes =
+        line.kind == OwnLineKind.folded &&
+        driver == null &&
+        !(night?.on ?? false);
     // The line's words, all of them at its one share.
     final words = MediaQuery(
       data: MediaQuery.of(
@@ -98,16 +102,23 @@ class EndOwnLine extends StatelessWidget {
     );
     if (line.kind != OwnLineKind.folded) return shown;
     // Outside what hides it, which lets no touch through.
-    return Pressable(
-      enabled: takes,
-      builder: (context, press, child) =>
-          PressFade(press: press, to: context.skin.dimmed, child: child),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: takes ? onTell : null,
-        child: shown,
-      ),
+    return ValueListenableBuilder(
+      valueListenable: night?.lifting ?? const AlwaysStoppedAnimation(false),
+      builder: (context, lifting, shown) {
+        final touch = takes && !lifting;
+        return Pressable(
+          enabled: touch,
+          builder: (context, press, child) =>
+              PressFade(press: press, to: context.skin.dimmed, child: child),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: touch ? onTell : null,
+            child: shown,
+          ),
+        );
+      },
+      child: shown,
     );
   }
 

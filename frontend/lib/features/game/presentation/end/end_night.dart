@@ -33,10 +33,28 @@ export 'end_night_board.dart';
 class EndNight extends ChangeNotifier {
   EndNight({required TickerProvider vsync, this.cue = false})
     : firstTime = cue,
-      clock = AnimationController(vsync: vsync);
+      clock = AnimationController(vsync: vsync),
+      _lift = AnimationController(
+        vsync: vsync,
+        duration: Motion.scene,
+        animationBehavior: AnimationBehavior.preserve,
+      ) {
+    _lift.addStatusListener(
+      (status) => lifting.value = status == AnimationStatus.forward,
+    );
+  }
 
   /// The motion of the step shown: 0 as it starts, 1 when it is done.
   final AnimationController clock;
+
+  /// As long as the sky takes to lift off the result ([NightSky]), and as
+  /// long where that is a cut.
+  final AnimationController _lift;
+
+  /// The story has just closed. What comes back under the finger that closed
+  /// it (`EndOwnLine`) takes no touch yet: a second quick tap on "Go on" at
+  /// the last step would open the story again.
+  final lifting = ValueNotifier(false);
 
   /// The clock as the reveal's pieces read one ([RevealTurn], `revealPaint`).
   late final driver = EndRevealDriver(clock);
@@ -153,6 +171,7 @@ class EndNight extends ChangeNotifier {
     if (story == null) return;
     _step = 0;
     _said = null;
+    _lift.value = 0;
     _play();
     notifyListeners();
     _turned();
@@ -188,6 +207,7 @@ class EndNight extends ChangeNotifier {
     _step = null;
     _said = null;
     clock.value = 0;
+    unawaited(_lift.forward(from: 0));
     notifyListeners();
     _turned();
   }
@@ -216,6 +236,8 @@ class EndNight extends ChangeNotifier {
   @override
   void dispose() {
     clock.dispose();
+    _lift.dispose();
+    lifting.dispose();
     laidOut.dispose();
     scrolled.dispose();
     super.dispose();

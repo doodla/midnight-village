@@ -15,14 +15,17 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/features/game/domain/end_story.dart';
+import 'package:midnight_village/features/game/domain/own_line.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
+import 'package:midnight_village/features/game/presentation/end/end_own_line.dart';
 
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/end_cue.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/own_line_drawn.dart';
 import '../../../helpers/reach.dart';
 import '../../../helpers/settled_parts.dart';
 
@@ -604,6 +607,130 @@ void main() {
         expect(cue, findsOneWidget, reason: why);
         expect(cueFaults(tester), isEmpty, reason: why);
       }
+    });
+
+    // [finger] is where "Go on" was: on a phone 360x640 in the own line's
+    // place at text 1, beside the way back at 1.6. The first seat's line is
+    // folded (two swaps), so by day a tap on it opens the story.
+    Future<(EndNight, Offset, List<String>)> atTheEnd(
+      WidgetTester tester, {
+      required double scale,
+      bool host = true,
+      bool reduceMotion = false,
+    }) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final did = <String>[];
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        recordedResults('results_five'),
+        host: host,
+        hostName: host ? null : 'Ben',
+        scale: scale,
+        reduceMotion: reduceMotion,
+        onPlayAgain: () => did.add('play again'),
+        onMark: () => did.add('mark'),
+        onLeave: () => did.add('leave'),
+      );
+      expect(drawnLine(tester).kind, OwnLineKind.folded);
+      await pressLikeAFinger(tester, find.textContaining('happened').first);
+      await _done(tester);
+      final night = _night(tester);
+      expect(night.keepsLine, scale == 1);
+      for (final _ in night.story!.steps) {
+        night.next();
+        await tester.pump();
+        await _done(tester);
+      }
+      expect(night.step, night.story!.steps.length);
+      final finger = tester.getCenter(find.byKey(night.cueKey));
+      return (night, finger, did);
+    }
+
+    for (final (where, scale) in const [
+      ('in the own line\'s place', 1.0),
+      ('beside the way back', 1.6),
+    ]) {
+      testWidgets('$where, tapped twice in a row at the last step: the result '
+          'stands and nothing under that finger acts', (tester) async {
+        for (final (host, reduceMotion, pause) in [
+          for (final host in const [true, false])
+            for (final reduceMotion in const [false, true])
+              for (final pause in const [
+                Duration.zero,
+                Duration(milliseconds: 100),
+                Duration(milliseconds: 250),
+              ])
+                (host, reduceMotion, pause),
+        ]) {
+          final why = 'x$scale, host $host, reduced $reduceMotion, $pause';
+          final (night, finger, did) = await atTheEnd(
+            tester,
+            scale: scale,
+            host: host,
+            reduceMotion: reduceMotion,
+          );
+          await pressAtLikeAFinger(tester, finger);
+          expect(night.on, isFalse, reason: why);
+          if (scale == 1) {
+            expect(
+              tester.getRect(find.byType(EndOwnLine)).contains(finger),
+              isTrue,
+              reason: '$why: the line is back under the finger',
+            );
+          }
+          await tester.pump(pause);
+          await pressAtLikeAFinger(tester, finger);
+          expect(night.on, isFalse, reason: why);
+          await _done(tester);
+          expect(night.on, isFalse, reason: why);
+          expect(did, isEmpty, reason: why);
+          // Later, on purpose, a tap on the line opens the story.
+          await pressLikeAFinger(tester, ownLineBox.first);
+          expect(night.on, isTrue, reason: why);
+          await _done(tester);
+        }
+      });
+    }
+
+    testWidgets('a screen reader\'s press on the line opens the story as '
+        'soon as it is back', (tester) async {
+      final handle = tester.ensureSemantics();
+      final (night, finger, _) = await atTheEnd(tester, scale: 1);
+      await pressAtLikeAFinger(tester, finger);
+      expect(night.on, isFalse);
+      tester.semantics.tap(find.semantics.byLabel(drawnLine(tester).spoken));
+      await tester.pump();
+      expect(night.on, isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('who starts the next game is back on a guest\'s phone as soon '
+        'as the story ends', (tester) async {
+      final (night, finger, _) = await atTheEnd(
+        tester,
+        scale: 1.6,
+        host: false,
+      );
+      final slip = find.text(EndCopy.hostDealsNext.fill({'host': 'Ben'}));
+      bool shown() {
+        var seen = true;
+        slip.evaluate().single.visitAncestorElements((e) {
+          if (e.widget case Visibility(:final visible)) seen &= visible;
+          return true;
+        });
+        return seen;
+      }
+
+      expect(shown(), isFalse);
+      expect(cue, findsOneWidget);
+      await pressAtLikeAFinger(tester, finger);
+      expect(night.on, isFalse);
+      expect(shown(), isTrue);
+      expect(cue, findsNothing);
+      expect(tester.getRect(slip).contains(finger), isTrue);
     });
 
     testWidgets('it moves nothing: the result comes back where it stood, as '
