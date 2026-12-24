@@ -1,0 +1,154 @@
+// A standalone web entry with nothing but your card on a still board, to feel
+// it and to measure what it costs (tool/scene_web_measure.js has the browser).
+// Not part of the app: nothing imports it.
+//
+//   touch it, hold it, drag it; a line under it says seen and closed
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:midnight_village/design_system/feel/paper/paper_card_view.dart';
+import 'package:midnight_village/design_system/feel/paper/paper_hand.dart';
+import 'package:midnight_village/design_system/feel/paper/paper_picture.dart';
+
+void main() => runApp(const _Probe());
+
+const _art = 'assets/skins/shadow_paper';
+const _ink = Color(0xFF171D44);
+const _bone = Color(0xFFECE2CB);
+
+class _Probe extends StatefulWidget {
+  const _Probe();
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  PaperHand? _hand;
+  PaperPicture? _picture;
+  String _said = '';
+
+  static Future<ui.Image> _load(String path) async {
+    final data = await rootBundle.load(path);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    return (await codec.getNextFrame()).image;
+  }
+
+  Future<void> _begin(Size size) async {
+    final back = await _load('$_art/scenes/card_back_moon.webp');
+    final face = await _load('$_art/roles/robber.webp');
+    const ratio = 1.4;
+    final wide = size.width * .19;
+    final picture = await PaperPicture.make(
+      back: back,
+      face: face,
+      name: 'Robber',
+      ratio: ratio,
+      style: const TextStyle(fontFamily: 'Gloock', color: _ink),
+      paper: _bone,
+      line: const Color(0xFF8C281F),
+    );
+    final hand = PaperHand(
+      stage: size,
+      place: Rect.fromCenter(
+        center: Offset(size.width / 2, size.height * .72),
+        width: wide,
+        height: wide * ratio,
+      ),
+      top: size.height * .15,
+      bottom: size.height * .85,
+      readingTime: const Duration(milliseconds: 2800),
+      onSeen: () => setState(() => _said = 'seen'),
+      onClosed: () => setState(() => _said = 'closed'),
+    )..addListener(_moved);
+    if (mounted) {
+      setState(() {
+        _hand = hand;
+        _picture = picture;
+      });
+    }
+  }
+
+  bool _awake = false;
+  void _moved() {
+    if (_hand!.awake != _awake) setState(() => _awake = _hand!.awake);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final hand = _hand, picture = _picture;
+        if (hand == null || picture == null) {
+          if (_said.isEmpty) {
+            _said = ' ';
+            _begin(box.biggest);
+          }
+          return const ColoredBox(color: Color(0xFF20264A));
+        }
+        return Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) => hand.down(e.localPosition),
+          onPointerMove: (e) => hand.move(e.localPosition),
+          onPointerUp: (_) => hand.up(),
+          onPointerCancel: (_) => hand.close(),
+          child: Stack(
+            children: [
+              const Positioned.fill(
+                child: RepaintBoundary(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [Color(0xFF6A4A44), Color(0xFF20264A)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fromRect(
+                rect: hand.place,
+                child: Opacity(
+                  opacity: _awake ? 0 : 1,
+                  child: CustomPaint(painter: _Lying(picture)),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 40,
+                child: Text(
+                  _said,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: 'Gloock', color: _bone),
+                ),
+              ),
+              Positioned.fill(
+                child: PaperCardView(hand: hand, picture: picture),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// The card as the board draws it, from the same picture.
+class _Lying extends CustomPainter {
+  const _Lying(this.picture);
+
+  final PaperPicture picture;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawImageRect(
+    picture.image,
+    picture.back & Size(PaperPicture.wide, picture.high),
+    Offset.zero & size,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+
+  @override
+  bool shouldRepaint(_Lying old) => old.picture != picture;
+}
