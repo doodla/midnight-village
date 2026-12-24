@@ -12,7 +12,8 @@ part 'auth_state.freezed.dart';
 /// - [AuthLoading]: Authentication in progress
 /// - [AuthAuthenticated]: User is authenticated
 /// - [AuthUnauthenticated]: No saved account (or the server refused it)
-/// - [AuthError]: Making a guest account failed with error
+/// - [AuthError]: Making a guest account failed with nobody signed in (a
+///   signed-in player stays [AuthAuthenticated])
 @freezed
 sealed class AuthState with _$AuthState {
   /// App just launched, reading the saved account back. [unanswered]: a try

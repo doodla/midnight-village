@@ -20,7 +20,9 @@ part of 'join_flow.dart';
 ///   table this player already sits at is no refusal: it is there, and
 ///   `/me/table/` is read to say so.
 /// The account step never makes a second account over a saved one the
-/// server has not refused (`AuthNotifier.createGuest`).
+/// server has not refused, and one that fails leaves the player signed in as
+/// they were, so "Try again" asks for the same name again
+/// (`AuthNotifier.createGuest`).
 
 @ProviderFor(JoinFlow)
 final joinFlowProvider = JoinFlowProvider._();
@@ -37,7 +39,9 @@ final joinFlowProvider = JoinFlowProvider._();
 ///   table this player already sits at is no refusal: it is there, and
 ///   `/me/table/` is read to say so.
 /// The account step never makes a second account over a saved one the
-/// server has not refused (`AuthNotifier.createGuest`).
+/// server has not refused, and one that fails leaves the player signed in as
+/// they were, so "Try again" asks for the same name again
+/// (`AuthNotifier.createGuest`).
 final class JoinFlowProvider
     extends $NotifierProvider<JoinFlow, JoinFlowState> {
   /// The ways in from 01, outside any widget so a screen that is swapped
@@ -52,7 +56,9 @@ final class JoinFlowProvider
   ///   table this player already sits at is no refusal: it is there, and
   ///   `/me/table/` is read to say so.
   /// The account step never makes a second account over a saved one the
-  /// server has not refused (`AuthNotifier.createGuest`).
+  /// server has not refused, and one that fails leaves the player signed in as
+  /// they were, so "Try again" asks for the same name again
+  /// (`AuthNotifier.createGuest`).
   JoinFlowProvider._()
     : super(
         from: null,
@@ -80,7 +86,7 @@ final class JoinFlowProvider
   }
 }
 
-String _$joinFlowHash() => r'5985018c77f385c50eaeacce9cc333909bbb5c5d';
+String _$joinFlowHash() => r'61c09c2fe188ce386ee6c499861652c49e938be1';
 
 /// The ways in from 01, outside any widget so a screen that is swapped
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
@@ -94,7 +100,9 @@ String _$joinFlowHash() => r'5985018c77f385c50eaeacce9cc333909bbb5c5d';
 ///   table this player already sits at is no refusal: it is there, and
 ///   `/me/table/` is read to say so.
 /// The account step never makes a second account over a saved one the
-/// server has not refused (`AuthNotifier.createGuest`).
+/// server has not refused, and one that fails leaves the player signed in as
+/// they were, so "Try again" asks for the same name again
+/// (`AuthNotifier.createGuest`).
 
 abstract class _$JoinFlow extends $Notifier<JoinFlowState> {
   JoinFlowState build();

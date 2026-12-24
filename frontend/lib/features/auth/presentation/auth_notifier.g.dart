@@ -369,7 +369,7 @@ final class AuthNotifierProvider
   }
 }
 
-String _$authNotifierHash() => r'459652c29f6e35d07ec90a8bfd73d095f63c2580';
+String _$authNotifierHash() => r'6c0d14a8a40d1210e0bdb181b811d44292b359b0';
 
 /// Manages authentication state.
 ///

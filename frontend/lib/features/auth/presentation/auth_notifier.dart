@@ -80,6 +80,12 @@ AuthenticatedClient authenticatedClient(Ref ref) {
   );
 }
 
+/// A new guest account was asked for and not made
+/// ([AuthNotifier.createGuest]).
+class GuestNotMade implements Exception {
+  const GuestNotMade();
+}
+
 /// Manages authentication state.
 ///
 /// The saved account is read back at start ([AuthRepository.tryRestoreSession]:
@@ -135,50 +141,58 @@ class AuthNotifier extends _$AuthNotifier {
   /// ([AuthRepository.createGuest]); a saved account found then is read
   /// back instead.
   ///
-  /// True when the request was sent (it may have failed: [AuthError]); false
-  /// when nothing was sent at all, so there is nothing to call "Not sent.".
+  /// A signed-in player stays who they are until the new account is here: a
+  /// name that is not answered costs them nothing, however often it fails.
+  ///
+  /// True: signed in with the new account. False: nothing was sent at all,
+  /// so there is nothing to call "Not sent.". Throws [GuestNotMade] when it
+  /// was sent and failed.
   Future<bool> createGuest(Door door, {String? displayName}) async {
     final before = state;
     if (before is AuthInitial || before is AuthLoading) return false;
-    state = const AuthState.loading();
+    final signedIn = before is AuthAuthenticated;
+    if (!signedIn) state = const AuthState.loading();
 
+    final repository = ref.read(authRepositoryProvider);
+    final String why;
     try {
-      final repository = ref.read(authRepositoryProvider);
       final user = await repository.createGuest(
         door,
         displayName: displayName,
-        replacing: before is AuthAuthenticated,
+        replacing: signedIn && repository.holds(before.user),
       );
       state = AuthState.authenticated(user);
+      return true;
     } on SavedAccountExists {
       logger.w('A saved account is here: reading it back, no new one');
       ref.invalidateSelf();
       return false;
     } on ValidationException catch (e) {
       logger.w('Validation error during guest creation', error: e);
-      state = AuthState.error(
-        e.firstErrorFor(
-          'display_name',
-          fallback: 'Validation failed. Please check your input.',
-        ),
+      why = e.firstErrorFor(
+        'display_name',
+        fallback: 'Validation failed. Please check your input.',
       );
     } on NetworkException catch (e) {
       logger.e('Network error during guest creation', error: e);
-      state = const AuthState.error('Check your connection and try again');
+      why = 'Check your connection and try again';
     } on ApiException catch (e) {
       logger.e('API error during guest creation', error: e);
-      state = const AuthState.error('Something went wrong. Please try again.');
+      why = 'Something went wrong. Please try again.';
     } catch (e, stack) {
       logger.e(
         'Unexpected error during guest creation',
         error: e,
         stackTrace: stack,
       );
-      state = const AuthState.error(
-        'An unexpected error occurred. Please try again.',
-      );
+      why = 'An unexpected error occurred. Please try again.';
     }
-    return true;
+    // Their tokens may have gone meanwhile: refused by the server, or lost
+    // with a new account this device could not save.
+    if (!signedIn || !await ref.read(tokenStorageProvider).hasTokens) {
+      state = AuthState.error(why);
+    }
+    throw const GuestNotMade();
   }
 
   /// DEBUG-ONLY perspective switch: adopts [user]'s session directly from a

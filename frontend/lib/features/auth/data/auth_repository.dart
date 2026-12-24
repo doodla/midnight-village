@@ -22,18 +22,21 @@ class SavedAccountExists implements Exception {
 /// token (its `exp`); null when the token cannot be read (then it is used
 /// as it is, and a refusal is renewed by `AuthInterceptor`).
 DateTime? accessTokenExpiry(String jwt) {
+  final exp = _claim(jwt, 'exp');
+  if (exp is! num) return null;
+  return DateTime.fromMillisecondsSinceEpoch((exp * 1000).round(), isUtc: true);
+}
+
+/// What the server wrote in the token [jwt] as [name]; null when it cannot
+/// be read.
+Object? _claim(String jwt, String name) {
   final parts = jwt.split('.');
   if (parts.length != 3) return null;
   try {
     final payload = json.decode(
       utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
     );
-    final exp = payload is Map ? payload['exp'] : null;
-    if (exp is! num) return null;
-    return DateTime.fromMillisecondsSinceEpoch(
-      (exp * 1000).round(),
-      isUtc: true,
-    );
+    return payload is Map ? payload[name] : null;
   } on FormatException {
     return null;
   }
@@ -137,6 +140,16 @@ class AuthRepository {
       }
       return null;
     }
+  }
+
+  /// Whether the tokens held here are [user]'s: another tab of this browser
+  /// may have signed in as someone else since. By the token's own word
+  /// (`user_id`), from memory: a tap's request waits for no storage. A token
+  /// that cannot be read is taken as theirs.
+  bool holds(User user) {
+    final access = _tokenStorage.held?.access;
+    final owner = access == null ? null : _claim(access, 'user_id');
+    return owner == null || '$owner' == '${user.id}';
   }
 
   /// Creates a guest account and stores tokens.

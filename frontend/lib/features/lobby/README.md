@@ -22,8 +22,10 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   them) keeps the rules in `docs/dev/models/phone/lobby/README.md`, "The rules the host can rely
   on": nothing older is shown, "Not sent." is derived, the screen shows what will be dealt.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
-  kept (unless the player, at no table, asks for another name). Only a 401 clears the saved
-  account; any other failure to renew is tried again with the same refresh token.
+  kept (unless the player, signed in with it and at no table, asks for another name). Until that
+  name's account is here they stay signed in as they were, so "Try again" sends it again. Only a
+  401 clears the saved account; any other failure to renew is tried again with the same refresh
+  token.
 - **Never a silent second seat**: a link to another table while seated, or the server's 409
   `already_at_table`, says "You're at another table." with "Go there".
 - **The camera is never touched before the tap** on the scan action and stops the moment the

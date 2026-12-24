@@ -131,7 +131,9 @@ final joinDraftProvider = NotifierProvider<JoinDraftNotifier, JoinDraft>(
 ///   table this player already sits at is no refusal: it is there, and
 ///   `/me/table/` is read to say so.
 /// The account step never makes a second account over a saved one the
-/// server has not refused (`AuthNotifier.createGuest`).
+/// server has not refused, and one that fails leaves the player signed in as
+/// they were, so "Try again" asks for the same name again
+/// (`AuthNotifier.createGuest`).
 @Riverpod(keepAlive: true)
 class JoinFlow extends _$JoinFlow {
   @override
@@ -269,9 +271,10 @@ class JoinFlow extends _$JoinFlow {
     if (!await notifier.createGuest(door, displayName: name)) {
       throw const _NotAsked();
     }
-    final after = ref.read(authProvider);
-    if (after is! AuthAuthenticated) throw const _NotSignedIn();
-    return after.user.id;
+    return switch (ref.read(authProvider)) {
+      AuthAuthenticated(:final user) => user.id,
+      _ => throw const GuestNotMade(),
+    };
   }
 
   /// Lets go of [held] once the next frame is drawn: by then the screen the
@@ -304,10 +307,6 @@ class JoinFlow extends _$JoinFlow {
       _ => const JoinFlowState(banner: BannerCopy.notSent, retry: true),
     };
   }
-}
-
-class _NotSignedIn implements Exception {
-  const _NotSignedIn();
 }
 
 /// Nothing was sent: no account was asked for (see [JoinFlow._account]).
