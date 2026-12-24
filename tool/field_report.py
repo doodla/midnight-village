@@ -221,16 +221,23 @@ def rung_text(rung: dict[str, Any]) -> list[str]:
     """On how many days an alarm raised by play would have rung; it told nobody."""
     if not rung:  # a server from before it
         return []
+
+    def days(n: int) -> str:
+        return f"{n} day{'' if n == 1 else 's'}"
+
     return [
         "",
-        "An alarm that is only tried out (nobody was told), over at most 30 days, "
-        f"{rung['days_played']} of them with a finished game "
-        f"({rung['summaries_at_game_end']} summaries; each phone in a game sends one):",
+        f"An alarm that is only tried out (it tells nobody), all builds and phones since "
+        f"{rung['since'][:10]} (UTC days). A game ended on {days(rung['days_played'])}, "
+        f"{rung['summaries_at_game_end']} summaries (about one per phone in each game).",
         *(
-            f"  at {n} in one hour: on {at['days']} days "
-            f"(the server's own failures {at['server']}, phones' {at['phones']})"
+            f"  {n} or more in one hour: it would have rung on {days(at['days'])} "
+            f"(the server's own failures: {days(at['server'])}; phones that got a "
+            f"server error: {days(at['requests'])}). Not in it, lost taps: "
+            f"{days(at['lost_taps'])}"
             for n, at in rung["at"].items()
         ),
+        "  A lost tap may be one bad line, or a last vote that did arrive.",
     ]
 
 

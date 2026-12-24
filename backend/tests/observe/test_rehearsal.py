@@ -27,8 +27,11 @@ LANDED = {"lost_taps": {"vote": {"lost": 1, "landed": 1}, "ready": {"landed": 1}
 
 
 @pytest.fixture(autouse=True)
-def _the_day_after():
-    with patch.object(rehearsal.timezone, "now", return_value=NOON + timedelta(days=1)):
+def _the_day_after_and_counted_for_long():
+    with (
+        patch.object(rehearsal.timezone, "now", return_value=NOON + timedelta(days=1)),
+        patch.object(rehearsal, "COUNTED_FROM", NOON - timedelta(days=90)),
+    ):
         yield
 
 
@@ -48,62 +51,85 @@ def failed(word: str, n: int, hours_ago: int = 0) -> None:
     ServerCount.objects.create(word=word, hour=hour, n=n)
 
 
-def rang(n: int = 3) -> dict[str, int]:
+def at(n: int = 3) -> dict[str, int]:
     return rehearsal.would_have_rung()["at"][str(n)]
 
 
-def test_the_servers_own_failures_ring_together_within_one_hour_only() -> None:
+def rang(**days: int) -> dict[str, int]:
+    return {"days": 0, "server": 0, "requests": 0, "lost_taps": 0} | days
+
+
+def test_the_servers_own_failures_add_up_within_one_hour_only() -> None:
     failed("timer_failed", 2)
-    assert rang() == {"days": 0, "server": 0, "phones": 0}
     failed("socket_failed", 1, hours_ago=1)
-    assert rang()["server"] == 0, "another hour"
+    assert at() == rang()
     failed("request_failed", 1)
-    assert rang() == {"days": 1, "server": 1, "phones": 0}
-    assert rang(2)["server"] == 1
-    assert rang(5)["server"] == 0
+    assert at() == at(2) == rang(days=1, server=1)
+    assert at(5) == rang()
 
 
-def test_phones_ring_for_the_servers_fault_or_a_tap_that_never_landed() -> None:
-    sent(BROKE, LOST, OFFLINE, OFFLINE, LANDED, {})
-    assert rang()["phones"] == 0
-    assert rang(2)["phones"] == 1
+def test_phones_ring_for_the_servers_errors_never_for_their_own_line() -> None:
+    sent(BROKE, BROKE, OFFLINE, OFFLINE, {})
+    assert at() == rang()
+    assert at(2) == rang(days=1, requests=1)
     sent(BROKE | LOST)
-    assert rang() == {"days": 1, "server": 0, "phones": 1}
-    sent(BROKE | LOST)
-    assert rang(5)["phones"] == 0, "one summary counts once"
+    assert at() == rang(days=1, requests=1)
+    assert at(5) == rang(), "one summary counts once"
+
+
+def test_lost_taps_stand_beside_it_and_do_not_ring() -> None:
+    sent(LOST, LOST, LANDED)
+    assert at() == rang()
+    sent(OFFLINE | LOST)
+    assert at() == rang(lost_taps=1)
+
+
+def test_the_servers_failures_and_the_phones_are_not_added_together() -> None:
+    failed("timer_failed", 2)
+    sent(BROKE, BROKE)
+    assert at() == rang()
 
 
 def test_it_rings_once_a_day_whoever_rang_it() -> None:
     failed("timer_failed", 9)
     failed("timer_failed", 9, hours_ago=2)
     sent(BROKE, BROKE, BROKE, hours_ago=3)
-    assert rang() == {"days": 1, "server": 1, "phones": 1}
+    assert at() == rang(days=1, server=1, requests=1)
     failed("timer_failed", 9, hours_ago=30)
-    assert rang() == {"days": 2, "server": 2, "phones": 1}
+    assert at() == rang(days=2, server=2, requests=1)
 
 
-def test_only_the_last_30_days_and_how_much_was_played_in_them() -> None:
-    failed("timer_failed", 9, hours_ago=24 * 30)
-    sent(BROKE, BROKE, BROKE, hours_ago=24 * 30)
-    sent({}, {}, {})
-    sent({}, hours_ago=24)
+def test_thirty_days_and_how_much_was_played_in_them() -> None:
+    first = 24 * 28 + 12  # the first hour of the 30th day back, today's among them
+    for hours_ago in (first, first + 1):
+        failed("timer_failed", 9, hours_ago=hours_ago)
+        sent(BROKE | LOST, BROKE | LOST, BROKE | LOST, hours_ago=hours_ago)
     sent({}, hours_ago=48, end="hidden")
     got = rehearsal.would_have_rung()
-    assert (got["summaries_at_game_end"], got["days_played"]) == (4, 2)
-    assert {at["days"] for at in got["at"].values()} == {0}
+    assert got["since"].startswith("2026-11-22T00:00")
+    assert (got["summaries_at_game_end"], got["days_played"]) == (3, 1)
+    assert got["at"]["3"] == rang(days=1, server=1, requests=1, lost_taps=1)
+
+
+def test_a_day_before_anything_was_counted_is_no_quiet_day() -> None:
+    sent({}, {}, hours_ago=24)
+    sent({})
+    with patch.object(rehearsal, "COUNTED_FROM", NOON):
+        got = rehearsal.would_have_rung()
+    assert (got["summaries_at_game_end"], got["days_played"]) == (1, 1)
 
 
 def test_the_owners_report_says_it_in_words_and_counts_only() -> None:
     failed("timer_failed", 3)
     sent(BROKE | LOST)
     got = rehearsal.would_have_rung()
-    assert set(got) == {"summaries_at_game_end", "days_played", "at"}
+    assert set(got) == {"since", "summaries_at_game_end", "days_played", "at"}
 
     spec = importlib.util.spec_from_file_location("field_report", SCRIPT)
     assert spec and spec.loader
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
-    line = "  at 3 in one hour: on 1 days (the server's own failures 1, phones' 0)"
+    line = "  3 or more in one hour: it would have rung on 1 day (the server's own failures: 1 day;"
     rows = FieldSummary.objects.order_by("-id")
     for built in (report.build([]), report.build(rows)):
         assert line in tool.text({**built, "would_have_rung": got})
