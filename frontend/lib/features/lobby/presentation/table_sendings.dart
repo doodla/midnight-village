@@ -83,8 +83,11 @@ class TableChanged extends NoLongerWanted {
 /// - Start and Play again go by themselves for [HealTiming.repeatFor] at
 ///   most, and only from the screen they were tapped on ([stop]); a Leave
 ///   goes until it is answered.
-/// - A Leave the player was once told is lost ends at their next tap on
-///   anything but Leave or What happened ([ControlTaps]): they stay.
+/// - A Leave after one with no answer reads `/me/table/` first, and does not
+///   go when a game was dealt since the tap. A deal between that read and the
+///   Leave is not seen: the server lets a guest leave a running game.
+/// - A Leave the player has seen lost ends at their next tap on anything but
+///   Leave or What happened ([ControlTaps]): they stay.
 /// - All of it stops when this phone sits down at a table ([dropAll]), when
 ///   the table is gone ([tableGone]), and when another player signs in.
 /// - A 5xx is not a line that dropped: the tap is lost at once, and goes
@@ -117,6 +120,9 @@ class TableSendings extends Notifier<TableSending?> {
   Future<bool> leave(String code) async {
     final service = ref.read(lobbyServiceProvider);
     final left = await send<bool>(TableTap.leave, code, (copy) async {
+      if (!copy.alone) {
+        if (await _readFirst(copy._record) case final left?) return left;
+      }
       try {
         await service.leaveLobby(copy.door, code);
       } catch (e) {
@@ -208,8 +214,8 @@ class TableSendings extends Notifier<TableSending?> {
     if (_now case final record? when record.tap == tap) record.noMore();
   }
 
-  /// The player goes on at the table: a Leave they were once told is lost is
-  /// not sent any more, though it may be going again since.
+  /// The player goes on at the table: a Leave they have seen lost is not sent
+  /// any more, though it may be going again since.
   void stays() {
     final record = _now;
     if (record == null || record.tap != TableTap.leave || !record.toldLost) {
@@ -226,9 +232,13 @@ class TableSendings extends Notifier<TableSending?> {
   void _tapped(_Record leave, String? words) {
     final said = words?.replaceAll('\n', ' ');
     if (_notStaying.contains(said)) return;
-    // The Leave's own line, where one shows: 03 has only the settings'.
-    if (said == BannerCopy.tryAgain && leave.lost && !_onDeck) return;
+    if (said == BannerCopy.tryAgain && leave.lost) return;
     stays();
+  }
+
+  /// A lost Leave is told on every screen but 03, whose line is the settings'.
+  void _look(_Record record) {
+    if (record.lost && !_onDeck) record.seenLost = true;
   }
 
   bool get _onDeck =>
@@ -261,11 +271,11 @@ class TableSendings extends Notifier<TableSending?> {
   }) {
     final player = _player;
     final held = ref.read(myTableProvider.exists);
-    final before = held ? ref.read(myTableProvider).value : null;
     late final _Record record;
     record = _Record(
       tap,
       code,
+      before: held ? ref.read(myTableProvider).value : null,
       tapped: tapped ?? ref.read(clockProvider)(),
       doubted: _doubted.remove((tap, code)),
       toldBefore: toldBefore,
@@ -273,7 +283,10 @@ class TableSendings extends Notifier<TableSending?> {
       timing: ref.read(healTimingProvider),
       post: () => _copy(record, player, post),
       onAnswer: (reply) => _answered(record),
-      onLost: (lost) => state = TableSending(tap, code, lost: lost),
+      onLost: (lost) {
+        _look(record);
+        state = TableSending(tap, code, lost: lost);
+      },
       onStuck: () => _askIfLeft(record),
       onEnd: () {
         if (record.sent > 0 && !record.isAnswered) _doubted.add((tap, code));
@@ -306,12 +319,13 @@ class TableSendings extends Notifier<TableSending?> {
       }).close,
       if (held)
         ref.listen(myTableProvider, (_, next) {
-          if (next.isLoading || !next.hasValue || next.value == before) return;
-          _judge(record, before, next.value);
+          if (next.isLoading || !next.hasValue) return;
+          if (next.value != record.before) _judge(record, next.value);
         }).close,
-      if (tap == TableTap.leave)
-        ControlTaps.instance.listen((words) => _tapped(record, words))
-      else
+      if (tap == TableTap.leave) ...[
+        ControlTaps.instance.listen((words) => _tapped(record, words)),
+        ref.listen(localStepsProvider, (_, _) => _look(record)).close,
+      ] else
         Timer(ref.read(healTimingProvider).repeatFor, record.noMore).cancel,
     ]);
     state = TableSending(tap, code);
@@ -371,10 +385,10 @@ class TableSendings extends Notifier<TableSending?> {
     record.askedOf = record.sent;
     unawaited(() async {
       try {
-        final where = await ref.read(lobbyServiceProvider).fetchMyTable();
-        if (record.isOver || where?.lobbyCode == record.code) return;
+        final left = await _hasLeft(record);
+        if (record.isOver || left == null) return;
         final waited = record.waiting > 0;
-        record.settled(const _Reply.of(true));
+        record.settled(_Reply.of(left));
         if (!waited && ref.mounted) askWhere(ref);
       } catch (e) {
         logger.d('Where this phone sits is not known ($e)');
@@ -382,28 +396,56 @@ class TableSendings extends Notifier<TableSending?> {
     }());
   }
 
-  /// What `/me/table/` now says ([now], [before] at the tap) means for a tap
-  /// with no answer.
-  void _judge(_Record record, MyTable? before, MyTable? now) {
-    final here = now != null && now.lobbyCode == record.code;
-    final dealt =
-        here &&
-        now.status == TableStatus.inGame &&
-        now.gameId != null &&
-        now.gameId != before?.gameId;
+  /// [_hasLeft] before another Leave goes. No line: that sending has failed.
+  /// A read that hangs holds the Leave [HealTiming.doubtAfter] at most.
+  Future<bool?> _readFirst(_Record leave) async {
+    try {
+      final atMost = ref.read(healTimingProvider).doubtAfter;
+      return await _hasLeft(leave).timeout(atMost);
+    } on NetworkException {
+      rethrow;
+    } catch (e) {
+      logger.d('A Leave goes without knowing where this phone sits ($e)');
+      return null;
+    }
+  }
+
+  /// [_leftBy] as the server has it now; the one read a sending gets.
+  Future<bool?> _hasLeft(_Record leave) async {
+    leave.askedOf = leave.sent;
+    return _leftBy(leave, await ref.read(lobbyServiceProvider).fetchMyTable());
+  }
+
+  /// What `/me/table/` saying [now] makes of a [leave] with no answer: true,
+  /// off the table; false, in a game dealt since the tap; null, it still goes.
+  bool? _leftBy(_Record leave, MyTable? now) {
+    if (now?.lobbyCode != leave.code) return true;
+    final playing = _isDealt(leave, now) && now?.gamePhase != GamePhase.results;
+    return playing ? false : null;
+  }
+
+  bool _isDealt(_Record record, MyTable? now) =>
+      now != null &&
+      now.lobbyCode == record.code &&
+      now.status == TableStatus.inGame &&
+      now.gameId != null &&
+      now.gameId != record.before?.gameId;
+
+  /// What `/me/table/` now says means for a tap with no answer.
+  void _judge(_Record record, MyTable? now) {
+    final here = now?.lobbyCode == record.code;
+    final dealt = _isDealt(record, now);
     switch (record.tap) {
       case TableTap.leave:
-        if (!here) {
-          record.settled(const _Reply.of(true));
-        } else if (dealt && now.gamePhase != GamePhase.results) {
-          record.settled(const _Reply.of(null));
+        if (_leftBy(record, now) case final left?) {
+          record.settled(_Reply.of(left));
         }
       case TableTap.start:
         if (!here || dealt) {
-          record.settled(_Reply.of(dealt ? now.gameId : null));
+          record.settled(_Reply.of(dealt ? now?.gameId : null));
         }
       case TableTap.playAgain:
-        if (!here || dealt || now.status == TableStatus.waiting) {
+        if (!here || dealt || now?.status == TableStatus.waiting) {
           record.settled(const _Reply.of(null));
         }
     }
@@ -445,6 +487,7 @@ class _Record extends Resending<_Reply, _Reply> {
   _Record(
     this.tap,
     this.code, {
+    required this.before,
     required this.tapped,
     required this.doubted,
     required bool toldBefore,
@@ -462,6 +505,9 @@ class _Record extends Resending<_Reply, _Reply> {
   final TableTap tap;
   final String code;
 
+  /// Where the phone sat at the tap.
+  final MyTable? before;
+
   final DateTime tapped;
 
   /// An earlier tap for the same ended with no answer.
@@ -470,9 +516,11 @@ class _Record extends Resending<_Reply, _Reply> {
   final bool Function() _noNetwork;
   final void Function() _onEnd;
 
-  /// The player has been told this tap is lost, now or before they tried it
-  /// again.
-  bool get toldLost => wasLost || _toldBefore;
+  /// It was lost on a screen that shows it.
+  bool seenLost = false;
+
+  /// The player has seen this tap lost, now or before they tried it again.
+  bool get toldLost => seenLost || _toldBefore;
 
   int waiting = 0;
 

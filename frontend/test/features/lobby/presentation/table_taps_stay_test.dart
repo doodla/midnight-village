@@ -15,8 +15,8 @@ import '../../../helpers/said.dart';
 import '../../../helpers/table_setup.dart';
 
 // A Leave the player was told is "Not sent.", then a tap of theirs that is
-// not Leave, on 02 or 03: they stay, and no Leave goes out after it, whether
-// the line still says so or is busy again. The end board's:
+// not Leave: they stay, and no Leave goes out after it, whether the line still
+// says so or is busy again. 03 does not show a lost Leave. The end board's:
 // `end_board_stay_test.dart`.
 
 /// Backoff out of the way: only a sign that the line is back sends again.
@@ -85,30 +85,37 @@ Future<void> _tapLeave(WidgetTester tester, TableSetup s, String viewer) async {
   await _press(tester, CommonCopy.leave);
 }
 
-/// The Leave is told lost on [deck] (03) or 02; with [again] a sign of the
-/// line has made it busy since.
+/// The Leave is told lost on 02; with [again] a sign of the line has made it
+/// busy since.
 Future<TableSetup> _toldLost(
   WidgetTester tester,
   String viewer, {
-  bool deck = false,
   required bool again,
 }) async {
   final s = await _table(tester, viewer);
   await _tapLeave(tester, s, viewer);
   await s.settle(tester);
-  if (deck) {
-    await _press(tester, TableCopy.editDeck);
-    await s.settle(tester);
-    expect(find.byType(DeckScreen), findsOneWidget);
-  }
   await _wait(tester, 11);
-  if (!deck) expect(said(BannerCopy.notSent), findsOneWidget);
+  expect(said(BannerCopy.notSent), findsOneWidget);
   if (again) {
     s.networkBack();
     await tester.pump(_moment);
     await tester.pump(_moment);
     expect(said(BannerCopy.notSent), findsNothing);
   }
+  return s;
+}
+
+/// Ana's Leave, lost while she has 03 open.
+Future<TableSetup> _lostOn03(WidgetTester tester) async {
+  final s = await _table(tester, 'Ana');
+  await _tapLeave(tester, s, 'Ana');
+  await s.settle(tester);
+  await _press(tester, TableCopy.editDeck);
+  await s.settle(tester);
+  await _wait(tester, 11);
+  expect(find.byType(DeckScreen), findsOneWidget);
+  expect(said(BannerCopy.notSent), findsNothing);
   return s;
 }
 
@@ -124,14 +131,13 @@ Future<int> _leavesFrom(WidgetTester tester, TableSetup s, int sent) async {
 void main() {
   for (final again in [false, true]) {
     final state = again ? 'busy again' : 'shown lost';
-    for (final (place, viewer, deck) in [
-      ('02, the host', 'Ana', false),
-      ('02, a guest', 'Ben', false),
-      ('03', 'Ana', true),
+    for (final (place, viewer) in [
+      ('02, the host', 'Ana'),
+      ('02, a guest', 'Ben'),
     ]) {
       testWidgets('$place, a Leave told lost and $state: every live control '
           'but Leave ends it', (tester) async {
-        final first = await _toldLost(tester, viewer, deck: deck, again: again);
+        final first = await _toldLost(tester, viewer, again: again);
         final controls = [
           for (final control in liveControls(tester))
             if (control.words != CommonCopy.leave &&
@@ -142,7 +148,7 @@ void main() {
         expect(controls, isNotEmpty);
         final went = <String>[];
         for (final control in controls) {
-          final s = await _toldLost(tester, viewer, deck: deck, again: again);
+          final s = await _toldLost(tester, viewer, again: again);
           final sent = s.count('POST', _leave(s));
           await pressControl(tester, control);
           await tester.pump(_moment);
@@ -195,13 +201,40 @@ void main() {
     });
   }
 
-  testWidgets('the phone\'s Back on 03 is staying too', (tester) async {
-    final s = await _toldLost(tester, 'Ana', deck: true, again: false);
+  for (final how in ['Done', 'the phone\'s Back']) {
+    for (final again in [false, true]) {
+      testWidgets('a Leave lost while 03 shows is not told there, so $how is '
+          'not staying: 02 says "Not sent."${again ? ', busy again' : ''}, '
+          'and only a tap there ends it', (tester) async {
+        final s = await _lostOn03(tester);
+        how == 'Done'
+            ? await _press(tester, DeckCopy.done)
+            : await tester.binding.handlePopRoute();
+        await s.settle(tester);
+        expect(find.byType(AtTableScreen), findsOneWidget);
+        expect(said(BannerCopy.notSent), findsOneWidget);
+        if (again) {
+          s.networkBack();
+          await tester.pump(_moment);
+          await tester.pump(_moment);
+          expect(said(BannerCopy.notSent), findsNothing);
+        }
+        final sent = s.count('POST', _leave(s));
+        await _share(tester);
+        expect(said(BannerCopy.notSent), findsNothing);
+        expect(await _leavesFrom(tester, s, sent), 0);
+        await s.close(tester);
+      });
+    }
+  }
+
+  testWidgets('a Leave lost while 03 shows goes on whatever is tapped there', (
+    tester,
+  ) async {
+    final s = await _lostOn03(tester);
     final sent = s.count('POST', _leave(s));
-    await tester.binding.handlePopRoute();
-    await s.settle(tester);
-    expect(find.byType(AtTableScreen), findsOneWidget);
-    expect(await _leavesFrom(tester, s, sent), 0);
+    await _press(tester, DeckCopy.chips.last);
+    expect(await _leavesFrom(tester, s, sent), greaterThan(0));
     await s.close(tester);
   });
 
@@ -249,6 +282,7 @@ void main() {
     final s = await _toldLost(tester, 'Ben', again: false);
     final sent = s.count('POST', _leave(s));
     await _press(tester, BannerCopy.tryAgain);
+    await tester.pump(_moment);
     expect(s.count('POST', _leave(s)), sent + 1);
     await _share(tester);
     expect(await _leavesFrom(tester, s, sent + 1), 0);

@@ -77,10 +77,8 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   /// again" ([_resendUnsent]). [make] takes the change's number.
   Future<void> _change(LaneChange Function(int number) make) {
     if (_base == null) return Future.value();
-    // The deal was tapped for the table as it was; who changes it stays.
-    ref.read(tableSendingsProvider.notifier)
-      ..stop(TableTap.start)
-      ..stays();
+    // The deal was tapped for the table as it was.
+    ref.read(tableSendingsProvider.notifier).stop(TableTap.start);
     final (lane, _) = _lane.ask(make);
     _lane = lane;
     // Queued before it is shown: whatever showing sets off, the send is

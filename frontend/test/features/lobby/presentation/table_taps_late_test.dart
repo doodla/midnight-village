@@ -6,12 +6,14 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/live_controls.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/said.dart';
@@ -20,13 +22,16 @@ import '../../../helpers/table_setup.dart';
 
 // A Start or a Play again never happens long after its tap: a phone that
 // sleeps while one of them waits for something (the lobby read before it, the
-// settings before it, where the phone sits) sends nothing when it wakes.
+// settings before it, where the phone sits) sends nothing when it wakes. And a
+// Leave that goes again takes nobody out of a game dealt since the tap.
 
 const _signsOnly = HealTiming(
   firstRetry: Duration(hours: 1),
   maxRetry: Duration(hours: 1),
 );
 const _moment = Duration(milliseconds: 50);
+const _second = Duration(seconds: 1);
+const _table = '/me/table/';
 const _asleep = Duration(minutes: 20);
 
 String _start(TableSetup s) => '/onuw/lobbies/${s.code}/start/';
@@ -52,6 +57,50 @@ Future<void> _tapStart(WidgetTester tester) async {
   await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
   await tester.pump();
 }
+
+String _leave(TableSetup s) => '/lobbies/${s.code}/leave/';
+
+/// Ben (a guest) on 02, his Leave told lost, and the line good again though
+/// nothing has said so yet.
+Future<TableSetup> _leaveLost(WidgetTester tester) async {
+  final s = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('detail_auto_deck_5'),
+    viewer: 'Ben',
+    healTiming: _signsOnly,
+  );
+  s
+    ..answerGame(recordedMe('me_look_stage'))
+    ..http.answer('POST', _leave(s), ContractSamples.map('http/lobby/left'))
+    ..http.hold(method: 'POST', path: _leave(s));
+  await pressLikeAFinger(tester, find.text(CommonCopy.leave).last);
+  for (var i = 0; i < 11; i++) {
+    await tester.pump(_second);
+  }
+  expect(said(BannerCopy.notSent), findsOneWidget);
+  s
+    ..http.stopHolding(method: 'POST', path: _leave(s))
+    ..offTheTableOnceLeft(s.code);
+  return s;
+}
+
+/// The host has dealt with Ben in the game, and his phone heard nothing.
+void _dealtWithBen(TableSetup s) => s.http
+  ..answer(
+    'GET',
+    '/lobbies/${s.code}/',
+    withValues(v2Lobby('detail_auto_deck_5'), {'status': 'in_game'}),
+  )
+  ..answer(
+    'GET',
+    _table,
+    serverMyTable(
+      code: s.code,
+      status: 'in_game',
+      gameId: recordedMe('me_look_stage')['game_id'] as String,
+      phase: 'night',
+    ),
+  );
 
 void _releaseAll(HeldReplies held) {
   for (var i = held.length - 1; i >= 0; i--) {
@@ -169,5 +218,80 @@ void main() {
     expect(sent(), 2);
     expect(s.screenOn(tester), AppScreen.table, reason: 'as the server says');
     await s.close(tester);
+  });
+
+  group('a lost Leave from 02 reads where the phone sits before it goes '
+      'again:', () {
+    for (final how in ['by itself', 'by Try again']) {
+      testWidgets('a game was dealt meanwhile, sent $how: no Leave, and the '
+          'phone is in the game', (tester) async {
+        final s = await _leaveLost(tester);
+        final sent = s.count('POST', _leave(s));
+        _dealtWithBen(s);
+        how == 'by itself'
+            ? s.networkBack()
+            : await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+        await s.settle(tester);
+        expect(s.count('POST', _leave(s)), sent);
+        expect(find.byType(TableShell), findsOneWidget);
+        expect(find.byType(AtTableScreen), findsNothing);
+        expect(find.text(JoinCopy.startTable), findsNothing);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('a read that finds no line is that copy failed; the next one '
+        'reads again and leaves', (tester) async {
+      final s = await _leaveLost(tester);
+      final sent = s.count('POST', _leave(s));
+      final read = s.http.hold(method: 'GET', path: _table);
+      s.networkBack();
+      await tester.pump(_moment);
+      expect(read.length, 1);
+      read.lose();
+      s.http.stopHolding(method: 'GET', path: _table);
+      await tester.pump(_moment);
+      expect(s.count('POST', _leave(s)), sent);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      s.networkBack();
+      await s.settle(tester);
+      expect(s.count('POST', _leave(s)), sent + 1);
+      expect(find.text(JoinCopy.startTable), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('a read that hangs holds the Leave two seconds, then it goes, '
+        'with no second read', (tester) async {
+      final s = await _leaveLost(tester);
+      final sent = s.count('POST', _leave(s));
+      final read = s.http.hold(method: 'GET', path: _table);
+      final line = s.http.hold(method: 'POST', path: _leave(s));
+      s.networkBack();
+      await tester.pump(const Duration(milliseconds: 1900));
+      expect(s.count('POST', _leave(s)), sent);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(s.count('POST', _leave(s)), sent + 1);
+      expect(read.length, 1);
+      s.http.stopHolding(method: 'GET', path: _table);
+      line.releaseAll();
+      await s.settle(tester);
+      expect(find.text(JoinCopy.startTable), findsOneWidget);
+      await s.close(tester);
+    });
+
+    testWidgets('a tap to stay while it reads: no Leave goes', (tester) async {
+      final s = await _leaveLost(tester);
+      final sent = s.count('POST', _leave(s));
+      final read = s.http.hold(method: 'GET', path: _table);
+      s.networkBack();
+      await tester.pump(_moment);
+      await pressControl(tester, (words: TableCopy.share, nth: 0));
+      s.http.stopHolding(method: 'GET', path: _table);
+      _releaseAll(read);
+      await s.settle(tester);
+      expect(s.count('POST', _leave(s)), sent);
+      expect(find.byType(AtTableScreen), findsOneWidget);
+      await s.close(tester);
+    });
   });
 }

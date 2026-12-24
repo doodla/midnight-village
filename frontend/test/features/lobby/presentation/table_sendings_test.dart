@@ -44,7 +44,9 @@ const _noLine = NetworkException('no line');
 
 class _Phone {
   _Phone() {
-    when(() => service.fetchMyTable()).thenThrow(_noLine);
+    when(
+      () => service.fetchMyTable(),
+    ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: _code)));
     when(() => service.leaveLobby(any(), any())).thenAnswer((call) {
       leaves.add(clock.elapsed.inSeconds);
       return line();
@@ -54,6 +56,7 @@ class _Phone {
   late FakeAsync clock;
   final service = _Service();
   final network = StreamController<void>.broadcast();
+  final resumes = StreamController<int>.broadcast();
 
   /// How long the phone has slept: its clock moved, no timer ran.
   Duration slept = Duration.zero;
@@ -68,7 +71,7 @@ class _Phone {
       authProvider.overrideWith(_Account.new),
       lobbyServiceProvider.overrideWithValue(service),
       networkReturnsProvider.overrideWithValue(network.stream),
-      appResumesProvider.overrideWith((ref) => const Stream.empty()),
+      appResumesProvider.overrideWith((ref) => resumes.stream),
       healTimingProvider.overrideWithValue(const HealTiming()),
       clockProvider.overrideWithValue(
         () => DateTime.utc(2024).add(clock.elapsed + slept),
@@ -349,6 +352,19 @@ void main() {
 
     test('nothing changed: that is the seat, with no further read', () {
       refusedThen((_) {}, reads: 0);
+    });
+  });
+
+  test('the app coming back to the front sends a Leave that hangs once '
+      'more', () {
+    _on((phone) {
+      phone.line = () => Completer<void>().future;
+      phone
+        ..leave()
+        ..pass(3);
+      phone.resumes.add(1);
+      phone.clock.flushMicrotasks();
+      expect(phone.leaves, [0, 3]);
     });
   });
 

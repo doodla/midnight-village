@@ -219,31 +219,77 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('the last to leave, whose first Leave closed the table with its '
-      'answer lost: the copy finds no table, and nothing is said', (
+  for (final (what, hangs, sent) in [
+    ('the read before the copy finds no table', false, 1),
+    ('that read hangs and the copy finds no table', true, 2),
+  ]) {
+    testWidgets(
+      'the last to leave, whose first Leave closed the table with its '
+      'answer lost: $what, and nothing is said',
+      (tester) async {
+        final s = await _board(tester, viewer: 'Ben', timing: _signsOnly);
+        final line = s.http.hold(method: 'POST', path: _leave(s));
+        await _tap(tester, EndCopy.leave);
+        line.lose();
+        await tester.pump(_moment);
+        s.http
+          ..stopHolding(method: 'POST', path: _leave(s))
+          ..answer(
+            'POST',
+            _leave(s),
+            ContractSamples.load('http/lobby/leave_not_found'),
+            status: 404,
+          );
+        _offTheTable(s);
+        final read = s.http.hold(method: 'GET', path: '/me/table/');
+        if (!hangs) s.http.stopHolding(method: 'GET', path: '/me/table/');
+        s.networkBack();
+        await _wait(tester, 3);
+        read.releaseAll();
+        await s.settle(tester);
+        expect(_posts(s, _leave(s)), sent);
+        expect(s.screenOn(tester), AppScreen.join);
+        expect(find.text(BannerCopy.tableClosed), findsNothing);
+        expect(said(BannerCopy.notSent), findsNothing);
+        await s.close(tester);
+      },
+    );
+  }
+
+  testWidgets('the next game was dealt with this player in it while their '
+      'Leave was lost: no Leave goes, and the phone is in that game', (
     tester,
   ) async {
     final s = await _board(tester, viewer: 'Ben', timing: _signsOnly);
-    final line = s.http.hold(method: 'POST', path: _leave(s));
+    final at = _leave(s);
+    s.http.hold(method: 'POST', path: at);
     await _tap(tester, EndCopy.leave);
-    line.lose();
-    await tester.pump(_moment);
+    await _wait(tester, 11);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final sent = _posts(s, at);
     s.http
-      ..stopHolding(method: 'POST', path: _leave(s))
-      ..answer(
-        'POST',
-        _leave(s),
-        ContractSamples.load('http/lobby/leave_not_found'),
-        status: 404,
-      );
-    _offTheTable(s);
+      ..stopHolding(method: 'POST', path: at)
+      ..answerEach(method: 'POST', path: at, answer: (_) => _offTheTable(s));
+    final dealt = withValues(recordedMe('me_look_stage'), {
+      'game_id': 'the-next-game',
+    });
+    s
+      ..answerLobby(s.me['lobby_code'] as String)
+      ..answerTable(
+        serverMyTable(
+          code: s.me['lobby_code'] as String,
+          status: 'in_game',
+          gameId: 'the-next-game',
+          phase: 'night',
+        ),
+      )
+      ..http.answer('GET', '/onuw/games/the-next-game/me/', dealt);
     s.networkBack();
     await s.settle(tester);
-    expect(_posts(s, _leave(s)), 2);
-    expect(s.screenOn(tester), AppScreen.join);
-    expect(find.text(BannerCopy.tableClosed), findsNothing);
-    expect(said(BannerCopy.notSent), findsNothing);
+    expect(_posts(s, at), sent);
+    expect(s.screenOn(tester), AppScreen.yourCard);
     await s.close(tester);
+    await _wait(tester, 11);
   });
 
   testWidgets('the table moved on by itself: the Play again stops', (

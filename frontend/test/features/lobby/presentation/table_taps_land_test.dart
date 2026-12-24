@@ -4,6 +4,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -191,7 +192,10 @@ void main() {
       'with no read before either', (tester) async {
     final s = await _guest(tester);
     s.offTheTableOnceLeft(s.code);
+    final asked = s.count('GET', '/me/table/');
     await _tapLeave(tester);
+    expect(s.count('POST', _leave(s)), 1, reason: 'in the tap itself');
+    expect(s.count('GET', '/me/table/'), asked);
     await s.settle(tester);
     await _wait(tester, 15);
     expect(s.count('POST', _leave(s)), 1);
@@ -252,18 +256,59 @@ void main() {
     line.lose();
     await _wait(tester, 3);
     expect(where.length, greaterThan(0), reason: 'asked, and hanging');
-    s.http
-      ..stopHolding(method: 'POST', path: _leave(s))
-      ..stopHolding(method: 'GET', path: '/me/table/')
-      ..answer('GET', '/me/table/', {'table': null});
+    s.http.stopHolding(method: 'POST', path: _leave(s));
+    s.offTheTableOnceLeft(s.code);
     s.networkBack();
-    await s.settle(tester);
+    await _wait(tester, 2);
     expect(s.count('POST', _leave(s)), 2);
+    await tester.pump(const Duration(milliseconds: 50));
+    where.release(where.length - 1);
+    await s.settle(tester);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
     await s.close(tester);
   });
 
+  testWidgets('news on the table\'s socket sends a Leave that hangs once '
+      'more', (tester) async {
+    final s = await _guest(tester, timing: _signsOnly);
+    s.http.hold(method: 'POST', path: _leave(s));
+    await _tapLeave(tester);
+    await _wait(tester, 3);
+    expect(s.count('POST', _leave(s)), 1);
+    s.event(ContractSamples.map('ws/lobby/lobby_update_joined'));
+    await _wait(tester, 1);
+    expect(s.count('POST', _leave(s)), 2);
+    await s.close(tester);
+  });
+
   group('a Start the server took, its answer lost:', () {
+    testWidgets('a new tap on Start after "Not sent." is refused, and goes '
+        'to that game', (tester) async {
+      final s = await _host(tester, timing: _signsOnly);
+      s.http.hold(method: 'POST', path: _start(s));
+      await _tapStart(tester);
+      await _wait(tester, 11);
+      expect(said(BannerCopy.notSent), findsOneWidget);
+      _dealt(s);
+      s.http
+        ..stopHolding(method: 'POST', path: _start(s))
+        ..answer(
+          'POST',
+          _start(s),
+          ContractSamples.map('http/game/start_not_waiting'),
+          status: 400,
+        );
+      await _tapStart(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.count('POST', _start(s)), 2);
+      final lobby = s.container(tester).read(lobbyProvider(s.code)).value;
+      expect(lobby?.dealRefused, isNull);
+      await s.settle(tester);
+      expect(find.byType(TableShell), findsOneWidget);
+      await s.close(tester);
+    });
+
     testWidgets('the next sending reads the table, finds the game on and '
         'goes there; no second deal is asked for', (tester) async {
       final s = await _host(tester, timing: _signsOnly);
