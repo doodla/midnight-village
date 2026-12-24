@@ -13,7 +13,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Screen | `frontend/lib/features/game/domain/screen_table.dart` (`screenFor`, `backRuleFor`) | the one server-state to screen table, and each screen's Back rule |
 | Shown screen | `frontend/lib/features/game/presentation/table_screen.dart` (`tableScreenProvider`) | applies the table; the seat kept on the device (`LastSeat`) |
 | State in | `frontend/lib/features/game/presentation/live_game.dart` (`LiveGameNotifier`) | `/me/` one fetch at a time, the socket's own views and events, healing (`frontend/lib/core/healing/healing.dart`) |
-| Taps out | `frontend/lib/features/game/presentation/outbox.dart` (`Outbox`) | one lane per kind (choose, vote, ready, ack), one request in flight per lane, items keyed to their stage |
+| Taps out | `frontend/lib/features/game/presentation/outbox.dart` (`Outbox`) | one lane per kind (choose, vote, ready, ack), items keyed to their stage; `LiveGame.tapOf(lane)` says where the lane's tap stands (none, sending, lost, landed), `settledMe` is `/me/` with only the landed ones |
+| Sending them | `frontend/lib/features/game/presentation/tap_sending.dart` (`TapSending`) | one tap, sent until the server has it: at once when the line is back, else on a backoff of at most 10 s, with no last try while its stage or turn lasts; "lost" is only what the player is told |
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
@@ -63,8 +64,9 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
-**Known and accepted**: a request whose answer was lost but which the server processes later can
-land after a newer tap of the same lane; closing that needs a per-phone sequence number on the
-server.
+A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late
+copy of an older one. **Known and accepted**: a vote given, moved, and given back to the first name:
+the server does not note the tap time of a vote that repeats the stored one, so the move, if it was
+held up on its way, still lands over it (`backend/tests/onuw/test_asked.py`, "known hole").
 
 Ordering in this layer is model-checked: `docs/dev/models/phone/`.
