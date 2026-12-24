@@ -168,6 +168,7 @@ Widget _app(
   bool carries = true,
   bool still = false,
   double text = 1,
+  PhaseChange change = _plain,
 }) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: skinTheme(SkinId.fallback.skin),
@@ -182,7 +183,7 @@ Widget _app(
       stage: stage,
       carries: carries,
       ahead: ahead,
-      changeBetween: (from, to) => _plain,
+      changeBetween: (from, to) => change,
       child: child,
     ),
   ),
@@ -244,7 +245,7 @@ void main() {
       expect(log.made.keys, isNot(contains('vote-0')));
       expect(find.byKey(const Key('vote-0')), findsNothing);
       await finger.up();
-      await _quiet(tester);
+      await _quiet(tester, 20);
       expect(log.made['vote-0'], 1);
     });
 
@@ -405,6 +406,33 @@ void main() {
       expect(log.made['vote-0'], 1);
       expect(log.made['felt'], 1);
     });
+  });
+
+  testWidgets('a change that fades in place of folding hands the felt on '
+      'too, and lets the leaver go', (tester) async {
+    const fades = PhaseChange(
+      'opens',
+      lasts: Duration(milliseconds: 1000),
+      stands: [ScreenPart.ground, ScreenPart.board],
+      beats: [
+        Beat.leave(length: Motion.fold, parts: [Marked()]),
+        Beat.land(length: Motion.cardStand, parts: [Marked()]),
+      ],
+    );
+    const change = PhaseChange('opens', beats: _beats, standing: fades);
+    final talk = _Board('talk', log);
+    final ahead = SceneAhead(stage: 'vote', child: _Board('vote', log));
+    await tester.pumpWidget(_app('talk', talk, ahead: ahead, change: change));
+    await _quiet(tester);
+    await tester.pumpWidget(_app('vote', ahead.child, change: change));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('talk-0')), findsNothing);
+    expect(log.made['felt'], 1);
+    await tester.pumpAndSettle();
+    expect(log.drawn['felt'], 1);
   });
 
   testWidgets('a switcher that carries nothing draws each screen its own', (

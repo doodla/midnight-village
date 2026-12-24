@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/phase_change.dart';
-import '../feel/stays.dart';
 import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
@@ -180,49 +179,46 @@ class ClockBanner extends StatelessWidget {
         clipBehavior: Clip.none,
         fit: StackFit.expand,
         children: [
-          ChangePart.standing(
-            name: ScreenPart.title,
-            child: Row(
-              spacing: Space.md,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FitWords(
-                        title,
-                        maxLines: titleLines,
-                        noWidow: true,
-                        style: type.screenTitle.copyWith(color: ink),
-                      ),
+          Row(
+            spacing: Space.md,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FitWords(
+                      title,
+                      maxLines: titleLines,
+                      noWidow: true,
+                      style: type.screenTitle.copyWith(color: ink),
                     ),
                   ),
                 ),
-                SizedBox(
-                  width: slotWidth(number),
-                  height: height,
-                  child: ClockTick(
-                    countdown: countdown,
-                    builder: (context, reading) {
-                      final seconds = reading.seconds;
-                      if (seconds == null) return const SizedBox.expand();
-                      final text = format(seconds);
-                      return Semantics(
-                        label: semanticLabel ?? text,
-                        excludeSemantics: true,
-                        child: ClockFigure(
-                          text,
-                          style: number,
-                          alignment: AlignmentDirectional.centerEnd,
-                          textScaler: TextScaler.noScaling,
-                        ),
-                      );
-                    },
-                  ),
+              ),
+              SizedBox(
+                width: slotWidth(number),
+                height: height,
+                child: ClockTick(
+                  countdown: countdown,
+                  builder: (context, reading) {
+                    final seconds = reading.seconds;
+                    if (seconds == null) return const SizedBox.expand();
+                    final text = format(seconds);
+                    return Semantics(
+                      label: semanticLabel ?? text,
+                      excludeSemantics: true,
+                      child: ClockFigure(
+                        text,
+                        style: number,
+                        alignment: AlignmentDirectional.centerEnd,
+                        textScaler: TextScaler.noScaling,
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           if (context.dress.isPaper)
             PositionedDirectional(
@@ -231,18 +227,15 @@ class ClockBanner extends StatelessWidget {
               top: baseline(number, height) - candle.height,
               width: candle.width,
               height: candle.height,
-              child: Stays(
-                name: const (#clock, #candle),
-                child: ClockTick(
-                  countdown: countdown,
-                  builder: (context, reading) {
-                    final share = reading.share;
-                    if (reading.seconds == null || share == null) {
-                      return const SizedBox.expand();
-                    }
-                    return ClockCandle(share: share);
-                  },
-                ),
+              child: ClockTick(
+                countdown: countdown,
+                builder: (context, reading) {
+                  final share = reading.share;
+                  if (reading.seconds == null || share == null) {
+                    return const SizedBox.expand();
+                  }
+                  return ClockCandle(share: share);
+                },
               ),
             ),
         ],

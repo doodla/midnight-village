@@ -19,7 +19,7 @@ class SceneAhead<T> {
   final Widget child;
 }
 
-/// Where a screen is on its way in.
+/// Where a screen is on its way in and out.
 enum Presence {
   /// Made ahead, out of sight and out of reach: no ticker, timer, sound or
   /// request may start in it.
@@ -30,9 +30,12 @@ enum Presence {
 
   /// The screen shown (or one that was not made ahead).
   shown,
+
+  /// Going, for the eyes only: what a finger held open is closed.
+  leaving,
 }
 
-enum _Told { presence, hidden }
+enum _Told { presence, hidden, leaving }
 
 /// Tells a screen its [Presence].
 class AheadScope extends InheritedModel<Object> {
@@ -62,6 +65,19 @@ class AheadScope extends InheritedModel<Object> {
       )?.presence ==
       Presence.ahead;
 
+  /// Whether the screen is going: told again only when that changes.
+  static bool leaving(BuildContext context) =>
+      InheritedModel.inheritFrom<AheadScope>(
+        context,
+        aspect: _Told.leaving,
+      )?.presence ==
+      Presence.leaving;
+
+  /// [leaving], asked once (in a gesture): told nothing later.
+  static bool isLeaving(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AheadScope>()?.presence ==
+      Presence.leaving;
+
   static QuietSteps? _stepsOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AheadScope>()?.steps;
 
@@ -73,7 +89,24 @@ class AheadScope extends InheritedModel<Object> {
   bool updateShouldNotifyDependent(AheadScope old, Set<Object> dependencies) =>
       dependencies.contains(_Told.presence) && presence != old.presence ||
       dependencies.contains(_Told.hidden) &&
-          (presence == Presence.ahead) != (old.presence == Presence.ahead);
+          (presence == Presence.ahead) != (old.presence == Presence.ahead) ||
+      dependencies.contains(_Told.leaving) &&
+          (presence == Presence.leaving) != (old.presence == Presence.leaving);
+}
+
+/// [open] in [child]'s place while a finger holds it open; a screen going
+/// shows [child] from its first frame out, so nothing held open is seen in a
+/// change, whatever the finger does.
+class HeldOpen extends StatelessWidget {
+  const HeldOpen({super.key, required this.open, required this.child});
+
+  /// Null: nothing is held.
+  final Widget? open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      open != null && !AheadScope.leaving(context) ? open! : child;
 }
 
 /// Does [then] once, after the frame [child]'s screen is shown at rest in

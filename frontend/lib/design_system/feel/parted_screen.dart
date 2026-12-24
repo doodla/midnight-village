@@ -235,6 +235,7 @@ class RenderPartedScreen extends RenderProxyBox {
 
     return size == other.size &&
         names.every((name) {
+          if (name == ScreenPart.ground) return true;
           final (mine, its) = (place(this, name), place(other, name));
           return mine != null &&
               its != null &&
@@ -248,7 +249,7 @@ class RenderPartedScreen extends RenderProxyBox {
     final (drawn, stands) = (_drawn, _change?.stands ?? const []);
     return _leaving &&
         drawn != null &&
-        drawn.ground.alpha == 0 &&
+        (drawn.ground.alpha == 0 || stands.contains(ScreenPart.ground)) &&
         drawn.parts.every(
           (part) => part.look.alpha == 0 || stands.contains(part.mark.name),
         );

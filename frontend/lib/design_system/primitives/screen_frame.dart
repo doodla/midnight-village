@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../feel/phase_change.dart';
+import '../feel/stays.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -521,13 +522,16 @@ class ScreenFrame extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _Ground(
-            color: colors.ground,
-            mood: light,
-            // A screen with a picture of its own has no need of the village
-            // behind it.
-            scene: topArt == null && topScene == null,
-            light: moodLight,
+          Stays(
+            name: ScreenPart.ground,
+            child: _Ground(
+              color: colors.ground,
+              mood: light,
+              // A screen with a picture of its own has no need of the village
+              // behind it.
+              scene: topArt == null && topScene == null,
+              light: moodLight,
+            ),
           ),
           if (backdrop case final backdrop?)
             Center(

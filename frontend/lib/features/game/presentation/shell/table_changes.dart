@@ -260,22 +260,20 @@ abstract final class TableChanges {
     ],
   );
 
-  /// [voteOpens] with the board, the banner and the cobbles standing: what
-  /// the talk has on them tips flat, the banner's words and the button's turn
-  /// in place, and the vote's rows stand up on the board from the bottom one
-  /// up, once the talk is gone.
+  /// [voteOpens] with the board, the cobbles and the light standing: what
+  /// the talk has on the board folds flat from the bottom up and the vote's
+  /// rows stand up behind it, one wave; the banner turns over, and the
+  /// button becomes the vote's as it does. No sky: the board covers it.
   static const voteStands = PhaseChange(
     'vote_opens',
-    lasts: Motion.voteOpens,
-    sky: _afternoonSky,
-    stands: [ScreenPart.body, ScreenPart.header, ScreenPart.board],
+    lasts: Motion.ballotOpens,
+    stands: [ScreenPart.ground, ScreenPart.body, ScreenPart.board],
     beats: [
-      ..._folds,
-      Beat.leave(length: Motion.reshape, parts: [ScreenPart.title]),
-      Beat.land(
-        at: Motion.reshape,
-        length: Motion.reshape,
-        parts: [ScreenPart.title],
+      Beat.leave(
+        length: Motion.fold,
+        parts: [Marked(upward: true, within: Motion.ballotWithin)],
+        move: PartMove.fold,
+        curve: Motion.fall,
       ),
       Beat.land(
         at: Motion.ballotStand,
@@ -284,10 +282,43 @@ abstract final class TableChanges {
         move: PartMove.fold,
         curve: Motion.stand,
       ),
+      Beat.leave(
+        length: Motion.fold,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.fall,
+      ),
       Beat.land(
-        at: Motion.voteGround,
-        length: Motion.groundArrives,
-        parts: [ScreenPart.ground],
+        at: Motion.fold,
+        length: Motion.cardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.stand,
+      ),
+      Beat.leave(
+        at: Motion.ballotButton,
+        length: Motion.fold,
+        parts: [ScreenPart.foot],
+        move: PartMove.fold,
+        curve: Motion.fall,
+        reshape: true,
+      ),
+      Beat.land(
+        at: Motion.ballotButton,
+        length: Motion.reshape,
+        parts: [ScreenPart.foot],
+        curve: Motion.turnOfSky,
+        reshape: true,
+      ),
+      Beat.leave(
+        at: Motion.ballotButton,
+        length: Motion.wordsTurn,
+        parts: [ScreenPart.words],
+      ),
+      Beat.land(
+        at: Motion.ballotWords,
+        length: Motion.wordsTurn,
+        parts: [ScreenPart.words],
       ),
     ],
   );

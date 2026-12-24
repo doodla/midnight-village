@@ -167,15 +167,20 @@ Future<void> _lands(WidgetTester tester, Finder screen, Finder wait) async {
 
 void main() {
   for (final madeAhead in [false, true]) {
+    final length = madeAhead ? Motion.ballotOpens : Motion.voteOpens;
     group('the vote opens${madeAhead ? ', made ahead' : ''}', () {
-      testWidgets('runs for Motion.voteOpens over its own stage and leaves '
+      testWidgets('runs its length over its own stage and leaves '
           'only the vote', (tester) async {
         final s = await _atTalk(tester, madeAhead: madeAhead);
         _openVote(s);
         await _begun(tester, find.byType(VoteScreen));
-        expect(find.byType(SkyStage), findsOneWidget);
+        expect(
+          find.byType(SkyStage),
+          madeAhead ? findsNothing : findsOneWidget,
+          reason: 'the light stands with the board',
+        );
         expect(find.byType(TalkScreen), findsOneWidget, reason: 'leaving');
-        await tester.pump(Motion.voteOpens + _ms * 20);
+        await tester.pump(length + _ms * 20);
         await tester.pump();
         expect(find.byType(SkyStage), findsNothing);
         expect(find.byType(TalkScreen), findsNothing);
@@ -187,7 +192,7 @@ void main() {
         final s = await _atTalk(tester, madeAhead: madeAhead);
         _openVote(s);
         await _begun(tester, find.byType(VoteScreen));
-        await _movesEveryFrame(tester, Motion.voteOpens);
+        await _movesEveryFrame(tester, length);
         await s.close(tester);
       });
 
@@ -195,7 +200,7 @@ void main() {
         final s = await _atTalk(tester, madeAhead: madeAhead);
         _openVote(s);
         await _begun(tester, find.byType(VoteScreen));
-        await tester.pump(Motion.voteOpens ~/ 4);
+        await tester.pump(length ~/ 4);
         final finger = await tester.startGesture(const Offset(195, 60));
         await tester.pump();
         await tester.pump();
@@ -223,7 +228,7 @@ void main() {
         s.answerResults(results);
         _openVote(s);
         await _begun(tester, find.byType(VoteScreen));
-        await tester.pump(Motion.voteOpens ~/ 3);
+        await tester.pump(length ~/ 3);
         _endVote(s, results);
         for (
           var i = 0;

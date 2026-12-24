@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/made_ahead.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
@@ -338,35 +339,38 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxHeight - _tagsGap - plan.height - under,
       );
       final rail = _railAtRest(context, me, deck);
-      if (_held) {
-        // Drawn at rest, the order stays where it stood; else it has the
-        // whole height.
-        return _besideRail(
-          ChangePart.standing(name: ScreenPart.story, child: _panelOf(me)),
-          NightRail(deck: me.deck, you: me.dealt),
-          height: rail ? deck.height : box.maxHeight,
-        );
-      }
+      final held = !_held
+          ? null
+          // Drawn at rest, the order stays where it stood; else it has the
+          // whole height.
+          : _besideRail(
+              _panelOf(me),
+              NightRail(deck: me.deck, you: me.dealt),
+              height: rail ? deck.height : box.maxHeight,
+            );
       final square = SquareBoard(deck: me.deck);
-      return Column(
-        children: [
-          SizedBox.fromSize(
-            size: deck,
-            child: rail
-                ? _besideRail(
-                    square,
-                    NightRail(deck: me.deck),
-                    height: deck.height,
-                  )
-                : square,
-          ),
-          const SizedBox(height: _tagsGap),
-          ChangePart(
-            name: ScreenPart.tag,
-            child: BoardTags(me: me, plan: plan),
-          ),
-          SizedBox(height: under),
-        ],
+      return HeldOpen(
+        open: held,
+        child: Column(
+          children: [
+            SizedBox.fromSize(
+              size: deck,
+              child: rail
+                  ? _besideRail(
+                      square,
+                      NightRail(deck: me.deck),
+                      height: deck.height,
+                    )
+                  : square,
+            ),
+            const SizedBox(height: _tagsGap),
+            ChangePart(
+              name: ScreenPart.tag,
+              child: BoardTags(me: me, plan: plan),
+            ),
+            SizedBox(height: under),
+          ],
+        ),
       );
     },
   );

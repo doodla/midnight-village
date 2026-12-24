@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 /// The pieces that stand through every change that leaves them standing (the
-/// board's felt and wood, the banner's paper, the cobbles): each one widget,
+/// board's felt and wood, the cobbles, the light behind them): each one widget,
 /// alive and drawn once, handed from screen to screen (`SceneSwitcher`). They
 /// belong to no screen: the one shown holds them.
 class StayKeys {
@@ -39,6 +39,10 @@ class Stays extends StatelessWidget {
 
   final Object name;
   final Widget child;
+
+  /// Whether this screen's pieces stand on the other one for now.
+  static bool away(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StayScope>()?.hollow ?? false;
 
   @override
   Widget build(BuildContext context) {

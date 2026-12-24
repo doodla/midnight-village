@@ -40,12 +40,10 @@ abstract final class ScreenPart {
   static const tag = #tag;
   static const note = #note;
 
-  /// The words on the banner's paper ([header]), the night order and the held
-  /// night beside the deck, and a board's cards where they scroll: a part of
-  /// its own only while what holds it stands ([ChangePart.standing]).
-  static const title = #title;
+  /// The night order beside the deck, and a board's cards where they scroll:
+  /// a part of its own only while what holds it stands
+  /// ([ChangePart.standing]).
   static const rail = #rail;
-  static const story = #story;
   static const cards = #cards;
 
   /// What a screen draws that no other part holds (`ScreenFrame` marks it).
@@ -184,9 +182,10 @@ typedef ChangeSky =
 ///   parts. A part or a ground no beat names stays as it is.
 ///
 /// - Standing: [stands] names the parts both screens have in the same place
-///   (the board, the banner): the change moves what is on them and never
-///   them, and hands their pieces on (`Stays`) once the leaving screen has
-///   gone. A change that can be played so names that form in
+///   (the board; [ScreenPart.ground], the same light): the change moves
+///   what is on them and never them, and hands their pieces on (`Stays`)
+///   once the leaving screen has gone. A change that can be played so
+///   names that form in
 ///   [standing]; it is played when the arriving screen was made ahead and
 ///   those parts are where they were, and this one as it is otherwise.
 ///

@@ -233,10 +233,16 @@ abstract final class Motion {
   static const voteSunCovered = (_voteFrom + _boardFor) / _voteOpens;
   static const voteGround = Duration(milliseconds: 1830);
 
-  /// The vote opening on the board that stands: its rows from when the
-  /// talk's last part is flat, their starts spread over [ballotWithin].
-  static const ballotStand = Duration(milliseconds: 420);
+  /// The vote opening on the board that stands, one wave from the bottom
+  /// up: the talk's parts fold and, from [ballotStand], the vote's rows
+  /// stand where they lay, the starts of both spread over [ballotWithin].
+  /// The banner turns over at once, flat after [fold]; the button changes
+  /// from [ballotButton], round that moment.
+  static const ballotOpens = Duration(milliseconds: 800);
+  static const ballotStand = Duration(milliseconds: 250);
   static const ballotWithin = Duration(milliseconds: 300);
+  static const ballotButton = Duration(milliseconds: 150);
+  static const ballotWords = Duration(milliseconds: 190);
 
   /// The vote ending (the vote to the end board): the sun sets behind the
   /// roofs and the sky reddens to dusk; then the village draws back into the

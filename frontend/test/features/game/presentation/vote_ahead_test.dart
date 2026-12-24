@@ -5,9 +5,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/made_ahead.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
+import 'package:midnight_village/design_system/feel/stays.dart';
+import 'package:midnight_village/design_system/primitives/deck_pile.dart';
+import 'package:midnight_village/design_system/primitives/night_rail.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
-import 'package:midnight_village/design_system/primitives/clock_candle.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
@@ -20,13 +28,14 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import '../../../helpers/finger.dart';
+import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/shell_setup.dart';
 
 // The vote (09) made ahead while the talk (08) is quiet (`NextScreen`),
 // through the real shell: from the table's public names alone, out of reach
 // until the server says the vote is open, one screen at most, brought up to
-// date or thrown away as the table changes; and the board, the banner and
-// its candle one thing through the change.
+// date or thrown away as the table changes; the board and the light one
+// thing through the change; and nothing a finger held open is seen in it.
 
 const _ms = Duration(milliseconds: 1);
 
@@ -207,7 +216,9 @@ void main() {
       ..answerMe(recordedMe('me_voting_ten'))
       ..resume();
     await _voteBegins(tester);
-    await tester.pump(Motion.voteOpens - _ms * 40);
+    for (var i = 40; i < Motion.ballotOpens.inMilliseconds; i += 40) {
+      await tester.pump(_ms * 40);
+    }
     final built = <String>[];
     debugOnRebuildDirtyWidget = (element, _) {
       var inVote = false;
@@ -350,25 +361,183 @@ void main() {
     });
   }
 
-  testWidgets('the board and the candle are one thing through the change, '
+  testWidgets('the board and the light are one thing through the change, '
       'and stay where they are', (tester) async {
     final s = await _atTalk(tester);
-    final candle = tester.state(find.byType(ClockCandle).first);
+    Finder piece(Object name) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is Stays && w.name == name),
+      matching: find.byWidgetPredicate(
+        (w) => w is RepaintBoundary && w.key is GlobalKey,
+      ),
+    );
+    final pieces = {
+      for (final name in [
+        ScreenPart.ground,
+        (ScreenPart.board, #felt),
+        (ScreenPart.board, #wood),
+      ])
+        name: tester.renderObject(piece(name)),
+    };
     final at = tester.getRect(find.byType(BoardFrame).first);
+    final sky = [
+      for (var x = 0.0; x < 390; x += 13) (x, 4.0),
+      for (var y = 0.0; y < 80; y += 9) (1.0, y),
+    ];
+    Future<List<int>> light() async {
+      final frame = await FramePixels.of(tester);
+      return [for (final (x, y) in sky) frame.at(x, y)];
+    }
+
+    final before = await light();
     s
       ..answerMe(recordedMe('me_voting_unpicked'))
       ..resume();
     await _voteBegins(tester);
-    for (var i = 0; i < Motion.voteOpens.inMilliseconds; i += 40) {
-      expect(tester.state(find.byType(ClockCandle)), same(candle));
+    for (var i = 0; i < Motion.ballotOpens.inMilliseconds; i += 40) {
+      for (final MapEntry(:key, :value) in pieces.entries) {
+        expect(tester.renderObject(piece(key)), same(value), reason: '$key');
+      }
+      expect((await light()).take(30), before.take(30), reason: '$i ms');
       await tester.pump(_ms * 40);
     }
     await tester.pump();
     expect(find.byType(TalkScreen), findsNothing);
-    expect(tester.state(find.byType(ClockCandle)), same(candle));
+    expect(await light(), before);
     expect(tester.getRect(find.byType(BoardFrame)), at);
     await s.close(tester);
   });
+
+  test('the talk folds and the vote stands as one wave from the bottom up, '
+      'the names up within 0.9 s', () {
+    const change = TableChanges.voteStands;
+    final whole = change.length.inMilliseconds;
+    expect(whole, lessThanOrEqualTo(900));
+    final rows = [for (var i = 0; i < 10; i++) ScreenPart.row(i)];
+    final going = change.runs(rows, leaving: true);
+    final coming = change.runs(rows, leaving: false);
+    for (var i = 0; i < rows.length; i++) {
+      expect(coming[i]!.start, greaterThanOrEqualTo(going[i]!.end));
+      expect(coming[i]!.end, lessThanOrEqualTo(1));
+      if (i == 0) continue;
+      expect(going[i]!.start, lessThan(going[i - 1]!.start));
+      expect(coming[i]!.start, lessThan(coming[i - 1]!.start));
+    }
+  });
+
+  for (final madeAhead in [false, true]) {
+    group('what a finger holds as the vote comes'
+        '${madeAhead ? ', made ahead' : ''}', () {
+      /// The change to its end and on, [closed] in every frame of it, the
+      /// finger down all the while; then lifted.
+      Future<void> through(
+        WidgetTester tester,
+        ShellSetup s,
+        TestGesture finger,
+        void Function() closed, {
+        int? liftAt,
+      }) async {
+        s
+          ..answerMe(recordedMe('me_voting_unpicked'))
+          ..resume();
+        await _voteBegins(tester);
+        expect(find.byType(TalkScreen), findsOneWidget, reason: 'going');
+        for (var ms = 0; ms < 2400; ms += 16) {
+          if (ms == liftAt) await finger.up();
+          closed();
+          await tester.pump(_ms * 16);
+        }
+        expect(find.byType(TalkScreen), findsNothing);
+        if (liftAt == null) await finger.up();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(_ms * 20);
+          closed();
+        }
+        expect(s.posts('/vote/'), 0);
+        expect(s.posts('/ready/'), 0);
+        expect(tester.takeException(), isNull);
+      }
+
+      testWidgets('My night open: closed from the first frame, and stays '
+          'closed', (tester) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(SealedNote)),
+        );
+        await tester.pump(_ms * 200);
+        await tester.pump();
+        expect(find.byType(MyNightPanel), findsOneWidget);
+        await through(tester, s, finger, () {
+          expect(find.byType(MyNightPanel), findsNothing);
+          for (final rail in tester.widgetList<NightRail>(
+            find.byType(NightRail),
+          )) {
+            expect(rail.you, isNull);
+          }
+        });
+        await s.close(tester);
+      });
+
+      testWidgets('My night pressed, not yet open: never opens', (
+        tester,
+      ) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(SealedNote)),
+        );
+        await tester.pump(_ms * 60);
+        expect(find.byType(MyNightPanel), findsNothing);
+        await through(
+          tester,
+          s,
+          finger,
+          () => expect(find.byType(MyNightPanel), findsNothing),
+        );
+        await s.close(tester);
+      });
+
+      for (final liftAt in [48, null]) {
+        testWidgets('the button pressed as the talk goes, lifted '
+            '${liftAt == null ? 'after' : 'in'} the change: neither screen acts '
+            'on the lift, and the next press is the vote', (tester) async {
+          final s = await _atTalk(tester, madeAhead: madeAhead);
+          final finger = await tester.startGesture(
+            tester.getCenter(
+              find.descendant(
+                of: find.byType(TalkScreen),
+                matching: find.byType(PrimaryButton),
+              ),
+            ),
+          );
+          await tester.pump(_ms * 60);
+          await through(tester, s, finger, () {}, liftAt: liftAt);
+          final slip = find.byType(VoteSlip).first;
+          s.answerPost('/vote/', 'game/vote_picked');
+          await pressLikeAFinger(tester, slip);
+          await tester.pump(_ms * 50);
+          expect(s.posts('/vote/'), 1);
+          expect(s.posts('/ready/'), 0);
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('a card held: no role comes up over the vote', (
+        tester,
+      ) async {
+        final s = await _atTalk(tester, madeAhead: madeAhead);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(DeckPile).first),
+        );
+        await tester.pump(_ms * 60);
+        await through(
+          tester,
+          s,
+          finger,
+          () => expect(find.byType(RoleSheetBody), findsNothing),
+        );
+        await s.close(tester);
+      });
+    });
+  }
 
   testWidgets('ten players: every slip is there, whole, at the end', (
     tester,
@@ -438,7 +607,7 @@ void main() {
       ..answerMe(recordedMe('me_voting_unpicked'))
       ..resume();
     await _voteBegins(tester);
-    await tester.pump(Motion.voteOpens * 0.9);
+    await tester.pump(Motion.ballotOpens * 0.9);
     await pressLikeAFinger(tester, voteRow('Ben'));
     await tester.pump();
     expect(s.posts('/vote/'), 1);

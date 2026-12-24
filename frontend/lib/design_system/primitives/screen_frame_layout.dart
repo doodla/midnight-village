@@ -430,7 +430,8 @@ class _Ground extends StatelessWidget {
   }
 }
 
-/// A [Scaffold] on [color], see-through while a change draws the ground.
+/// A [Scaffold] on [color], see-through while a change draws the ground or
+/// it stands on the other screen.
 class GroundScaffold extends StatelessWidget {
   const GroundScaffold({super.key, required this.color, required this.body});
 
@@ -438,10 +439,24 @@ class GroundScaffold extends StatelessWidget {
   final Widget body;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: ChangeScope.groundOf(context) == null
+  Widget build(BuildContext context) => _GroundColor(
+    color: color,
+    child: Scaffold(backgroundColor: Colors.transparent, body: body),
+  );
+}
+
+/// The one widget of [GroundScaffold] built again in a change.
+class _GroundColor extends StatelessWidget {
+  const _GroundColor({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: ChangeScope.groundOf(context) == null && !Stays.away(context)
         ? color
         : Colors.transparent,
-    body: body,
+    child: child,
   );
 }

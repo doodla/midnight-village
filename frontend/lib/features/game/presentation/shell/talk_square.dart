@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/made_ahead.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
@@ -170,22 +171,25 @@ class SquareBoard extends StatelessWidget {
     return plan.nameOnly ? double.infinity : plan.used;
   }
 
-  /// A role's sheet (03b), from a tap or a hold on its pile.
-  static Future<void> openRole(BuildContext context, RoleId role) =>
-      showSkinSheet<void>(
-        context,
-        builder: (sheet) => SheetScaffold(
-          actions: [
-            const Spacer(),
-            PrimaryButton(
-              label: RoleSheetCopy.close,
-              onPressed: () => Navigator.of(sheet).pop(),
-              size: ButtonSize.compact,
-            ),
-          ],
-          child: RoleSheetBody(role),
-        ),
-      );
+  /// A role's sheet (03b), from a tap or a hold on its pile; none from a
+  /// finger the screen went from under.
+  static Future<void> openRole(BuildContext context, RoleId role) async {
+    if (AheadScope.isLeaving(context)) return;
+    await showSkinSheet<void>(
+      context,
+      builder: (sheet) => SheetScaffold(
+        actions: [
+          const Spacer(),
+          PrimaryButton(
+            label: RoleSheetCopy.close,
+            onPressed: () => Navigator.of(sheet).pop(),
+            size: ButtonSize.compact,
+          ),
+        ],
+        child: RoleSheetBody(role),
+      ),
+    );
+  }
 }
 
 /// How the square is set out in its room: the deck's rows, its portraits'

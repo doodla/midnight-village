@@ -515,6 +515,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     final from = _Layer(
       key: run.fromScene.key,
       pieces: run.fromScene.pieces,
+      presence: run.back ? Presence.shown : Presence.leaving,
       live: run.back,
       leaving: true,
       change: change,
@@ -528,7 +529,11 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       key: run.toScene.key,
       pieces: run.toScene.pieces,
       hollow: run.stands && !run.gone,
-      presence: run.made ? Presence.arriving : Presence.shown,
+      presence: switch (run) {
+        _Run(back: true) => Presence.leaving,
+        _Run(made: true) => Presence.arriving,
+        _ => Presence.shown,
+      },
       live: !run.back,
       leaving: false,
       change: change,
@@ -552,7 +557,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       children: change.folds
           ? [?sky, if (!run.gone) from, to]
           // The new screen fades in over the old, which stays whole.
-          : [from, ?sky, to],
+          : [if (!run.gone) from, ?sky, to],
     );
   }
 }
