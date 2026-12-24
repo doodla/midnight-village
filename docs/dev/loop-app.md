@@ -41,9 +41,8 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    10 s, and a vote after a pick can meet it twice (22 s). Round 8's saved runs: a request in the browser's other
    credentials mode takes a new connection, but only one without an `Authorization` header is quick (0.09 s).
    It would take a sign-in outside that header, server side too.
-6. **A reload with no network, the evening the app was first opened by a table's link.** The worker passes `/join/CODE`
-   by, so the browser's own error page is expected. Read. Opened at `/` it now opens from the phone (`keep`, round 5 of
-   `loop-perf.md`; `just web-smoke` holds it), unless a release landed during that first visit.
+6. **A reload with no network, the evening the app was first opened.** Tried: the browser's own error page. The worker
+   keeps `index.html`, but the address `/` only from the second opening on (this last part read, not tried).
 7. **02 shows no sign of waiting** while only its reads tell of a deal it missed; **the end board** still needs a
    read for its results after a cut. Read.
 8. **After a deploy at 1.6 Mbit/s** (not at 3) one build alone still takes the worker over 4 s: the old build opens,

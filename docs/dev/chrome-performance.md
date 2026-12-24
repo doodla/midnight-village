@@ -79,7 +79,6 @@ service worker, 4x, the phone network (150 ms, 9 Mbit/s, in the file server), th
 | second (each file asked for again, "unchanged") | 2999 (2951 to 3340) | 1724 | 2067 (2026 to 2268) | 917 | 28, 8 |
 | later (from the worker) | 2270 (2262 to 2328) | 1029 | 1557 (1503 to 1709) | 498 | 1, 0 |
 
-Since round 5 of `loop-perf.md` a second visit, like a later one, asks for the page alone.
 A table's link is within 0.4 s of these. With no network wait (`--net none`) the three are 3.0, 2.7 and 2.5 s; not slowed
 either (`--cpu 1`), 1.7, 1.6 and 1.4 s with 0.5, 0.5 and 0.4 s of work.
 The launch mark goes before 01 is drawn: until then the screen is empty, 1.2 to 2.1 s from Flutter's first frame at 4x,
