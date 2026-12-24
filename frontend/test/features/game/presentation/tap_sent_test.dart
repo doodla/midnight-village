@@ -64,6 +64,7 @@ void main() {
           'running, until the answer; then it is done at once', (tester) async {
         final s = await openSent(tester, screen);
         final waited = waitedFor(tester);
+        expect(waited, hourglassDrawn(tester));
         final running = tester.binding.transientCallbackCount;
         final box = _box(tester);
         final words = tester
@@ -105,6 +106,7 @@ void main() {
         await _nextFrame(tester);
         expectDone(tester);
         await s.settle(tester);
+        expect(hourglassDrawn(tester), isFalse, reason: 'gone, not fading');
         await tester.pump(Motion.quick);
         expect(downOf(tester), closeTo(0, 0.001));
         expect(_box(tester), box, reason: 'the button has not moved');
