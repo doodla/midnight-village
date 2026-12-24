@@ -148,6 +148,26 @@ class FitWords extends StatelessWidget {
     return high;
   }
 
+  /// The height [text] takes as this widget sets it in [width].
+  static double heightOf(
+    BuildContext context,
+    String text, {
+    required TextStyle style,
+    required double width,
+    TextAlign? textAlign,
+    int? maxLines,
+  }) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    SetWords set(TextStyle style) => SetWords(
+      TextSpan(text: text, style: style),
+      scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+      align: textAlign ?? TextAlign.start,
+    );
+    final (:share, narrow: _) = _fit(set(base), width, maxLines: maxLines);
+    return set(_scaled(base, share)).sizeIn(width).height;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -167,6 +187,9 @@ class FitWords extends StatelessWidget {
                   align: textAlign ?? TextAlign.start,
                 ),
                 constraints.maxWidth,
+                maxLines: maxLines,
+                noWidow: noWidow,
+                floor: floor,
               )
             : (share: 1.0, narrow: null);
         final fitted = _scaled(base, share);
@@ -186,15 +209,18 @@ class FitWords extends StatelessWidget {
     );
   }
 
-  /// The share of its size [text] is set at in [room], and the width it is
+  /// The share of their size [words] are set at in [room], and the width it is
   /// narrowed to so that no word is left alone.
   ///
   /// The words are set out once, on one line at their own size, which
   /// answers for all that fit it; only the rest are tried in the room.
-  ({double share, double? narrow}) _fit(
+  static ({double share, double? narrow}) _fit(
     SetWords words,
-    double room,
-  ) => words.ask((#fit, room, maxLines, noWidow, floor), (whole) {
+    double room, {
+    int? maxLines,
+    bool noWidow = false,
+    double floor = ReadingFloor.caption,
+  }) => words.ask((#fit, room, maxLines, noWidow, floor), (whole) {
     whole.layout();
     if (whole.width <= room - _hair && whole.computeLineMetrics().length <= 1) {
       return (share: 1.0, narrow: null);
@@ -215,7 +241,11 @@ class FitWords extends StatelessWidget {
     );
     TextPainter at(double share) => share == 1
         ? whole
-        : (smaller..text = TextSpan(text: text, style: _scaled(base, share)));
+        : (smaller
+            ..text = TextSpan(
+              text: whole.plainText,
+              style: _scaled(base, share),
+            ));
     try {
       if (maxLines case final most?) {
         bool fits(double share) {

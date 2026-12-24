@@ -17,6 +17,10 @@ abstract final class SoundTiming {
   /// to click.
   static const mute = Duration(milliseconds: 60);
 
+  /// How long the output runs on after a mute, so its voices have stopped and
+  /// let go of what they had decoded.
+  static const muteSettled = Duration(milliseconds: 300);
+
   /// A volume change.
   static const volume = Duration(milliseconds: 40);
 
@@ -84,6 +88,12 @@ abstract interface class AudioBackend {
   void discard();
 
   AudioState get state;
+
+  /// Whether the page has had a user activation since it was opened, null
+  /// where the browser does not say. Once it has, an output made outside a
+  /// gesture may run (where a browser still holds it, the next gesture's
+  /// [resume] lets it go).
+  bool? get activated;
 
   /// The audio clock, in seconds (frozen while suspended).
   double get now;

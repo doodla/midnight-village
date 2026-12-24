@@ -46,6 +46,7 @@ pytestmark = [
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
 LEAVE = "/lobbies/{code}/leave/"
+RENAME = "/lobbies/{code}/rename/"
 PATIENCE = 20
 
 
@@ -139,6 +140,7 @@ def _on_to_a_new_table(run: Recording, seed: int) -> None:
             new.players = old.players
             new.call("POST", "Dev", "/lobbies/", {"game_type": "onuw"})
             assert old.seat_practice() == []
+            new.call("POST", "Dev", RENAME, {"display_name": "Devi"})  # at two tables
             new.call("POST", "Dev", LEAVE)
         old.call("POST", "Dev", LEAVE)
     assert not User.objects.filter(

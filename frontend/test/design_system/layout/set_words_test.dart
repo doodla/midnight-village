@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/set_words.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
@@ -111,6 +113,16 @@ void main() {
                     count: 1,
                     portraitWidth: 40,
                     stripHeight: 24,
+                  ),
+                  SizedBox(
+                    width: 200,
+                    child: PrimaryButton(
+                      label: VoteCopy.voteFor.fill({'name': 'Maximilian'}),
+                      detail: '1 of 5 voted',
+                      roomForDetail: true,
+                      againNames: true,
+                      onPressed: () {},
+                    ),
                   ),
                 ],
               ),
@@ -293,6 +305,33 @@ void main() {
         });
       }
     }
+
+    testWidgets('take the height a button keeps for them', (tester) async {
+      for (final text in ['Cleo', 'Vote for Maximilian', 'Danieľ Mason']) {
+        for (final room in [40.0, 90.0, 300.0]) {
+          for (final scale in [1.0, 1.6]) {
+            await drawn(
+              tester,
+              FitWords(text, style: type.buttonLabel, maxLines: 2),
+              room,
+              scale: scale,
+            );
+            final words = find.byType(FitWords);
+            expect(
+              FitWords.heightOf(
+                tester.element(words),
+                text,
+                style: type.buttonLabel,
+                width: room,
+                maxLines: 2,
+              ),
+              tester.getSize(words).height,
+              reason: '$text in $room at $scale',
+            );
+          }
+        }
+      }
+    });
 
     testWidgets('never break one in a crowd of both ways', (tester) async {
       const text = 'abcאבגדהו שלום a Al Troublemaker Wa דן';

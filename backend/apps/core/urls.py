@@ -6,7 +6,7 @@ from django.urls import path
 
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from . import views
+from . import converters, rename, views  # noqa: F401  (converters: ``<code:code>``)
 from .auth import AccountTokenRefreshView
 
 app_name = "core"
@@ -19,23 +19,28 @@ urlpatterns = [
     ),
     path("auth/guest/", views.GuestCreateView.as_view(), name="guest-create"),
     path("lobbies/", views.LobbyCreateView.as_view(), name="lobby-list"),
-    path("lobbies/<str:code>/", views.LobbyDetailView.as_view(), name="lobby-detail"),
-    path("lobbies/<str:code>/join/", views.LobbyJoinView.as_view(), name="lobby-join"),
+    path("lobbies/<code:code>/", views.LobbyDetailView.as_view(), name="lobby-detail"),
+    path("lobbies/<code:code>/join/", views.LobbyJoinView.as_view(), name="lobby-join"),
     path(
-        "lobbies/<str:code>/leave/", views.LobbyLeaveView.as_view(), name="lobby-leave"
+        "lobbies/<code:code>/leave/", views.LobbyLeaveView.as_view(), name="lobby-leave"
     ),
     path(
-        "lobbies/<str:code>/play-again/",
+        "lobbies/<code:code>/play-again/",
         views.LobbyPlayAgainView.as_view(),
         name="lobby-play-again",
     ),
     path(
-        "lobbies/<str:code>/again/", views.LobbyAgainView.as_view(), name="lobby-again"
+        "lobbies/<code:code>/again/", views.LobbyAgainView.as_view(), name="lobby-again"
     ),
     path(
-        "lobbies/<str:code>/practice/",
+        "lobbies/<code:code>/practice/",
         views.LobbyPracticeView.as_view(),
         name="lobby-practice",
+    ),
+    path(
+        "lobbies/<code:code>/rename/",
+        rename.LobbyRenameView.as_view(),
+        name="lobby-rename",
     ),
     path("stats/online/", views.OnlineStatsView.as_view(), name="online-stats"),
     path("me/table/", views.MyTableView.as_view(), name="my-table"),
