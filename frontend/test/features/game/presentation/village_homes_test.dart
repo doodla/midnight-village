@@ -142,4 +142,41 @@ void main() {
     expect(homes(), List.filled(ids.length, HouseLight.lit));
     await s.close(tester);
   });
+
+  testWidgets('play again on a slow line: the lobby not read yet brings '
+      'nobody of the last game to the hill', (tester) async {
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      before: (s) => s.answerNightResultsSeen(),
+    );
+    await s.settle(tester);
+    final (talk, _) = _talkWithoutTheThird();
+    s
+      ..answerMe(talk)
+      ..resume();
+    await s.settle(tester);
+    List<HouseLight> homes() =>
+        tester.widget<VillageScope>(find.byType(VillageScope)).homes;
+    expect(homes()[2], HouseLight.out);
+
+    final code = s.me['lobby_code'] as String;
+    _lobby(s, homes().length);
+    s.http.hold(method: 'GET', path: '/lobbies/$code/');
+    s
+      ..answerTable(
+        serverMyTable(
+          code: code,
+          isHost: true,
+          gameId: s.gameId,
+          phase: 'results',
+        ),
+      )
+      ..resume();
+    await s.settle(tester);
+    await s.settle(tester);
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    expect(homes(), isEmpty);
+    await s.close(tester);
+  });
 }
