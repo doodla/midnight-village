@@ -82,6 +82,20 @@ void main() {
     await setup.close(tester);
   });
 
+  testWidgets('at 0 the row reads "Off", and goes no lower', (tester) async {
+    final setup = await _openDeck(tester, extra: 0);
+    expect(
+      find.descendant(
+        of: find.byWidget(_row(tester)),
+        matching: find.text(DeckCopy.off),
+      ),
+      findsOneWidget,
+    );
+    expect(_row(tester).stepper.onLower, isNull);
+    expect(_row(tester).stepper.onHigher, isNotNull);
+    await setup.close(tester);
+  });
+
   testWidgets('a server that does not know the length: no row', (tester) async {
     final setup = await _openDeck(tester);
     expect(find.text(DeckCopy.night), findsOneWidget);

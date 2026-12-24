@@ -2,7 +2,9 @@ part of 'countdown.dart';
 
 /// What changes once, when a clock reads 0: [builder] is built again at
 /// that moment and at no tick before it. For one deadline it never turns
-/// back, as the number never counts back up.
+/// back, as the number never counts back up. It reads the clock at each
+/// second as [ClockTick] does, never waits out all that is left: a timer
+/// stands still while the phone sleeps.
 class ClockZero extends StatefulWidget {
   const ClockZero({super.key, required this.countdown, required this.builder});
 
@@ -15,7 +17,7 @@ class ClockZero extends StatefulWidget {
 
 class _ClockZeroState extends State<ClockZero> {
   final _fewest = _Fewest();
-  Timer? _end;
+  Timer? _next;
 
   @override
   void initState() {
@@ -35,25 +37,28 @@ class _ClockZeroState extends State<ClockZero> {
   @override
   void dispose() {
     widget.countdown?.moved?.removeListener(_readAgain);
-    _end?.cancel();
+    _next?.cancel();
     super.dispose();
   }
 
   void _readAgain() {
-    if (mounted) setState(() {});
+    if (_read()) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// Whether the clock reads 0; until it does, it is read again when the
+  /// number drops.
+  bool _read() {
     final reading = _fewest.read(widget.countdown);
-    _end?.cancel();
+    _next?.cancel();
     if (reading?.next case final next?) {
-      final left = next + Duration(seconds: reading!.seconds - 1);
-      _end = Timer(
-        Duration(microseconds: math.max(1, left.inMicroseconds)),
+      _next = Timer(
+        Duration(microseconds: math.max(1, next.inMicroseconds)),
         _readAgain,
       );
     }
-    return widget.builder(context, reading?.seconds == 0);
+    return reading?.seconds == 0;
   }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _read());
 }

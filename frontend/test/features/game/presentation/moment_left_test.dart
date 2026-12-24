@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -13,6 +15,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
+import '../../../helpers/live_game_setup.dart' show httpDate;
 import '../../../helpers/shell_setup.dart';
 
 // The night's second turn at 0: the server lets those who still owe a choice
@@ -72,6 +75,62 @@ List<String?> _lifted(WidgetTester tester) => [
 
 PrimaryButton _button(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last);
+
+/// The phone sleeps [asleep] of the turn's last [left], its timers standing
+/// still, and wakes; [dated]: the server's answers say its time. From then on
+/// the title turns in the frame the number does, at the latest a second on.
+Future<void> _sleepsAndWakes(
+  WidgetTester tester, {
+  required Duration left,
+  required Duration asleep,
+  required bool dated,
+}) async {
+  const step = Duration(milliseconds: 100);
+  final me = recordedMe('me_choose_prompt_seer');
+  final start = DateTime.parse(me['deadline'] as String).subtract(left);
+  void answer(ShellSetup s, DateTime now) {
+    final path = '/onuw/games/${s.gameId}/me/';
+    s.http
+        .when(method: 'GET', path: path)
+        .thenReturn(
+          Response<dynamic>(
+            requestOptions: RequestOptions(path: path),
+            statusCode: 200,
+            data: withExtraTime(me),
+            headers: Headers.fromMap({
+              if (dated) 'date': [httpDate(now)],
+            }),
+          ),
+          offContract: true,
+        );
+  }
+
+  final s = await ShellSetup.pump(
+    tester,
+    me,
+    learned: Cue.values.toSet(),
+    clock: start,
+    healTiming: const HealTiming(),
+    before: (s) => answer(s, start),
+  );
+  await s.settle(tester);
+  _noLine();
+  s.slept = asleep;
+  answer(s, start.add(asleep));
+  s.resume();
+  var turned = Duration.zero;
+  for (var awake = step; awake <= const Duration(seconds: 3); awake += step) {
+    await tester.pump(step);
+    s.slept += step;
+    final line = _title(_card).evaluate().isNotEmpty;
+    expect(line, _title('0 s').evaluate().isNotEmpty, reason: '$awake awake');
+    if (line && turned == Duration.zero) turned = awake;
+  }
+  expect(turned, isNot(Duration.zero), reason: 'the line never came');
+  // A second at most, and the one an answer's whole-second time may add.
+  expect(turned, lessThanOrEqualTo(const Duration(milliseconds: 2200)));
+  await s.close(tester);
+}
 
 void main() {
   group('the second turn at 0, a choice still owed', () {
@@ -159,7 +218,23 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       }
       expect(board().choose, ChooseState.lost);
-      expect(_title(_alone), findsOneWidget);
+      await tester.pump();
+      // The line is back, or "Try again" is pressed, and it goes again: the
+      // title stands still through it, as the button's words do.
+      for (final again in [
+        () async => s.resume(),
+        () => pressLikeAFinger(tester, find.byType(PrimaryButton).last),
+      ]) {
+        await again();
+        final seen = <ChooseState>{};
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(seconds: 1));
+          seen.add(board().choose);
+          expect(_title(_alone), findsOneWidget, reason: '${board().choose}');
+          expect(_button(tester).tap.again, isTrue);
+        }
+        expect(seen, {ChooseState.sending, ChooseState.lost});
+      }
       await s.close(tester);
     });
 
@@ -199,6 +274,26 @@ void main() {
       await s.close(tester);
       semantics.dispose();
     });
+  });
+
+  group('a phone that slept as the clock ran out', () {
+    const left = Duration(milliseconds: 24400);
+    for (final (until, asleep) in [
+      ('past 0', const Duration(milliseconds: 27300)),
+      ('to just before 0', const Duration(milliseconds: 24100)),
+    ]) {
+      for (final dated in [true, false]) {
+        testWidgets('$until, ${dated ? 'with' : 'without'} the server\'s time: '
+            'the line comes with the 0', (tester) async {
+          await _sleepsAndWakes(
+            tester,
+            left: left,
+            asleep: asleep,
+            dated: dated,
+          );
+        });
+      }
+    }
   });
 
   group('nothing changes', () {
