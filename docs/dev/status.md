@@ -28,7 +28,7 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - #34 rename yourself while at a table.
 - #28 polish passes, screen by screen.
 - #12 rerun the cold-read playtest on the real screens.
-- The atmosphere asked for on 24 November (eerie loopable theme, small joys): the sound layer is in, no sound is wired.
+- Atmosphere and sound (24 November; now being built): the sound layer is in, no sound is wired. The owner's tune is N, on `sound-archive`; #33 small sounds.
 
 ## Follow-ups (found by builders and reviewers)
 
@@ -52,7 +52,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 
 - Release-branch hardening: the owner said it is not important now.
 - `just speed-verdict` against the field numbers: needs an idle machine and real-phone numbers.
-- #33 a few small sounds: on hold until the owner says why the four takes missed.
 - Other looks than Shadow paper: until Shadow paper is good.
 - Kept branches: `perf-server-2` (database pool) and `cheap-frames` (frame cost) wait for real-phone numbers.
 - Kept branches: `atmosphere-proto` (believed replaced; the owner confirms), `atmo-art` (art, plan, music pick).
@@ -68,5 +67,5 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 - `lobby-lane-gaps-2`, `press-1-pictures`, `press-2-pictures`, `screen-kit-guards`, sv/debug-harness (July), `talk-broken`.
 - Import the live-branches ruleset (`docs/dev/rulesets/`).
 - Detach the connectors unrelated to this repo.
-- Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock); say why the four sound takes missed.
+- Try the 23 to 28 November changes on a real phone (My night hold, reveal, card press, clock).
 - Answer the questions at #24.
