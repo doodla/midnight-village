@@ -38,6 +38,7 @@ All at normal speed on the WebAssembly build, 411 x 915, unless a line says othe
 | 2 | Odd endings, twice whole, two games each | Nothing: Minion alone, Tanner hanged and the Hunter's pick all end right |
 | 3 | The Doppelganger as all 11 roles, once each (Seer twice) | Every result right. A player who just swapped is also told "You slept." (5 of 5 looked at). My night draws the Werewolf or Mason she copied twice (2 of 2). Both with look and feel |
 | 4 | A reload at 11 moments, a second tab at 7; both games stopped early by the bench | Every phone came back in about 3 s to its own place. A Troublemaker's first of two picks was gone after a reload (1 of 1), a tap to redo. To settle: a second tab showed the opening picture for 10 s and more here |
+| 5a | A phone loses its line as the host deals, for 5, 20, 40 s or on and off, the browser told of it or not: 7 games on main at 37d13471, grace 25 s | She always got her card and her choice, but 48 to 68 s after the line went, however short the cut, and the table waited. The app's and the server's fixes are played next |
 
 Faults of the bench that looked like the game's: on a busy machine the picture comes seconds after the words, so a
 card tapped by its words alone was not drawn yet and the tap was lost; the bench now waits for the picture.
