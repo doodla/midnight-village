@@ -1,16 +1,18 @@
 // The local server behind HTTP/2 and TLS, as browsers meet the live one: one shared
 // connection for every request, sockets on one of their own.
-// usage: node h2_front.mjs <port> <server port> <key.pem> <cert.pem>
+// usage: node h2_front.mjs <port> <server port> <key.pem> <cert.pem> [http1]
+// http1: the same door without HTTP/2, where a browser holds several connections.
 import fs from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
 import net from 'node:net';
 
-const [port, far, key, cert] = process.argv.slice(2);
+const [port, far, key, cert, only] = process.argv.slice(2);
 const server = http2.createSecureServer({
   key: fs.readFileSync(key),
   cert: fs.readFileSync(cert),
   allowHTTP1: true,
+  ...(only === 'http1' ? { ALPNProtocols: ['http/1.1'] } : {}),
 });
 const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade']);
 const kept = (headers) =>

@@ -20,8 +20,9 @@ def is_socket(first):
 
 
 class Line:
-    def __init__(self, ports):
-        self.ports, self.near = ports, {}
+    def __init__(self, ports, instead=None):
+        """`instead`: {port: the port really called for it}."""
+        self.ports, self.near, self.instead = ports, {}, instead or {}
         self.up = asyncio.Event()
         self.up.set()
         self.asking = set()  # the phone's ends of its open request connections
@@ -70,7 +71,9 @@ class Line:
         await self.up.wait()  # a call made on a dead line hangs
         age = self.age
         try:
-            far_r, far_w = await asyncio.open_connection("127.0.0.1", port)
+            far_r, far_w = await asyncio.open_connection(
+                "127.0.0.1", self.instead.get(port, port)
+            )
         except OSError:
             w.close()
             return

@@ -32,7 +32,7 @@ async def phone(chromium, name, args, folder):
     """A browser of its own: phones sharing one were photographed seconds behind."""
     ports = [int(u.rsplit(":", 1)[1]) for u in (args.api, args.app)]
     ports += [args.h2] if args.h2 else []
-    line = await Line(ports).start()
+    line = await Line(ports, {args.h2: args.h2 + 1} if args.http1 else None).start()
     browser = await chromium.launch(
         executable_path=args.chrome or None,
         args=[
@@ -323,6 +323,7 @@ async def main():
     a.add_argument("--api", default="http://127.0.0.1:8011")
     a.add_argument("--app", default="http://127.0.0.1:8012")
     a.add_argument("--h2", type=int, default=0, help="the port of h2_front.mjs")
+    a.add_argument("--http1", action="store_true", help="with --h2: without HTTP/2")
     a.add_argument("--chrome", default="", help="the browser (Playwright's own)")
     a.add_argument("--out", default="frontend/build/playtest_table")
     args = a.parse_args()

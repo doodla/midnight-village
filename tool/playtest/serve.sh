@@ -4,7 +4,8 @@
 # served twice: with Vercel's isolation headers (Chrome runs the WebAssembly build) and,
 # for the JavaScript build, with main.dart.mjs hidden (the loader falls back to it).
 # usage: tool/playtest/serve.sh   (ports: PLAYTEST_API 8011, PLAYTEST_WASM 8012, PLAYTEST_JS 8013)
-# PLAYTEST_H2=8014: the app talks to the server through h2_front.mjs, over HTTP/2 as live.
+# PLAYTEST_H2=8014: the app talks to the server through h2_front.mjs, over HTTP/2 as live;
+# the port after it is the same door over HTTP/1.1 (play.py --http1).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 api=${PLAYTEST_API:-8011} wasm=${PLAYTEST_WASM:-8012} js=${PLAYTEST_JS:-8013}
@@ -48,6 +49,8 @@ if [ -n "$h2" ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=127.0.0.1 \
     -keyout "$out/../playtest_h2.key" -out "$out/../playtest_h2.crt" 2>/dev/null
   node "$root/tool/playtest/h2_front.mjs" "$h2" "$api" "$out/../playtest_h2.key" "$out/../playtest_h2.crt" &
+  servers+=($!)
+  node "$root/tool/playtest/h2_front.mjs" "$((h2 + 1))" "$api" "$out/../playtest_h2.key" "$out/../playtest_h2.crt" http1 &
   servers+=($!)
 fi
 wait
