@@ -111,6 +111,11 @@ class RenderPartedScreen extends RenderProxyBox {
 
   final PartRoll _roll;
 
+  /// How many times a part's place was looked up, through everything it sits
+  /// in, on any screen: what a tick of a change costs before it paints.
+  @visibleForTesting
+  static int debugPlaced = 0;
+
   PhaseChange? _change;
   set change(PhaseChange? change) {
     if (change == _change) return;
@@ -131,10 +136,10 @@ class RenderPartedScreen extends RenderProxyBox {
   Animation<double> _clock = kAlwaysCompleteAnimation;
   set clock(Animation<double> clock) {
     if (clock == _clock) return;
-    if (attached) _clock.removeListener(_review);
+    if (attached) _clock.removeListener(_tick);
     _clock = clock;
     _seen.clear();
-    if (attached) _clock.addListener(_review);
+    if (attached) _clock.addListener(_tick);
     _review();
   }
 
@@ -175,13 +180,13 @@ class RenderPartedScreen extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _clock.addListener(_review);
+    _clock.addListener(_tick);
     _pair?._screens.add(this);
   }
 
   @override
   void detach() {
-    _clock.removeListener(_review);
+    _clock.removeListener(_tick);
     _pair?._screens.remove(this);
     super.detach();
   }
@@ -210,7 +215,7 @@ class RenderPartedScreen extends RenderProxyBox {
   _Parts _parts() {
     final change = _change;
     if (change == null || !hasSize || !_active) {
-      return const _Parts([], PartLook.up);
+      return const _Parts([], PartLook.up, 0, 0);
     }
     final placed = <(RenderPartMark, Matrix4, Rect, double, int)>[];
     final holders = <RenderPartMark, RenderPartMark>{};
@@ -281,31 +286,41 @@ class RenderPartedScreen extends RenderProxyBox {
         (groups.isEmpty
             ? change.runs(const [null], leaving: _leaving).single
             : null);
-    return _Parts([
-      for (final (i, (mark, transform, rect, alpha, depth)) in placed.indexed)
-        if (_twin(mark, runs[groupOf[i]], t, change) case final twin?)
-          _Part(
-            mark,
-            transform,
-            rect,
-            alpha,
-            depth,
-            _leaving
-                ? (twin.$2 < 1 ? const PartLook(moving: true) : PartLook.gone)
-                : _look(runs[groupOf[i]], t, ground: false),
-            twin,
-          )
-        else
-          _Part(
-            mark,
-            transform,
-            rect,
-            alpha,
-            depth,
-            _look(runs[groupOf[i]], t, ground: false),
-            null,
-          ),
-    ], _look(groundRun, t, ground: true));
+    // Until the next part, or the ground, begins.
+    final next = [
+      for (final run in [...runs, groundRun])
+        if (run != null && run.at(t) <= 0) run.start,
+    ].fold(double.infinity, math.min);
+    return _Parts(
+      [
+        for (final (i, (mark, transform, rect, alpha, depth)) in placed.indexed)
+          if (_twin(mark, runs[groupOf[i]], t, change) case final twin?)
+            _Part(
+              mark,
+              transform,
+              rect,
+              alpha,
+              depth,
+              _leaving
+                  ? (twin.$2 < 1 ? const PartLook(moving: true) : PartLook.gone)
+                  : _look(runs[groupOf[i]], t, ground: false),
+              twin,
+            )
+          else
+            _Part(
+              mark,
+              transform,
+              rect,
+              alpha,
+              depth,
+              _look(runs[groupOf[i]], t, ground: false),
+              null,
+            ),
+      ],
+      _look(groundRun, t, ground: true),
+      t,
+      next,
+    );
   }
 
   /// A part that reshapes: its twin's place and how far toward it it is
@@ -335,6 +350,10 @@ class RenderPartedScreen extends RenderProxyBox {
   /// innermost of them. Null when it is not drawn on its own: under a mask
   /// or a clip that cuts it, or not shown at all.
   (Matrix4, double, int, RenderPartMark?)? _place(RenderPartMark mark) {
+    assert(() {
+      debugPlaced++;
+      return true;
+    }());
     final transform = Matrix4.identity();
     var alpha = 1.0;
     var depth = 0;
@@ -406,9 +425,40 @@ class RenderPartedScreen extends RenderProxyBox {
         : PartLook(alpha: e, moving: true);
   }
 
+  void _tick() {
+    if (!_stands) _review();
+  }
+
+  /// The clock going on alone changes nothing of what the last review found:
+  /// no part moves, came or went since, none begins before now, and those
+  /// that show are where they were. Saves the way up from every part folded
+  /// away or still to come, at each tick of a change.
+  bool get _stands {
+    final drawn = _drawn;
+    if (!attached ||
+        drawn == null ||
+        _reviewed != _roll.changes ||
+        _clock.status != AnimationStatus.forward ||
+        !drawn.stillAt(_clock.value)) {
+      return false;
+    }
+    return drawn.parts
+        .where((part) => part.look.alpha > 0 && _marksApart.contains(part.mark))
+        .every((part) {
+          if (!_placed(part.mark)) return false;
+          final at = _place(part.mark);
+          return at != null && at.$1 == part.transform && at.$2 == part.alpha;
+        });
+  }
+
+  /// The roll's changes at the last review; -1: it had a part it could not
+  /// place, which may be there at any tick.
+  var _reviewed = -1;
+
   /// Paints again while a part moves, and when what is drawn changes. From
   /// the clock and from layout, never from paint.
   void _review() {
+    _reviewed = -1;
     if (!attached) return;
     if (!_active) {
       _apartNow(const {});
@@ -426,10 +476,9 @@ class RenderPartedScreen extends RenderProxyBox {
           : {for (final part in now.parts) part.mark},
     );
     final moving = now.parts.any((part) => part.look.moving);
-    if (moving || !_same(now, _drawn)) {
-      _drawn = now;
-      markNeedsPaint();
-    }
+    if (moving || !_same(now, _drawn)) markNeedsPaint();
+    _drawn = now;
+    if (now.parts.length == _roll.marks.length) _reviewed = _roll.changes;
   }
 
   void _apartNow(Set<RenderPartMark> apart) {

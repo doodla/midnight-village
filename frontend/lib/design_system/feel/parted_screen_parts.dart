@@ -82,13 +82,28 @@ class _Part {
 
   /// Where it goes as it folds (its twin's place) and how far it is there.
   final (Rect, double)? twin;
+
+  /// On its way: by its look, or between its twin's outline and its own.
+  bool get moves => look.moving || (twin != null && twin!.$2 % 1 != 0);
 }
 
 class _Parts {
-  const _Parts(this.parts, this.ground);
+  const _Parts(this.parts, this.ground, this.since, this.next);
 
   final List<_Part> parts;
   final PartLook ground;
+
+  /// When this was, and when the next of them begins to move, on the
+  /// change's clock.
+  final double since;
+  final double next;
+
+  /// Nothing of it has moved on by [t].
+  bool stillAt(double t) =>
+      t >= since &&
+      t < next &&
+      !ground.moving &&
+      !parts.any((part) => part.moves);
 }
 
 /// One part's face, moved to where it is (toward its twin's place) and
