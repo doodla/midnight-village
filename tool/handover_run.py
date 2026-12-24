@@ -33,6 +33,7 @@ ones in the background (tool/handover.py starts them; `just handover` is how).
 """
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -77,6 +78,22 @@ def git(*args: str) -> str:
         text=True,
         errors="replace",
     ).stdout
+
+
+def me() -> dict:
+    """This process, so that `alive` can tell it from a later one of the same number."""
+    return {"pid": os.getpid(), "began": began(os.getpid())}
+
+
+def began(pid: int) -> str:
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+    except OSError, IndexError:
+        return ""
+
+
+def alive(who: dict | None) -> bool:
+    return bool(who and who["began"] and began(who["pid"]) == who["began"])
 
 
 def targets(path: Path) -> list[Path]:
