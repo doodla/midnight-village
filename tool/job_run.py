@@ -365,13 +365,23 @@ def warden(path: Path, lock: Path, publish) -> int:
 
 
 def run_steps(
-    state: dict, path: Path, lock: Path, entry: Path, publish, progress, go_on=False
+    state: dict,
+    path: Path,
+    lock: Path,
+    entry: Path,
+    publish,
+    progress,
+    go_on=False,
+    ask=None,
 ):
     """The background run: each step not yet passed, in order, until one fails (with
     `go_on` the rest still run, none needing another's, unless the failed one left the
     files changed) or `publish` (which saves the state and says why it must stop, or "")
     stops it. `progress` saves what a running step printed (its first failing line at once).
-    Each step's `at` is when it began."""
+    Each step's `at` is when it began. A step marked `github` is not run: `ask(state)`,
+    called while the others run and then until none is left, records its result, or takes
+    the mark away and it runs here (`by`: another answered it;
+    tool/handover_github.py)."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -398,10 +408,38 @@ def run_steps(
     save(state, path)
     watch(entry, path)
     steps = state["steps"]
+    begun: set[int] = set()
+
+    def following() -> tuple[int, dict] | None:
+        return next(
+            (
+                (n, s)
+                for n, s in enumerate(steps, 1)
+                if n not in begun
+                and s["status"] != PASSED
+                and not s.get("github")
+                and not s.get("by")
+            ),
+            None,
+        )
+
     try:
-        for number, step in enumerate(steps, 1):
-            if step["status"] == PASSED:
+        while True:
+            if ask is not None and ask(state):
+                why = publish(state, path)
+                if why:
+                    state["run"]["stopped"] = why
+                    break
+            found = following()
+            if found is None:
+                if ask is None or not any(
+                    s.get("github") and s["status"] == WAITING for s in steps
+                ):
+                    break
+                time.sleep(POLL)
                 continue
+            number, step = found
+            begun.add(number)
             log, began = log_of(path.parent, number, step), time.monotonic()
             step.update(
                 status=RUNNING,
@@ -418,7 +456,8 @@ def run_steps(
             said = {"at": 0.0}
 
             def on_output(lines, step=step, said=said):
-                if heard(step, lines) or time.monotonic() - said["at"] >= 5:
+                answered = ask is not None and ask(state)
+                if heard(step, lines) or answered or time.monotonic() - said["at"] >= 5:
                     said["at"] = time.monotonic()
                     progress(state, path)
 
