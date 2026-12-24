@@ -121,3 +121,12 @@ class OnuwHooks(GameHooks):
                 game__lobby=lobby, user__username__startswith=username_prefix
             ).values_list("user_id", flat=True)
         )
+
+    def in_running_game(self, user_id: int, since: datetime) -> bool:
+        return (
+            PlayerRole.objects.filter(
+                user_id=user_id, game__lobby__updated_at__gte=since
+            )
+            .exclude(game__phase=Phase.RESULTS)
+            .exists()
+        )

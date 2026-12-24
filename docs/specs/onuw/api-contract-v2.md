@@ -50,6 +50,9 @@ commit.
   deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps. A second `leave` answers `not_in_lobby`, which the app counts as left.
+- **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby
+  body. `400 bad_request` (no name, or a bad one), `403 not_in_lobby`, `409 lobby_in_game` once a game runs, here or
+  at another table the caller plays at.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends. An app that knows nothing of them shows ordinary players.
