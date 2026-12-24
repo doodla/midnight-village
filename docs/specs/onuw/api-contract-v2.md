@@ -180,9 +180,19 @@ made, by that phone's own clock, always rising on that phone. The server compare
 it judged for the same thing (in a game: and stage) from the same player, also one that changed nothing (not one
 refused for another reason), never with its own clock and never between two people. An older one changes nothing:
 `409 stale_request` with `newest`, always the caller's own number, also when it repeats the vote that stands. An
-equal one is the same tap again and gets the same answer. A phone whose NEWEST tap is
-answered stale may send it again above `newest`. The limit: `asked` is keyed by player, not phone, so a second
+equal one is the same tap again and gets the same answer. The app sends it with every `vote` and `ready`. A phone
+whose NEWEST tap is answered stale may send it again above `newest` (the app does, once). The limit: `asked` is
+keyed by player, not phone, so a second
 phone with a clock behind is answered stale until it sends above `newest`.
+
+**A request every phone has given up on.** The app names the limit (`frontend/lib/core/api/`): in a browser it waits
+20 s for a request with a body, on Android 10 s. The server's number follows the longest: 18.5 s since the request
+arrived (`backend/tests/core/test_too_late.py` ties them), and nothing waits for it. Only `POST /auth/guest/` and
+`POST /lobbies/` have it, as a second one makes a second guest or table: past it they change nothing, tell nobody and
+answer 503, the app's "Not sent." with "Try again". An app that is to wait longer raises the server's number first; until
+then it gets that same 503. One that waits less, as Android does, can still make a second one between its own wait and
+18.5 s. Also left: a slow commit, a lost answer, and the time before the server's clock starts (a slow upload, a server
+that is still starting).
 
 ## 10. Accepted tells and limits
 

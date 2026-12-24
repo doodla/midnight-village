@@ -21,6 +21,8 @@ class HealTiming {
     this.poll = const Duration(seconds: 5),
     this.firstRetry = const Duration(seconds: 1),
     this.maxRetry = const Duration(seconds: 10),
+    this.doubtAfter = const Duration(seconds: 2),
+    this.lostAfter = const Duration(seconds: 10),
     this.tablePoll = const Duration(seconds: 15),
   });
 
@@ -32,10 +34,18 @@ class HealTiming {
   /// it changes (the server's backstop may be late, never the phone's call).
   final Duration poll;
 
-  /// A failed fetch is made again after this, doubling up to [maxRetry],
-  /// until one succeeds.
+  /// A failed fetch, and a tap without an answer, is made again after this,
+  /// doubling up to [maxRetry], until one succeeds.
   final Duration firstRetry;
   final Duration maxRetry;
+
+  /// A tap's sending without an answer for this long may be on a dead
+  /// connection: a sign that the line is up sends it again, and a newer tap
+  /// waits for it no longer.
+  final Duration doubtAfter;
+
+  /// No answer to a tap for this long: "Not sent." (it is still sent again).
+  final Duration lostAfter;
 
   /// At a waiting table (02) or a finished game (10, 11), where only an
   /// event would say the table moved on (a deal, play again), `/me/table/`
