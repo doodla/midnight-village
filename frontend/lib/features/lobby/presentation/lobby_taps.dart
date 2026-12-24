@@ -5,11 +5,9 @@ part of 'lobby_notifier.dart';
 /// deal, leaving). The other half, in lobby_notifier.dart, is what comes in:
 /// the reads, the socket, the host moving. One class in two files, so each
 /// can be read whole.
-mixin _LobbyTaps on _$LobbyNotifier {
+mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   // What this half uses of the other, defined in [LobbyNotifier].
-  abstract SettingsLane _lane;
   abstract LobbyState? _base;
-  set _offTable(bool off);
   void _putBase(LobbyState base);
   void _showServer(LobbyState fresh);
   LobbyState _adopt(LobbyState fresh);
@@ -330,8 +328,9 @@ mixin _LobbyTaps on _$LobbyNotifier {
   /// only when this phone is still at the table and the server could not be
   /// asked ("Not sent.").
   Future<void> leave() async {
+    final toldOff = _toldOff;
     await _askToLeave();
-    _offTable = true;
+    if (ref.mounted) _noteLeft(toldOff: toldOff);
   }
 
   Future<void> _askToLeave() async {

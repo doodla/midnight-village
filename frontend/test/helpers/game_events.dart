@@ -148,13 +148,17 @@ abstract final class GameEvents {
     String code = 'ABC123',
     List<Seat> seats = defaultSeats,
     int? hostId,
+    int? rev,
   }) => _event('ws/lobby/lobby_update', {
-    'data': serverLobby(
-      code: code,
-      roles: roleConfig,
-      seats: seats,
-      hostId: hostId,
-    ),
+    'data': {
+      ...serverLobby(
+        code: code,
+        roles: roleConfig,
+        seats: seats,
+        hostId: hostId,
+      ),
+      'rev': ?rev,
+    },
   });
 
   /// The host dealt: open the game.

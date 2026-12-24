@@ -27,6 +27,7 @@ import 'where_am_i_provider.dart';
 
 part 'lobby_notifier.g.dart';
 part 'lobby_taps.dart';
+part 'lobby_off_table.dart';
 part 'lobby_seat.dart';
 
 /// A leave the server refused, with the words to show ([why]): never "Not
@@ -113,7 +114,8 @@ LobbyWebSocketFactory lobbyWebSocketFactory(Ref ref) {
 /// Its first read heals like every fetch a screen depends on: retried until
 /// it answers ([retryForever]); 02 and 03's lantern is out meanwhile.
 @Riverpod(retry: retryForever)
-class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
+class LobbyNotifier extends _$LobbyNotifier
+    with _LobbyOffTable, _LobbyTaps, _LobbySeat {
   StreamSubscription<dynamic>? _wsSubscription;
   StreamSubscription<WebSocketConnectionState>? _connectionSubscription;
   Timer? _noticeTimer;
@@ -225,7 +227,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     _buffering = true;
     _buffered.clear();
     _startsHeld.clear();
-    _offTable = false;
+    _forgetSeat();
     final seed = ref.read(lobbySeedProvider).take(code);
     _readWhenUp = seed?.settled != true;
     _connectWebSocket(code);
@@ -245,6 +247,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
 
   /// The first lobby: the newest shown, with the events held meanwhile.
   LobbyState _first(LobbyState lobby) {
+    _noteSeat(lobby, read: true);
     _admit(lobby);
     final base = _base = _replayBuffered(lobby);
     return _lane.over(base);
@@ -387,6 +390,7 @@ class LobbyNotifier extends _$LobbyNotifier with _LobbyTaps, _LobbySeat {
     try {
       final newState = await ref.read(lobbyServiceProvider).fetchLobby(code);
       if (!ref.mounted) return;
+      _noteSeat(newState, read: true);
       // A read older than the newest lobby shown (it crossed a newer answer
       // or update) is not shown; the events held meanwhile still are.
       final base = _base;

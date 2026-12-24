@@ -4,13 +4,10 @@ part of 'lobby_notifier.dart';
 /// moves the phone on when the table does (the deal's answer or
 /// `game_started` seats it in the game; a lobby ahead of the phone asks
 /// `/me/table/`). Model: `docs/dev/models/phone/seat/`.
-mixin _LobbySeat on _$LobbyNotifier {
+mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
   // What this half uses of the other, defined in [LobbyNotifier].
-  LobbyState? get _current;
   Future<void> refreshLobby();
   WebSocketChannelInterface? get _webSocket;
-  SettingsLane get _lane;
-  int? get _me;
   void _applyStartedGame(String id, {required bool heard});
 
   /// The table status `/me/table/` was last asked again for, from a lobby
@@ -87,17 +84,6 @@ mixin _LobbySeat on _$LobbyNotifier {
 
   MyTable? get _tableHeld =>
       ref.read(myTableProvider.exists) ? ref.read(myTableProvider).value : null;
-
-  /// This player is no longer at the table: its own leave was answered, or the
-  /// newest `lobby_update` heard (held for a read or not) lists it no more.
-  /// The next game is then not this phone's, whatever an older lobby lists.
-  bool _offTable = false;
-
-  /// Notes from a lobby heard on the socket whether this player is at it.
-  void _noteSeat(LobbyState heard) {
-    final me = _me;
-    if (me != null) _offTable = heard.players.every((p) => p.id != me);
-  }
 
   /// `game_started` while a lobby read is out: this phone moves at once (the
   /// read may hang on a dead connection); [_offTable], it only asks where it
