@@ -151,5 +151,9 @@ def schedule_after_commit(
     after_commit(lambda: timers.schedule(key, delay, job, params))
 
 
+def schedule_all_after_commit(plans: list[timers.Plan]) -> None:
+    after_commit(lambda: timers.schedule_all(plans))
+
+
 def cancel_after_commit(key: str) -> None:
     after_commit(lambda: timers.cancel(key))
