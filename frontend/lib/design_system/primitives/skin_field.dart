@@ -123,10 +123,16 @@ class SkinField extends StatelessWidget {
           // Set smaller on a narrow field with large text, never cut short.
           hint: hint == null
               ? null
-              : FitLine(
-                  hint!,
-                  style: style.copyWith(color: hintColor),
-                  alignment: AlignmentDirectional.centerStart,
+              : Padding(
+                  // The cursor of an empty name stands clear of the hint.
+                  padding: EdgeInsetsDirectional.only(
+                    start: _paper ? Space.xxs : 0,
+                  ),
+                  child: FitLine(
+                    hint!,
+                    style: style.copyWith(color: hintColor),
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
                 ),
           counterText: '',
           isDense: true,

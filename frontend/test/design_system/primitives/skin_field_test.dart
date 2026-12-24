@@ -15,6 +15,32 @@ import 'paper_rules_test.dart' show contrast;
 // changes it: seen on the field's paper, and so is the handle under it.
 
 void main() {
+  testWidgets('empty, the cursor stands clear of the hint by 2 px or more; a '
+      'name typed starts where the cursor stood', (tester) async {
+    final name = TextEditingController();
+    addTearDown(name.dispose);
+    await pumpSkinned(
+      tester,
+      DressScope(
+        dress: Dress.paper,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Center(
+            child: SkinField.paper(controller: name, hint: JoinCopy.nameHint),
+          ),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    final start = tester.getTopLeft(field).dx;
+    final cursor = tester.widget<EditableText>(field).cursorWidth;
+    final hint = tester.getTopLeft(find.text(JoinCopy.nameHint)).dx;
+    expect(hint - start - cursor, inInclusiveRange(2, 3));
+    name.text = 'Ana';
+    await tester.pump();
+    expect(tester.getTopLeft(field).dx, start);
+  });
+
   testWidgets('the cursor is ink on the paper; the handle a tap hangs under it '
       'reads on the paper and on both navies round it', (tester) async {
     final name = TextEditingController(text: 'Ana');

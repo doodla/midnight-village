@@ -414,6 +414,10 @@ Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
     keyboard: 336,
     realAuth: true,
   );
+  // The player's touch opens the sheet, so its way up is their doing
+  // (settled_parts.dart): here on the bare edge, which has nothing to press.
+  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  await pressAtLikeAFinger(tester, Offset(4, height / 2));
   unawaited(
     showRenameSheet(
       tester.element(find.text(TableCopy.start)),
