@@ -72,7 +72,32 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
 
   void _toggle() => _strip.isShowing ? _close() : _open();
 
+  /// From the horn's place up to the page's foot. Measured when the strip
+  /// opens and once after a frame that may have moved it, never by a layout
+  /// that follows the horn: that one runs in every frame while it is open.
+  var _over = 0.0;
+
+  void _measure() {
+    final page = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final horn = context.findRenderObject()! as RenderBox;
+    final over =
+        page.size.height - horn.localToGlobal(Offset.zero, ancestor: page).dy;
+    if (over != _over) setState(() => _over = over);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The page turned or resized.
+    MediaQuery.sizeOf(context);
+    if (!_strip.isShowing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _strip.isShowing) _measure();
+    });
+  }
+
   void _open() {
+    _measure();
     Sounds.openBoard();
     _scene?.cancel();
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.horn));
@@ -93,7 +118,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       valueListenable: Sounds.silenced,
       builder: (context, silenced, _) => silenced
           ? const SizedBox.shrink()
-          : OverlayPortal.overlayChildLayoutBuilder(
+          : OverlayPortal(
               controller: _strip,
               overlayChildBuilder: _stripOver,
               child: TapRegion(
@@ -111,15 +136,11 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
 
   /// The strip, over the board's foot: the width of the page between the
   /// gutters, its lower edge just over the button beside the horn.
-  Widget _stripOver(BuildContext context, OverlayChildLayoutInfo info) {
-    final top = MatrixUtils.transformPoint(
-      info.childPaintTransform,
-      Offset.zero,
-    ).dy;
+  Widget _stripOver(BuildContext context) {
     return Positioned(
       left: Space.sm,
       right: Space.sm,
-      bottom: info.overlaySize.height - top + SoundBoard._edge,
+      bottom: _over + SoundBoard._edge,
       child: Center(
         heightFactor: 1,
         child: TapRegion(groupId: this, child: const _Strip()),

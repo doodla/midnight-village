@@ -230,6 +230,32 @@ void main() {
     await _leave(tester);
   });
 
+  testWidgets('open, the strip lies on the button and is still: nothing is '
+      'laid out again', (tester) async {
+    await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump(Motion.settle);
+    await tester.pump(Motion.settle);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+    void onTheButton() => expect(
+      tester.getTopLeft(find.byType(PrimaryButton)).dy -
+          tester.getBottomLeft(_keys.last).dy,
+      inInclusiveRange(Space.sm, Space.xl),
+    );
+    onTheButton();
+
+    // The page turned or resized: it follows, and is still again.
+    tester.view.physicalSize = const Size(412, 915);
+    await tester.pump();
+    await tester.pump();
+    onTheButton();
+    await tester.pump(Motion.settle);
+    await tester.pump(Motion.settle);
+    expect(tester.binding.transientCallbackCount, 0);
+    await _leave(tester);
+  });
+
   testWidgets('a hold on what shows of My night closes the strip and shows the '
       'night, in one go', (tester) async {
     await _pump(tester, size: const Size(411, 914));
