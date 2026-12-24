@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable, listEquals;
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/art_precache.dart';
-import '../../../design_system/primitives/deckled_paper.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/paper_piece.dart';
 import '../../../design_system/primitives/you_tag.dart';
@@ -47,6 +47,8 @@ class StreetPlan {
     required this.place,
     required this.house,
     required this.nameSize,
+    required this.slip,
+    this.twoHeights = false,
   });
 
   /// Houses side by side in a full row.
@@ -61,6 +63,13 @@ class StreetPlan {
 
   /// The size names are set at, before the phone's own text scale.
   final double nameSize;
+
+  /// The widest a name's slip may be.
+  final double slip;
+
+  /// Long names: every other slip hangs lower, so each may reach under its
+  /// neighbours' houses and the houses stay side by side.
+  final bool twoHeights;
 
   /// The widest a house is drawn: a few friends are a street, not a poster.
   static const widest = 108.0;
@@ -83,31 +92,42 @@ class StreetPlan {
   }
 
   /// Plans [houses] in [room]. [widestWord] is the widest word of any name at
-  /// [nameSize], text scale included; [padding] what its slip adds.
+  /// [nameSize], text scale included; [padding] what its slip adds; [margin]
+  /// how far past the room a slip at a row's end may reach.
   static StreetPlan of({
     required int houses,
     required double room,
     required double widestWord,
     required double nameSize,
     required double padding,
+    double margin = 0,
   }) {
     // Rows as even as they can be: up to five in one, then two rows.
     final wanted = houses <= 5 ? houses : (houses / 2).ceil();
     for (var across = wanted; across > 1; across--) {
-      final place = room / across;
-      final share = (place - padding) / widestWord;
-      if (share >= _leastShare || across == 2) {
+      final place = math.min(room / across, widest);
+      // How far the row's ends stand from the room's: a slip may use it.
+      final ends = (room - place * across) / 2 + margin;
+      for (final twoHeights in [false, true]) {
+        final slip = twoHeights
+            ? math.min(2 * place - Space.xs, place + 2 * ends)
+            : math.min(room / across, place + 2 * ends);
+        final share = (slip - padding) / widestWord;
+        if (share < _leastShare && !(across == 2 && twoHeights)) continue;
         // The last hair is left out, so a word never meets its slip's edge.
         final fitted = share >= 1 ? 1.0 : math.max(0, share) * 0.99;
         // A name that needs more than a house keeps its place.
-        final least = math.min(place, widestWord * fitted + padding);
-        final width = math.max(math.min(place, widest), least);
+        final width = twoHeights
+            ? place
+            : math.max(place, math.min(slip, widestWord * fitted + padding));
         final rows = (houses / across).ceil();
         return StreetPlan(
           across: across,
           place: width,
-          house: rows >= lowRows ? math.min(width, low) : width,
+          house: rows >= lowRows ? math.min(place, low) : place,
           nameSize: nameSize * fitted,
+          slip: twoHeights ? slip : width,
+          twoHeights: twoHeights,
         );
       }
     }
@@ -116,6 +136,7 @@ class StreetPlan {
       place: room,
       house: math.min(room, widest),
       nameSize: nameSize,
+      slip: room,
     );
   }
 }
@@ -154,23 +175,28 @@ class _FriendStreetState extends State<FriendStreet> {
   final _leaving = <int, (int, StreetFriend)>{};
   final _timers = <Timer>[];
 
-  /// The house width whose pictures are asked for.
+  /// The room the pictures were asked for.
   double? _ready;
 
-  /// Every house, light and sign at [width], ahead of whoever sits down next:
-  /// a friend's sign is never fetched at that moment.
-  void _makeReady(double width) {
-    if (_ready == width) return;
-    _ready = width;
+  /// Every house, light and sign, ahead of whoever sits down next: a friend's
+  /// sign is never fetched at that moment. At the size on show first, then at
+  /// the sizes a longer street has, so none is decoded as a friend sits down.
+  void _makeReady(double room, double house) {
+    if (_ready == room) return;
+    _ready = room;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final skin = context.skin;
       unawaited(
         precacheArt(
-          FriendHouse.pictures(context.skin, width),
+          [
+            for (final width in [house, StreetPlan.widest, room / 5])
+              ...FriendHouse.pictures(skin, width),
+          ],
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           bundle: DefaultAssetBundle.of(context),
           paced: true,
-          stop: () => !mounted || _ready != width,
+          stop: () => !mounted || _ready != room,
         ),
       );
     });
@@ -247,8 +273,9 @@ class _FriendStreetState extends State<FriendStreet> {
           widestWord: widestWord,
           nameSize: style.fontSize!,
           padding: _Place.slipPad.horizontal + Space.xxs,
+          margin: Space.gutter - Space.xxs,
         );
-        _makeReady(plan.house);
+        _makeReady(room.maxWidth, plan.house);
         final rows = Column(
           spacing: Space.xs,
           children: [
@@ -303,30 +330,31 @@ class _StreetRow extends StatelessWidget {
   final StreetPlan plan;
   final HouseLight Function(StreetFriend? friend) lightOf;
 
-  /// The ground's strip, and how far the slips hang into it.
-  static const _ground = 14.0;
-
   @override
   Widget build(BuildContext context) {
     var tallest = 0.0;
     for (var k = 0; k < places.length; k++) {
       tallest = math.max(tallest, FriendHouse.heightFor(plan.house, _shape(k)));
     }
+    // This phone's own slip, with its "You", is one of the lower ones.
+    final own = places.indexWhere((f) => f?.own ?? false);
+    bool low(int k) => plan.twoHeights && (own < 0 ? k : k - own + 1).isOdd;
+    var drop = 0.0;
+    for (final (k, friend) in places.indexed) {
+      if (!plan.twoHeights || low(k) || friend == null) continue;
+      drop = math.max(drop, _Place.slipHeight(context, friend, plan));
+    }
     return Stack(
       clipBehavior: Clip.none,
       children: [
         // Reaches past the screen's margins: the street goes on.
         Positioned(
-          left: -Space.xl,
-          right: -Space.xl,
+          left: -Space.gutter,
+          right: -Space.gutter,
           top: tallest - Space.xxs,
-          height: _ground,
-          child: DecoratedBox(
-            decoration: deckledPaper(
-              context,
-              fill: context.skin.night.panel,
-              id: (#street, index),
-            ),
+          bottom: 0,
+          child: CustomPaint(
+            painter: _GroundPaint(context.skin.night.panel, seed: index),
           ),
         ),
         Row(
@@ -343,6 +371,7 @@ class _StreetRow extends StatelessWidget {
                   shape: _shape(k),
                   plan: plan,
                   street: tallest,
+                  drop: low(k) ? drop : 0,
                 ),
               ),
           ],
@@ -354,6 +383,41 @@ class _StreetRow extends StatelessWidget {
   int _shape(int k) => (index + k) % FriendHouse.shapes;
 }
 
+/// The ground the houses stand on: torn along its top, and gone into the
+/// village under the names.
+class _GroundPaint extends CustomPainter {
+  const _GroundPaint(this.color, {required this.seed});
+
+  final Color color;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final torn = math.Random(seed);
+    final edge = Path()..moveTo(0, size.height);
+    for (var x = 0.0; x < size.width; x += 9 + torn.nextDouble() * 9) {
+      edge.lineTo(x, torn.nextDouble() * Space.xxs);
+    }
+    edge
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color, color.withValues(alpha: 0)],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GroundPaint old) =>
+      color != old.color || seed != old.seed;
+}
+
 class _Place extends StatelessWidget {
   const _Place({
     required this.friend,
@@ -361,6 +425,7 @@ class _Place extends StatelessWidget {
     required this.shape,
     required this.plan,
     required this.street,
+    required this.drop,
   });
 
   final StreetFriend? friend;
@@ -370,6 +435,33 @@ class _Place extends StatelessWidget {
 
   /// How tall the row's tallest house is: every foot stands there.
   final double street;
+
+  /// How much lower the name hangs ([StreetPlan.twoHeights]).
+  final double drop;
+
+  /// How tall [friend]'s slip is in [plan], the gap under it included.
+  static double slipHeight(
+    BuildContext context,
+    StreetFriend friend,
+    StreetPlan plan,
+  ) {
+    final type = context.skin.typography;
+    double tall(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout(maxWidth: plan.slip - slipPad.horizontal);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    return tall(friend.name, type.name.copyWith(fontSize: plan.nameSize)) +
+        (friend.practice ? tall(TableCopy.practice, type.tag) : 0) +
+        slipPad.vertical +
+        Space.xxs;
+  }
 
   static const slipPad = EdgeInsets.symmetric(
     horizontal: Space.xs,
@@ -399,7 +491,7 @@ class _Place extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: Space.xxs),
+          SizedBox(height: Space.xxs + drop),
           if (friend != null)
             AnimatedOpacity(
               duration: Motion.within(context, Motion.quick),
@@ -409,30 +501,35 @@ class _Place extends StatelessWidget {
                 HouseLight.dimmed => 1 - (1 - skin.dimmed) / 6,
                 HouseLight.out => 0,
               },
-              child: Column(
-                children: [
-                  PaperPiece(
-                    part: PaperPart.tag,
-                    id: friend.name,
-                    child: Padding(
-                      padding: slipPad,
-                      child: Column(
-                        children: [
-                          FitWords(
-                            friend.name,
-                            textAlign: TextAlign.center,
-                            style: skin.typography.name.copyWith(
-                              color: ink,
-                              fontSize: plan.nameSize,
+              child: OverflowBox(
+                fit: OverflowBoxFit.deferToChild,
+                maxWidth: math.max(plan.slip, plan.place),
+                alignment: Alignment.topCenter,
+                child: Column(
+                  children: [
+                    PaperPiece(
+                      part: PaperPart.tag,
+                      id: friend.name,
+                      child: Padding(
+                        padding: slipPad,
+                        child: Column(
+                          children: [
+                            FitWords(
+                              friend.name,
+                              textAlign: TextAlign.center,
+                              style: skin.typography.name.copyWith(
+                                color: ink,
+                                fontSize: plan.nameSize,
+                              ),
                             ),
-                          ),
-                          if (friend.practice) PracticeTag(ink: ink),
-                        ],
+                            if (friend.practice) PracticeTag(ink: ink),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (friend.own) YouTag(ink: ink),
-                ],
+                    if (friend.own) YouTag(ink: ink),
+                  ],
+                ),
               ),
             ),
         ],

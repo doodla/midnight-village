@@ -76,6 +76,8 @@ class AtTableView extends StatelessWidget {
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
+    final full =
+        lobby.players.where((p) => !p.practice).length >= lobby.maxPlayers;
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
     // is asked while a deal or a leave is on its way.
@@ -118,7 +120,9 @@ class AtTableView extends StatelessWidget {
                 ),
               _JoinCard(
                 code: lobby.code,
-                link: link,
+                // With every place taken there is nobody to scan it: the code
+                // alone, and the room is the street's.
+                link: full ? null : link,
                 onShare: onShare,
                 headline: host,
                 // Set for a number there is more to show (the places, the

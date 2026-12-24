@@ -56,6 +56,22 @@ void _expectAllInView(WidgetTester tester, {required int players}) {
 }
 
 void main() {
+  testWidgets('a full table shows its code without the picture to scan: '
+      'nobody can join it; one place free, the picture is there', (
+    tester,
+  ) async {
+    for (final (places, pictures) in [
+      (9, findsNothing),
+      (10, findsOneWidget),
+    ]) {
+      final body = v2Lobby('detail_auto_deck_9')..['max_players'] = places;
+      final setup = await _pumpAt(tester, const Size(390, 844), body, 'Ana');
+      expect(find.byType(QrPicture), pictures);
+      expect(find.text(body['code'] as String), findsOneWidget);
+      await setup.close(tester);
+    }
+  });
+
   testWidgets('six at 390 x 844: the rows, the deck and Deal in view', (
     tester,
   ) async {

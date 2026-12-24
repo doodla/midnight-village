@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/you_tag.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/features/lobby/presentation/friend_street.dart';
@@ -90,12 +92,72 @@ void main() {
           expect(plan.nameSize, greaterThanOrEqualTo(16 * 0.86));
           expect(
             word * plan.nameSize / 16 + 20,
-            lessThanOrEqualTo(plan.place + 0.5),
+            lessThanOrEqualTo(plan.slip + 0.5),
           );
           expect(plan.house, lessThanOrEqualTo(plan.place));
         }
       }
     });
+  });
+
+  testWidgets('ten long names on a narrow phone: at least three houses to a '
+      'row, no two slips touch and none leaves the screen', (tester) async {
+    const long = [
+      'Christopher', 'Maximiliano', 'Rosalind Fairweather', 'Esmeralda', //
+      'Bartholomew', 'Ida', 'Wolfgang Amadeus', 'Penelope', 'Jo', 'Theodora',
+    ];
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (var own = 0; own < 10; own++) {
+      await pumpSkinned(
+        tester,
+        SizedBox(
+          width: 312,
+          child: FriendStreet(
+            fewest: 3,
+            friends: [
+              for (final (i, name) in long.indexed)
+                StreetFriend(
+                  id: i,
+                  name: name,
+                  token: TokenId.values[i],
+                  own: i == own,
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final rows = <double, int>{};
+      for (final e in find.byType(FriendHouse).evaluate()) {
+        final foot = tester.getRect(find.byWidget(e.widget)).bottom;
+        rows[foot] = (rows[foot] ?? 0) + 1;
+      }
+      expect(rows.values, everyElement(greaterThanOrEqualTo(3)));
+      final slips = [
+        for (final e in [
+          ...find.byType(PaperPiece).evaluate(),
+          ...find.byType(YouTag).evaluate(),
+        ])
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(slips.length, greaterThanOrEqualTo(11));
+      for (final (i, slip) in slips.indexed) {
+        expect(slip.left, greaterThanOrEqualTo(0));
+        expect(slip.right, lessThanOrEqualTo(360));
+        for (final other in slips.skip(i + 1)) {
+          final both = slip.intersect(other);
+          final inside =
+              slip.contains(other.center) || other.contains(slip.center);
+          expect(
+            inside || both.width <= 0.5 || both.height <= 0.5,
+            isTrue,
+            reason: 'own $own: $slip on $other',
+          );
+        }
+      }
+    }
   });
 
   testWidgets('a friend here has a lit window and their name; a seat waited '
