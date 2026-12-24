@@ -27,8 +27,8 @@ PLANTS: tuple[Break, ...] = (
         edits=(
             Edit(
                 "frontend/lib/features/game/presentation/shell/vote_screen.dart",
-                "      if (mounted) EndBoardArt.warm(context);\n",
-                "      if (!mounted) EndBoardArt.warm(context);\n",
+                "      then: EndBoardArt.warm,\n",
+                "      then: (_) {},\n",
             ),
         ),
         tests=(

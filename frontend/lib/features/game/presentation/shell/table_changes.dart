@@ -7,9 +7,11 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
+import 'vote_stands.dart';
 
 typedef ReadyArt =
     List<(ArtImage, Size)> Function(
@@ -260,69 +262,6 @@ abstract final class TableChanges {
     ],
   );
 
-  /// [voteOpens] with the board, the cobbles and the light standing: what
-  /// the talk has on the board folds flat from the bottom up and the vote's
-  /// rows stand up behind it, one wave; the banner turns over, and the
-  /// button becomes the vote's as it does. No sky: the board covers it.
-  static const voteStands = PhaseChange(
-    'vote_opens',
-    lasts: Motion.ballotOpens,
-    stands: [ScreenPart.ground, ScreenPart.body, ScreenPart.board],
-    beats: [
-      Beat.leave(
-        length: Motion.fold,
-        parts: [Marked(upward: true, within: Motion.ballotWithin)],
-        move: PartMove.fold,
-        curve: Motion.fall,
-      ),
-      Beat.land(
-        at: Motion.ballotStand,
-        length: Motion.cardStand,
-        parts: [Marked(upward: true, within: Motion.ballotWithin)],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.leave(
-        length: Motion.fold,
-        parts: [ScreenPart.header],
-        move: PartMove.fold,
-        curve: Motion.fall,
-      ),
-      Beat.land(
-        at: Motion.fold,
-        length: Motion.cardStand,
-        parts: [ScreenPart.header],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.leave(
-        at: Motion.ballotButton,
-        length: Motion.fold,
-        parts: [ScreenPart.foot],
-        move: PartMove.fold,
-        curve: Motion.fall,
-        reshape: true,
-      ),
-      Beat.land(
-        at: Motion.ballotButton,
-        length: Motion.reshape,
-        parts: [ScreenPart.foot],
-        curve: Motion.turnOfSky,
-        reshape: true,
-      ),
-      Beat.leave(
-        at: Motion.ballotButton,
-        length: Motion.wordsTurn,
-        parts: [ScreenPart.words],
-      ),
-      Beat.land(
-        at: Motion.ballotWords,
-        length: Motion.wordsTurn,
-        parts: [ScreenPart.words],
-      ),
-    ],
-  );
-
   /// The vote ending (the vote to the end board): dusk. The vote's parts tip
   /// flat; the sun sets behind the roofs and the sky reddens (`SkyStage`). The
   /// end board stands as one piece in front of the village, which goes as one
@@ -444,10 +383,18 @@ abstract final class TableChanges {
   ];
 
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.dawn);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.dawn,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _nightSky(BuildContext context, Animation<double> clock) =>
-      SkyStage(clock: clock, turn: SkyTurn.nightfall);
+      SkyStage(
+        clock: clock,
+        turn: SkyTurn.nightfall,
+        homes: VillageScope.homesOf(context),
+      );
 
   static Widget _afternoonSky(BuildContext context, Animation<double> clock) =>
       SkyStage(clock: clock, turn: SkyTurn.afternoon);
@@ -462,12 +409,22 @@ abstract final class TableChanges {
   static Widget _nightSkyOnBoard(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.ground);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.ground,
+    homes: VillageScope.homesOf(context),
+  );
 
   static Widget _nightSkyOnWait(
     BuildContext context,
     Animation<double> clock,
-  ) => SkyStage(clock: clock, turn: SkyTurn.nightfall, home: MoonHome.backdrop);
+  ) => SkyStage(
+    clock: clock,
+    turn: SkyTurn.nightfall,
+    home: MoonHome.backdrop,
+    homes: VillageScope.homesOf(context),
+  );
 
   static const all = <TableChange>[
     TableChange(

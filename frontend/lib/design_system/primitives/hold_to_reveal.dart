@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../copy/copy.dart';
@@ -47,7 +48,8 @@ class HoldPress extends InheritedWidget {
 /// less room).
 ///
 /// - The face shows [holdDelay] after the press and hides on release, however
-///   long it is held (no cap: spec section 8).
+///   long it is held (no cap: spec section 8); let go of before it was ever
+///   drawn (a busy phone), it is drawn, up for a moment, and goes.
 /// - [onRevealed] fires the moment the face shows: a reveal counts then (it
 ///   learns the `hold` cue and opens gates), with no minimum time up (owner,
 ///   8 December 2026: once they see it, allow them to ready up). The face is
@@ -166,6 +168,15 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// The finger holding the card: once its face is up, only its own events
   /// end the hold.
   int? _finger;
+  var _landed = Duration.zero;
+
+  /// The frames still to draw before a held face has been seen at all, and
+  /// whether the finger has already let go of it.
+  var _undrawn = 0;
+  var _letGo = false;
+
+  /// The next frame's callback while such a face is still up ([_leave]).
+  int? _leaving;
 
   bool get _visible => _shown != null;
 
@@ -185,6 +196,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _open() {
     if (_covered || _shown == _Shown.opened) return;
+    _stay();
     final wasVisible = _visible;
     setState(() {
       _shown = _Shown.opened;
@@ -213,6 +225,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _stay();
     super.dispose();
   }
 
@@ -234,6 +247,9 @@ class _HoldToRevealState extends State<HoldToReveal>
       _anchor = anchor;
       _showings++;
     });
+    _letGo = false;
+    _stay();
+    if (how == _Shown.held) _countDrawn();
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
@@ -242,6 +258,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _hide() {
     if (!mounted || !_visible) return;
+    _stay();
     setState(() => _shown = null);
     _closePortal();
     widget.onRevealChanged?.call(false);
@@ -249,6 +266,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// Hides while this widget is being rebuilt, without calling setState.
   void _hideQuietly() {
+    _stay();
     _shown = null;
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
@@ -289,8 +307,60 @@ class _HoldToRevealState extends State<HoldToReveal>
     }
   }
 
-  void _release() {
-    if (_shown == _Shown.held) _hide();
+  /// [tap]: the lift says it was no hold after all (the timer took it first).
+  void _release({bool tap = false}) {
+    if (_shown != _Shown.held || _letGo) return;
+    final away =
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed &&
+        WidgetsBinding.instance.lifecycleState != null;
+    _undrawn > 0 && !tap && !away ? _letGo = true : _hide();
+  }
+
+  /// Whether showing it is a turn ([PaperFlip]), not a cut.
+  bool get _turns => widget.inPlace && !MediaQuery.disableAnimationsOf(context);
+
+  /// A hold taken by the lift itself (a phone too busy to open the card under
+  /// the finger) would show and hide its face in one event, never drawn. A
+  /// face let go of before it was drawn is drawn first (a turn's first
+  /// frame is still the back, so two), and stays as long as a card takes to
+  /// turn over, once it is fully turned: a look, not a flash of one frame.
+  void _countDrawn() {
+    final waiting = _undrawn > 0;
+    _undrawn = _turns ? 2 : 1;
+    if (!waiting) _afterFrame();
+  }
+
+  void _afterFrame() {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (--_undrawn > 0) {
+        SchedulerBinding.instance.scheduleFrame();
+        _afterFrame();
+      } else if (_letGo && _shown == _Shown.held) {
+        _leave(
+          HoldToReveal.flip * (_turns ? 2 : 1),
+          GestureBinding.instance.samplingClock.stopwatch()..start(),
+        );
+      }
+    });
+  }
+
+  /// Hides it in the first frame [after] it was drawn. By the frames, not a
+  /// timer: on a slow page a timer runs only when the drawing lets it, and the
+  /// face stayed up a second and more.
+  void _leave(Duration after, Stopwatch drawn) {
+    _leaving = SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _leaving = null;
+      if (_shown != _Shown.held) return;
+      drawn.elapsed >= after ? _hide() : _leave(after, drawn);
+    });
+  }
+
+  void _stay() {
+    if (_leaving case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    _leaving = null;
   }
 
   /// Whether the hold gave up on the finger on the card in place (it slid
@@ -311,13 +381,15 @@ class _HoldToRevealState extends State<HoldToReveal>
   void _fingerOn(PointerDownEvent event) {
     if (_finger != null && _shown == _Shown.held) return;
     _finger = event.pointer;
+    _landed = event.timeStamp;
   }
 
   void _fingerOff(PointerEvent event) {
     if (event.pointer != _finger) return;
     _finger = null;
     if (_gaveUp) setState(() => _gaveUp = false);
-    _release();
+    final held = fingerTime(_landed, event.timeStamp);
+    _release(tap: held > Duration.zero && held < HoldToReveal.holdDelay);
   }
 
   void _lostFocus() {

@@ -31,17 +31,24 @@ import '../perf/perf.dart';
 /// control busy until that screen is up (`Pending.run`). Reads (`GET`) are no
 /// player requests: every screen's fetch heals by itself (`core/healing`).
 final class Door {
-  Door._();
+  Door._([this._wanted]);
 
   /// A door for a test of a service's own parsing, or of a mock's answers.
   @visibleForTesting
-  factory Door.forTest() => Door._();
+  factory Door.forTest([bool Function()? wanted]) => Door._(wanted);
+
+  final bool Function()? _wanted;
 
   var _open = true;
 
+  /// The write may still leave: the player has not taken it back, nor is it
+  /// too old. Asked again after every wait on its way out (the sign-in).
+  bool get wanted => _wanted?.call() ?? true;
+
   /// A write about to leave the phone with this door ([what]:
-  /// "POST /lobbies/").
+  /// "POST /lobbies/"). Throws [NoLongerWanted] when it is not [wanted].
   void require(String what) {
+    if (!wanted) throw const NoLongerWanted();
     if (_open) return;
     final problem =
         '$what was sent with a door that is shut: a request goes out inside '
@@ -54,14 +61,23 @@ final class Door {
   }
 }
 
+/// A write the player no longer wants: it did not leave the phone.
+class NoLongerWanted implements Exception {
+  const NoLongerWanted();
+}
+
 /// How many player requests are out right now. The app does not renew
 /// itself for a new build while one is (`NewBuild`, `reload_rule.dart`);
 /// it looks again when this falls back to none.
 final ValueNotifier<int> playerRequestsOut = ValueNotifier(0);
 
-/// Runs [send] with the door open, and shuts it when [send] is done.
-Future<T> playerRequest<T>(Future<T> Function(Door door) send) async {
-  final door = Door._();
+/// Runs [send] with the door open, and shuts it when [send] is done. A write
+/// leaves only while it is [wanted] (without one: always).
+Future<T> playerRequest<T>(
+  Future<T> Function(Door door) send, {
+  bool Function()? wanted,
+}) async {
+  final door = Door._(wanted);
   // The field recorder: a tap's request, until its answer is applied.
   final perf = Perf.recorder.playerRequestStarted();
   playerRequestsOut.value++;

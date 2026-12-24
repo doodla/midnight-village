@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/domain/end_banner.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 
+import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/outcome_samples.dart';
 
 // The end board's banner (docs/specs/frontend/end-board.md, section 4): every sentence, from the recorded
@@ -15,6 +16,37 @@ EndBanner _banner(String sample, String viewer) {
           )['player_id']
           as int;
   return endBannerOf(GameOutcome.fromJson(results), id);
+}
+
+/// The sentence of seat [seat] (from 0) where [roles] are the cards held at
+/// the end, the seats [hanged] were voted out and [winningTeams] won.
+String _table(
+  List<String> roles, {
+  required Set<int> hanged,
+  required List<String> winningTeams,
+  required int seat,
+}) {
+  String teamOf(String role) => switch (role) {
+    'Werewolf' || 'Minion' => 'werewolf',
+    'Tanner' => 'neutral',
+    _ => 'village',
+  };
+  final results = serverResults(
+    winningTeams: winningTeams,
+    players: [
+      for (final (i, role) in roles.indexed)
+        ResultSeat(
+          (id: i + 1, name: 'P$i'),
+          originalRole: role,
+          team: teamOf(role),
+          won: teamOf(role) == 'neutral'
+              ? hanged.contains(i)
+              : winningTeams.contains(teamOf(role)),
+          eliminatedBy: hanged.contains(i) ? 'vote' : null,
+        ),
+    ],
+  );
+  return endBannerOf(GameOutcome.fromJson(results), seat + 1).spoken;
 }
 
 void main() {
@@ -82,6 +114,75 @@ void main() {
         expect(
           lines.map((l) => l.substring(0, l.indexOf('hanged'))).toSet().length,
           1,
+        );
+      }
+    });
+  });
+
+  group('a Tanner is alone only as the only winner', () {
+    test('another team in winning_teams: "You win."', () {
+      for (final other in ['village', 'werewolf']) {
+        final results = offContractResults(
+          'results_tanner_alone',
+          offContract: true,
+          edit: (results) {
+            results['winning_teams'] = ['tanner', other];
+            for (final p in results['players'] as List) {
+              if ((p as Map)['team'] == other) p['outcome'] = 'win';
+            }
+          },
+        );
+        final dev = (results['players'] as List).cast<Map>().firstWhere(
+          (p) => p['display_name'] == 'Dev',
+        );
+        final banner = endBannerOf(outcomeOf(results), dev['player_id'] as int);
+        expect(banner.spoken, 'Dev hanged. You win.', reason: other);
+        expect(banner.forms, ['Dev hanged. You win.', '1 hanged. You win.']);
+      }
+    });
+
+    test('the village wins too, and another Tanner lives and loses', () {
+      String at(int seat) => _table(
+        [
+          'Hunter',
+          'Werewolf',
+          'Tanner',
+          'Villager',
+          'Tanner',
+          'Robber',
+          'Villager',
+        ],
+        hanged: {1, 2},
+        winningTeams: ['tanner', 'village'],
+        seat: seat,
+      );
+      expect(at(2), 'P1 and P2 hanged. You win.');
+      expect(at(4), 'P1 and P2 hanged. The Tanner wins. You lose.');
+      expect(at(0), 'P1 and P2 hanged. You and the village win.');
+    });
+
+    test('the Werewolf team wins too', () {
+      String at(int seat) => _table(
+        ['Villager', 'Minion', 'Mason', 'Mason', 'Tanner'],
+        hanged: {3, 4},
+        winningTeams: ['tanner', 'werewolf'],
+        seat: seat,
+      );
+      expect(at(4), 'P3 and P4 hanged. You win.');
+      expect(at(1), 'P3 and P4 hanged. You and the Werewolves win.');
+      expect(at(0), 'P3 and P4 hanged. The Tanner wins. You lose.');
+    });
+
+    test('two Tanners hang and both win: neither is alone', () {
+      for (final seat in [1, 2]) {
+        expect(
+          _table(
+            ['Villager', 'Tanner', 'Tanner', 'Werewolf'],
+            hanged: {1, 2},
+            winningTeams: ['tanner'],
+            seat: seat,
+          ),
+          'P1 and P2 hanged. You win.',
         );
       }
     });

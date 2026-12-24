@@ -17,6 +17,7 @@ import '../../../../design_system/primitives/sky_stage.dart';
 import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
@@ -35,6 +36,7 @@ import 'table_changes.dart';
 import 'talk_screen.dart';
 import 'vote_screen.dart';
 import 'waits.dart';
+import 'who_is_home.dart';
 import 'your_card_screen.dart';
 
 /// The app's one place for a table: it shows exactly the screen
@@ -362,19 +364,26 @@ class _TableShellState extends ConsumerState<TableShell>
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  carries: carries,
-                  ahead: ahead,
-                  child: inGame(back: back, portrait: portrait, screen: screen),
+            child: VillageScope(
+              homes: _homes.now(ref, shown, game),
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    carries: carries,
+                    ahead: ahead,
+                    child: inGame(
+                      back: back,
+                      portrait: portrait,
+                      screen: screen,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -386,6 +395,8 @@ class _TableShellState extends ConsumerState<TableShell>
   }
 
   final _next = NextScreen();
+
+  final _homes = WhoIsHome();
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

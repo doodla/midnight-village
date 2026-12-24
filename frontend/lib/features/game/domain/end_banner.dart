@@ -38,7 +38,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
 
   final first = _hanged(deaths);
   final count = _count(deaths);
-  final second = _you(you, teams);
+  final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
+  final second = _you(you, teams, soleWinner: soleWinner);
   final short = you == null
       ? second
       : (you.won ? EndCopy.youWinShort : EndCopy.youLoseShort);
@@ -103,13 +104,14 @@ String _count(Deaths deaths) {
   return EndCopy.hangedCount.fill({'n': n});
 }
 
-String _you(EndSeat? you, List<TeamId> winners) {
+String _you(EndSeat? you, List<TeamId> winners, {required bool soleWinner}) {
   if (winners.isEmpty) return EndCopy.nobodyWins;
   if (you != null && you.won) {
     return switch (you.team) {
       TeamId.village => EndCopy.youWinVillage,
       TeamId.werewolf => EndCopy.youWinWerewolves,
-      TeamId.independent => EndCopy.youWinAlone,
+      TeamId.independent =>
+        soleWinner ? EndCopy.youWinAlone : EndCopy.youWinShort,
     };
   }
   return switch (winners.first) {

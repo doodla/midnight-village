@@ -12,7 +12,7 @@ import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
-import 'package:midnight_village/features/game/presentation/shell/table_changes.dart';
+import 'package:midnight_village/features/game/presentation/shell/vote_stands.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
@@ -409,7 +409,7 @@ void main() {
 
   test('the talk folds and the vote stands as one wave from the bottom up, '
       'the names up within 0.9 s', () {
-    const change = TableChanges.voteStands;
+    const change = voteStands;
     final whole = change.length.inMilliseconds;
     expect(whole, lessThanOrEqualTo(900));
     final rows = [for (var i = 0; i < 10; i++) ScreenPart.row(i)];
