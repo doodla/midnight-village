@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../copy/role_text.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'fit_line.dart';
@@ -150,16 +151,11 @@ class RoleRules extends StatelessWidget {
     String text,
     TextStyle style,
     TextScaler scaler,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textScaler: scaler,
-      textDirection: Directionality.of(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width.ceilToDouble();
-  }
+  ) => SetWords(
+    TextSpan(text: text, style: style),
+    scaler: scaler,
+    direction: Directionality.of(context),
+  ).width.ceilToDouble();
 }
 
 /// A paragraph that never ends on one word alone (a widow): set at the full
@@ -178,15 +174,17 @@ class BalancedText extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final span = TextSpan(text: text, style: style);
-        final painter = TextPainter(
-          text: span,
-          textScaler: scaler,
-          textDirection: Directionality.of(context),
-        );
+        final room = constraints.maxWidth;
         final width = constraints.hasBoundedWidth
-            ? FitWords.widowFreeWidth(painter, constraints.maxWidth)
+            ? SetWords(
+                span,
+                scaler: scaler,
+                direction: Directionality.of(context),
+              ).ask((
+                #balanced,
+                room,
+              ), (painter) => FitWords.widowFreeWidth(painter, room))
             : null;
-        painter.dispose();
         return Align(
           alignment: AlignmentDirectional.centerStart,
           child: SizedBox(

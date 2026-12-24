@@ -411,13 +411,6 @@ class _TeamLayout {
 
 /// [text] on one line, as large as it is drawn.
 Size _measure(BuildContext context, String text, TextStyle style) {
-  final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final size = painter.size;
-  painter.dispose();
+  final size = SetWords.of(context, text, style).size;
   return Size(size.width.ceilToDouble(), size.height.ceilToDouble());
 }

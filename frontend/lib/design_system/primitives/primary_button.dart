@@ -6,6 +6,7 @@ import '../copy/copy.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -172,17 +173,8 @@ class PrimaryButton extends StatefulWidget {
   }
 
   /// [text] set on one line in [style] on this phone.
-  static Size _lineOf(BuildContext context, String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final size = painter.size;
-    painter.dispose();
-    return size;
-  }
+  static Size _lineOf(BuildContext context, String text, TextStyle style) =>
+      SetWords.of(context, text, style).size;
 
   static double _detailLineOf(BuildContext context) => _lineOf(
     context,

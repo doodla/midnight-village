@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
