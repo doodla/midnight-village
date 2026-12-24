@@ -67,6 +67,8 @@ const Paper = (() => {
     textDirty = true;
   }
 
+  // The fair test: as if nothing had been made before. Words go, and with `pictures` the sheets are sent to the graphics chip again.
+  function forget(pictures) { clearWords(); textDirty = true; if (pictures) src.forEach((im, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); }); }
   const TW = 2048;
   function clearWords() { words = {}; tx = ty = th = 0; tc.clearRect(0, 0, TW, TW); }
   // A word is drawn once, at the largest size it is ever shown, then it is one more piece of paper.
@@ -157,7 +159,7 @@ const Paper = (() => {
       cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
       cv.addEventListener('webglcontextrestored', () => { build(); onLost(); });
     },
-    size, word, at, sky(a, b, c) { skyE[0] = a; skyE[1] = b; skyE[2] = c; }, rect, nine, cast, begin, end, project, cam, view, env, F,
+    size, word, forget, at, sky(a, b, c) { skyE[0] = a; skyE[1] = b; skyE[2] = c; }, rect, nine, cast, begin, end, project, cam, view, env, F,
     get quads() { return n; },
     chip() { const x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); },
   };

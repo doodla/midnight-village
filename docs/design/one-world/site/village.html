@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>One village trial</title>
-<meta name="claude:search" content="A playable trial of a night in a paper village: a table of made-up friends, night falls, you look at your card, carry a lantern to one house, dawn comes and everyone talks. One continuous cut-paper scene in indigo, bone and red, about a minute long. At the end it says how smoothly it ran on this phone.">
+<meta name="claude:search" content="A playable trial of a night in a paper village: the notice board on the square, five or ten players, night falls, you look at your card, carry a lantern to one house, dawn comes, everyone talks, and you vote with a rope. One continuous cut-paper scene in indigo, bone and red, about a minute long. At the end it says how smoothly it ran on this phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 @font-face{font-family:Gloock;src:url(a/Gloock-Regular.ttf)}
@@ -19,18 +19,20 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #end{position:absolute;left:16px;right:16px;bottom:20px;background:#e9e2d0;color:#14172f;padding:20px 20px 18px;border-radius:3px;box-shadow:5px 6px 0 #07091a;transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .3s}
 #end[hidden]{display:block;transform:translateY(130%);opacity:0;visibility:hidden}
-#end h1{font:400 25px/1.15 Gloock,Georgia,serif;margin:0 0 14px;word-spacing:.1em}
+#end h1{font:400 25px/1.15 Gloock,Georgia,serif;margin:0 0 6px;word-spacing:.1em}
+#fine{margin:0 0 14px;font-size:15px;color:#3b3f5c}
 #end div{display:flex;gap:10px}
-#end button{flex:1;min-height:48px;border:0;border-radius:3px;font:600 16px Figtree,system-ui,sans-serif;background:#14172f;color:#e9e2d0;cursor:pointer}
-#end button:first-child{background:#e3a13a;color:#14172f}
+#end button{flex:1;touch-action:manipulation;min-height:48px;border:0;border-radius:3px;font:600 16px Figtree,system-ui,sans-serif;background:#14172f;color:#e9e2d0;cursor:pointer}
+#again{background:#e3a13a;color:#14172f}
+#test{width:100%;margin-top:10px;background:none!important;color:#14172f!important;border:1px solid #bfb69f!important}
 #end textarea{width:100%;height:130px;margin-top:12px;font:500 13px/1.4 ui-monospace,monospace;border:1px solid #bfb69f;background:#f3eee1;color:#14172f}
 #end button:focus-visible{outline:3px solid #80241e;outline-offset:2px}
 </style></head><body>
 <main id="stage">
   <canvas id="c" aria-hidden="true"></canvas>
   <div id="spoken"></div><p id="say" role="status" aria-live="polite"></p>
-  <div id="wait">Midnight Village<small id="waitsay">Setting the table</small></div>
-  <section id="end" data-meter="off" hidden aria-label="How it ran"><h1 id="line"></h1><div><button id="copy">Copy details</button><button id="again">Play again</button></div><textarea id="raw" hidden readonly aria-label="Details"></textarea></section>
+  <div id="wait">Midnight Village<small id="waitsay">Hanging the board</small></div>
+  <section id="end" data-meter="off" hidden aria-label="How it ran"><h1 id="line"></h1><p id="fine"></p><div><button id="again">Play again</button><button id="copy">Copy details</button></div><button id="test">Speed test, 20 seconds</button><textarea id="raw" hidden readonly aria-label="Details"></textarea></section>
 </main>
 <script src="atlas.js"></script><script src="meter.js"></script><script src="paper.js"></script><script src="world.js"></script>
 </body></html>

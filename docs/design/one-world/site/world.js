@@ -1,4 +1,4 @@
-// One village, one camera. The table, the houses, the friends and the cards are the same objects from
+// One village, one camera. The board, the houses, the signs and the cards are the same objects from
 // the first picture to the last; only the camera and the light travel.
 {
 const P = Paper, { rect, nine, at, cast, word, cam, view, env } = P, A = ATLAS;
@@ -23,7 +23,7 @@ function to(o, props, ms = 400, ease = E.out, delay = 0) {
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, still.matches ? Math.min(ms, 300) : ms));
 // The meter runs exactly while something moves; a rest is not counted.
-let moment = 'table', metered = null;
+let moment = 'arrive', metered = null;
 function phase(name) { moment = name; if (metered) { meter.end(metered); meter.start((metered = name)); } }
 function wake() { dirty = true; if (!running) { running = true; last = 0; meter.start((metered = moment)); requestAnimationFrame(frame); } }
 function frame(ts) {
@@ -52,80 +52,85 @@ const LIGHTS = {
   night: { amb: [0.42, 0.45, 0.74], a: hex('#10122c'), b: hex('#1f2250'), c: hex('#34376f'), far: hex('#3a3f78'), mid: hex('#292d5e'), near: hex('#1e2149'), ground: hex('#272b5a'), sx: -0.6, sy: -0.75, shade: 0.6, lamp: 1.5 },
   day: { amb: [1.04, 0.97, 0.95], a: hex('#8f87b4'), b: hex('#d9b3ae'), c: hex('#f6cf9f'), far: hex('#b99bb0'), mid: hex('#8c7a9f'), near: hex('#6b6190'), ground: hex('#9a86a0'), sx: 0.6, sy: -0.75, shade: 0.34, lamp: 0 },
 };
+LIGHTS.vote = { ...LIGHTS.day, amb: [0.98, 0.86, 0.86], a: hex('#6d6390'), b: hex('#b98797'), c: hex('#eea77c'), sx: 0.75, sy: -0.5, shade: 0.42 };
 const L = { from: 'dusk', to: 'dusk', t: 1 }, now = {};
 const mix = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t : a.map((v, i) => v + (b[i] - v) * t));
 function light() { const a = LIGHTS[L.from], b = LIGHTS[L.to]; for (const k in a) now[k] = mix(a[k], b[k], L.t); }
 const lightTo = (name, ms) => { L.from = L.to; L.to = name; L.t = 0; return to(L, { t: 1 }, ms, E.soft); };
 
-// ---- the objects
-// The table's size comes from the address (#table-3 to #table-10; five by default), long names with #long-10.
-const asked = /^#(table|long)-(\d+)$/.exec(location.hash) || [], K = Math.max(3, Math.min(10, +asked[2] || 5)) - 1;
-const NAMES = (asked[1] === 'long' ? ['Christabelle', 'Bartholomew', 'Maximiliana', 'Anne-Sophie', 'Konstantinos', 'Evangeline', 'Montgomery', 'Wilhelmina', 'Bartholomeus'] : ['Ben', 'Cleo', 'Dev', 'Esme', 'Rosa Maria', 'Maximilian', 'Finn', 'Gus', 'Hana']).slice(0, K);
-const SIGNS = ['t_key', 't_moth', 't_bell', 't_thorn', 't_broom', 't_kettle', 't_hare', 't_scythe', 't_teapot'];
+// ---- who plays
+const FIVE = [['Ben', 'hare'], ['Cleo', 'key'], ['Dev', 'scythe'], ['Esme', 'bell']];
+const TEN = [['Maximiliano', 'hare'], ['Jo', 'key'], ['Esmeralda', 'scythe'], ['Bartholomew', 'bell'], ['Ida', 'crow'], ['Rosalind Fairweather', 'thorn'], ['Gus', 'lantern'], ['Wolfgang', 'broom'], ['Penelope', 'kettle']];
 const ROLE = { seer: 'Seer', robber: 'Robber', werewolf: 'Werewolf', troublemaker: 'Troublemaker', insomniac: 'Insomniac', villager: 'Villager', minion: 'Minion', hunter: 'Hunter', drunk: 'Drunk', mason: 'Mason', tanner: 'Tanner', doppelganger: 'Doppelganger' };
 const PLURAL = { werewolf: 'Werewolves', villager: 'Villagers', mason: 'Masons' };
-// Your own Seer apart: every other card on the table, the friends' first, the three center cards last.
-const REST = { 2: ['werewolf', 'robber', 'werewolf', 'insomniac', 'villager'], 4: ['werewolf', 'robber', 'villager', 'troublemaker', 'werewolf', 'insomniac', 'villager'], 7: ['werewolf', 'robber', 'villager', 'troublemaker', 'minion', 'hunter', 'drunk', 'werewolf', 'insomniac', 'villager'], 9: ['werewolf', 'robber', 'mason', 'troublemaker', 'minion', 'hunter', 'drunk', 'mason', 'tanner', 'werewolf', 'insomniac', 'villager'] };
-const POOL = REST[K] || [...REST[9].filter((x) => x !== 'mason').slice(0, K), 'werewolf', 'insomniac', 'villager'];
-const CENTER = POOL.slice(K), INPLAY = [...new Set(['seer', ...POOL])].sort((a, b) => Object.keys(ROLE).indexOf(a) - Object.keys(ROLE).indexOf(b));
+// Every card but your own Seer: the friends' first, the three center cards last.
+const DEALT = { 4: ['werewolf', 'robber', 'villager', 'troublemaker', 'werewolf', 'insomniac', 'villager'], 9: ['werewolf', 'robber', 'mason', 'troublemaker', 'minion', 'hunter', 'drunk', 'mason', 'tanner', 'werewolf', 'insomniac', 'villager'] };
+const SPOTS = ['Left', 'Middle', 'Right'], ORDER = Object.keys(ROLE);
+let who, K, NAMES, POOL, CENTER, INPLAY;
 const count = (x) => POOL.filter((y) => y === x).length + (x === 'seer');
-const SPOTS = ['Left', 'Middle', 'Right'];
+function table(n) { who = n === 10 ? TEN : FIVE; K = who.length; NAMES = who.map((w) => w[0]); POOL = DEALT[K]; CENTER = POOL.slice(K); INPLAY = [...new Set(['seer', ...POOL])].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); }
+
+function rectSky(W, H, e0, e1) { // e: height in the sky, 0 at the ground
+  P.rect(0, 0, W, H, null, [1, 1, 1], 1, 3, 0); P.sky(e0, e1, -cam.y * 0.3);
+}
+// ---- where everything is: one board, and on it one fixed place for every friend, all game long.
+// The camera's near view is the phone's own measure (411 wide), so a place is said as it is seen there.
 const node = (o) => ({ x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, rz: 0, a: 1, h: 3, ...o });
-// ---- where everything goes: said in the phone's own measure (411 wide), then set back into the deep box
 const place = (x, y, s, z, c) => { const d = (P.F + z - c.z) / P.F; return { x: c.x + (x - 205.5) * d, y: c.y + (y - view.h / 2) * d, z, s: s * d }; };
+const W0 = (x, y) => ({ x: x - 205.5, y: y - view.h / 2 });
 let lay;
+// A name keeps every letter: two words may take two lines, a long one is set smaller.
+function fitName(name, room, size) {
+  const w = (s) => T(s, G, size, 1.3).w;
+  let lines = w(name) <= room ? [name] : name.includes(' ') ? [name.slice(0, name.lastIndexOf(' ')), name.slice(name.lastIndexOf(' ') + 1)] : [name];
+  return { lines, k: Math.min(1, room / Math.max(...lines.map(w))), size };
+}
 function layout() {
-  const H = view.h, w0 = NAMES.map((n) => T(n, G, 17, 1.6).w + 34);
-  // Rows of friends in seat order: as few as hold every name whole.
-  let rows, ts = 1;
-  const split = (r) => { const out = []; let i = 0; for (let q = 0; q < r; q++) { const n = Math.floor((K - i) / (r - q)); out.push(Array.from({ length: n }, (_, j) => i + j)); i += n; } return out; };
-  search: for (ts of [1, 0.86, 0.72]) for (let r = 1; r <= 3; r++) { rows = split(r); if (rows.every((l) => l.length <= 5 && l.reduce((a, i) => a + w0[i] * ts + 5, 0) <= 405)) break search; }
-  const R = rows.length, xs = [], row = [];
-  rows.forEach((l, q) => { const free = Math.max(3, (411 - l.reduce((a, i) => a + w0[i] * ts, 0)) / (l.length + 1)); let x = free; for (const i of l) { xs[i] = x + (w0[i] * ts) / 2; row[i] = q; x += w0[i] * ts + free; } });
-  const fs = [1, 0.8, 0.62][R - 1], each = (f) => NAMES.map((_, i) => f(i, row[i], R - 1 - row[i])), sag = (i) => (R === 1 && K > 2 ? 28 * ((xs[i] - 205.5) / 150) ** 2 : 0);
-  // standing at the table
-  const c0 = { x: 0, y: 0, z: 0 }, yT = H / 2 + 68, stepT = R > 1 ? Math.min(100, (yT - 96 - 96 * fs) / (R - 1)) : 0;
-  const table = each((i, q, b) => ({ tag: place(xs[i], yT + sag(i) - b * stepT, ts, -6 + b, c0), body: place(xs[i], yT + sag(i) - b * stepT + (b ? 20 : 46), fs, 30 + b * 30, c0) }));
-  // the houses at night, the three center cards under them, all above the button
-  const top = 122, room = H - 100 - 86 - 40 - top, pitch = Math.min(338, room / R), hh = pitch - (R > 1 ? 12 : 38), y0 = top + Math.min(46, (room - pitch * R) * 0.35), foot = (q) => y0 + pitch * (q + 1) - 34;
-  const cy = foot(R - 1) + 34 + 38 + 40, nightCam = { x: 0, z: 300, y: 98 - ((cy - H / 2) * 690) / 1000 }, ch = Math.min(84, hh * 0.38);
-  const night = each((i, q, b) => { const u = A['house' + (i % 4)], z = 700 + b * 110, f = foot(q); return { house: place(xs[i], f, hh / ((128 * u[4]) / u[3]), z, nightCam), card: place(xs[i], f - ch / 2 - 3, ch / 58.8, z - 50, nightCam), tag: place(xs[i], f + 17, ts, z - 60, nightCam) }; });
-  const ground = night[K - 1].house.y;
-  // your card, held up to the sky: the friends' names clear of the button
-  const low = night[K - 1].tag, cardCam = { x: 0, z: 0, y: low.y - ((H - 122 - H / 2) * (P.F + low.z)) / P.F };
-  // the talk: button, letter, roles, friends, from the bottom up
-  const per = INPLAY.length > 6 ? 4 : 3, dr = Math.ceil(INPLAY.length / per), slipH = dr > 2 ? 62 : 74, yE = H - 148, yD = yE - 50 - slipH / 2, z = 235, dayY = yD - (dr - 1) * slipH - slipH / 2 - 22;
-  const talkCam = { x: 0, z, y: 124 - ((yD - ((dr - 1) * slipH) / 2 - H / 2) * (P.F - z)) / P.F }, stepD = R > 1 ? Math.min(92, (dayY - 100 - 96 * fs) / (R - 1)) : 0;
-  const day = each((i, q, b) => ({ tag: place(xs[i], dayY + (R === 1 ? sag(i) * 0.2 : 0) - b * stepD, ts, -6 + b, talkCam), body: place(xs[i], dayY + 26 - b * stepD, fs * (R === 1 ? 1.25 : 1), 30 + b * 30, talkCam) }));
-  const slips = INPLAY.map((role, i) => { const q = Math.floor(i / per), n = Math.min(per, INPLAY.length - q * per), dx = per === 4 ? 98 : 104; return place(205.5 + ((i % per) - (n - 1) / 2) * dx, yD - (dr - 1 - q) * slipH, slipH / 58, -4 - q * 3, talkCam); });
-  lay = { R, row, ts, fs, table, night, nightCam, cardCam, talkCam, day, slips, ground, cy, foot, hh, letter: place(205.5, yE, 0.9 * 1.3, -40, talkCam), feet: [...new Set(row)].map((q) => { const i = row.indexOf(q); return [night[i].house.y, night[i].house.z]; }), mineRoom: H - 91 - (cy + 44) };
+  const H = view.h, T0 = 100, B0 = H - 104, L0 = 14, R0 = 397, e = 14, top = T0 + e + 8, low = B0 - e - 6;
+  const cols = K > 4 ? 3 : 2, rows = Math.ceil(K / cols), cw = (R0 - L0 - 2 * e - 6) / cols, size = K > 4 ? 17 : 21;
+  const per = INPLAY.length > 6 ? 4 : 3, dr = Math.ceil(INPLAY.length / per), slipH = dr > 2 ? 53 : 72, noteH = 48, lowH = Math.max(128, dr * slipH + noteH + 8), split = low - lowH;
+  const fits = NAMES.map((name) => fitName(name, cw - 18, size)), ths = Array.from({ length: rows }, (_, q) => Math.max(...fits.slice(q * cols, (q + 1) * cols).map((f) => f.lines.length)) * size * 1.02 + 7), sum = ths.reduce((a, b) => a + b, 0);
+  const room = Math.min(134, (split - top - sum) / rows - 7), y0 = top + (split - top - sum - rows * (room + 7)) / 2, ys = ths.map((_, q) => y0 + ths.slice(0, q).reduce((a, b) => a + b + room + 7, 0));
+  const places = NAMES.map((name, i) => {
+    const q = Math.floor(i / cols), n = Math.min(cols, K - q * cols), cx = 205.5 + ((i % cols) - (n - 1) / 2) * cw, y = ys[q], rh = room + ths[q] + 7;
+    const f = fits[i], lh = size * 1.02, th = f.lines.length * lh + 7, tagY = y + 3 + room + th / 2;
+    const D = Math.min(room - 4, cw - 26, 100), ch = Math.min(room, 116), d = Math.max(27, ch * 0.4);
+    return { ...f, lh, th, tw: Math.max(...f.lines.map((s) => T(s, G, size, 1.3).w)) * f.k + 20, box: [cx - cw / 2 + 3, y, cw - 6, rh], tag: W0(cx, tagY), big: { ...W0(cx, y + 2 + room / 2), d: D }, small: { ...W0(cx, y + 2 + room - d * 0.36), d }, side: { ...W0(cx - ch * 0.42, y + 2 + d * 0.42), d: d * 0.94 }, card: { ...W0(cx, y + 2 + ch / 2 + (room - ch) / 2), s: ch / 58.8 } };
+  });
+  const mid = (split + low) / 2;
+  const slips = INPLAY.map((role, i) => { const q = Math.floor(i / per), n = Math.min(per, INPLAY.length - q * per), dx = per === 4 ? 88 : 104; return { ...W0(205.5 + ((i % per) - (n - 1) / 2) * dx, low - noteH - 6 - dr * slipH + (q + 0.5) * slipH), s: (slipH - 3) / 56 }; });
+  const nearCam = { x: 0, y: 0, z: 0 }, roofTop = 56 - H / 2, farCam = { x: 0, y: roofTop - (158 - H / 2) / 0.8, z: -250 }, cardCam = { x: 0, y: roofTop - (H - 166 - H / 2), z: 0 };
+  // the village, set round the board as the far view sees it
+  const V = (k, x, y, h, z) => ({ k, ...place(x, y, h, z, farCam) }), u = H / 800;
+  const village = [V('tall', 24, 250 * u, 84, 1100), V('low', 108, 232 * u, 72, 1180), V('broad', 196, 224 * u, 74, 1240), V('tall', 286, 232 * u, 80, 1180), V('low', 376, 250 * u, 82, 1100), V('broad', 26, 372 * u, 104, 700), V('tall', 392, 380 * u, 116, 680), V('low', 14, 520 * u, 132, 400), V('broad', 404, 528 * u, 128, 390)];
+  lay = { H, T0, B0, L0, R0, e, top, low, split, mid, places, slips, slipH, nearCam, farCam, cardCam, village, hill: place(0, 236 * u, 1, 1250, farCam), street: place(0, 372 * u, 1, 700, farCam), foot: B0 + 34 - H / 2,
+    center: [0, 1, 2].map((i) => ({ ...W0(202 + i * 72, low - 40), s: 76 / 58.8 })), you: { ...W0(78, low - 48), s: 70 / 58.8 }, youTag: W0(78, low - 5), plate: W0(274, low - 98), note: { ...W0(205.5, low - noteH / 2), s: 1 }, nail: W0(205.5, mid - 10), chips: [W0(120, mid), W0(291, mid)], rest: { ...W0(384, H - 40), z: -4, s: 1.12 } };
 }
-const onTable = (i) => { const a = Math.PI * (1 + (i + 0.5) / K); return { x: Math.cos(a) * 148, y: 128 + Math.sin(a) * 46, s: K > 5 ? 0.72 : 0.92 }; };
-let friends, houses, cards, mine, lantern, env9, deck, moon, sun, ui, title, crows;
+// ---- what there is
+let friends, cards, mine, deck, lantern, moon, sun, crows, title, ui, env9, rope, chips, houses;
 function reset() {
-  tweens.length = 0; hurry = 1;
-  Object.assign(cam, { x: 0, y: 0, z: 0 });
-  Object.assign(L, { from: 'dusk', to: 'dusk', t: 1 });
-  layout();
-  houses = lay.night.map((n) => node({ ...n.house, win: 0.9, lift: 0 }));
-  friends = NAMES.map((name, i) => ({ name, body: node({ ...lay.night[i].house, z: lay.night[i].house.z - 40, s: 1, a: 0 }), tag: node({ ...lay.table[i].tag, a: 0 }), ready: 0 }));
-  const pile = (i) => ({ x: 74 + i * 0.3, y: 118 - i * 0.9, z: -2 });
-  cards = POOL.map((role, i) => node({ ...pile(i), role, rx: 1.05, rz: 0.12, pick: 0 }));
-  mine = node({ ...pile(8), role: 'seer', rx: 1.05, rz: 0.12, pick: 0 });
-  lantern = node({ x: -104, y: 172, z: -1, lit: 1, h: 5 });
-  env9 = node({ ...lay.letter, a: 0, open: 0 });
-  deck = INPLAY.map((role, i) => node({ ...lay.slips[i], rx: 0.18, rz: [-0.03, 0.02, 0.035, 0.03, -0.025, -0.02][i % 6], a: 0, role, n: count(role) }));
-  moon = node({ ...place(285, 170, 0.45, 1200, cam) }); sun = node({ ...place(140, view.h * 0.62, 0.4, 1500, lay.talkCam), a: 0 });
-  crows = [0, 1, 2].map((i) => node({ x: -260 - i * 70, y: -160 - i * 34, z: 400 + i * 90, a: 0 }));
-  title = { a: 0, dy: 0, text: '', next: '' };
-  ui = { a: 0, dy: 40, label: '', sub: '', on: true, press: 0, hold: 0, labels: 0 };
-  picks.length = 0; seen = false; pressed = null; targets = [];
+  tweens.length = 0; hurry = 1; layout();
+  Object.assign(cam, lay.farCam); Object.assign(L, { from: 'dusk', to: 'dusk', t: 1 });
+  houses = lay.village.map((h, i) => ({ ...h, win: 1, light: 1 + (i % 3) }));
+  friends = who.map(([name, sign]) => node({ name, sign: 't_' + sign, a: 0, m: 0, drop: 0, ready: 0, sel: 0, press: 0 }));
+  cards = POOL.map((role, i) => node({ ...W0(205, view.h + 200), role, rz: 0.2, pick: 0, turned: 0 }));
+  mine = node({ ...W0(205, view.h + 200), role: 'seer', pick: 0 });
+  lantern = node({ ...lay.rest, lit: 1, h: 5, r: 190 });
+  env9 = node({ ...lay.note, a: 0, open: 0 });
+  deck = INPLAY.map((role, i) => node({ ...lay.slips[i], rz: [-0.03, 0.02, 0.035, 0.03, -0.025, -0.02][i % 6], a: 0, role, n: count(role) }));
+  rope = node({ ...lay.nail, a: 0, on: 0, tx: lay.nail.x, ty: lay.nail.y, r: 0, sel: 0 });
+  chips = lay.chips.map((c, i) => node({ ...c, a: 0, n: i ? 10 : 5 }));
+  moon = node({ ...place(312, 128, 0.42, 1500, lay.farCam) }); sun = node({ ...place(88, view.h * 0.5, 0.44, 1500, lay.farCam), a: 0 });
+  crows = [0, 1, 2].map((i) => node({ x: -330 - i * 80, y: -120 - i * 34, z: -60 + i * 90, a: 0 }));
+  title = { a: 0, dy: 0, text: '' };
+  ui = { a: 0, dy: 40, label: '', word: '', sub: '', on: true, press: 0, hold: 0, labels: 0 };
+  picks.length = 0; vote = null; seen = false; pressed = null; targets = []; night = false; roping = false;
 }
-const picks = []; let seen = false, targets = [], pressed = null;
+const picks = []; let seen = false, targets = [], pressed = null, vote = null, roping = false;
 const drag = { on: false, x: 0, y: 0, tx: 0, ty: 0 };
 
 // ---- drawing, back to front
-const STARS = Array.from({ length: 26 }, (_, i) => [((i * 197) % 620) - 310, -300 - ((i * 311) % 720), 2.2 + (i % 4) * 0.9]);
+const STARS = Array.from({ length: 30 }, (_, i) => [((i * 197) % 900) - 450, -120 - ((i * 311) % 900), 2 + (i % 4) * 0.8]);
 const box = (u, w) => [-w / 2, (-w * u[4]) / u[3], w / 2, 0];
 function piece(n, u, r, c = WHITE, lit = 1, h = n.h, a = n.a) {
   at(n);
@@ -157,79 +162,6 @@ function card(n, close) {
   word1(ROLE[n.role], G, LONGR(n.role) ? 5.4 : 6.4, nameY);
   if (n.role === 'seer') { word1("See 1 player's card", M, 2.75, 21.9); word1('or 2 center cards.', M, 2.75, 25.6); }
 }
-function tag(n, name, sign, done) {
-  at(n);
-  const t = T(name, G, 17, 1.6), w = t.w + 34, o = cast(n, 2.4 - done * 1.4), c = BONE, x0 = -w / 2;
-  nine(x0, -14, x0 + w, 14, A.tag, 6, SH, n.a * 0.6, 1, 0, o[0], o[1]); nine(x0, -14, x0 + w, 14, A.tag, 6, c, n.a, 0, 0.3);
-  rect(x0 + 4, -11, x0 + 26, 11, A[sign], WHITE, n.a, 0, 0.2);
-  rect(x0 + 28, 5.5 - 17, x0 + 28 + t.w, 5.5 - 17 + t.h, t.u, INK, n.a, 0, 0);
-  if (done > 0) { const k = 11 * (1.5 - done * 0.5), X = x0 + w + 2, Y = -13; rect(X - k, Y - k, X + k, Y + k, A.moon, SH, n.a * done * 0.6, 1, 0, 2, 3); rect(X - k, Y - k, X + k, Y + k, A.moon, BLOOD, n.a * done, 0, 0.3); txt('✓', S, 13, X, Y + 5, BONE, n.a * done, 0, 1.6); }
-}
-function draw() {
-  light();
-  const W = view.w, H = view.h;
-  env.amb = now.amb; env.skyA = now.a; env.skyB = now.b; env.skyC = now.c; env.sun[0] = now.sx; env.sun[1] = now.sy; env.sun[2] = 1.1;
-  const li = now.lamp * lantern.lit; env.lampC[0] = 1.25 * li; env.lampC[1] = 0.78 * li; env.lampC[2] = 0.36 * li;
-  env.lamp[0] = lantern.x; env.lamp[1] = lantern.y - 24 * lantern.s; env.lamp[2] = lantern.z - 40; env.lamp[3] = lantern.r || 150;
-  P.begin();
-  // the sky, one sheet, seen lower or higher as the camera climbs
-  const N0 = RN; Object.assign(N0, { x: 0, y: 0, z: 0, ui: 1 }); at(N0);
-  const GY = lay.ground;
-  { const e0 = 0.62 + (-cam.y / 900) * 0.6, e1 = e0 - 0.62; rectSky(W, H, e0, e1); }
-  N0.ui = 0;
-  const night = L.to === 'night' ? L.t : L.from === 'night' ? 1 - L.t : 0;
-  for (const s of STARS) { RN.x = s[0] * 1.5; RN.y = s[1]; RN.z = 1200; RN.rz = 0.78; at(RN); rect(-s[2], -s[2], s[2], s[2], A.tag, BONE, night * 0.8, 0, 0, 0, 0, [0.4, 0.4, 0.5, 0.6]); } RN.rz = 0;
-  if (sun.a > 0) { glow(sun, 0, 0, 420, [1, 0.72, 0.4], 0.5 * sun.a); piece(sun, A.sun, [-105, -105, 105, 105], WHITE, 0, 6); }
-  glow(moon, 0, 0, 330, [0.6, 0.65, 1], 0.32 * night); piece(moon, A.moon, [-105, -105, 105, 105], mix([1, 0.9, 0.86], WHITE, night), 0, 10, (L.to === 'day' ? 1 - L.t : 1) * (0.25 + 0.75 * night));
-  [[0, -640, 1100, 330, -150], [1, -505, 1000, 300, 205], [0, -330, 1050, 260, -240]].forEach(([k, y, z, w, x], i) => { const u = A['cloud' + k]; RN.x = x + (i % 2 ? 1 : -1) * (cam.y + 300) * 0.09; RN.y = y; RN.z = z; RN.a = 1; RN.h = 9; piece(RN, u, box(u, w), mix(now.b, now.c, 0.55), 0); });
-  ridge(0, 1500, GY - 20 - (lay.R - 1) * 170, now.far, 1500);
-  ridge(1, 1050, GY - (lay.R - 1) * 130, now.mid, 1300);
-  for (const [k, x, z, w] of [[0, -300, 960, 210], [1, 330, 980, 170], [0, 8, 1000, 190], [1, -134, 900, 120]]) { const u = A['tree' + k]; RN.x = x; RN.y = GY + 34; RN.z = z; RN.h = 5; piece(RN, u, box(u, w), mix(now.mid, WHITE, 0.45), 1); }
-  // the houses
-  lay.feet.forEach(([y, z], q) => { ridge(q % 2 ? 0 : 2, z + 50, y - 10, mix(now.near, now.mid, (lay.feet.length - 1 - q) * 0.4), 1200);
-  houses.forEach((h, i) => {
-    if (lay.row[i] !== q) return;
-    const j = i % 4, u = A['house' + j], w = 128, r = box(u, w), hh = -r[1]; h.h = 7; piece(h, u, r);
-    const g = WINS['win' + j], x = -w / 2 + g[0] * w, y = -hh + g[1] * hh, ww = g[2] * w * 0.5, wh = g[3] * hh * 0.5, l = Math.max(h.win * (0.35 + 0.65 * Math.min(1, now.lamp)), h.lift);
-    rect(x - ww, y - wh, x + ww, y + wh, A['win' + j], WHITE, l, 0, 0); glow(h, x, y, 60, GLOW, 0.42 * l * Math.min(1, now.lamp + 0.1));
-  });
-  if (q === lay.R - 1) for (const [k, x, y, z, w] of [['fence', -205, 60, 540, 130], ['fence', 215, 60, 530, 120], ['grass', -92, 62, 500, 50], ['grass', 120, 66, 480, 58]]) { const u = A[k]; RN.x = x; RN.y = GY + y; RN.z = z; RN.h = 4; piece(RN, u, box(u, w), mix(now.near, WHITE, 0.6), 1); }
-  const far = (n) => n.z > 200, at = (f) => lay.row[friends.indexOf(f)] === q;
-  friends.forEach((f, i) => { if (at(f) && far(f.body)) figure(f, i); });
-  cards.forEach((c, i) => { if (i < K && lay.row[i] === q && far(c)) card(c); });
-  });
-  ridge(1, 560, GY + 34, now.ground, 1000, 5);
-  const far = (n) => n.z > 200;
-  friends.forEach((f, i) => { if (far(f.tag)) tag(f.tag, f.name, SIGNS[i], 0); });
-  for (let q = 0; q < lay.R; q++) { ORDER.forEach((i) => { if (i < K && lay.row[i] === q && !far(friends[i].body)) figure(friends[i], i); }); if (q < lay.R - 1) friends.forEach((f, i) => { if (lay.row[i] === q && !far(f.tag)) tag(f.tag, f.name, SIGNS[i], f.ready); }); }
-  // the table: the board of the whole game
-  { const u = A.table, w = 390; RN.x = 0; RN.y = 330; RN.z = 0; at(RN); const r = box(u, w); RN.h = 9; const o = cast(RN, 8); rect(...r, u, SH, now.shade, 1, 0, o[0], o[1] + 5); rect(...r, u, [1.18, 1.1, 1.08], 1, 0, 1); }
-  deck.forEach((d) => { if (d.a > 0) slip(d); });
-  cards.forEach((c) => { if (!far(c) && c.z > -300) card(c); });
-  if (mine.z > -120) card(mine);
-  friends.forEach((f, i) => { if (lay.row[i] === lay.R - 1 && !far(f.tag)) tag(f.tag, f.name, SIGNS[i], f.ready); });
-  if (env9.a > 0) letter();
-  lamp();
-  crows.forEach((c, i) => { if (c.a > 0) piece(c, A['crow' + [1, 5, 2][i]], [-26, -22, 26, 22], WHITE, 0, 0); });
-  cards.forEach((c) => { if (c.z <= -300) card(c, 1); });
-  if (mine.z <= -120) card(mine, 1);
-  hud(W, H);
-  P.end();
-}
-function rectSky(W, H, e0, e1) { // e: height in the sky, 0 at the ground
-  P.rect(0, 0, W, H, null, [1, 1, 1], 1, 3, 0); P.sky(e0, e1, -cam.y * 0.3);
-}
-const ORDER = [1, 2, 0, 3, 5, 6, 4, 7, 8];
-function figure(f, i) {
-  const u = A['man' + (i % 5)], w = 106 * (u[3] / 300), b = f.body; b.h = 6; const r = box(u, w);
-  piece(b, u, i > 4 ? [r[2], r[1], r[0], r[3]] : r, WHITE, 1);
-}
-function lamp() {
-  const u = A.lantern; at(lantern);
-  const w = 34, r = box(u, w), l = Math.min(1, now.lamp) * lantern.lit;
-  glow(lantern, 0, -22, 95, GLOW, 0.5 * l); const o = cast(RN, 3);
-  at(lantern); rect(...r, u, SH, 0.5, 1, 0, 2, 2); rect(...r, u, WHITE, 1, 0, 0.35); glow(lantern, 0, -20, 24, [1, 0.8, 0.4], 0.75 * l);
-}
 const slipName = (d) => (d.n > 1 ? `${d.n} ${PLURAL[d.role]}` : ROLE[d.role]);
 function slip(d) {
   at(d);
@@ -240,25 +172,130 @@ function slip(d) {
   const name = slipName(d);
   txt(name, S, name.length > 11 ? 9.6 : 10.4, 0, 22.4, wolf ? BONE : INK, d.a, 0, 1.5);
 }
-function letter() {
-  const n = env9, u = A.envelope; at(n); const o = cast(n, 4), r = [-62, -41, 62, 41];
-  if (n.open < 1) { rect(...r, u, SH, n.a * 0.6, 1, 0, o[0], o[1]); rect(...r, u, WHITE, n.a, 0, 0.3); txt('My night', G, 14, 0, 32, INK, n.a, 0, 1.5); }
-  if (n.open > 0) {
-    const e = n.open, y = -34 * e; rect(-92, -66 + y, 92, 46 + y, A.note, SH, e * 0.6, 1, 0, o[0], o[1]); rect(-92, -66 + y, 92, 46 + y, A.note, BONE, e, 0, 0.1);
-    txt(saw.length > 1 ? 'Center cards' : story[0], G, 15, 0, y - 42, INK, e, 0, 1.5);
-    saw.forEach((role, i) => slip(node({ x: n.x + (i - (saw.length - 1) / 2) * 76 * n.s, y: n.y + (y + 4) * n.s, z: n.z, s: n.s, rz: i ? 0.03 : -0.03, a: e, role, n: 1 })));
+
+const WOOD = [1.06, 1, 1], PANE = { broad: [0.306, 0.416, 0.697, 0.904], low: [0.305, 0.512, 0.698, 0.915], tall: [0.307, 0.543, 0.695, 0.915] };
+function house(h) {
+  const u = A['h_' + h.k], k = h.s / 100, H = 100, w = (H * u[3]) / u[4], r = [-w / 2, -H, w / 2, 0], b = PANE[h.k];
+  RN.x = h.x; RN.y = h.y; RN.z = h.z; RN.s = h.s / 100; RN.h = 5; RN.a = 1; void k;
+  piece(RN, u, r, mix([1.5, 1.36, 1.34], [1.12, 1.12, 1.14], now.shade)); const l = h.win * Math.min(1, 0.25 + now.lamp);
+  if (l > 0) { const q = [r[0] + b[0] * w, -H + b[1] * H, r[0] + b[2] * w, -H + b[3] * H]; rect(...q, A['l_' + h.light], [1.1, 1.05, 0.9], l, 0, 0); glow(RN, (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 74, GLOW, 0.34 * l * Math.min(1, now.lamp)); }
+  RN.s = 1;
+}
+function frame9(x0, y0, x1, y1, e, u, c, mode, lit, ox = 0, oy = 0) {
+  const X = [x0, x0 + e, x1 - e, x1], Y = [y0, y0 + e, y1 - e, y1], p = 0.0765, q = 0.059, U = [0, p, 1 - p, 1], V = [0, q, 1 - q, 1];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (i !== 1 || j !== 1) rect(X[i], Y[j], X[i + 1], Y[j + 1], u, c, mode ? now.shade * 1.2 : 1, mode, lit, ox, oy, [U[i], V[j], U[i + 1], V[j + 1]]);
+}
+function board() {
+  const h = view.h / 2, x0 = lay.L0 - 205.5, x1 = lay.R0 - 205.5, y0 = lay.T0 - h, y1 = lay.B0 - h, e = lay.e, g = RN;
+  Object.assign(g, { x: 0, y: 0, z: 0, s: 1, a: 1, h: 12 }); at(g);
+  for (const s of [-1, 1]) { rect(s * 158 - 13, y1 - 12, s * 158 + 13, y1 + 74, A.post, SH, now.shade, 1, 0, 9, 4); rect(s * 158 - 13, y1 - 12, s * 158 + 13, y1 + 74, A.post, WOOD, 1, 0, 1); }
+  const o = cast(g, 13); rect(x0, y0, x1, y1, A.paper, SH, now.shade, 1, 0, Math.abs(o[0]) + 3, Math.abs(o[1]) + 4);
+  rect(x0 + 5, y0 + 5, x1 - 5, y1 - 5, A.board, [1.08, 1.06, 1.08], 1, 0, 1);
+  frame9(x0, y0, x1, y1, e, A.frame, SH, 1, 0, 4, 5); frame9(x0, y0, x1, y1, e, A.frame, WOOD, 0, 1);
+  rect(x0 - 12, y0 - 44, x1 + 12, y0 + 9, A.roof, SH, now.shade, 1, 0, 3, 9); rect(x0 - 12, y0 - 44, x1 + 12, y0 + 9, A.roof, [1.05, 1, 1.05], 1, 0, 1);
+}
+const mid2 = (a, b, t) => a + (b - a) * t;
+// Where a friend's sign hangs now: large on its own, small on a card, at the corner of a card turned up.
+function signAt(f, p) { const a = f.m <= 1 ? p.big : p.small, b = f.m <= 1 ? p.small : p.side, t = f.m <= 1 ? f.m : f.m - 1; return { x: mid2(a.x, b.x, t), y: mid2(a.y, b.y, t) + f.drop, d: mid2(a.d, b.d, t) * (1 + 0.06 * f.sel) }; }
+function friend(f, i) {
+  if (f.a <= 0) return;
+  const p = lay.places[i], g = signAt(f, p), r = g.d / 2;
+  Object.assign(RN, { x: g.x, y: g.y, z: 0, s: 1 - f.press * 0.04, rz: f.rz, a: f.a, h: 3 }); at(RN); const o = cast(RN, 3 + f.sel * 4);
+  rect(-r, -r, r, r, A[f.sign], SH, f.a * now.shade * 1.2, 1, 0, o[0], o[1]); rect(-r - 1.6, -r - 1.6, r + 1.6, r + 1.6, A.moon, BONE, f.a, 0, 0.75); rect(-r, -r, r, r, A[f.sign], [1.1, 1.08, 1.05], f.a, 0, 0.7);
+}
+function nameTag(f, i) {
+  if (f.a <= 0) return;
+  const p = lay.places[i]; Object.assign(RN, { x: p.tag.x, y: p.tag.y + f.drop, z: -0.5, s: 1, rz: f.rz * 0.6 + (i % 2 ? 0.012 : -0.014), a: f.a, h: 2.4 }); at(RN);
+  const o = cast(RN, 2.4 + f.sel * 2), w = p.tw / 2, h = p.th / 2;
+  nine(-w, -h, w, h, A.tag, 6, SH, f.a * 0.6, 1, 0, o[0], o[1]); nine(-w, -h, w, h, A.tag, 6, BONE, f.a, 0, 0.35);
+  p.lines.forEach((s, j) => { const t = T(s, G, p.size, 1.3), y = -h + 3.5 + (j + 0.8) * p.lh; rect((-t.w / 2) * p.k, y - p.size * p.k, (t.w / 2) * p.k, y + (t.h - p.size) * p.k, t.u, INK, f.a, 0, 0); });
+  if (f.ready > 0) { const k = 11 * (1.5 - f.ready * 0.5), X = w + 5, Y = -h + 1; rect(X - k, Y - k, X + k, Y + k, A.moon, SH, f.ready * 0.6, 1, 0, 2, 3); rect(X - k, Y - k, X + k, Y + k, A.moon, BLOOD, f.ready, 0, 0.3); txt('✓', S, 13, X, Y + 5, BONE, f.ready, 0, 1.6); }
+}
+// ---- the rope: from its nail to the friend you name, one cord of short twists
+const SEG = 13;
+function cord(x0, y0, x1, y1, k, shadow) {
+  const l = Math.hypot(x1 - x0, y1 - y0); if (l < 0.5) return;
+  Object.assign(RN, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: -1.5, s: 1, rz: Math.atan2(y1 - y0, x1 - x0), a: 1 }); at(RN);
+  const u = (k * 0.375) % 0.625; rect(-l / 2 - 0.8, -3.6, l / 2 + 0.8, 3.6, A.rope, shadow ? SH : [1.05, 1, 0.95], shadow ? 0.6 : 1, shadow ? 1 : 0, shadow ? 0 : 0.5, shadow ? 3 : 0, shadow ? 5 : 0, [u, 0, u + 0.375, 1]); RN.rz = 0;
+}
+function drawRope(loop) {
+  const n = rope; if (n.a <= 0) return;
+  if (!loop) {
+  Object.assign(RN, { x: n.x, y: n.y, z: -1, s: 1, rz: 0, a: n.a, h: 4 }); at(RN); const R = 41 - n.on * 7, o = cast(RN, 4);
+  rect(-R, -R, R, R, A.coil, SH, n.a * 0.7, 1, 0, o[0], o[1]); rect(-R, -R, R, R, A.coil, WHITE, n.a, 0, 0.5);
+  txt('No one', G, 19, 0, 62, BONE, n.a, 0, 1.2); if (vote === 'none') txt('✓', S, 20, 48, 62, AMBER, n.a, 0, 1.2);
+  }
+  if (n.on > 0) {
+    const pts = [], dx = n.tx - n.x, dy = n.ty - n.y, len = Math.hypot(dx, dy) + 1, ux = dx / len, uy = dy / len, ex = n.tx - ux * n.r, ey = n.ty - uy * n.r, sag = 16 + len * 0.07;
+    for (let i = 0; i <= SEG; i++) { const t = i / SEG; pts.push([n.x + (ex - n.x) * t + Math.sin(t * Math.PI) * sag * (dx > 0 ? -0.5 : 0.5), n.y + (ey - n.y) * t + Math.sin(t * Math.PI) * sag * 0.7]); }
+    const ring = []; if (n.r > 1) for (let i = 0; i <= 18; i++) { const t = Math.atan2(-uy, -ux) + (i / 18) * Math.PI * 2; ring.push([n.tx + Math.cos(t) * n.r, n.ty + Math.sin(t) * n.r]); }
+    for (const sh of [1, 0]) for (const l of [loop ? ring : pts]) for (let i = 1; i < l.length; i++) cord(...l[i - 1], ...l[i], i, sh);
+    if (!loop) Object.assign(RN, { x: n.x, y: n.y, z: -2 }), at(RN), rect(-5, -5, 5, 5, A.moon, INK, n.a, 0, 0.4);
   }
 }
+function draw() {
+  light();
+  const W = view.w, H = view.h, h = H / 2;
+  env.amb = now.amb; env.skyA = now.a; env.skyB = now.b; env.skyC = now.c; env.sun[0] = now.sx; env.sun[1] = now.sy; env.sun[2] = 1.1;
+  const li = now.lamp * lantern.lit; env.lampC[0] = 1.25 * li; env.lampC[1] = 0.78 * li; env.lampC[2] = 0.36 * li;
+  env.lamp[0] = lantern.x; env.lamp[1] = lantern.y - 24 * lantern.s; env.lamp[2] = lantern.z - 50; env.lamp[3] = lantern.r;
+  P.begin();
+  Object.assign(RN, { x: 0, y: 0, z: 0, s: 1, rz: 0, rx: 0, a: 1, ui: 1 }); at(RN);
+  { const e0 = 0.62 + (-cam.y / 900) * 0.6, e1 = e0 - 0.62; rectSky(W, H, e0, e1); } RN.ui = 0;
+  const dark = L.to === 'night' ? L.t : L.from === 'night' ? 1 - L.t : 0;
+  for (const s of STARS) { RN.x = s[0]; RN.y = s[1]; RN.z = 1200; RN.rz = 0.78; at(RN); rect(-s[2], -s[2], s[2], s[2], A.tag, BONE, dark * 0.8, 0, 0, 0, 0, [0.4, 0.4, 0.5, 0.6]); } RN.rz = 0;
+  if (sun.a > 0) { glow(sun, 0, 0, 420, [1, 0.72, 0.4], 0.5 * sun.a); piece(sun, A.sun, [-105, -105, 105, 105], WHITE, 0, 6); }
+  glow(moon, 0, 0, 330, [0.6, 0.65, 1], 0.3 * dark * moon.a); piece(moon, A.moon, [-105, -105, 105, 105], mix([1, 0.9, 0.86], WHITE, dark), 0, 10, moon.a * (0.3 + 0.7 * dark));
+  [[0, -330, 1100, 330, -190], [1, -230, 1000, 300, 230], [0, -620, 1050, 260, -120]].forEach(([k, y, z, w, x], i) => { const u = A['cloud' + k]; RN.x = x + (i % 2 ? 1 : -1) * (cam.y + 300) * 0.09; RN.y = y; RN.z = z; RN.a = 1; RN.h = 9; piece(RN, u, box(u, w), mix(now.b, now.c, 0.55), 0); });
+  // the village, far to near
+  ridge(0, 1700, lay.hill.y - 60, now.far, 1700); ridge(1, 1260, lay.hill.y - 34, now.mid, 1500, 2);
+  for (let i = 0; i < 5; i++) house(houses[i]);
+  ridge(2, 720, lay.street.y - 46, mix(now.near, now.mid, 0.5), 1200, 3);
+  for (const [k, x, z, w] of [[0, -205, 640, 150], [1, 210, 645, 130]]) { const u = A['tree' + k]; RN.x = x; RN.y = lay.street.y + 6; RN.z = z + 60; RN.h = 5; RN.a = 1; piece(RN, u, box(u, w), mix(now.mid, WHITE, 0.45), 1); }
+  house(houses[5]); house(houses[6]);
+  ridge(0, 440, houses[7].y - 26, now.near, 1000, 3); house(houses[7]); house(houses[8]);
+  // the square: today's stones
+  { const u = A.cobbles, w = 330, q = (w * u[4]) / u[3]; for (let j = 0; j < 3; j++) for (let i = -2; i <= 1; i++) { RN.x = 0; RN.y = lay.foot; RN.z = 24; RN.h = 0; RN.a = 1; at(RN); const x = i * (w - 14) + (j % 2) * 90 - 40, y = j * (q - 12); if (j === 0) rect(x, y, x + w, y + q, u, SH, now.shade, 1, 0, 0, -6); rect(x, y, x + w, y + q, u, [0.95, 0.9, 1], 1, 0, 0.9); } }
+  board();
+  chips.forEach((c) => { if (c.a > 0) { at(c); const on = c.n === K + 1, o = cast(c, on ? 4 : 1.5); nine(-74, -24, 74, 24, A.slip, 10, SH, c.a * 0.6, 1, 0, o[0], o[1]); nine(-74, -24, 74, 24, A.slip, 10, on ? BONE : NAVY, c.a, 0, 0.35); txt(`${c.n} players`, G, 20, 0, 7, on ? INK : BONE, c.a, 0, 1.2); } });
+  drawRope(false);
+  cards.forEach((c) => { if (c.z > -300 && c.turned < 1) card(c); }); if (mine.z > -120) card(mine);
+  cards.forEach((c, i) => { if (c.turned >= 1 && i < K) { const n = shown[i]; Object.assign(n, { x: c.x, y: c.y, z: -0.3, s: (c.s * 58.8) / 56, ry: c.turned - 2, a: 1, role: c.role, n: 1 }); n.ry = (c.turned - 2) * 1.55; slip(n); } });
+  friends.forEach(friend); friends.forEach(nameTag);
+  if (ui.labels > 0) {
+    const p = lay.youTag; Object.assign(RN, { x: p.x, y: p.y, z: -0.5, s: 1, rz: 0, a: 1, h: 2 }); at(RN); nine(-26, -12, 26, 12, A.tag, 6, BONE, ui.labels, 0, 0.35); txt('You', G, 16, 0, 5.5, INK, ui.labels, 0, 1.2);
+    for (const [q, s] of [[W0(205.5, lay.T0 + 6), '1 player'], [lay.plate, 'or 2 center cards']]) { Object.assign(RN, { x: q.x, y: q.y, z: -1 }); at(RN); const w = T(s, M, 15, 1).w / 2 + 12; nine(-w, -13, w, 13, A.tag, 6, SH, ui.labels * 0.6, 1, 0, 2, 3); nine(-w, -13, w, 13, A.tag, 6, BONE, ui.labels, 0, 0.3); txt(s, M, 15, 0, 5, INK, ui.labels); }
+  }
+  deck.forEach((d) => { if (d.a > 0) slip(d); });
+  drawRope(true);
+  if (env9.a > 0) letter();
+  lamp();
+  crows.forEach((c, i) => { if (c.a > 0) piece(c, A['crow' + [1, 5, 2][i]], [-26, -22, 26, 22], WHITE, 0, 0); });
+  cards.forEach((c) => { if (c.z <= -300) card(c, 1); }); if (mine.z <= -120) card(mine, 1);
+  hud(W, H); P.end();
+}
+const shown = Array.from({ length: 9 }, () => node({}));
+function lamp() {
+  const u = A.lantern; at(lantern);
+  const w = 34, r = box(u, w), l = Math.min(1, now.lamp) * lantern.lit;
+  glow(lantern, 0, -22, 95, GLOW, 0.5 * l); const o = cast(RN, 3);
+  at(lantern); rect(...r, u, SH, 0.5, 1, 0, 2, 2); rect(...r, u, WHITE, 1, 0, 0.35); glow(lantern, 0, -20, 24, [1, 0.8, 0.4], 0.75 * l);
+}
+// ---- my night: a sealed note, read while held
 let story = [''], saw = [];
+function letter() {
+  const n = env9; at(n); const o = cast(n, 4);
+  if (n.open < 1) { nine(-84, -22, 84, 22, A.slip, 10, SH, n.a * 0.6, 1, 0, o[0], o[1]); nine(-84, -22, 84, 22, A.slip, 10, BONE, n.a, 0, 0.35); rect(-70, -14, -42, 14, A.moon, SH, n.a * 0.5, 1, 0, 1, 2); rect(-70, -14, -42, 14, A.moon, NAVY, n.a, 0, 0.6); txt('My night', G, 19, 16, 6.5, INK, n.a, 0, 1.3); }
+  if (n.open > 0) {
+    const e = n.open, y = -34 * e; rect(-92, -66 + y, 92, 46 + y, A.note, SH, e * 0.6, 1, 0, o[0], o[1]); rect(-92, -66 + y, 92, 46 + y, A.note, BONE, e, 0, 0.1);
+    const t = T(story[0], G, 15, 1.5), k = Math.min(1, 168 / t.w); rect((-t.w / 2) * k, y - 42 - 15 * k, (t.w / 2) * k, y - 42 + (t.h - 15) * k, t.u, INK, e, 0, 0);
+    saw.forEach((role, i) => slip(node({ x: n.x + (i - (saw.length - 1) / 2) * 76, y: n.y + y + 4, z: n.z, rz: i ? 0.03 : -0.03, a: e, role, n: 1 })));
+  }
+}
 const flat = node({ ui: 1, h: 3 });
 function hud(W, H) {
   flat.x = W / 2; flat.s = 1;
-  if (title.a > 0) { flat.y = 56 + title.dy; at(flat); const w = T(title.text, G, 27, 1).w / 2 + 22; nine(-w, -27, w, 27, A.slip, 12, SH, title.a * 0.55, 1, 0, 4, 5); nine(-w, -27, w, 27, A.slip, 12, BONE, title.a, 0, 0); txt(title.text, G, 27, 0, 9, INK, title.a); }
-  if (ui.labels > 0) {
-    const label = (s) => { const w = T(s, M, 15, 1).w / 2 + 12; nine(-w, -14, w, 14, A.tag, 6, SH, ui.labels * 0.5, 1, 0, 2, 3); nine(-w, -14, w, 14, A.tag, 6, NAVY, ui.labels, 0, 0); txt(s, M, 15, 0, 5, BONE, ui.labels); };
-    flat.y = 105; at(flat); label('1 player');
-    flat.y = lay.cy - 62; at(flat); label('or 2 center cards');
-  }
+  if (title.a > 0) { flat.y = 56 + title.dy; at(flat); const t = T(title.text, G, 27, 1), k = Math.min(1, 340 / t.w), w = (t.w * k) / 2 + 22; nine(-w, -27, w, 27, A.slip, 12, SH, title.a * 0.55, 1, 0, 4, 5); nine(-w, -27, w, 27, A.slip, 12, BONE, title.a, 0, 0); rect((-t.w / 2) * k, 9 - 27 * k, (t.w / 2) * k, 9 + (t.h - 27) * k, t.u, INK, title.a, 0, 0); }
   if (ui.hold > 0) { const p = P.project(mine.x, mine.y, mine.z), n = held || mine, q = P.project(n.x, n.y, n.z); flat.x = q[0]; flat.y = q[1] + 118; at(flat); nine(-42, -20, 42, 20, A.slip, 9, SH, ui.hold * 0.6, 1, 0, 2, 3); nine(-42, -20, 42, 20, A.slip, 9, BONE, ui.hold, 0, 0); txt('Hold', G, 19, 0, 6.5, INK, ui.hold); flat.x = W / 2; }
   if (ui.a > 0) {
     const w = 152, p = ui.press; flat.y = H - 62 + ui.dy + p * 3; at(flat);
@@ -299,6 +336,7 @@ const up = (e) => {
   if (drag.on) { drag.on = false; const n = targets.filter((t) => t.pick).find((t) => t.hit(x, y)); if (n) n.pick(); else home(); }
   if (!t) return;
   if (t.id === 'main') { to(ui, { press: 0 }, 140); if (e.type === 'pointerup' && t.hit(x, y)) { if (ui.on) use(t); else if (t.locked) t.locked(); } }
+  if (t.tap && e.type === 'pointerup' && t.hit(x, y)) use(t);
   if (t.hold) t.hold(false);
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -310,22 +348,25 @@ function speakButtons() {
   for (const t of targets) {
     const b = document.createElement('button'), r = t.box(); b.dataset.id = t.id; b.textContent = t.say(); if (t.id === 'main') b.setAttribute('aria-disabled', String(!ui.on));
     b.style.cssText = `left:${r[0] * view.k}px;top:${r[1] * view.k}px;width:${r[2] * view.k}px;height:${r[3] * view.k}px`;
-    b.onclick = () => { if (t.id === 'main') { if (ui.on) use(t); } else if (t.hold) { t.open = !t.open; t.hold(t.open, true); } else if (t.pick) t.pick(); };
+    b.onclick = () => { if (t.id === 'main') { if (ui.on) use(t); } else if (t.tap) use(t); else if (t.hold) { t.open = !t.open; t.hold(t.open, true); } else if (t.pick) t.pick(); };
     host.append(b); if (old === t.id) b.focus();
   }
 }
 
-// ---- the lantern follows the finger: the light with it, on the next frame
+// ---- the lantern follows the finger, and so does the rope's end: both on the next frame
 let night = false;
-function start(x, y) { if (!night) return; { const s0 = 1000 / (1000 + lantern.z - cam.z), s1 = 1000 / (1400 - cam.z); lantern.x = cam.x + (lantern.x - cam.x) * s0 / s1; lantern.y = cam.y + (lantern.y - cam.y) * s0 / s1; lantern.s *= s0 / s1; lantern.z = 400; } drag.on = true; drag.tx = x; drag.ty = y; wake(); for (const t of tweens) if (t.o === lantern) t.p = {}; }
+function start(x, y) {
+  if (roping) { drag.on = true; drag.tx = x; drag.ty = y; to(rope, { on: 1, r: 0 }, 90); wake(); return; }
+  if (!night) return; drag.on = true; drag.tx = x; drag.ty = y; wake(); for (const t of tweens) if (t.o === lantern) t.p = {};
+}
 function follow() {
   if (!drag.on) return false;
-  const z = lantern.z, s = P.F / (P.F + z - cam.z), x = cam.x + (drag.tx - view.w / 2) / s, y = cam.y + (drag.ty - 34 - view.h / 2) / s + 24 * lantern.s;
-  const k = still.matches ? 1 : 0.55; lantern.x += (x - lantern.x) * k; lantern.y += (y - lantern.y) * k; return true;
+  const k = still.matches ? 1 : 0.6, x = drag.tx - view.w / 2, y = drag.ty - view.h / 2;
+  if (roping) { rope.tx += (x - rope.tx) * k; rope.ty += (y - 20 - rope.ty) * k; return true; }
+  lantern.x += (x - lantern.x) * k; lantern.y += (y - 10 - lantern.y) * k; return true;
 }
-const rest = () => place(383, lay.cy + 36, 1.35, 6, lay.nightCam);
-const home = () => { if (!picks.length) to(lantern, rest(), 300); };
-
+const home = () => { if (roping) { if (vote === null || vote === 'none') to(rope, { on: 0, tx: rope.x, ty: rope.y, r: 0 }, 260); else tie(vote); } else if (!picks.length) to(lantern, lay.rest, 300); };
+const tie = (i, ms = 260) => { const g = signAt(friends[i], lay.places[i]); return to(rope, { on: 1, tx: g.x, ty: g.y, r: g.d / 2 + 5 }, ms, E.out); };
 // ---- the hand: a card comes so near the camera that it fills the phone
 const near = (px, py, w) => { const s = w / 44, z = P.F / s - P.F + cam.z; return (o = {}) => ({ x: cam.x + (px - view.w / 2) / s, y: cam.y + (py - view.h / 2) / s, z, s: 1, rx: 0, rz: 0, ...o }); };
 const handW = () => Math.min(262, (view.h - 330) * 0.75);
@@ -342,134 +383,143 @@ function holder(n, after) {
 }
 
 // ---- one night
-let moving = false, rested = null;
+let moving = false, rested = null, benching = false;
 const travel = async (p) => { moving = true; targets = []; speakButtons(); await p; moving = false; hurry = 1; };
-async function play() {
-  reset(); meter.reset(); wake();
-  // the table
-  phase('table');
+const where = (i) => () => lay.places[i].box;
+const spin = (c, ms, d) => to(c, { turned: 1 }, ms, E.lin, d);
+async function arrive() {
   head('Midnight Village');
-  const come = (f, i, ms, d) => Promise.all([to(f.body, { a: 1 }, 160, E.lin, d), to(f.body, lay.table[i].body, ms, E.io, d), to(f.tag, { a: 1 }, 220, E.out, d + ms - 160)]);
-  Object.assign(friends[0].body, lay.table[0].body, { a: 1 }); friends[0].tag.a = 1;
-  await travel(Promise.all(friends.slice(1).map((f, i) => come(f, i + 1, 900, 580 + i * (990 / (K - 1))))));
-  show('Start the game');
-  rested ??= meter.rest();
-  await choose([button()]);
-
+  await travel(Promise.all(friends.map((f, i) => { f.drop = -46; f.rz = i % 2 ? 0.16 : -0.16; const d = 200 + i * (900 / K); to(f, { a: 1 }, 120, E.lin, d); to(f, { drop: 0 }, 420, E.out, d); return to(f, { rz: 0 }, 760, E.back, d); })));
+  chips.forEach((c, i) => to(c, { a: 1 }, 200, E.lin, i * 60)); show('Start the game');
+}
+async function play() {
+  for (;;) {
+    reset(); meter.reset(); wake(); phase('arrive'); await arrive();
+    rested ??= meter.rest();
+    const t = await choose([button(), ...chips.map((c) => ({ id: 'n' + c.n, say: () => `${c.n} players`, box: () => { const p = P.project(c.x, c.y, 0); return [p[0] - 62, p[1] - 24, 124, 48]; }, get hit() { return inBox(this.box); }, tap: true }))]);
+    if (t.id === 'main') break; const n = +t.id.slice(1); if (n !== K + 1) table(n);
+  }
   // everyone gets a card, and night falls
-  phase('deal'); hide(); to(title, { a: 0, dy: -8 }, 200);
-  const give = [];
-  const order = [...NAMES.map((_, i) => i), 'me', K, K + 1, K + 2];
-  order.forEach((k, j) => {
-    const c = k === 'me' ? mine : cards[k], spot = k === 'me' ? { x: 0, y: 186 } : k < K ? onTable(k) : { x: (k - K - 1) * 46, y: 142, s: 0.92 };
-    give.push(to(c, { ...spot, z: -2, rz: k === 'me' || k >= K ? 0 : (k - (K - 1) / 2) * (0.36 / K), rx: 0.8 }, 330, E.out, j * (600 / (K + 4))));
-  });
+  phase('deal'); hide(); to(title, { a: 0, dy: -8 }, 200); chips.forEach((c) => to(c, { a: 0 }, 120));
+  const order = [...NAMES.map((_, i) => i), 'me', K, K + 1, K + 2], give = order.map((k, j) => { const c = k === 'me' ? mine : cards[k], s = k === 'me' ? lay.you : k < K ? lay.places[k].card : lay.center[k - K], d = j * (640 / (K + 4)); if (k < K) to(friends[k], { m: 1 }, 300, E.io, d + 60); return to(c, { ...s, rz: 0 }, 380, E.out, d); });
   await travel((async () => {
-    await Promise.all(give);
-    lightTo('night', 1500);
-    friends.forEach((f, i) => goHome(f, i, i * (270 / K)));
-    to(lantern, { y: Math.max(100, lay.cardCam.y + view.h / 2 + 90) }, 1100, E.io, 150); to(moon, place(330, 120, 0.45, 1200, lay.cardCam), 1500, E.io, 150);
-    // the camera climbs to the moon, your card in your hand
-    to(cam, lay.cardCam, 1500, E.io, 150);
+    await Promise.all(give); lightTo('night', 1400);
+    to(moon, place(330, 122, 0.45, 1500, lay.cardCam), 1450, E.io, 60); to(cam, lay.cardCam, 1450, E.io, 60);
     const w = handW(), c0 = { ...cam }; Object.assign(cam, lay.cardCam); const h = near(view.w / 2, 122 + w * 0.67, w)(); Object.assign(cam, c0);
-    await to(mine, h, 1500, E.io, 150);
+    await to(mine, h, 1450, E.io, 60);
   })());
-
   // your card
-  phase('hold');
-  head('Your card'); seen = false; quiet('Look first'); to(ui, { hold: 1 }, 250);
+  phase('hold'); head('Your card'); seen = false; quiet('Look first'); to(ui, { hold: 1 }, 250);
   const main = button(); main.locked = () => { to(ui, { hold: 1 }, 150); };
   await choose([main, holder(mine, () => { if (!seen) { seen = true; show('Ready'); } })]);
-
-  // down to the houses
+  // down to the board
   phase('card-night'); hide(); to(title, { a: 0, dy: -8 }, 160);
-  await travel(Promise.all([
-    to(cam, lay.nightCam, 950, E.io), to(moon, place(322, 132, 0.5, 1200, lay.nightCam), 950, E.io), to(mine, { ...place(205.5, lay.cy + 44 + Math.max(lay.mineRoom, 60) / 2, 1.1, -30, lay.nightCam), ry: 0, rx: 0.8 }, 800, E.io), to(mine, { a: lay.mineRoom > 78 ? 1 : 0 }, 200, E.lin, 600),
-    to(lantern, { ...rest(), r: 230 }, 900, E.io),
-    ...cards.slice(K).map((c, i) => to(c, { x: (i - 1) * 74, y: 98, z: -10, rx: 0.42, s: 1.12 }, 900, E.io)),
-  ]));
+  await travel(Promise.all([to(cam, lay.nearCam, 950, E.io), to(moon, place(330, 40, 0.45, 1500, lay.nearCam), 950, E.io), to(mine, { ...lay.you, z: 0, ry: 0 }, 850, E.io)]));
   head('Look at cards'); to(ui, { labels: 1 }, 250); quiet('Choose a card');
-
   // one choice, with a finger
   phase('night-pick'); night = true;
   const pickCard = (i) => () => {
-    const house = i < K, was = picks.indexOf(i);
-    if (was >= 0) { if (tapped !== i) { settle(); return; } picks.splice(was, 1); } else if (house) picks.splice(0, 9, i); else picks.splice(0, 9, ...[...picks.filter((p) => p >= K), i].slice(-2));
+    const friendly = i < K, was = picks.indexOf(i);
+    if (was >= 0) { if (tapped !== i) { settle(); return; } picks.splice(was, 1); } else if (friendly) picks.splice(0, 9, i); else picks.splice(0, 9, ...[...picks.filter((p) => p >= K), i].slice(-2));
     tapped = i; settle();
-    const say = picks.map((p) => (p < K ? NAMES[p] : SPOTS[p - K])).sort((a, b) => SPOTS.indexOf(a) - SPOTS.indexOf(b));
+    const say = [...picks].sort((a, b) => a - b).map((p) => (p < K ? NAMES[p] : SPOTS[p - K]));
     if (!picks.length) quiet('Choose a card'); else if (picks[0] >= K && picks.length < 2) show('Choose 1 more', false); else show('See ' + say.join(' and '));
   };
+  const spot = (i) => (i < K ? lay.places[i].card : lay.center[i - K]);
   const settle = () => {
-    cards.forEach((c, j) => { const on = picks.includes(j); to(c, { pick: on ? 1 : 0, s: (j < K ? lay.night[j].card.s : 1.12) * (on ? 1.13 : 1) }, 220, E.back); });
-    houses.forEach((h, j) => to(h, { lift: picks.includes(j) ? 1 : 0 }, 220));
+    cards.forEach((c, j) => { const on = picks.includes(j); to(c, { pick: on ? 1 : 0, s: spot(j).s * (on ? 1.1 : 1) }, 220, E.back); if (j < K) to(friends[j], { sel: on ? 1 : 0 }, 200); });
     const p = picks[picks.length - 1]; if (p === undefined) return void home();
-    const c = cards[p]; const q = P.project(c.x, c.y, c.z), h = lay.night[p]?.card.s * q[2]; to(lantern, p < K ? place(q[0] + 20 * h, q[1] + 27 * h, Math.min(1.1, 0.75 * h), 400, lay.nightCam) : rest(), 260);
+    const c = spot(p); to(lantern, { x: c.x + 25 * c.s, y: c.y + 22 * c.s, z: -4, s: Math.min(1, 0.62 * c.s) }, 260);
   };
-  const cell = (i) => () => { const p = P.project(houses[i].x, houses[i].y, houses[i].z), w = Math.max(60, friends[i].tag.s * P.project(0, 0, friends[i].tag.z)[2] * (T(NAMES[i], G, 17, 1.6).w + 38)), h = lay.hh * (lay.R > 1 ? 0.8 : 1); return [p[0] - w / 2, p[1] - h, w, h + 32]; };
-  const spots = cards.map((c, i) => thing('p' + i, i < K ? NAMES[i] : SPOTS[i - K], i < K ? cell(i) : around(c, 58, 74), { pick: pickCard(i) }));
-  await choose([button(), ...spots]);
-  night = false;
+  await choose([button(), ...cards.map((c, i) => thing('p' + i, i < K ? NAMES[i] : SPOTS[i - K], i < K ? where(i) : around(c, 52, 66), { pick: pickCard(i) }))]);
+  night = false; to(lantern, lay.rest, 500, E.io);
   const looks = [...picks].sort((a, b) => a - b); hide(); to(ui, { labels: 0 }, 160); to(title, { a: 0 }, 160);
-  const back = looks.map((i) => ({ ...cards[i] })), two = looks.length > 1, w = two ? 176 : handW();
+  const two = looks.length > 1, w = two ? 176 : handW();
   await travel(Promise.all(looks.map((i, j) => to(cards[i], near(two ? view.w / 2 + (j - 0.5) * 190 : view.w / 2, 130 + handW() * 0.67, w)({ pick: 0 }), 520, E.io, j * 70))));
   const words = looks.map((i) => (i < K ? NAMES[i] + "'s card" : SPOTS[i - K]));
   head(words.join(' and ')); const sawAll = new Set(); quiet('Look first');
   const done = button(); done.locked = () => {};
   await choose([done, ...looks.map((i) => { const h = holder(cards[i], () => { sawAll.add(i); if (sawAll.size === looks.length) show('Ready'); }); h.id = 'look' + i; h.say = () => words[looks.indexOf(i)] + ', hidden. Activate to show.'; return h; })]);
-  saw = looks.map((i) => cards[i].role);
-  story = two ? ['You saw 2 center cards.', looks.map((i) => ROLE[cards[i].role]).join(', ')] : [`${NAMES[looks[0]]}'s card`, `was the ${ROLE[cards[looks[0]].role]}.`];
-
-  // dawn: the light comes, the friends come back, the camera steps away
+  saw = looks.map((i) => cards[i].role); story = [two ? 'Center cards' : `${NAMES[looks[0]]}'s card`, saw.map((r) => ROLE[r]).join(', ')];
+  // dawn: the light comes, the camera steps back to see it and in again, the cards go, the signs grow
   phase('night-talk'); hide(); to(title, { a: 0 }, 160);
-  looks.forEach((i, j) => { const { x, y, z, s, rx, rz } = back[j]; to(cards[i], { x, y, z, s, rx, rz, ry: 0, pick: 0 }, 420, E.io); });
-  houses.forEach((h) => to(h, { lift: 0, win: 0.25 }, 700));
-  lightTo('day', 2200); sun.a = 1;
-  to(sun, place(140, 150, 0.42, 1500, lay.talkCam), 2200, E.out); to(moon, { y: moon.y - 500 }, 1600, E.io);
-  crows.forEach((c, i) => { c.a = 1; to(c, { x: 420 + i * 50, y: -330 - i * 40 }, 2100, E.soft, i * 110).then(() => { c.a = 0; }); });
-  to(lantern, { ...place(376, lay.R > 1 || INPLAY.length > 6 ? view.h - 112 : view.h - 196, 1.2, -12, lay.talkCam), lit: 0 }, 1100, E.io, 200);
-  friends.forEach((f, i) => { const d = i * (360 / K), p = onTable(i); to(cards[i], { x: p.x, y: p.y, s: p.s, z: -2, rx: 0.8 }, 1100, E.io, 420 + d); to(cards[i], { a: 0 }, 160, E.lin, 1400 + d); to(f.body, { a: 1 }, 200, E.lin, 600 + d); to(f.body, lay.day[i].body, 1200, E.io, 600 + d); to(f.tag, lay.day[i].tag, 1200, E.io, 600 + d); });
-  cards.slice(K).forEach((c) => { to(c, { y: 60 }, 500, E.io, 900); to(c, { a: 0 }, 160, E.lin, 1260); });
-  to(mine, { a: 0 }, 300, E.lin, 500);
-  await travel(to(cam, lay.talkCam, 2200, E.io));
+  looks.forEach((i) => { const { x, y, s } = spot(i); to(cards[i], { x, y, s, z: 0, ry: 0, pick: 0 }, 460, E.io); });
+  friends.forEach((f, i) => { to(f, { sel: 0 }, 200); to(f, { m: 0 }, 480, E.io, 620 + i * (300 / K)); });
+  lightTo('day', 2200); sun.a = 1; to(lantern, { lit: 0 }, 900, E.lin, 300); houses.forEach((h, i) => to(h, { win: 0 }, 300, E.lin, 300 + i * 110));
+  to(sun, place(88, 132, 0.44, 1500, lay.farCam), 1500, E.out); to(moon, { y: moon.y - 400, a: 0 }, 1200, E.io);
+  crows.forEach((c, i) => { c.a = 1; to(c, { x: 420 + i * 50, y: -390 - i * 40 }, 2100, E.soft, i * 110).then(() => { c.a = 0; }); });
+  [...cards, mine].forEach((c, i) => to(c, { y: view.h / 2 + 260, rz: i % 2 ? 0.5 : -0.4 }, 620, (t) => t * t, 560 + i * (240 / K)));
+  await travel((async () => { await to(cam, { ...lay.farCam, y: lay.farCam.y - 14 }, 1050, E.soft); await to(cam, lay.nearCam, 1150, E.soft); })());
   head('The village wakes');
-
-  // the talk, on the same table
+  // the talk
   phase('talk');
-  deck.forEach((d, i) => { const y = d.y; d.y = y - 70; to(d, { y, a: 1 }, 380, E.out, i * (300 / INPLAY.length)); });
-  env9.y = lay.letter.y + 36; to(env9, { a: 1, y: lay.letter.y }, 380, E.out, 300);
-  let ready = 0, me = false; const sub = () => `${ready} of ${K + 1} ready`;
-  show('Ready to vote', true, sub());
-  const all = new Promise((r) => { const go = async () => { for (const i of [2, 0, 3, 1, 5, 8, 4, 7, 6].filter((i) => i < K)) { await wait((me ? 1500 : 9000) / K); ready++; to(friends[i], { ready: 1 }, 240); show(me ? 'Ready ✓' : 'Ready to vote', !me, sub()); } r(); }; go(); });
-  const letterT = thing('night', 'My night, sealed. Activate to read.', around(env9, 130, 86), { hold(on, now) { to(env9, { open: on ? 1 : 0 }, 200); if (on && now) $('say').textContent = story.join(' '); } });
-  await choose([button(), letterT]);
-  me = true; ready++; show('Ready ✓', false, sub()); targets = [letterT]; speakButtons();
-  await all; await wait(500); targets = []; speakButtons();
-  hide(); to(title, { a: 0 }, 200); deck.forEach((d, i) => to(d, { a: 0, y: d.y - 40 }, 260, E.io, i * 25)); to(env9, { a: 0 }, 200);
-  await travel(to(cam, { x: 0, y: -120, z: -300 }, 1100, E.io));
-  await rested; finish();
+  deck.forEach((d, i) => { const y = d.y; d.y = y - 46; to(d, { y }, 360, E.out, i * (320 / INPLAY.length)); to(d, { a: 1 }, 90, E.lin, i * (320 / INPLAY.length)); });
+  env9.y = lay.note.y + 30; to(env9, { a: 1, y: lay.note.y }, 340, E.out, 300);
+  const letterT = thing('night', 'My night, sealed. Activate to read.', around(env9, 170, 48), { hold(on, now) { to(env9, { open: on ? 1 : 0 }, 200); if (on && now) $('say').textContent = story.join(': '); } });
+  await everyone('Ready to vote', 'Ready ✓', 'ready', [letterT]);
+  // the vote: the slips drop, the rope hangs from its nail
+  phase('talk-vote'); hide(); to(title, { a: 0 }, 160); lightTo('vote', 900);
+  deck.forEach((d, i) => { to(d, { y: view.h / 2 + 150, rz: i % 2 ? 0.7 : -0.6 }, 520, (t) => t * t, i * 24).then(() => { d.a = 0; }); }); to(env9, { y: view.h / 2 + 150, rz: 0.2 }, 480, (t) => t * t, 120).then(() => { env9.a = 0; });
+  friends.forEach((f) => to(f, { ready: 0 }, 160)); rope.y -= 60; to(rope, { a: 1 }, 100, E.lin, 420); 
+  await travel(Promise.all([to(rope, { y: lay.nail.y, ty: lay.nail.y }, 420, E.back, 420), wait(860)]));
+  head('Who dies today?'); quiet('Pick a name');
+  phase('vote'); roping = true; rope.tx = rope.x; rope.ty = rope.y;
+  const cast1 = (i) => () => { vote = i; friends.forEach((f, j) => to(f, { sel: j === i ? 1 : 0 }, 200)); if (i === 'none') to(rope, { on: 0, tx: rope.x, ty: rope.y, r: 0 }, 260); else tie(i); show(i === 'none' ? 'Vote for no one' : 'Vote for ' + NAMES[i]); };
+  await choose([button(), ...NAMES.map((n, i) => thing('p' + i, n, where(i), { pick: cast1(i) })), thing('p' + K, 'No one', () => { const q = P.project(rope.x, rope.y, 0); return [q[0] - 80, q[1] - 46, 160, 118]; }, { pick: cast1('none') })]);
+  roping = false; await everyone(null, 'Voted ✓', 'voted', []);
+  // the end: the rope goes to the one most named, and every card turns up under its sign
+  phase('vote-end'); hide(); to(title, { a: 0 }, 160); friends.forEach((f) => to(f, { ready: 0, sel: 0 }, 160));
+  cards.forEach((c, i) => { Object.assign(c, { ...W0(205, view.h + 120), z: 0, ry: 0, rz: 0.3, turned: 0, a: 1 }); if (i < K) { Object.assign(c, { s: spot(i).s }); to(c, { ...spot(i), rz: 0 }, 420, E.out, 260 + i * 40); to(friends[i], { m: 1 }, 260, E.io, 300 + i * 40); } });
+  await travel((async () => { await tie(0, 520); await wait(300); { const p = lay.places[0].side; to(rope, { tx: p.x, ty: p.y, r: p.d / 2 + 4 }, 300, E.io); } await Promise.all(NAMES.map((_, i) => { to(friends[i], { m: 2 }, 300, E.io, i * 70); return to(cards[i], { ry: Math.PI / 2 }, 170, E.lin, i * 70).then(() => { cards[i].turned = 1; return to(cards[i], { turned: 2 }, 220, E.out); }); })); })());
+  head(`${NAMES[0]} hanged`);
+  await wait(1400); await rested; if (meter.result().rate.disturbed) await meter.rest(); finish();
 }
-function goHome(f, i, d) {
-  const b = f.body, c = cards[i], h = houses[i], n = lay.night[i];
-  to(b, { x: h.x, y: h.y + 14, z: h.z - 40, s: h.s * 0.9 }, 1000, E.io, d); to(b, { a: 0 }, 180, E.lin, d + 900);
-  to(f.tag, n.tag, 1050, E.io, d); to(c, { ...n.card, rx: 0, rz: 0 }, 1050, E.io, d); to(h, { win: 0.55 }, 500, E.lin, d + 900);
+// The others go one by one; you when you like. No wait is added: with your tap the rest follow quickly.
+async function everyone(label, after, verb, more) {
+  let n = 0, me = !label; const sub = () => `${n} of ${K + 1} ${verb}`;
+  if (me) { n = 1; show(after, false, sub()); targets = more; speakButtons(); } else show(label, true, sub());
+  const all = (async () => { for (const i of [2, 0, 3, 1, 5, 8, 4, 7, 6].filter((i) => i < K)) { await wait((me ? 1300 : 9000) / K); n++; to(friends[i], { ready: 1 }, 240); show(me ? after : label, !me, sub()); } })();
+  if (!me) { await choose([button(), ...more]); me = true; n++; show(after, false, sub()); targets = more; speakButtons(); }
+  await all; await wait(350); targets = []; speakButtons();
 }
+// ---- the speed test: a card moves; a whole board of ten slides in, ready before; then with its words made at that moment; then its pictures too
+const MADE = [['one card', 'One card moves'], ['ready', 'Full board, ready before'], ['words', 'Words made at the change'], ['all', 'Words and pictures made at the change']];
+async function bench() {
+  benching = true; $('end').hidden = true; const was = K + 1; table(10); reset(); allWords(); draw(); if (!meter.result().rate.measured || meter.result().rate.disturbed) await meter.rest(); meter.reset(); await wait(300);
+  const full = () => { layout(); L.from = L.to = 'day'; L.t = 1; friends.forEach((f, i) => Object.assign(f, { a: 1, ready: i % 2 })); deck.forEach((d) => { d.a = 1; }); env9.a = 1; lantern.lit = 0; title = { a: 1, dy: 0, text: 'The village wakes' }; Object.assign(ui, { a: 1, dy: 0, label: 'Ready to vote', sub: '4 of 10 ready' }); };
+  for (const [name] of MADE) for (let r = 0; r < 3; r++) {
+    reset(); Object.assign(cam, lay.nearCam); L.from = L.to = 'day'; title.a = 0;
+    if (name === 'one card') { Object.assign(mine, W0(80, view.h * 0.7), { s: 1.6 }); wake(); await wait(200); phase(name); await to(mine, { ...W0(330, view.h * 0.3), rz: 0.4 }, 900, E.io); }
+    else { full(); friends.forEach((f) => { f.a = 0; }); deck.forEach((d) => { d.a = 0; }); env9.a = 0; title.a = 0; ui.a = 0; wake(); await wait(260);
+      phase(name); const go = to(cam, { x: 1 }, 1, E.lin); if (name !== 'ready') P.forget(name === 'all'); full(); cam.x = -440; await go; cam.x = -440; await to(cam, { x: 0 }, 850, E.out); }
+    phase('between'); await wait(180);
+  }
+  const r = meter.result(), rows = MADE.map(([k, s]) => { const m = r.moments.find((m) => m.name === k); return `${s}: ${Math.floor(m.onTime)} of 100, longest wait ${Math.round(m.worst)} ms`; });
+  tested = ['Speed test, 10 players, 3 times each', ...rows, meter.text()].join('\n');
+  benching = false; $('line').textContent = 'Speed test'; $('fine').innerText = rows.join('\n'); $('end').hidden = false; table(was); reset(); Object.assign(cam, lay.farCam); wake();
+}
+let tested = '';
+let played = '';
 function finish() {
-  $('line').textContent = meter.line(); $('end').hidden = false; $('raw').hidden = true; $('copy').textContent = 'Copy details'; $('copy').focus({ preventScroll: true });
+  const r = meter.result(); played = details();
+  $('line').textContent = meter.line(r); $('fine').textContent = `Longest wait ${Math.round(r.whole.worst)} ms. Screen ${r.rate.hz} a second. ${K + 1} players.${r.rate.hz < 50 ? ' The screen itself was slow, so the share above says little.' : ''}`;
+  $('end').hidden = false; $('raw').hidden = true; $('copy').textContent = 'Copy details'; $('again').focus({ preventScroll: true });
 }
-const details = () => ['One village trial', meter.text(), `page ${innerWidth}x${innerHeight} at ${devicePixelRatio}, canvas ${canvas.width}x${canvas.height}`, `drawn by: WebGL2, one thread, ${P.chip()}`, `reduced motion: ${still.matches ? 'on' : 'off'}`, navigator.userAgent].join('\n');
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText(details()); $('copy').textContent = 'Copied'; } catch { $('raw').hidden = false; $('raw').value = details(); $('raw').select(); } };
+const details = () => ['One village trial, round 2 (board)', `${K + 1} players`, meter.text(), `page ${innerWidth}x${innerHeight} at ${devicePixelRatio}, canvas ${canvas.width}x${canvas.height}`, `drawn by: WebGL2, one thread, ${P.chip()}`, `pieces drawn in the last picture: ${P.quads}`, `reduced motion: ${still.matches ? 'on' : 'off'}`, navigator.userAgent].join('\n');
+$('copy').onclick = async () => { const s = [played, tested].filter(Boolean).join('\n\n'); try { await navigator.clipboard.writeText(s); $('copy').textContent = 'Copied'; } catch { $('raw').hidden = false; $('raw').value = s; $('raw').select(); } };
 $('again').onclick = () => { $('end').hidden = true; play(); };
+$('test').onclick = () => bench();
 
 // ---- opening: everything is decoded, drawn once and on the graphics chip before the first picture
 function allWords() {
-  for (const s of ['Midnight Village', 'Your card', 'Look at cards', 'The village wakes', ...NAMES.map((n) => n + "'s card"), 'Left and Middle', 'Left and Right', 'Middle and Right']) T(s, G, 27, 1);
-  for (const s of ['Start the game', 'Look first', 'Ready', 'Choose a card', 'Choose 1 more', 'Ready to vote', 'Ready ✓', ...[...NAMES, 'Left and Middle', 'Left and Right', 'Middle and Right'].map((n) => 'See ' + n)]) T(s, G, 20, 1);
-  for (let i = 0; i < K + 2; i++) T(`${i} of ${K + 1} ready`, S, 13, 1);
-  NAMES.forEach((n) => T(n, G, 17, 1.6)); T('✓', S, 13, 1.6); T('1 player', M, 15, 1); T('or 2 center cards', M, 15, 1); T('Hold', G, 19, 1);
-  for (const r in ROLE) { T(ROLE[r], G, LONGR(r) ? 5.4 : 6.4, 5.8); }
-  T("See 1 player's card", M, 2.75, 5.8); T('or 2 center cards.', M, 2.75, 5.8); T('My night', G, 14, 1.5);
-  T('Center cards', G, 15, 1.5); for (const r in ROLE) T(ROLE[r], S, ROLE[r].length > 11 ? 9.6 : 10.4, 1.5); NAMES.forEach((n) => T(n + "'s card", G, 15, 1.5));
-  for (const d of deck) { const n = slipName(d); T(n, S, n.length > 11 ? 9.6 : 10.4, 1.5); }
+  const was = K + 1, all = [...FIVE, ...TEN].map((w) => w[0]), pairs = ['Left and Middle', 'Left and Right', 'Middle and Right'];
+  for (const s of ['Midnight Village', 'Your card', 'Look at cards', 'The village wakes', 'Who dies today?', FIVE[0][0] + ' hanged', TEN[0][0] + ' hanged', ...all.map((n) => n + "'s card"), ...pairs]) T(s, G, 27, 1);
+  for (const s of ['Start the game', 'Ready', 'Choose 1 more', 'Ready to vote', 'Ready ✓', 'Voted ✓', 'Vote for no one', ...[...all, ...pairs].map((n) => 'See ' + n), ...all.map((n) => 'Vote for ' + n)]) T(s, G, 20, 1);
+  for (const n of [5, 10]) { table(n); layout(); T(`${n} players`, G, 20, 1.2); for (let i = 0; i <= n; i++) { T(`${i} of ${n} ready`, S, 13, 1); T(`${i} of ${n} voted`, S, 13, 1); } for (const role of INPLAY) { const s = slipName({ role, n: count(role) }); T(s, S, s.length > 11 ? 9.6 : 10.4, 1.5); } }
+  for (const r in ROLE) { T(ROLE[r], G, LONGR(r) ? 5.4 : 6.4, 5.8); T(ROLE[r], S, ROLE[r].length > 11 ? 9.6 : 10.4, 1.5); }
+  T('✓', S, 13, 1.6); T('✓', S, 20, 1.2); T('No one', G, 19, 1.2); T('You', G, 16, 1.2); T('1 player', M, 15, 1); T('or 2 center cards', M, 15, 1); T('Hold', G, 19, 1);
+  T("See 1 player's card", M, 2.75, 5.8); T('or 2 center cards.', M, 2.75, 5.8); T('My night', G, 19, 1.3); T('Center cards', G, 15, 1.5); all.forEach((n) => T(n + "'s card", G, 15, 1.5));
+  table(was); layout();
 }
 
 let sized = 0;
@@ -478,8 +528,8 @@ document.addEventListener('visibilitychange', () => { last = 0; if (!document.hi
 (async () => {
   try {
     await Promise.all([...[['Gloock', '400'], ['Figtree', '600'], ['Figtree', '500']].map(([f, w]) => document.fonts.load(`${w} 20px ${f}`)), P.open(canvas, ['a/props.webp', 'a/cards.webp'], wake)]);
-    reset(); allWords(); for (let i = 0; i < 3; i++) { draw(); await new Promise(requestAnimationFrame); } $('wait').remove(); play();
+    table(location.hash === '#ten' ? 10 : 5); reset(); allWords(); for (let i = 0; i < 3; i++) { draw(); await new Promise(requestAnimationFrame); } $('wait').remove(); play();
   } catch (e) { $('waitsay').textContent = 'This browser cannot draw the village.'; console.error(e); }
 })();
-globalThis.trial = { get ui() { return ui; }, get targets() { return targets.map((t) => ({ id: t.id, box: t.box() })); }, view, cam, meter, get moving() { return moving; }, get running() { return running; }, details, L };
+globalThis.trial = { get ui() { return ui; }, get targets() { return targets.map((t) => ({ id: t.id, box: t.box() })); }, view, cam, meter, get moving() { return moving; }, get running() { return running; }, details, bench, get tested() { return tested; }, L };
 }

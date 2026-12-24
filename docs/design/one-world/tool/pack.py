@@ -3,7 +3,7 @@
 The trial: one stretch of the game as one continuous place, in WebGL2. It lives on its own branch;
 nothing in the app or the server uses it. site/ is the page (village.html, published as index.html; paper.js draws, world.js is the village
 and the night, meter.js is the speed loop's meter, copied unchanged). art/ holds the new pictures on
-green: gpt-image-2, images/edits, quality high, 24 Dec 2026, one call each, two of the game's own
+green (round 1's table, houses and people are kept but no longer used): gpt-image-2, images/edits, quality high, 24 Dec 2026, one call each, two of the game's own
 pictures as style references. tool/film.js plays the page in headless Chrome and keeps stills; with
 no graphics chip there, its frame times say nothing about a phone.
 
@@ -176,19 +176,20 @@ class Sheet:
     def pack(self, atlas, index):
         w, h = self.size
         sheet = Image.new("RGBA", self.size, (0, 0, 0, 0))
-        x = y = row = 0
-        gap = 8
+        gap, unit = 8, 8
+        floor = np.zeros(w // unit, int)  # how far down each strip is taken
         for k, im in sorted(self.items, key=lambda t: -t[1].height):
-            if x + im.width + gap > w:
-                x, y, row = 0, y + row, 0
+            n = -(-(im.width + gap) // unit)
+            tops = [floor[c : c + n].max() for c in range(len(floor) - n + 1)]
+            c = int(np.argmin(tops))
+            x, y = c * unit, int(tops[c])
             if y + im.height + gap > h:
                 raise SystemExit(f"{self.name}: no room for {k}")
-            # The paper's own colour runs on under the clear pixels: no dark rim in small sizes.
             sheet.paste(im, (x + 4, y + 4))
             atlas[k] = [index, x + 4, y + 4, im.width, im.height]
-            x += im.width + gap
-            row = max(row, im.height + gap)
-        print(self.name, "used", y + row, "of", h)
+            floor[c : c + n] = y + im.height + gap
+        print(self.name, "used", floor.max(), "of", h)
+        # The paper's own colour runs on under the clear pixels: no dark rim in small sizes.
         a = np.asarray(sheet).astype(float)
         solid = a[..., 3] > 0
         idx = nd.distance_transform_edt(
@@ -201,43 +202,65 @@ class Sheet:
 
 props, cards = Sheet("props", (2048, 2048)), Sheet("cards", (2048, 2048))
 
-t = max(pieces(key("table")), key=lambda p: p[2].shape[1])[2]
-props.add("table", fit(img(t), w=1180))
+SKIN = HERE.parents[2] / "frontend/assets/skins/shadow_paper"
 
-for i, (_, _, p) in enumerate(sorted(pieces(key("houses")), key=lambda p: p[1])[:4]):
-    r, g, b = p[..., 0], p[..., 1], p[..., 2]
-    amber = (r > 0.62) & (g > 0.38) & (b < 0.38) & (r - b > 0.4)
-    lab, n = nd.label(nd.binary_dilation(amber, iterations=6))
-    big = np.argmax(nd.sum(amber, lab, range(1, n + 1))) + 1
-    ys, xs = np.where((lab == big) & amber)
-    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-    light = p.copy()
-    m = nd.gaussian_filter(((lab == big) & amber).astype(float), 0.8)
-    light[..., 3] = np.minimum(p[..., 3], m)
-    dark = p.copy()
-    k = m[..., None]
-    lum = p[..., :3].mean(-1, keepdims=True)
-    dark[..., :3] = p[..., :3] * (1 - k) + k * np.array([0.10, 0.10, 0.2]) * (0.5 + lum)
-    h = 600
-    s = h / p.shape[0]
-    props.add(f"house{i}", fit(img(dark), h=h))
-    c = img(light).crop(box)
-    props.add(f"win{i}", fit(c, h=round(c.height * s)))
-    wins = globals().setdefault("wins", {})
-    wins[f"win{i}"] = [
-        round(((box[0] + box[2]) / 2) / p.shape[1], 4),
-        round(((box[1] + box[3]) / 2) / p.shape[0], 4),
-        round((box[2] - box[0]) / p.shape[1], 4),
-        round((box[3] - box[1]) / p.shape[0], 4),
-    ]
 
-pp = sorted(pieces(key("people"), join=0), key=lambda p: p[1])
-for i, (_, _, p) in enumerate(pp[:5]):
-    im = img(p)
-    props.add(
-        f"man{i}",
-        im.resize((round(im.width * 0.92), round(im.height * 0.92)), Image.LANCZOS),
-    )
+def rope(w, h, turns):
+    """A twisted cord lying along x: one strand over the other, round in the light."""
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    v = (y - (h - 1) / 2) / (h / 2)
+    ph = (x / w * turns + v * 0.42) % 1
+    strand = np.sin(np.pi * ph) ** 0.7
+    edge = 0.9 + 0.1 * np.abs(np.sin(np.pi * ((x / w * turns) % 1)))
+    a = np.clip((edge - np.abs(v)) * h / 2, 0, 1)
+    shade = (0.5 + 0.55 * strand) * (1 - 0.45 * v**2) * grain(h, w, 0.06)
+    rgb = np.clip(np.array([0.93, 0.80, 0.58])[None, None] * shade[..., None], 0, 1)
+    return img(np.dstack([rgb, a]))
+
+
+def coil(d, cord):
+    """The rope wound flat, as it hangs from its nail."""
+    y, x = np.mgrid[0:d, 0:d] - (d - 1) / 2
+    r, t = np.hypot(x, y), np.arctan2(y, x) / (2 * np.pi)
+    k = r / cord - t
+    v = (k % 1 - 0.5) * 2
+    along = (np.floor(k) + t) * 2 * np.pi * np.maximum(r, 4) / cord
+    strand = np.sin(np.pi * ((along * 0.9 + v * 0.42) % 1)) ** 0.7
+    shade = (0.5 + 0.55 * strand) * (1 - 0.6 * v**2) * grain(d, d, 0.06)
+    a = np.clip(d / 2 - 2 - r, 0, 1)
+    rgb = np.clip(np.array([0.93, 0.80, 0.58])[None, None] * shade[..., None], 0, 1)
+    return img(np.dstack([rgb, a]))
+
+
+def round_of(p):
+    """A sign without the red rim its picture carries."""
+    im = Image.open(p).convert("RGB")
+    m = round(im.width * 0.045)
+    return im.crop((m, m, im.width - m, im.height - m))
+
+
+def skin(p):
+    return Image.open(SKIN / p).convert("RGBA")
+
+
+# The village: the houses the atmosphere loop drew, one kind of house in the game.
+for k in ("broad", "low", "tall"):
+    props.add("h_" + k, Image.open(HERE / f"art/village/house_{k}.png"))
+for i in range(1, 4):
+    props.add(f"l_{i}", Image.open(HERE / f"art/village/light_{i}.png"))
+# The board: today's frame, stones, roof and posts; its blue paper with today's flecks.
+props.add("frame", skin("end/frame.webp"))
+props.add("cobbles", fit(skin("end/cobbles.webp"), w=760))
+props.add("roof", skin("end/roof.webp"))
+props.add("post", skin("end/post_l.webp"))
+g = grain(560, 380, 0.045)
+f = nd.gaussian_filter(rng.standard_normal((560, 380)), (0.9, 1.5))
+f = np.clip(f / f.std() - 2.7, 0, 1) * 0.5
+c = np.array([0.165, 0.18, 0.375])[None, None] * g[..., None]
+c = c + f[..., None] * np.array([0.35, 0.36, 0.5])
+props.add("board", Image.fromarray((np.clip(c, 0, 1) * 255).astype("uint8")))
+props.add("rope", rope(160, 22, 8))
+props.add("coil", coil(230, 13))
 
 pr = pieces(key("props"), 3000)
 top = sorted([p for p in pr if p[0] < 480], key=lambda p: p[1])
@@ -248,7 +271,6 @@ props.add("tree1", img(top[1][2]))
 props.add("lantern", fit(img(top[2][2]), h=330))
 props.add("fence", fit(img(low[0][2]), w=360))
 props.add("grass", fit(img(low[1][2]), w=260))
-props.add("envelope", fit(img(low[2][2]), w=380))
 
 moon = Image.open(ART / "layers/night-village/moon.png").convert("RGBA")
 ma = np.asarray(moon).astype(float) / 255
@@ -296,26 +318,24 @@ cards.add("back", rounded(back, 14))
 cards.add("face", rounded(torn(420, 560, 31, edges=""), 14))
 for r in ["minion", "hunter", "drunk", "mason", "tanner", "doppelganger"]:
     cards.add(r, fit(Image.open(ART / "roles" / f"{r}.jpg").convert("RGB"), w=188))
-SIGNS = [
-    "crow",
+for s in [
+    "hare",
     "key",
-    "moth",
+    "scythe",
     "bell",
+    "crow",
     "thorn",
+    "lantern",
     "broom",
     "kettle",
-    "hare",
-    "scythe",
-    "teapot",
-]
-for s in SIGNS:
-    im = fit(Image.open(ART / "tokens" / f"{s}.jpg").convert("RGB"), h=150)
-    cards.add("t_" + s, rounded(im, 75))
+]:
+    im = fit(round_of(ART / "tokens" / f"{s}.jpg"), h=200)
+    props.add("t_" + s, rounded(im, 100))
 
 atlas = {}
 props.pack(atlas, 0)
 cards.pack(atlas, 1)
 (OUT / "atlas.js").write_text(
     "// Made by tool/pack.py: where each cut-out lies on its sheet [sheet, x, y, w, h].\n"
-    f"const ATLAS = {json.dumps(atlas)};\nconst WINS = {json.dumps(globals()['wins'])};\n"
+    f"const ATLAS = {json.dumps(atlas)};\n"
 )
