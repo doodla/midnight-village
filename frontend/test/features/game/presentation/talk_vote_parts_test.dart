@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -204,7 +205,12 @@ void main() {
     );
     final me = GameMe.fromJson(ten);
 
-    Future<void> pump(WidgetTester tester, Size phone, double scale) async {
+    Future<void> pump(
+      WidgetTester tester,
+      Size phone,
+      double scale, {
+      VoteChoice? pick,
+    }) async {
       tester.view.physicalSize = phone;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -220,7 +226,7 @@ void main() {
             child: _Learned(
               child: VoteView(
                 me: me,
-                pick: me.myVote?.choice,
+                pick: pick ?? me.myVote?.choice,
                 clock: Countdown.held(72),
                 onPick: (_) {},
                 onLock: (_) {},
@@ -287,6 +293,37 @@ void main() {
       await pump(tester, const Size(320, 568), 2);
       expect(find.byType(FadingScroll), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the mark on a picked slip is whole where the rows scroll: it '
+        'hangs over the side, and they are cut at top and foot only', (
+      tester,
+    ) async {
+      final second = VoteView.votable(me)[1];
+      await pump(
+        tester,
+        const Size(360, 640),
+        1,
+        pick: VoteChoice.player(second.id),
+      );
+      expect(find.byType(FadingScroll), findsOneWidget);
+      final mark = tester.renderObject<RenderBox>(find.byType(PaperMark));
+      final drawn = mark.localToGlobal(Offset.zero) & mark.size;
+      final slip = tester.getRect(find.widgetWithText(VoteSlip, second.name));
+      expect(drawn.right, greaterThan(slip.right));
+      for (RenderObject at = mark; at.parent != null; at = at.parent!) {
+        final cut = at.parent!.describeApproximatePaintClip(at);
+        if (cut == null) continue;
+        final seen = MatrixUtils.transformRect(
+          at.parent!.getTransformTo(null),
+          cut,
+        );
+        expect(
+          seen.expandToInclude(drawn),
+          seen,
+          reason: '${at.parent.runtimeType} cuts the mark',
+        );
+      }
     });
   });
 }
