@@ -165,7 +165,7 @@ class TheAlarm(unittest.TestCase):
 
     def test_a_failed_database_is_named_whatever_word_says_why(self):
         check = by_path.load(ROOT / "tool" / "deployed_check.py")
-        for why in (None, "slow", "refused", "error", "a word from later"):
+        for why in (None, "slow", "slow_query", "refused", "error", "a new word"):
             body = {"status": "failed", "database": "failed", "redis": "ok"}
             answer = json.dumps(body | ({"database_why": why} if why else {})).encode()
             with (

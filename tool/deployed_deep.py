@@ -14,7 +14,8 @@ import time
 
 AGAIN = 5
 LIMIT = 15
-WHY = ("slow", "refused", "error")  # said only from this list: the log is public
+# Said only from this list: the log is public.
+WHY = ("slow", "slow_query", "refused", "error")
 
 
 def ask(api, call, failed, **limit):
