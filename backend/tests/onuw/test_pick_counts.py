@@ -221,7 +221,6 @@ COUNTED = {
         "trouble",
         lambda n: [player(n, "wolf"), player(n, "seer")],
     ),
-    # 42's own draw for an idle Drunk may be any card: every card is tapped below.
     "a Drunk's first card": ("drunk", lambda _: [center(0)]),
     "a Drunk's second card": ("drunk", lambda _: [center(1)]),
     "a lone Werewolf's look": ("wolf", lambda _: [center(2)]),

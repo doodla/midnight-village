@@ -45,7 +45,6 @@ class Reading:
 
 
 def read(state: GameState, pr: PlayerRole, window: int, picks: list[Pick]) -> Reading:
-    """Read ``picks`` for the role ``pr`` acts as in the window."""
     acting = turns.get_player_acting_role_for_wave(pr, window)
     # One look: a Doppelganger who has not copied has had her look (her first
     # choose, whatever it held), so a later choose of hers reads as nothing.
