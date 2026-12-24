@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/cue_wave.dart';
 
 import 'paper_rules_test.dart' show paperScreens;
@@ -58,9 +59,14 @@ void main() {
     // expectation leaves it set, which is the harness's complaint to read.)
     final others = painted.values.fold(0, (a, b) => a + b);
     final torn = DeckleBorder.tornCount;
+    final rebuilt = <String>{};
+    debugOnRebuildDirtyWidget = (e, _) =>
+        rebuilt.add('${e.widget.runtimeType}');
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 17));
     }
+    debugOnRebuildDirtyWidget = null;
+    expect(rebuilt, isEmpty, reason: 'the wave and the hold move by paint');
     final again = [
       for (final p in pieces)
         if ((painted[p] ?? 0) != before[p]) p,
@@ -76,25 +82,18 @@ void main() {
       return names.join(' < ');
     }
 
-    // Every piece inside a card, a button's wave or the hold ring is on a layer
-    // of its own and painted once. What is left open (see the README): the
-    // pieces on the screen's own layer (the banner, the own card's paper
-    // place, the buttons) are still repainted, because the board's layout
-    // builder is laid out again each frame the wave runs. Held to what is
-    // true today: no more than a tenth of the paper repaints, and a piece in
-    // a card never.
-    final inCard = [
-      for (final o in again)
-        if (where(o).contains('FaceDownCard') || where(o).contains('HoldCue'))
-          where(o),
-    ];
-    expect(inCard, isEmpty, reason: 'a card\'s paper was painted again');
+    final pressed = tester.renderObject(find.byType(PrimaryButton));
+    bool ofPressed(RenderObject? o) =>
+        o != null && (o == pressed || ofPressed(o.parent));
     expect(
-      again.length * 10,
-      lessThanOrEqualTo(pieces.length),
+      [
+        for (final o in again)
+          if (!ofPressed(o)) where(o),
+      ],
+      isEmpty,
       reason:
-          '${again.length} of ${pieces.length} paper boxes were painted '
-          'again while the animation ran:\n${[for (final o in again) where(o)].join('\n')}',
+          'of ${pieces.length}, painted again while the animation ran: only the '
+          'button coming back up from the press may be',
     );
     expect(
       painted.values.fold(0, (a, b) => a + b),

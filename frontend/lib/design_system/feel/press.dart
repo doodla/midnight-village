@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'paint_moved.dart';
 import 'press_paint.dart';
 
 /// Draws a part's own answer to a finger: [press] runs from 0 (at rest) to 1
@@ -476,39 +477,18 @@ class PressSink extends SingleChildRenderObjectWidget {
 
 /// [PressSink]'s render object: it repaints when the press moves, and only
 /// then; it never lays out again.
-class RenderPressSink extends RenderProxyBox {
+class RenderPressSink extends RenderPaintMoved {
   RenderPressSink({
     required Animation<double> press,
-    required Offset by,
+    required super.by,
     required double shrink,
     required bool still,
-  }) : _press = press,
-       _by = by,
-       _shrink = shrink,
-       _still = still;
+  }) : _still = still,
+       super(at: press, grow: -shrink);
 
-  Animation<double> _press;
-  set press(Animation<double> value) {
-    if (value == _press) return;
-    if (attached) _press.removeListener(markNeedsPaint);
-    _press = value;
-    if (attached) _press.addListener(markNeedsPaint);
-    markNeedsPaint();
-  }
+  set press(Animation<double> value) => at = value;
 
-  Offset _by;
-  set by(Offset value) {
-    if (value == _by) return;
-    _by = value;
-    markNeedsPaint();
-  }
-
-  double _shrink;
-  set shrink(double value) {
-    if (value == _shrink) return;
-    _shrink = value;
-    markNeedsPaint();
-  }
+  set shrink(double value) => grow = -value;
 
   bool _still;
   set still(bool value) {
@@ -517,65 +497,14 @@ class RenderPressSink extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  final _layer = LayerHandle<TransformLayer>();
-
   @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _press.addListener(markNeedsPaint);
-  }
+  double get share => _still ? 0 : super.share;
 
+  /// A part that sinks under a finger is still hit where it rests.
   @override
-  void detach() {
-    _press.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void dispose() {
-    _layer.layer = null;
-    super.dispose();
-  }
-
-  /// Where the child is drawn now: null at rest (and with reduce motion).
-  Matrix4? get _transform {
-    final press = _still ? 0.0 : _press.value;
-    if (press == 0 || (_by == Offset.zero && _shrink == 0)) return null;
-    final centre = size.center(Offset.zero);
-    final scale = 1 - _shrink * press;
-    final moved = centre + _by * press;
-    return Matrix4.translationValues(moved.dx, moved.dy, 0)
-      ..multiply(Matrix4.diagonal3Values(scale, scale, 1))
-      ..multiply(Matrix4.translationValues(-centre.dx, -centre.dy, 0));
-  }
+  bool get hitWhereDrawn => false;
 
   /// Whether it draws its child moved by the press now (a test reads it).
   @visibleForTesting
-  bool get drawsPressed => _transform != null;
-
-  /// The child is placed where it is drawn (an overlay that follows it, a
-  /// test that reads where it is); it is still hit where it rests.
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) {
-    if (_transform case final moved?) transform.multiply(moved);
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    final child = this.child;
-    if (child == null) return;
-    final transform = _transform;
-    if (transform == null) {
-      _layer.layer = null;
-      context.paintChild(child, offset);
-      return;
-    }
-    _layer.layer = context.pushTransform(
-      needsCompositing,
-      offset,
-      transform,
-      (context, offset) => context.paintChild(child, offset),
-      oldLayer: _layer.layer,
-    );
-  }
+  bool get drawsPressed => moved != null;
 }

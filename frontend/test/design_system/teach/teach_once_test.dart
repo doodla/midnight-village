@@ -107,6 +107,10 @@ Finder get _ring => find.descendant(
 double _filled(WidgetTester tester) =>
     (tester.widget<CustomPaint>(_ring).painter! as HoldRingPainter).fill.value;
 
+/// How large the ring is drawn, against its size at rest.
+double _drawn(WidgetTester tester) =>
+    tester.getRect(_ring).width / tester.getSize(_ring).width;
+
 void main() {
   testWidgets('the cue shows on a device that has not learned it, and the '
       'first reveal that counts learns it', (tester) async {
@@ -159,23 +163,13 @@ void main() {
   testWidgets('the ring breathes, and stands still with reduced motion', (
     tester,
   ) async {
-    double scale() => tester
-        .widget<ScaleTransition>(
-          find.descendant(
-            of: find.byType(HoldCue),
-            matching: find.byType(ScaleTransition),
-          ),
-        )
-        .scale
-        .value;
-
     await _pump(tester);
     await tester.pump(const Duration(milliseconds: 350));
-    expect(scale(), greaterThan(1));
+    expect(_drawn(tester), greaterThan(1.01));
 
     await _pump(tester, reduceMotion: true);
     await tester.pump(const Duration(milliseconds: 350));
-    expect(scale(), 1);
+    expect(_drawn(tester), closeTo(1, 1e-9));
     expect(_cue, findsOneWidget, reason: 'the word stays');
   });
 
@@ -183,15 +177,6 @@ void main() {
       'frame; a tap on the locked gate before a hold breathes it once more', (
     tester,
   ) async {
-    double scale() => tester
-        .widget<ScaleTransition>(
-          find.descendant(
-            of: find.byType(HoldCue),
-            matching: find.byType(ScaleTransition),
-          ),
-        )
-        .scale
-        .value;
     const step = Duration(milliseconds: 50);
     Future<void> run(Duration length) async {
       for (var t = Duration.zero; t < length; t += step) {
@@ -200,7 +185,7 @@ void main() {
     }
 
     Future<void> resting(String when) async {
-      expect(scale(), 1, reason: when);
+      expect(_drawn(tester), closeTo(1, 1e-9), reason: when);
       expect(_cue, findsOneWidget, reason: 'still, it is still the sign');
       expect(tester.binding.transientCallbackCount, 0);
       expect(tester.binding.hasScheduledFrame, isFalse);
@@ -221,7 +206,11 @@ void main() {
 
     await pressLikeAFinger(tester, find.byType(PrimaryButton));
     await run(HoldCue.breath ~/ 4);
-    expect(scale(), greaterThan(1), reason: 'a tap on the gate: once more');
+    expect(
+      _drawn(tester),
+      greaterThan(1.0001),
+      reason: 'a tap on the gate: once more',
+    );
     // It began a settle after the lift (FingerDown), not in the tap's frame.
     await run(HoldCue.breath + Motion.settle);
     await resting('after the gate');

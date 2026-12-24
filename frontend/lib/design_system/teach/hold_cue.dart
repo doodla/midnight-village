@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
+import '../feel/paint_moved.dart';
 import '../layout/space.dart';
 import '../primitives/hold_to_reveal.dart';
 import '../skin/skin.dart';
@@ -138,8 +139,9 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
           curve: Curves.easeInOut,
           cycles: HoldCue.breaths,
           cue: _again,
-          builder: (context, breath, child) => ScaleTransition(
-            scale: Tween(begin: 1.0, end: HoldCue.breathScale).animate(breath),
+          builder: (context, breath, child) => PaintMoved(
+            at: breath,
+            grow: HoldCue.breathScale - 1,
             child: child,
           ),
           // The disc itself is one more layer inside it: breathing moves
