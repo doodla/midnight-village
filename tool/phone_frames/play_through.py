@@ -25,9 +25,8 @@ not be played, the merge with main has conflicts, or the table is unknown.
 
 `--intent` is what the change is meant to change, as its pull request says it (the
 words, or a file holding them): the read-me quotes it under "Meant to change", and the
-play-tester judges what it names against the screen's spec, not against main. A still
-that differs and that it does not name by its screen (`night Seer`) makes the verdict
-"unexplained" (play_verdict.py).
+play-tester judges what it names against the screen's spec, not against main. Every
+other difference is unexplained.
 
 usage: tool/phone_frames/play_through.py [<branch>] [--always] [--table four]
        [--moments a,b] [--slow-at a,b] [--games 1-3] [--intent <file or words>]
