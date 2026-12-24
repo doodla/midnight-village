@@ -167,14 +167,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
                         onTap: _close,
                       ),
                       Positioned(
-                        top: sheetTop,
+                        top: _headsEnd > 0 ? _headsEnd : -BoardDim.under,
                         bottom: foot + ButtonSize.large.primaryHeight,
                         left: 0,
                         right: 0,
                         child: IgnorePointer(
                           child: FadeTransition(
                             opacity: _rise,
-                            child: const _Dimmed(),
+                            child: const BoardDim(),
                           ),
                         ),
                       ),
@@ -234,25 +234,30 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   );
 }
 
-/// The screen's board under the sheet, dimmed by the kit's scrim with a soft
-/// edge, so no line is cut across the screen; its title, its clock and its foot
-/// stay as they are.
-class _Dimmed extends StatelessWidget {
-  const _Dimmed();
+/// The screen's board under the sheet, dimmed by the kit's scrim: in full from
+/// [under] below the title and the clock, which stay as they are, with an edge
+/// just soft enough that no line is cut across the picture; softer above the
+/// foot. On a screen with no title all of it is dimmed.
+class BoardDim extends StatelessWidget {
+  const BoardDim({super.key});
+
+  /// From nothing to all of it, under the title.
+  static const under = Space.sm;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final scrim = context.skin.scrim;
       final none = scrim.withValues(alpha: 0);
-      final soft = math.min(0.5, Space.xxl / math.max(1, box.maxHeight));
+      double share(double edge) =>
+          math.min(0.5, edge / math.max(1, box.maxHeight));
       return DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [none, scrim, scrim, none],
-            stops: [0, soft, 1 - soft, 1],
+            stops: [0, share(under), 1 - share(Space.xxl), 1],
           ),
         ),
       );

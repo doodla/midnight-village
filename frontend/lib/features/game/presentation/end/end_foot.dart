@@ -198,10 +198,10 @@ class EndFootBand extends StatelessWidget {
       _scrapWidth(context, nightBackOf(day)),
     );
     final lift = FootRow.clearOfCorner(over: between, end: _air(screenHeight));
+    final up = Matrix4.translationValues(0, -lift, 0);
     Widget scrap(Words label) => Transform(
       alignment: Alignment.center,
-      transform: Matrix4.translationValues(0, -lift, 0)
-        ..rotateZ(_whatHappenedTurn),
+      transform: up.clone()..rotateZ(_whatHappenedTurn),
       child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
     );
     const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
@@ -240,7 +240,9 @@ class EndFootBand extends StatelessWidget {
                 scrap(paired ? two : one),
                 if (paired) ...[
                   const SizedBox(width: Space.xs),
-                  Expanded(child: slip),
+                  Expanded(
+                    child: Transform(transform: up, child: slip),
+                  ),
                 ],
               ],
             ),

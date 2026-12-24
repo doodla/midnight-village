@@ -210,7 +210,14 @@ void main() {
           for (final head in heads.evaluate()) {
             final title = tester.getRect(find.byWidget(head.widget));
             expect(paper.top, greaterThanOrEqualTo(title.bottom));
+            final dark = tester.getRect(find.byType(BoardDim)).top;
+            expect(
+              dark - title.bottom,
+              inInclusiveRange(-0.1, 1),
+              reason: 'nothing under the title stays lit',
+            );
           }
+          expect(BoardDim.under, lessThanOrEqualTo(8));
           await s.close(tester);
         });
       }
