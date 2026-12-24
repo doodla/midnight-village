@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/load_once_bundle.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
+import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin_loader.dart';
 
@@ -155,6 +157,32 @@ void main() {
       before = now;
     }
     expect(before, all);
+  });
+
+  testWidgets('behind 01, the pictures of 02\'s deck strip come first: a '
+      'player who sits down at once finds them there', (tester) async {
+    final begun = <Object>[];
+    debugPacedDecode = begun.add;
+    addTearDown(() => debugPacedDecode = null);
+    final start = _Start(tester);
+    await start.open();
+    await start.behind01();
+    await start.until(() => start.allDecoded);
+
+    final strip = <Object>{};
+    final config = ImageConfiguration(
+      bundle: start.bundle,
+      devicePixelRatio: 1,
+    );
+    final box = RoleCardSize.thumbSmall.thumbnail!;
+    await tester.runAsync(() async {
+      for (final role in RoleId.values) {
+        final image = _skin.art.role(role);
+        strip.add(await image.decodedFor(box, 1).obtainKey(config));
+      }
+    });
+    expect(begun.take(strip.length).toSet(), strip);
+    expect(begun.length, all);
   });
 
   testWidgets('none is decoded under a finger', (tester) async {

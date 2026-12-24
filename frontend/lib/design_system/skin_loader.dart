@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'load_once_bundle.dart';
 import 'opening_pace.dart';
 import 'primitives/art_precache.dart';
+import 'primitives/role_card.dart';
 import 'skin/art_set.dart';
 import 'skin/werewolf_portrait.dart';
 import 'skin/card_back.dart';
@@ -18,9 +19,10 @@ import 'skin/skin.dart';
 ///
 /// A phone with no seat to go back to has time: its secrets' art is read at
 /// once, as ever, and decoded behind 01, once that is on the glass
-/// ([pictureDrawn]), one picture a frame and none under a finger. The moment
-/// a table or a game is named ([hurry]), or the app is hidden, what is left
-/// is decoded at once.
+/// ([pictureDrawn]), one picture a frame and none under a finger, 02's deck
+/// strip first: it is the next to show any. The moment the player taps Start
+/// or Join, or a table or a game is named ([hurry]), or the app is hidden,
+/// what is left is decoded at once.
 class SkinLoader {
   SkinLoader({AssetBundle? bundle, double Function()? devicePixelRatio})
     : _bundle = bundle ?? appAssets,
@@ -41,7 +43,7 @@ class SkinLoader {
 
   static final _waiting = <Completer<void>>{};
 
-  /// The phone has left the opening for a table or a game: the secrets' art
+  /// The phone is leaving the opening for a table or a game: the secrets' art
   /// still to be decoded behind 01 is decoded now, all of it, the same for
   /// every phone whatever its card. Nothing once all is in.
   static void hurry() {
@@ -70,10 +72,20 @@ class SkinLoader {
     bool behindOpening = false,
   }) async {
     final uses = secretArt(skin, back: back, wolf: wolf);
-    if (behindOpening) return _behindOpening(skin, uses);
+    if (behindOpening) return _behindOpening(skin, _stripFirst(uses));
     await Future.wait([for (final image in openingArt(skin)) _read(image)]);
     await _decode(uses);
     _decoded.complete();
+  }
+
+  /// Every role's picture in 02's deck strip, then the rest: one order for
+  /// every phone.
+  static List<(ArtImage, Size)> _stripFirst(List<(ArtImage, Size)> uses) {
+    final strip = RoleCardSize.thumbSmall.thumbnail;
+    return [
+      ...uses.where((use) => use.$2 == strip),
+      ...uses.where((use) => use.$2 != strip),
+    ];
   }
 
   Future<void> _behindOpening(Skin skin, List<(ArtImage, Size)> uses) async {

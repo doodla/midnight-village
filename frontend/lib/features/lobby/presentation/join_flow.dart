@@ -12,6 +12,7 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/storage/tab_storage_provider.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/skin_loader.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
@@ -211,6 +212,8 @@ class JoinFlow extends _$JoinFlow {
     if (state.busy != null) return false;
     _again = () => _run(way, name, sit);
     state = JoinFlowState(busy: way);
+    // 02 is next: its pictures are readied while the server answers.
+    SkinLoader.hurry();
     ref.read(lobbySeedProvider).clear();
     ref.read(seatSeedProvider).clear();
     try {

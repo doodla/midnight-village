@@ -840,6 +840,53 @@ void main() {
     });
   });
 
+  testWidgets('Start tapped at once: the secrets\' art behind 01 is decoded '
+      'while the server answers, not once 02 is up', (tester) async {
+    tester.view
+      ..physicalSize = const Size(390 * 3, 844 * 3)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await _preferences();
+    final phone = _Phone(MockHttpClient(), _Device({}));
+    phone.http
+      ..answer('GET', '/stats/online/', serverOnlineStats())
+      ..answer('GET', '/me/table/', serverMyTable())
+      ..answer(
+        'POST',
+        '/auth/guest/',
+        ContractSamples.map('http/auth/guest_created'),
+        status: 201,
+      );
+    final account = phone.http.hold(method: 'POST', path: '/auth/guest/');
+    final loader = SkinLoader(devicePixelRatio: () => 1);
+    var ready = false;
+    await tester.runAsync(() async {
+      loader.prepare(SkinId.fallback.skin, behindOpening: true).ignore();
+      loader.decoded.whenComplete(() => ready = true).ignore();
+    });
+    DrawnFrames.held(tester); // Never told: 01 is never drawn here.
+    Future<void> frames(int count) async {
+      for (var i = 0; i < count && !ready; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await phone.open(tester);
+    await _until(tester, () => find.byType(JoinView).evaluate().isNotEmpty);
+    await tester.enterText(find.byType(EditableText).first, 'Bo');
+    await frames(20);
+    expect(ready, isFalse, reason: 'nobody has sat down yet');
+
+    await pressLikeAFinger(tester, find.text(JoinCopy.startTable));
+    await _until(tester, () => account.length == 1);
+    await frames(100);
+    expect(ready, isTrue);
+    await phone.close(tester);
+  });
+
   group('01 never says "Not sent." for a tap that sent nothing', () {
     testWidgets('a saved account appears (another tab signed in): Start '
         'sends nothing, says nothing, and the account is read back', (
