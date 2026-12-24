@@ -223,6 +223,35 @@ void main() {
     await setup.close(tester);
   });
 
+  testWidgets('03: at an open table a friend sits down as the finger lifts, '
+      'before a frame shows it: the deck sent is for a number the server '
+      'takes', (tester) async {
+    final setup = await open(tester, sample: 'detail_deck_simple_7');
+    final lobby = setup.lobby!;
+    final joined = ContractSamples.map('ws/lobby/lobby_update_joined');
+    final finger = await tester.startGesture(
+      tester.getCenter(_card(RoleId.hunter)),
+    );
+    for (var i = 0; i < fingerFrames; i++) {
+      await tester.pump(fingerFrame);
+    }
+
+    lobby['players'] = (joined['data'] as Map)['players'];
+    lobby['seats_range'] = [8, 10];
+    lobby['rev'] = (lobby['rev'] as int) + 1;
+    setup.event({...joined, 'data': lobby});
+    await tester.idle();
+    expect(tester.widget<DeckView>(find.byType(DeckView)).lobby.seatsRange, [
+      7,
+      10,
+    ], reason: 'no frame has shown the friend yet');
+    await finger.up();
+    await setup.settle(tester);
+
+    expect((setup.patches.single! as Map)['seats'], 8);
+    await setup.close(tester);
+  });
+
   /// What the host sends and sees when two fingers lift from two cards, the
   /// first change answered as [first] says: with a frame drawn between the two
   /// lifts, or none.

@@ -100,18 +100,15 @@ class DeckViewState extends State<DeckView> {
     _nudge.currentState?.nudge();
   }
 
-  /// Who sits at the table as this phone shows it (practice changes on
-  /// their way included).
-  int get _present => lobby.seatedCount;
-
-  /// The number of players the table may be set to now (the server's;
+  /// The number of players the table of [lobby] may be set to (the server's;
   /// before a server that sends none: who is here, at least 3, to 10).
-  (int, int) get _seatsRange => switch (lobby.seatsRange) {
+  static (int, int) _seatsRange(LobbyState lobby) => switch (lobby.seatsRange) {
     [final least, final most] => (least, most),
-    _ => (math.max(minSeats, _present), 10),
+    _ => (math.max(minSeats, lobby.seatedCount), 10),
   };
 
-  /// A card in or out: the deck as it now stands, sent whole.
+  /// A card in or out: the deck as it now stands, sent whole. All of it is
+  /// read from the one lobby of this instant, never from the page's.
   void _change(RoleId role, int by) {
     final lobby = widget.now?.call() ?? widget.lobby;
     final deck = {...lobby.tableCards};
@@ -125,7 +122,7 @@ class DeckViewState extends State<DeckView> {
             role.displayName: count,
       },
       // A deck of one's own is for a number: an open table takes who is here.
-      seats: lobby.table.seats == null ? _seatsRange.$1 : null,
+      seats: lobby.table.seats == null ? _seatsRange(lobby).$1 : null,
     );
   }
 

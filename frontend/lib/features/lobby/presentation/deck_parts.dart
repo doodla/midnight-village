@@ -36,8 +36,8 @@ class _Players extends StatelessWidget {
 
   static _PlayersRead read(DeckViewState page) => (
     seats: page.lobby.table.seats,
-    present: page._present,
-    range: page._seatsRange,
+    present: page.lobby.seatedCount,
+    range: DeckViewState._seatsRange(page.lobby),
     // "Any" never quietly drops a deck of the host's own.
     open: page.lobby.table.autoDeck,
     practice: page.lobby.practiceOn
