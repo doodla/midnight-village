@@ -386,6 +386,8 @@ def run_steps(
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
         return 0
+    # The run before this one may have ended since `state` was read: its steps count.
+    state.update(load(path) or {})
     mark = f"{os.getpid()}-{time.time_ns()}"
     heavy.write_info(
         fd,
