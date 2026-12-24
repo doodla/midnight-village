@@ -87,7 +87,11 @@ def command(args, out):
     if args.slow_at:
         cmd += ["--slow-at", args.slow_at]
     if args.driven:
-        cmd += ["--driven"]
+        cmd += [
+            "--driven",
+            "--cpu",
+            "1",
+        ]  # its clock waits: a slowed phone shows no more
     return cmd
 
 

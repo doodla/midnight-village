@@ -441,6 +441,8 @@ class Page:
         self.film.frame(shot, await self.now(), "still")
 
     async def screencast(self, on):
+        if self.driver:  # it takes the pictures itself
+            return
         if on:
             self.shots = []
             self.origin_ms = await self.origin()

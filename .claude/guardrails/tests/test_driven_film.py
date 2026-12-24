@@ -86,6 +86,14 @@ class TheClock(unittest.TestCase):
         )
         self.assertEqual(said, [0, ["frame", "timer"], True])
 
+    def test_a_step_still_under_way_when_it_is_let_go_changes_nothing(self):
+        said = page(
+            STEP + "const C = window.__pfClock; C.drive();"
+            "const late = C.step(1000 / 60); C.free(); await real(100); await late;"
+            "console.log(JSON.stringify(performance.now() === C.real()));"
+        )
+        self.assertTrue(said)
+
     def test_the_tool_s_own_clock_stays_the_real_one(self):
         said = page(
             "const C = window.__pfClock; C.drive(); await real(500);"
@@ -118,8 +126,8 @@ class TheOption(unittest.TestCase):
         return play_through.options().parse_args(list(words))
 
     def test_it_reaches_the_tool_that_plays(self):
-        cmd = play_through.command(self.args("--driven", "--moments", "a"), Path("o"))
-        self.assertIn("--driven", cmd)
+        cmd = play_through.command(self.args("--moments", "a", "--driven"), Path("o"))
+        self.assertEqual(cmd[-3:], ["--driven", "--cpu", "1"])
         self.assertNotIn("--driven", play_through.command(self.args(), Path("o")))
 
     def test_main_s_film_as_designed_is_another_film(self):

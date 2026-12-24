@@ -11,10 +11,18 @@ real tenth of a second comes within one step.
 
 import asyncio
 import base64
+import collections
 import time
+
+import film as films
 
 # s a driven moment may take: each step of it takes this lab up to half a second.
 MOST = 400.0
+# ms of the app's clock with nothing to see moving, after which its motion is over: a cue
+# that breathes on for seconds holds up the table's real clocks. Seen against BACK steps
+# before, so a slow glide counts as moving.
+CALM = 600
+BACK = 6
 STEP = 1000 / 60  # ms of the app's clock between two pictures
 
 # The page's clock. Live it runs with the real one; driven it moves only in `step`.
@@ -76,6 +84,7 @@ CLOCK = r"""
   };
   // One step: the timers due by then, in order, then the frame the app asked for.
   C.step = (ms) => new Promise((done) => raf(() => {
+    if (at === null) return done([now(), 0]);  // let go while this step was under way
     const until = at + ms;
     for (;;) {
       let first = null;
@@ -108,19 +117,20 @@ class Driver:
     def __init__(self, page, film):
         self.P, self.film, self.idle = page, film, 0
         self.task: asyncio.Future = asyncio.get_running_loop().create_future()
-        self.at = 0.0  # the app's time, ms
+        self.at = self.moved = 0.0  # the app's time, ms: now, and when it last moved
 
     async def start(self):
         await self.P.page.evaluate("() => window.__pfClock.drive()")
         self.idle, self.task = 0, asyncio.ensure_future(self._run())
 
     async def _run(self):
-        began = None
+        began, before = None, collections.deque(maxlen=BACK)
         while True:
             self.at, self.idle = await self.P.page.evaluate(
                 "ms => window.__pfClock.step(ms)", STEP
             )
-            began = self.at if began is None else began
+            if began is None:
+                began = self.moved = self.at
             if self.idle:
                 self.film.again()
                 continue
@@ -130,8 +140,11 @@ class Driver:
             )
             jpeg = base64.b64decode(shot["data"])
             self.film.frame(jpeg, self.at, "motion", self.at - began)
-            # The step's check reads the last picture: the screencast's lags behind.
+            # What the steps and their checks read (no screencast runs beside it).
             self.P.shots.append((time.time(), jpeg))
+            before.append(films.grey(jpeg))
+            if films.differing(before[0], before[-1]) >= films.SAME:
+                self.moved = self.at
 
     async def passes(self, ms):
         """Until `ms` of the app's time have gone by."""
@@ -141,15 +154,17 @@ class Driver:
 
     async def still(self, gap, most):
         """Until, for `gap` s of the app's time and of ours, the app asked for no frame
-        and no request of its was under way; False after `most` s."""
+        (or for CALM drew nothing new) and no request of its was under way; False after
+        `most` s."""
         clock = asyncio.get_running_loop().time
         end, busy = clock() + most, clock()
         while clock() < end:
             if self.task.done():
                 self.task.result()
-            if not self.idle or self.P.inflight:
+            calm = self.at - self.moved >= CALM
+            if not (self.idle or calm) or self.P.inflight:
                 busy = clock()
-            if self.idle >= gap * 60 and clock() - busy >= gap:
+            if (calm or self.idle >= gap * 60) and clock() - busy >= gap:
                 return True
             await asyncio.sleep(0.02)
         return False
@@ -168,6 +183,8 @@ class Driver:
 
 async def start(phone):
     driver = Driver(phone, phone.film)
+    first = await phone.cdp.send("Page.captureScreenshot", {"format": "jpeg"})
+    phone.shots = [(time.time(), base64.b64decode(first["data"]))]
     await driver.start()
     phone.driver = driver
 
