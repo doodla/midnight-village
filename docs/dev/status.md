@@ -14,7 +14,6 @@ Close the issue when it is on main or answered.
 - **Rerun the cold-read playtest on the real screens** (#12).
 - **A late, lost request must not overwrite a newer tap** (#16).
 - **Rename yourself while at a table** (#34). The server's half is on main (#561); the app's is not.
-- **The first screens as a place: the village** (#41).
 - **Play again: the end board goes to the lobby as one deliberate move** (#531).
 - **Extra time: at the end of the second night window, the night waits for a choice still owed** (#577).
   It ends the moment the last choice is in, for everybody alike;
@@ -30,8 +29,9 @@ Close the issue when it is on main or answered.
 - **The bold board: one painted board all evening, and everyone keeps one place on it** (#583).
   The light on it changes with the evening;
   the clock stays a number until played games show that the light is enough.
-  Names are pinned on after the cards are dealt.
-  A vote is a rope. Nothing alive shows in the shared sky during a game;
+  The lobby is the same board at dusk; names are pinned on after the cards are dealt.
+  No table and no people. A vote is a rope.
+  Nothing alive shows in the shared sky during a game;
   a sheep on a button (#585) is not the sky.
   It grows on main behind a switch that is off, and goes live whole.
   No new work that only polishes the old board.
@@ -54,7 +54,10 @@ Close the issue when it is on main or answered.
 - **A secret shows on a tap or a hold, and covers itself again** (#598).
   What a player expects to see, such as the result of their own night action, may open by itself.
   The partners never stand on the night board without a tap or a hold.
-- **A scan asks for the name first** (#607).
+- **A friend who scans the code lands on the name first** (#607).
+  Scanned with the phone's own camera, the link opens straight on the name;
+  a known phone has it filled in, and one tap seats them.
+  Main asks for the name first already. What is left is speed.
 - **The tune carries the whole evening, heartbeat included** (#608). Today it plays at the table only.
 - **A phone may remember its own evenings** (#609). On that phone only, and one tap forgets them. Not the diary (#587).
 
