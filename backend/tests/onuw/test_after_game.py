@@ -150,12 +150,14 @@ class TestALeaveHeldUp:
     def test_sent_again_after_it_worked_it_is_answered_as_ever(self, db: None) -> None:
         """Its first copy got there: that answer comes before the deal's."""
         table = any_number()
-        assert tap(table, NEXT, LEAVE, after(None)) == DONE
-        assert tap(table, NEXT, LEAVE, after(None)) == NOT_THERE
+        body = after(table.play_to_results())
+        assert tap(table, NEXT, LEAVE, body) == DONE
+        assert tap(table, NEXT, LEAVE, body) == NOT_THERE
+        table.play_again()
         table.start()
-        assert tap(table, NEXT, LEAVE, after(None)) == NOT_THERE
+        assert tap(table, NEXT, LEAVE, body) == NOT_THERE
         table.lobby().delete()
-        assert tap(table, NEXT, LEAVE, after(None)) == CLOSED
+        assert tap(table, NEXT, LEAVE, body) == CLOSED
 
 
 @BOTH_ADDRESSES
