@@ -3,6 +3,30 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../healing/healing.dart';
+import '../perf/perf.dart';
+
+/// One tap in the count of lost taps ([PerfRecorder.tapLost]): one loss at
+/// most, and one landing at most, only after its loss. A tap that goes on in
+/// another [Resending] ("Try again") takes its [CountedTap] with it.
+class CountedTap {
+  CountedTap(this.kind);
+
+  final PlayerTap kind;
+  bool _lost = false;
+  bool _landed = false;
+
+  void lost() {
+    if (_lost) return;
+    _lost = true;
+    Perf.recorder.tapLost(kind);
+  }
+
+  void landed() {
+    if (!_lost || _landed) return;
+    _landed = true;
+    Perf.recorder.tapLanded(kind);
+  }
+}
 
 /// One request of a player's tap, sent until the server has it: when it goes
 /// again, and when the player is told it is lost. [R] is what one sending
@@ -23,6 +47,7 @@ abstract class Resending<R, O> {
     required void Function(R) onAnswer,
     required void Function(bool lost) onLost,
     required void Function() onStuck,
+    this.counted,
   }) : _timing = timing,
        _post = post,
        _onAnswer = onAnswer,
@@ -39,9 +64,18 @@ abstract class Resending<R, O> {
 
   final void Function() _onStuck;
 
+  /// Null: its loss is not counted (the server knows no such kind).
+  @protected
+  final CountedTap? counted;
+
   /// Whether [reply] is an answer: nothing is sent after it.
   @protected
   bool isAnswer(R reply);
+
+  /// Whether [reply] says the server did what was tapped: a refusal is an
+  /// answer, and no landing. Asked only of a [counted] tap.
+  @protected
+  bool isDone(R reply) => false;
 
   /// Whether the server was reached, if only to fail there (a 5xx).
   @protected
@@ -187,6 +221,7 @@ abstract class Resending<R, O> {
     }
     _out--;
     final answered = isAnswer(reply);
+    if (counted case final tap? when isDone(reply)) tap.landed();
     if (_ended) {
       if (answered || _out == 0) complete(outcomeOf(reply));
       return;
@@ -240,6 +275,7 @@ abstract class Resending<R, O> {
     _lost = lost;
     if (lost) {
       _wasLost = true;
+      counted?.lost();
       _lostTimer?.cancel();
     } else {
       _done = Completer();

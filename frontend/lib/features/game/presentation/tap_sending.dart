@@ -1,3 +1,4 @@
+import '../../../core/perf/perf.dart';
 import '../../../core/requests/resending.dart';
 import '../data/stage_requests.dart';
 import 'outbox.dart';
@@ -15,7 +16,16 @@ class TapSending extends Resending<StageReply, TapOutcome> {
     required super.onLost,
     required super.onStuck,
     this.unanswered = const [],
-  });
+  }) : super(
+         counted: CountedTap(switch (request) {
+           ChooseRequest() => PlayerTap.choose,
+           VoteRequest() => PlayerTap.vote,
+           ReadyRequest() => PlayerTap.ready,
+           // Nobody is told of a lost ack: it counts when another tap of the
+           // same line would say "Not sent.".
+           AckRequest() => PlayerTap.ack,
+         }),
+       );
 
   final int id;
   final StageRequest request;
@@ -35,7 +45,13 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   );
 
   /// A read shows it stored.
-  void landed() => settle(const Landed());
+  void landed() {
+    stored();
+    settle(const Landed());
+  }
+
+  /// A read shows it stored, and its turn over with it.
+  void stored() => counted?.landed();
 
   /// Its stage or turn is over, a newer tap took its place, or the game is
   /// left: it is not sent again. What is still out says how it ended.
@@ -43,6 +59,9 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   @override
   bool isAnswer(StageReply reply) => reply.answer != ChooseAnswer.notSent;
+
+  @override
+  bool isDone(StageReply reply) => reply.answer == ChooseAnswer.taken;
 
   @override
   bool wasReached(StageReply reply) => reply.reached;
