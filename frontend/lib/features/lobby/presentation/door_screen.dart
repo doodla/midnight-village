@@ -159,31 +159,40 @@ class DoorView extends StatelessWidget {
       ),
       artFoot: _wordsRoom(context),
       body: Builder(
-        builder: (context) => switch (asking) {
-          DoorAsking.on => Semantics(
-            header: true,
-            liveRegion: true,
-            child: FitWords(
-              JoinCopy.nextGame,
-              noWidow: true,
-              textAlign: TextAlign.center,
-              style: type.headline.copyWith(color: context.ground.text),
-            ),
-          ),
-          // In the line's place, alone: the picture has its own lamp, so no
-          // lantern hangs here, and a screen reader hears what is lost.
-          DoorAsking.lost || DoorAsking.stopped => Semantics(
-            container: true,
-            liveRegion: true,
-            label: asking == DoorAsking.lost ? BannerCopy.offline : null,
-            child: Center(
-              child: Semantics(
-                container: true,
-                child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
+        builder: (context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Space.sm,
+          children: [
+            Semantics(
+              header: true,
+              liveRegion: true,
+              child: FitWords(
+                JoinCopy.nextGame,
+                noWidow: true,
+                textAlign: TextAlign.center,
+                style: type.headline.copyWith(color: context.ground.text),
               ),
             ),
-          ),
-        },
+            // Its room is always there, so nothing moves when it comes. No
+            // lantern beside it (the picture has its own lamp): a screen
+            // reader hears what is lost.
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: asking == DoorAsking.lost ? BannerCopy.offline : null,
+              child: Visibility(
+                visible: asking != DoorAsking.on,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: Semantics(
+                  container: true,
+                  child: PaperScrap(label: BannerCopy.tryAgain, onTap: onAgain),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [TextAction(label: CommonCopy.leave, onPressed: onLeave)],
     );

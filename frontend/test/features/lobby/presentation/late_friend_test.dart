@@ -157,9 +157,9 @@ void main() {
     await _wait(tester, const Duration(minutes: 1));
     expect(_reads(s) - reads, inInclusiveRange(5, 7));
 
-    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsNothing);
     await _wait(tester, const Duration(minutes: 55));
-    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
     expect(lock.isEnabled, isFalse);
     final asked = _reads(s);
     await _wait(tester, const Duration(minutes: 1));
@@ -168,7 +168,7 @@ void main() {
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await _wait(tester, const Duration(seconds: 6));
     expect(_reads(s), greaterThan(asked));
-    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsNothing);
     expect(lock.isEnabled, isTrue);
     await s.close(tester);
   });
@@ -239,9 +239,12 @@ void main() {
     tester,
   ) async {
     final s = await _ben(tester);
+    final line = tester.getRect(find.text(JoinCopy.nextGame));
     s.http.answer('GET', _table, 'Server Error', status: 503);
     await _wait(tester, const Duration(seconds: 11));
     expect(said(BannerCopy.offline), findsOneWidget);
+    expect(tester.getRect(find.text(JoinCopy.nextGame)), line);
+    expect(find.text(BannerCopy.tryAgain).hitTestable(), findsOneWidget);
     _playing(s);
     await _wait(tester, const Duration(seconds: 6));
     expect(said(BannerCopy.offline), findsNothing);
