@@ -162,26 +162,39 @@ class Proof:
             raise Doubt("a required check is not the job of exactly one workflow")
         return homes
 
-    def green(self, commit: str, event: str, branch: str, first_try: bool) -> None:
-        """Every required check succeeded on `commit`, in this repository's own runs; with
-        `first_try` (a proof) every such run did, at its first attempt."""
-        runs = _list(
+    def runs_on(self, commit: str, event: str) -> list[dict]:
+        return _list(
             self.api(
                 f"actions/runs?head_sha={commit}&event={event}&exclude_pull_requests=true&per_page=100"
             ),
             "workflow_runs",
         )
+
+    def own(
+        self, runs: list[dict], path: str, commit: str, event: str, branch: str
+    ) -> list[dict]:
+        """Those of `runs` that are this repository's own, of the workflow at `path`, on
+        exactly this commit."""
+        return [
+            r
+            for r in runs
+            if r.get("path", "").split("@")[0] == path
+            and r.get("head_sha") == commit
+            and r.get("event") == event
+            and r.get("head_branch") == branch
+            and _text(r, "repository", "full_name") == self.repo
+            and _text(r, "head_repository", "full_name") == self.repo
+        ]
+
+    def jobs_of(self, run: dict) -> list[dict]:
+        return _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
+
+    def green(self, commit: str, event: str, branch: str, first_try: bool) -> None:
+        """Every required check succeeded on `commit`, in this repository's own runs; with
+        `first_try` (a proof) every such run did, at its first attempt."""
+        runs = self.runs_on(commit, event)
         for path, wanted in self.workflows(commit).items():
-            mine = [
-                r
-                for r in runs
-                if r.get("path", "").split("@")[0] == path
-                and r.get("head_sha") == commit
-                and r.get("event") == event
-                and r.get("head_branch") == branch
-                and _text(r, "repository", "full_name") == self.repo
-                and _text(r, "head_repository", "full_name") == self.repo
-            ]
+            mine = self.own(runs, path, commit, event, branch)
             if mine and (not first_try or wanted == [DESCRIPTION]):
                 # the newest decides, as on GitHub: a description is judged again when it
                 # is edited, and a pull request closed and opened again leaves cut-off runs
@@ -198,9 +211,7 @@ class Proof:
                 if first_try and run.get("run_attempt") != 1:
                     raise Doubt(f"{path} needed a second attempt on {commit[:10]}")
             newest = max(mine, key=lambda r: r["id"])
-            jobs = _list(
-                self.api(f"actions/runs/{newest['id']}/jobs?per_page=100"), "jobs"
-            )
+            jobs = self.jobs_of(newest)
             for name in wanted:
                 ended = [j.get("conclusion") for j in jobs if j.get("name") == name]
                 if ended != ["success"]:

@@ -35,7 +35,6 @@ touch the thing its rule is about.
 - Its cord starts at a real edge (`LanternEdge`); it never lies on a card, a name or a control (`lantern_rules.dart`).
 - Lost (not sent, out of reach) has no words: a `LostSign`, out, beside its "Try again"; else the screen's own lantern
   (`ScreenLantern`) hangs top centre, in room the header keeps, read out. A refusal is one quiet line (`Notice`).
-- A lost Ready, vote or Choose is no sign of its own: the button it was tapped on says "Try again" (`ButtonTap`).
 - A busy control presses in and is lit (`BusyGlow`): dark words from inside, light words at their edge; its words never move.
 
 ## Main buttons: a screen's main action never sits silently disabled
@@ -93,9 +92,8 @@ touch the thing its rule is about.
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **A tap puts its button down at once; only what the server has says done** (the check, the count, the red row, "Chosen", the player's own tag):
-  04, 08 and 09 draw `LiveGame.settledMe` and give `LiveGame.tapOf` to `PrimaryButton.tap`, 06 to `NightBoard.choose`; `LiveGame.me` (taps as tapped) says what was tapped, never that it is done.
-  `tap_sent_test.dart` fails on any sign of done before the server has it.
+- **A tap puts its button down at once; only what the server has says done** (spec rule 8):
+  draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`; `LiveGame.me` is only what was tapped.
 - **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   one choose a turn, however many copies.**
