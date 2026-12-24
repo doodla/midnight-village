@@ -14,7 +14,7 @@ class Line:
         self.up = asyncio.Event()
         self.up.set()
         self.age = 0  # connections of an earlier age are dead
-        self.open = set()
+        self.open, self.held = set(), set()  # held: or a dead line would be tidied away
 
     async def start(self):
         """Listen once for each server port; `near` says where."""
@@ -42,6 +42,16 @@ class Line:
         self.up.set()
 
     async def _meet(self, r, w, port):
+        me = asyncio.current_task()
+        self.held.add(me)
+        try:
+            await self._carry(r, w, port)
+        except asyncio.CancelledError:
+            pass  # the evening is over
+        finally:
+            self.held.discard(me)
+
+    async def _carry(self, r, w, port):
         await self.up.wait()  # a call made on a dead line hangs
         age = self.age
         try:
@@ -67,5 +77,7 @@ class Line:
             w.close()
 
     def close(self):
-        for x in self.open:
+        for x in list(self.open):
             x.close()
+        for task in list(self.held):
+            task.cancel()
