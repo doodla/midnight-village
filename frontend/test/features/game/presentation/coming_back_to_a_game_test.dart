@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
@@ -9,6 +10,9 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/last_seat.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -22,15 +26,36 @@ import '../../../helpers/table_setup.dart';
 // while the game is at any stage: it goes from the table straight to that
 // stage. No nightfall and no "your card" on the way, whichever tells it: the
 // server on its new sockets (`game_started`, then the game's own `me`), or its
-// reads (a server that says nothing at opening).
+// reads (a server that says nothing at opening). The same for an app opened
+// anew at the 02 this device kept: from the opening straight to the stage.
 
 typedef _Json = Map<String, dynamic>;
 
+/// An app just opened, and the reads it waits for.
+typedef _Opening = ({
+  TableSetup setup,
+  HeldReplies table,
+  HeldReplies view,
+  HeldReplies lobby,
+});
+
 /// What is on the screen, one name for each thing a player would see.
-enum _Seen { table, cardFrame, nightfall, card, night, talk, vote, end }
+enum _Seen {
+  opening,
+  table,
+  cardFrame,
+  nightfall,
+  dawn,
+  card,
+  night,
+  talk,
+  vote,
+  end,
+}
 
 Set<_Seen> _seen(WidgetTester tester) => {
   for (final (what, type) in const [
+    (_Seen.opening, OpeningWait),
     (_Seen.table, AtTableScreen),
     (_Seen.cardFrame, CardWait),
     (_Seen.card, YourCardScreen),
@@ -43,10 +68,11 @@ Set<_Seen> _seen(WidgetTester tester) => {
     (_Seen.end, EndScreen),
   ])
     if (find.byType(type).evaluate().isNotEmpty) what,
-  if (tester
-      .widgetList<SkyStage>(find.byType(SkyStage))
-      .any((stage) => stage.turn == SkyTurn.nightfall))
-    _Seen.nightfall,
+  for (final stage in tester.widgetList<SkyStage>(find.byType(SkyStage)))
+    if (stage.turn == SkyTurn.nightfall)
+      _Seen.nightfall
+    else if (stage.turn == SkyTurn.dawn)
+      _Seen.dawn,
 };
 
 /// Draws [span] frame by frame; all that was seen.
@@ -219,6 +245,169 @@ void main() {
       });
     });
   }
+
+  /// The app opened anew on a device whose kept seat is the waiting table of
+  /// Ben, its game now at [me] ([phase]). `/me/table/`, the lobby and the
+  /// game's `/me/` are held. [seatRead]: the first `/me/table/` answers other
+  /// than where the phone sits now.
+  Future<_Opening> openedAnew(
+    WidgetTester tester,
+    _Json me,
+    String phase, {
+    void Function(TableSetup setup)? seatRead,
+  }) async {
+    final lobby = _tableOf(me);
+    final code = lobby['code'] as String;
+    final gameId = me['game_id'] as String;
+    me['lobby_code'] = code;
+    final status = phase == 'results' ? 'finished' : 'in_game';
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    await DevicePreferences().setFlag(
+      '${LastSeat.prefix}${me['player_id']}:$code',
+    );
+    await LastSeat.restore(DevicePreferences());
+    addTearDown(LastSeat.forget);
+    late final HeldReplies table, view, read;
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: lobby,
+      viewer: 'Ben',
+      healTiming: const HealTiming(),
+      settle: false,
+      before: (s) {
+        s
+          ..serverAt({...lobby, 'status': status})
+          ..answerGame(me);
+        s.http.answer(
+          'GET',
+          '/me/table/',
+          serverMyTable(
+            code: code,
+            status: status,
+            gameId: gameId,
+            phase: phase,
+          ),
+        );
+        s.http.answer(
+          'GET',
+          '/onuw/games/$gameId/results/',
+          recordedResults('results'),
+        );
+        seatRead?.call(s);
+        table = s.http.hold(method: 'GET', path: '/me/table/');
+        view = s.http.hold(method: 'GET', path: '/onuw/games/$gameId/me/');
+        read = s.http.hold(method: 'GET', path: '/lobbies/$code/');
+      },
+    );
+    return (setup: setup, table: table, view: view, lobby: read);
+  }
+
+  int tableAsks(TableSetup setup) =>
+      setup.http.requests.where((r) => r.path == '/me/table/').length;
+
+  final fromTheOpening = <String, Set<_Seen>>{
+    'the look': {_Seen.opening, _Seen.night, _Seen.card},
+    'the night, first turn': {_Seen.opening, _Seen.night},
+    'the night, second turn': {_Seen.opening, _Seen.night},
+    'the talk': {_Seen.opening, _Seen.talk},
+    'the vote': {_Seen.opening, _Seen.vote},
+    'the results': {_Seen.opening, _Seen.end},
+  };
+
+  for (final MapEntry(key: stage, value: (sample, phase, _))
+      in _stages.entries) {
+    group('opened anew at a kept 02 seat, the game at $stage', () {
+      for (final lands in ['before the word', 'after the word', 'never']) {
+        testWidgets('its lobby read lands $lands: one question where it sits', (
+          tester,
+        ) async {
+          final me = sample();
+          final (:setup, :table, :view, :lobby) = await openedAnew(
+            tester,
+            me,
+            phase,
+          );
+          final seen = await _watch(tester, trip);
+          if (lands == 'before the word') lobby.releaseAll();
+          seen.addAll(await _watch(tester, trip));
+          toldAtOpening(setup, me);
+          seen.addAll(await _watch(tester, trip));
+          if (lands == 'after the word') lobby.releaseAll();
+          seen.addAll(await _watch(tester, trip * 2));
+          expect(tableAsks(setup), 1);
+          expect(seen, {_Seen.opening});
+
+          table.releaseAll();
+          seen.addAll(await _watch(tester, trip * 2));
+          view.releaseAll();
+          seen.addAll(await _watch(tester, const Duration(seconds: 3)));
+
+          expect(seen.difference(fromTheOpening[stage]!), isEmpty);
+          expect(_seen(tester), {_lands[stage]});
+          lobby.releaseAll();
+          await setup.close(tester);
+        });
+      }
+
+      testWidgets('where it sits cannot be read: the word is enough', (
+        tester,
+      ) async {
+        final me = sample();
+        final (:setup, :table, :view, :lobby) = await openedAnew(
+          tester,
+          me,
+          phase,
+          seatRead: (s) =>
+              s.http.answer('GET', '/me/table/', 'Server Error', status: 503),
+        );
+        table.releaseAll();
+        lobby.releaseAll();
+        final seen = await _watch(tester, trip * 2);
+        toldAtOpening(setup, me);
+        seen.addAll(await _watch(tester, trip * 2));
+        expect(seen, {_Seen.opening});
+        view.releaseAll();
+        seen.addAll(await _watch(tester, const Duration(seconds: 3)));
+
+        expect(seen.difference(fromTheOpening[stage]!), isEmpty);
+        expect(_seen(tester), {_lands[stage]});
+        await setup.close(tester);
+      });
+    });
+  }
+
+  testWidgets('opened anew, the seat read before the deal: it is asked once '
+      'more, and the game is there', (tester) async {
+    final me = recordedMe('me_look_stage');
+    final (:setup, :table, :view, :lobby) = await openedAnew(
+      tester,
+      me,
+      'night',
+      seatRead: (s) =>
+          s.http.answer('GET', '/me/table/', serverMyTable(code: s.code)),
+    );
+    final named = serverMyTable(
+      code: setup.code,
+      status: 'in_game',
+      gameId: me['game_id'] as String,
+    );
+    toldAtOpening(setup, me);
+    await _watch(tester, trip);
+    setup.http.answer('GET', '/me/table/', named);
+    table.releaseAll();
+    lobby.releaseAll();
+    view.releaseAll();
+    await _watch(tester, trip);
+    expect(table.length, 1);
+    table.releaseAll();
+    view.releaseAll();
+    await _watch(tester, trip);
+    view.releaseAll();
+    await _watch(tester, const Duration(seconds: 3));
+    expect(_seen(tester), {_Seen.card});
+    await setup.close(tester);
+  });
 
   testWidgets('told of a game that cannot be read: the night waits, with '
       '"Try again", and no card is promised', (tester) async {

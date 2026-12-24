@@ -119,28 +119,38 @@ mixin _LobbySeat on _$LobbyNotifier {
   /// `game_started` is where it sits (a new deal is always at the night), so
   /// `/me/table/` takes that seat with no request ([seatFromServer]) and the
   /// nightfall starts at once; the game's `/me/` fills it in. Told late
-  /// ([DealHeard]), the game may be further on: the shell waits for its
-  /// `/me/`. A seat from an
-  /// event is built from this phone's own player list, which may be behind
-  /// (it left): the game's socket opening reads `/me/table/` behind it, and
-  /// a `/me/` refused (not a player) reads it too (`LiveGameNotifier`).
+  /// ([DealHeard]) the seat names no stage ([MyTable.gamePhase]), and as the
+  /// app opens (nothing known yet, the first `/me/table/` out) that read
+  /// answers instead. A seat from an event is built from this phone's own
+  /// player list, which may be behind (it left): the game's socket opening
+  /// reads `/me/table/` behind it, and a `/me/` refused (not a player) reads
+  /// it too (`LiveGameNotifier`).
   void _seatIn(String gameId, {LobbyState? lobby}) {
     lobby ??= _current;
+    final heard = ref.read(dealHeardProvider).of(gameId);
     final viewer = switch (ref.read(authProvider)) {
       AuthAuthenticated(:final user) => user.id,
       _ => null,
     };
-    final seat = lobby == null || viewer == null
+    final seat = lobby == null || viewer == null || !heard && _opening
         ? null
         : MyTable.seatedAt(
             lobby,
             viewerId: viewer,
-            game: (id: gameId, phase: GamePhase.night),
+            game: (id: gameId, phase: heard ? GamePhase.night : null),
           );
     if (viewer != null && seat != null) {
       seatFromServer(ref, viewer, seat);
     } else {
-      askWhere(ref);
+      askWhere(ref, settledBy: (table) => table?.gameId == gameId);
     }
+  }
+
+  /// The first `/me/table/` is out: nothing is known yet of where this phone
+  /// sits.
+  bool get _opening {
+    if (!ref.read(myTableProvider.exists)) return false;
+    final table = ref.read(myTableProvider);
+    return table.isLoading && !table.hasValue && !table.hasError;
   }
 }

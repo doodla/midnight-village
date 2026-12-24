@@ -66,8 +66,9 @@ import 'your_card_screen.dart';
 ///   board once the frame is up, as [TableChanges.landed] says; before
 ///   that, and on the others, it comes in in place).
 /// - Night falls at once only for a deal this phone was there for
-///   ([DealHeard]). Told of a game late, it stays on 02 (03, the end board)
-///   until the game's `/me/` says its stage, and goes straight to that screen.
+///   ([DealHeard]). Told of a game late, it stays where it is (the opening,
+///   02, 03, the end board) until the game's `/me/` says its stage, and goes
+///   straight to that screen.
 /// - While nothing is known yet (the first `/me/table/`), the opening, as
 ///   it was while the saved account was read back (`OpeningWait`), its
 ///   lantern out with "Try again" when that fetch fails (it is retried until
@@ -404,16 +405,18 @@ class _TableShellState extends ConsumerState<TableShell>
       gameId != null && !ref.read(dealHeardProvider).of(gameId);
 
   /// The screen to show for the one the table names: that one, but for a game
-  /// whose deal this phone missed ([DealHeard]). The night it is named at is
-  /// then a guess, so 02, 03 or the end board stays until the game's `/me/`
-  /// says which stage it is at (or cannot be read).
+  /// it does not know the stage of ([TableScreen.stageKnown]), or a night from
+  /// 02, 03 or the end board whose deal this phone missed ([DealHeard]: the
+  /// look or a turn). The screen up then stays (the opening, with none yet)
+  /// until the game's `/me/` says where it is, or cannot be read.
   TableScreen? _arrived(TableScreen? named) {
     final gameId = named?.gameId;
     if (gameId != null &&
-        named!.screen == AppScreen.nightBoard &&
-        _fromTable(_last?.screen) &&
-        _last!.gameId != gameId &&
-        _missedDeal(gameId)) {
+        _last?.gameId != gameId &&
+        (!named!.stageKnown ||
+            named.screen == AppScreen.nightBoard &&
+                _fromTable(_last?.screen) &&
+                _missedDeal(gameId))) {
       final game = ref.watch(liveGameProvider(gameId));
       if (!game.hasValue && !game.hasError) return _last;
     }
@@ -474,11 +477,9 @@ class _TableShellState extends ConsumerState<TableShell>
           true,
         ),
       // A game this phone missed the deal of, that cannot be read either.
-      AppScreen.nightBoard when night == null && failing && _dealt => (
-        '$key|wait',
-        GameWait(failing: failing, onRetry: onRetry),
-        false,
-      ),
+      AppScreen.nightBoard
+          when night == null && failing && (_dealt || !shown.stageKnown) =>
+        ('$key|wait', GameWait(failing: failing, onRetry: onRetry), false),
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
         '$key|${_boardOpen(night) ? 'board' : 'wait'}',

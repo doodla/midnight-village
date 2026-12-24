@@ -83,12 +83,13 @@ class MyTable {
   /// table started or joined, a deal, play again): the same seat
   /// `/me/table/` would name right after it, so it is not asked for
   /// (`SeatSeed`). [game] is the table's newest game this player plays in,
-  /// as the answer or event names it (none for a table started or joined).
+  /// as the answer or event names it (none for a table started or joined; its
+  /// phase null when that is not told: [gamePhase]).
   /// Null when the viewer is not at the table (it is then asked for).
   static MyTable? seatedAt(
     LobbyState lobby, {
     required int viewerId,
-    ({String id, GamePhase phase})? game,
+    ({String id, GamePhase? phase})? game,
   }) {
     final me = lobby.players.where((p) => p.id == viewerId).firstOrNull;
     if (me == null) return null;
@@ -141,6 +142,9 @@ class MyTable {
   /// The table's newest game, when this player plays in it (after play
   /// again, the finished one, until the next deal).
   final String? gameId;
+
+  /// Its phase. Null with a [gameId]: not known (told late of the deal, the
+  /// game may be at any stage), and the game's own `/me/` says it.
   final GamePhase? gamePhase;
 }
 
