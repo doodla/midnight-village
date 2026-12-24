@@ -56,6 +56,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from change_base import MAIN
 from live_proof import Doubt, NotYet, Proof
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -347,7 +348,11 @@ def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
     asks = 0
     while True:
         failed, waiting = check_state(check_runs(sha), required)
-        if failed:
+        if failed and remote_head(MAIN.split("/", 1)[1]) != sha:
+            # a newer merge cancels this one's checks, which reads as a failure here, and
+            # this run with them: that merge's own run releases both, or says main is red
+            waiting = failed
+        elif failed:
             raise Refused(
                 f"main is red at {sha[:10]}: {', '.join(failed)}. Nothing moved, so players"
                 " keep the last green build. The fix is a new merge to main (the 'main is"

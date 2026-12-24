@@ -218,6 +218,18 @@ class Gates(unittest.TestCase):
             self.assertNotIn("continue-on-error", body)
             self.assertNotRegex(body, r"\|\|\s*true")
 
+    def test_a_newer_merge_replaces_the_older_run_and_a_run_by_hand_replaces_nothing(
+        self,
+    ):
+        for name in ("backend-tests.yml", "flutter-tests.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text()
+            self.assertIn(
+                "cancel-in-progress: ${{ github.event_name == 'pull_request' ||"
+                " (github.event_name == 'push' && github.ref == 'refs/heads/main') }}",
+                text,
+                name,
+            )
+
     def test_a_part_cannot_pass_by_being_allowed_to_fail(self):
         for name, part, _gate, jobs in self.gates():
             self.assertNotIn("continue-on-error", jobs[part], f"{name}: {part}")

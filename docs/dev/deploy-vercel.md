@@ -27,7 +27,8 @@ succeeded, at the first attempt, on exactly the merged tree: the pull request's 
 joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
 checks, as before**; so do, always, a migration and a change to `.github/`, `tool/` or a justfile.
 
-* **Main's own checks still run to the end.** A test that fails only sometimes can now show after
+* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
+  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
   the change is live. Then "main is red" says so, and nothing more takes the short way until main
   is green. At most one release is ever ahead of main's checks.
 * **After a failed or cut-off live check** only a way back takes it: exactly a tree that was live

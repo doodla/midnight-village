@@ -112,6 +112,19 @@ class Release(ReleaseRepo):
         self.assertIn("main is red", said)
         self.assertEqual(promote_live.remote_head("live-server"), self.first)
 
+    def test_checks_a_newer_merge_cancelled_are_not_a_red_main(self):
+        """GitHub ends the gate job of a cancelled run as a failure."""
+        old = self.merged()
+        runs = self.github.check(old, "push", "main", status="completed")
+        self.github.jobs[runs[0]["id"]][0]["conclusion"] = "failure"
+        self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        self.sh("switch", "-q", "--detach", old)
+        said = []
+        with self.assertRaises(promote_live.Refused) as refused:
+            promote_live.wait_for_checks(old, 60, say=said.append)
+        self.assertIn("still not done", str(refused.exception))
+        self.assertEqual(promote_live.remote_head("live-server"), self.first)
+
     def test_it_asks_again_when_main_was_still_checking_what_is_live(self):
         mine = [r for r in self.github.runs if r["path"] in FILES]
         mine[0].update(status="in_progress", conclusion=None)
