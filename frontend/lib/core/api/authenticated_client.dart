@@ -85,7 +85,12 @@ class AuthenticatedClient {
 
   Future<Response<T>> get<T>(String path) {
     final read = RepeatableRead<T>(
-      () => inThisTask(() => _dio.get<T>(path)),
+      (asking) => inThisTask(
+        () => _dio.get<T>(
+          path,
+          queryParameters: asking == 1 ? null : {'again': asking},
+        ),
+      ),
       _now,
     );
     _readsOut.add(read);
@@ -95,7 +100,9 @@ class AuthenticatedClient {
 
   /// Every read out for longer than [healthyRead] is asked again, beside the
   /// first asking ([RepeatableRead]): whoever waits for it gets the first
-  /// answer. For when the connection it left on may be dead (the phone slept,
+  /// answer. A further asking has an address of its own (`?again=2`, which the
+  /// server ignores): Chrome holds a second read of one address back until the
+  /// first ends. For when the connection it left on may be dead (the phone slept,
   /// and the network does not say so): it would else be waited for until
   /// [timeout], and every newer read of the same thing behind it. By the wall
   /// clock: a phone's timers may not run while it sleeps. Never a write: the
