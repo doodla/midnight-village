@@ -154,8 +154,11 @@ class _Planner {
           named: named,
         ),
     ];
-    StepType? typeAt(double scale) => _ways
-        .where((way) => cards.every((card) => card._takes(way, scale)))
+    StepType? typeAt(double scale, {int slide = 0}) => _ways
+        .where(
+          (way) =>
+              cards.where((card) => !card._takes(way, scale)).length <= slide,
+        )
         .firstOrNull
         ?.$1;
     final least = math.min(asked, 1.0);
@@ -178,6 +181,13 @@ class _Planner {
       } else {
         found = kind;
         high = middle;
+      }
+    }
+    // One role alone does not take large text back from every other: at the
+    // size the phone asks for, its card slides.
+    if (fills && asked > least && low > 0) {
+      if (typeAt(asked, slide: 1) case final kind?) {
+        return (scale: asked, type: kind, slides: false);
       }
     }
     if (found != null) return (scale: sizes[low], type: found, slides: false);

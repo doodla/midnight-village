@@ -349,6 +349,24 @@ void main() {
     });
   }
 
+  testWidgets('390x844 x1.6, held on 04: every role has the text size the '
+      'phone asks for, and the Minion alone slides', (tester) async {
+    _phone(tester, const Size(390, 844));
+    _textSize(tester, 1.6);
+    for (final role in RoleId.values) {
+      await _pumpRole(tester, role, const Size(342, 682));
+      final words = _inFace(find.text(RoleText.of(role).morning.lines.first));
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: words, matching: find.byType(RichText)),
+      );
+      expect(paragraph.textScaler.scale(1), 1.6, reason: role.name);
+      final slides = tester
+          .stateList<ScrollableState>(_inFace(find.byType(Scrollable)))
+          .any((one) => one.position.maxScrollExtent > 0);
+      expect(slides, role == RoleId.minion, reason: role.name);
+    }
+  });
+
   for (final text in const [1.0, 1.6]) {
     testWidgets('360x640 x$text: one long name leaves the card its height and '
         'its words beside the portrait', (tester) async {
