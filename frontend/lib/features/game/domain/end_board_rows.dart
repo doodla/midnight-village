@@ -169,20 +169,22 @@ class RowTops {
 /// card's foot is only as wide as the card (what it holds up and its seal
 /// never reach it), and a hanged card slides along its slot, as far as the
 /// card beside it and the board's edge let it, while that brings its row up;
-/// each slide is written into [slides].
+/// each slide is written into [slides]. [head]: how low the board's head
+/// reaches (`EndHead.bottom`), over every row.
 RowTops rowTopsOf(
   Rows rows,
   List<SizedCard> cards,
   double boardWidth, {
   EndFit fit = EndFit.loose,
   Map<int, double>? slides,
+  double head = 0,
 }) {
   final slid = slides ?? <int, double>{};
   final tops = <double>[];
   final heights = <double>[];
   // What stands on the board so far: its width across and how low it reaches.
   final floors = <(double, double, double)>[
-    (0, boardWidth, EndMetrics.insetTop - EndMetrics.gap),
+    (0, boardWidth, math.max(EndMetrics.insetTop - EndMetrics.gap, head)),
     // The lantern hangs from the top right.
     (
       boardWidth - EndMetrics.lanternLeftFromRight + 8,

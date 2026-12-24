@@ -10,7 +10,8 @@ import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 // fonts (`endBoardSweep` in `test_screens/end_board_pages.dart`), so the two can never disagree silently:
 // - the hard rule: what hangs on a card covers no other card and no name,
 //   a stamp no role, the Hunter's slip no name, role or stamp and never far
-//   from its twine, a card hung crooked no other card ([coverFaults]),
+//   from its twine, a card hung crooked no other card, the head no card and
+//   not the lantern ([coverFaults]),
 //   checked here on its own, not by the app's own check;
 // - six or fewer give up nothing: a board of six or fewer that scrolls stands
 //   at the tightest fit step whose pieces cover nothing ([expectGaveUpNothing]);
@@ -129,6 +130,35 @@ List<String> coverFaults(EndBoardPlan plan) {
       faults.add('the Hunter\'s slip leaves the board: $slip');
     }
   }
+  // The head touches no card, nothing that hangs on one, nor the lantern.
+  final head = [
+    if (plan.head case final h?) ...[
+      if (h.chain case final c?) c.rect,
+      for (final s in h.slips) s.rect,
+    ],
+  ];
+  for (final (i, rect) in head.indexed) {
+    for (final c in plan.cards) {
+      if (rect.overlaps(c.lies) ||
+          [
+            c.dealtRect,
+            c.ribbonDrawn,
+            c.sealRect,
+            c.pin,
+          ].any((r) => r != null && r.overlaps(rect))) {
+        faults.add('the head\'s piece $i meets ${c.name}');
+      }
+    }
+    if (rect.overlaps(plan.lantern)) {
+      faults.add('the head\'s piece $i covers the lantern');
+    }
+    if (rect.left < 0 || rect.top < 0 || rect.right > plan.boardWidth) {
+      faults.add('the head\'s piece $i leaves the board: $rect');
+    }
+    if (head.skip(i + 1).any(rect.overlaps)) {
+      faults.add('the head\'s piece $i covers the next');
+    }
+  }
   return faults;
 }
 
@@ -152,7 +182,8 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
   }
 }
 
-/// The opening rule. A board that does not scroll opens at its top. One that
+/// The opening rule. A board that does not scroll opens at its top, and so does
+/// one whose head says how your card moved. Any other that
 /// scrolls and opens down the board at all has a card cut by the eave, at
 /// least [EndMetrics.cutLeast] of it showing (more above). And it shows whole,
 /// above the foot's lip, the most of this list that some such opening can:
@@ -196,6 +227,10 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       isTrue,
       reason: '$name: opened down the board with no card cut by the eave',
     );
+  }
+  if (plan.head?.moved ?? false) {
+    expect(top, 0, reason: '$name: opened past its head');
+    return;
   }
   final hanged = plan.cards.where((c) => c.hanged).toList();
   if (hanged.isEmpty) return;

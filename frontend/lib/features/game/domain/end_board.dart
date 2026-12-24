@@ -7,6 +7,7 @@ import '../../../design_system/models/role.dart';
 import '../../../design_system/skin/end_art.dart' show EndArt;
 import 'end_banner.dart';
 import 'end_board_cards.dart';
+import 'end_board_head.dart';
 import 'end_board_marks.dart';
 import 'end_board_metrics.dart';
 import 'end_board_open.dart';
@@ -14,9 +15,11 @@ import 'end_board_rows.dart';
 import 'end_board_slip.dart';
 import 'end_story.dart';
 import 'game_outcome.dart';
+import 'my_card.dart';
 import 'outcome_view.dart';
 
 export 'end_board_cards.dart';
+export 'end_board_head.dart';
 
 part 'end_board_pinned.dart';
 
@@ -73,10 +76,21 @@ EndBoardPlan planEndBoard({
   // What happened replays the night on these cards, in these seats: each card
   // is wide enough for every role it shows through the night.
   final story = endStoryOf(outcome);
+  final names = {for (final s in seats) s.seat.id: s.seat.name};
+  final boardWidth = screen.width - EndMetrics.boardMargin;
+  final head = story == null || !names.containsKey(viewerId)
+      ? null
+      : endHeadOf(
+          myCardOf(story, viewerId),
+          names: (id) => names[id] ?? '',
+          boardWidth: boardWidth,
+          nameLine: nameLine,
+          roleLine: roleLine,
+          measure: measure,
+        );
   final banner = endBannerOf(outcome, viewerId);
   final deaths = deathsOf(seats);
   final nobody = deaths.nobody;
-  final boardWidth = screen.width - EndMetrics.boardMargin;
   final view = math.max(0.0, viewHeight);
   final tagHeight = EndMetrics.tagHeightFor(nameLine);
   final slot = (boardWidth - 2 * EndMetrics.insetX) / 2 - 2 * EndMetrics.clear;
@@ -144,7 +158,8 @@ EndBoardPlan planEndBoard({
         ],
       ],
       tagNames: tagged(s) ? [for (final v in votersOf(s)) v.seat.name] : [],
-      dealt: s?.moved ?? false,
+      // Your own is in the head, with every card you held.
+      dealt: (s?.moved ?? false) && (head == null || s!.seat.id != viewerId),
       you: s != null && s.seat.id == viewerId,
       hanged: s?.died ?? false,
       maxWidth: boardWidth - 2 * EndMetrics.insetX - 2 * EndMetrics.clear,
@@ -169,6 +184,7 @@ EndBoardPlan planEndBoard({
   // Sizes are fixed; with five or fewer each row grows as far as its own room
   // lets it (the first stops at the lantern), then all of them less until the
   // board fits its window. Never smaller.
+  final headDown = head?.bottom ?? 0.0;
   _Laid layout(EndFit fit) {
     wide.clear();
     final growths = List.filled(order.length, 1.0);
@@ -218,7 +234,14 @@ EndBoardPlan planEndBoard({
       for (var k = 1.0; k > 1e-9; k -= 0.05) {
         final trial = [for (final g in most) 1 + (g - 1) * k];
         final c = sizedAll(trial, fit);
-        if (rowTopsOf(rows, c, boardWidth, fit: fit).contentHeight <= view) {
+        if (rowTopsOf(
+              rows,
+              c,
+              boardWidth,
+              fit: fit,
+              head: headDown,
+            ).contentHeight <=
+            view) {
           growths.setAll(0, trial);
           cards = c;
           break;
@@ -226,7 +249,14 @@ EndBoardPlan planEndBoard({
       }
     }
     final slides = <int, double>{};
-    final tops = rowTopsOf(rows, cards, boardWidth, fit: fit, slides: slides);
+    final tops = rowTopsOf(
+      rows,
+      cards,
+      boardWidth,
+      fit: fit,
+      slides: slides,
+      head: headDown,
+    );
     return (
       cards: cards,
       rows: rows,
@@ -249,6 +279,7 @@ EndBoardPlan planEndBoard({
     final tops = [...rowTops.tops];
     var content = rowTops.contentHeight;
     var added = 0.0;
+    var headAt = 0.0;
     if (scrolls) {
       if (cut) {
         added = cutByTheEdge(tops, rows, cards, view - EndMetrics.lip);
@@ -258,11 +289,15 @@ EndBoardPlan planEndBoard({
       // Spare height is shared between the rows, up to a point; what is left
       // goes above and below, so a small group stands centred.
       final spare = view - content;
-      final n = rows.rows.length;
+      // The rows of a card that moved stand with the cards; the quiet slip
+      // keeps its place on the beam.
+      final over = head != null && head.moved ? 1 : 0;
+      final n = rows.rows.length + over;
       final each = math.min(spare / n, EndMetrics.mostSpare);
       final offset = (spare - each * (n - 1)) / 2;
+      if (over > 0) headAt = offset;
       for (var r = 0; r < tops.length; r++) {
-        tops[r] += each * r + offset;
+        tops[r] += each * (r + over) + offset;
       }
     }
 
@@ -352,7 +387,10 @@ EndBoardPlan planEndBoard({
               .fold(content, math.max)
         : view;
 
-    final opening = scrolls
+    // A head that tells how the card moved opens with the board: the banner
+    // over it names the hanged whatever the scroll.
+    final onHead = head != null && head.moved;
+    final opening = scrolls && !onHead
         ? openingOf(cardsInOrder, viewerId, view, boardHeight)
         : 0.0;
     // The edge's cut is for a board that opens at its top. One that pushes
@@ -360,7 +398,9 @@ EndBoardPlan planEndBoard({
     // board, a card cut under the eave says there is more, and the air the
     // cut added would stand open between two rows. Where the hanged are is
     // the same on every phone, so no card moves with who is looking.
-    if (added > 0 && openingOf(cardsInOrder, null, view, boardHeight) > 0) {
+    if (added > 0 &&
+        !onHead &&
+        openingOf(cardsInOrder, null, view, boardHeight) > 0) {
       return place(fit, refused, cut: false);
     }
 
@@ -399,6 +439,7 @@ EndBoardPlan planEndBoard({
           fit: fit,
           refused: refused,
           nightOnly: nightOnly,
+          head: head?.shift(headAt),
         );
     if (!noOne) return planOf(cardsInOrder);
     // The night replays the players' cards only; No one's place stays empty.

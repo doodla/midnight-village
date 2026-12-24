@@ -16,6 +16,7 @@ import '../../domain/end_board_metrics.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
+import 'end_head.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 import 'end_reveal.dart';
@@ -258,6 +259,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   ) {
     Widget still(Widget piece) => RepaintBoundary(child: piece);
     return [
+      if (plan.head case final head?) EndHeadView(head: head, origin: origin),
       StrandTwines(plan: plan, origin: origin),
       for (final pick in plan.picks)
         HunterTwine(plan: plan, pick: pick, origin: origin),

@@ -69,6 +69,18 @@ abstract final class EndMetrics {
   static double stripFor(double roleLine) =>
       math.max(stripHeight, roleLine + 2);
 
+  // ---- The head: what happened to your own card (spec 3a).
+  /// It stands left of the lantern, its pieces this far apart.
+  static const headLeft = insetX;
+  static const headTop = insetTop;
+  static const headGap = 4.0;
+
+  /// The slip of a card that stayed is pinned on the frame's top beam: a board
+  /// of six still fits one screen with it.
+  static const stayedTop = 4.0;
+  static double headWidthFor(double boardWidth) =>
+      boardWidth - lanternLeftFromRight - clear - headLeft;
+
   // ---- The dealt card, the ribbon, the seal, the pin (spec 2).
   static const dealtShare = 0.38;
   static const dealtLeast = 34.0;

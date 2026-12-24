@@ -9,7 +9,7 @@ payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are 
 
 A notice board in the village square at dawn, lit by one lantern. A banner says who was hanged and whether you won;
 every player's card is pinned on it, the winners bigger and in the light, the hanged with a black ribbon, the votes
-as name tags under the card they chose. The owner (23 November 2026): small scraps, with air between the scraps, the
+as name tags under the card they chose. At its head, what the night did to your own card. The owner (23 November 2026): small scraps, with air between the scraps, the
 middle cards and the plaque. Its foot: "Leave" and "Play again" on every phone, no "Edit deck" (the deck is
 edited at the table, 02). The host's Play again takes the table back at once; a guest's marks them as wanting another
 game, and every phone sees the marks and who has left.
@@ -27,9 +27,10 @@ game, and every phone sees the marks and who has left.
 - **One light: the lantern.** Every shadow falls away from it. Cards further from it are a little darker. While What
   happened plays, the moon is the light.
 - **One death mark: the black ribbon.** HANGED is a stamp seen only during the reveal, then it lifts off.
-- **The dealt card** shows only when the dealt role differs from the final one.
-- **Hidden information:** everything here is public once the game has ended; only the seal ("you") and the banner's
-  second line differ by phone.
+- **The dealt card** shows only when the dealt role differs from the final one, and never on your own card: the head
+  shows yours (3a).
+- **Hidden information:** everything here is public once the game has ended; only the seal ("you"), the banner's
+  second line and the head (3a) differ by phone.
 - **No added waits:** the reveal uses the motion tokens; one tap finishes it; every control works from the first frame.
 
 ## 2. What each mark means
@@ -76,7 +77,27 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
    owner found round three too busy and asked for calm; scrolling keeps every card, name and tag as at 6 players.
    It opens showing the hanged, what hangs on them and your own card. Opened at its top, the bottom edge cuts a card
    (more below, without words), unless the air that adds would push the hanged down the board: opened down the
-   board, that air would only stand open between two rows.
+   board, that air would only stand open between two rows. When the night moved your card it opens at its top
+   instead, on the rows that say so: the banner has already named the hanged. Such a board may scroll at six too;
+   a board whose head is the quiet slip still fits.
+
+## 3a. The head: what the night did to your card
+
+Beside the lantern and over the cards, on every phone about its own player (`endHeadOf`, `EndHeadView`).
+
+- **Your card moved:** the cards you held, first to last, as small held cards with arrows (`CardChain`). Under them one
+  paper slip for each night step that moved your card, in order (`SwapSlip`): the face of the role that did it,
+  who did it, and the two places that changed, one over the other, with a pair of arrows between.
+- **One order of names, everywhere:** who did it, then the two places as the step's line in What happened names them.
+  A doer who is one of the two is not printed twice. A middle card is `EndCopy.middleCard`.
+- **Your card never moved:** one quiet slip, `EndCopy.cardStayed`, on the frame's top beam. You get it too when you
+  swapped two others. A card that went and came back moved: it gets its rows.
+- **Only from the timeline** (`myCardOf`), never by comparing the first role with the last. No timeline, no head.
+- **A Doppelganger who copied a mover** is the doer of her swap, under her own face.
+- **Names are whole:** a slip grows taller, the name on two lines, before a name shrinks. Four cards held with long
+  names name the first and last and show the others' faces; where even that does not fit (text 1.6), the first and
+  last only. Every move keeps its slip.
+- **In the reveal** it comes in with the dealt cards, once every card has turned. In What happened it is away.
 
 ## 4. Copy
 
@@ -145,7 +166,8 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 ## 10. Accessibility
 
-The banner first, as one sentence; then the board row by row in visual order, each card one node of 8 words or
+The banner first, as one sentence; then the head, each slip one plain sentence that ends with the card it left you;
+then the board row by row in visual order, each card one node of 8 words or
 fewer; then the middle cards and the controls. A card also says when its player wants to play again or has left the
 table; a guest's Play again is a toggle, on while they are marked. Tags, twine, ribbon, seal, stamps, crows and the
 lantern are out of semantics. Text scales until a name would no longer fit a slot; past it, rows of one card.
