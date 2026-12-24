@@ -251,6 +251,7 @@
       }
     }
   },
+  "missed_holds": 0,
   "stalls": {
     "measured": 1,
     "with_any": 1,
@@ -516,6 +517,7 @@
           }
         }
       },
+      "missed_holds": 0,
       "stalls": {
         "measured": 1,
         "with_any": 1,

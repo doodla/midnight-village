@@ -187,7 +187,7 @@ void main() {
   });
 
   test('a tab hidden after nothing but polls sends all the same when one of '
-      'them failed or a tap was lost', () async {
+      'them failed, a tap was lost or a hold was missed', () async {
     const polls = [(gap: 0.0, round: 100.0, total: 50.0, connect: 10.0)];
     final sent = <String>[];
     final lost = await recorderWithRequests(polls)
@@ -205,10 +205,15 @@ void main() {
       'choose': {'landed': 1},
     });
 
+    final missed = await recorderWithRequests(polls)
+      ..holdMissed();
+    _beacon(missed, sent).hidden();
+    expect(jsonDecode(sent.last), containsPair('missed_holds', 1));
+
     final failed = await recorderWithRequests(polls);
     failed.requests.single.status = 503;
     _beacon(failed, sent).hidden();
-    expect(sent, hasLength(3));
+    expect(sent, hasLength(4));
   });
 
   test('sends what was recorded when the tab is hidden', () async {

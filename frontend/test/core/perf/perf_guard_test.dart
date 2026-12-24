@@ -22,6 +22,8 @@ final class _Throwing implements PerfRecorder {
   @override
   void tapLanded(PlayerTap kind) => throw StateError('landed');
   @override
+  void holdMissed() => throw StateError('missed');
+  @override
   void socketMessage(String url, Object? message) => throw StateError('m');
   @override
   void socketState(String url, Enum state) => throw StateError('s');
@@ -88,6 +90,7 @@ void main() {
     r
       ..tapLost(PlayerTap.vote)
       ..tapLanded(PlayerTap.vote)
+      ..holdMissed()
       ..socketMessage('/ws/game/1/', '{}')
       ..socketState('/ws/game/1/', TestEnum.one)
       ..screen('talk')

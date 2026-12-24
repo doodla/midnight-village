@@ -24,6 +24,9 @@ and one of the play before its tab was hidden. This keeps only:
   (5xx); ``lost_taps``: per kind of tap (``vocabulary.LOST_TAPS``), how many were
   ``lost`` and how many ``landed`` later by themselves (one lost in the summary before
   may land in this one). Never what was picked.
+* ``missed_holds``: how many times a card was held and never showed its face (a whole
+  number above 0, at most ``MOST_FAILED``). Never which card, where or when, nor how
+  many holds worked.
 
 ``clean`` returns ``(summary, device)``, or None when what came is not a summary.
 """
@@ -199,6 +202,13 @@ def _stalls(raw: Any) -> dict[str, Any]:
     return kept
 
 
+def _missed_holds(raw: Any) -> int:
+    number = _number(raw)
+    if number is None or not number.is_integer() or number > MOST_FAILED:
+        return 0
+    return int(number)
+
+
 def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
     """What may be kept of ``raw`` and the kind of phone, or None."""
     if not isinstance(raw, dict) or raw.get("v") != VERSION:
@@ -234,6 +244,8 @@ def clean(raw: Any) -> tuple[dict[str, Any], str] | None:
         summary["failed"] = failed
     if lost := _map(raw.get("lost_taps"), vocabulary.lost_tap, _tally(LOST_COUNTS)):
         summary["lost_taps"] = lost
+    if missed := _missed_holds(raw.get("missed_holds")):
+        summary["missed_holds"] = missed
     if stalls := _stalls(raw.get("stalls")):
         summary["stalls"] = stalls
     if raw.get("restart") in RESTARTS:

@@ -182,6 +182,7 @@ Map<String, Object?>? fieldSummary(
           if (lost.lost[kind] != null || lost.landed[kind] != null)
             kind.name: {'lost': ?lost.lost[kind], 'landed': ?lost.landed[kind]},
       },
+    if (r.missedHolds > 0) 'missed_holds': r.missedHolds,
     'cold': coldStarts(asked),
     'socket': {
       'events': r.sockets.where((s) => !s.state).length,

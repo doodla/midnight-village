@@ -74,6 +74,35 @@ def test_a_count_is_capped() -> None:
     assert kept["lost_taps"] == {"vote": {"lost": MOST_FAILED}}
 
 
+def test_missed_holds_are_one_whole_number_and_anything_else_is_dropped() -> None:
+    assert _kept(missed_holds=2)["missed_holds"] == 2
+    assert _kept(missed_holds=MOST_FAILED)["missed_holds"] == MOST_FAILED
+    assert "missed_holds" not in _kept()
+    bad: list[Any] = [0, -1, 1.5, True, "2", None, [2], {"yourCard": 2}]
+    bad += [MOST_FAILED + 1, float("nan"), 10**400]
+    for value in bad:
+        assert "missed_holds" not in _kept(missed_holds=value), value
+
+
+def test_the_report_adds_up_missed_holds_and_says_them_only_when_there_were_any() -> (
+    None
+):
+    quiet = _row(_kept(commit="ad12008"))
+    built = report.build(
+        [_row(_kept(missed_holds=2)), _row(_kept(missed_holds=1)), quiet]
+    )
+
+    assert built["missed_holds"] == 3
+    assert {g["commit"]: g["missed_holds"] for g in built["by"]} == {
+        "faf62a1": 3,
+        "ad12008": 0,
+    }
+    tool = _tool()
+    assert "  holds that never showed the card: 3" in tool.trouble(built)
+    for none in (report.build([quiet]), {}):
+        assert not any("holds" in line for line in tool.trouble(none))
+
+
 def test_the_report_adds_them_up_the_most_first_and_per_build() -> None:
     quiet = _kept(commit="ad12008", failed={}, lost_taps={})
     built = report.build([_row(_kept()), _row(_kept()), _row(quiet)])
@@ -96,12 +125,16 @@ def test_the_report_adds_them_up_the_most_first_and_per_build() -> None:
         assert groups["ad12008"] == {"summaries_with_any": 0, "by": {}}
 
 
-def test_the_printed_report_says_them_in_plain_words() -> None:
+def _tool() -> Any:
     spec = importlib.util.spec_from_file_location("field_report", SCRIPT)
     assert spec and spec.loader
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
+    return tool
 
+
+def test_the_printed_report_says_them_in_plain_words() -> None:
+    tool = _tool()
     lost = {"vote": {"lost": 2, "landed": 1}, "choose": {"lost": 1}}
     lines = tool.trouble(report.build([_row(_kept(lost_taps=lost))]))
 

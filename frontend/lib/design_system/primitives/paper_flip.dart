@@ -43,6 +43,7 @@ class PaperFlip extends StatefulWidget {
     required this.back,
     required this.face,
     this.press,
+    this.onFaceUp,
     this.onLanded,
   });
 
@@ -53,6 +54,10 @@ class PaperFlip extends StatefulWidget {
   /// The face, at the back's size. Called from the moment the card is
   /// [turned] (built offstage), and again each time the card is rebuilt.
   final WidgetBuilder face;
+
+  /// Told in each frame of the turn to the face, and at rest there, that is
+  /// drawn with the face up. Called while building: it may only take note.
+  final VoidCallback? onFaceUp;
 
   final VoidCallback? onLanded;
 
@@ -209,6 +214,7 @@ class _PaperFlipState extends State<PaperFlip> with TickerProviderStateMixin {
           final value = _turn.value;
           final angle = value * math.pi;
           final up = PaperFlip.isFaceUp(value);
+          if (up && widget.turned) widget.onFaceUp?.call();
           // 0 flat, 1 edge on: the lift, the growth and the fall of the
           // shadow all follow it.
           final edgeOn = math.sin(angle.clamp(0.0, math.pi));

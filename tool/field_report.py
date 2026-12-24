@@ -37,8 +37,9 @@ other, can be read apart. A build from before the renderer was recorded is "unkn
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind. Under it: whether anything got clearly slower, or failed
-more, with the newest release (tool/field_since_release.py).
+taps that were lost, by kind, and how many holds never showed the card. Under it:
+whether anything got clearly slower, or failed more, with the newest release
+(tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
        [--renderer skwasm|canvaskit|unknown] [--groups N] [--api ORIGIN] [--json]
@@ -165,8 +166,8 @@ TAPS = {
 
 
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Taps lost, requests that failed, phones that froze for a second or more, and
-    pages that came back mid-game."""
+    """Taps lost, holds that never showed the card, requests that failed, phones that
+    froze for a second or more, and pages that came back mid-game."""
     out = []
     for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
         never = max(n["lost"] - n["landed"], 0)
@@ -174,6 +175,8 @@ def trouble(part: dict[str, Any]) -> list[str]:
             f"  {TAPS.get(kind, kind)} lost: {n['lost']}, landed later {n['landed']}, "
             f"never seen to land {never}"
         )
+    if missed := part.get("missed_holds"):
+        out.append(f"  holds that never showed the card: {missed}")
     for path, n in ((part.get("failed") or {}).get("by") or {}).items():
         out.append(
             f"  failed, {path}: no answer {n['no_answer']}, "

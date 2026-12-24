@@ -52,6 +52,10 @@ abstract interface class PerfRecorder {
   /// A tap that was lost reached the server without another tap.
   void tapLanded(PlayerTap kind);
 
+  /// A card was held and never showed its face. Only that it happened: not
+  /// which card, where or when, and never a hold that worked.
+  void holdMissed();
+
   /// A message arrived on the socket at [url] (never recorded: only its
   /// kind, lobby or game).
   void socketMessage(String url, Object? message);
@@ -107,6 +111,9 @@ final class PerfOff implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) {}
+
+  @override
+  void holdMissed() {}
 
   @override
   void socketMessage(String url, Object? message) {}
@@ -165,6 +172,9 @@ final class GuardedRecorder implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) => quietly(() => inner.tapLanded(kind));
+
+  @override
+  void holdMissed() => quietly(inner.holdMissed);
 
   @override
   void socketMessage(String url, Object? message) =>

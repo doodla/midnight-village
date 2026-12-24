@@ -16,7 +16,8 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``missed_holds``, ``cold``, ``stalls`` and ``restarts``
+over its own summaries.
 The totals above it are unchanged.
 
 ``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
@@ -238,6 +239,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "cold": {**cold_counts, "latest": cold_latest},
         "failed": _tallies(rows, "failed", FAILED_COUNTS),
         "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
+        "missed_holds": sum(row.body.get("missed_holds", 0) for row in rows),
         "stalls": _stalls(rows),
         "restarts": _restarts(rows),
     }

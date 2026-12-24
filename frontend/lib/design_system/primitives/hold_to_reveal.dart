@@ -14,6 +14,7 @@ import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'finger_hold.dart';
+import 'missed_hold.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
 
@@ -158,6 +159,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// end the hold.
   int? _finger;
 
+  final _missed = MissedHold();
+
   bool get _visible => _shown != null;
 
   @override
@@ -176,6 +179,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   void _open() {
     if (_covered || _shown == _Shown.opened) return;
+    _missed.excuse();
     final wasVisible = _visible;
     setState(() {
       _shown = _Shown.opened;
@@ -196,23 +200,36 @@ class _HoldToRevealState extends State<HoldToReveal>
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Another route over this one (a dialog, a sheet, the next screen).
-    if (ModalRoute.of(context)?.isCurrent == false && _visible) {
-      _hideQuietly();
+    if (_covered) {
+      _missed.excuse();
+      if (_visible) _hideQuietly();
     }
   }
 
   @override
   void dispose() {
+    _missed.excuse();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _hide();
+    if (state != AppLifecycleState.resumed) {
+      _missed.excuse();
+      _hide();
+    }
   }
 
   bool get _covered => ModalRoute.of(context)?.isCurrent == false;
+
+  /// The page is in front and nothing is over this screen.
+  bool get _inFront =>
+      !_covered &&
+      switch (WidgetsBinding.instance.lifecycleState) {
+        null || AppLifecycleState.resumed => true,
+        _ => false,
+      };
 
   void _show(_Shown how, Offset anchor) {
     if (_covered) return;
@@ -226,6 +243,12 @@ class _HoldToRevealState extends State<HoldToReveal>
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
+    // In place the first frame still shows the back: [PaperFlip.onFaceUp].
+    if (!widget.inPlace) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (_visible) _missed.excuse();
+      });
+    }
     if (!wasVisible) widget.onRevealChanged?.call(true);
   }
 
@@ -298,11 +321,15 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _fingerOn(PointerDownEvent event) {
+    _missed.landed(event);
+    if (_visible || !_inFront) _missed.excuse();
     if (_finger != null && _shown == _Shown.held) return;
     _finger = event.pointer;
   }
 
   void _fingerOff(PointerEvent event) {
+    if (mounted && !_inFront) _missed.excuse();
+    _missed.left(event);
     if (event.pointer != _finger) return;
     _finger = null;
     if (_gaveUp) setState(() => _gaveUp = false);
@@ -396,6 +423,7 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   Widget _held(BuildContext context, Animation<double> press) => Listener(
     onPointerDown: _fingerOn,
+    onPointerMove: _missed.moved,
     onPointerUp: _fingerOff,
     onPointerCancel: _fingerOff,
     child: RawGestureDetector(
@@ -430,6 +458,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   Widget _turned(BuildContext context, Animation<double> press) => PaperFlip(
     turned: _visible,
     press: press,
+    onFaceUp: _missed.excuse,
     back: widget.cover,
     face: (context) => IgnorePointer(
       child: HeldFace(

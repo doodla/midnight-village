@@ -328,6 +328,25 @@ void main() {
       expect(after.keys, isNot(contains('failed')));
     });
 
+    test('missed holds are one bare number, there only when there were any, '
+        'and forgotten once sent', () async {
+      final r = FieldRecorder(now: () => 0, controlAt: (_, _) => null);
+      await ask(r, vote);
+      final before = fieldSummary(r, commit: 'faf62a1', end: 'hidden')!;
+      expect(before.keys, isNot(contains('missed_holds')));
+
+      r
+        ..holdMissed()
+        ..holdMissed();
+      final sent = fieldSummary(r, commit: 'faf62a1', end: 'hidden')!;
+      expect(sent, {...before, 'missed_holds': 2});
+
+      r.clear();
+      await ask(r, vote);
+      final after = fieldSummary(r, commit: 'faf62a1', end: 'hidden')!;
+      expect(after.keys, isNot(contains('missed_holds')));
+    });
+
     test('the server knows every kind of tap and both counts', () {
       expect({
         for (final kind in PlayerTap.values) kind.name,
