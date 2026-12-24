@@ -128,6 +128,8 @@ let lands = null;
 let unreachable = false;
 // The worker's script is asked for and never comes: the answers held back, or null.
 let heldBack = null;
+// The host compresses the compressed copies once more: they do not arrive as WebAssembly.
+let spoils = false;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
@@ -191,7 +193,7 @@ const server = http.createServer((req, res) => {
   }
   if (CODE.includes(unpacked(url.slice(1)))) sent.push(unpacked(url.slice(1)));
   res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', ...headers });
-  res.end(body);
+  res.end(spoils && file.endsWith('.br') ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } }) : body);
 });
 
 const failures = [];
@@ -507,6 +509,7 @@ async function liveBuild(page, want, ms = 30000) {
       browser, url, open, check, kept, codeSent, deployed: (name) => { current = name; }, asked: () => asked.splice(0),
       network: {
         gone: (yes) => { unreachable = yes; },
+        spoil: (yes) => { spoils = yes; },
         holdWorker: (yes) => {
           for (const res of heldBack ?? []) res.destroy();
           heldBack = yes ? [] : null;

@@ -3,7 +3,8 @@
 // (B), and the way back, a release undone. The new worker's script never comes, so the new page
 // (Flutter's loader waits 4 s for it) runs beside the old worker: all the code comes from the
 // phone, of one build, never a mix of two; it opens with no network too; and the next good open
-// is the deploy that landed.
+// is the deploy that landed. Then a host that spoils the compressed copies: the plain files run
+// and are the ones kept.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +60,25 @@ async function rows({ browser, url, open, check, kept, codeSent, deployed, asked
     if (next === 'B') check(engine.length === 0, `...and the drawing engine, unchanged, is not downloaded again (${engine.join(', ')})`);
     await phone.close();
   }
+
+  const what = 'a host that spoils the compressed files';
+  const phone = await browser.newContext();
+  network.spoil(true);
+  for (const [build, when] of [['A', 'a first visit'], ['A', 'a return'], ['B', 'after a deploy']]) {
+    deployed(build);
+    codeSent();
+    const seen = await open(phone, url, `${what}, ${when}`);
+    const sent = codeSent();
+    check(seen.painted && seen.build === build && !seen.startFailed && seen.drawing === 'skwasm on its own thread',
+      `${what}, ${when}: runs the plain WebAssembly of build ${build} (${seen.build}, ${seen.drawing}, failed start ${seen.startFailed})`);
+    const names = [...await kept(seen.page, '/main.dart.wasm', build)].filter(([name]) => /\.wasm/.test(name));
+    check(names.map(([name]) => name).sort().join() === '/canvaskit/skwasm.wasm,/main.dart.wasm' && names.every(([, same]) => same),
+      `...and the phone keeps the plain files, no refused one (${names.join(' ')})`);
+    if (when === 'a return') check(sent.length === 0, `...which are not downloaded again (${sent.join(', ')})`);
+    await seen.page.close();
+  }
+  network.spoil(false);
+  await phone.close();
 }
 
 module.exports = { asPlain, rows };
