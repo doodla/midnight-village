@@ -1,11 +1,7 @@
 # The type scale (the owner's choice, 23 November 2026)
 
-The owner found the text across the game too large, especially around the names. Their reference
-(a generic phone mock at 390): headline 38-40, names 16 in chips with 28 avatars, small labels 12,
-body 15, room code 32, button label 14 bold. An audit found 16 distinct sizes (and three set by
-hand) and one name drawn at 18, 21, 24 or 26 depending on the screen. Two candidate scales were
-rendered (Compact and Tight). The owner chose on 23 November 2026: **the Tight sizes, with the
-serif names kept.** The other scale, the old values and the render switch are deleted.
+The owner found the text too large, especially around the names: 16 sizes, and one name drawn at 18 to 26 depending on
+the screen. Their choice: **the Tight sizes, with the serif names kept.**
 
 ## The scale (one home: the skin's roles in `frontend/lib/design_system/skin/skins/shadow_paper.dart`)
 
@@ -60,8 +56,6 @@ board's one name size, the table's two-up name size, the hold cue word, the time
 - `frontend/test/design_system/skin/type_guard_test.dart`: a `fontSize:`, `fontWeight:`, `fontFamily:`,
   `fontStyle:` or `TextStyle(` anywhere in `frontend/lib` outside `frontend/lib/design_system/skin` and `frontend/lib/features/debug`
   fails, except the named fits (and a stale allowance fails too).
-- Not built: a gallery ceiling that flags a name drawn larger than 16 in `just screens` (the roles
-  and the source scan make a bigger name impossible without failing a test first).
 
 ## Left for the design round
 

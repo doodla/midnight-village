@@ -2456,7 +2456,7 @@
       "recipients": [
         "Ana"
       ],
-      "description": "Her own view, on her own group only, sent before the table's event: window 2 opened: her prompt, her card. The body is her GET /me/."
+      "description": "Her own view, on her own group only, sent before the table's event: window 2 opened: her prompt, her card. The body is her GET /me/. A socket she opens saying she holds an earlier stage (``at``) is sent the same message first."
     },
     {
       "name": "ws/game/me_results",
@@ -2467,7 +2467,7 @@
       "recipients": [
         "Ana"
       ],
-      "description": "Her own view, on her own group only, sent before the table's event: the game ended: her final card, and the results. The body is her GET /me/."
+      "description": "Her own view, on her own group only, sent before the table's event: the game ended: her final card, and the results. The body is her GET /me/. A socket she opens saying she holds an earlier stage (``at``) is sent the same message first."
     },
     {
       "name": "ws/game/me_talk",
@@ -2478,7 +2478,7 @@
       "recipients": [
         "Ana"
       ],
-      "description": "Her own view, on her own group only, sent before the table's event: the talk opened: what her night told her. The body is her GET /me/."
+      "description": "Her own view, on her own group only, sent before the table's event: the talk opened: what her night told her. The body is her GET /me/. A socket she opens saying she holds an earlier stage (``at``) is sent the same message first."
     },
     {
       "name": "ws/game/me_vote",
@@ -2489,7 +2489,7 @@
       "recipients": [
         "Ana"
       ],
-      "description": "Her own view, on her own group only, sent before the table's event: the vote opened: who she may vote for. The body is her GET /me/."
+      "description": "Her own view, on her own group only, sent before the table's event: the vote opened: who she may vote for. The body is her GET /me/. A socket she opens saying she holds an earlier stage (``at``) is sent the same message first."
     },
     {
       "name": "ws/game/night_window_1",
@@ -2848,7 +2848,7 @@
         "Esme",
         "Fin"
       ],
-      "description": "The deal."
+      "description": "The deal. A lobby socket opened with at=waiting while the game runs is sent the same message first."
     },
     {
       "name": "ws/lobby/host_changed_handover",

@@ -11,11 +11,16 @@ from collections.abc import Callable
 from typing import Any
 from unittest.mock import patch
 
+from django.db import transaction
+
 from asgiref.sync import async_to_sync
 
 # The sockets a phone holds at a table, each a real consumer: every frame of each is
 # kept, and each must be heard beating in every game (test_two_deals.py).
 SOCKETS = ("lobby", "game")
+# What a phone whose line died says as it opens each socket again (``at``), always behind
+# the table: nothing loaded, the night's first stage, still waiting for the deal.
+SAYS = {"game": ("none", "night.0"), "lobby": ("waiting",)}
 
 
 class _Joins:
@@ -47,7 +52,9 @@ class ViewerSocket:
     connect starts it, and ``beat`` does one beat as the loop would (the beat's
     database work, then its frame)."""
 
-    def __init__(self, table: Any, kind: str, cls: type, **kwargs: str) -> None:
+    def __init__(
+        self, table: Any, kind: str, cls: type, *, at: str = "", **kwargs: str
+    ) -> None:
         self.table, self.kind = table, kind
         self.joined: set[str] = set()
         self.since = len(table.layer.sent)  # what the layer carried before it opened
@@ -56,9 +63,10 @@ class ViewerSocket:
             "type": "websocket",
             "user": table.players[table.viewer].user,
             "url_route": {"kwargs": kwargs},
+            "query_string": f"at={at}".encode() if at else b"",
         }
         consumer.channel_layer = _Joins(table.layer, self.joined)
-        consumer.channel_name = f"viewer-{kind}-socket"
+        consumer.channel_name = f"viewer-{kind}-socket{at and '-' + at}"
         consumer.base_send = self._sent
         self.consumer = consumer
         self._run(self._open)
@@ -94,3 +102,29 @@ class ViewerSocket:
         with self.table._capture_on_commit(execute=True):
             self.consumer._beat_work()
         self._run(self.consumer._send_beat)
+
+
+class _UndoError(Exception):
+    pass
+
+
+def come_back(table: Any) -> None:
+    """The viewer's line died at this stage and each of its sockets opens once more,
+    saying where its phone was (``SAYS``); each is undone after. What it is sent joins
+    what the viewer is told, so it is compared like every answer; and its own view must
+    be, to the letter, what its own ``GET /me/`` answers now."""
+    _status, read = table.request("GET", table.viewer, "/onuw/games/{game_id}/me/")
+    here = (read["phase"], read["current_wave"])
+    for socket in list(table.sockets):
+        for at in SAYS[socket.kind]:
+            before = len(table.told)
+            where = socket.consumer.scope["url_route"]["kwargs"]
+            with contextlib.suppress(_UndoError), transaction.atomic():
+                ViewerSocket(table, socket.kind, type(socket.consumer), at=at, **where)
+                raise _UndoError
+            _accepted, news = (item[2] for item in table.told[before : before + 2])
+            if socket.kind == "lobby":
+                assert news["type"] == "game_started", news
+            elif at == "none" or here != ("night", 0):
+                assert news == {"type": "me", "me": read}, f"at={at}: not its own view"
+    table.drain()

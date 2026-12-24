@@ -224,7 +224,9 @@ ONUW_TIMER_QUEUE_TOPIC = "onuw-timers"
 ONUW_CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 # Presence: a socket row is "fresh" while its heartbeat is newer than the stale
-# timeout; consumers beat every heartbeat interval (apps/onuw/presence.py).
+# timeout; consumers refresh it every heartbeat interval (apps/core/presence.py).
+# A frame goes to the phone oftener than that, so it soon notices a dead line.
+ONUW_PRESENCE_FRAME_SECONDS = 5
 ONUW_PRESENCE_HEARTBEAT_SECONDS = 15
 ONUW_PRESENCE_STALE_SECONDS = 40
 
