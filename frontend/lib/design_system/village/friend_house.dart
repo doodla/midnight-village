@@ -209,17 +209,17 @@ class _WarmWall extends CustomPainter {
   final Animation<double> flare;
   final Color color;
 
-  /// Each step's corners from the middle of the foot, in the master's pixels,
+  /// Each step's corners, round the whole [_frame], from the middle of the foot, in the master's pixels,
   /// and its strength.
   static const _steps = [
     (
       [
         Offset(-134, 0),
         Offset(-140, -92),
-        Offset(-116, -168),
-        Offset(-42, -190),
-        Offset(56, -188),
-        Offset(120, -160),
+        Offset(-122, -172),
+        Offset(-98, -191),
+        Offset(98, -191),
+        Offset(126, -164),
         Offset(138, -78),
         Offset(130, 0),
       ],
@@ -230,8 +230,8 @@ class _WarmWall extends CustomPainter {
         Offset(-108, 0),
         Offset(-116, -84),
         Offset(-96, -158),
-        Offset(-34, -182),
-        Offset(48, -180),
+        Offset(-92, -186),
+        Offset(90, -189),
         Offset(100, -152),
         Offset(114, -72),
         Offset(106, 0),
@@ -240,14 +240,28 @@ class _WarmWall extends CustomPainter {
     ),
   ];
 
+  /// The window's frame, which the light behind it does not reach.
+  static const _frame = [
+    Offset(-90, -184),
+    Offset(89, -188),
+    Offset(91, -13),
+    Offset(-88, -14),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
     if (flare.value == 0) return;
     final scale = size.width / FriendHouse._wall;
     final foot = Offset(size.width / 2, size.height);
+    List<Offset> laid(List<Offset> corners) => [
+      for (final corner in corners) foot + corner * scale,
+    ];
     for (final (corners, strength) in _steps) {
       canvas.drawPath(
-        Path()..addPolygon([for (final c in corners) foot + c * scale], true),
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addPolygon(laid(corners), true)
+          ..addPolygon(laid(_frame), true),
         Paint()..color = color.withValues(alpha: strength * flare.value),
       );
     }
