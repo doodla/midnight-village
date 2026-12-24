@@ -32,9 +32,11 @@ abstract final class SawCopy {
   /// "You copied {name}." too, and the talk's budget is 15.
   static const drunk = Template('You took {pos}, unseen.');
   static const werewolves = Template('Werewolves were: {names}.');
-  static const onlyYou = Words._('Only you.');
   static const centerLook = Template('{pos} was: {role}.');
-  static const noWerewolves = Words._('There were no Werewolves.');
+
+  /// The Minion's, in the words of its win: on the card at night and in My
+  /// night.
+  static const noWerewolves = Words._('No player is a Werewolf.');
   static const masons = Template('Masons were: {names}.');
 
   /// The player chose, and nothing they picked meant anything for their

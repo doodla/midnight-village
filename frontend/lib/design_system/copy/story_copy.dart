@@ -19,6 +19,8 @@ abstract final class NightStoryCopy {
   static const nowCard = Words._('Now');
   static const still = Template('Your card is still the {role}.');
   static const werewolves = Template('You and {names} are the Werewolves.');
+
+  /// A team of one: on the card at night and in My night.
   static const onlyWerewolf = Words._('You are the only Werewolf.');
   static const minion = Template('{names} are the Werewolves.');
   static const minionOne = Template('{names} is the Werewolf.');
@@ -47,7 +49,7 @@ abstract final class NightStoryCopy {
     'You became {role}, then saw 2 center cards.',
   );
   static const copiedTook = Template(
-    "You became {role}, then took {name}'s card.",
+    "You became {role}, then took {name}'s card, the {taken}.",
   );
   static const copiedSwapped = Template(
     'You became {role}, then swapped {a} and {b}.',
@@ -62,7 +64,7 @@ abstract final class NightStoryCopy {
     'You became {role}, then saw the Werewolf.',
   );
   static const copiedNone = Template(
-    'You became {role}; there were no Werewolves.',
+    'You became {role}; no player is a Werewolf.',
   );
   static const copiedNothing = Template('You became {role}, then did nothing.');
 

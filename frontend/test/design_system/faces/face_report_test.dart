@@ -85,7 +85,7 @@ void main() {
       'alone', () {
     final card = _card('werewolf-lone');
     expect(card.act, isEmpty);
-    expect(card.text.night.lines, [NightCopy.onlyYou]);
+    expect(card.text.night.lines, [NightStoryCopy.onlyWerewolf]);
   });
 
   test('no card gives the night\'s order once the turn is over', () {

@@ -124,7 +124,7 @@ void main() {
             'If a player is a Werewolf: when no Werewolf and no Tanner dies. '
                 "Your own death doesn't matter.",
             'If no player is a Werewolf: when someone other than a Minion or '
-                'the Tanner dies.',
+                'a Tanner dies.',
           ],
           [
             'If a player is a Werewolf: when no Werewolf dies. '

@@ -281,7 +281,7 @@ final class LoneWerewolfResult extends NightResult {
 
   @override
   List<String> get lines => [
-    SawCopy.onlyYou,
+    NightStoryCopy.onlyWerewolf,
     if (look case (final index, final role))
       SawCopy.centerLook.fill({
         'pos': centerName(index),
@@ -323,7 +323,7 @@ final class MasonsResult extends NightResult {
   @override
   List<String> get lines => [
     names.isEmpty
-        ? SawCopy.onlyYou
+        ? NightStoryCopy.onlyMason
         : SawCopy.masons.fill({'names': nameList(names)}),
   ];
 

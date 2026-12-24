@@ -207,18 +207,19 @@ void main() {
   });
 
   test('a copied Minion reads both ways to win, with the Werewolves shown, or '
-      'told "No Werewolves" and nothing more of tonight', () {
+      'told that there are none, and nothing more of tonight', () {
     for (final (me, cards, tonight) in [
       (lookAnswered(RoleId.minion), 2, RoleCopy.minionUnseen),
       (minionAnswered('doppelganger-minion-one'), 1, RoleCopy.minionUnseen),
-      (minionAnswered('doppelganger-minion-none'), 0, NightCopy.noWerewolves),
+      (minionAnswered('doppelganger-minion-none'), 0, SawCopy.noWerewolves),
     ]) {
+      final inGame = NightReport.fromMe(me).inGame;
       final steps = _you(me).pages.single.steps!;
       expect(steps.act.whereType<CardPiece>(), hasLength(cards));
       expect(steps.text.night.lines, [tonight]);
       expect(steps.text.wins.lines, [
-        RoleCopy.minionWins.among(null),
-        RoleCopy.minionNoWerewolfOrCopy.among(null),
+        RoleCopy.minionWins.among(inGame),
+        RoleCopy.minionNoWerewolfOrCopy.among(inGame),
       ]);
     }
   });
@@ -231,7 +232,7 @@ void main() {
     expect(page.name, 'Werewolf');
     expect(page.steps!.act, const [LookPiece(), CenterPiece()]);
     expect(page.steps!.text.night.lines, [
-      NightCopy.onlyYou,
+      NightStoryCopy.onlyWerewolf,
       'You may look at 1 of the 3 cards in the center.',
     ]);
   });

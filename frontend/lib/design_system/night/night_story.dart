@@ -186,6 +186,7 @@ class NightStory {
     required this.links,
     required this.line,
     required this.wins,
+    this.brief,
     this.shown = false,
   });
 
@@ -193,6 +194,10 @@ class NightStory {
   final List<StoryLink> links;
   final StoryLine line;
   final WinText wins;
+
+  /// [line] where there is little room: less what the cards and the win's
+  /// heading say. Null: it has no shorter form.
+  final StoryLine? brief;
 
   /// The cards say all that [line] does: it is only heard, not written.
   final bool shown;
@@ -209,6 +214,7 @@ class NightStory {
       other is NightStory &&
       other.shown == shown &&
       other.line == line &&
+      other.brief == brief &&
       other.wins == wins &&
       listEquals(other.links, links) &&
       other.rows.length == rows.length &&
@@ -219,6 +225,7 @@ class NightStory {
   int get hashCode => Object.hash(
     shown,
     line,
+    brief,
     wins,
     Object.hashAll(links),
     Object.hashAll(rows.map(Object.hashAll)),
@@ -294,10 +301,10 @@ class NightStory {
         'name': name,
       }),
       SeerCenterResult() => StoryLine._(NightStoryCopy.copiedCenter, role),
-      RobbedResult(:final name) => StoryLine._(NightStoryCopy.copiedTook, {
-        ...role,
-        'name': name,
-      }),
+      RobbedResult(:final name, role: final taken) => StoryLine._(
+        NightStoryCopy.copiedTook,
+        {...role, 'name': name, 'taken': taken.displayName},
+      ),
       SwappedResult(:final a, :final b) => StoryLine._(
         NightStoryCopy.copiedSwapped,
         {...role, 'a': a, 'b': b},
@@ -331,6 +338,13 @@ class NightStory {
       ],
       links: [look, ...?picture?.links],
       line: line,
+      brief: switch (then) {
+        MinionResult(:final names) when names.isNotEmpty => StoryLine._(
+          NightCopy.copied,
+          {'name': copy.name},
+        ),
+        _ => null,
+      },
       wins: wins,
     );
   }

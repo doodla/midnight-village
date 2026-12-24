@@ -97,10 +97,11 @@ abstract final class RoleCopy {
   );
 
   /// The same in a set with a Doppelganger: one who copied the Minion is a
-  /// Minion too, and her death does not count either.
+  /// Minion too, and her death does not count either; one who copied the Tanner
+  /// is a Tanner too.
   static const minionNoWerewolfOrCopy = RoleLine(
     'If no player is a Werewolf: when someone other than a Minion'
-    '[tanner: or the Tanner] dies.',
+    '[tanner: or a Tanner] dies.',
   );
   static const robberWins = RoleLine(
     'As the card you end with wins. '
@@ -138,12 +139,12 @@ abstract final class RoleCopy {
 
   /// [minionThenOther] in a set with a Doppelganger.
   static const minionThenOtherOrCopy = RoleLine(
-    'someone other than a Minion[tanner: or the Tanner] dies.',
+    'someone other than a Minion[tanner: or a Tanner] dies.',
   );
 
   /// Her card in another's hand: it plays as whatever she copied.
   static const doppelgangerCardWins = Words._(
-    'As the role the Doppelganger copied. Nobody tells you which.',
+    "As the role the Doppelganger copied. Your phone won't say which.",
   );
 
   /// Where a card may have moved after you last knew it.

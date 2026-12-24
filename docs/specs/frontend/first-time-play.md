@@ -173,7 +173,7 @@ from the deck page, where the host is still choosing, says the whole text. The W
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
 On the held face each of them is a card with a name, whole, where the act's picture stands, and the words beside say only what
 they are; a long name stands beside its art, on a line of its own. Nobody there: the answer is known, so nothing is asked. It is
-the first line under `RoleCopy.tonight` (`NightCopy.onlyYou`, a Minion's `NightCopy.noWerewolves`), then only what still applies,
+the first line under `RoleCopy.tonight` (`NightStoryCopy.onlyWerewolf` or `onlyMason`, a Minion's `SawCopy.noWerewolves`: My night's own words), then only what still applies,
 from the role's own words; a lone Werewolf keeps the three center cards. The Insomniac's own small card lies face down at night,
 where a face would read as what she saw. The face never covers the board's title or clock.
 On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name while her night goes on.
@@ -183,10 +183,11 @@ player is: `SawCopy.youTook`, `SawCopy.cardNow`, and at the talk `SawCopy.youCop
 down, and `NightStoryCopy.drunk` stands where a name and a team would. A copied Drunk and a copied Insomniac have a morning of their own
 (`RoleCopy.copiedDrunkMorning`, `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
 The Minion is never among her Werewolves.
+Whether someone may still swap the card goes by what the player did (`RoleText.maySwapAfter`), on the card and in My night alike.
 
 **Where I chose brevity over precision** (each checked against `roles.md` and `voting-and-resolution.md`):
-1. Minion with no Werewolf player: she wins when anyone but a Minion or the Tanner dies, even if she dies too.
-   Her card says "a Minion" only with the Doppelganger in the set, who may be the second one; else it says "someone else".
+1. Minion with no Werewolf player: she wins when anyone but a Minion or a Tanner dies, even if she dies too.
+   Her card says "a Minion" only with the Doppelganger in the set, who may be the second one (as she may be a second Tanner); else it says "someone else".
 2. Hunter "voted for": an unlocked pick counts too.
 
 ### 07 faces (and the window pages in 08)
@@ -290,7 +291,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
-  order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
+  order: where it is taller than the board the cards become chips, then chips of one line, the first
+  sentence its short form, the gaps and the held envelope smaller (`StorySqueeze`). At normal text the slip is whole from
+  360x640; on a shorter phone only its last lines slide, in the slip, fading into its paper.
   Its slip says how you win now, by the card you know you have, and `RoleCopy.askAround` when another card in the set may
   have moved it since (`NightReport.wins`): by the whole deck, never by who holds what.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names

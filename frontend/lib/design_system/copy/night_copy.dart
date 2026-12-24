@@ -66,13 +66,11 @@ abstract final class NightCopy {
   static const doppelgangerLook = Words._("Copy 1 player's role.");
 
   /// The team a role is told when it wakes (#341), a card each on the held
-  /// face: [onlyYou] in their place for a role alone, [noWerewolves] for a
-  /// Minion when there are none. The team's word is for a screen reader. My
-  /// night says it in the past (`SawCopy`).
+  /// face, or the words that there is nobody (`NightStoryCopy.onlyWerewolf`,
+  /// `onlyMason`, `SawCopy.noWerewolves`). The team's word is for a screen
+  /// reader.
   static const werewolves = Words._('Werewolves');
   static const masons = Words._('Masons');
-  static const onlyYou = Words._('Only you');
-  static const noWerewolves = Words._('No Werewolves');
 
   // The board's title on a phone with a choice: the role's night line
   // (RoleText) in a few words (a headline; the board's budget of 20 leaves

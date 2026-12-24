@@ -71,7 +71,7 @@ class RoleText {
     final text = RoleText.of(role, inGame: inGame);
     final morning = switch (role) {
       RoleId.drunk =>
-        maySwap(role, inGame)
+        maySwapAfter(by: role, copy: true, inGame: inGame)
             ? RoleCopy.copiedDrunkMorning
             : RoleCopy.copiedDrunkMorningUnswapped,
       RoleId.insomniac => RoleCopy.copiedInsomniacMorning,
@@ -89,11 +89,13 @@ class RoleText {
 
   /// The text of a card taken or found tonight by [by], the role that did it:
   /// [role] with its turn over, so a night role wins as its team. Whether it
-  /// may move again goes by [by]'s own turn: nobody moves a card after the
-  /// Insomniac has seen it.
+  /// may move again goes by [by]'s own turn ([maySwapAfter]); [took] is false
+  /// for a Robber who kept his own.
   factory RoleText.taken(
     RoleId role, {
     required RoleId by,
+    bool copy = false,
+    bool took = true,
     Set<RoleId>? inGame,
   }) {
     final text = RoleText.of(role, inGame: inGame);
@@ -112,7 +114,9 @@ class RoleText {
         if (by == RoleId.insomniac)
           RoleCopy.insomniacMorning
         else
-          maySwap(by, inGame) ? RoleCopy.maySwap : RoleCopy.nobodySwaps,
+          maySwapAfter(by: by, copy: copy, took: took, inGame: inGame)
+              ? RoleCopy.maySwap
+              : RoleCopy.nobodySwaps,
       ]),
       taken: true,
     );
@@ -169,6 +173,25 @@ class RoleText {
     return inGame.intersection(swappers).difference({role}).isNotEmpty ||
         (swappers.contains(role) && inGame.contains(RoleId.doppelganger));
   }
+
+  /// Whether another player can still swap the card of one whose turn as [by]
+  /// is over: his own role, or the one a Doppelganger copied ([copy]). The
+  /// Insomniac looks last. A Doppelganger acts before every other. Nobody
+  /// moves the Drunk's card after his turn, and only a Troublemaker that of a
+  /// Robber who [took] one.
+  static bool maySwapAfter({
+    required RoleId by,
+    bool copy = false,
+    bool took = false,
+    Set<RoleId>? inGame,
+  }) => switch (by) {
+    RoleId.insomniac => false,
+    _ when copy => maySwap(RoleId.doppelganger, inGame),
+    RoleId.drunk => false,
+    RoleId.robber when took =>
+      inGame == null || inGame.contains(RoleId.troublemaker),
+    _ => maySwap(by, inGame),
+  };
 
   /// Whether a card in the set is on the Werewolf team.
   static bool _mayBeWerewolf(Set<RoleId>? inGame) =>

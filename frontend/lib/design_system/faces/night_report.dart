@@ -158,17 +158,20 @@ class NightReport {
       _ => null,
     };
     final played = copy?.role ?? dealt;
-    // The Insomniac looks last; nobody moves the Drunk's card after his own
-    // turn, but a Doppelganger who copied him took hers before the others.
-    final settled = played == RoleId.insomniac || dealt == RoleId.drunk;
-    final mayHaveMoved = !settled && RoleText.maySwap(dealt, inGame);
-    final act = [
-      ?saw,
-      ?copy?.followUp,
-    ].where((r) => r is RobbedResult || r is DrunkResult || r is NewCardResult);
+    final act = [?saw, ?copy?.followUp]
+        .where(
+          (r) => r is RobbedResult || r is DrunkResult || r is NewCardResult,
+        )
+        .firstOrNull;
+    final mayHaveMoved = RoleText.maySwapAfter(
+      by: played,
+      copy: copy != null,
+      took: act is RobbedResult,
+      inGame: inGame,
+    );
     WinText holding(RoleId role) =>
         WinText.holding(role, inGame: inGame, mayHaveMoved: mayHaveMoved);
-    return switch (act.firstOrNull) {
+    return switch (act) {
       DrunkResult() => WinText.unseen(
         inGame: inGame,
         mayHaveMoved: mayHaveMoved,

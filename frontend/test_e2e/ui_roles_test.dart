@@ -300,7 +300,12 @@ List<String> _learned(ReferenceGame g, int seat) {
         NightStoryCopy.copiedSaw.fill({...c, 'name': picks.single.$1!}),
       'Seer' when picks.length == 2 => NightStoryCopy.copiedCenter.fill(c),
       'Robber' when picks.length == 1 && picks.single.$1 != null =>
-        NightStoryCopy.copiedTook.fill({...c, 'name': picks.single.$1!}),
+        NightStoryCopy.copiedTook.fill({
+          ...c,
+          'name': picks.single.$1!,
+          // She acts before every other: his card is still the dealt one.
+          'taken': g.dealt[g.choices['doppel_follow'] as int],
+        }),
       'Troublemaker' when picks.length == 2 =>
         NightStoryCopy.copiedSwapped.fill({
           ...c,

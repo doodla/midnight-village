@@ -47,7 +47,12 @@ abstract final class FaceReport {
     }) => RoleSteps(text.tonight(lines), act: act, over: over, unseen: unseen);
     // Another card is hers since: whose copy moved it is said in full.
     RoleSteps moved(RoleId role, String over, List<StepPiece> act) => RoleSteps(
-      RoleText.taken(role, by: played, inGame: inGame).tonight(copiedCard),
+      RoleText.taken(
+        role,
+        by: played,
+        copy: copy != null,
+        inGame: inGame,
+      ).tonight(copiedCard),
       act: [...copiedPieces, ...act],
       over: over,
     );
@@ -112,6 +117,8 @@ abstract final class FaceReport {
         RoleText.taken(
           played,
           by: played,
+          copy: copy != null,
+          took: false,
           inGame: inGame,
         ).tonight([...copied, ...result.lines]),
         act: const [],

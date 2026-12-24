@@ -104,6 +104,44 @@ const _longNames = [
   return (me: me, names: [for (final n in named) long[n]!]);
 }
 
+/// [night] with its team of [names]: off the contract in its values only.
+Map<String, dynamic> _team(String night, List<String> names) {
+  final me = allNights[night]!();
+  for (final (i, name) in names.indexed) {
+    ((me['players'] as List)[i + 1] as Map)['display_name'] = name;
+  }
+  final last = (me['night_results'] as List).last as Map;
+  (last['revealed_info'] as Map)['teammate_names'] = names;
+  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
+  return me;
+}
+
+/// The nights with the most to set: names of ten letters, of twenty, and many.
+final worstNights = <String, Map<String, dynamic> Function()>{
+  'z-minion-three-of-ten': () =>
+      _team('minion', ['Maximilian', 'Bernadette', 'Alessandra']),
+  'z-minion-three-long': () => _team('minion', [
+    'Bartholomew Jones',
+    'Christopherina Woods',
+    'Annabelle Whitlock',
+  ]),
+  'z-seer-long': () =>
+      withLongNames(allNights['seer']!(), offContract: true).me,
+  'z-robber-long': () =>
+      withLongNames(allNights['robber']!(), offContract: true).me,
+  'z-werewolf-four-partners': () => _team('werewolf-pair', [
+    'Bartholomew Jones',
+    'Christopherina Woods',
+    'Annabelle Whitlock',
+    'Maximilian',
+  ]),
+  for (final night in ['minion', 'robber', 'troublemaker', 'seer'])
+    'z-doppelganger-$night-long': () => withLongNames(
+      allNights['doppelganger-$night']!(),
+      offContract: true,
+    ).me,
+};
+
 /// [talk]'s night on the night board, its turn over: a recorded board of
 /// window 2 with that night's player, table and results.
 Map<String, dynamic> turnOver(Map<String, dynamic> talk) {

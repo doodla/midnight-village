@@ -160,7 +160,8 @@ class NightRecord {
 
   /// The roles the one sentence must say: the card a Seer saw or a Robber
   /// took, the Insomniac's card at the end; for a Doppelganger what she
-  /// copied, whatever it did, or the card she held at the end instead.
+  /// copied, whatever it did, and the card her Robber took, or the card she
+  /// held at the end instead.
   List<String> get sentenceRoles => [
     for (final e in acts)
       if (!isDoppelganger) ...[
@@ -174,5 +175,8 @@ class NightRecord {
           last.info['current_role'] as String,
         _ => copiedRole!,
       },
+    if (isDoppelganger)
+      for (final e in acts)
+        if (e.type == 'swap_with_player') e.info['new_role'] as String,
   ];
 }

@@ -23,7 +23,6 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
-import '../test/helpers/contract/contract_shape.dart';
 import '../test/helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../test/helpers/pump_skinned.dart';
 import '../test/helpers/sheet/story_samples.dart';
@@ -42,45 +41,6 @@ const _phones = <String, (Size, double)>{
   '360x640-x1.6': (Size(360, 640), 1.6),
   '360x560': (Size(360, 560), 1),
   '360x560-x2.0': (Size(360, 560), 2),
-};
-
-/// [night] with its team of [names]: off the contract in its values only.
-Map<String, dynamic> _team(String night, List<String> names) {
-  final me = allNights[night]!();
-  for (final (i, name) in names.indexed) {
-    ((me['players'] as List)[i + 1] as Map)['display_name'] = name;
-  }
-  final last = (me['night_results'] as List).last as Map;
-  (last['revealed_info'] as Map)['teammate_names'] = names;
-  checkHttpBody('GET', '/onuw/games/g/me/', 200, me);
-  return me;
-}
-
-/// Every recorded night, then the worst: ten letters, twenty, many.
-final _nights = <String, Map<String, dynamic> Function()>{
-  ...allNights,
-  'z-minion-three-of-ten': () =>
-      _team('minion', ['Maximilian', 'Bernadette', 'Alessandra']),
-  'z-minion-three-long': () => _team('minion', [
-    'Bartholomew Jones',
-    'Christopherina Woods',
-    'Annabelle Whitlock',
-  ]),
-  'z-seer-long': () =>
-      withLongNames(allNights['seer']!(), offContract: true).me,
-  'z-robber-long': () =>
-      withLongNames(allNights['robber']!(), offContract: true).me,
-  'z-werewolf-four-partners': () => _team('werewolf-pair', [
-    'Bartholomew Jones',
-    'Christopherina Woods',
-    'Annabelle Whitlock',
-    'Maximilian',
-  ]),
-  for (final night in ['minion', 'robber', 'troublemaker', 'seer'])
-    'z-doppelganger-$night-long': () => withLongNames(
-      allNights['doppelganger-$night']!(),
-      offContract: true,
-    ).me,
 };
 
 Future<void> _save(WidgetTester tester, String folder, String name) async {
@@ -107,7 +67,10 @@ Future<void> _save(WidgetTester tester, String folder, String name) async {
 void main() {
   WidgetsApp.debugAllowBannerOverride = false;
   for (final MapEntry(key: folder, value: (size, scale)) in _phones.entries) {
-    for (final MapEntry(key: name, value: body) in _nights.entries) {
+    for (final MapEntry(key: name, value: body) in {
+      ...allNights,
+      ...worstNights,
+    }.entries) {
       testWidgets('$name, $folder', (tester) async {
         tester.view.physicalSize = size * _ratio;
         tester.view.devicePixelRatio = _ratio;

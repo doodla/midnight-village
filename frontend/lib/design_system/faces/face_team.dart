@@ -31,9 +31,11 @@ class FaceTeam {
   /// What the card says first under "Tonight" when there are none.
   String? get alone => names.isNotEmpty
       ? null
-      : withYou
-      ? NightCopy.onlyYou
-      : NightCopy.noWerewolves;
+      : !withYou
+      ? SawCopy.noWerewolves
+      : role == RoleId.mason
+      ? NightStoryCopy.onlyMason
+      : NightStoryCopy.onlyWerewolf;
 
   /// The words under "Tonight" once the picture names the others.
   String get _short => switch (names.length) {
@@ -77,14 +79,14 @@ class FaceTeam {
     );
   }
 
-  /// What a screen reader says of it: "Werewolves: You, Ida.", or "No
-  /// Werewolves".
-  String get spoken => names.isEmpty && !withYou
-      ? NightCopy.noWerewolves
-      : SpokenCopy.team.fill({
-          'team': label,
-          'names': alone ?? nameList([if (withYou) NightCopy.you, ...names]),
-        });
+  /// What a screen reader says of it: "Werewolves: You, Ida.", or that
+  /// there is nobody ([alone]).
+  String get spoken =>
+      alone ??
+      SpokenCopy.team.fill({
+        'team': label,
+        'names': nameList([if (withYou) NightCopy.you, ...names]),
+      });
 
   @override
   bool operator ==(Object other) =>

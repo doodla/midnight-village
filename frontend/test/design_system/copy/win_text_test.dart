@@ -4,8 +4,11 @@ import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/copy/win_text.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
 import '../../helpers/sheet/became_samples.dart';
+import '../../helpers/sheet/every_set.dart';
+import '../../helpers/sheet/night_record.dart';
 import '../../helpers/sheet/story_samples.dart';
 
 // How a player wins at the talk (My night), by the last card they know they
@@ -14,14 +17,42 @@ import '../../helpers/sheet/story_samples.dart';
 const _village = 'A Werewolf dies. Or nobody dies, if no player is a Werewolf.';
 const _pack = 'No Werewolf dies, and no Tanner dies.';
 
-/// Who no longer has to ask around: the Insomniac looked last, and nobody
-/// moves the Drunk's card after his turn.
-const _settled = {
-  'drunk',
-  'insomniac-same',
-  'insomniac-changed',
-  'doppelganger-insomniac',
-};
+/// Every night there is, recorded or joined.
+final _nights = {...allNights, ...joinedNights};
+
+/// Whether another player can still move the card of the night [r] in [set],
+/// from the order the roles act in (docs/specs/onuw/index.md): Doppelganger,
+/// Robber, Troublemaker, Drunk, Insomniac.
+bool _mayStillMove(NightRecord r, Set<RoleId> set) {
+  final robber = set.contains(RoleId.robber);
+  final troublemaker = set.contains(RoleId.troublemaker);
+  final doppelganger = set.contains(RoleId.doppelganger);
+  if (r.acts.any((e) => e.type == 'insomniac')) return false;
+  if (r.isDoppelganger) return robber || troublemaker;
+  final took = r.acts.any((e) => e.type == 'swap_with_player');
+  return switch (r.dealt) {
+    'Drunk' => false,
+    'Robber' => troublemaker || (!took && doppelganger),
+    'Troublemaker' => robber || doppelganger,
+    _ => robber || troublemaker,
+  };
+}
+
+/// The card the night [r] leaves its player with, as far as they know: null
+/// for one taken unseen.
+String? _lastKnown(NightRecord r) {
+  for (final act in r.acts) {
+    switch (act.type) {
+      case 'swap_with_center':
+        return null;
+      case 'swap_with_player':
+        return act.info['new_role'] as String;
+      case 'insomniac' when act.info['current_role'] != r.dealt:
+        return act.info['current_role'] as String;
+    }
+  }
+  return r.copiedRole ?? r.dealt;
+}
 
 WinText _wins(Map<String, dynamic> me) => NightReport.fromMe(me).wins;
 
@@ -72,7 +103,7 @@ void main() {
       (
         <RoleId>{},
         'no Werewolf or Tanner dies. You may die.',
-        'someone other than a Minion or the Tanner dies.',
+        'someone other than a Minion or a Tanner dies.',
       ),
       (
         {RoleId.tanner},
@@ -120,20 +151,102 @@ void main() {
     }
   });
 
-  test('"Ask around" stands where a role in the set may have moved the card '
-      'since the player last knew it, and only there', () {
-    for (final MapEntry(key: night, value: me) in allNights.entries) {
-      final report = NightReport.fromMe(me());
-      // A Doppelganger moves a card only as a copy of one of the other two.
-      const swappers = {RoleId.robber, RoleId.troublemaker};
-      final movers = report.inGame.intersection({
-        ...swappers,
-        if (swappers.contains(report.dealt)) RoleId.doppelganger,
-      })..remove(report.dealt);
+  test('in every set, the slip says the card may have been swapped, and the '
+      'report card that someone may swap it, where another player still can, '
+      'and only there', () {
+    for (final MapEntry(key: night, value: me) in _nights.entries) {
+      final record = NightRecord(me());
+      for (final set in everySetWith(rolesOf(me()))) {
+        final still = _mayStillMove(record, set);
+        final body = withSet(turnOver(me()), set);
+        final report = NightReport.fromMe(body);
+        final reason = '$night in ${set.map((r) => r.name)}';
+        expect(
+          report.wins.askAround,
+          still ? isNotNull : isNull,
+          reason: reason,
+        );
+        final page = report.you(ChoosePrompt.fromMe(body)).pages.single;
+        final morning = page.steps!.text.morning.lines.join(' ');
+        expect(
+          morning.contains('Someone may swap'),
+          still,
+          reason: '$reason: $morning',
+        );
+      }
+    }
+  });
+
+  test('in every set, a player wins as the last card they know they have, a '
+      'copy too', () {
+    for (final MapEntry(key: night, value: me) in _nights.entries) {
+      final record = NightRecord(me());
+      final known = _lastKnown(record);
+      for (final set in everySetWith(rolesOf(me()))) {
+        final wins = NightReport.fromMe(withSet(me(), set)).wins;
+        final reason = '$night in ${set.map((r) => r.name)}';
+        if (known == null) {
+          expect(
+            wins.cases.single.then,
+            startsWith('As your new card wins.'),
+            reason: reason,
+          );
+          continue;
+        }
+        final role = RoleId.values.firstWhere(
+          (r) => r.name == known.toLowerCase(),
+        );
+        final expected = WinText.holding(
+          role,
+          inGame: set,
+          mayHaveMoved: false,
+        );
+        expect(wins.heading, expected.heading, reason: reason);
+        expect(wins.cases, expected.cases, reason: reason);
+      }
+    }
+  });
+
+  test('in every set with a Doppelganger and a Tanner, the Minion is told "a '
+      'Tanner", on the card and in My night; "the" would be one of two', () {
+    for (final set in everySetWith({RoleId.minion})) {
+      final slip = WinText.holding(
+        RoleId.minion,
+        inGame: set,
+        mayHaveMoved: false,
+      ).cases.last.then;
+      final card = RoleText.of(RoleId.minion, inGame: set).wins.lines.last;
+      final both = set.containsAll({RoleId.doppelganger, RoleId.tanner});
+      expect(slip == 'someone other than a Minion or a Tanner dies.', both);
+      for (final words in [slip, card]) {
+        expect(
+          words.contains('a Minion or a Tanner dies'),
+          both,
+          reason: words,
+        );
+        expect(words.contains('Tanner'), set.contains(RoleId.tanner));
+      }
+    }
+  });
+
+  test('in every set, one who holds the Doppelganger\'s card is told that the '
+      'phone does not say what she copied', () {
+    const words =
+        "As the role the Doppelganger copied. Your phone won't say which.";
+    for (final set in everySetWith({RoleId.doppelganger})) {
+      final said = WinText.holding(
+        RoleId.doppelganger,
+        inGame: set,
+        mayHaveMoved: true,
+      );
+      expect(said.cases.single.then, words);
       expect(
-        report.wins.askAround,
-        movers.isEmpty || _settled.contains(night) ? isNull : isNotNull,
-        reason: night,
+        RoleText.taken(
+          RoleId.doppelganger,
+          by: RoleId.robber,
+          inGame: set,
+        ).wins.lines,
+        [words],
       );
     }
   });

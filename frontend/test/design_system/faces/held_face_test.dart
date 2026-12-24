@@ -452,12 +452,14 @@ void main() {
         'me_choose_prompt_werewolf_pack':
             'Tonight. Werewolves: You, Ida. The other Werewolf.',
         'me_choose_prompt_mason': 'Tonight. Masons: You, Fin. The other Mason.',
-        'me_choose_prompt_mason, nobody': 'Tonight. Only you. The other card',
+        'me_choose_prompt_mason, nobody':
+            'Tonight. You are the only Mason. The other card',
         'me_choose_prompt_minion':
             "Tonight. Werewolves: Cleo, Ida. They don't see you.",
-        'me_choose_prompt_minion, nobody': 'Tonight. No Werewolves. You win',
+        'me_choose_prompt_minion, nobody':
+            'Tonight. No player is a Werewolf. You win',
         'me_choose_prompt_werewolf_lone':
-            'Tonight. Only you. You may look at 1',
+            'Tonight. You are the only Werewolf. You may look at 1',
       };
       final faces = everyTeam();
       for (final MapEntry(key: name, value: words) in heard.entries) {
@@ -501,9 +503,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       for (final (name, word, center) in [
-        ('me_choose_prompt_werewolf_lone', NightCopy.onlyYou, 3),
-        ('me_choose_prompt_mason, nobody', NightCopy.onlyYou, 0),
-        ('me_choose_prompt_minion, nobody', NightCopy.noWerewolves, 0),
+        ('me_choose_prompt_werewolf_lone', NightStoryCopy.onlyWerewolf, 3),
+        ('me_choose_prompt_mason, nobody', NightStoryCopy.onlyMason, 0),
+        ('me_choose_prompt_minion, nobody', SawCopy.noWerewolves, 0),
       ]) {
         final face = everyTeam()[name]!;
         await heightOf(tester, face);

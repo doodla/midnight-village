@@ -201,8 +201,8 @@ void main() {
       }
     });
 
-    test('nobody to show: the answer comes first ("Only you", "No '
-        'Werewolves"), then only what still applies, and nothing is asked; no '
+    test('nobody to show: the answer comes first, in My night\'s own '
+        'words, then only what still applies, and nothing is asked; no '
         'card for anybody', () {
       FacePage alone(String prompt) {
         final me = recordedMe(prompt);
@@ -217,7 +217,7 @@ void main() {
           'me_choose_prompt_werewolf_lone',
           RoleId.werewolf,
           [
-            NightCopy.onlyYou,
+            NightStoryCopy.onlyWerewolf,
             'You may look at 1 of the 3 cards in the center.',
           ],
         ),
@@ -225,11 +225,11 @@ void main() {
           'me_choose_prompt_mason',
           RoleId.mason,
           [
-            NightCopy.onlyYou,
+            NightStoryCopy.onlyMason,
             "The other card went to the center. You don't look.",
           ],
         ),
-        ('me_choose_prompt_minion', RoleId.minion, [NightCopy.noWerewolves]),
+        ('me_choose_prompt_minion', RoleId.minion, [SawCopy.noWerewolves]),
       ]) {
         final page = alone(prompt);
         final inGame = NightReport.fromMe(recordedMe(prompt)).inGame;
@@ -244,7 +244,6 @@ void main() {
         expect(words.first.allMatches(page.spoken), hasLength(1));
         expect(page.spoken, isNot(contains('?')));
         expect(page.spoken, isNot(contains(' were')));
-        expect(page.lines, isNot(contains(SawCopy.noWerewolves)));
       }
     });
 
@@ -368,7 +367,7 @@ void main() {
     expect(result('me_discussion_choose_robber'), "You took Ana's card: Seer.");
     expect(
       result('me_discussion_choose_werewolf_lone'),
-      'Only you. Left was: Werewolf.',
+      'You are the only Werewolf. Left was: Werewolf.',
     );
     expect(result('me_discussion_choose_villager'), NightCopy.slept);
     // Chose, and nothing picked meant anything: the server says so.

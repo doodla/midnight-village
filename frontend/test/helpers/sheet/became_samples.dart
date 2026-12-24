@@ -12,7 +12,7 @@ import 'story_samples.dart';
 // (story_samples.dart). Her board after a look is recorded for a copied Seer
 // and Minion only, so the rest are a recorded board of hers with those
 // entries and the prompt recorded for the copied role (or the recorded one
-// with nothing to choose); each is checked against the contract's shape. Its
+// with nothing to choose), played with the talk's own deck; each is checked against the contract's shape. Its
 // `role_acting_as` stays the recorded one: the app does not read it.
 
 /// Each copied role, to the recorded talk of a night she copied it and made
@@ -163,6 +163,7 @@ Map<String, dynamic> _board(
         : 'me_window_2_doppelganger_acted',
   );
   me['night_results'] = entries(talk['night_results'] as List);
+  me['roles_in_game'] = talk['roles_in_game'];
   final prompt = me['action_prompt'] as Map<String, dynamic>;
   if (window == 1) {
     final own =
