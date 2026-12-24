@@ -57,6 +57,7 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.againNames = false,
     this.tap = ButtonTap.rest,
   }) : onLockedTap = null,
        reason = null,
@@ -77,6 +78,7 @@ class PrimaryButton extends StatefulWidget {
     this.tap = ButtonTap.rest,
   }) : onLockedTap = null,
        reason = null,
+       againNames = false,
        icon = null,
        busy = false,
        rises = false,
@@ -102,6 +104,7 @@ class PrimaryButton extends StatefulWidget {
        roomForDetail = false,
        roomForMark = false,
        roomFor = null,
+       againNames = false,
        tap = ButtonTap.rest,
        _phase = ButtonPhase.waiting;
 
@@ -117,6 +120,7 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.againNames = false,
   }) : onPressed = null,
        reason = null,
        busy = false,
@@ -141,6 +145,7 @@ class PrimaryButton extends StatefulWidget {
        roomForDetail = false,
        roomForMark = false,
        roomFor = null,
+       againNames = false,
        tap = ButtonTap.rest,
        _phase = ButtonPhase.quiet;
 
@@ -153,6 +158,7 @@ class PrimaryButton extends StatefulWidget {
     this.roomForDetail = false,
     this.roomForMark = false,
     this.roomFor,
+    this.againNames = false,
   }) : onPressed = null,
        icon = null,
        onLockedTap = null,
@@ -212,9 +218,15 @@ class PrimaryButton extends StatefulWidget {
   /// button asked with, once its answer is shorter.
   final Words? roomFor;
 
+  /// Lost, "Try again" stands over its own words, in the [detail]'s place:
+  /// what a tap sends again ("Vote for Cleo"). In every phase it is as tall
+  /// as with the two.
+  final bool againNames;
+
   /// Where the tap on it stands. Held, it stays down as the finger left it
-  /// and takes no other tap; lost, a ready button says "Try again" on the
-  /// same paper, and one that is on is up again as it was.
+  /// and takes no other tap; lost, it says "Try again" on the same paper, and
+  /// one that is on keeps what is still true ("1 of 5 ready") under it, with
+  /// no check.
   final ButtonTap tap;
   final ButtonPhase _phase;
 
@@ -273,7 +285,13 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           widget.phase == ButtonPhase.on);
 
   /// Its words are "Try again" in place of its own.
-  bool get _again => widget.tap.again && widget.phase == ButtonPhase.ready;
+  bool get _again => widget.tap.again;
+
+  /// The line under its words.
+  String? get _under =>
+      _again && (widget.againNames || widget.phase == ButtonPhase.on)
+      ? widget.label
+      : widget.detail;
 
   VoidCallback? get _onTap => switch (widget.phase) {
     _ when widget.tap.held => null,
@@ -288,7 +306,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     Widget words(String text) =>
         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
     final markSize = ButtonWords.markOf(context, style);
-    final on = widget.phase == ButtonPhase.on;
+    final on = widget.phase == ButtonPhase.on && !_again;
     final ground = context.ground;
     final check = context.dress.isPaper
         // On paper the wax is a picked slip's, dark on the bone.
@@ -330,7 +348,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     // Busy, it stays pressed into its shadow while it works; a rise (the
     // waiting slot's cut-in) presses it for the frame it appears. A finger
     // presses it from the frame it lands (`Pressable`), whatever its phase
-    // but done: the plaque sinks into its backing, an outline dips.
+    // but done: on paper it sinks by the thickness of the amber's backing,
+    // amber and bone alike, so it never slides over what is under it; plain,
+    // the plaque sinks into its shadow and an outline dips.
     final down = widget.busy || _rising;
     final travel = rest.travel(keep);
     final sunk = down ? travel : Offset.zero;
@@ -382,6 +402,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             border: Border.all(color: ground.outline, width: skin.shape.stroke),
           );
 
+    final outline = decorated(false).padding.vertical;
+
     return Semantics(
       button: true,
       enabled: _acts,
@@ -423,9 +445,11 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                         child: BusyGlow(colour: context.ground.paper),
                       ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(
+                      // An outline is a part of its height, so every form of
+                      // it is as tall.
+                      padding: EdgeInsets.symmetric(
                         horizontal: Space.xl,
-                        vertical: Space.sm,
+                        vertical: Space.sm - (onPaper ? 0 : outline / 2),
                       ),
                       child: Center(
                         heightFactor: 1,
@@ -440,14 +464,17 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                                 Icon(icon, color: ink, size: style.fontSize),
                               Flexible(
                                 child: ButtonWords(
-                                  detail: widget.detail,
+                                  detail: _under,
                                   size: widget.size,
                                   ink: ink,
                                   roomForDetail: widget.roomForDetail,
                                   roomForMark: widget.roomForMark,
-                                  roomFor: _again
-                                      ? widget.label
-                                      : widget.roomFor,
+                                  roomForAgain: widget.againNames,
+                                  roomFor:
+                                      widget.roomFor ??
+                                      (_again || widget.againNames
+                                          ? widget.label
+                                          : null),
                                   child: _label(style.copyWith(color: ink)),
                                 ),
                               ),
@@ -463,7 +490,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           );
           return AnimatedContainer(
             // A button that has done its thing is cut in, not blended from
-            // the amber it was (a muddy middle for a few frames).
+            // the amber it was (a muddy middle for a few frames). A finger
+            // that came down before the change lifts on nothing: its tap meant
+            // the button that was there ("Try again", not taking back).
             key: ValueKey((_rises, bare, widget.phase == ButtonPhase.on)),
             duration: duration,
             curve: Motion.curve,
@@ -544,6 +573,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           id: widget.phase == ButtonPhase.on ? ButtonPhase.on : widget.label,
           pressed: pressed,
           press: press,
+          sink: context.ground.elevation.primary.edge,
           lifted: _focused && !pressed,
           locked: locked,
           enabled: widget.phase != ButtonPhase.waiting,

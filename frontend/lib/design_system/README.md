@@ -42,7 +42,7 @@ its line out.
 ## Press and Ambient (`feel/`)
 
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
-- A button only the server can answer takes where its tap stands (`PrimaryButton.tap`, from `SentTap`): down while on its way, "Try again" once lost.
+- A button only the server can answer takes where its tap stands (`PrimaryButton.tap`, from `SentTap`): down by its edge while on its way; lost, "Try again" over what it sends (`againNames`).
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
 - An `Ambient` loop drives paint only: hand it to a painter's `repaint:` or a `FadeTransition`, never an `AnimatedBuilder` round the child.

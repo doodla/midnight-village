@@ -10,7 +10,7 @@ import 'primary_button_kinds.dart';
 
 /// The words of a `PrimaryButton`: its label ([child]) and under it the
 /// [detail] line where there is one, in the room its flags keep
-/// (`PrimaryButton.roomForDetail`, `roomForMark`, `roomFor`).
+/// (`PrimaryButton.roomForDetail`, `roomForMark`, `againNames`, `roomFor`).
 class ButtonWords extends StatelessWidget {
   const ButtonWords({
     super.key,
@@ -19,6 +19,7 @@ class ButtonWords extends StatelessWidget {
     required this.ink,
     required this.roomForDetail,
     required this.roomForMark,
+    required this.roomForAgain,
     required this.roomFor,
     required this.child,
   });
@@ -28,6 +29,7 @@ class ButtonWords extends StatelessWidget {
   final Color ink;
   final bool roomForDetail;
   final bool roomForMark;
+  final bool roomForAgain;
   final String? roomFor;
   final Widget child;
 
@@ -61,6 +63,11 @@ class ButtonWords extends StatelessWidget {
     final detail = this.detail;
     final type = context.skin.typography;
     final style = size.label(type);
+    // Where nothing else keeps room for a second line (06), the two are set
+    // close: at the regular size they are no taller than the button.
+    final small = roomForAgain && !roomForDetail
+        ? type.caption.copyWith(height: style.height)
+        : type.caption;
     final shown = detail == null
         ? child
         : Column(
@@ -70,32 +77,38 @@ class ButtonWords extends StatelessWidget {
               FitWords(
                 detail,
                 textAlign: TextAlign.center,
-                maxLines: 1,
-                style: type.caption.copyWith(color: ink),
+                // A long name that took two lines as the label takes two here.
+                maxLines: roomForAgain ? lines : 1,
+                style: small.copyWith(color: ink),
               ),
             ],
           );
-    final under = roomForDetail || (roomFor != null && detail != null)
-        ? _lineOf(context, type.caption)
+    final under =
+        roomForDetail || roomForAgain || (roomFor != null && detail != null)
+        ? _lineOf(context, small)
         : 0.0;
     final line = roomForDetail || roomForMark
         ? math.max(_lineOf(context, style), markOf(context, style))
         : 0.0;
     Widget keep(double height) => ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),
-      child: Align(heightFactor: 1, child: shown),
+      child: Align(widthFactor: 1, heightFactor: 1, child: shown),
     );
     if (roomFor case final words?) {
       return LayoutBuilder(
         builder: (context, room) {
-          final asked = FitWords.heightOf(
+          double tall(String words, TextStyle style) => FitWords.heightOf(
             context,
             words,
             style: style,
             width: room.maxWidth,
             maxLines: lines,
           );
-          return keep(math.max(line, asked) + under);
+          final asked = math.max(line, tall(words, style)) + under;
+          final again = roomForAgain
+              ? tall(BannerCopy.tryAgain, style) + tall(words, small)
+              : 0.0;
+          return keep(math.max(asked, again));
         },
       );
     }

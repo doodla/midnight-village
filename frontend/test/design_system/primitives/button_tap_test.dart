@@ -77,6 +77,79 @@ void main() {
     reader.dispose();
   });
 
+  for (final (where, room) in [('06', false), ('09', true)]) {
+    testWidgets('$where, lost: "Try again" over what it sends, the whole name '
+        'at its full size, in the box it had, at every text size', (
+      tester,
+    ) async {
+      for (final words in [
+        VoteCopy.voteFor.fill({'name': 'Cleo'}),
+        VoteCopy.voteFor.fill({'name': VoteCopy.noOneInLine}),
+        VoteCopy.changeTo.fill({'name': 'Rosalind Fairweather'}),
+        // The longest a name can be, and in one word.
+        VoteCopy.changeTo.fill({'name': 'Maximilianalexandros'}),
+        NightCopy.see.fill({
+          'cards': '${NightCopy.middle}, ${NightCopy.right}',
+        }),
+      ]) {
+        for (final scale in [1.0, 1.3, 1.6, 2.0]) {
+          final why = '$words, x$scale';
+          PrimaryButton at(ButtonTap tap) => PrimaryButton(
+            label: words,
+            tap: tap,
+            detail: room ? VoteCopy.progress.fill({'d': '3', 'n': '5'}) : null,
+            roomForDetail: room,
+            roomForMark: room,
+            againNames: true,
+            onPressed: () {},
+          );
+          await show(tester, textScale: scale, at(ButtonTap.rest));
+          final box = tester.getRect(button);
+          for (final tap in ButtonTap.values) {
+            await show(tester, textScale: scale, at(tap));
+            expect(tester.getSize(button), box.size, reason: '$tap, $why');
+          }
+          await show(tester, textScale: scale, at(ButtonTap.lost));
+          await tester.pump(Motion.settle);
+          expect(find.text('3 of 5 voted'), findsNothing);
+          final again = tester.getRect(find.text(BannerCopy.tryAgain));
+          final name = tester.getRect(find.text(words));
+          expect(name.top, greaterThanOrEqualTo(again.bottom), reason: why);
+          expect(box.contains(name.bottomRight), isTrue, reason: why);
+          expect(
+            tester.widget<Text>(find.text(words)).style!.fontSize,
+            ReadingFloor.caption,
+            reason: 'not set smaller: $why',
+          );
+          expect(tester.takeException(), isNull, reason: why);
+        }
+      }
+    });
+  }
+
+  testWidgets('one that is on, lost: its cream paper with what is still true '
+      'under "Try again", and no check', (tester) async {
+    PrimaryButton on(ButtonTap tap) => PrimaryButton.on(
+      label: CommonCopy.progress.fill({'d': '1', 'n': '5'}),
+      roomForDetail: true,
+      roomForMark: true,
+      roomFor: TalkCopy.readyToVote,
+      tap: tap,
+      onPressed: () => pressed++,
+    );
+    await show(tester, on(ButtonTap.rest));
+    final box = tester.getSize(button);
+    final mark = find.descendant(of: button, matching: find.byType(Icon));
+    expect(mark, findsOneWidget);
+    await show(tester, on(ButtonTap.lost));
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+    expect(find.text('1 of 5 ready'), findsOneWidget);
+    expect(mark, findsNothing);
+    expect(tester.getSize(button), box);
+    await pressLikeAFinger(tester, button);
+    expect(pressed, 1);
+  });
+
   testWidgets('its box is the same at every step, at every text size, where '
       'the words after it are told', (tester) async {
     final words = VoteCopy.voteFor.fill({
