@@ -509,7 +509,7 @@ def held(roles, centre, acts, votes):
         centre,
         acts,
         votes,
-        plan={(n, "hold my card"): 12 for n in FIVE},
+        plan={(n, "hold my card"): 5 for n in FIVE},
         lengths={"night_wave_seconds": 150, "night_min_window_seconds": 120},
     )
 
@@ -542,6 +542,8 @@ for word, names in (
             ),
         ],
     }
+
+EVENINGS["held_at_once"] = EVENINGS["held"] | {"at_once": True}
 
 # Leave, Play again and Start the game, each tapped on a line just gone for 5 s; with a
 # second tap, and (`_left`) without one for a minute.

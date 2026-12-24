@@ -7,7 +7,7 @@ import re
 import time
 from datetime import datetime
 
-from seats import Fault
+from seats import FIND_LAST, Fault
 
 RIGHT = {  # a word of each stage's own screen, by the server's phase
     "discussion": "^The village wakes",
@@ -269,17 +269,27 @@ async def still_open(t, dead, grace):
     t.fault(f"{dead} read the game and died, and the table waits for good")
 
 
-async def table_tap(t, p, button, done, again):
-    """`p`'s line goes for 5 s and they tap `button` at once. When has the server got it,
+async def confirm(p):
+    """A host who leaves the table is asked first: Leave again, on the question."""
+    await asyncio.sleep(0.8)
+    if await p.says("^Stay$"):
+        box = await p.page.evaluate(FIND_LAST, "^Leave$")
+        await p.touch(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+
+
+async def table_tap(t, p, button, done, again, cut=5):
+    """`p`'s line goes for `cut` s and they tap `button` at once. When has the server got it,
     what does the phone say meanwhile, how long is the button busy? With `again` they tap
-    once more when they are offered to, or after 15 s; without, after 60 s."""
-    name, shown, tapped, began = button.strip("^$"), None, False, time.time()
-    await p.cut((5,))
+    again 3 s after each offer to, or after 15 s; without, only from 55 s after the line is back."""
+    name, shown, taps, began = button.strip("^$"), None, 1, time.time()
+    offer = None  # since when "Try again" stands there
+    await p.cut((cut,))
     await p.tap(button)
-    while time.time() - began < 90:
+    await confirm(p)
+    while time.time() - began < cut + 95:
         took = time.time() - began
         if await done():
-            how = "after a second tap" if tapped else "by itself"
+            how = f"at tap {taps}" if taps > 1 else "by itself"
             when = f"{time.time() - p.back_at:.1f} s after the line was back"
             t.verdicts.append(f"{p.name}'s {name}: in {how}, {when}, {sends(p)}")
             return
@@ -290,18 +300,18 @@ async def table_tap(t, p, button, done, again):
             await p.shot(f"{name} not done")
             shown = seen
         offered = await p.says("^Try again$")
-        if not tapped and took > (15 if again else 60) - (
-            8 if offered and again else 0
-        ):
-            if not again:
+        offer = (offer or time.time()) if offered else None
+        waited = offer is not None and time.time() - offer > 3
+        if (again or took > cut + 55) and (waited or (taps == 1 and took > 15)):
+            if taps == 1 and not again:
                 t.verdicts.append(
-                    f"{p.name}'s {name}: LOST, 60 s and nothing, {sends(p)}"
+                    f"{p.name}'s {name}: LOST, {took:.0f} s and nothing, {sends(p)}"
                 )
                 t.fault(f"{p.name}'s {name} was lost, and never sent again")
             await p.tap("^Try again$" if offered else button)
-            tapped = True
+            taps, offer = taps + 1, None
         await asyncio.sleep(0.3)
-    raise Fault(f"{p.name}: {name} tapped twice, and not done after 90 s")
+    raise Fault(f"{p.name}: {name} tapped {taps} times, not done after {cut + 95} s")
 
 
 async def table_taps(t, again):
@@ -324,8 +334,11 @@ async def table_taps(t, again):
     await table_tap(t, guest, "^Leave$", left, again)
     guest.absent = True
     await table_tap(t, host, "^Play again", reopened, again)
-    await host.wait("^Start the game", 60, on=True)
     await host.shot("the table again")
+    deck = {"Werewolf": 2, "Seer": 1, "Robber": 1, "Drunk": 1, "Villager": 1}
+    settings = {"settings": {"deck": "custom", "roles": deck}}  # for the three who stay
+    await t.call(host, "PATCH", f"/lobbies/{host.code}/", settings)
+    await host.wait("^Start the game", 60, on=True)
     await table_tap(t, host, "^Start the game", started, again)
     await asyncio.sleep(8)
     await t.every(lambda p: p.shot("dealt"))

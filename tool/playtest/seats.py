@@ -372,6 +372,7 @@ class Table:
         self.by = {p.name: p for p in phones}
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
+        self.one_holds, self.at_once, self.tries = asyncio.Lock(), False, 0
         self.plan, self.pace, self.missed = {}, 0, set()
         self.taps_again, self.fired, self.unsure = True, set(), set()
         self.verdicts: list[str] = []

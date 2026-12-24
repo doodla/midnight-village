@@ -17,6 +17,7 @@ import traceback
 
 import evenings
 import holds
+import own_taps
 import reckon
 from line import Line
 from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
@@ -59,7 +60,10 @@ async def phone(chromium, name, args, folder):
     )
     if args.text != 1:  # large text, as the app reads it: the page's own font size
         size = f"document.documentElement.style.fontSize = '{args.text * 100:.0f}%'"
-        await ctx.add_init_script(size)
+        # Not at once: what is set before the page is read in is thrown away with it.
+        await ctx.add_init_script(
+            f"addEventListener('DOMContentLoaded', () => {{{size}}})"
+        )
     page = await ctx.new_page()
     if args.js:
         await page.route("**/main.dart.mjs", lambda r: r.abort())
@@ -372,7 +376,7 @@ async def stages(t, g):
     await t.every(lambda p: look(t, p))
     await t.phase("night")
     await t.every(lambda p: night_of(t, p, g["roles"], g["acts"].get(p.name)))
-    await t.phase("discussion", 60)
+    await t.phase("discussion", 160)  # a night may be set to 150 s
     for name in g.get("knocks", []):
         told = await t.by[name].knock(t.host.code)
         t.note(f"{name} tries the table mid-game, and sees {told[:8]}")
@@ -419,8 +423,15 @@ async def evening(chromium, name, n, args):
         p.shown = shown.get(p.name, p.name)
         p.absent = p.name in e.get("later", [])
     t, began = Table(args.api, phones), time.time()
+    t.at_once = e.get("at_once", False)
     try:
         await t.sit()
+        for p in phones:
+            px = await p.page.evaluate(
+                "parseFloat(getComputedStyle(document.documentElement).fontSize)"
+            )
+            if not p.absent and abs(px - 16 * args.text) > 0.5:
+                raise Fault(f"{p.name}: text at {px} px, not {args.text} times 16")
         for i, g in enumerate(e["games"]):
             if i:
                 await t.come_and_go(g.get("at_end", []))
@@ -432,6 +443,8 @@ async def evening(chromium, name, n, args):
             await game(t, g)
         if (again := e.get("table_taps")) is not None:
             await table_taps(t, again)
+        if act := e.get("tables"):
+            await own_taps.ACTS[act[0]](t, *act[1:])
     except Fault as f:
         t.fault(str(f))
     except Exception:  # noqa: BLE001 (the bench's own, said as such)
