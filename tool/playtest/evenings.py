@@ -333,7 +333,11 @@ for left in ("", "_left"):
                     *SAT,
                     plan=plan,
                     taps_again=not left,
-                    lengths={"voting_seconds": 60, "night_wave_seconds": 40},
+                    lengths={
+                        "voting_seconds": 60,
+                        # Longer than the line is gone, or nothing could be sent again.
+                        "night_wave_seconds": 100 if "40" in name else 40,
+                    },
                 )
             ],
         }
@@ -342,12 +346,12 @@ for left in ("", "_left"):
 # Doppelganger's copy (her window made long enough to be told again), Ready on Your card.
 DRUNK = (
     {"Ada": "Seer", "Bea": "Troublemaker", "Cal": "Robber", "Dan": "Drunk"},
-    ["Werewolf", "Villager", "Werewolf"],
+    ["Werewolf", "Villager", "Insomniac"],
     {"Ada": "Cal", "Bea": ["Ada", "Cal"], "Cal": "Bea", "Dan": 0},
     {"Ada": "Dan", "Bea": "Dan", "Cal": "Dan", "Dan": "Ada"},
 )
 for left in ("", "_left"):
-    long = {"voting_seconds": 60, "night_wave_seconds": 40}
+    long = {"voting_seconds": 60, "night_wave_seconds": 100}
     long["night_doppelganger_window_seconds"] = 75
     more = {"taps_again": not left, "lengths": long}
     for name, game in {
@@ -357,3 +361,125 @@ for left in ("", "_left"):
         "ready_40": g(*SAT, plan={("Bea", "ready"): ("cut", (40,))}, **more),
     }.items():
         EVENINGS[f"lost_{name}{left}"] = {"players": FOUR, "games": [game]}
+
+# The same lost taps at a table whose vote, or talk, has no clock at all ("No clock" on
+# the deck screen): nothing but this phone's tap can end the stage.
+EVENINGS["no_clock_vote"] = {
+    "players": FOUR,
+    "games": [
+        g(
+            *SAT,
+            plan={("Cal", "vote"): ("cut", (5,))},
+            taps_again=False,
+            lengths={"voting_seconds": 0},
+        )
+    ],
+}
+EVENINGS["no_clock_talk"] = {
+    "players": FOUR,
+    "games": [
+        g(
+            *SAT,
+            plan={("Cal", "ready to vote"): ("cut", (5,))},
+            taps_again=False,
+            lengths={"discussion_seconds": 0},
+        )
+    ],
+}
+
+# The swap lost as the phone changes network, and on a line whose connections live on.
+for word, how in (("kept", (False, True)), ("moved", (True, False, True))):
+    EVENINGS[f"lost_swap_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                plan={("Bea", "choice"): ("cut", (5,), *how)},
+                taps_again=False,
+                lengths={"voting_seconds": 60, "night_wave_seconds": 40},
+            )
+        ],
+    }
+
+# A phone whose line is gone while the table moves to the next stage: how long after the
+# line is back does it show the right screen? By `cut`'s ways of coming back.
+for word, how in (("told", ()), ("kept", (False, True))):
+    for seconds in (5, 40):
+        cut = ("cut", (seconds,), *how)
+        EVENINGS[f"missed_{word}_{seconds}"] = {
+            "players": FOUR,
+            "games": [
+                g(*SAT, plan=plan, lengths={"night_wave_seconds": 120})
+                for plan in (
+                    {("Ada", "look over"): cut, ("Cal", "talk over"): cut},
+                    {("Bea", "night over"): cut, ("Dan", "vote over"): cut},
+                )
+            ],
+        }
+
+# Nobody there to end a talk with no clock: every phone gone for longer than the grace
+# period, back one by one; and a phone that read the game and died before its socket.
+# Cal, the one not ready, is back within one more grace period of the first, or late.
+for word, back in (("inside", (75, 78, 81, 85)), ("late", (75, 80, 85, 95))):
+    EVENINGS[f"all_gone_{word}"] = {
+        "players": FOUR,
+        "games": [
+            g(
+                *SAT,
+                all_gone=dict(zip(("Ada", "Bea", "Dan", "Cal"), back, strict=True)),
+                lengths={"discussion_seconds": 0, "disconnect_grace_seconds": 15},
+            )
+        ],
+    }
+EVENINGS["reads_and_dies"] = {
+    "players": FOUR,
+    "games": [
+        g(
+            *SAT,
+            plan={("Bea", "deal"): "read_and_die"},
+            reads_and_dies="Bea",
+            watched=True,
+            lengths={
+                "discussion_seconds": 0,
+                "disconnect_grace_seconds": 15,
+                "card_look_seconds": 60,
+                "night_wave_seconds": 60,
+            },
+        )
+    ],
+}
+
+# Sets of evenings played by one name. lost_taps: every tap the table waits for goes into
+# a dead line and nobody taps again; each must land by itself. The same run before and
+# after a change: `tool/playtest/run.sh --h2 8014 lost_taps --times 2`.
+SETS = {
+    # A stage with no clock and phones that are gone, or here and silent.
+    "no_clock": ["all_gone_inside", "all_gone_late", "reads_and_dies", "no_clock_vote"],
+    # What a phone shows when it is back: after a missed stage, a missed deal, a reload.
+    "comes_back": [
+        "missed_told_5",
+        "missed_told_40",
+        "missed_kept_5",
+        "missed_kept_40",
+        "deal_cut_5",
+        "deal_cut_40",
+        "deal_kept_5",
+        "deal_kept_40",
+        "reloads",
+        "cuts_short",
+    ],
+    "lost_taps": [
+        "lost_ready_40_left",
+        "lost_copy_40_left",
+        "lost_swap_5_left",
+        "lost_swap_40_left",
+        "lost_rob_40_left",
+        "lost_drunk_40_left",
+        "vote_left_told",
+        "lost_pick_left",
+        "no_clock_talk",
+        "no_clock_vote",
+        "lost_swap_moved",
+        "lost_swap_kept",
+    ],
+}

@@ -11,7 +11,6 @@ import copy
 import glob
 import json
 import os
-import re
 import sys
 import time
 import traceback
@@ -19,6 +18,7 @@ import traceback
 import evenings
 import reckon
 from line import Line
+from lost import all_gone, gone, just_before, landed, still_open
 from playwright.async_api import async_playwright
 from seats import Fault, Phone, Table
 
@@ -146,9 +146,9 @@ async def night_of(t, p, dealt, act):
         await asyncio.sleep(3)
         await p.shot("night result")
         if not isinstance(act, dict) and not await landed(t, p, "night"):
-            t.missed.add(p.name)
-            t.fault(f"{p.name}: the night's choice never reached the server")
+            t.unsure.add(p.name)  # the night ended as it landed, or without it
         await t.at(p, "chosen")
+        await gone(t, p, "night over")
 
 
 async def look(t, p):
@@ -181,6 +181,7 @@ async def look(t, p):
     if (p.name, "ready") in t.plan:
         await landed(t, p, "look")
     await t.at(p, "card seen")
+    await gone(t, p, "look over")
 
 
 async def talk(t, p):
@@ -196,61 +197,7 @@ async def talk(t, p):
     await p.tap("^Ready to vote")
     await t.at(p, "ready to vote")
     await landed(t, p, "talk")
-
-
-async def just_before(t, p, stage):
-    """A planned cut the moment before a tap, so the tap itself goes into the dead line."""
-    act = t.plan.get((p.name, stage))
-    if act and (p.name, stage) not in t.fired:  # once: a Doppelganger may choose twice
-        t.fired.add((p.name, stage))
-        await t.do(p, act)
-        t.note(f"{p.name}: {act} just before {stage}")
-
-
-def counted(me, stage):
-    """Whether the server has this phone's Ready, Ready to vote or vote, or is past it."""
-    if stage == "look":
-        return me["phase"] != "night" or me["current_wave"] or me["ready"]
-    if stage in ("copy", "night"):
-        over = me["phase"] != "night" or (stage == "copy" and me["current_wave"] != 1)
-        return over or not (me["action_prompt"] or {}).get("chooses_left")
-    if stage == "talk":
-        return me["phase"] != "discussion" or me["ready"]
-    return me["phase"] != "voting" or (me["my_vote"] or {}).get("locked")
-
-
-async def landed(t, p, stage):
-    """Whether the tap that ends `stage` reached the server; if not, what the player is
-    shown at each change, and their second tap on what the screen offers then (never, in
-    a game with `taps_again` False). False when the stage ended without it."""
-    began, shown, tapped = time.time(), None, False
-    offers = ("Try again", "Ready", "Vote", "Change", "Chosen")
-    during = {"talk": "discussion", "vote": "voting"}.get(stage, "night")
-    while time.time() - began < 200:
-        me = await t.me(p)
-        if counted(me, stage):
-            if shown:
-                t.note(
-                    f"{p.name}: {stage} over or counted, {time.time() - began:.0f} s"
-                )
-            return shown is None or me["phase"] == during
-        seen = await p.text()
-        said = [w for w in seen if w.startswith((*offers, "Not sent"))]
-        if said != shown:
-            clock = next((w for w in seen if re.fullmatch(r"\d+ s|\d+:\d\d", w)), "?")
-            t.note(f"{p.name}: {time.time() - began:.0f} s, clock {clock}, sees {said}")
-            shown = said
-            await p.shot(f"{stage} not counted")
-        word = next((w for r in offers for w in said if w.startswith(r)), "✓")
-        if t.taps_again and not tapped and not re.search("✓|off]$", word):
-            await asyncio.sleep(2)
-            if await p.says(button := f"^{re.escape(word)}$"):
-                await p.tap(button)
-                tapped = True
-                t.note(f"{p.name}: taps {word!r} at {time.time() - began:.0f} s")
-        await asyncio.sleep(0.5)
-    t.fault(f"{p.name}: {stage} never counted in 200 s, sees {shown}")
-    return False
+    await gone(t, p, "talk over")
 
 
 async def vote(t, p, target):
@@ -273,6 +220,7 @@ async def vote(t, p, target):
     if {(p.name, "vote"), (p.name, "name picked")} & set(t.plan):
         await landed(t, p, "vote")
     await t.at(p, "voted")
+    await gone(t, p, "vote over")
 
 
 def counted_votes(t):
@@ -289,6 +237,11 @@ async def ended(t, game):
     truth = await t.oracle()
     who = {p.user: p.name for p in t.phones}
     cards = {who[p["user_id"]]: p["current_role"] for p in truth["players"]}
+    chosen = reckon.night(game["roles"], game["centre"], game["acts"])
+    for name in t.unsure:
+        if (cards, truth["center_cards"]) != (chosen[0], chosen[1]):
+            t.missed.add(name)
+            t.fault(f"{name}: the night's choice never reached the server")
     acts = {n: a for n, a in game["acts"].items() if n not in t.missed}
     for p in truth["players"]:
         name, copy = who[p["user_id"]], p["doppelganger_copied_role"]
@@ -350,7 +303,7 @@ async def ended(t, game):
 async def game(t, g):
     """One whole game, deal to end board, every player by their own screen."""
     t.plan, t.pace, t.missed = g.get("plan", {}), g.get("pace", 0), set()
-    t.fired = set()
+    t.fired, t.unsure = set(), set()
     t.taps_again = g.get("taps_again", True)
     for p in t.phones:
         p.dealt = len(p.heard)
@@ -361,7 +314,11 @@ async def game(t, g):
     watching = asyncio.ensure_future(t.watch()) if g.get("watched") else None
     try:
         await stages(t, g)
+        await asyncio.gather(*t.returning)
     finally:
+        for one in t.returning:
+            one.cancel()
+        t.returning = []
         if watching:
             watching.cancel()
 
@@ -380,6 +337,10 @@ async def stages(t, g):
     for name in g.get("knocks", []):
         told = await t.by[name].knock(t.host.code)
         t.note(f"{name} tries the table mid-game, and sees {told[:8]}")
+    if away := g.get("all_gone"):
+        return await all_gone(t, away)
+    if dead := g.get("reads_and_dies"):
+        return await still_open(t, dead, g["lengths"]["disconnect_grace_seconds"])
     await t.every(lambda p: talk(t, p))
     await t.phase("voting")
     await t.every(lambda p: vote(t, p, g["votes"][p.name]))
@@ -447,7 +408,7 @@ async def evening(chromium, name, n, args):
         f"{time.time() - began:.0f} s, screens in {folder}",
         flush=True,
     )
-    return t.faults
+    return t
 
 
 async def main():
@@ -466,13 +427,19 @@ async def main():
     a.add_argument("--out", default="frontend/build/playtest_table")
     args = a.parse_args()
     names = (
-        list(evenings.EVENINGS) if args.evenings == "all" else args.evenings.split(",")
+        list(evenings.EVENINGS)
+        if args.evenings == "all"
+        else evenings.SETS.get(args.evenings, args.evenings.split(","))
     )
-    bad = 0
+    bad, said = 0, []
     async with async_playwright() as p:
         for name in names:
             for n in range(1, args.times + 1):
-                bad += bool(await evening(p.chromium, name, n, args))
+                t = await evening(p.chromium, name, n, args)
+                bad += bool(t.faults)
+                said += [f"{name} #{n}: {v}" for v in t.verdicts]
+    if said:
+        print("Lost taps:\n  " + "\n  ".join(said))
     return 1 if bad else 0
 
 

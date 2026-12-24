@@ -166,6 +166,23 @@ class Phone:
         await self.page.close()
         await asyncio.sleep(5)
 
+    async def read_and_die(self):
+        """Reads the game once it is dealt and dies before its game socket opens: the
+        socket's address is never answered, and the line goes after the first `/me/`."""
+        await self.page.route_web_socket(re.compile("/ws/game/"), lambda ws: None)
+        self.absent, seen = True, len(self.heard)
+
+        async def die():
+            while not any(
+                re.search(r"^GET /onuw/games/[^/]+/me/ 200", k)
+                for _, k, _ in self.heard[seen:]
+            ):
+                await asyncio.sleep(0.02)
+            self.line.lose()
+            self.heard.append((time.time(), "bench", "dead for good"))
+
+        self.back = asyncio.ensure_future(die())
+
     async def go_dark(self):
         """The phone dies in the lobby with its connection still standing."""
         self.absent = True
@@ -302,7 +319,9 @@ class Table:
         self.http = httpx.AsyncClient(timeout=30)
         self.game, self.faults = None, []
         self.plan, self.pace, self.missed = {}, 0, set()
-        self.taps_again, self.fired = True, set()
+        self.taps_again, self.fired, self.unsure = True, set(), set()
+        self.verdicts: list[str] = []
+        self.returning: list[asyncio.Future] = []
 
     def since_back(self, phone):
         """How long after its network came back; before it, how long it still has to go."""
