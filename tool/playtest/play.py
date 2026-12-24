@@ -90,23 +90,12 @@ async def choose(t, p, act):
     await p.tap(f"^({button})$")
 
 
-# Keeps what the page tells a screen reader from here on.
-SAID = """() => {
-  window.said = [];
-  new MutationObserver(all => all.forEach(m => m.addedNodes.forEach(n => {
-    if (n.textContent) window.said.push(n.textContent);
-  }))).observe(document.querySelector('flt-announcement-host') || document.body,
-               {childList: true, subtree: true});
-}"""
-
-
 async def night_of(t, p, dealt, act):
     """One phone's night, as its own screen allows it."""
     # The look stage is "night" to the server too, at window 0.
     while not (me := await t.me(p))["current_wave"] and me["phase"] == "night":
         await asyncio.sleep(0.2)
     if dealt[p.name] == "Doppelganger" and me["current_wave"] == 1:
-        await p.page.evaluate(SAID)
         if (left := act.get("left")) is not None:  # taps with this many seconds left
             await p.pick(act["copy"])
             await p.wait(f"^{left} s$", 90)
@@ -114,13 +103,13 @@ async def night_of(t, p, dealt, act):
         elif not act.get("by_server"):
             await choose(t, p, act["copy"])
         # Out of time, the server copies for her and the card opens the same way.
+        # Its words are for the eye: a card that opens by itself is never read aloud.
         try:
             await p.wait("^Close$", 90)
         except Fault:  # what the screen says instead is the finding
             t.fault(f"{p.name}: never told who she became, sees {(await p.text())[:6]}")
         await asyncio.sleep(1)
         await p.shot("copied")
-        t.note(f"{p.name}: read aloud {await p.page.evaluate('window.said')}")
         await t.at(p, "became")
         if ((await t.me(p))["action_prompt"] or {}).get("chooses_left"):
             if await p.says("^Close$"):
