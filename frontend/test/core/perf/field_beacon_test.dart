@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/field_recorder.dart';
+import 'package:midnight_village/core/perf/perf_records.dart';
+import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/design_system/perf/field_start.dart';
 
 import 'perf_kit.dart';
@@ -151,6 +154,53 @@ void main() {
     _beacon(recorder, sent).hidden();
     expect(sent, isEmpty);
     expect(recorder.requests, hasLength(2), reason: 'kept for the next');
+  });
+
+  test('a request still out as the phone locks counts in the next summary, '
+      'once it has failed', () async {
+    final sent = <String>[];
+    final recorder = await recorderWithRequests(pollThenEvent);
+    final beacon = _beacon(recorder, sent);
+    final options = RequestOptions(method: 'POST', path: gameMe(0));
+    final lost = Completer<void>();
+    final mark = recorder.httpQueued()!..left(options);
+    final watched = mark.watch(lost.future).then((_) {}, onError: (_) {});
+
+    beacon.hidden();
+    beacon.hidden();
+    expect(sent, hasLength(1), reason: 'nothing ended since');
+    expect(jsonDecode(sent.single), isNot(contains('failed')));
+
+    lost.completeError(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      ),
+    );
+    await watched;
+    beacon.hidden();
+
+    expect((jsonDecode(sent.last) as Map)['failed'], {
+      'POST ${cleanPath(gameMe(0))}': {'no_answer': 1},
+    });
+    expect(recorder.requests, isEmpty);
+  });
+
+  test('a tab hidden after nothing but polls sends all the same when one of '
+      'them failed or a tap was lost', () async {
+    const polls = [(gap: 0.0, round: 100.0, total: 50.0, connect: 10.0)];
+    final sent = <String>[];
+    final lost = await recorderWithRequests(polls)
+      ..tapLost(PlayerTap.choose);
+    _beacon(lost, sent).hidden();
+    expect((jsonDecode(sent.single) as Map)['lost_taps'], {
+      'choose': {'lost': 1},
+    });
+
+    final failed = await recorderWithRequests(polls);
+    failed.requests.single.status = 503;
+    _beacon(failed, sent).hidden();
+    expect(sent, hasLength(2));
   });
 
   test('sends what was recorded when the tab is hidden', () async {
