@@ -13,6 +13,7 @@ import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/death_mark.dart';
+import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
@@ -131,8 +132,8 @@ class EndFootBand extends StatelessWidget {
     // The line lies close under the lip: the board gives up no more for it.
     final top = own == null ? _topAir(screenHeight) : Space.xxs;
     final between = air(Space.sm, Space.md);
-    final bottom =
-        air(Space.sm, Space.lgPlus) + MediaQuery.paddingOf(context).bottom;
+    // On the line every foot ends on, the settings' cog's too.
+    final bottom = SquareFoot.edge + MediaQuery.paddingOf(context).bottom;
     return Stack(
       clipBehavior: Clip.none,
       children: [
