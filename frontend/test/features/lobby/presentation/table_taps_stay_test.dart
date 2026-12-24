@@ -1,12 +1,15 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/live_controls.dart';
 import '../../../helpers/live_game_setup.dart' show recordedMe;
@@ -117,6 +120,37 @@ Future<TableSetup> _lostOn03(WidgetTester tester) async {
   expect(find.byType(DeckScreen), findsOneWidget);
   expect(said(BannerCopy.notSent), findsNothing);
   return s;
+}
+
+/// The server made Ben the host: Ana's phone was away a while and is back, or
+/// where it sits was [read].
+Future<void> _benHosts(
+  WidgetTester tester,
+  TableSetup s, {
+  bool read = false,
+}) async {
+  final body = v2Lobby('detail_auto_deck_5');
+  final ben = {'id': memberId(body, 'Ben'), 'display_name': 'Ben'};
+  s.http
+    ..answer('GET', '/lobbies/${s.code}/', withValues(body, {'host': ben}))
+    ..answer('GET', '/me/table/', serverMyTable(code: s.code, isHost: false));
+  if (read) {
+    s.container(tester).invalidate(myTableProvider);
+    await s.settle(tester);
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    return;
+  }
+  const away = [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ];
+  for (final state in [...away, ...away.reversed.skip(1)]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await s.settle(tester);
+  expect(find.byType(AtTableScreen), findsOneWidget);
 }
 
 /// The line is back and says so, twice: how many Leaves go out.
@@ -325,6 +359,35 @@ void main() {
     _line.releaseAll();
     await s.settle(tester);
     expect(find.text(JoinCopy.startTable), findsOneWidget);
+    await s.close(tester);
+  });
+
+  testWidgets('the host role moved off a phone with 03 open: its Leave, told '
+      'lost on 02, ends at a tap to stay', (tester) async {
+    final s = await _table(tester, 'Ana');
+    await _press(tester, TableCopy.editDeck);
+    await s.settle(tester);
+    expect(find.byType(DeckScreen), findsOneWidget);
+    await _benHosts(tester, s);
+    await _press(tester, CommonCopy.leave);
+    await _wait(tester, 11);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final sent = s.count('POST', _leave(s));
+    await _share(tester);
+    expect(said(BannerCopy.notSent), findsNothing);
+    expect(await _leavesFrom(tester, s, sent), 0);
+    await s.close(tester);
+  });
+
+  testWidgets('a Leave lost on 03, then the host role moves: 02 tells it, and '
+      'a tap to stay ends it', (tester) async {
+    final s = await _lostOn03(tester);
+    await _benHosts(tester, s, read: true);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final sent = s.count('POST', _leave(s));
+    await _share(tester);
+    expect(said(BannerCopy.notSent), findsNothing);
+    expect(await _leavesFrom(tester, s, sent), 0);
     await s.close(tester);
   });
 }
