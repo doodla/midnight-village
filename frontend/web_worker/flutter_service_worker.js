@@ -4,7 +4,7 @@
 // flutter_service_worker.js), kept since Flutter 3.41 ships one that removes itself
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
-// emptied first), and `keep`.
+// emptied first), `keep`, and that a fetch's `cache.put` is waited for.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -137,7 +137,8 @@ self.addEventListener("fetch", (event) => {
         // lazily populate the cache only if the resource was successfully fetched.
         return response || fetch(event.request).then((response) => {
           if (response && Boolean(response.ok)) {
-            cache.put(event.request, response.clone());
+            // waitUntil: the keeping outlives a page closed at once; the answer never waits for it.
+            event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
           }
           return response;
         });
@@ -204,7 +205,7 @@ function onlineFirst(event) {
   return event.respondWith(
     fetch(event.request).then((response) => {
       return caches.open(CACHE_NAME).then((cache) => {
-        cache.put(event.request, response.clone());
+        event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
         return response;
       });
     }).catch((error) => {

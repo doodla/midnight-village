@@ -37,6 +37,7 @@ async function open({
 } = {}) {
   const told = [];
   let takesOver;
+  let arrives;
   const asked = [];
   const started = [];
   let failing = fails;
@@ -67,6 +68,13 @@ async function open({
     performance: {
       getEntriesByType: (type) => (type === 'navigation' ? [{ name: opened }]
         : [wasm ? 'https://x.test/main.dart.mjs' : 'https://x.test/main.dart.js', ...loaded].map((name) => ({ name }))),
+    },
+    PerformanceObserver: class {
+      constructor(run) { this.run = run; }
+      observe({ entryTypes }) {
+        assert.deepStrictEqual([...entryTypes], ['resource']);
+        arrives = (entries) => this.run({ getEntries: () => entries });
+      }
     },
     URL,
     document: { getElementById: (id) => (id === 'launch' && page.launch ? {} : null) },
@@ -112,6 +120,13 @@ async function open({
     takesOver?.();
     return plain(told);
   };
+  // Files that arrive after that, all at once; [workerStart] is over 0 for one the worker served.
+  held.arrive = (...entries) => {
+    told.length = 0;
+    arrives?.(entries);
+    return plain(told);
+  };
+  held.letGo = () => { page.navigator.serviceWorker.controller = null; };
   return { asked: plain(asked), started: plain(started), flagged: page.mvWasmStartFailed === true, ...(tells ? { held } : {}) };
 }
 
@@ -230,6 +245,23 @@ test('a first visit names what it loaded once the worker holds the page, up to t
     [{ keep: ['/', 'main.dart.mjs', 'assets/a.webp', 'assets/late.webp'] }]);
 });
 
+test('a file still on its way as the worker takes the page is named when it arrives', async () => {
+  const { held } = await open({ tells: true });
+  held();
+  assert.deepStrictEqual(held.arrive({ name: ART, workerStart: 0 }), [{ keep: ['assets/a.webp'] }]);
+  assert.deepStrictEqual(
+    held.arrive({ name: 'https://x.test/assets/b.webp', workerStart: 0 }, { name: 'https://x.test/c', workerStart: 0 }),
+    [{ keep: ['assets/b.webp', 'c'] }], 'several at once, whatever their names end in');
+});
+
+test('one the worker served, or of another site, is not named, nor anything to no worker', async () => {
+  const { held } = await open({ tells: true });
+  held();
+  assert.deepStrictEqual(held.arrive({ name: ART, workerStart: 12.5 }, { name: 'https://api.test/api/me/', workerStart: 0 }), []);
+  held.letGo();
+  assert.deepStrictEqual(held.arrive({ name: ART, workerStart: 0 }), []);
+});
+
 test("a table's link is named as it was opened, which no worker keeps", async () => {
   const { held } = await open({ tells: true, opened: 'https://x.test/join/ABCD' });
   assert.deepStrictEqual(held(), [{ keep: ['join/ABCD', 'main.dart.mjs'] }]);
@@ -238,6 +270,7 @@ test("a table's link is named as it was opened, which no worker keeps", async ()
 test('a return names nothing: its files came through the worker', async () => {
   const { held } = await open({ tells: true, worker: true, loaded: [ART] });
   assert.deepStrictEqual(held(), []);
+  assert.deepStrictEqual(held.arrive({ name: ART, workerStart: 0 }), []);
 });
 
 test('nothing waits: no timer is set', () => {

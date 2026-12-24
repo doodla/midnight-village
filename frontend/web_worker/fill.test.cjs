@@ -131,13 +131,14 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
 // The worker on a phone: its caches, and the browser's own copies of what a first visit loaded
 // (`held`: name to text). A copy's ETag is its MD5, as on our host.
 const ORIGIN = 'https://x.test';
-function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false } = {}) {
+function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
   const asked = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
   const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
     match: async (key) => kept.get(at(key)),
     put: async (key, response) => {
+      await writing;
       if (full.includes(new URL(at(key)).pathname.slice(1))) throw new Error('QuotaExceededError');
       kept.set(at(key), response);
     },
@@ -177,6 +178,17 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
       activate: () => fire('activate', {}),
       say: (data) => fire('message', { data }),
       open: (name) => fire('fetch', { request: { method: 'GET', url: at(name) } }),
+      // The same, with what the browser is asked to stay up for once the answer is out.
+      openAndHold: async (name) => {
+        const held = [];
+        let answered;
+        handlers.fetch({
+          request: { method: 'GET', url: at(name) },
+          respondWith: (w) => { answered = w; },
+          waitUntil: (w) => { held.push(w); },
+        });
+        return { text: (await answered).text, held };
+      },
     };
   };
   const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
@@ -263,4 +275,26 @@ test('stopped half-way, what is in is whole and the next visit fetches and keeps
   for (const name of Object.keys(ART)) assert.equal((await next.open(name)).text, ART[name]);
   assert.deepEqual(p.asked, ['assets/b.webp', 'assets/c.webp']);
   assert.deepEqual(p.kept(), ART);
+});
+
+test('the answer never waits for the keeping, and the worker stays up until it is done', async () => {
+  for (const name of ['', 'assets/a.webp']) {
+    let written;
+    const p = phone({ server: { '/': '<html>', ...ART }, writing: new Promise((done) => { written = done; }) });
+    const { text, held } = await p.run(built()).openAndHold(name);
+    assert.equal(text, name ? 'a' : '<html>');
+    assert.deepEqual(p.kept(), {}, 'answered while the copy is still being written');
+    assert.equal(held.length, 1, 'a page closed now would cut the keeping off');
+    written();
+    await Promise.all(held);
+    assert.deepEqual(p.kept(), { [name || '/']: text });
+  }
+});
+
+test('a phone with no room left still gets the file', async () => {
+  const p = phone({ server: ART, full: ['assets/a.webp'] });
+  const { text, held } = await p.run(built()).openAndHold('assets/a.webp');
+  assert.equal(text, 'a');
+  await assert.doesNotReject(Promise.all(held));
+  assert.deepEqual(p.kept(), {});
 });

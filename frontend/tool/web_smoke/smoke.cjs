@@ -13,7 +13,8 @@
 // reloads itself for the new one when it is resumed (once, never in a loop,
 // even when the shell it reloads into is still the old one); and Vercel's two
 // scripts (recorded copies, vercel/) send a table link's route pattern, never
-// its code, in their bodies or their Referer. The phones the WebAssembly build is
+// its code, in their bodies or their Referer; and a picture still on its way as the first
+// visit's worker takes the page is kept as the others are. The phones the WebAssembly build is
 // not for, a WebAssembly build that fails to start, and a phone that held main's
 // JavaScript-only deploy: fallback.cjs.
 //
@@ -46,6 +47,8 @@ const SCRIPTS = ['main.dart.js', 'main.dart.mjs'];
 // A picture and a font a first visit loads, which B changes, and the drawing engine, which it does not.
 const CHANGED = ['assets/assets/skins/shadow_paper/scenes/street_door.webp', 'assets/assets/fonts/gloock/Gloock-Regular.ttf'];
 const engine = '/canvaskit/skwasm.wasm';
+// A picture 01 loads ahead, after its first frame.
+const LATE = '/assets/assets/skins/shadow_paper/layers/night_village/clouds_cream.webp';
 for (const name of CODE) {
   if (!fs.existsSync(path.join(build, name))) {
     console.error(`web-smoke: no ${name} in ${build} (a --wasm build: tool/web_smoke/run.sh)`);
@@ -115,6 +118,8 @@ let asked = [];
 let lands = null;
 // The network is gone: every request is dropped.
 let unreachable = false;
+// A file answered late: given a path, what its answer waits for (step 11).
+let slow = null;
 const types = {
   '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html',
   '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp',
@@ -128,9 +133,10 @@ const vercelScripts = {
   '/_vercel/insights/script.js': path.join(__dirname, 'vercel', 'insights.js'),
 };
 const vercelSent = [];
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   if (unreachable) return req.socket.destroy();
   const url = decodeURIComponent(req.url.split('?')[0]);
+  if (slow) await slow(url);
   if (url.startsWith('/_vercel/')) {
     if (vercelScripts[url]) {
       res.writeHead(200, { 'Content-Type': 'text/javascript' });
@@ -527,6 +533,29 @@ async function liveBuild(page, want, ms = 30000) {
     );
     if (process.env.WEB_SMOKE_DEBUG) console.log(JSON.stringify(all));
     await phone.close();
+
+    // 11. A picture still on its way as the worker takes the page: the worker's script waits
+    // until the picture is asked for, the picture until the worker holds the page.
+    const slowly = await browser.newContext();
+    await slowly.addInitScript(() => {
+      navigator.serviceWorker?.addEventListener('controllerchange', () => setTimeout(() => { window.mvTaken = true; }));
+    });
+    current = 'A';
+    let wanted;
+    let arrive;
+    const isWanted = new Promise((done) => { wanted = done; });
+    const mayArrive = new Promise((done) => { arrive = done; });
+    slow = (file) => {
+      if (file === LATE) wanted();
+      return file === LATE ? mayArrive : file === '/flutter_service_worker.js' ? isWanted : undefined;
+    };
+    const waiting = await open(slowly, url, 'a first visit, one picture slow');
+    const taken = await waiting.page.waitForFunction(() => window.mvTaken, null, { timeout: 30000 }).then(() => true, () => false);
+    arrive();
+    slow = null;
+    check(taken && (await kept(waiting.page, LATE, 'A')).get(LATE) === true,
+      `a picture that arrives after the worker took the page is kept too (taken: ${taken})`);
+    await slowly.close();
   } finally {
     await browser.close();
     server.close();

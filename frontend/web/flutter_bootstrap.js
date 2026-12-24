@@ -46,13 +46,25 @@ async function mvNoteBuild() {
   } catch (e) {}
 }
 
-// The files of this site this visit has loaded, the page itself too, by the names the
-// service worker knows them by.
-function mvLoaded() {
+// The files of this site among [entries], by the names the service worker knows them by.
+function mvNames(entries) {
   var site = location.origin + '/';
-  return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
+  return entries
     .filter(function (entry) { return entry.name.startsWith(site); })
     .map(function (entry) { return entry.name.slice(site.length) || '/'; });
+}
+
+function mvLoaded() {
+  return mvNames(performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')));
+}
+
+// Those still on their way: asked for before the worker held the page, so they never pass
+// it, and in no list until they are in. Each is named as it arrives.
+function mvKeepLate(workers) {
+  new PerformanceObserver(function (list) {
+    var late = mvNames(list.getEntries().filter(function (entry) { return !entry.workerStart; }));
+    if (late.length && workers.controller) workers.controller.postMessage({ keep: late });
+  }).observe({ entryTypes: ['resource'] });
 }
 
 function mvLoad(settings, version) {
@@ -103,13 +115,15 @@ function mvLoad(settings, version) {
   // for the next visits, is registered once the app's own start is in (its
   // first picture and the secrets' art: lib/core/web/start_done_web.dart
   // calls this), since its install would compete with that start. Once it holds the
-  // page, it keeps what this visit loaded without it (its `keep`).
+  // page, it keeps what this visit loads without it (its `keep`).
   mvLoad(settings, version);
   if (workers && version) {
     window.mvStarted = function () {
       window.mvStarted = undefined;
       workers.addEventListener('controllerchange', function () {
-        if (workers.controller) workers.controller.postMessage({ keep: mvLoaded() });
+        if (!workers.controller) return;
+        workers.controller.postMessage({ keep: mvLoaded() });
+        mvKeepLate(workers);
       }, { once: true });
       mvNoteBuild().then(function () {
         workers.register('flutter_service_worker.js?v=' + version)
