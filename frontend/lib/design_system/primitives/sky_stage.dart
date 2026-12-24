@@ -8,6 +8,7 @@ import '../skin/art_set.dart';
 import '../skin/mood_palette.dart';
 import '../skin/paper_parts.dart';
 import '../skin/skin.dart';
+import '../village/friend_house.dart';
 import 'art_picture.dart';
 import 'layered_art.dart' show SceneGeometry, SceneLead;
 import 'mood.dart';
@@ -16,6 +17,7 @@ import 'screen_frame.dart' show TopArtLayout;
 part 'sky_stage_drift.dart';
 part 'sky_stage_dusk.dart';
 part 'sky_stage_paint.dart';
+part 'sky_stage_street.dart';
 
 /// Which way the sky turns ([SkyStage]).
 enum SkyTurn {
@@ -66,6 +68,10 @@ enum MoonHome {
 /// The sun, a quarter of the stage wide, has its glow round it and its paper
 /// shadow under it. Drawn on the change's one [clock], 0 to 1.
 ///
+/// On the hill behind the roofs stand the friends' houses ([friends], in seat
+/// order): their windows go dark one after another at the nightfall and light
+/// again at the dawn.
+///
 /// The afternoon has no turn of the sky: the sun steps on from its rest to
 /// rest again a little further, where the vote's board stands over it. At
 /// the dusk the scene is the end board's own, drawn big (the sky's picture,
@@ -86,6 +92,7 @@ class SkyStage extends StatelessWidget {
     required this.turn,
     this.home = MoonHome.covered,
     this.band,
+    this.friends = 0,
   });
 
   final Animation<double> clock;
@@ -94,6 +101,9 @@ class SkyStage extends StatelessWidget {
 
   /// Where the dusk's village lands: the end board's band.
   final SkyHome? band;
+
+  /// How many houses stand on the hill at the nightfall and the dawn.
+  final int friends;
 
   static const design = Size(390, 844);
 
@@ -123,6 +133,11 @@ class SkyStage extends StatelessWidget {
   /// The roofs are higher on the left, where the nightfall's moon comes up:
   /// below this line they cover the stage's left half.
   static const leftRoofLine = 472.0;
+
+  /// The hill behind them, at the nightfall and the dawn, covers the stage
+  /// from side to side below its own line; above this one only the friends'
+  /// houses stand in the sky.
+  static const hillTop = 428.0;
 
   /// One disc at a time: at the dawn the moon is under the [roofLine] when
   /// it is gone, the sun under it when it starts, and that starts after the
@@ -204,7 +219,12 @@ class SkyStage extends StatelessWidget {
   /// Every picture of the stage and the box it is decoded at.
   static List<(ArtImage, Size)> art(Skin skin) {
     final pictures = _Pictures.of(skin);
-    return [pictures.moon, pictures.sun, ...pictures.scene.values];
+    return [
+      pictures.moon,
+      pictures.sun,
+      ...pictures.scene.values,
+      ..._FarStreet.art(skin),
+    ];
   }
 
   static SceneLayer _layer(LayeredScene scene, String file) =>
@@ -345,33 +365,43 @@ class SkyStage extends StatelessWidget {
           children: [
             ground,
             disc,
-            // Cut to the stage inside their own picture: no clip layer.
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: ClipRect(
-                  child: Stack(
-                    children: [
-                      for (final name in _roofs)
-                        Positioned.fromRect(
-                          rect: place(
-                            Offset(
-                                  _roofsLeft +
-                                      _layer(dawn, name).anchor.dx *
-                                          _roofsScale,
-                                  _layer(dawn, name).anchor.dy * _roofsScale,
-                                ) &
-                                pictures.scene[name]!.$2,
+            if (turn == SkyTurn.nightfall || turn == SkyTurn.dawn)
+              Positioned.fill(
+                child: _FarStreet(
+                  clock: clock,
+                  turn: turn,
+                  friends: friends,
+                  place: place,
+                ),
+              )
+            else
+              // Cut to the stage inside their own picture: no clip layer.
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: ClipRect(
+                    child: Stack(
+                      children: [
+                        for (final name in _roofs)
+                          Positioned.fromRect(
+                            rect: place(
+                              Offset(
+                                    _roofsLeft +
+                                        _layer(dawn, name).anchor.dx *
+                                            _roofsScale,
+                                    _layer(dawn, name).anchor.dy * _roofsScale,
+                                  ) &
+                                  pictures.scene[name]!.$2,
+                            ),
+                            child: ArtPicture(
+                              pictures.scene[name]!.$1,
+                              decodeAt: pictures.scene[name]!.$2,
+                            ),
                           ),
-                          child: ArtPicture(
-                            pictures.scene[name]!.$1,
-                            decodeAt: pictures.scene[name]!.$2,
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         );
       },

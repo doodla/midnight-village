@@ -18,10 +18,13 @@ import '../../../../design_system/skin/card_back.dart';
 import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/village/village_scope.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
+import '../../../lobby/domain/lobby_state.dart';
+import '../../../lobby/presentation/lobby_notifier.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../../domain/game_me.dart' show GameMe, GamePhase;
 import '../../domain/screen_table.dart';
@@ -346,28 +349,31 @@ class _TableShellState extends ConsumerState<TableShell>
           child: CardFlight<_Stage>(
             stage: stage,
             changeBetween: changeBetween,
-            child: SkyHomeScope(
-              home: _home,
-              child: SceneLead(
-                layer: SkyStage.moonLayer,
-                child: SceneSwitcher<_Stage>(
-                  stage: stage,
-                  held: held,
-                  landed: (played, to) =>
-                      TableChanges.landed(played, to.screen),
-                  changeBetween: changeBetween,
-                  // Every card of the game, on every screen of it, has the
-                  // game's one back; the screens that are not a game's (01 to
-                  // 03) the fallback.
-                  child: CardBackScope(
-                    back: gameId == null
-                        ? null
-                        : ref.watch(gameCardBackProvider(gameId)),
-                    child: WerewolfPortraitScope(
-                      portrait: gameId == null
+            child: VillageScope(
+              friends: _friendsNow(shown, game),
+              child: SkyHomeScope(
+                home: _home,
+                child: SceneLead(
+                  layer: SkyStage.moonLayer,
+                  child: SceneSwitcher<_Stage>(
+                    stage: stage,
+                    held: held,
+                    landed: (played, to) =>
+                        TableChanges.landed(played, to.screen),
+                    changeBetween: changeBetween,
+                    // Every card of the game, on every screen of it, has the
+                    // game's one back; the screens that are not a game's (01 to
+                    // 03) the fallback.
+                    child: CardBackScope(
+                      back: gameId == null
                           ? null
-                          : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                      child: screen,
+                          : ref.watch(gameCardBackProvider(gameId)),
+                      child: WerewolfPortraitScope(
+                        portrait: gameId == null
+                            ? null
+                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                        child: screen,
+                      ),
                     ),
                   ),
                 ),
@@ -379,6 +385,24 @@ class _TableShellState extends ConsumerState<TableShell>
       ],
     );
   }
+
+  /// How many friends sit at the table, for the houses on the hill: the
+  /// game's own seats; at 02 and 03 the lobby they show, followed without
+  /// building the shell again for a friend who sits down. Kept until the
+  /// next is known (the deal, before the game's first `/me/`).
+  int _friendsNow(TableScreen? shown, LiveGame? game) {
+    if (game != null) return _friends = game.me.seats.length;
+    if (shown?.screen case AppScreen.table || AppScreen.deck) {
+      final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
+      if (code == null) return _friends;
+      final count = lobbyProvider(code).select((l) => l.value?.seatedCount);
+      ref.listen(count, (_, now) => _friends = now ?? _friends);
+      _friends = ref.read(count) ?? _friends;
+    }
+    return _friends;
+  }
+
+  var _friends = 0;
 
   /// Where the end board draws its band, told by it as it lays out: the
   /// dusk lands there.

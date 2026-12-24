@@ -1,0 +1,112 @@
+part of 'sky_stage.dart';
+
+/// The friends' street on the hill behind the roofs, on the stage of the
+/// nightfall and the dawn: one house a friend, in seat order. At the
+/// nightfall their windows go dark one after another; at the dawn they light
+/// again. It follows seats alone, which every phone knows alike.
+///
+/// Three layers: the houses, dark, and in front of their windows the hill
+/// and the roofs, are drawn once; between them only the lights repaint, and
+/// only while one of them changes.
+class _FarStreet extends StatelessWidget {
+  const _FarStreet({
+    required this.clock,
+    required this.turn,
+    required this.friends,
+    required this.place,
+  });
+
+  final Animation<double> clock;
+  final SkyTurn turn;
+  final int friends;
+
+  /// From the stage's points to the screen's.
+  final Rect Function(Rect) place;
+
+  /// A house's wall, and as many of them as the hill holds.
+  static const _wall = 31.0;
+  static const _most = 10;
+
+  /// The hill and the roofs on the stage (`tool/village_art.py`).
+  static const _hillAt = Rect.fromLTWH(0, 425, 390, 120);
+  static const _roofsAt = Rect.fromLTWH(0, 438, 390, 406);
+
+  /// The hill's line at [x], and how deep each seat's house sits in it.
+  static double _hill(double x) =>
+      441 - 7 * math.cos((x - 215) / 390 * 3.1) + (x - 195) * 0.02;
+  static const _sunk = [4.0, 0.0, 5.0, 2.0, 4.0, 1.0, 2.0, 5.0, 1.0, 4.0];
+
+  /// Every picture of the street and the box it is decoded at.
+  static List<(ArtImage, Size)> art(Skin skin) => [
+    for (final piece in [...HousePiece.houses, ...HousePiece.lights])
+      (skin.art.house(piece), FriendHouse.boxOf(piece, _wall)),
+    (skin.art.far(FarPiece.hill), _hillAt.size),
+    (skin.art.far(FarPiece.roofs), _roofsAt.size),
+  ];
+
+  static HousePiece _light(int seat) =>
+      HousePiece.lights[seat % HousePiece.lights.length];
+
+  /// How much of [seat]'s light shows at [t].
+  double _shown(int seat, double t) {
+    final lights = turn == SkyTurn.dawn;
+    final all = lights ? Motion.windowsLight : Motion.windowsDark;
+    final from =
+        all.begin + (all.end - all.begin) * (friends < 2 ? 0 : seat / friends);
+    final passed = ((t - from) / Motion.windowTurns).clamp(0.0, 1.0);
+    return lights ? passed : 1 - passed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final art = context.skin.art;
+    final count = math.min(friends, _most);
+    Widget piece(ArtImage image, Rect at, {Animation<double>? opacity}) =>
+        Positioned.fromRect(
+          rect: place(at),
+          child: ArtPicture(image, decodeAt: at.size, opacity: opacity),
+        );
+    Rect box(int seat, HousePiece piece) {
+      final middle = _hillAt.width / 2 + (seat - (count - 1) / 2) * _wall;
+      final size = FriendHouse.boxOf(piece, _wall);
+      final foot =
+          _hill(middle) + _sunk[seat] - FriendHouse.footOf(piece, _wall);
+      return Rect.fromLTWH(
+        middle - size.width / 2,
+        foot - size.height,
+        size.width,
+        size.height,
+      );
+    }
+
+    Widget layer(List<Widget> pieces) => Positioned.fill(
+      child: RepaintBoundary(
+        // Cut to the stage inside their own picture: no clip layer.
+        child: ClipRect(child: Stack(children: pieces)),
+      ),
+    );
+    return Stack(
+      children: [
+        layer([
+          for (var seat = 0; seat < count; seat++)
+            piece(
+              art.house(HousePiece.houses[FriendHouse.shapeOf(seat)]),
+              box(seat, HousePiece.houses[FriendHouse.shapeOf(seat)]),
+            ),
+        ]),
+        layer([
+          for (var seat = 0; seat < count; seat++)
+            piece(
+              art.house(_light(seat)),
+              box(seat, _light(seat)),
+              opacity: _Watch(clock, (t) => _shown(seat, t)),
+            ),
+        ]),
+        layer([
+          piece(art.far(FarPiece.hill), _hillAt),
+          piece(art.far(FarPiece.roofs), _roofsAt),
+        ]),
+      ],
+    );
+  }
+}
