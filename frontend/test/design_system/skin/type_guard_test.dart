@@ -107,9 +107,9 @@ const _sites = [
     'the board measuring a name at a candidate size',
   ),
   _Site(
-    'features/lobby/presentation/at_table_view.dart',
-    '.copyWith(fontSize: size);',
-    'the two-up rows measuring a name at a candidate size',
+    'features/lobby/presentation/friend_street.dart',
+    'context.skin.typography.name.copyWith(fontSize: plan.nameSize);',
+    'the one name size the street\'s names share (StreetPlan)',
   ),
   _Site(
     'features/game/presentation/end/end_own_line.dart',

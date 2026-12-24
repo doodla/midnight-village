@@ -16,6 +16,10 @@ part 'healing.g.dart';
 
 @immutable
 class HealTiming {
+  /// How long a friend who just joined counts as here before their phone is
+  /// first heard: a join comes ahead of its phone's own line.
+  static const heardAfterJoin = Duration(seconds: 5);
+
   const HealTiming({
     this.afterDeadline = const Duration(seconds: 2),
     this.poll = const Duration(seconds: 5),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/widgets.dart';
 
+import '../../../core/healing/healing.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/art_precache.dart';
@@ -92,9 +93,9 @@ class _FriendStreetState extends State<FriendStreet> {
   final _gone = <int, Timer>{};
 
   /// Sat down while this was up, their phone not heard yet: a join comes
-  /// before its phone's line. They are here all the same, for [_heardWithin].
+  /// before its phone's line. They are here all the same, for
+  /// [HealTiming.heardAfterJoin].
   final _new = <int, Timer>{};
-  static const _heardWithin = Duration(seconds: 5);
 
   /// Every house, light and sign, ahead of whoever sits down next: a friend's
   /// sign is never fetched or decoded at that moment.
@@ -134,7 +135,7 @@ class _FriendStreetState extends State<FriendStreet> {
       if (!f.away) {
         _new.remove(f.id)?.cancel();
       } else if (!before.contains(f.id)) {
-        _after(_new, f.id, _heardWithin, () {});
+        _after(_new, f.id, HealTiming.heardAfterJoin, () {});
       }
     }
     if (listEquals([...now], [...before])) return;
@@ -407,6 +408,10 @@ class _Place extends StatefulWidget {
   /// How far the name hangs to the right ([StreetPlan.inwards]).
   final double shift;
 
+  /// The names' role at the one size every name of the street has.
+  static TextStyle nameStyle(BuildContext context, StreetPlan plan) =>
+      context.skin.typography.name.copyWith(fontSize: plan.nameSize);
+
   /// How tall [friend]'s slip is in [plan], the gap under it included.
   static double slipHeight(
     BuildContext context,
@@ -425,7 +430,7 @@ class _Place extends StatefulWidget {
       return height;
     }
 
-    return tall(friend.name, type.name.copyWith(fontSize: plan.nameSize)) +
+    return tall(friend.name, nameStyle(context, plan)) +
         (friend.practice ? tall(TableCopy.practice, type.tag) : 0) +
         slipPad.vertical +
         Space.xxs;
@@ -499,7 +504,6 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
   }
 
   Widget _slipOf(StreetFriend friend) {
-    final skin = context.skin;
     final _Place(:plan, :shift) = widget;
     final ink = PaperPiece.inkOf(context, PaperPart.tag);
     return Transform.translate(
@@ -520,10 +524,10 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
                     FitWords(
                       friend.name,
                       textAlign: TextAlign.center,
-                      style: skin.typography.name.copyWith(
-                        color: ink,
-                        fontSize: plan.nameSize,
-                      ),
+                      style: _Place.nameStyle(
+                        context,
+                        plan,
+                      ).copyWith(color: ink),
                     ),
                     if (friend.practice) PracticeTag(ink: ink),
                     // On the slip: navy on the night has no edge.
@@ -542,7 +546,7 @@ class _PlaceState extends State<_Place> with SingleTickerProviderStateMixin {
     final _Place(:plan, :shift, :drop) = widget;
     final from = Offset(plan.place / 2, -Space.xxs);
     final to = Offset(plan.place / 2 + shift, Space.sm + drop);
-    return TwineRoute(from, Offset.lerp(from, to, 0.5)!, to);
+    return TwineRoute.straight(from, to);
   }
 
   @override

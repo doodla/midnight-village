@@ -23,6 +23,10 @@ enum TwineEnd { none, head, dot }
 class TwineRoute {
   const TwineRoute(this.from, this.control, this.to);
 
+  /// Pulled tight: something hangs from it.
+  factory TwineRoute.straight(Offset from, Offset to) =>
+      TwineRoute(from, (from + to) / 2, to);
+
   final Offset from;
   final Offset control;
   final Offset to;
