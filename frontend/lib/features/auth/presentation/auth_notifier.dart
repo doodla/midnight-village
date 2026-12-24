@@ -94,8 +94,13 @@ class AuthNotifier extends _$AuthNotifier {
   /// Each build's restore; an older one (before an invalidate) stops.
   int _restores = 0;
 
+  /// Who was signed in when a new name was asked for and failed
+  /// ([AuthError]): their account is still this device's own.
+  User? _kept;
+
   @override
   AuthState build() {
+    _kept = null;
     unawaited(_restore(++_restores));
     return const AuthState.initial();
   }
@@ -132,23 +137,40 @@ class AuthNotifier extends _$AuthNotifier {
   /// Never while the saved account is still being read back (nothing to do:
   /// the state stays as it is), and never over a saved account the server
   /// has not refused unless the player is signed in with it
-  /// ([AuthRepository.createGuest]); a saved account found then is read
-  /// back instead.
+  /// ([AuthRepository.createGuest]), or was when a new name failed: that name
+  /// may be tried again, and their own takes that account back. Any other
+  /// saved account found then is read back instead.
   ///
-  /// True when the request was sent (it may have failed: [AuthError]); false
+  /// True when the request was sent (it may have failed: [AuthError]) or the
+  /// account they had is taken back; false
   /// when nothing was sent at all, so there is nothing to call "Not sent.".
   Future<bool> createGuest(Door door, {String? displayName}) async {
     final before = state;
     if (before is AuthInitial || before is AuthLoading) return false;
+    final repository = ref.read(authRepositoryProvider);
+    final mine = switch (before) {
+      AuthAuthenticated(:final user) => user,
+      _ => _kept,
+    };
+    // Another tab may have signed in as someone else since the failure.
+    final replacing =
+        before is AuthAuthenticated || (mine != null && repository.holds(mine));
     state = const AuthState.loading();
 
     try {
-      final repository = ref.read(authRepositoryProvider);
+      if (replacing &&
+          mine?.displayName == displayName &&
+          await repository.hasAccount) {
+        state = AuthState.authenticated(mine!);
+        return true;
+      }
+      _kept = mine;
       final user = await repository.createGuest(
         door,
         displayName: displayName,
-        replacing: before is AuthAuthenticated,
+        replacing: replacing,
       );
+      _kept = null;
       state = AuthState.authenticated(user);
     } on SavedAccountExists {
       logger.w('A saved account is here: reading it back, no new one');

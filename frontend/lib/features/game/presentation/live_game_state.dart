@@ -60,6 +60,14 @@ class LiveGame {
   /// answer.
   GameMe get me => outbox.on(server);
 
+  /// [me] with only what the server has for ready and vote: a tap still on
+  /// its way, or lost, is not in it (nor in its count). For a screen that
+  /// shows "done" only once it is.
+  GameMe get settledMe => outbox.settledOn(server);
+
+  /// How far this phone's latest tap of [lane] has come in this stage.
+  TapState tapOf(OutboxLane lane) => outbox.stateOf(lane, server);
+
   /// The taps whose answer never came and that wait for "Try again"
   /// ([LiveGameNotifier.retry]); the board shows its own for a
   /// choose. The results ack is retried by itself and is not listed.

@@ -143,6 +143,19 @@ class Pages(unittest.TestCase):
         sent = dict(c.args for c in cdp.send.call_args_list if len(c.args) == 2)
         return scripts, browser.new_context.call_args.kwargs, sent
 
+    def test_a_card_a_screen_readers_tap_left_up_is_put_down_once(self):
+        # Up, the button under it is faded: the map pass kept a picture without it.
+        for there, touches in ((None, 1), ({"x": 0}, 0)):
+            with self.subTest(there=there):
+                page = page_probe.Page.__new__(page_probe.Page)
+                page.page, page.touch = mock.AsyncMock(), mock.AsyncMock()
+                page.page.evaluate.return_value = there
+                box = {"x": 10, "y": 20, "w": 100, "h": 40}
+                asyncio.run(page.put_down("hidden", box))
+                self.assertEqual(page.touch.await_count, touches)
+                if touches:
+                    page.touch.assert_awaited_once_with(60, 40)
+
     def test_both_passes_count_the_pictures_owed(self):
         for measuring in (False, True):
             with self.subTest(measuring=measuring):

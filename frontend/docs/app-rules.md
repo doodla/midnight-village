@@ -92,7 +92,9 @@ touch the thing its rule is about.
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`).**
 - **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **Taps change what others can see at once, never on the response, through the one `Outbox`; a choose is never sent twice for a turn.**
+- **Taps change what others can see at once, never on the response, through the one `Outbox`;
+  without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
+  one choose a turn, however many copies.**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**

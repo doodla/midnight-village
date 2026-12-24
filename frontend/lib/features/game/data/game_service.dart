@@ -67,13 +67,23 @@ class GameService {
       GameOutcome.fromJson(await fetchResults(gameId));
 
   /// Sends [request] (choose, ready, vote or the results ack) as it is.
-  Future<StageReply> send(Door door, String gameId, StageRequest request) =>
-      _stage(door, switch (request) {
-        ChooseRequest() => _choose(gameId),
-        ReadyRequest() => _ready(gameId),
-        VoteRequest() => _vote(gameId),
-        AckRequest() => '/onuw/games/$gameId/night-results/seen/',
-      }, request.toJson());
+  /// [asked]: when it was tapped, for a ready or a vote (contract, section
+  /// 9), the same on every copy.
+  Future<StageReply> send(
+    Door door,
+    String gameId,
+    StageRequest request, {
+    int? asked,
+  }) => _stage(
+    door,
+    switch (request) {
+      ChooseRequest() => _choose(gameId),
+      ReadyRequest() => _ready(gameId),
+      VoteRequest() => _vote(gameId),
+      AckRequest() => '/onuw/games/$gameId/night-results/seen/',
+    },
+    {...request.toJson(), 'asked': ?asked},
+  );
 
   static String _choose(String gameId) => '/onuw/games/$gameId/action/';
   static String _ready(String gameId) => '/onuw/games/$gameId/ready/';
@@ -103,14 +113,22 @@ class GameService {
         path,
         data: body,
       );
-      return StageReply(StageAnswer.taken, response.data);
+      return StageReply(StageAnswer.taken, body: response.data);
     } on DioException catch (e) {
       final answer = stageAnswerOf(e);
       logger.d(
         'GameService: $path answered ${e.response?.statusCode} '
         '(${answer.name})',
       );
-      return StageReply(answer);
+      final body = e.response?.data;
+      final newest = body is Map && body['code'] == 'stale_request'
+          ? body['newest']
+          : null;
+      return StageReply(
+        answer,
+        reached: e.response != null,
+        newest: newest is int ? newest : null,
+      );
     }
   }
 

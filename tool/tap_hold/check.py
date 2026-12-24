@@ -50,6 +50,8 @@ LENGTHS = {
     "night_doppelganger_window_seconds": 0,
     "discussion_seconds": 3600,
     "voting_seconds": 120,
+    # The bots read and open no socket: silent while the touches go on, not gone.
+    "disconnect_grace_seconds": 0,
 }
 # Each touch, recorded by the page as it happens and read once it settled: the
 # landing and the lift (their own times and when they reached the page), the
@@ -441,7 +443,7 @@ async def play(args):
                 f" (Toucher.settle). {e}"
             ) from e
         await t.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 3500)
-        await run.tap("ready", "^Ready$", ["Ready ✓", "of 4 ready"], tolerate=True)
+        await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
         await P.want(["Choose a card", "Choose"])
@@ -542,6 +544,7 @@ def main():
     a.add_argument("--out", default="", help="every touch here (JSON)")
     args = a.parse_args()
     args.perf = ""
+    args.build, args.thread = "", "any"
     started = time.monotonic()
     try:
         results = asyncio.run(play(args))
