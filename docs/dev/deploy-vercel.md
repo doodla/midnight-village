@@ -225,16 +225,13 @@ back (GitHub and the Bash guard refuse it).
 
 ## The watch between merges
 
-"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing. GitHub drops
-starts, so it asks twice an hour and stops when the last good look began under 2.5 hours ago (green, not a pass);
-after two failed in a row it also waits 2.5 hours. When GitHub cannot say when the last look was, 8 starts a day look.
-GitHub switches schedules off after 60 days without a commit: then press "Enable workflow" on its page.
-It fails twice, 2 minutes apart: one issue, "the live game may be down", names the part; still down at the next
-start, or a part only the owner can mend, and the owner is put on it (`tool/live_watch.py`).
-Failed once: a line on the closed issue "live watch: hiccups". Cost: five guest rows and Neon awake about 7 minutes
-a look, at most 8 to 10 a day (7 to 8 of its 100 free hours a month); if short, raise `EVERY`.
-Nobody plays its game: every stage must end by its timer. It does not prove the phone's side of an event
-or a night action.
+"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing. It starts twice
+an hour (GitHub drops many) and stops, green but no pass, when the last good look, or a second failed one, began
+under 2.5 hours ago; when it cannot tell, 8 starts a day look. Failed twice, 2 minutes apart: one issue, "the live
+game may be down"; failed at the next look too, or a part only the owner can mend: the owner is put on it
+(`tool/live_watch.py`). Failed once: a line on the closed issue "live watch: hiccups". Cost: 7 to 8 of Neon's 100 free
+hours a month; if short, raise `EVERY`. It proves no phone's side of an event, no night action. After 60 days
+without a commit GitHub switches it off.
 
 ## Seeing the live app (observability)
 
