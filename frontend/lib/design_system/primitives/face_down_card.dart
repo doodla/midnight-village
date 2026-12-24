@@ -6,6 +6,7 @@ import '../feel/card_flight.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../layout/space.dart';
+import '../models/role.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -22,6 +23,7 @@ import 'paper_mark.dart';
 import 'fit_line.dart';
 import 'card_back_paper.dart';
 import 'player_token.dart';
+import 'sign_turn.dart';
 import 'text_backing.dart';
 
 part 'face_down_card_press.dart';
@@ -78,6 +80,7 @@ class FaceDownCard extends StatefulWidget {
     this.size = FaceDownSize.player,
     this.owner,
     this.ownerName,
+    this.shows,
     this.caption,
     this.selected = false,
     this.dimmed = false,
@@ -97,6 +100,10 @@ class FaceDownCard extends StatefulWidget {
   final FaceDownSize size;
   final TokenId? owner;
   final String? ownerName;
+
+  /// The role [owner]'s sign has turned over to ([SignTurn]); null: the sign.
+  /// The card itself stays face down.
+  final RoleId? shows;
   final String? caption;
   final bool selected;
 
@@ -318,6 +325,8 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
     card = PaperMarkCorner(shown: selected, child: card);
 
     final token = FaceDownCard.ownerTokenFor(width);
+    final turned = SignTurn.turnedFor(width);
+    final over = math.max(0.0, (turned - width) / 2);
     Widget lit(Widget child) => AnimatedOpacity(
       opacity: widget.dimmed ? skin.dimmed : 1,
       duration: duration,
@@ -337,20 +346,17 @@ class _FaceDownCardState extends State<FaceDownCard> with _FaceDownCardWords {
                   child: card,
                 ),
                 Positioned(
-                  left: 0,
-                  right: 0,
+                  left: -over,
+                  right: -over,
                   bottom: 0,
                   child: Center(
                     child: CardFlightAbove(
-                      child: SizedBox.square(
-                        dimension: token,
-                        child: FittedBox(
-                          child: PlayerToken(
-                            owner,
-                            size: TokenSize.card,
-                            ringColor: selected ? ground.selection : null,
-                          ),
-                        ),
+                      child: SignTurn(
+                        owner: owner,
+                        token: token,
+                        turned: turned,
+                        role: widget.shows,
+                        ringColor: selected ? ground.selection : null,
                       ),
                     ),
                   ),

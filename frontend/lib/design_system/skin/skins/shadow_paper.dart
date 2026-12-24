@@ -245,7 +245,7 @@ const _candle = CandleArt(
 const shadowPaperArt = ArtSet(
   folder: 'assets/skins/shadow_paper',
   rolePixels: Size(576, 768),
-  facePixels: Size.square(96),
+  facePixels: Size.square(192),
   tokenPixels: Size.square(192),
   scenePixels: {
     Scene.table: Size(1024, 768),

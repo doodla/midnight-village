@@ -32,4 +32,9 @@ abstract final class SpokenCopy {
   /// A team drawn as cards on a held face (`NightCopy.werewolves`, the
   /// names on them): "Werewolves: You, Ida."
   static const team = Template('{team}: {names}.');
+
+  /// A player whose sign turned over on the night board: one of your own
+  /// team, or a Werewolf as the Minion sees them.
+  static const teammate = Template('{name} is a {role} too');
+  static const member = Template('{name} is a {role}');
 }

@@ -33,6 +33,18 @@ class FaceTeam {
   Words get heading =>
       withYou || names.isNotEmpty ? label : NightCopy.noWerewolves;
 
+  /// The night board's title while she sees them: the line over the cards, or
+  /// "Only you" for a lone Mason.
+  Words get boardTitle =>
+      withYou && names.isEmpty ? NightCopy.onlyYou : heading;
+
+  /// What a screen reader says of the member [name]'s card on the board.
+  String spokenOn(String name) =>
+      (withYou ? SpokenCopy.teammate : SpokenCopy.member).fill({
+        'name': name,
+        'role': role.displayName,
+      });
+
   /// What stands in the cards' place when there are none: "Only you" for a
   /// role alone, "No one" under a copied Minion's text.
   String? get alone => names.isNotEmpty

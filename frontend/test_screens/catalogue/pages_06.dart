@@ -115,6 +115,10 @@ final _pages06 = <ScreenEntry>[
       (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     ),
     for (final (role, prompt) in _alone) ...{
+      '-$role': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeam(tester, prompt, only: 0),
+      ),
       '-$role-held': _NoMain(
         _asleep,
         (tester) => pumpNightTeamHeld(tester, prompt, only: 0),
@@ -130,6 +134,16 @@ final _pages06 = <ScreenEntry>[
       (tester) => pumpNightTeamHeld(tester, 'me_choose_prompt_minion', only: 1),
     ),
     for (final (role, prompt) in _teams) ...{
+      '-$role': _NoMain(_asleep, (tester) => pumpNightTeam(tester, prompt)),
+      '-$role-three-10-long': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeam(tester, prompt, copied: true, long: true),
+      ),
+      '-$role-three-10-long-x1.6': _NoMain(
+        _asleep,
+        (tester) => pumpNightTeam(tester, prompt, copied: true, long: true),
+        scale: 1.6,
+      ),
       '-$role-held': _NoMain(
         _asleep,
         (tester) => pumpNightTeamHeld(tester, prompt),

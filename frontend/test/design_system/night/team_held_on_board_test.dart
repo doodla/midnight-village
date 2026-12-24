@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sign_turn.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 
 import '../../helpers/component_sheet.dart';
@@ -16,12 +18,15 @@ import 'board_harness.dart';
 
 // "You" held on the night board by a role told its team. The face never lies
 // on the board's title and clock, on any phone at any text size; and nothing
-// outside the face follows the role: the board of every sleeping role is the
-// same picture, held or not (first-time play spec, section 8).
+// else outside the face follows the role: the board of a role that met nobody
+// is the same picture, held or not, and one that met its team differs only in
+// the title, the signs and the words in the button's place (first-time play
+// spec, section 8).
 
-/// Game 8's sleepers in window 2.
+/// Sleepers in window 2: game 8's, and game 7's Villager.
 const _sleepers = [
   'me_choose_prompt_insomniac',
+  'me_choose_prompt_villager',
   'me_choose_prompt_werewolf_pack',
   'me_choose_prompt_mason',
   'me_choose_prompt_minion',
@@ -135,12 +140,19 @@ void main() {
   });
 
   testWidgets('a bystander sees the same board whatever role sleeps: not '
-      'held, the same picture; held, the same outside the face', (
-    tester,
-  ) async {
+      'held, the same picture but for a met team\'s title, signs and button; '
+      'held, the same outside the face too', (tester) async {
     const screen = Size(390, 844);
+    var tells = <Rect>[];
     Future<(FramePixels, FramePixels, Rect)> drawn(String sample) async {
       await _pump(tester, _asOnePhone(sample), screen: screen);
+      tells = [
+        tester.getRect(find.byType(ClockBanner)),
+        tester.getRect(find.byType(PrimaryButton)),
+        for (final sign in find.byType(SignTurn).evaluate())
+          if ((sign.widget as SignTurn).role != null)
+            tester.getRect(find.byWidget(sign.widget)).inflate(_signShadow),
+      ];
       final closed = await FramePixels.of(tester);
       final finger = await holdDown(tester, you);
       final held = await FramePixels.of(tester);
@@ -151,13 +163,17 @@ void main() {
     }
 
     /// The first pixel that differs outside [but], the paper's shadow with it.
-    (int, int)? differs(FramePixels a, FramePixels b, {Rect? but}) {
+    (int, int)? differs(
+      FramePixels a,
+      FramePixels b, {
+      List<Rect> but = const [],
+    }) {
       final left = a.cells.iterator;
       final right = b.cells.iterator;
       while (left.moveNext() && right.moveNext()) {
         final (x, y, pixel) = left.current;
         if (pixel != right.current.$3 &&
-            !(but?.contains(Offset(x.toDouble(), y.toDouble())) ?? false)) {
+            !but.any((r) => r.contains(Offset(x.toDouble(), y.toDouble())))) {
           return (x, y);
         }
       }
@@ -168,18 +184,27 @@ void main() {
     expect(differs(closed, held), isNotNull, reason: 'a hold shows the face');
     for (final sample in _sleepers.skip(1)) {
       final (otherClosed, otherHeld, otherFace) = await drawn(sample);
-      expect(differs(otherClosed, closed), isNull, reason: '$sample at rest');
+      final met = sample != 'me_choose_prompt_villager';
+      expect(tells.length, met ? greaterThan(2) : 2, reason: sample);
+      expect(
+        differs(otherClosed, closed, but: met ? tells : const []),
+        isNull,
+        reason: '$sample at rest',
+      );
       expect(otherFace.bottom, face.bottom, reason: sample);
       expect(
         differs(
           otherHeld,
           held,
-          but: Rect.fromLTRB(
-            0,
-            math.min(face.top, otherFace.top) - _shadow,
-            screen.width,
-            face.bottom + _shadow,
-          ),
+          but: [
+            if (met) ...tells,
+            Rect.fromLTRB(
+              0,
+              math.min(face.top, otherFace.top) - _shadow,
+              screen.width,
+              face.bottom + _shadow,
+            ),
+          ],
         ),
         isNull,
         reason: '$sample held',
@@ -190,3 +215,6 @@ void main() {
 
 /// How far the shadow of a held paper's torn corner falls outside it.
 const _shadow = 48.0;
+
+/// The same for a turned sign's disc.
+const _signShadow = 32.0;

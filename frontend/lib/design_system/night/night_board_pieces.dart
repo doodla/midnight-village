@@ -9,6 +9,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
   bool get _opened;
+  FaceTeam? get _met;
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
@@ -253,6 +254,15 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
+    final team = _met;
+    // The server tells a team by name: one that two players share is no sign
+    // to turn (held, "You" says it).
+    final met =
+        team != null &&
+            team.names.contains(seat.name) &&
+            widget.seats.where((s) => s.name == seat.name).length == 1
+        ? team
+        : null;
     return _fidget(
       pick,
       FaceDownCard(
@@ -262,9 +272,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         nameHeight: layout.nameHeight,
         owner: seat.token,
         ownerName: seat.name,
+        shows: met?.role,
         selected: _picks.contains(pick),
         dimmed: _dims(pick),
-        semanticLabel: seat.name,
+        semanticLabel: met?.spokenOn(seat.name) ?? seat.name,
         semanticHint: _hint(pick),
         onTap: () => _tap(pick),
       ),

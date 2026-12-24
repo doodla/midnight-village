@@ -93,6 +93,21 @@ class NightReport {
     _ => prompt.window == 2 && _tells(saw),
   };
 
+  /// The team this phone meets on [prompt]'s board, the others' signs turned
+  /// over: from its turn's opening to the end of the night, on a board that
+  /// asks nothing. Null for everyone else, a lone Werewolf too: that board
+  /// asks for a center card.
+  FaceTeam? meets(ChoosePrompt prompt) {
+    if (!prompt.sleeps) return null;
+    final now = prompt.window == 2 ? saw?.told : null;
+    // A copied Minion met the Werewolves in window 1.
+    return now ??
+        switch (windowOne) {
+          CopiedResult(:final followUp) => followUp?.told,
+          _ => null,
+        };
+  }
+
   /// "You" on [prompt]'s turn opens by itself on a board that last showed
   /// [before]: what the turn showed ([toldOn]) or the role the Doppelganger's
   /// look gave her ([became]) has come since.

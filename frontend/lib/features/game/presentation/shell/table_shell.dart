@@ -98,6 +98,9 @@ class _TableShellState extends ConsumerState<TableShell>
   /// night's own `/me/` lands, the night's first screen is the card's frame.
   var _dealt = false;
 
+  /// The last game whose card (04) this phone showed.
+  String? _cardSeen;
+
   /// The game whose card back has been decoded (the fallback's is decoded at
   /// start).
   String? _backWarmFor;
@@ -300,6 +303,9 @@ class _TableShellState extends ConsumerState<TableShell>
       }
     }
 
+    if (shown?.screen == AppScreen.yourCard && game?.me.window == 0) {
+      _cardSeen = gameId;
+    }
     final kept = shown == null ? null : _kept(shown, game);
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
@@ -484,7 +490,12 @@ class _TableShellState extends ConsumerState<TableShell>
       AppScreen.yourCard || AppScreen.nightBoard when gameId != null => (
         // 05 and the board fade into each other too.
         '$key|${_boardOpen(night) ? 'board' : 'wait'}',
-        NightScreen(gameId: gameId, game: night, onKeep: _keep),
+        NightScreen(
+          gameId: gameId,
+          game: night,
+          onKeep: _keep,
+          opening: _cardSeen == gameId || !_missedDeal(gameId),
+        ),
         night == null,
       ),
       AppScreen.talk when talk != null => (

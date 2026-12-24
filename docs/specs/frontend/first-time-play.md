@@ -253,6 +253,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   them beside the table's three, in the same place and size on every phone.
 - **Own card face down** (owner, 28 November 2026: it was to be hidden too):
   nothing on it or spoken for it names the role; held, it shows the face. It is still the "do nothing" pick.
+- **A team meets by itself** (24 December 2026: four of four Werewolves with a partner never held their card, and met
+  at the talk): Werewolves, Masons, and the Minion her Werewolves. As the turn opens its cards stand open, large, for
+  `NightBoard.meeting` or until a touch; then the others' signs turn over to the role and stay until morning. The title
+  is the team's, never `NightCopy.nothingToDo`. A phone that comes back finds the signs turned. Your own sign does not turn.
 - Pass: "Hold You, tap a card, Choose."
 
 **07 What you saw**: removed (section 7); its faces are My night's on 08.
@@ -356,14 +360,14 @@ Product owner: do not over-index on secrecy; the game must hang together and be 
 overrides anything above that costs a player time, taps or a wasted turn to hide something. The test: would a table
 of friends notice the protection, or only the friction?
 
-**Kept (free for players):** secrets (your card, what you may do, what you saw, your team) show only while held;
+**Kept (free for players):** secrets (your card, what you may do, what you saw) show only while held, your team by itself (06);
 every player has a card to tap at night; progress names who is pending, never what they chose, and the night names
 no one; a request names its stage; one look for
 the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**
 
-- **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
+- **No gate at night.** Holding "You" shows what you may do (a role told its team: 06).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
 - **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
@@ -372,7 +376,7 @@ the Doppelganger; no sound or vibration at night.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
-- **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
+- **The night board's LAYOUT is the same for every role**; button text follows the player's own picks.
 
 **Pace.** Each stage ends the moment everyone present has done their part; the timers are backstops. No animation
 blocks input.

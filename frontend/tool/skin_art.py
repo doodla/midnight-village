@@ -15,9 +15,9 @@ resized to the size the skin's ArtSet declares
 backs, docs/design/art/card-backs/<name>.jpg, go to scenes/card_back_<name>.webp). The
 output is deterministic: run it twice and the files do not change.
 
-The night roles' faces (the talk's night order, NightRail) are square cuts of
+The night roles' faces (the talk's night order, NightRail; the night board's SignTurn) are square cuts of
 their portraits around the face, assets/skins/shadow_paper/faces/<name>.webp,
-so a disc a finger wide decodes a small picture, never a whole portrait.
+so a small disc decodes a small picture, never a whole portrait.
 
 The layered scenes (docs/design/art/layers/<scene>/*.png, full-canvas alpha
 masters, see PROVENANCE.md there) become assets/skins/shadow_paper/layers/
@@ -46,7 +46,7 @@ OUT = ROOT / "frontend" / "assets" / "skins" / "shadow_paper"
 ROLE = (576, 768)
 TOKEN = (192, 192)
 CARD_BACK = (600, 800)  # drawn at most 250 wide (S07): sharp at 2.4x
-FACE = (96, 96)  # drawn at most 32 wide: sharp at 3x
+FACE = (192, 192)  # drawn at most 70 wide (a sign turned over at night)
 QUALITY = 75
 LAYER_QUALITY = 80
 # The layered scenes' canvases (the flat picture each was cut from), in pixels.

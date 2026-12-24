@@ -61,6 +61,7 @@ part 'night_board_pieces.dart';
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
+/// - A team that meets ([meets]) sees each other by itself, without a hold.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -70,8 +71,8 @@ part 'night_board_pieces.dart';
 ///   server sends back belongs on a held face.
 ///
 /// Hidden information: the role reaches the board only as [face], while held,
-/// and the prompt's rule only decides what the player's own taps select; the
-/// board's layout and motion are the same for every role
+/// and as the team it [meets]; the prompt's rule only decides what the
+/// player's own taps select. The board's layout is the same for every role
 /// (test/design_system/night/night_layout_test.dart).
 class NightBoard extends ConsumerStatefulWidget {
   const NightBoard({
@@ -82,6 +83,8 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.face,
     this.told = false,
     this.became = false,
+    this.meets,
+    this.opening = false,
     required this.countdown,
     required this.onChoose,
     this.choose = ChooseState.none,
@@ -123,6 +126,21 @@ class NightBoard extends ConsumerStatefulWidget {
   /// [told], whatever the turn: her look's answer arms her follow-up too, and
   /// a look that timed out comes with the next window.
   final bool became;
+
+  /// The team this phone meets (`NightReport.meets`): the board is titled with
+  /// it, and says no "Nothing to do". As it comes, [face] (the team's cards,
+  /// large) opens by itself for [meeting]; then the others' signs turn over to
+  /// its role ([FaceDownCard.shows]) and stay so. A touch goes on to the signs
+  /// at once, and the board never stays past its turn for it.
+  final FaceTeam? meets;
+
+  /// This phone was at the table as the night opened: the team meets once the
+  /// change to the board has played. Otherwise (it came back, or came late)
+  /// the board is built with the signs turned.
+  final bool opening;
+
+  /// How long the team's cards stand open by themselves.
+  static const meeting = Duration(milliseconds: 2400);
 
   /// Told what the board has to stay up for when the table moves on
   /// ([BoardKeep]); the caller keeps it on its turn for that.
@@ -169,7 +187,7 @@ class NightBoard extends ConsumerStatefulWidget {
 }
 
 class _NightBoardState extends ConsumerState<NightBoard>
-    with _NightBoardPieces {
+    with _NightBoardPieces, SingleTickerProviderStateMixin {
   final _replay = CueReplay();
 
   /// The clock banner, which a team told at waking and the card a
@@ -214,6 +232,45 @@ class _NightBoardState extends ConsumerState<NightBoard>
     return layout;
   }
 
+  /// The team is still to meet: the change that brings the board in plays.
+  late var _toMeet = widget.opening && widget.meets != null;
+
+  /// How long the team's cards have stood open; still when they do not. A
+  /// length of reading, not a motion: reduced motion leaves it whole.
+  late final AnimationController _meeting;
+
+  @override
+  void initState() {
+    super.initState();
+    _meeting =
+        AnimationController(
+          vsync: this,
+          duration: NightBoard.meeting,
+          animationBehavior: AnimationBehavior.preserve,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) _putAway();
+        });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = ChangeScope.maybeOf(context);
+    final arriving = scope?.change != null && !scope!.leaving;
+    if (_toMeet && !arriving) _meet();
+  }
+
+  void _meet() {
+    _toMeet = false;
+    _opened = true;
+    _meeting.forward(from: 0);
+  }
+
+  /// The met team whose signs lie turned now: not under a card that is up by
+  /// itself, so the turn is seen.
+  @override
+  FaceTeam? get _met => _toMeet || _opened ? null : widget.meets;
+
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
@@ -231,11 +288,13 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (widget.became && !old.became) {
       _opened = true;
       _awaiting = false;
+    } else if (widget.meets != null && old.meets == null) {
+      _meet();
     }
   }
 
   void _tellKeep() {
-    final keep = _opened || _lifting
+    final keep = _opened && !_meeting.isAnimating || _lifting
         ? BoardKeep.open
         : _awaiting && _chosen && widget.choose != ChooseState.lost
         ? BoardKeep.coming
@@ -249,11 +308,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _putAway() {
+    _meeting.stop();
     if (_opened) setState(() => _opened = false);
   }
 
   void _fingerDown() {
-    if (_opened) _lifting = true;
+    if (_opened && !_meeting.isAnimating) _lifting = true;
   }
 
   void _fingerUp() {
@@ -263,6 +323,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void dispose() {
     _replay.dispose();
+    _meeting.dispose();
     super.dispose();
   }
 
@@ -305,7 +366,17 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   Widget _button() {
     if (widget.prompt.sleeps) {
-      return const PrimaryButton.done(label: NightCopy.nothingToDo);
+      const asleep = PrimaryButton.done(label: NightCopy.nothingToDo);
+      // Its room alone: every board is laid out alike.
+      return widget.meets == null
+          ? asleep
+          : const Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: asleep,
+            );
     }
     if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);
     if (!widget.prompt.rule.fits(_picks)) {
@@ -374,7 +445,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
             topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
             topSlot: ClockBanner(
               key: _clock,
-              title: widget.prompt.kind.title,
+              title: widget.meets?.boardTitle ?? widget.prompt.kind.title,
               countdown: widget.countdown,
             ),
             body: MediaQuery.withClampedTextScaling(

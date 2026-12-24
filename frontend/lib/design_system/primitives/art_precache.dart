@@ -15,6 +15,7 @@ import '../skin/werewolf_portrait.dart';
 import 'deck_pile.dart';
 import 'face_down_card.dart';
 import 'role_card.dart';
+import 'sign_turn.dart';
 
 /// The pictures a secret can show, at the sizes it shows them: every role's
 /// portrait in a held face's portrait slot (`HeldFace`) and in every
@@ -36,6 +37,9 @@ List<(ArtImage, Size)> secretArt(
       if (size.thumbnail case final thumbnail?)
         (skin.art.role(role, wolf: wolf), thumbnail),
   ],
+  // A team met on the night board.
+  for (final role in SignTurn.roles)
+    (skin.art.face(role, wolf: wolf), const Size.square(SignTurn.decodeAt)),
   for (final size in FaceDownSize.values) (skin.art.cardBack(back), size.mock),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),

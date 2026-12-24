@@ -220,10 +220,14 @@ class _Rail {
 /// (the Werewolf team's red, as its card's; the rest the ground's own paper,
 /// which stands off it): lifted when it is [mine].
 class RailFace extends StatelessWidget {
-  const RailFace(this.role, {super.key, required this.mine});
+  const RailFace(this.role, {super.key, required this.mine, this.decodeAt});
 
   final RoleId role;
   final bool mine;
+
+  /// The size its picture is decoded at, when it is drawn larger than on the
+  /// rail.
+  final double? decodeAt;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +244,7 @@ class RailFace extends StatelessWidget {
           child: ClipOval(
             child: ArtPicture(
               context.roleFace(role),
-              decodeAt: Size.square(parts.railFace),
+              decodeAt: Size.square(decodeAt ?? parts.railFace),
             ),
           ),
         );

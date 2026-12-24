@@ -32,6 +32,7 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.opening = false,
   });
 
   final String gameId;
@@ -43,6 +44,9 @@ class NightScreen extends ConsumerWidget {
   final GameMe? kept;
 
   final ValueChanged<BoardKeep>? onKeep;
+
+  /// This phone was at the table as the night opened ([NightBoard.opening]).
+  final bool opening;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,6 +71,8 @@ class NightScreen extends ConsumerWidget {
       face: me.report.you(prompt),
       told: me.report.toldOn(prompt),
       became: me.report.became,
+      meets: me.report.meets(prompt),
+      opening: opening,
       // An untimed window (a debug setting): no number. A kept turn's window
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,

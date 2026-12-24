@@ -239,14 +239,13 @@ Future<void> pumpNightChosenSeen(
 }
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
-/// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7), "You"
-/// held: the team as the end board's cards, "You" first (a Minion's own small
-/// under them).
+/// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7): the
+/// others' signs turned over.
 /// [long]: ten at the table, the team's names as long as the server allows.
 /// [only]: so many are told of (a value changed); 0: a lone Mason, a Minion
 /// with no Werewolves. [copied]: a Doppelganger copied her way onto it: three
 /// Werewolves or Masons in all, the most there can be.
-Future<void> pumpNightTeamHeld(
+Future<void> pumpNightTeam(
   WidgetTester tester,
   String recordedPrompt, {
   bool long = false,
@@ -265,6 +264,24 @@ Future<void> pumpNightTeamHeld(
     ],
   );
   await _shell(tester, me);
+}
+
+/// [pumpNightTeam] with "You" held: the team as the end board's cards, "You"
+/// first (a Minion's own small under them).
+Future<void> pumpNightTeamHeld(
+  WidgetTester tester,
+  String recordedPrompt, {
+  bool long = false,
+  int? only,
+  bool copied = false,
+}) async {
+  await pumpNightTeam(
+    tester,
+    recordedPrompt,
+    long: long,
+    only: only,
+    copied: copied,
+  );
   await _holdYou(tester);
 }
 

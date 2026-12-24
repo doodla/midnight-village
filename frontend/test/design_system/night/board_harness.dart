@@ -57,6 +57,7 @@ class BoardHarness {
   late FaceContent face;
   late bool told;
   late bool became;
+  late FaceTeam? meets;
   late List<NightSeat> seats;
   late int selfId;
   final Set<Cue> learned;
@@ -67,6 +68,8 @@ class BoardHarness {
   /// How much of the window is left, for the clock's line; null, none known.
   final double? share;
 
+  ValueChanged<BoardKeep>? onKeep;
+
   /// The phone fetched [next] (a new stage, the Doppelganger's follow-up).
   void show(Map<String, dynamic> next) {
     me = next;
@@ -75,6 +78,7 @@ class BoardHarness {
     face = report.you(prompt);
     told = report.toldOn(prompt);
     became = report.became;
+    meets = report.meets(prompt);
     seats = NightSeat.seatsOf(next);
     selfId = selfIn(next);
   }
@@ -107,6 +111,7 @@ class BoardHarness {
         face: face,
         told: told,
         became: became,
+        meets: meets,
         dress: dress,
         countdown: switch (secondsLeft) {
           final seconds? => Countdown.held(seconds, share: share),
@@ -114,6 +119,7 @@ class BoardHarness {
         },
         choose: choose,
         onChoose: onChoose,
+        onKeep: onKeep,
       ),
     );
     return UncontrolledProviderScope(

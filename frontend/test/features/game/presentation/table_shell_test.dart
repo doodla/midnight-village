@@ -13,6 +13,7 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -223,6 +224,55 @@ void main() {
       await s.settle(tester);
       expect(find.byType(NightBoard), findsOneWidget);
       expect(find.byType(YourCardScreen), findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('a team meets as the night opens: its cards once the board '
+        'is there, then the sign; a phone that comes back finds it turned', (
+      tester,
+    ) async {
+      final pack = recordedMe('me_choose_prompt_werewolf_pack');
+      final look = {
+        ...recordedMe('me_look_ready'),
+        for (final key in ['game_id', 'player_id', 'players', 'your_role'])
+          key: pack[key],
+      };
+      var s = await ShellSetup.pump(tester, look);
+      await s.settle(tester);
+      expect(find.byType(YourCardScreen), findsOneWidget);
+      s.answerMe(pack);
+      s.resume();
+      for (
+        var i = 0;
+        i < 20 && find.byType(NightBoard).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(find.byType(NightBoard), findsOneWidget);
+      await tester.pump(Motion.settle);
+      expect(find.byType(HeldFace), findsNothing, reason: 'still arriving');
+      await tester.pump(Motion.carry);
+      await tester.pump(Motion.reveal);
+      expect(find.byType(HeldFace), findsOneWidget);
+      expect(find.byType(RailFace), findsNothing);
+      await tester.pump(NightBoard.meeting);
+      await tester.pump();
+      await tester.pump(Motion.reveal);
+      expect(find.byType(HeldFace), findsNothing);
+      expect(find.byType(RailFace), findsOneWidget);
+      await s.close(tester);
+
+      s = await ShellSetup.pump(tester, pack);
+      for (
+        var i = 0;
+        i < 20 && find.byType(NightBoard).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(find.byType(RailFace), findsOneWidget, reason: 'no replay');
+      expect(find.byType(HeldFace), findsNothing, reason: 'no replay');
       await s.close(tester);
     });
 
