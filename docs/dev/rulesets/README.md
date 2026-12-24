@@ -21,7 +21,7 @@ through, so even the key can only move a live branch forward.
 2. On your computer, in the project folder, run `tool/make_live_key.sh`. It shows two blocks.
 3. Settings, Deploy keys, Add: paste block 1, tick "Allow write access".
 4. Environments, `live`, Add secret `LIVE_DEPLOY_KEY`: paste block 2.
-5. Settings, Rules, Rulesets, New, Import: `live-rehearsal.json`. Create.
+5. Settings, Rules, Rulesets, New, Import: `live-branches-step1.json`. Create. Then `live-rehearsal.json` the same way.
 6. Actions, "Live Branches Rehearsal", Run workflow. Wait for green and three PASS lines.
 7. Only then import `live-branches-step2.json` the same way, and delete the rehearsal ruleset.
 

@@ -220,6 +220,7 @@ status:
         printf '## %s\n\n' "${part#*:}" >> "$new"
         gh api "repos/doodla/midnight-village/issues?state=open&per_page=100&labels=${part%%:*}" --jq \
             'sort_by(.number)[] | "- **\(.title)** (#\(.number)). \([.body // "" | scan("(?m)^Detail: (.*)$")][0][0] // "")" | sub(" +$"; "")' >> "$new"
+        grep -q '^- \*\*' "$new" || { echo "status: GitHub gave no decided issue; the page stays as it was" >&2; exit 1; }
         echo >> "$new"
     done
     sed '$d' "$new" > "$page"; rm "$new"; tool/doc_lines.py --fix "$page"

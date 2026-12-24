@@ -11,7 +11,9 @@ Close the issue when it is on main or answered.
 
 ## Decided, not on main yet
 
-- **Rename yourself while at a table** (#34).
+- **Rerun the cold-read playtest on the real screens** (#12).
+- **A late, lost request must not overwrite a newer tap** (#16).
+- **Rename yourself while at a table** (#34). The server's half is on main (#561); the app's is not.
 - **The first screens as a place: the village** (#41).
 - **Play again: the end board goes to the lobby as one deliberate move** (#531).
 - **Extra time: at the end of the second night window, the night waits for a choice still owed** (#577).
@@ -20,7 +22,9 @@ Close the issue when it is on main or answered.
   Not an added wait: it runs only when somebody is late.
 - **A card tapped at night but not confirmed counts when the time ends** (#578). As a tapped name does in the vote. Today it is lost. After the extra time.
 - **The host can move the game on by hand** (#579). A table setting, off by default. When on, a clock at zero ends nothing; when everyone is done the game still goes on by itself.
-- **A friend who comes late waits at the door and sits down when the table opens** (#580). Pull request #567. Then Play again seats them itself, so a quick Start cannot leave them out.
+- **Play again seats a friend who waited at the door** (#580).
+  The door itself is on main (#567): a friend who comes late waits there and sits down when the table opens.
+  A quick Start must not leave them out.
 - **The host can take a friend off the table, between games** (#581). In the waiting list and on the end board, never during a game. They can sit down again. The app never offers it by itself.
 - **One settings page, reached from every screen** (#582). With the sound switch on it. Then "Show the code": the code and its picture as a full page, also during a game.
 - **One place: the whole evening on one board, and the light tells the time** (#583).
