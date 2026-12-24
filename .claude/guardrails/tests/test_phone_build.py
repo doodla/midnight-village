@@ -6,15 +6,21 @@ another ends the run (build_ran.py).
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import http.client
 import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[3]
 FRAMES = ROOT / "tool" / "phone_frames"
@@ -108,9 +114,11 @@ PRETEND = {
     "uv": """case "$*" in
   *"import socket"*) echo 4322 ;;
   *"app_server.py serve"*) exec sleep 60 ;;
+  */openings.py*) ;;
   */phone_frames.py*) until grep -q "app_server.py serve" "$SAID"; do sleep 0.02; done ;;
 esac""",
     "flutter": """while [ $# -gt 1 ]; do [ "$1" = --output ] && mkdir -p "$2"; shift; done""",
+    "node": ":",
     "just": ":",
     "curl": ":",
     "dropdb": ":",
@@ -131,7 +139,14 @@ class RunSh(unittest.TestCase):
             (tools / name).chmod(0o755)
         self.app = self.dir / "frontend"
         (self.dir / "backend").mkdir()
-        for path in ("lib/a.dart", "web/index.html", "assets/a", "pubspec.lock"):
+        for path in (
+            "lib/a.dart",
+            "web/index.html",
+            "assets/a",
+            "pubspec.lock",
+            "vercel.json",
+            "web_worker/fill.cjs",
+        ):
             (self.app / path).parent.mkdir(parents=True, exist_ok=True)
             (self.app / path).write_text("one\n")
         (self.app / "pubspec.yaml").write_text("name: app\n")
@@ -144,7 +159,7 @@ class RunSh(unittest.TestCase):
         me = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath="]
         subprocess.run(["git", *me, *args], cwd=self.dir, check=True, timeout=BOUND)
 
-    def run_it(self, **env):
+    def run_it(self, *args, **env):
         """What run.sh asked of flutter (its build, or "") and of phone_frames.py."""
         said = self.dir / "said"
         said.write_text("")
@@ -161,7 +176,7 @@ class RunSh(unittest.TestCase):
             "PHONE_FRAMES_PORT": "4321",
         }
         done = subprocess.run(
-            [str(FRAMES / "run.sh")],
+            [str(FRAMES / "run.sh"), *args],
             env={**clean, **asked, **env},
             capture_output=True,
             text=True,
@@ -171,7 +186,7 @@ class RunSh(unittest.TestCase):
         if done.returncode:
             raise AssertionError(self.printed)
         self.lines = lines = said.read_text().splitlines()
-        (played,) = [x for x in lines if "/phone_frames.py" in x]
+        (played,) = [x for x in lines if re.search("/(phone_frames|openings).py", x)]
         return " ".join(x for x in lines if x.startswith("flutter ")), played
 
     def test_the_app_is_built_with_the_builds_flags(self):
@@ -206,6 +221,35 @@ class RunSh(unittest.TestCase):
         self.assertTrue(self.run_it()[0])
         self.assertEqual(self.run_it()[0], "")
 
+    def test_a_build_gets_the_apps_worker_and_is_packed_once(self):
+        web = str(self.app / "build" / "phone_frames" / "web")
+        self.run_it()
+        node = [x for x in self.lines if x.startswith("node ")]
+        self.assertEqual(len(node), 2, node)
+        self.assertIn(f"/web_worker/fill.cjs {web}", node[0])
+        self.assertIn(f"/pack.cjs {web} {self.app / 'vercel.json'} ", node[1])
+        packed = node[1].split(" ")[-1]
+        self.assertFalse(packed.startswith(web), "the worker lists every file in there")
+        self.assertIn(
+            f" serve {packed} 4322 ", " ".join(x for x in self.lines if " serve " in x)
+        )
+        self.run_it()
+        self.assertEqual([x for x in self.lines if x.startswith("node ")], [])
+
+    def test_an_app_from_before_its_own_worker_is_still_packed(self):
+        shutil.rmtree(self.app / "web_worker")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "before")
+        self.run_it()
+        (node,) = [x for x in self.lines if x.startswith("node ")]
+        self.assertIn("/pack.cjs ", node)
+
+    def test_openings_are_measured_instead_of_a_game_and_serve_themselves(self):
+        _, played = self.run_it("--openings", "--runs", "3")
+        self.assertIn("/openings.py --build wasm --thread own --packed ", played)
+        self.assertTrue(played.endswith(" --openings --runs 3"), played)
+        self.assertEqual([x for x in self.lines if "app_server.py serve" in x], [])
+
     def test_the_stamp_says_which_build_it_is(self):
         stamps = set()
         for name in ("wasm", "js"):
@@ -224,6 +268,8 @@ class RunSh(unittest.TestCase):
             ("lib/a.dart", "three\n"),
             ("lib/new.dart", "one\n"),
             ("lib/new.dart", "two\n"),
+            ("web_worker/fill.cjs", "two\n"),
+            ("vercel.json", "two\n"),
         ):
             with self.subTest(path=path, words=words):
                 (self.app / path).write_text(words)
@@ -249,6 +295,159 @@ class RunSh(unittest.TestCase):
                 at.unlink() if at.is_symlink() else shutil.rmtree(at)
         self.run_it()
         self.assertEqual(self.run_it()[0], "")
+
+
+VERCEL = json.loads((ROOT / "frontend" / "vercel.json").read_text())
+
+
+@unittest.skipUnless(shutil.which("node"), "Node packs the build")
+class AsTheLiveHost(unittest.TestCase):
+    """pack.cjs and app_server.py: a file is answered as the live address answers it
+    (its own headers, read 24 Dec 2026)."""
+
+    WORDS = b"let words = 'a table of friends';\n" * 200
+    FILES: ClassVar[dict[str, bytes]] = {
+        "index.html": b"<html>" + b" " * 2000,
+        "main.dart.wasm": WORDS,
+        "small.json": b"{}",
+        "canvaskit/skwasm.js": WORDS,
+        "assets/art.webp": WORDS,
+        "assets/font.ttf": WORDS,
+    }
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        web, self.packed = self.dir / "web", self.dir / "packed"
+        for name, body in self.FILES.items():
+            (web / name).parent.mkdir(parents=True, exist_ok=True)
+            (web / name).write_bytes(body)
+        config = self.dir / "vercel.json"
+        config.write_text(json.dumps(VERCEL))
+        node = ["node", str(FRAMES / "pack.cjs"), str(web), str(config)]
+        subprocess.run([*node, str(self.packed)], check=True, timeout=BOUND)
+        self.log = self.dir / "log"
+
+    def serve(self, net=None):
+        served = app_server.server(
+            app_server.Packed(self.packed), 0, live_headers(), net, str(self.log)
+        )
+        threading.Thread(target=served.serve_forever, daemon=True).start()
+        self.addCleanup(served.server_close)
+        self.addCleanup(served.shutdown)
+        return served.server_address[1]
+
+    def ask(self, port, path, **headers):
+        wire = http.client.HTTPConnection("127.0.0.1", port, timeout=BOUND)
+        self.addCleanup(wire.close)
+        sent = {k.replace("_", "-"): v for k, v in headers.items()}
+        wire.request("GET", path, headers={"Accept-Encoding": "gzip, br", **sent})
+        got = wire.getresponse()
+        return got.status, got.headers, got.read()
+
+    def test_what_is_compressed_and_what_is_not(self):
+        port = self.serve()
+        for path, kind, small in (
+            ("/main.dart.wasm", "application/wasm", True),
+            ("/canvaskit/skwasm.js", "application/javascript; charset=utf-8", True),
+            ("/assets/font.ttf", "font/ttf", True),
+            ("/assets/art.webp", "image/webp", False),
+            ("/small.json", "application/json; charset=utf-8", False),
+        ):
+            with self.subTest(path=path):
+                status, said, body = self.ask(port, path)
+                self.assertEqual((status, said["Content-Type"]), (200, kind))
+                self.assertEqual(said["Content-Encoding"], "br" if small else None)
+                self.assertEqual(said["ETag"].startswith("W/"), small)
+                whole = self.FILES[path[1:]]
+                if small:
+                    self.assertLess(len(body), len(whole) / 2)
+                else:
+                    self.assertEqual(body, whole)
+        _, said, body = self.ask(port, "/main.dart.wasm", Accept_Encoding="gzip")
+        self.assertEqual((said["Content-Encoding"], body), (None, self.WORDS))
+
+    def test_what_a_browser_may_keep(self):
+        port = self.serve()
+        hosts_own = "public, max-age=0, must-revalidate"
+        for path, cache in (
+            ("/", "no-cache"),
+            ("/join/ABCD", "no-cache"),
+            ("/main.dart.wasm", "no-cache"),
+            ("/assets/art.webp", hosts_own),
+            ("/canvaskit/skwasm.js", hosts_own),
+        ):
+            with self.subTest(path=path):
+                status, said, _ = self.ask(port, path)
+                self.assertEqual((status, said["Cache-Control"]), (200, cache))
+                for name, value in live_headers():
+                    self.assertEqual(said[name], value)
+
+    def test_a_file_the_phone_holds_is_not_sent_again(self):
+        port = self.serve()
+        tag = self.ask(port, "/main.dart.wasm")[1]["ETag"]
+        status, said, body = self.ask(port, "/main.dart.wasm", If_None_Match=tag)
+        self.assertEqual((status, body, said["ETag"]), (304, b"", tag[2:]))
+        self.assertEqual(self.ask(port, "/", If_None_Match=tag)[0], 200)
+
+    def test_a_page_is_the_app_and_a_missing_file_is_missing(self):
+        port = self.serve()
+        page = self.ask(port, "/join/ABCD")
+        self.assertEqual(page[2], self.ask(port, "/")[2])
+        for path in ("/none.js", "/assets/none"):
+            self.assertEqual(self.ask(port, path)[0], 404)
+
+    def test_the_phones_line_is_one_line_and_every_answer_is_written_down(self):
+        rate = 40_000
+        port = self.serve(net={"latency": 50, "down": rate})
+        began = time.monotonic()
+        asked = [
+            threading.Thread(target=self.ask, args=(port, "/assets/art.webp"))
+            for _ in range(2)
+        ]
+        for one in asked:
+            one.start()
+        for one in asked:
+            one.join(BOUND)
+        took = time.monotonic() - began
+        lines = [json.loads(x) for x in self.log.read_text().splitlines()]
+        self.assertEqual([x[2:4] for x in lines], [["/assets/art.webp", 200]] * 2)
+        sent = sum(x[4] for x in lines)
+        self.assertGreater(sent, 2 * len(self.WORDS))
+        self.assertGreaterEqual(took, 0.05 + sent / rate - 0.02)
+
+    def logged(self, count):
+        """The log's lines once there are `count`: a line comes after its answer."""
+        end = time.monotonic() + BOUND
+        while time.monotonic() < end:
+            lines = self.log.read_text().splitlines() if self.log.exists() else []
+            if len(lines) >= count:
+                return [json.loads(x) for x in lines]
+            time.sleep(0.01)
+        self.fail(f"no {count} lines in the log")
+
+    def test_the_workers_own_requests_are_marked(self):
+        port = self.serve()
+        here = f"http://127.0.0.1:{port}"
+        page, worker = f"{here}/", f"{here}/small.json"
+        self.ask(port, "/main.dart.wasm", Referer=page)
+        self.ask(port, "/small.json", Referer=page, Service_Worker="script")
+        self.ask(port, "/main.dart.wasm", Referer=worker)
+        self.ask(port, "/assets/art.webp", Referer=page)
+        self.assertEqual([x[5] for x in self.logged(4)], [False, True, True, False])
+
+    def test_an_answer_the_browser_drops_is_written_down_as_dropped(self):
+        port = self.serve(net={"latency": 0, "down": 40_000})
+        wire = socket.create_connection(("127.0.0.1", port), BOUND)
+        wire.sendall(b"GET /assets/font.ttf HTTP/1.1\r\nHost: a\r\n\r\n")
+        wire.recv(10)
+        wire.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        wire.close()
+        ((*_, path, status, sent, _, whole),) = self.logged(1)
+        self.assertEqual((path, status, whole), ("/assets/font.ttf", 200, False))
+        self.assertLess(sent, len(self.WORDS))
+        self.ask(port, "/small.json")
+        self.assertTrue(self.logged(2)[1][6])
 
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the page's script")

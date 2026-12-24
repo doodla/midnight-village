@@ -146,7 +146,7 @@ final class LobbyWebSocketFactoryProvider
 }
 
 String _$lobbyWebSocketFactoryHash() =>
-    r'77cf7e37c68f31fef005515a15be4ca33c2efc91';
+    r'fd4933e4c711f9c8e5e51dae08c5c4147062cffc';
 
 /// Manages lobby state for a given lobby code.
 ///
@@ -250,7 +250,7 @@ final class LobbyNotifierProvider
   }
 }
 
-String _$lobbyNotifierHash() => r'9f3b462843b19511e94d6d8c7e7c8df95eaaba7a';
+String _$lobbyNotifierHash() => r'67b392944600d1cef38f28e469f192690ca48041';
 
 /// Manages lobby state for a given lobby code.
 ///

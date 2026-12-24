@@ -12,6 +12,7 @@ its look, words and rules unchanged. How a round is run: [`loop.md`](loop.md).
 | 5 | A phone Safari refused to keep awake asks again after each touch (`PluginWakelockService`) | Kept awake in 0 of 3 after a reload | 2 of 2, from the first touch | Safari allows it only soon after a touch; Chromium always does, so test it in WebKit. A phone nobody touches after a reload still sleeps. Not tried on a real iPhone. |
 | 6 | The network's return or change reopens the socket at once (`reopenOnNetworkReturn`); one still opening is really given up (`LiveWebSocketChannel`) | A deal seen after about 33 s | 0.2 to 1.1 s | A dead socket looks open. Chrome opens no second socket to an address while a first is opening, and the package closes one only once open (`hung_socket.test.cjs` holds it). Not tried on a real phone. |
 | 7 | Play again moves a phone whose game has not loaded (`_seatBackAtTable`) | 15.5 to 28.7 s | 0.4 to 0.5 s | The table's code comes from the seat, not the first `/me/`. An event that threw cost only itself. |
+| 8 | What a dead connection missed comes on the new socket, not by reads: its address says where the phone is (`at=`), and the view it brings is the first load too | A deal or vote seen 10.3 to 11.3 s after the network is back; 19.0 to 23.0 s after a silent cut | 0.4 to 0.8 s; 10.7 to 13.6 s | Over HTTP/2 every read shares the dead connection, which Chrome gives up after 10 s; a socket has its own. A phone told late of its game (`DealHeard`) does not know the stage until the game says it. A lobby read can be older than the word it crossed. Not tried on a real phone. |
 
 ## Candidates
 
@@ -25,8 +26,8 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
    fonts and picture early does not help: 3.85, 9.1 and 16.0 s. Only fewer bytes will: code the join screen does not
    need, split off and fetched behind it (not tried; a later screen must never wait for it), and a lighter icon.
 2. **A network that goes silent and the browser says nothing** (signal lost with the bars still up; perhaps an iPhone
-   leaving Wi-Fi, which no one has tried). Tried: 10 s of silence with a deal in it, card 27.0 s after the signal is
-   back; up to 37 s. Noticing a missed beat sooner than two and a half would shorten it.
+   leaving Wi-Fi, which no one has tried). Since round 8 only noticing it is left: two and a half beats, 8 to 13 s. A
+   shorter beat would cost living lines that stand still for a while.
 3. **The table's own taps** (Start the game, settings, Play again) still make two trips the first time at each table,
    and in Safari again after about 10 minutes (its known limit, not tried here); so does the note that the night was
    seen, which nobody waits for. `askAhead` would cover them. The app and its API on one address (#270) would spare
@@ -34,21 +35,25 @@ server, Chromium, in round 6. "Read": seen in the code or in reports only.
 4. **Back after about a minute with no network, the phone stays at the table though the game is on.** Tried: 7.4 s.
    The lobby read says so at once, but `askWhere` joins a `/me/table/` read that is waiting for its next try, up to
    10 s away. The same wait holds any read that has failed a few times: the network's return should end it.
-5. **Reads and taps on connections the phone has left.** Tried, with a browser that goes on using them (Chrome is
-   said to drop them): card 63.4 s after the deal before round 6, 17.3 s now.
+5. **Taps on connections the phone has left.** A tap still goes out on the dead one, and waits up to 10 s to be
+   told. Read. Asking reads again every 2 s was left out: over HTTP/2 the copies go the same dead way.
 6. **A reload with no network, the evening the app was first opened by a table's link.** The worker passes `/join/CODE`
    by, so the browser's own error page is expected. Read. Opened at `/` it now opens from the phone (`keep`, round 5 of
    `loop-perf.md`; `just web-smoke` holds it), unless a release landed during that first visit.
-7. **After a deploy at 1.6 Mbit/s** (not at 3) one build alone still takes the worker over 4 s: the old build opens,
+7. **02 shows no sign of waiting** while only its reads tell of a deal it missed; **the end board** still needs a
+   read for its results after a cut. Read.
+8. **After a deploy at 1.6 Mbit/s** (not at 3) one build alone still takes the worker over 4 s: the old build opens,
    then reloads. Tried in round 2.
-8. **The Android app hears nothing of the network** (`network_returns_stub.dart`): it needs a plugin. Read.
-9. **When the sign-in runs out**, the first request takes three trips (refused, renewed, sent again). `AuthRepository`
+9. **The Android app hears nothing of the network** (`network_returns_stub.dart`): it needs a plugin. Read.
+10. **When the sign-in runs out**, the first request takes three trips (refused, renewed, sent again). `AuthRepository`
    renews one about to end only at start (`renewBefore`); doing so while the phone is idle would spare a tap it. On a
    dead network, requests queued behind a failed renewal each try their own in turn, up to 10 s each. One that finds
    the sign-in renewed by another, and is refused with the new one too, ends as a bare 401 (`AuthInterceptor`).
    Read; the last reproduced once by hand in review, very rare.
-10. **A `/me/` read that fails after the socket brought a newer view** marks the game as failing and reads again
-    (#361, `LiveGameNotifier._fetchOnce`); the next try, a second later, clears it. Read.
+11. **A connection that dies before its first beat is never noticed**: the silence watch starts at the first beat.
+   Seen in four random widget-test runs. Idea: a default beat until the server has told its own.
+12. **With a server that ignores `at`, a second deal can be missed**: `_askWhereIfMoved` asks once per table status.
+   Seen in one such run.
 
 Healthy when tried: a reload in every phase (the same screen in 1.6 to 2.6 s), a second tab (0.3 s), a phone asleep
 for 10 or 40 s while its network changes (the vote 0.3 s after waking), leaving and coming back by the link, 700 ms
@@ -65,10 +70,9 @@ Smaller, or not a player's:
   `_seatBackAtTable` can be removed with no test failing: `_playingAgain`, `!_named`, and a deal heard first.
 - The phone does not yet send `asked`, which the server already takes (#16).
 - Start-up and dropped frames (#11, #271): they need numbers from real phones first. On a first visit the fonts, the
-  font list and the opening picture are asked for one after another once the code is in. Asking for them in the page
-  was tried and dropped: no gain at 3 Mbit/s (8.9 s before, 9.0 s after), under 0.1 s at 20 Mbit/s (2.5 to 2.4 s;
-  Chromium, release build, median of 3 opens). `Figtree-Regular.ttf` is asked for twice, the second time answered
-  "unchanged" (the Roboto alias in `pubspec.yaml`); removing that was not tried.
+  font list and the opening picture are asked for one after another once the code is in (candidate 1).
+  `Figtree-Regular.ttf` is asked for twice, the second time answered "unchanged" (the Roboto alias in `pubspec.yaml`);
+  removing that was not tried.
 - Not looked at yet: memory over several games, and the app with a screen reader. Safari itself can be driven here
   (Playwright's WebKit), which no check does.
 - #370 looks fixed by #388 and is still open.
