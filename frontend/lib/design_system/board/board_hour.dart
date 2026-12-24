@@ -26,6 +26,9 @@ enum BoardHour {
 
   bool get painted => this == dusk || this == night;
 
+  /// The hour that comes after this one.
+  BoardHour get next => values[(index + 1) % values.length];
+
   /// The painted board, and the strip of roofs that stands before the moon.
   ArtImage plate(ArtSet art, BoardShape shape) => ArtImage(
     '${art.folder}/board/${name}_${shape.file}.webp',

@@ -78,8 +78,8 @@ class BoldNight extends ConsumerStatefulWidget {
   /// Holds the board at an hour (a test, a picture); null: dusk, then night.
   final BoardHour? hour;
 
-  /// Told when the board is up, and each time the light has changed and
-  /// everything on it stands still.
+  /// Told each time the board is up, the light has changed and everything on
+  /// it stands still ([BoardGround.onStill]).
   final VoidCallback? onStill;
 
   /// Where the viewer's own card is taken hold of.
@@ -107,6 +107,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
 
   /// The board has been drawn once since its pictures came.
   var _warm = false;
+
+  /// The light stands still.
+  var _still = false;
 
   /// Why the own card is open: a finger or a key on it, a tap, a result.
   var _held = false;
@@ -149,6 +152,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
   @override
   void didUpdateWidget(BoldNight old) {
     super.didUpdateWidget(old);
+    if (old.hour != widget.hour) _still = false;
     _friends = _inPlaces();
     if (old.prompt.stage != widget.prompt.stage) _opened = false;
     if ((widget.told && !old.told) || (widget.became && !old.became)) {
@@ -298,7 +302,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() => _warm = true);
-      if (widget.hour != null) widget.onStill?.call();
+      if (_still) widget.onStill?.call();
     });
   }
 
@@ -362,7 +366,10 @@ class _BoldNightState extends ConsumerState<BoldNight>
           setState(() => _grounded = true);
           _warmed();
         },
-        onStill: widget.onStill,
+        onStill: () {
+          _still = true;
+          if (_up && _warm) widget.onStill?.call();
+        },
       ),
       if (pictures != null) ...[
         ..._others(places, pictures),

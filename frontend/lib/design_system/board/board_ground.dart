@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
@@ -109,7 +110,8 @@ class BoardGround extends StatefulWidget {
   /// Told once, when the first hour's pictures are unpacked.
   final VoidCallback? onReady;
 
-  /// Told each time an hour has come and everything stands still.
+  /// Told each time an hour has come, everything stands still and the next
+  /// hour's pictures, if it has any, are in.
   final VoidCallback? onStill;
 
   static const moonGoes = Duration(milliseconds: 900);
@@ -147,7 +149,11 @@ class _BoardGroundState extends State<BoardGround>
   );
 
   LightPictures? _now;
+
+  /// The next light, drawn unseen from the moment it is in.
   LightPictures? _coming;
+  Future<LightPictures>? _reading;
+  BoardHour? _readingHour;
   ui.Image? _moonPicture;
   ui.Image? _lantern;
   ui.Image? _glow;
@@ -197,6 +203,59 @@ class _BoardGroundState extends State<BoardGround>
     return LightPictures(plate, roofs);
   }
 
+  /// The pictures of [hour], read once however often they are asked for, until
+  /// they are the board's ([_coming]) or let go of ([_letGo]).
+  Future<LightPictures> _readFor(BoardHour hour) {
+    if (_readingHour != hour) {
+      _letGo();
+      _readingHour = hour;
+      _reading = _pictures(hour);
+    }
+    return _reading!;
+  }
+
+  void _letGo() {
+    final reading = _reading;
+    _reading = null;
+    _readingHour = null;
+    _coming = null;
+    unawaited(reading?.then((pictures) => pictures.dispose()));
+  }
+
+  /// Takes the next hour's pictures in while everything stands still, so its
+  /// change begins with nothing to read.
+  Future<void> _ahead() async {
+    final turn = _turn;
+    if (_shown.next.painted) {
+      final next = await _readFor(_shown.next);
+      if (!mounted || turn != _turn) return;
+      setState(() {
+        _coming = next;
+        _light.value = 0;
+      });
+      await _shownOnce();
+    }
+    if (mounted && turn == _turn) widget.onStill?.call();
+  }
+
+  /// The next frame, drawn and on the page: only then are the pictures in it
+  /// the screen's. Two are asked for, since the first may be dropped for the
+  /// second; where nobody tells of drawn frames, a moment later is enough.
+  Future<void> _shownOnce() async {
+    final shown = Completer<void>();
+    void told(List<FrameTiming> _) {
+      if (!shown.isCompleted) shown.complete();
+    }
+
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    SchedulerBinding.instance.addTimingsCallback(told);
+    final late = Timer(const Duration(milliseconds: 400), () => told(const []));
+    await shown.future;
+    late.cancel();
+    SchedulerBinding.instance.removeTimingsCallback(told);
+  }
+
   Future<void> _begin() async {
     final turn = ++_turn;
     final folder = '${context.skin.art.folder}/board';
@@ -225,21 +284,18 @@ class _BoardGroundState extends State<BoardGround>
       _from = _shown;
     });
     if (first) widget.onReady?.call();
-    if (widget.hour != _shown && widget.hour.painted) await _go(widget.hour);
+    await (widget.hour != _shown && widget.hour.painted
+        ? _go(widget.hour)
+        : _ahead());
   }
 
   Future<void> _go(BoardHour hour) async {
     if (_now == null) return;
     final turn = ++_turn;
-    final LightPictures coming;
-    try {
-      coming = await _pictures(hour);
-    } on Object {
-      return;
-    }
-    if (!mounted || turn != _turn) return coming.dispose();
+    final ready = _coming != null && _readingHour == hour;
+    final coming = await _readFor(hour);
+    if (!mounted || turn != _turn) return;
     final still = MediaQuery.disableAnimationsOf(context);
-    final old = _coming;
     setState(() {
       _from = _shown;
       _shown = hour;
@@ -247,9 +303,7 @@ class _BoardGroundState extends State<BoardGround>
       _moon.value = still ? 1 : 0;
       _light.value = still ? 1 : 0;
     });
-    // Its first frame draws the coming pictures unseen.
-    await WidgetsBinding.instance.endOfFrame;
-    old?.dispose();
+    if (!ready) await _shownOnce();
     if (!mounted || turn != _turn) return;
     if (!still) {
       try {
@@ -264,6 +318,8 @@ class _BoardGroundState extends State<BoardGround>
     setState(() {
       _now = coming;
       _coming = null;
+      _reading = null;
+      _readingHour = null;
       _from = hour;
     });
     await WidgetsBinding.instance.endOfFrame;
@@ -276,16 +332,15 @@ class _BoardGroundState extends State<BoardGround>
         return;
       }
     }
-    if (mounted && turn == _turn) widget.onStill?.call();
+    if (mounted && turn == _turn) await _ahead();
   }
 
   void _drop() {
     _now?.dispose();
-    _coming?.dispose();
+    _letGo();
     _moonPicture?.dispose();
     _lantern?.dispose();
     _glow?.dispose();
-    _coming = null;
   }
 
   @override
