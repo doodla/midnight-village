@@ -55,9 +55,6 @@ The build and its flags name its folder and are in its stamp; headers are not, s
 The wasm build draws on a thread of its own (the drawing thread). causes.py prints
 `drawing thread busy N ms: ...` for each moment and its worst frame (JSON `worker_busy_ms`, `worker_kinds_ms`);
 a build without one says "no drawing thread", and a moment the trace does not cover says "NOT IN THE TRACE".
-First traced run of the wasm build (4x, 4 Dec 2026): the game reaches "Play again -> 02". At rest a frame costs the
-main thread 22 to 54 ms and the drawing thread 160 to 316 ms, nine tenths of it blocked on the graphics process
-(the lab's software drawing, so not a phone's number).
 
 ### What the lab can and cannot say
 
@@ -89,11 +86,8 @@ mark is already gone then, so the screen is empty for that long.
 Not in these numbers: HTTP/2, setting up the connection, a slowed drawing thread.
 The same runs two hours later, on a busier machine, were 10 to 60% slower: compare only runs taken in turns.
 
-**An opening's length, before and after 24 Dec.** Until then the wait for a gap never came on these two screens (their
-caret asks for a frame every 0.5 s), so each opening was 28 to 30 s long, about 18 s of it a screen at rest. The times on this page
-that say when a screen is there (`content_ms`) and the worst frames mean the same before and after; an opening's length,
-its frames and its share of frames over 16 ms do not compare across that day. The first run with the new end
-(24 Dec, untraced): the join screen 11.3 s, screen 01 10.2 s, each as long as its `content_ms`.
+An opening's length, frames and share of frames over 16 ms do not compare with numbers from before 24 Dec (the bench
+then waited 18 s more on a screen at rest); `content_ms` and the worst frames do.
 
 ## In a game
 
@@ -104,7 +98,7 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
   night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
 - **The main thread does not wait on graphics in a game**: the drawing thread does (nine tenths of its time, the lab's software drawing).
 - **What a step costs the main thread** (traced, ms of work; paint = issuing the drawing, torn = torn paper's share of it),
-  measured before a torn piece at rest was kept as one drawing ("Ranked causes", 1).
+  measured before a torn piece at rest was kept as one drawing (round 1 of `docs/dev/loop-perf.md`).
   Build and layout overlap, since some of the screen is built inside layout:
 
 | step | all | build | layout | paint | torn |
@@ -128,16 +122,4 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 - **A touch to the first change on screen**: 0.3 to 0.75 s on most taps at 4x. Part is the lab's drawing: not a phone's number.
 - **Memory**: the script heap peaks at 50 MB in one game; skwasm's own memory and several games in a row are not measured yet.
 
-## Ranked causes
-
-1. **The deal's paint**: 1.3 of its 3.2 s, half of it torn paper sent again, call by call, on every frame. Since then a torn
-   piece that holds still is kept as one drawing (`TornPaper`): the app's frame work in the deal went from
-   2419 ms (2184 to 2565) to 1052 ms (976 to 1185), 3 runs a side, 4x. The drawing thread's work and the time to a tap's first change did not move.
-2. **Opening**: on a first visit about 8 s of download in the bench (about 4 to 5 s for a player, by arithmetic: "Opening
-   the app"), then about 2 s of processor work at 4x until the first screen is there.
-3. **A tap builds and draws its whole screen again**: set-up 0.7 to 0.9 s a tap, its worst frame 150 to 330 ms.
-4. **Screen changes**: 1.0 to 1.7 s of work each, spread over build, layout, paint and picture decoding.
-5. **Text is measured again** on each rebuild: 75 to 200 ms of most steps (163 of the 922 on set-up).
-
-Of the causes ranked on 3 Dec (the JavaScript build), the clock no longer redraws its screen and the main thread
-no longer waits on graphics; a torn piece's edge is cut once, and the piece is sent call by call only while it moves or changes.
+What to do about them, dearest first: `docs/dev/loop-perf.md`, "Candidates".

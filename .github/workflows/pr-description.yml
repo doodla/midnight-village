@@ -38,13 +38,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install just
-        uses: extractions/setup-just@v4
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.12"
+
+      - name: Install just
+        uses: ./.github/actions/install-just
 
       # Every line the description needs is named in one run, so one edit fixes them all.
       - name: The description says what it must
