@@ -206,7 +206,7 @@ void main() {
         RoleCopy.winsLabel,
         RoleCopy.minionWins,
       ], reason: 'she never had the Minion\'s card to read');
-      expect(page.notes, ['You copied Dev.']);
+      expect(page.notes, isEmpty);
     });
 
     test('at the talk: My night says it in the past', () {

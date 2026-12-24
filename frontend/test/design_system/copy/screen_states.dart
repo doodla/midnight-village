@@ -83,49 +83,57 @@ const _village = [RoleCopy.villageWins, RoleCopy.villageNoWerewolf];
 final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     prompt.name: (prompt, [prompt.instruction]),
-  for (final (role, lines) in _roleTexts())
+  for (final role in RoleId.values)
     'became ${role.displayName}': (
       _followUpOf(role),
       [
         NightCopy.youAreNow,
-        for (final l in lines)
-          if (l.text != RoleCopy.shared) l.text,
-        NightCopy.copied,
+        if (_followUpOf(role).instruction != NightCopy.noChoice)
+          _followUpOf(role).instruction,
+        for (final part in RoleText.of(role).parts)
+          if (part.label != RoleCopy.nightLabel ||
+              _followUpOf(role).instruction == NightCopy.noChoice &&
+                  !part.lines.contains(RoleCopy.sleep)) ...[
+            part.label,
+            ...part.lines,
+          ],
       ],
     ),
   for (final (key, wins, lines) in [
-    ('Seer', _village, [NightCopy.copied, SawCopy.seerPlayer]),
-    ('Seer, center', _village, [NightCopy.copied, SawCopy.seerCenter]),
-    ('Troublemaker', _village, [NightCopy.copied, SawCopy.swapped]),
-    ('nothing', _village, [NightCopy.copied, SawCopy.didNothing]),
-    ('Werewolves', [RoleCopy.werewolfWins], [NightCopy.copied]),
+    ('Seer', _village, [SawCopy.seerPlayer]),
+    ('Seer, center', _village, [SawCopy.seerCenter]),
+    ('Troublemaker', _village, [SawCopy.swapped]),
+    ('nothing', _village, [SawCopy.didNothing]),
+    ('Werewolves', [RoleCopy.werewolfWins], <Object>[]),
     (
       'Lone Werewolf, looked',
       [RoleCopy.werewolfWins],
-      [
-        NightCopy.werewolves,
-        NightCopy.onlyYou,
-        NightCopy.copied,
-        SawCopy.centerLook,
-      ],
+      [NightCopy.werewolves, NightCopy.onlyYou, SawCopy.centerLook],
     ),
-    ('Minion', [RoleCopy.minionWins], [NightCopy.copied]),
+    ('Minion', [RoleCopy.minionWins], <Object>[]),
     (
       'Minion, none',
       [RoleCopy.minionNoWerewolf],
-      [NightCopy.werewolves, NightCopy.noOne, NightCopy.copied],
+      [NightCopy.werewolves, NightCopy.noOne],
     ),
-    ('Masons', _village, [NightCopy.copied]),
-    (
-      'Mason alone',
-      _village,
-      [NightCopy.masons, NightCopy.onlyYou, NightCopy.copied],
+    ('Masons', _village, <Object>[]),
+    ('Mason alone', _village, [NightCopy.masons, NightCopy.onlyYou]),
+  ]) ...{
+    'became, looked for by the server, $key': (
+      _promptOf('villager'),
+      [
+        NightCopy.youAreNow,
+        RoleCopy.winsLabel,
+        ...wins,
+        NightCopy.copied,
+        ...lines,
+      ],
     ),
-  ])
     'became, then $key': (
       _promptOf('villager'),
       [NightCopy.youAreNow, RoleCopy.winsLabel, ...wins, ...lines],
     ),
+  },
   for (final line in [SawCopy.robbed, SawCopy.drunk])
     'became, her card moved: $line': (
       _promptOf('villager'),

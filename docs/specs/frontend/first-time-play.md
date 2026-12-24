@@ -325,8 +325,10 @@ nothing: a late tap never lands in the next stage.
   waits for the close. The Doppelganger's look opens it too, even when the look timed out; a new turn of the same
   window leaves it open.
 - **The Doppelganger's card is one card for every copy:** the art, `NightCopy.youAreNow`, the role as the biggest
-  word, how she wins, her team, whom she copied. It never covers the clock. Once her own turn has moved her card
-  (Robber, Drunk) it says which card she took and whose she copied, never what she is now.
+  word, what to do now while it is her turn (larger, first under the name), how she wins, her team. A sleeper's
+  "Night" row is left out: the board says it. Whom she copied is said here only when the server picked for her; My
+  night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
+  card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
   window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.

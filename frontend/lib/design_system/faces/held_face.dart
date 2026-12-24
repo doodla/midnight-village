@@ -98,9 +98,9 @@ class HeldFace extends StatelessWidget {
   /// portrait gives up more, so the pages stay at the reading floor.
   static const minStackedPortraitShare = 0.35;
 
-  /// The same on a face with [FacePage.notes], which never covers the screen's
+  /// The same on a face with [FacePage.rows], which never covers the screen's
   /// clock: its art gives up the most before its words are set smaller.
-  static const minNotedPortraitShare = 0.3;
+  static const minClockedPortraitShare = 0.3;
 
   /// Faces cap their own text scale.
   static const maxTextScale = 1.6;
@@ -238,8 +238,8 @@ class _ContentState extends State<_Content> {
           child: _PortraitOverWords(
             height: widget.height,
             fill: widget.fill,
-            least: widget.page.notes.isNotEmpty
-                ? HeldFace.minNotedPortraitShare
+            least: widget.page.rows != null
+                ? HeldFace.minClockedPortraitShare
                 : widget.more.isEmpty
                 ? HeldFace.minPortraitShare
                 : HeldFace.minStackedPortraitShare,
@@ -305,12 +305,19 @@ class _Words extends StatelessWidget {
                 team: page.team,
                 style: name.copyWith(color: ink),
               ),
+            if (page.now case final now?)
+              BalancedText(
+                now,
+                style: (compact ? type.bodyStrong : type.title).copyWith(
+                  color: ink,
+                ),
+              ),
             if (page.rules case final rules?)
               RoleRules(
                 rules,
                 body: body.copyWith(color: ink),
                 compact: compact,
-                only: page.wins,
+                rows: page.rows,
                 shared: page.lines.contains(RoleCopy.shared),
               )
             else

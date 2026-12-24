@@ -49,7 +49,8 @@ class FacePage {
     this.team,
     this.told,
     this.rules,
-    this.wins,
+    this.rows,
+    this.now,
     this.mates,
     this.notes = const [],
   });
@@ -74,8 +75,12 @@ class FacePage {
   /// (which carry the same words, for a screen reader).
   final RoleText? rules;
 
-  /// The one row of [rules] shown, when the night has made the others past.
-  final RolePart? wins;
+  /// The rows of [rules] shown, when some are past, said elsewhere on the
+  /// screen, or said by [now]. Null: all of them, and the shared line.
+  final List<RolePart>? rows;
+
+  /// What to do now, while a clock runs: first under the name, and larger.
+  final String? now;
 
   /// The others of the team told for the role [name] says, under its text.
   final FaceTeam? mates;
@@ -89,6 +94,7 @@ class FacePage {
     ?told?.spoken,
     ?tag,
     ?name,
+    ?now,
     ...lines,
     ?mates?.spoken,
     ...notes,
@@ -385,6 +391,7 @@ sealed class WindowOneResult {
     return CopiedResult._(
       name: look['target_name'] as String,
       role: serverRole(look['copied_role']),
+      chose: look['nothing_chosen'] != true,
       followUp: entries.length > 1 ? NightResult.fromEntry(entries[1]) : null,
     );
   }
@@ -394,10 +401,18 @@ sealed class WindowOneResult {
 }
 
 final class CopiedResult extends WindowOneResult {
-  const CopiedResult._({required this.name, required this.role, this.followUp});
+  const CopiedResult._({
+    required this.name,
+    required this.role,
+    required this.chose,
+    this.followUp,
+  });
 
   final String name;
   final RoleId role;
+
+  /// She picked whom to copy; false when the server did, out of time.
+  final bool chose;
 
   /// A one-line result: window 1's follow-ups are the Seer's, the Robber's,
   /// the Troublemaker's and the Drunk's.
@@ -479,11 +494,13 @@ class FaceContent {
 
   /// "You" for the rest of the night once the Doppelganger's look has come
   /// back: the role she is now, one layout for every role: its art, "You are
-  /// now", its name, how she wins (and what it does at night while she has
-  /// still to do it), the others of a team told for it, then whom she copied
-  /// and what her turn showed ([saw]: window 2's result, else her
-  /// follow-up's). A card her turn moved is no longer hers: the face is the
-  /// result's, and names no role as her own.
+  /// now", its name, what she can do now while it is her turn, how she wins
+  /// (and what the role does later tonight; a sleeper's row is left out: the
+  /// board says it), the others of a team told for it, then what her turn
+  /// showed ([saw]: window 2's result, else her follow-up's). Whom she copied
+  /// is said only when she did not pick them; My night always says it. A card
+  /// her turn moved is no longer hers: the face is the result's, and names no
+  /// role as her own.
   factory FaceContent.became(
     CopiedResult look,
     NightPrompt prompt, {
@@ -513,14 +530,22 @@ class FaceContent {
     final mates = alone || result is LoneWerewolfResult
         ? const FaceTeam.werewolves([])
         : result?.told;
+    final now = result == null && prompt != NightPrompt.noChoice
+        ? prompt.instruction
+        : null;
     // Which of the Minion's two lines is hers: Werewolves to win with, or none.
-    final wins = mates == null && result == null
-        ? null
-        : result is MinionResult
+    final wins = result is MinionResult
         ? RolePart(text.wins.label, [
             result.names.isEmpty ? text.wins.lines.last : text.wins.lines.first,
           ])
         : text.wins;
+    final later = now == null && mates == null && result == null;
+    final rows = [
+      if (later)
+        for (final part in text.parts)
+          if (part != text.wins && !part.lines.contains(RoleCopy.sleep)) part,
+      wins,
+    ];
     // A card she saw has its portrait; anything else is a line.
     final seen = result is SeerPlayerResult || result is SeerCenterResult;
     return FaceContent([
@@ -530,17 +555,14 @@ class FaceContent {
         tag: NightCopy.youAreNow,
         team: text.team,
         lines: [
-          for (final part in wins == null ? text.parts : [wins]) ...[
-            part.label,
-            ...part.lines,
-          ],
+          for (final part in rows) ...[part.label, ...part.lines],
         ],
         rules: text,
-        wins: wins,
+        rows: rows,
+        now: now,
         mates: mates,
         notes: [
-          if (alone) prompt.instruction,
-          NightCopy.copied.fill({'name': look.name}),
+          if (!look.chose) NightCopy.copied.fill({'name': look.name}),
           if (result is LoneWerewolfResult)
             ...result.lines.skip(1)
           else if (result != null && mates == null && !seen)
