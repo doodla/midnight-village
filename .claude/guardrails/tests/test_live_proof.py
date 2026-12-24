@@ -9,6 +9,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -351,20 +352,64 @@ class TheShortWay(ReleaseRepo):
     def main_before(self, merge: str) -> str:
         return self.sh("rev-parse", f"{merge}^")
 
-    def test_a_live_check_that_was_cut_off_or_run_by_hand_opens_nothing(self):
-        live = self.squash(self.pull(5, {"backend/apps/a.py": "2\n"}))
+    def test_a_live_check_cut_off_not_due_or_by_hand_never_mends_a_failed_one(self):
+        self.broken()
+        live = self.squash(self.pull(6, {"backend/apps/b.py": "2\n"}))
         self.go_live(live, "server")
         self.github.check(live, "push", "main")
+        _, merge = self.one({"backend/apps/c.py": "new\n"})
         run = self.github.live_check(live, "cancelled")
-        _, merge = self.one({"backend/apps/b.py": "new\n"})
         self.doubt(merge, "broken game")
         run.update(conclusion="success", event="workflow_dispatch")
         self.doubt(merge, "broken game")
         run.update(event="push")
+        (_, tried) = self.github.jobs[run["id"]]
+        tried["conclusion"] = "skipped"
+        self.doubt(merge, "broken game")
+        for strange in ("neutral", "cancelled", None):
+            tried["conclusion"] = strange
+            self.doubt(merge, "Live game works after the merge")
+        tried["conclusion"] = "success"
         self.ask(merge)
         run = self.github.live_check(live, "failure")
         run.update(event="workflow_dispatch")
         self.doubt(merge, "broken game")
+
+    def test_a_red_live_check_run_again_and_cut_off_is_not_forgotten(self):
+        bad = self.broken()
+        _, merge = self.one({"backend/apps/c.py": "new\n"})
+        (run,) = [r for r in self.runs(bad) if r["conclusion"] == "failure"]
+        for status, conclusion in (
+            ("queued", None),
+            ("in_progress", None),
+            ("completed", "cancelled"),
+        ):
+            with self.subTest(status, ended=conclusion):
+                run.update(run_attempt=2, status=status, conclusion=conclusion)
+                self.doubt(merge, "broken game")
+
+    def test_a_try_that_passed_off_mains_line_opens_nothing(self):
+        aside = self.pull(8, {"docs/x.md": "1\n"})["head"]["sha"]
+        _, merge = self.one()
+        self.github.live_check(aside)
+        self.doubt(merge, "broken game")
+
+    def test_releases_without_a_try_go_on_up_to_the_most_there_may_be(self):
+        most = mock.patch.object(live_proof, "AT_MOST", 2)
+        most.start()
+        self.addCleanup(most.stop)
+        for number in (5, 6, 7):
+            live = self.squash(self.pull(number, {"backend/apps/a.py": f"{number}\n"}))
+            self.go_live(live, "server")
+            self.github.check(live, "push", "main")
+            self.github.live_check(live, tried="skipped")
+            _, merge = self.one({"backend/apps/b.py": f"{number}\n"})
+            if number < 7:
+                self.ask(merge)
+            else:
+                self.doubt(merge, "broken game")
+            self.github.pulls.pop()
+            self.sh("push", "-qf", "origin", f"{live}:main")
 
     def test_a_way_back_across_a_migration_waits(self):
         name = "backend/apps/core/migrations/0099_x.py"

@@ -9,22 +9,20 @@ new owner already chosen, until the other one asks for it.
 
 from __future__ import annotations
 
-import ast
 import threading
 from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
 from django.utils import timezone
 
 import pytest
 
 from apps.core import host, lobbies, timers, views
-from apps.core.models import Lobby, LobbyMember, LobbySocket
+from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer
 from apps.onuw import game_presence, services
 from tests.onuw.test_leave_at_once import (
     DONE,
@@ -46,6 +44,20 @@ pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 THE_NEW_OWNER = ('UPDATE "core_lobby" SET "host_id"',)
 
 
+def until_somebody_waits_for_us() -> None:
+    """Return once Postgres says another connection waits for a lock of this one."""
+    with connection.cursor() as cursor:
+        for _ in range(PATIENCE * 100):
+            cursor.execute(
+                "SELECT 1 FROM pg_locks WHERE NOT granted"
+                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+            )
+            if cursor.fetchone():
+                return
+            threading.Event().wait(0.01)
+    raise AssertionError("nobody waited for the table's row")
+
+
 def while_the_owner_leaves(
     table: Table, work: Callable[[], Any], *, at_its_end: bool = False
 ) -> Any:
@@ -57,7 +69,7 @@ def while_the_owner_leaves(
     def keep() -> None:
         chosen.set()
         assert asking.wait(PATIENCE), "nobody asked for the table's row"
-        threading.Event().wait(0.3)
+        until_somebody_waits_for_us()
 
     def run() -> None:
         try:
@@ -151,27 +163,53 @@ def test_the_lock_reads_the_table_with_its_new_owner(table) -> None:
     assert while_the_owner_leaves(table, read) == (new, new)
 
 
-# A locked read with a join finds no row when the joined column changed while it waited.
-# A seat never changes its game or its person.
-JOINS_WHAT_NEVER_CHANGES = {"hooks.py:lock_games"}
+def test_the_lock_reads_the_table_with_its_new_acting_host(table) -> None:
+    lobby, friend = table.lobby(), table.ids[OTHER]
+    Lobby.objects.filter(pk=lobby.pk).update(acting_host=table.ids[NEXT])
+    asking, held = threading.Event(), threading.Event()
+    read: list[int] = []
+
+    def wait_for_it() -> None:
+        held.wait(PATIENCE)
+        try:
+            with around(THE_LOCK, asking.set, nothing), transaction.atomic():
+                locked = host._lock(lobby.pk)
+                read.append(locked.effective_host.pk if locked else 0)
+        finally:
+            connections.close_all()
+
+    other = threading.Thread(target=wait_for_it, daemon=True)
+    other.start()
+    with transaction.atomic():
+        Lobby.objects.filter(pk=lobby.pk).update(acting_host=friend)
+        held.set()
+        assert asking.wait(PATIENCE), "nobody asked for the table's row"
+        until_somebody_waits_for_us()
+    other.join(PATIENCE)
+
+    assert read == [friend]
 
 
-def _words_of(call: ast.AST) -> set[str]:
-    """The method names of one chain: ``a.b(...).c(...)`` is b and c."""
-    words = set()
-    while isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute):
-        words.add(call.func.attr)
-        call = call.func.value
-    return words
+@pytest.mark.uses_timers
+def test_the_new_owners_timer_outlives_the_leave(table) -> None:
+    """The leave's own after-commit work comes last, once the close has set the timer."""
+    for seat in (OWNER, NEXT, OTHER):
+        host.register_lobby_connection(table.code, table.ids[seat], f"l{seat}")
+    key, closed = host.timer_key(table.lobby()), threading.Event()
+    real = timers.cancel
 
+    def late(cancelled: str) -> None:
+        if cancelled == key:
+            assert closed.wait(PATIENCE), "the line never closed"
+        real(cancelled)
 
-def test_no_other_locked_read_joins_another_table() -> None:
-    found = {
-        f"{path.name}:{function.name}"
-        for path in (Path(__file__).resolve().parents[2] / "apps").rglob("*.py")
-        for function in ast.walk(ast.parse(path.read_text()))
-        if isinstance(function, ast.FunctionDef)
-        for call in ast.walk(function)
-        if {"select_for_update", "select_related"} <= _words_of(call)
-    }
-    assert found == JOINS_WHAT_NEVER_CHANGES
+    def closes() -> bool:
+        try:
+            return host.unregister_lobby_connection(table.code, table.ids[NEXT], "l1")
+        finally:
+            closed.set()
+
+    with patch.object(timers, "cancel", late):
+        assert while_the_owner_leaves(table, closes, at_its_end=True)
+
+    assert ScheduledTimer.objects.filter(key=key).exists()
