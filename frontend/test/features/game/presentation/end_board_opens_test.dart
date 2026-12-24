@@ -100,16 +100,29 @@ void main() {
 
   testWidgets('the tables of six, seven and eight where names or votes were '
       'hidden open with every card whole at $_tall, for the host and a '
-      'guest', (tester) async {
+      'guest, and only the votes no name has room for under the foot', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = _tall;
     addTearDown(tester.view.reset);
     for (final (name, results, players, votes) in [
-      ('6 four and two', endSixFourAndTwo(), 6, true),
-      ('7 four and three', endSevenFourAndThree(), 7, false),
-      ('7 six votes', endSevenSixVotes(), 7, true),
-      ('7 six for no one', endSevenNoOne(), 7, true),
-      ('8 one hanged', _tables(8)['8 one-hanged']!, 8, true),
+      ('6 four and two', endSixFourAndTwo(), 6, <String>[]),
+      ('7 four and three', endSevenFourAndThree(), 7, ['Eve for Bea']),
+      ('7 six votes', endSevenSixVotes(), 7, <String>[]),
+      ('7 six for no one', endSevenNoOne(), 7, <String>[]),
+      (
+        '8 one hanged',
+        _tables(8)['8 one-hanged']!,
+        8,
+        ['Cal for Bea', 'Dan for Bea', 'Fay for Bea', 'Gil for Bea'],
+      ),
+      (
+        '8 one hanged, a card moved',
+        _tables(8)['8 one-hanged-moved']!,
+        8,
+        <String>[],
+      ),
     ]) {
       for (final host in [true, false]) {
         final why = '$name, ${host ? 'host' : 'guest'}';
@@ -122,7 +135,7 @@ void main() {
         );
         final plan = drawnPlan(tester);
         expect(cardsOutOfView(plan), isEmpty, reason: why);
-        if (votes) expect(votesOutOfView(plan), isEmpty, reason: why);
+        expect(votesOutOfView(plan), votes, reason: why);
       }
     }
   });

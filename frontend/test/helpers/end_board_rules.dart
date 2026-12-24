@@ -156,21 +156,21 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 }
 
 /// The opening rule. A board that does not scroll opens at its top. One that
-/// scrolls and can show every card whole, or every player's name with the
-/// hanged's cards, does, as far down as the votes ask and that allows: no vote,
-/// Werewolf or card of your own hides a name; and with every vote where only
-/// the air at the edges is in the way. Else it shows whole, above the foot's
-/// lip, the most of this list that some opening can: the hanged with what hangs
-/// on them, the living Werewolves and your card; the same without your card;
-/// with fewer of the Werewolves (those nearest the hanged stay) and your card,
-/// then without it; the hanged with what hangs on them and your card; the
-/// hanged with what hangs on them; the hanged's cards with the top of each
-/// one's first tag ([_firstTagCut]); the hanged's cards; the same three of the
-/// vote's dead alone. Opened down the board at all it has a card cut by the
-/// eave, at least [EndMetrics.cutLeast] of it showing (more above), wherever an
-/// opening that shows the same has one to cut. Where none has, who voted for
-/// whom still comes first, then the hanged's cards; and there the votes whole
-/// on the vote's dead come before the Hunter's pick with votes cut.
+/// scrolls and can show every player's name with the hanged's cards and the top
+/// of their votes does: with the most of the votes whole that any such opening
+/// has, then the most cards, then the clear air at the edges, and as high as
+/// that allows. Else it shows whole, above the foot's lip, the most of this
+/// list that some opening can: the hanged with what hangs on them, the living
+/// Werewolves and your card; the same without your card; with fewer of the
+/// Werewolves (those nearest the hanged stay) and your card, then without it;
+/// the hanged with what hangs on them and your card; the hanged with what hangs
+/// on them; the hanged's cards with the top of each one's first tag
+/// ([_firstTagCut]); the hanged's cards; the same three of the vote's dead
+/// alone. Opened down the board at all it has a card cut by the eave, at least
+/// [EndMetrics.cutLeast] of it showing (more above), wherever an opening that
+/// shows the same has one to cut. Where none has, who voted for whom still
+/// comes first, then the hanged's cards; and there the votes whole on the
+/// vote's dead come before the Hunter's pick with votes cut.
 void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final top = plan.initialScroll;
   final most = plan.boardHeight - plan.viewHeight;
@@ -199,7 +199,7 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       r.top >= s + EndMetrics.clear - slack &&
       r.bottom <=
           s + plan.viewHeight - EndMetrics.lip - EndMetrics.clear + slack;
-  // Some opening shows all of [boxes], a card cut by the eave or at the top:
+  // The openings that show all of [boxes], a card cut by the eave or at the top:
   // every half pixel is tried, and every one at which an edge meets a box, a
   // name or a card, however narrow the room between them.
   final edges = {
@@ -212,27 +212,24 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       c.leaned.bottom - EndMetrics.cutLeast,
     ],
   };
-  bool canShow(List<Rect> boxes, {bool uncut = false}) {
-    for (final s in [
-      for (var s = 0.0; s < most; s += 0.5) s,
-      most,
-      for (final s in [
-        ...edges,
-        for (final r in boxes) ...[
-          r.top - EndMetrics.clear,
-          r.bottom + EndMetrics.clear - seen,
-        ],
-      ])
-        if (s > 0 && s < most) s,
-    ]) {
-      if ((s == 0 || uncut || cutAt(s)) &&
-          wholeNames(s) &&
-          boxes.every((r) => inView(s, r, slack: 0))) {
-        return true;
-      }
-    }
-    return false;
-  }
+  Iterable<double> showing(List<Rect> boxes, {bool uncut = false}) =>
+      [
+        for (var s = 0.0; s < most; s += 0.5) s,
+        most,
+        for (final s in [
+          ...edges,
+          for (final r in boxes) ...[
+            r.top - EndMetrics.clear,
+            r.bottom + EndMetrics.clear - seen,
+          ],
+        ])
+          if (s > 0 && s < most) s,
+      ].where(
+        (s) =>
+            (s == 0 || uncut || cutAt(s)) &&
+            wholeNames(s) &&
+            boxes.every((r) => inView(s, r, slack: 0)),
+      );
 
   final first = plan.cards.map((c) => c.nameRect.top).reduce(math.min);
   final cut = top <= first || cutAt(top);
@@ -243,53 +240,78 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   }
   final voted = hanged.where((c) => !c.pickedByHunter);
   final firstTags = [...voted.expand(_firstTagCut)];
-  final everyCard = [for (final c in plan.cards) c.leaned, ...firstTags];
   final everyName = [
-    ...firstTags,
+    // Clear of the lip's shadow, as [votesOutOfSight] counts it.
+    for (final r in firstTags)
+      Rect.fromLTRB(r.left, r.top, r.right, r.bottom + EndMetrics.clear),
     ...hanged.map((c) => c.leaned),
     for (final c in plan.cards)
       if (!c.noOne) c.nameRect,
   ];
-  // Whole in the window at scroll [s], with no air to spare.
-  bool whole(double s, Rect r) =>
-      r.top >= s - 0.01 && r.bottom <= s + seen + 0.01;
-  for (final everyone in [everyCard, everyName]) {
-    final withVotes = [...everyone, ...hanged.map((c) => c.reach)];
-    if ([
-      for (var s = 0.0; s < most; s += 0.5) s,
+  // How many of [boxes] are whole in the window at scroll [s].
+  int whole(double s, Iterable<Rect> boxes, {double slack = 0}) => boxes
+      .where((r) => r.top >= s - slack && r.bottom <= s + seen + slack)
+      .length;
+  final votes = [for (final c in hanged) ...c.tags.map((t) => t.rect)];
+  final all = [for (final c in plan.cards) c.leaned];
+  final open = [
+    for (final s in [
+      for (var s = 0.0; s < most; s += 0.25) s,
       most,
-      for (final r in withVotes) ...[r.top, r.bottom - seen],
-    ].any(
-      (s) =>
-          s >= 0 &&
+      for (final r in [...everyName, ...votes, ...all]) ...[
+        r.top,
+        r.bottom - seen,
+      ],
+    ])
+      if (s >= 0 &&
           s <= most &&
           wholeNames(s) &&
-          withVotes.every((r) => whole(s, r)),
-    )) {
-      expect(
-        withVotes.every((r) => whole(top, r)),
-        isTrue,
-        reason: '$name: it could show every name and every vote (at $top)',
-      );
-      return;
-    }
-    if (!canShow(everyone, uncut: true)) continue;
+          whole(s, everyName) == everyName.length)
+        s,
+  ];
+  final told = whole(top, votes, slack: 0.02);
+  if (open.isNotEmpty) {
     expect(
-      everyone.every((r) => inView(top, r)),
-      isTrue,
+      whole(top, everyName, slack: 0.02),
+      everyName.length,
       reason: '$name: it could show every name, and does not (at $top)',
     );
-    expect(
-      hanged.every((c) => inView(top, c.reach)) ||
-          ![for (var s = top + 1; s <= most; s += 0.5) s].any(
-            (s) =>
-                wholeNames(s) &&
-                everyone.every((r) => inView(s, r, slack: -0.01)),
-          ),
-      isTrue,
-      reason: '$name: it could show more of the votes (at $top)',
-    );
+    final shown = whole(top, all, slack: 0.02);
+    for (final s in open) {
+      final (t, c) = (whole(s, votes), whole(s, all));
+      expect(
+        t < told || t == told && c <= shown,
+        isTrue,
+        reason:
+            '$name: at $s it shows $t votes and $c cards, and it opens at '
+            '$top with $told and $shown',
+      );
+      bool airy(double at, double slack) => everyName.every(
+        (r) =>
+            r.top >= at + EndMetrics.clear - slack &&
+            r.bottom <= at + seen - EndMetrics.clear + slack,
+      );
+      if (s < top - 0.02 && t == told && c == shown) {
+        expect(
+          airy(top, 0.02) && !airy(s, 0),
+          isTrue,
+          reason: '$name: it shows as much higher up, at $s, not only at $top',
+        );
+      }
+    }
     return;
+  }
+  // No opening shows a vote more and still all of these that it shows.
+  final kept = [
+    for (final r in everyName)
+      if (whole(top, [r], slack: 0.02) == 1) r,
+  ];
+  for (final s in [for (var s = 0.0; s < most; s += 0.25) s, most]) {
+    expect(
+      whole(s, votes) <= told || !wholeNames(s) || whole(s, kept) < kept.length,
+      isTrue,
+      reason: '$name: at $s it shows more votes and hides no name (at $top)',
+    );
   }
   final you = plan.cards.firstWhere((c) => c.you);
   final yours = you.sealRect == null
@@ -330,15 +352,23 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     ('the hanged', cards, true),
     ('the vote\'s dead', [...voted.map((c) => c.leaned)], true),
   ]) {
-    final withCut = canShow(boxes);
-    if (!withCut && !(uncut && canShow(boxes, uncut: true))) continue;
+    final withCut = showing(boxes).isNotEmpty;
+    final ways = showing(boxes, uncut: !withCut);
+    if (ways.isEmpty || !withCut && !uncut) continue;
+    // The air and the eave's cut give way to a vote more, and to nothing else.
+    final gained = ways.every(
+      (s) =>
+          whole(s, votes, slack: 0.02) < told || whole(s, kept) < kept.length,
+    );
     expect(
-      boxes.every((r) => inView(top, r)),
+      boxes.every(
+        (r) => inView(top, r, slack: gained ? EndMetrics.clear + 0.02 : 0.5),
+      ),
       isTrue,
       reason: '$name: it could show $what whole, and does not (at $top)',
     );
     expect(
-      cut || !withCut,
+      cut || !withCut || gained,
       isTrue,
       reason: '$name: opened down the board with no card cut by the eave',
     );

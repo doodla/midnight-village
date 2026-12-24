@@ -75,8 +75,8 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
    close up in steps (`EndFit`) to fit a 360 x 780 phone where the hard rule lets them (the owner's wish); the line
    (3a) makes a few of them scroll a little. Where every player's name can stand in view with the hanged's cards and
-   the top of their votes, it opens so, as far down as the votes ask: no vote, Werewolf or own card hides a name, and
-   the air at the edges gives way before a vote does.
+   the top of their votes, it opens so, on the most of their votes, the highest of equals: no vote, Werewolf or own
+   card hides a name, and the air at the edges gives way before a vote does.
    Where they cannot, it opens showing the hanged, their votes, the living Werewolves and your own card, which gives
    way first; then the votes win, then the hanged cards. **No edge cuts through a name:** a card cut under its name,
    at the top edge or the foot, says there is more. Votes that do not fit under a whole hanged card are cut by the

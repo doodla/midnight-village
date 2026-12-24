@@ -106,7 +106,14 @@ void main() {
         _card(3, 150, 200, hanged: true, votes: 5),
       ];
       final at = openingOf(cards, null, view, 500);
-      expect(at, closeTo(208 + EndMetrics.clear - 146, 0.001));
+      // The first vote whole, no more than its top; the second would cost the
+      // pick's card.
+      expect(at, closeTo(cards[2].tags.first.rect.bottom - 146, 0.001));
+      expect(at, lessThanOrEqualTo(cards[1].leaned.top));
+      expect(
+        cards[2].tags[1].rect.bottom - 146,
+        greaterThan(cards[1].leaned.top),
+      );
     });
 
     test('the hanged card is whole though not even a cut tag fits', () {

@@ -139,8 +139,7 @@ void runEndOwnLineSweep(int part) {
           'not fit are cut by the foot, never out of sight',
           (tester) async {
             onPhone(tester, size);
-            final listed = _lost[(size, scale, host)] ?? const <String>{};
-            final lost = <String>{}, cut = <String>{}, outOfSight = <String>{};
+            final cut = <String>{}, outOfSight = <String>{};
             for (final MapEntry(key: name, value: results) in told.entries) {
               for (final (i, seat) in outcomeOf(results).seats.indexed) {
                 final why = '$name, ${seat.name}';
@@ -180,9 +179,7 @@ void runEndOwnLineSweep(int part) {
                     host: host,
                   ),
                 ).difference(_hangedSeen(drawnPlan(tester)));
-                lost.addAll(gone.map((what) => '$name: $what'));
                 for (final what in gone) {
-                  if (listed.contains('$name: $what')) continue;
                   expect(what, startsWith(_votesOn), reason: why);
                   expect(
                     _votesCostAName(
@@ -205,89 +202,9 @@ void runEndOwnLineSweep(int part) {
             }
             expect(cut, isEmpty);
             expect(outOfSight, isEmpty);
-            expect(lost, containsAll(listed));
           },
         );
       }
     }
   }
 }
-
-/// What the line does hide of the hanged as the board first rests, on each
-/// phone at each text size, for the host (true) and for a guest: the votes of
-/// these games only just fitted under their card without it (and any that give
-/// way to a name, [_votesCostAName]). The foot cuts the first of them, and a
-/// scroll shows the rest; the hanged card itself is never hidden.
-final _lost = <(Size, double, bool), Set<String>>{
-  (const Size(360, 640), 1.0, true): {'results_ten_moved: the votes on Jo'},
-  (const Size(360, 640), 1.0, false): {'results_ten_moved: the votes on Jo'},
-  (const Size(360, 640), 1.3, true): {
-    'results: the votes on Fin',
-    'results_doppelganger_drunk: the votes on Cleo',
-    'results_doppelganger_insomniac: the votes on Cleo',
-    'results_doppelganger_robber: the votes on Ana',
-    'results_hunter_chain: the votes on Fin',
-    'results_left: the votes on Fin',
-    'results_marked: the votes on Fin',
-    'results_practice: the votes on Scarecrow',
-    'results_tanner: the votes on Dev',
-    'results_tie: the votes on Dev',
-  },
-  (const Size(360, 640), 1.3, false): {
-    'results_doppelganger_troublemaker: the votes on Esme',
-    'results_minion_no_werewolves: the votes on Cleo',
-    'results_practice: the votes on Scarecrow',
-    'results_tanner_alone: the votes on Dev',
-    'results_ten_moved: the votes on Jo',
-    'results_tie: the votes on Dev',
-    'results_werewolves_win: the votes on Fin',
-  },
-  (const Size(360, 640), 1.6, true): {
-    'results_doppelganger: the votes on Cleo',
-    'results_five: the votes on Cleo',
-    'results_no_one_ties: the votes on Dev',
-    'results_practice: the votes on Scarecrow',
-    'results_three_players: the votes on Ana',
-  },
-  (const Size(360, 640), 1.6, false): {
-    'results_doppelganger: the votes on Cleo',
-    'results_five: the votes on Cleo',
-    'results_no_one_ties: the votes on Dev',
-    'results_practice: the votes on Scarecrow',
-    'results_three_players: the votes on Ana',
-  },
-  (const Size(360, 780), 1.3, false): {
-    'results: the votes on Fin',
-    'results_hunter_chain: the votes on Fin',
-    'results_left: the votes on Fin',
-    'results_marked: the votes on Fin',
-  },
-  (const Size(360, 780), 1.6, true): {
-    'results: the votes on Fin',
-    'results_hunter_chain: the votes on Fin',
-    'results_left: the votes on Fin',
-    'results_marked: the votes on Fin',
-    'results_tanner: the votes on Dev',
-    'results_tanner_alone: the votes on Dev',
-  },
-  (const Size(360, 780), 1.6, false): {
-    'results_doppelganger_drunk: the votes on Cleo',
-    'results_doppelganger_insomniac: the votes on Cleo',
-    'results_doppelganger_robber: the votes on Ana',
-    'results_doppelganger_troublemaker: the votes on Esme',
-    'results_minion_no_werewolves: the votes on Cleo',
-    'results_moved_dead_card: the votes on Ben',
-    'results_tanner_alone: the votes on Dev',
-    'results_tie: the votes on Dev',
-    'results_werewolves_win: the votes on Fin',
-  },
-  (const Size(390, 844), 1.6, true): {
-    'results_hunter_chain: the votes on Fin',
-    'results_ten_moved: the votes on Jo',
-  },
-  (const Size(390, 844), 1.6, false): {
-    'results: the votes on Fin',
-    'results_left: the votes on Fin',
-    'results_marked: the votes on Fin',
-  },
-};
