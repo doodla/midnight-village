@@ -590,15 +590,15 @@ final screens = <String, Screen>{
           button(EndCopy.playAgain),
         ],
       },
-      // The night moved your card: once ("You", names and faces, with one
-      // word: the middle's, or a third player's), or folded with how many
-      // swaps there were.
+      // The night moved your card: once (names and faces, with one word: the
+      // middle's, or another player's), or folded with how many swaps there
+      // were.
       for (final word in [EndCopy.middleCard, EndCopy.swapped])
         'your card moved once, $word': [
           text(EndCopy.hanged),
           headline(EndCopy.youWinVillage),
-          text(NightCopy.you),
           text(word),
+          text(EndCopy.youNow),
           button(EndCopy.whatHappened),
           button(EndCopy.leave),
           button(EndCopy.playAgain),
@@ -608,7 +608,7 @@ final screens = <String, Screen>{
           text(EndCopy.hanged),
           headline(EndCopy.youWinVillage),
           text(NightCopy.you),
-          if (count == EndCopy.swapCount) text(EndCopy.now),
+          text(EndCopy.now),
           text(count),
           button(EndCopy.whatHappened),
           button(EndCopy.leave),
