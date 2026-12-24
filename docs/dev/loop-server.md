@@ -11,6 +11,7 @@ before, and writes its line here.
 | 4 | A tap that worked is answered as done even when its message cannot be sent | 500, and "Not sent." on the phone | 200 or 201; phones catch up by the beat | Only the after-commit effects may send to a group (a test holds it). An exception noted in a tool is a fault nobody has listed. |
 | 5 | A Redis that connects and never answers costs one bounded wait | A deal 32.1 s; the app gives up at 10 s | 7.1 s; at most 8 s of waiting from one request | One limit served two jobs: silence is normal for a listener, a fault for a send. Limit what one request waits in all, and measure the table that sends the most. |
 | 6 | A phone notices a dead line sooner: a frame every 5 s, the database work still every 15 | Noticed after 37.0 s | 12.0 s | One rhythm served two jobs. Two of the app's limits follow the pace: a line is reopened after more than 6 s of quiet, and an opening tried again after 12.5 s. |
+| 7 | A server told to stop ends, with sockets open | Since round 1, with 8 sockets open, it never ended (still running at 20 s) | 0.7 to 0.9 s, 1.6 to 1.8 s with a silent Redis; a tap still being answered then can hold it for 8 s at most | A wait on an event loop that has ended never returns. No test had stopped a real server with sockets open. |
 
 ## Candidates, worst first
 

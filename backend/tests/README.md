@@ -77,6 +77,7 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   `redis-server` from PATH, else skipped; on CI it fails instead). One test there waits 6 s: a
   connection quiet for longer than the listener's wait. A slow or silent Redis is `_Line`, a relay in
   front of the real one.
+- `backend/tests/onuw/test_a_stopped_server_ends.py` starts and stops a real server (Daphne), in about 4 s.
 
 ## Migration tests
 

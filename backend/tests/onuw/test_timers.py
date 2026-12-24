@@ -18,6 +18,7 @@ from django.db.models.functions import Now
 import pytest
 
 from apps.core import timers
+from apps.core.loop_calls import LoopEndedError
 from apps.core.models import ScheduledTimer
 from tests import timer_threads
 
@@ -357,6 +358,27 @@ class TestQueueBackendSafetyNets:
 
         assert not ScheduledTimer.objects.filter(key="game:1:q").exists()
         assert not timers.is_scheduled("game:1:q")  # so the lazy repair re-creates it
+
+    def test_a_message_a_stopping_server_left_unsent_is_published_by_the_sweep(
+        self, queue, ran
+    ):
+        def stopping(topic, payload, delay):
+            raise LoopEndedError
+
+        working = timers.set_queue_sender(stopping)
+        try:
+            with pytest.raises(LoopEndedError):
+                timers.schedule("game:1:q", 60, "test_record", {})
+        finally:
+            timers.set_queue_sender(working)
+
+        row = ScheduledTimer.objects.get(key="game:1:q")
+        assert row.published_at is None
+        ScheduledTimer.objects.update(
+            scheduled_at=Now() - timedelta(seconds=timers.PUBLISH_GRACE_SECONDS + 1)
+        )
+        assert timers.sweep() == 1
+        assert [payload["token"] for _topic, payload, _delay in queue] == [row.token]
 
     def test_a_row_long_past_due_whose_message_never_ran_is_not_scheduled(
         self, queue, ran

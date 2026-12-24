@@ -1,30 +1,36 @@
 # The watch between merges: is the live game working right now?
 #
-# Every 6 hours (and by hand: "Run workflow") it runs the same live-game check as the
-# release job, without moving anything: the server reaches its database and Redis
-# (`/api/health/?deep=1`), the app and its server, a real Start and Join, and a deal
-# and a restart heard on the socket (tool/deployed_check.py --deep --sockets). A red
-# run means players may meet a broken game even though nothing was merged: Neon
-# suspended at its monthly limit, Upstash over its commands, Vercel paused, a Vercel
-# rollback. The failed step's line says which (docs/dev/deploy-vercel.md, "The watch
-# between merges").
+# Every 3 hours (GitHub starts about half of them; and by hand: "Run workflow") it runs the
+# same live-game check as the release job, without moving anything: the server reaches its
+# database and Redis (`/api/health/?deep=1`), the app and its server, a real Start and Join,
+# and a deal and a restart heard on the socket. When it fails it looks once more two minutes
+# later. Failed twice: a red run, and the second job opens the one issue "the live game may
+# be down" (tool/live_watch.py says who is told when, and closes it).
 #
-# Not a check of the merge wall: never on a pull request, never required, no write, no
-# secret. Held by guardrails/tests/test_release_workflows.py.
+# Not a check of the merge wall: never on a pull request, never required, no secret. Only
+# the job that keeps the issues may write, and only issues. `rehearse` plays a verdict with
+# issues of its own and touches no live address: the one thing that runs off main.
+# Held by guardrails/tests/test_live_watch.py and test_release_workflows.py.
 
 name: Live Watch
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: "Rehearse the alarm with a made-up result (empty: really look)"
+        type: choice
+        options: ["", "ok", "hiccup", "down"]
+        default: ""
 
 permissions:
   contents: read
 
 # One at a time; a run by hand while one is going waits for it.
 concurrency:
-  group: live-watch
+  group: live-watch${{ inputs.rehearse && '-rehearsal' }}
   cancel-in-progress: false
 
 env:
@@ -36,8 +42,11 @@ jobs:
   watch:
     name: Live game works right now
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 40
+    if: github.ref == 'refs/heads/main' || inputs.rehearse
+    outputs:
+      verdict: ${{ steps.look.outputs.verdict }}
+      parts: ${{ steps.look.outputs.parts }}
 
     steps:
       - name: Checkout
@@ -51,6 +60,45 @@ jobs:
           version: "0.13.12"
 
       - name: Its database and Redis, Start, Join and a deal heard on the live game
+        id: look
+        # Below the job's: a step past its limit is a failure and is told, a job past its
+        # own is not. Two looks at a crawling server take up to 34 minutes.
+        timeout-minutes: 36
+        env:
+          PYTHONUNBUFFERED: "1"
+          REHEARSE: ${{ inputs.rehearse }}
         run: >
-          uv run tool/deployed_check.py
-          --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN" --deep --sockets
+          uv run tool/live_watch.py look
+          --api "$API_ORIGIN" --app "$PUBLIC_ORIGIN" --rehearse "$REHEARSE"
+
+  say:
+    name: Say so in one issue, or take it back
+    needs: watch
+    # 'cancelled' alone is a job past its limit; a run stopped by hand is cancelled()
+    if: ${{ !cancelled() && needs.watch.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # when the watch before this one ran
+      issues: write  # the watch's own two issues, nothing else
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Keep the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.watch.result }}
+          VERDICT: ${{ needs.watch.outputs.verdict }}
+          PARTS: ${{ needs.watch.outputs.parts }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: uv run tool/live_watch.py say --rehearse "$REHEARSE"
