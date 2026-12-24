@@ -5,6 +5,8 @@ import logging
 from functools import partial
 from typing import Any
 
+from django.core.exceptions import ValidationError
+
 from channels.db import database_sync_to_async
 
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
@@ -333,4 +335,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     def _is_player(self, game_id, user_id):
         from .models import PlayerRole
 
-        return PlayerRole.objects.filter(game_id=game_id, user_id=user_id).exists()
+        try:
+            return PlayerRole.objects.filter(game_id=game_id, user_id=user_id).exists()
+        except ValidationError:  # no id a game can have: an unknown game
+            return False

@@ -44,6 +44,7 @@ class PaperPiece extends StatelessWidget {
     this.duration = Motion.press,
     this.fill,
     this.press,
+    this.sink,
     this.level = false,
     this.torn = false,
   });
@@ -55,6 +56,9 @@ class PaperPiece extends StatelessWidget {
   final Widget child;
   final bool pressed;
   final Animation<double>? press;
+
+  /// How far down it goes when pressed; null, as far as its shadow lets it.
+  final double? sink;
   final bool lifted;
 
   /// Lies flat where it is: a locked piece's low shadow, no way down, in its
@@ -182,14 +186,21 @@ class PaperPiece extends StatelessWidget {
     // A locked piece lies flat and casts less (see [flattened]), whatever
     // part it is: one locked form.
     final low = _elevation(context, PaperRaise.card);
+    Elevation pressedFrom(Elevation from) => switch (this.sink) {
+      final by? => from.lowered(by),
+      null => from.pressed(keep),
+    };
     (Elevation, Offset) look(bool sunk) => (
       flat
-          ? flattened(context, sunk ? low.pressed(keep) : low)
+          ? flattened(context, sunk ? pressedFrom(low) : low)
           : sunk
-          ? rest.pressed(keep)
+          ? pressedFrom(rest)
           : raised,
       sunk
-          ? rest.travel(keep)
+          ? switch (this.sink) {
+              final by? => Offset(0, by),
+              null => rest.travel(keep),
+            }
           : lifted
           ? lift
           : Offset.zero,

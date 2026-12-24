@@ -540,6 +540,10 @@ const notAComponent = <String, String>{
       'the sky of the dawn and the nightfall: pictures of the art set under a scene change',
   'primitives/primary_button_kinds.dart':
       "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
+  'primitives/primary_button_words.dart':
+      "part of the PrimaryButton row: its label and the line under it",
+  'primitives/sent_tap.dart':
+      'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':
