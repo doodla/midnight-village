@@ -232,7 +232,24 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         expect(_face, findsOneWidget, reason: 'face up, not offstage');
         expect(h.changes, [true]);
-        await tester.pump(HoldToReveal.flip);
+        await tester.pump(HoldToReveal.flip * 2);
+        await tester.pumpAndSettle();
+        expect(h.changes, [true, false]);
+        expect(_face, findsNothing);
+      });
+
+      testWidgets('turned in place on a phone quick again: up for a whole turn '
+          'after it has landed', (tester) async {
+        final h = _Harness();
+        await tester.pumpWidget(h.build(inPlace: true));
+        await busyHold(tester, held: const Duration(milliseconds: 1600));
+        const frame = Duration(milliseconds: 16);
+        for (var t = frame; t < HoldToReveal.flip * 2; t += frame) {
+          await tester.pump(frame);
+          expect(h.changes, [true], reason: '$t after the first frame');
+        }
+        expect(_face, findsOneWidget);
+        await tester.pump(frame * 2);
         await tester.pumpAndSettle();
         expect(h.changes, [true, false]);
         expect(_face, findsNothing);

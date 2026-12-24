@@ -305,15 +305,17 @@ class _HoldToRevealState extends State<HoldToReveal>
     _undrawn > 0 ? _letGo = true : _hide();
   }
 
+  /// Whether showing it is a turn ([PaperFlip]), not a cut.
+  bool get _turns => widget.inPlace && !MediaQuery.disableAnimationsOf(context);
+
   /// A hold taken by the lift itself (a phone too busy to open the card under
   /// the finger) would show and hide its face in one event, never drawn. A
   /// face let go of before it was drawn is drawn first (a turn's first
   /// frame is still the back, so two), and stays as long as a card takes to
-  /// turn over: a look, not a flash of one frame.
+  /// turn over, once it is fully turned: a look, not a flash of one frame.
   void _countDrawn() {
     final waiting = _undrawn > 0;
-    final cut = MediaQuery.disableAnimationsOf(context);
-    _undrawn = widget.inPlace && !cut ? 2 : 1;
+    _undrawn = _turns ? 2 : 1;
     if (!waiting) _afterFrame();
   }
 
@@ -324,7 +326,8 @@ class _HoldToRevealState extends State<HoldToReveal>
         SchedulerBinding.instance.scheduleFrame();
         _afterFrame();
       } else if (_letGo && _shown == _Shown.held) {
-        _leaving = Timer(HoldToReveal.flip, _hide);
+        final turns = _turns ? 2 : 1;
+        _leaving = Timer(HoldToReveal.flip * turns, _hide);
       }
     });
   }
