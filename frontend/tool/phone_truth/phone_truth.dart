@@ -38,12 +38,20 @@ import 'package:midnight_village/features/lobby/presentation/last_seat.dart';
 import 'package:midnight_village/main.dart' show registerFontLicences;
 
 import 'scripted_server.dart';
+import 'slide_scene.dart';
 
 @JS('truthGame')
 external String get _recorded;
 
 @JS('truthSaid')
 external void _said(String step);
+
+/// Set before the start: this one [SlideScene] plays in place of the game.
+@JS('truthScene')
+external String? get _scene;
+
+@JS('truthFrames')
+external set _frames(String each);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,10 +65,24 @@ Future<void> main() async {
   startPerfField();
   await restoreLearned();
   await restoreLocalSteps();
-  final server = ScriptedServer(
-    jsonDecode(_recorded) as Json,
-    said: (step) => _said(step),
-  );
+  final game = jsonDecode(_recorded) as Json;
+  if (_scene case final scene?) {
+    await SkinLoader().prepare(SkinId.fallback.skin);
+    runApp(
+      ProviderScope(
+        child: SlideScene(
+          scene,
+          game,
+          said: (step, [frames = const []]) {
+            _frames = jsonEncode(frames);
+            _said(step);
+          },
+        ),
+      ),
+    );
+    return;
+  }
+  final server = ScriptedServer(game, said: (step) => _said(step));
   Dio dio() => Dio(
     BaseOptions(
       baseUrl: Env.apiUrl,
