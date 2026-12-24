@@ -10,6 +10,7 @@ import 'design_system/skin/ground.dart';
 import 'design_system/skin/ground_scope.dart';
 import 'design_system/skin/skin_choice.dart';
 import 'features/game/presentation/new_build_provider.dart';
+import 'features/settings/presentation/less_movement.dart';
 
 /// Root application widget. The app's ground is night until a screen says
 /// otherwise (`ScreenFrame`); a skin switch takes effect in one frame, with
@@ -40,8 +41,10 @@ class App extends ConsumerWidget {
       // The browser's history holds one entry for the app, so its Back is
       // the phone's Back (`BackPolicy`).
       routerConfig: oneHistoryEntry(ref.watch(appRouterProvider)),
-      builder: (context, child) => LostFingers(
-        child: GroundScope(ground: GroundKind.night, child: child!),
+      builder: (context, child) => LessMovement(
+        child: LostFingers(
+          child: GroundScope(ground: GroundKind.night, child: child!),
+        ),
       ),
     );
   }

@@ -18,6 +18,9 @@ import '../skin/ground_scope.dart';
 /// being revealed or held: a card never vibrates (the owner, 23 November
 /// 2026; `docs/design/feel.md`, section 3).
 abstract final class Haptics {
+  /// "Vibration" on this phone's settings; off, nothing here vibrates.
+  static bool on = true;
+
   /// A vote pick on 09, each time it moves; taking back "Ready to vote".
   static void tick(BuildContext context) =>
       _day(context, HapticFeedback.selectionClick);
@@ -40,6 +43,7 @@ abstract final class Haptics {
   }
 
   static void _fire(Future<void> Function() buzz) {
+    if (!on) return;
     try {
       unawaited(buzz().catchError((Object _) {}));
     } on Object {

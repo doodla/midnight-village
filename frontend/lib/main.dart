@@ -21,6 +21,7 @@ import 'design_system/skin_loader.dart';
 import 'design_system/teach/learned_store.dart';
 import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
+import 'features/settings/phone_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,8 @@ Future<void> main() async {
   startPerfField();
   // The cues this device has learned, before the first frame, so it is right.
   await restoreLearned();
+  // What this phone is set to (vibration, less movement), as early.
+  await restorePhoneSettings();
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
