@@ -37,7 +37,7 @@ Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept
 | `Night2.tla` | The model; its header says what each part was modelled from. |
 | `Night2.cfg` | Every rule, `VIEW NormView` (timer rows and ops of a passed stage count as equal). |
 | `rest.cfg` | The same without the two bug rules. |
-| `gone.cfg` | A phone that is not there: the server may stop once, and `NobodyWaitsForGood`. With `FIX_GONE = FALSE` it breaks in 5 steps (a phone that read once and died) and, with `STARTS = {"on"}`, in 14 (a grace timer lost in the talk). |
+| `gone.cfg` | A phone that is not there: the server may stop once, and `NobodyWaitsForGood` (1.5 million states, about 1 min, no error; its bound is `Short`). With `FIX_GONE = FALSE` it breaks in 5 steps (a phone that read once and died) and, with `STARTS = {"on"}` too, in 13 (a grace timer lost in the talk). |
 | `view.mjs` | Names for each state and arrow, for a chart of a run. |
 
 ```bash

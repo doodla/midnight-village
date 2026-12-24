@@ -321,6 +321,10 @@ NormView == <<phase, ready, phoneIn, outVars, voteVars, conn, dropped, lost,
               [k \in Keys |-> rows[k] /\ Live(k)], rows["w2"] /\ Live("w2") /\ rowDef["w2"],
               NormEffects, snap, ensured>>
 
+\* gone.cfg's bound: no resent look, no unlocked read of the stage's own timer, no vote for
+\* no one. None of them touches who is here.
+Short == ~retried /\ snap = "none" /\ \A p \in P : votes[p] # "o"
+
 (* ---- rules ---- *)
 ChooseLimit == \A p \in P : chose[p][1] <= 2 /\ chose[p][2] <= 1
 AppliedAtMostOnce == resLook <= 1 /\ resFollow <= 1 /\ resR <= 1
