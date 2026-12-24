@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/api/ask_again_on_return.dart';
 import '../../../core/api/auth_interceptor.dart';
 import '../../../core/api/authenticated_client.dart';
 import '../../../core/config/env.dart';
@@ -66,7 +67,14 @@ AuthenticatedClient authenticatedClient(Ref ref) {
     unauthenticatedClient: ref.watch(apiClientProvider),
     onAuthFailure: () => ref.invalidate(authProvider),
   );
-  return AuthenticatedClient(baseUrl: Env.apiUrl, interceptor: interceptor);
+  return askAgainOnReturn(
+    ref,
+    AuthenticatedClient(
+      baseUrl: Env.apiUrl,
+      interceptor: interceptor,
+      now: ref.watch(clockProvider),
+    ),
+  );
 }
 
 /// Manages authentication state.
