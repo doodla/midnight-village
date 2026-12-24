@@ -117,6 +117,9 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 - Wait the table's grace (`disconnect_grace_seconds`) before treating a player as gone.
 - Never pause the talk. It happens at the table, not on the phones.
 - At night and during the vote, the game waits for a missing player only up to that grace period.
+  The talk's Ready works the same: its own clock is untouched, and once everyone still waited for is ready, it ends. A phone
+  that never opened the game counts as missing from the deal; one that was at the table as the cards went round, only
+  once a dead line would have shown (40 s later), like a phone that drops in the game.
 - The host can carry on without a player who has left.
 - If the host's phone drops for a minute, the host role passes to the next player who is connected, and goes back to the original host the moment they rejoin.
   It works in a game and at the table between games.

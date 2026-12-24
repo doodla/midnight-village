@@ -216,9 +216,9 @@ def build_debug_state(game: Game) -> dict[str, Any]:
 def _pending_timers(game: Game) -> list[str]:
     """Names of the timers pending for ``game``, sorted: the game's own keys
     without the ``<game id>:`` prefix (``wave:2``, ``discussion``, ``voting``,
-    ``grace:<user id>``) plus ``host_handover`` while its lobby's handover timer
-    is armed. Lets the harness assert that a timer was started or cancelled,
-    which no player-facing response says.
+    ``grace:<user id>``, ``grace:deal``, ``grace:deal-here``) plus ``host_handover``
+    while its lobby's timer is armed. Lets the harness assert that a timer was
+    started or cancelled, which no player-facing response says.
 
     "Pending" means the ``ScheduledTimer`` row exists: a row that is overdue but
     not yet fired still shows, and under the queue backend a row is not proof
