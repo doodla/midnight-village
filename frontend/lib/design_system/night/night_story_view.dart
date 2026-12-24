@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../primitives/screen_frame.dart';
 import '../primitives/story_card.dart';
 import '../primitives/twine.dart';
 import '../skin/skin.dart';
@@ -12,7 +11,7 @@ import 'story_slip.dart';
 /// A [NightStory] drawn: its cards over a slip ([StorySlip]) that says what
 /// happened and how you win now. The cards are as large as lets the whole fit
 /// the room, or chips where that is too small ([StoryPlan]); where even those
-/// do not (a very short phone) it scrolls. A screen reader hears the sentence,
+/// do not, the slip's last lines slide in it. A screen reader hears the sentence,
 /// every card, then the win ([NightStory.spoken]).
 class NightStoryView extends StatefulWidget {
   const NightStoryView({super.key, required this.story});
@@ -60,7 +59,9 @@ class _NightStoryViewState extends State<NightStoryView> {
               data: MediaQuery.of(context).copyWith(textScaler: plan.scaler),
               child: _picture(context, plan),
             );
-            return plan.fits ? picture : FadingScroll(child: picture);
+            return plan.size.height <= box.maxHeight + 0.5
+                ? picture
+                : SingleChildScrollView(child: picture);
           },
         ),
       ),
@@ -95,7 +96,12 @@ class _NightStoryViewState extends State<NightStoryView> {
               data: MediaQuery.of(
                 context,
               ).copyWith(textScaler: plan.slipScaler),
-              child: StorySlip(story: widget.story),
+              child: StorySlip(
+                story: widget.story,
+                brief: plan.brief,
+                tight: plan.tight,
+                whole: plan.fits,
+              ),
             ),
           ),
         ],
@@ -111,6 +117,7 @@ class _NightStoryViewState extends State<NightStoryView> {
             role: card.role,
             face: card.face,
             faceHeight: plan.window,
+            line: plan.line,
           )
         : StoryCardFace(
             label: card.label,

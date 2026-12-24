@@ -9,9 +9,17 @@ part of 'screen_frame.dart';
 /// same hint as a scrolling body: while there is more below, the ground
 /// fades in over its lower edge.
 class FadingScroll extends StatelessWidget {
-  const FadingScroll({super.key, this.controller, required this.child});
+  const FadingScroll({
+    super.key,
+    this.controller,
+    this.fadeTo,
+    required this.child,
+  });
 
   final ScrollController? controller;
+
+  /// What it fades into: the paper it lies on. Null: the ground.
+  final Color? fadeTo;
   final Widget child;
 
   /// How tall the fade over the foot of a [view] this tall is while [below]
@@ -24,7 +32,7 @@ class FadingScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _ScrollBody(
     controller: controller,
-    fadeTo: context.ground.ground,
+    fadeTo: fadeTo ?? context.ground.ground,
     bottom: 0,
     child: child,
   );

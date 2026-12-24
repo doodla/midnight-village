@@ -7,6 +7,7 @@ import '../models/role.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
+import '../skin/skin_type.dart';
 import '../skin/werewolf_portrait.dart';
 import 'art_picture.dart';
 import 'fit_line.dart';
@@ -185,6 +186,7 @@ class StoryChip extends StatelessWidget {
     required this.role,
     RoleId? face,
     required this.faceHeight,
+    this.line = false,
   }) : face = face ?? role;
 
   /// As [StoryCardFace]'s.
@@ -193,13 +195,29 @@ class StoryChip extends StatelessWidget {
   final RoleId? face;
   final double faceHeight;
 
+  /// One line: the name alone beside the art, whose face and paper say the
+  /// role.
+  final bool line;
+
   /// The chip's paper round its art, and between the art and the words.
   static const inset = 4.0;
   static const gap = Space.sm;
+  static const lineInset = Space.hairline;
+  static const lineGap = Space.xs;
+
+  /// The name on a chip of one [line].
+  static TextStyle lineName(SkinType type) =>
+      type.name.copyWith(fontSize: ReadingFloor.act);
 
   /// The chip's width but for its words.
-  static double besideOf(BuildContext context, double faceHeight) =>
-      faceHeight / StoryCardFace.shapeOf(context) + 2 * inset + 2 * gap;
+  static double besideOf(
+    BuildContext context,
+    double faceHeight, {
+    bool line = false,
+  }) =>
+      faceHeight / StoryCardFace.shapeOf(context) +
+      2 * (line ? lineInset : inset) +
+      2 * (line ? lineGap : gap);
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +237,7 @@ class StoryChip extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(inset),
+          padding: EdgeInsets.all(line ? lineInset : inset),
           child: Row(
             children: [
               SizedBox(
@@ -235,25 +253,31 @@ class StoryChip extends StatelessWidget {
                       : ArtPicture(context.roleArt(face!)),
                 ),
               ),
-              const SizedBox(width: gap),
+              SizedBox(width: line ? lineGap : gap),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FitWords(
-                      label,
-                      floor: ReadingFloor.act,
-                      style: type.name.copyWith(color: ink),
-                    ),
-                    if (up != null)
-                      FitLine(
-                        up.displayName,
+                child: line
+                    ? FitLine(
+                        label,
                         alignment: Alignment.centerLeft,
-                        style: type.tag.copyWith(color: ink),
+                        style: lineName(type).copyWith(color: ink),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FitWords(
+                            label,
+                            floor: ReadingFloor.act,
+                            style: type.name.copyWith(color: ink),
+                          ),
+                          if (up != null)
+                            FitLine(
+                              up.displayName,
+                              alignment: Alignment.centerLeft,
+                              style: type.tag.copyWith(color: ink),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
             ],
           ),

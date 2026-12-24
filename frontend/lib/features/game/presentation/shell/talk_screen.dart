@@ -162,6 +162,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// Between the deck and the tags, and at each end of the tags' rows.
   static const _tagsGap = Space.sm;
 
+  /// Held on a board with less room than this, the night has the most of the
+  /// note's too.
+  static const _nightRoom = 360.0;
+
   bool get _learned => ref.read(learnedCuesProvider).contains(Cue.myNight);
 
   void _shown(bool shown) {
@@ -192,6 +196,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         builder: (context, box) {
           final layout = _layoutOf(context, me, box.maxHeight);
           final low = layout.low;
+          final slim = _slimIn(context, layout, box.maxHeight);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -210,11 +215,16 @@ class _TalkViewState extends ConsumerState<TalkView> {
                             layout,
                           ),
                         ),
-                        const SizedBox(height: Space.sm),
+                        SizedBox(height: _overNote(slim: slim)),
                         Center(
-                          child: _note(me, pressed: _held, low: low),
+                          child: _note(
+                            me,
+                            pressed: _held,
+                            low: low,
+                            slim: slim,
+                          ),
                         ),
-                        SizedBox(height: _underNote(low)),
+                        SizedBox(height: _underNote(low, slim: slim)),
                       ],
                     ),
                   ),
@@ -231,17 +241,35 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// (08 is always dressed in paper), and the note with the gaps round it.
   /// The body keeps the rail's least over it, so held, its "You" tag is
   /// never cut.
-  static double _besideOf(BuildContext context, {required bool low}) =>
+  /// [slim]: held on a short board, the note and its gaps give the night
+  /// their room.
+  static double _besideOf(
+    BuildContext context, {
+    required bool low,
+    bool slim = false,
+  }) =>
       BoardFrame.ends.vertical +
-      Space.sm +
+      _overNote(slim: slim) +
       SealedNote.heightOf(
         context,
         context.skin.typography.buttonLabel,
-        low: low,
+        low: low || slim,
+        slim: slim,
       ) +
-      _underNote(low);
+      _underNote(low, slim: slim);
 
-  static double _underNote(bool low) => low ? Space.sm : Space.md;
+  /// Whether the held note is at its least in a body [body] tall: by the
+  /// board's room alone, never by the night in it.
+  bool _slimIn(BuildContext context, _Layout layout, double body) =>
+      _held && body - _besideOf(context, low: layout.low) < _nightRoom;
+
+  static double _overNote({required bool slim}) => slim ? Space.xxs : Space.sm;
+
+  static double _underNote(bool low, {bool slim = false}) => slim
+      ? Space.xxs
+      : low
+      ? Space.sm
+      : Space.md;
 
   /// How the board is shared out in a body [body] tall. It hangs on the
   /// public table alone (names, deck, phone), never on the night in the note.
@@ -310,24 +338,27 @@ class _TalkViewState extends ConsumerState<TalkView> {
     _Layout layout,
   ) => LayoutBuilder(
     builder: (context, box) {
+      final beside = _besideOf(
+        context,
+        low: layout.low,
+        slim: _slimIn(context, layout, body),
+      );
       assert(
-        (body - box.maxHeight - _besideOf(context, low: layout.low)).abs() <
-            0.5,
+        (body - box.maxHeight - beside).abs() < 0.5,
         'TalkScreen: the note and the frame take '
-        '${body - box.maxHeight}, not ${_besideOf(context, low: layout.low)}. '
+        '${body - box.maxHeight}, not $beside. '
         'Fix: keep _besideOf true to the body.',
       );
+      // The height at rest: held, the deck's order does not move.
+      final rest = body - _besideOf(context, low: layout.low);
       final plan = layout.tags;
       // The gap under the tags is what the whole deck leaves.
       final under = clampDouble(
-        box.maxHeight - _tagsGap - plan.height - layout.deck,
+        rest - _tagsGap - plan.height - layout.deck,
         0,
         Space.md,
       );
-      final deck = Size(
-        box.maxWidth,
-        box.maxHeight - _tagsGap - plan.height - under,
-      );
+      final deck = Size(box.maxWidth, rest - _tagsGap - plan.height - under);
       final rail = _railAtRest(context, me, deck);
       if (_held) {
         // Drawn at rest, the order stays where it stood; else it has the
@@ -335,7 +366,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         return _besideRail(
           _panelOf(me),
           NightRail(deck: me.deck, you: me.dealt),
-          height: rail ? deck.height : box.maxHeight,
+          height: rail ? deck.height : rest,
         );
       }
       final square = SquareBoard(deck: me.deck);
@@ -391,7 +422,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
   );
 
   /// The sealed note: held, the night shows on the board.
-  Widget _note(GameMe me, {required bool pressed, required bool low}) {
+  Widget _note(
+    GameMe me, {
+    required bool pressed,
+    required bool low,
+    required bool slim,
+  }) {
     final mine = me.seats.where((s) => s.id == me.playerId).firstOrNull;
     final note = HoldToReveal(
       away: true,
@@ -417,7 +453,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
             token: mine?.token,
             pressed: pressed,
             stir: _stirs,
-            low: low,
+            low: low || slim,
+            slim: slim,
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import '../layout/space.dart';
 import '../models/role.dart';
 import '../primitives/art_picture.dart';
 import '../primitives/paper_piece.dart';
+import '../primitives/screen_frame.dart';
 import '../primitives/swap_arrows.dart';
 import '../primitives/you_seal.dart';
 import '../skin/dress_style.dart';
@@ -21,9 +22,25 @@ import 'night_story.dart';
 /// you have; and, under a rule, that your card may have moved since. As wide
 /// as its room, its words from the left.
 class StorySlip extends StatelessWidget {
-  const StorySlip({super.key, required this.story});
+  const StorySlip({
+    super.key,
+    required this.story,
+    this.brief = false,
+    this.tight = false,
+    this.whole = true,
+  });
 
   final NightStory story;
+
+  /// Says [NightStory.brief] where the story has it.
+  final bool brief;
+
+  /// Its gaps at their least.
+  final bool tight;
+
+  /// Its room is as tall as its words; else they slide in it, and fade into
+  /// the paper at its foot while there is more.
+  final bool whole;
 
   static const padding = EdgeInsets.fromLTRB(
     Space.lg,
@@ -38,10 +55,25 @@ class StorySlip extends StatelessWidget {
   static const _markGap = Space.md;
   static const _arrows = Size(22, 20);
 
-  static const _afterSaid = Space.sm;
-  static const _afterHeading = Space.xxs;
-  static const _betweenCases = Space.sm;
-  static const _ruleGap = Space.smPlus;
+  static const _tightPadding = EdgeInsets.fromLTRB(
+    Space.lg,
+    Space.sm,
+    Space.lg,
+    Space.sm,
+  );
+
+  /// The gaps down it: after what happened, after the heading, between the
+  /// two cases, and either side of the rule.
+  static ({double said, double heading, double cases, double rule}) _gaps(
+    bool tight,
+  ) => tight
+      ? (said: Space.hairline, heading: 0, cases: Space.xxs, rule: Space.xs)
+      : (
+          said: Space.sm,
+          heading: Space.xxs,
+          cases: Space.sm,
+          rule: Space.smPlus,
+        );
   static const _rule = 1.0;
 
   /// The height it takes [width] wide, its words set at [scaler].
@@ -49,19 +81,23 @@ class StorySlip extends StatelessWidget {
     BuildContext context,
     NightStory story,
     double width,
-    TextScaler scaler,
-  ) {
-    final words = _SlipWords(context, story, context.ground.text);
+    TextScaler scaler, {
+    bool brief = false,
+    bool tight = false,
+  }) {
+    final words = _SlipWords(context, story, context.ground.text, brief);
+    final gaps = _gaps(tight);
+    final padding = tight ? _tightPadding : StorySlip.padding;
     final room = width - padding.horizontal;
     double tall(InlineSpan span, double room) => SetWords(
       span,
       scaler: scaler,
       direction: TextDirection.ltr,
     ).sizeIn(math.max(1, room)).height.ceilToDouble();
-    var height = padding.vertical + tall(words.heading, room) + _afterHeading;
-    if (!story.shown) height += tall(words.said, room) + _afterSaid;
+    var height = padding.vertical + tall(words.heading, room) + gaps.heading;
+    if (!story.shown) height += tall(words.said, room) + gaps.said;
     for (final (i, c) in story.wins.cases.indexed) {
-      if (i > 0) height += _betweenCases;
+      if (i > 0) height += gaps.cases;
       height += c.werewolves == null
           ? tall(words.of(c), room)
           : math.max(
@@ -71,7 +107,7 @@ class StorySlip extends StatelessWidget {
     }
     if (words.askAround case final ask?) {
       height +=
-          2 * _ruleGap +
+          2 * gaps.rule +
           _rule +
           math.max(_arrows.height, tall(ask, room - _mark - _markGap));
     }
@@ -84,7 +120,8 @@ class StorySlip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = PaperPiece.inkOf(context, PaperPart.scrap);
-    final words = _SlipWords(context, story, ink);
+    final words = _SlipWords(context, story, ink, brief);
+    final gaps = _gaps(tight);
     final scaler = MediaQuery.textScalerOf(context);
     // Laid out exactly as [heightOf] measures it: no inherited style.
     Widget text(InlineSpan span) => RichText(text: span, textScaler: scaler);
@@ -98,45 +135,48 @@ class StorySlip extends StatelessWidget {
         Expanded(child: text(span)),
       ],
     );
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!story.shown) ...[text(words.said), SizedBox(height: gaps.said)],
+        text(words.heading),
+        SizedBox(height: gaps.heading),
+        for (final (i, c) in story.wins.cases.indexed) ...[
+          if (i > 0) SizedBox(height: gaps.cases),
+          if (c.werewolves case final there?)
+            row(
+              SizedBox(
+                height: _faceHeight(context),
+                child: _WerewolfMark(there: there, ink: ink),
+              ),
+              words.of(c),
+            )
+          else
+            text(words.of(c)),
+        ],
+        if (words.askAround case final ask?) ...[
+          SizedBox(height: gaps.rule),
+          SizedBox(
+            width: double.infinity,
+            height: _rule,
+            child: ColoredBox(color: context.skin.paper.hairline),
+          ),
+          SizedBox(height: gaps.rule),
+          row(CustomPaint(painter: SwapArrows(ink), size: _arrows), ask),
+        ],
+      ],
+    );
     return PaperPiece(
       part: PaperPart.scrap,
       id: ('story', story.line.text),
       child: Padding(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!story.shown) ...[
-              text(words.said),
-              const SizedBox(height: _afterSaid),
-            ],
-            text(words.heading),
-            const SizedBox(height: _afterHeading),
-            for (final (i, c) in story.wins.cases.indexed) ...[
-              if (i > 0) const SizedBox(height: _betweenCases),
-              if (c.werewolves case final there?)
-                row(
-                  SizedBox(
-                    height: _faceHeight(context),
-                    child: _WerewolfMark(there: there, ink: ink),
-                  ),
-                  words.of(c),
-                )
-              else
-                text(words.of(c)),
-            ],
-            if (words.askAround case final ask?) ...[
-              const SizedBox(height: _ruleGap),
-              SizedBox(
-                width: double.infinity,
-                height: _rule,
-                child: ColoredBox(color: context.skin.paper.hairline),
+        padding: tight ? _tightPadding : padding,
+        child: whole
+            ? column
+            : FadingScroll(
+                fadeTo: PaperPiece.fillOf(context, PaperPart.scrap),
+                child: column,
               ),
-              const SizedBox(height: _ruleGap),
-              row(CustomPaint(painter: SwapArrows(ink), size: _arrows), ask),
-            ],
-          ],
-        ),
       ),
     );
   }
@@ -144,11 +184,12 @@ class StorySlip extends StatelessWidget {
 
 /// The slip's words in their type, one place for the measure and the paper.
 class _SlipWords {
-  _SlipWords(BuildContext context, this.story, this.ink)
+  _SlipWords(BuildContext context, this.story, this.ink, this.brief)
     : type = context.skin.typography;
 
   final NightStory story;
   final Color ink;
+  final bool brief;
   final SkinType type;
 
   TextStyle get _plain => type.bodyLarge.copyWith(color: ink);
@@ -157,7 +198,7 @@ class _SlipWords {
   InlineSpan get said => TextSpan(
     style: _strong,
     children: [
-      for (final part in story.line.parts)
+      for (final part in ((brief ? story.brief : null) ?? story.line).parts)
         TextSpan(
           text: part.text,
           style: part.name ? type.name.copyWith(color: ink) : null,

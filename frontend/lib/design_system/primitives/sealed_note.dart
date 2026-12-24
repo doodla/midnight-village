@@ -36,6 +36,7 @@ class SealedNote extends StatefulWidget {
     this.pressed = false,
     this.stir = 0,
     this.low = false,
+    this.slim = false,
   });
 
   final String label;
@@ -45,6 +46,10 @@ class SealedNote extends StatefulWidget {
   final bool pressed;
   final int stir;
   final bool low;
+
+  /// [low], and no taller than its words and its seal: while it is held on a
+  /// short board, what it shows has the room.
+  final bool slim;
 
   /// The note's size at text 1: it grows with its words.
   static const size = Size(200, 74);
@@ -71,6 +76,7 @@ class SealedNote extends StatefulWidget {
     BuildContext context,
     TextStyle style, {
     bool low = false,
+    bool slim = false,
   }) {
     final painter = TextPainter(
       text: TextSpan(text: ' ', style: style),
@@ -80,6 +86,7 @@ class SealedNote extends StatefulWidget {
     )..layout();
     final line = painter.height;
     painter.dispose();
+    if (low && slim) return math.max(seal, line) + 2 * Space.hairline;
     if (low) return math.max(lowSize.height, line + 2 * Space.sm);
     return math.max(
       size.height,
@@ -169,7 +176,12 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
       return PressFade(press: press, to: skin.dimmed, child: words);
     }
     final low = widget.low;
-    final height = SealedNote.heightOf(context, style, low: low);
+    final height = SealedNote.heightOf(
+      context,
+      style,
+      low: low,
+      slim: widget.slim,
+    );
     final flap = SealedNote.size.height * SealedNote.flapShare;
     const half = SealedNote.seal / 2;
     final fill = PaperPiece.fillOf(context, PaperPart.scrap);
