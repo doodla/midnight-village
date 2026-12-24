@@ -14,8 +14,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_tests  # noqa: E402
 import by_path  # noqa: E402
+from waits import BOUND  # noqa: E402
 
 SCRIPT = REPO / "tool" / "piece_check.py"
 
@@ -661,17 +663,30 @@ class NeverSilent(unittest.TestCase):
         self.assertGreater(many, few)
 
     def test_a_quiet_step_says_it_is_still_running(self):
-        import contextlib
-        import io
-        import sys
         import time
 
         tool = load(REPO)
         tool.HEARTBEAT = 0.2
-        said = io.StringIO()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        heard = Path(folder.name) / "heard"
+
+        class Said(io.StringIO):
+            def write(self, text):
+                if "still running" in text:
+                    heard.touch()
+                return super().write(text)
+
+        said = Said()
+        # The step lives until the line is heard; BOUND only ends one never heard.
+        lives = (
+            f"import os, time\nend = time.monotonic() + {BOUND}\n"
+            f"while not os.path.exists({str(heard)!r}) and time.monotonic() < end:\n"
+            "    time.sleep(0.02)"
+        )
         with contextlib.redirect_stdout(said):
             code = tool.run_aloud(
-                [sys.executable, "-c", "import time; time.sleep(0.7)"],
+                [sys.executable, "-c", lives],
                 REPO,
                 "a quiet step",
                 time.monotonic(),
