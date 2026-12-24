@@ -86,6 +86,10 @@ jobs:
       - name: Build release APKs
         run: tool/build_android.sh
 
+      # Here too: on main "Android build" is skipped for files it already passed on.
+      - name: The APKs are signed by the release key
+        run: bash tool/apk_signed_by_release_key.sh build/app/outputs/flutter-apk/app-*-release.apk
+
       - name: Name the file
         run: |
           set -euo pipefail

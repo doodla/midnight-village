@@ -32,6 +32,7 @@ tool/deployed_drawing_thread.py tool/deployed_sockets.py tool/deployed_timing.py
 tool/doc_lines.py tool/drawn_from.py tool/ensure_env.sh tool/failed_tests.py tool/foreground.py
 tool/gen_docs.py tool/github_checks.py tool/guard_edits.py tool/guardrail_run.py tool/heavy.py
 tool/heavy_uses.py tool/job_ask.py tool/job_run.py tool/jobs.py tool/live_proof.py
+tool/main_red.py tool/main_round.py
 tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
 tool/previous_build_check.sh tool/promote_live.py tool/pub_flag.py tool/release.py
 tool/release_note.py tool/repo_files.py tool/revert_release.py tool/root_recipes.py tool/skills.py

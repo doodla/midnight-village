@@ -114,7 +114,9 @@ def needed_parts(text):
         m = re.search(r"^    needs:\s*\[([^\]]*)\]", body, re.M)
         if m:
             for part in (p.strip() for p in m.group(1).split(",")):
-                if part:
+                # `proof` is no part: it says whether the round is skipped
+                # (test_main_round_wiring.py)
+                if part and part != "proof":
                     parts[part] = gate
     return parts
 
@@ -128,7 +130,7 @@ def job_names():
     for wf in WORKFLOWS:
         parts = needed_parts(wf.read_text())
         for job_id, text in jobs_of(wf.read_text()).items():
-            if job_id in parts:
+            if job_id in parts or job_id == "proof":
                 continue
             m = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
             if not m:
@@ -208,7 +210,8 @@ class Gates(unittest.TestCase):
             body = "\n".join(line.split("#", 1)[0] for line in jobs[gate].splitlines())
             self.assertRegex(
                 body,
-                r"(?m)^    if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$",
+                r"(?m)^    if: \$\{\{ always\(\) && \(needs\.proof\.result != 'success'"
+                r" \|\| needs\.proof\.outputs\.proved != 'true'\) \}\}\s*$",
                 f"{name}: {gate}",
             )
             # the parts' combined result is read, and only "success" passes:
