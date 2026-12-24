@@ -249,7 +249,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pass: "Hold the card."
 
 **05 Night, between**
-- Shown only while `/me` loads (section 7). Pass: "Wait."
+- Shown only while `/me` loads (section 7): 06 with no cards. Pass: "Wait."
 
 **06 Night board**
 - **A secret covers itself again.** A role, a team or anything a player learned shows on a hold or a tap, for as long

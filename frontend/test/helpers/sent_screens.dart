@@ -172,10 +172,26 @@ List<String> doneSigns(WidgetTester tester) => [
       if (RegExp(r'^1 of 5 ').hasMatch(said) || said == NightCopy.chosen) said,
 ];
 
-/// Ana's own hourglass, where the screen has her tag.
-bool waitedFor(WidgetTester tester) => tester
-    .widgetList<NameTag>(find.byType(NameTag))
-    .any((t) => t.name == 'Ana' && t.state == TagState.pending);
+final _ownHourglass = find.byWidgetPredicate(
+  (w) => w is NameTag && w.name == 'Ana' && w.state == TagState.pending,
+);
+
+/// Ana's own hourglass is in the tree, on its way out or not.
+bool hourglassDrawn(WidgetTester tester) => _ownHourglass.evaluate().isNotEmpty;
+
+/// The table still waits for Ana: her own hourglass, where the screen has her
+/// tag, and not on its way out (a screen reader finds that one no longer).
+bool waitedFor(WidgetTester tester) => _ownHourglass.evaluate().any((tag) {
+  var goes = false;
+  tag.visitAncestorElements((up) {
+    goes = switch (up.widget) {
+      ExcludeSemantics(:final excluding) => excluding,
+      _ => false,
+    };
+    return !goes;
+  });
+  return !goes;
+});
 
 Future<ShellSetup> openSent(
   WidgetTester tester,

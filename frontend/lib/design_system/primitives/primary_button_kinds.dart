@@ -68,7 +68,16 @@ enum ButtonPhase {
   /// tapped again to take it back). The button itself, pressed down and
   /// darker, the check before its words; the dark plate only ever means not
   /// yet.
-  on,
+  on;
+
+  /// Its words on [ground] where it is no piece of paper. Done says something
+  /// true ("Nothing to do", "Locked"): full ink; with no outline it still
+  /// reads as nothing to press (playtest: the quiet ink read as too pale).
+  Color inkOn(Ground ground) => switch (this) {
+    ready => ground.onAccent,
+    waiting => ground.quietText,
+    done || locked || quiet || on => ground.text,
+  };
 }
 
 /// Where the tap on a `PrimaryButton` stands, for a button whose answer only

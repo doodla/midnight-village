@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
@@ -388,17 +389,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         ? skin.parts.downInk
         : onPaper
         ? PaperPiece.inkOf(context, part, locked: dim)
-        : switch (widget.phase) {
-            ButtonPhase.ready => ground.onAccent,
-            ButtonPhase.waiting => ground.quietText,
-            // Done says something true ("Nothing to do", "Locked"): full ink;
-            // with no outline it still reads as nothing to press (playtest: the
-            // quiet ink read as too pale).
-            ButtonPhase.done ||
-            ButtonPhase.locked ||
-            ButtonPhase.quiet ||
-            ButtonPhase.on => ground.text,
-          };
+        : phase.inkOn(ground);
     final style = widget.size.label(skin.typography);
     final edge = ground.accentEdge;
     Decoration decorated(bool down) => filled
@@ -422,6 +413,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           );
 
     final outline = decorated(false).padding.vertical;
+    final onTap = _acts ? FootGuardScope.telling(context, _onTap) : _onTap;
 
     return Semantics(
       button: true,
@@ -434,7 +426,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       value: _value,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.
-      onTap: _onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         enabled: widget.phase != ButtonPhase.done,
@@ -453,7 +445,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: _onTap,
+                onTap: onTap,
                 focusColor: onPaper ? Colors.transparent : null,
                 hoverColor: onPaper ? Colors.transparent : null,
                 onFocusChange: (value) => setState(() => _focused = value),

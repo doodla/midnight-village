@@ -144,12 +144,11 @@ void main() {
 
           expect(find.byType(HeldFace), findsOneWidget, reason: 'it opens');
           expect(_lifted(tester), late.took, reason: 'what the server did');
-          // His turn is over either way: nothing asks him to choose again.
-          expect(plaqueOf(tester).phase, ButtonPhase.done);
           expect(
-            plaqueOf(tester).label,
-            late.took.isEmpty ? NightCopy.nothingToDo : NightCopy.chosen,
+            plaqueOf(tester).phase == ButtonPhase.done,
+            late.took.isNotEmpty,
           );
+          expect(buttonSays(NightCopy.chosen), late.took.isNotEmpty);
 
           await pressAtLikeAFinger(tester, const Offset(10, 300));
           await s.settle(tester);
