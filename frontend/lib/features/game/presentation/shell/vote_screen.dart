@@ -430,6 +430,7 @@ class _VoteViewState extends State<VoteView> {
         detail: count,
         roomForDetail: true,
         roomForMark: true,
+        againNames: true,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.

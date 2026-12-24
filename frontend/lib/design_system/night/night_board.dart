@@ -311,11 +311,31 @@ class _NightBoardState extends ConsumerState<NightBoard>
       widget.seats.firstWhere((s) => s.id == playerId).name,
   };
 
+  /// What Choose says it does with the picks.
+  Words get _asks {
+    final kind = widget.prompt.kind;
+    return _picks.isEmpty
+        // A board built with its choose already on its way.
+        ? NightCopy.chooseNone
+        : _picks.length == 1 && _picks.single is SelfPick
+        ? kind.pass
+        : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
+  }
+
   Widget _button() {
     if (widget.prompt.sleeps) {
-      return const PrimaryButton.done(label: NightCopy.nothingToDo);
+      return const PrimaryButton.done(
+        label: NightCopy.nothingToDo,
+        againNames: true,
+      );
     }
-    if (_chosen) return const PrimaryButton.done(label: NightCopy.chosen);
+    if (_chosen) {
+      return PrimaryButton.done(
+        label: NightCopy.chosen,
+        againNames: true,
+        roomFor: _picks.isEmpty ? null : _asks,
+      );
+    }
     final tap = sentTap(
       (widget.prompt.stage, widget.prompt.turn),
       sending: widget.choose == ChooseState.sending,
@@ -326,17 +346,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
         label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
         onLockedTap: _replay.replay,
         slot: true,
+        againNames: true,
       );
     }
-    final kind = widget.prompt.kind;
-    final label = _picks.isEmpty
-        // A board built with its choose already on its way.
-        ? NightCopy.chooseNone
-        : _picks.length == 1 && _picks.single is SelfPick
-        ? kind.pass
-        : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
     return PrimaryButton(
-      label: label,
+      label: _asks,
+      againNames: true,
       tap: tap,
       onPressed: () => unawaited(tap.again ? tryAgain(_send) : _send()),
       rises: true,

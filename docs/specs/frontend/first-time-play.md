@@ -56,8 +56,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back. Two lines only while the button asks.
    - **Done is what the server has** (04, 06, 08, 09): the check, the count, the red row, "Chosen", your own hourglass
-     gone. Until then the button stays down under its own words, with no other sign, and takes no second tap; lost, it
-     says `BannerCopy.tryAgain` until it lands, by itself or tapped (`tap_sent_test.dart`).
+     gone. Until then the button stays down under its own words, and takes no second tap; lost, it says
+     `BannerCopy.tryAgain` until it lands, tapped or not; under it what it sends ("Vote for Cleo") or the count.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
