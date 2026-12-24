@@ -1,7 +1,7 @@
 # Chrome on a phone: the bench and the baseline
 
 How the app runs in Chrome on an Android phone, measured. Baseline: main at `2e4b4b7`, 24 Dec 2026, the
-WebAssembly build players get. The work on it: `docs/dev/loop-perf.md`.
+WebAssembly build players get. The work on it, dearest first: issue #542.
 The speed spec is issue #268; the real phones' own numbers come from `just field-report` (the lead runs it).
 
 ## The bench
@@ -79,18 +79,7 @@ service worker, 4x, the phone network (150 ms, 9 Mbit/s, in the file server), th
 | second (each file asked for again, "unchanged") | 2999 (2951 to 3340) | 1724 | 2067 (2026 to 2268) | 917 | 28, 8 |
 | later (from the worker) | 2270 (2262 to 2328) | 1029 | 1557 (1503 to 1709) | 498 | 1, 0 |
 
-A table's link is within 0.4 s of these. With no network wait (`--net none`) the three are 3.0, 2.7 and 2.5 s; not slowed
-either (`--cpu 1`), 1.7, 1.6 and 1.4 s with 0.5, 0.5 and 0.4 s of work.
-The launch mark goes before 01 is drawn: until then the screen is empty, 1.2 to 2.1 s from Flutter's first frame at 4x,
-0.2 to 0.3 s at 1x. The drawing thread's first picture takes 0.9 to 1.1 s at both speeds (12 traced visits), mostly a wait
-for the lab's software drawing, 0.16 to 0.22 s its own work: at 4x it falls in that empty time, at 1x before Flutter marks
-its first frame. `--cpu` does not reach that thread. An estimate, not measured: a phone four times slower would need 0.6 to
-0.9 s for that work, and its own graphics wait on top.
-Not in these numbers: HTTP/2, setting up the connection, a slowed drawing thread.
 The same runs two hours later, on a busier machine, were 10 to 60% slower: compare only runs taken in turns.
-
-An opening's length, frames and share of frames over 16 ms do not compare with numbers from before 24 Dec (the bench
-then waited 18 s more on a screen at rest); `content_ms` and the worst frames do.
 
 ## In a game
 
@@ -99,30 +88,19 @@ night pick, so what comes after it rests on one traced run (a trace slows the ph
 
 - **Every screen rests.** 0 frames in 3 s on the table, set-up and end board; 2 to 6 on 01, join, card,
   night, talk and vote (the clock's second, the sky). A resting clock screen costs the main thread 25 to 40 ms a second.
-- **The main thread does not wait on graphics in a game**: the drawing thread does (nine tenths of its time, the lab's software drawing).
-- **What a step costs the main thread** (traced, ms of work; paint = issuing the drawing, torn = torn paper's share of it),
-  measured before a torn piece at rest was kept as one drawing (round 1 of `docs/dev/loop-perf.md`).
-  Build and layout overlap, since some of the screen is built inside layout:
+- **What a step costs the main thread** (traced, ms of work), measured before a torn piece at rest was kept as one drawing (#487):
 
-| step | all | build | layout | paint | torn |
-|---|---|---|---|---|---|
-| Start the game, the deal, your card (265 frames) | 3243 | 262 | 247 | 1329 | 682 |
-| vote to end board | 1741 | 372 | 382 | 286 | 73 |
-| night to talk | 1674 | 247 | 210 | 315 | 53 |
-| Start a table | 1549 | 293 | 257 | 159 | 128 |
-| talk to vote | 1322 | 208 | 180 | 207 | 68 |
-| card to night | 1047 | 116 | 107 | 213 | 52 |
-| set-up: add a role | 922 | 345 | 288 | 346 | 296 |
-| set-up: take it out | 705 | 294 | 249 | 231 | 192 |
-| hold the card | 641 | 103 | 113 | 129 | 40 |
-| Play again | 639 | 206 | 214 | 181 | 136 |
-| Edit to set-up | 600 | 122 | 166 | 153 | 120 |
-| a friend joins (each) | 140 to 206 | 47 to 77 | 44 to 85 | 44 to 50 | 38 to 44 |
-
-- **Frames over 50 ms**: 1 to 7 in every step above. A step's worst frame is 56 to 285 ms untraced, 71 to 383 ms
-  traced (openings aside); the longest are Start a table (195, 218 and 383 ms), set-up's add a role (200, 267 and 329) and
-  Edit to set-up (226, 285 and 299). A fourth run, untraced, a whole game later that day: 57 to 278 ms, and one of 549 ms (Edit to set-up).
-- **A touch to the first change on screen**: 0.3 to 0.75 s on most taps at 4x. Part is the lab's drawing: not a phone's number.
-- **Memory**: the script heap peaks at 50 MB in one game; skwasm's own memory and several games in a row are not measured yet.
-
-What to do about them, dearest first: `docs/dev/loop-perf.md`, "Candidates".
+| step | all |
+|---|---|
+| Start the game, the deal, your card (265 frames) | 3243 |
+| vote to end board | 1741 |
+| night to talk | 1674 |
+| Start a table | 1549 |
+| talk to vote | 1322 |
+| card to night | 1047 |
+| set-up: add a role | 922 |
+| set-up: take it out | 705 |
+| hold the card | 641 |
+| Play again | 639 |
+| Edit to set-up | 600 |
+| a friend joins (each) | 140 to 206 |
