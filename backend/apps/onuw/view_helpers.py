@@ -10,7 +10,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.models import LobbyMember
+from apps.core.practice import is_practice
 
+from . import readiness
 from .models import Game, PlayerRole
 from .protocol import (
     WRONG_STAGE_CODE,
@@ -55,8 +57,13 @@ def _snapshot_player_roles(
 
     Each takes its member's token and seat (join order, 0-based) as they are now:
     the game keeps them even if the member later leaves the lobby.
+
+    A person is away from the deal until their phone opens the game
+    (``readiness._never_opened``); a practice player has no phone to wait for.
     """
     seats = {m.user_id: (seat, m.token) for seat, m in enumerate(members)}
+    away = readiness.away_since_deal(game)
+    practice = {m.user_id for m in members if is_practice(m.user)}
     PlayerRole.objects.bulk_create(
         PlayerRole(
             game=game,
@@ -65,6 +72,7 @@ def _snapshot_player_roles(
             current_role=role,
             seat=seats[user_id][0],
             token=seats[user_id][1],
+            disconnected_at=None if user_id in practice else away,
         )
         for user_id, role in roles.items()
     )

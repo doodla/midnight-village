@@ -216,7 +216,7 @@ def build_debug_state(game: Game) -> dict[str, Any]:
 def _pending_timers(game: Game) -> list[str]:
     """Names of the timers pending for ``game``, sorted: the game's own keys
     without the ``<game id>:`` prefix (``wave:2``, ``discussion``, ``voting``,
-    ``grace:<user id>``) plus ``host_handover`` while its lobby's handover timer
+    ``grace:<user id>``, ``grace:deal``) plus ``host_handover`` while its lobby's timer
     is armed. Lets the harness assert that a timer was started or cancelled,
     which no player-facing response says.
 

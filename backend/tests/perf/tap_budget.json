@@ -145,6 +145,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "GET /onuw/games/{game_id}/me/ [look] (before the sockets open)": {
+      "queries": 11,
+      "lock_span": 0,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "GET /onuw/games/{game_id}/me/ [look] (one gone)": {
       "queries": 8,
       "lock_span": 0,
@@ -498,27 +506,27 @@
       "own_views": 10
     },
     "POST /onuw/lobbies/{code}/start/ [results] (Doppelganger hand)": {
-      "queries": 23,
+      "queries": 30,
       "lock_span": 13,
       "sends": 2,
       "redis_trips": 4,
-      "publishes": 1,
+      "publishes": 2,
       "own_views": 0
     },
     "POST /onuw/lobbies/{code}/start/ [results] (one gone)": {
-      "queries": 23,
+      "queries": 30,
       "lock_span": 13,
       "sends": 2,
       "redis_trips": 4,
-      "publishes": 1,
+      "publishes": 2,
       "own_views": 0
     },
     "POST /onuw/lobbies/{code}/start/ [waiting] closes": {
-      "queries": 23,
+      "queries": 30,
       "lock_span": 13,
       "sends": 2,
       "redis_trips": 4,
-      "publishes": 1,
+      "publishes": 2,
       "own_views": 0
     },
     "socket beats (game) [look]": {
@@ -635,7 +643,7 @@
     },
     "socket opens (game) [look]": {
       "queries": 37,
-      "lock_span": 15,
+      "lock_span": 16,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,
@@ -651,7 +659,7 @@
     },
     "socket opens (game) [look] (one gone)": {
       "queries": 35,
-      "lock_span": 13,
+      "lock_span": 14,
       "sends": 1,
       "redis_trips": 2,
       "publishes": 1,

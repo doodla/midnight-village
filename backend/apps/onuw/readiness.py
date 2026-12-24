@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.utils import timezone
@@ -148,16 +148,42 @@ def _is_gone(pr: PlayerRole, grace: int, now: Any) -> bool:
     return away is not None and away >= grace
 
 
-def _is_recently_dropped(pr: PlayerRole, grace: int, now: Any) -> bool:
-    """True while the player is disconnected but still inside the grace period."""
-    if grace <= 0:
+def away_since_deal(game: Game) -> datetime:
+    """The ``disconnected_at`` the deal gives every person. A moment before the game
+    was created, when no phone can have dropped from it: no drop is mistaken for it."""
+    return game.created_at - timedelta(microseconds=1)
+
+
+def _never_opened(game: Game, pr: PlayerRole) -> bool:
+    """True while the player's phone has not opened this game since the deal."""
+    return pr.disconnected_at == away_since_deal(game)
+
+
+def _is_recently_dropped(game: Game, pr: PlayerRole, grace: int, now: Any) -> bool:
+    """True while a phone that was here is disconnected but still inside the grace
+    period. One that has not opened the game yet did not drop."""
+    if grace <= 0 or _never_opened(game, pr):
         return False
     away = _seconds_disconnected(pr, now)
     return away is not None and away < grace
 
 
-def _grace_timer_key(game_id: Any, user_id: int) -> str:
-    return f"{game_id}:grace:{user_id}"
+def _grace_timer_key(game_id: Any, user_id: int | None) -> str:
+    """A dropped player's timer, or (``None``) the deal's: the one timer of everyone
+    who has not opened the game, whose grace periods all started at the deal."""
+    return f"{game_id}:grace:{'deal' if user_id is None else user_id}"
+
+
+def schedule_deal_grace(game: Game) -> None:
+    """At the deal: time the grace period of the phones that never open the game."""
+    grace = _grace_seconds(game)
+    if grace > 0:
+        basics._schedule_after_commit(
+            _grace_timer_key(game.id, None),
+            grace,
+            "grace_expired",
+            {"game_id": str(game.id), "user_id": None},
+        )
 
 
 def ready_to_close(
@@ -203,14 +229,16 @@ def _night_ready_to_close(
     window = game.current_wave
     state = basics.game_state_from(game, prs)  # the same rows, read once
     if not ignore_recent_drops and any(
-        _is_recently_dropped(pr, grace, now) and turns.turn_open(state, pr, window)
+        _is_recently_dropped(game, pr, grace, now)
+        and turns.turn_open(state, pr, window)
         for pr in prs
     ):
         return False
     if prs and all(_is_gone(pr, grace, now) for pr in prs):
         return False
     if not ignore_recent_drops and all(
-        _is_gone(pr, grace, now) or _is_recently_dropped(pr, grace, now) for pr in prs
+        _is_gone(pr, grace, now) or _is_recently_dropped(game, pr, grace, now)
+        for pr in prs
     ):
         return False  # every phone is away: nobody is there to be told yet
     return ready_to_close(state, prs, window, grace, now)
@@ -233,8 +261,9 @@ def _votes_ready(game: Game, prs: list[PlayerRole] | None = None) -> bool:
 
 def _grace_timer_plan(
     game: Game, prs: list[PlayerRole], *, include_expired: bool
-) -> list[tuple[int, float]]:
-    """(user_id, delay) for each disconnected player who needs a grace timer.
+) -> list[tuple[int | None, float]]:
+    """(user_id, delay) for each disconnected player who needs a grace timer, and
+    (None, delay) once for all who have not opened the game (``_grace_timer_key``).
 
     A player still inside their grace period is timed for the rest of it. One
     already past it is timed for "now" when include_expired is set, so a lost
@@ -244,17 +273,21 @@ def _grace_timer_plan(
     if grace <= 0 or game.phase not in GRACE_PHASES:
         return []
     now = timezone.now()
-    plan: list[tuple[int, float]] = []
-    for pr in prs:
+    plan: dict[int | None, float] = {}
+    dropped = [pr for pr in prs if pr.disconnected_at is not None]
+    if any(not hasattr(pr, "is_connected") for pr in dropped):
+        presence.annotate(dropped, game.id)
+    for pr in dropped:
         away = _seconds_disconnected(pr, now)
         if away is None:
             continue
+        who = None if _never_opened(game, pr) else pr.user_id
         remaining = grace - away
         if remaining > 0:
-            plan.append((pr.user_id, remaining))
+            plan[who] = remaining
         elif include_expired:
-            plan.append((pr.user_id, 0.0))
-    return plan
+            plan[who] = 0.0
+    return list(plan.items())
 
 
 def _schedule_grace_timers_after_commit(game: Game) -> None:

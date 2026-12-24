@@ -65,7 +65,7 @@ def _job_card_look(game_id: str) -> None:
 
 
 @timers.job("grace_expired")
-def _job_grace_expired(game_id: str, user_id: int) -> None:
+def _job_grace_expired(game_id: str, user_id: int | None) -> None:
     game_presence._grace_expired(game_id, user_id)
 
 
