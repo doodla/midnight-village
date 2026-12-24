@@ -56,8 +56,8 @@ class PaperFlip extends StatefulWidget {
   final double reach;
 
   /// The face, at the back's width and height, and [reach] more. Called from
-  /// the moment the card is
-  /// [turned] (built offstage), and again each time the card is rebuilt.
+  /// the moment the card is [turned] (built offstage), and again each time the
+  /// card is rebuilt.
   final WidgetBuilder face;
 
   final VoidCallback? onLanded;
