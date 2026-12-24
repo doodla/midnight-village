@@ -162,6 +162,8 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   /// hears it (its "Not sent."). A refusal (the table has moved on, the
   /// phone has left) says nothing: where the phone sits is read. False: the
   /// table has moved on (`wrong_stage`), so there is no mark to set any more.
+  /// A tap queued behind one in flight gets true at once: only the caller
+  /// whose tap is in flight hears a refusal, or no answer.
   Future<bool> setAgain(bool again) async {
     _update((s) => s.copyWith(againTap: again));
     if (_againOut) {

@@ -442,4 +442,26 @@ void main() {
     expect(_posts(s, _again(s)), 0);
     await s.close(tester);
   });
+
+  testWidgets('a mark on its way, then Leave, then the mark\'s 409: the phone '
+      'holds still, and the Leave lands on 01', (tester) async {
+    final s = await _atEnd(tester);
+    await _openStory(tester, s);
+    s.http.answer('POST', _leave(s), ContractSamples.map('http/lobby/left'));
+    final mark = s.http.hold(method: 'POST', path: _again(s));
+    final leave = s.http.hold(method: 'POST', path: _leave(s));
+    await _tap(tester);
+    await pressLikeAFinger(tester, find.text(EndCopy.leave));
+    await _movesOnInStory(tester, s);
+    mark.releaseAll();
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.end);
+    s
+      ..answerHome()
+      ..answerTable(serverMyTable());
+    leave.release();
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.join);
+    await s.close(tester);
+  });
 }

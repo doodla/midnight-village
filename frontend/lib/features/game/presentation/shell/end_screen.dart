@@ -62,9 +62,9 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 /// - Play again while What happened is open: the phone stays in it
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
-///   the phone goes to 02. That tap asks the server nothing: there is no
-///   mark to set any more. A deal first takes the phone into the new game, as
-///   on any board.
+///   the phone goes to 02. That tap sends no mark (there is none to set any
+///   more); it only reads where the phone sits. A deal first takes the phone
+///   into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -172,7 +172,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
 
   /// A guest's "Play again": the mark set or cleared. It shows on the tap;
   /// one that gets no answer goes back and says so. One refused because the
-  /// table has moved on counts as a tap after the news.
+  /// table has moved on counts as a tap after the news, but for a Leave
+  /// tapped since.
   Future<void> _mark(bool again) async {
     setState(() => _markLost = null);
     if (_newGame) return _toTable();
@@ -182,7 +183,8 @@ class _EndScreenState extends ConsumerState<EndScreen> {
           .read(liveGameProvider(widget.gameId).notifier)
           .setAgain(again);
       if (stands || !mounted) return;
-      if (identical(_markedAt, ref.read(localStepsProvider))) {
+      if (identical(_markedAt, ref.read(localStepsProvider)) &&
+          !_pending.busy) {
         _story(open: false);
       }
     } catch (_) {
