@@ -136,10 +136,14 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     if (!widget.plan.scrolls || !c.hasClients) return;
     final position = c.position;
     final plan = widget.plan.atNight;
+    final players = nightPlayersOf(plan, night);
+    // A step about no player's card (a role that lay in the middle) is told
+    // in the foot: the board stays where it stands.
+    if (players.isEmpty && !night.opening) return;
     final to = nightStandOf(
       plan,
       night.current,
-      nightPlayersOf(plan, night),
+      players,
       deal: night.opening,
     ).scroll.clamp(position.minScrollExtent, position.maxScrollExtent);
     final aim = (shown, to);

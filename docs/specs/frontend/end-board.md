@@ -111,8 +111,12 @@ Tokens are from `docs/design/feel.md` section 2 (`Motion`). No literal durations
 
 - Calm, one thing at a time: **no auto-advance**; a tap (or a swipe) plays one step; the first step is the deal.
   The step's line is in the banner, which keeps the room its tallest line needs, so the board never moves.
+- **A mover that moved nothing has its step:** a Robber, Troublemaker or Drunk, or a Doppelganger who copied one,
+  says `StoryCopy.passes`; one whose card lay in the middle says `StoryCopy.inMiddle`, its middle card lit in the
+  foot, no player's card lit and the board standing still. The results do not tell a choice to pass from no choice
+  sent, so both read the same.
 - **Every card the step is about is whole on screen before it plays** (`nightViewOf`).
-- **A middle card is lifted onto the board for its step** (owner, 24 November 2026: a thread down to the foot
+- **A middle card a player touches is lifted onto the board for its step** (owner, 24 November 2026: a thread down to the foot
   swept a long way); never a bare "Left", "Right" or "Middle"; lifting never covers a name, card, seal or tag.
 - **Links** (owner, 24 November 2026: the links were unpolished and had breaks): one part,
   `CardLink`, tied on each card's edge, clear of every other card; a take and a swap solid, a look gapped, a team

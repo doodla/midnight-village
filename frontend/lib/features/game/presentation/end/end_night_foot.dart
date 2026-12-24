@@ -145,8 +145,10 @@ double _angleIn(BuildContext context) {
 }
 
 /// The middle cards the step shown is about that stay in the foot for it,
-/// raised there ([nightInFoot]); none before the board is planned.
+/// raised there ([nightInFoot]), or the card of a role nobody woke for
+/// ([StoryStep.asleep]); none before the board is planned.
 Set<int> nightFootRaised(EndNight night) {
+  if (night.current?.asleep case final int index) return {index};
   final plan = night.laidOut.value, step = night.current;
   if (plan == null || !nightInFoot(plan, step, nightPlayersOf(plan, night))) {
     return const {};
