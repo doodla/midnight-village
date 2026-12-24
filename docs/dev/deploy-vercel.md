@@ -144,7 +144,7 @@ of instances: good enough for its job, and no shared store is needed.
   deploy. A start that hangs without failing is not caught (that needs a timer). A failed
   build fails the deploy. Known risk: flutter/flutter#190039, fixed in Flutter 3.50.
   `just web-smoke` runs the Vercel build and opens it in Chromium, those phones too; the check
-  after each merge (below) reads the live page's `_flutter.buildConfig` and fetches every file
+  of the live game (below) reads the live page's `_flutter.buildConfig` and fetches every file
   of both builds it names. `frontend/vercel.json` sends every path that is not under `/assets/` and has no extension to
   `index.html` (so `<origin>/join/<code>` opens the app) and answers a missing file with a real
   404. `API_ORIGIN` is a project variable (`https://midnight-village-anthelion.vercel.app`).
@@ -236,7 +236,7 @@ back (GitHub and the Bash guard refuse it).
 
 ## The watch between merges
 
-"Live Watch" (`.github/workflows/live-watch.yml`) runs the check after each merge, moving nothing, only when started
+"Live Watch" (`.github/workflows/live-watch.yml`) runs the same try, moving nothing, only when started
 by hand: on a clock it would wake a server and a database that sleep when nobody plays. It fails twice, 2 minutes
 apart: one issue, "the live game may be down", names the part; still down at the next look, or a part only the owner
 can mend, and the owner is put on it (`tool/live_watch.py`). Failed once: a line on the closed issue "live watch:

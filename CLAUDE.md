@@ -36,7 +36,7 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 - The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").
   Do not touch the owner's Vercel, Neon or Redis accounts;
   ask before generating large batches of art or any paid sound.
-  Add no check that runs against the live server: it has its one try (#594).
+  The live server is tried once in ten changes; add no other check that runs against it.
 
 ## Commands (repo root; every recipe also runs from `backend/` and `frontend/`)
 

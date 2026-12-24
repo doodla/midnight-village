@@ -30,16 +30,22 @@ Close the issue when it is on main or answered.
 - **One place: the whole evening on one board, and the light tells the time** (#583).
   The clock stays a number until played games show that the light is enough.
   The board gets a middle amount of character, no table and no people;
-  a vote is a rope.
+  a vote is a rope. Nothing alive shows in the shared sky during a game;
+  a sheep on a button (#585) is not the sky.
 - **One buzz for everyone halfway through the night** (#584). With a switch. Alike on every phone, never by role: the only exception to "no vibration at night".
-- **A knock and sheep while waiting, and eight short sounds in the talk** (#585). Anyone taps a sound in the talk, only that phone plays. Part of #33.
+- **A knock while waiting, one sheep at night, and eight short sounds in the talk** (#585).
+  One sheep stands on the button "Who's with you?" (#586);
+  no crows. In the talk anyone taps a sound, only that phone plays.
+  Part of #33.
 - **"Who's with you?" is every sleeper's button at night** (#586). The same whoever sleeps. It answers with their partners or "No one."
-- **An evening diary, kept 30 days for an AI to read** (#587). What happened in an evening. People are letters; never cards, night actions or votes.
+- **An evening diary, kept 30 days for an AI to read** (#587).
+  What happened in an evening. People are letters;
+  never cards, night actions or votes. The name page says that notes are kept, with a slip.
+  Each table gets a switch before strangers play.
 - **A new card for each of the twelve roles** (#588). More picture, more to understand. No "how to play" page.
 - **The vote slips fall at the reveal** (#589).
 - **The plain look goes** (#590). `Dress.plain`: every waiting screen is dressed.
-- **The app keeps its engine while the speed trial is compared** (#591).
-- **The try on the live server runs once every 10 to 20 commits** (#594). Not after every release, and no release waits for it: nobody plays live yet. No other check runs against the live server.
+- **The app keeps Flutter for now** (#591). No second version is compared with it. The app in Chrome gets faster step by step: each gain is measured, is its own piece, and has a guard that keeps it.
 - **An empty table goes to sleep after 15 minutes without a touch** (#595). One tap wakes it. Never while a game's clock runs.
 - **Cards behave like paper in the hand** (#596). Yes in principle; three tests come first.
 - **A secret shows on a tap or a hold, and covers itself again** (#598).
