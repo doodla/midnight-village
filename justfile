@@ -569,3 +569,7 @@ android-check *args:
 # (backend) The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide *args:
     {{backend_just}} test-privacy-wide {{args}}
+
+# (frontend) picture. Deterministic. Run `just skin-art` after. Needs uv.
+village-art *args:
+    {{frontend_just}} village-art {{args}}

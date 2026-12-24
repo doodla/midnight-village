@@ -1,8 +1,7 @@
 # The performance loop
 
 One improvement a round to how the app runs in Chrome on an Android phone, by a fresh agent, then
-reviewed by one who is told only the purpose. How a round runs: `docs/dev/loop.md` (its five-round limit does
-not apply: this loop runs until the owner stops it). The bench, the baseline and what the lab can say:
+reviewed by one who is told only the purpose. The bench, the baseline and what the lab can say:
 `docs/dev/chrome-performance.md`. Every round starts from the biggest measured cost left.
 
 Limits: nothing a player sees gets plainer or different without pictures first; no added waits; the rules

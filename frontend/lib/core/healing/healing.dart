@@ -23,6 +23,7 @@ class HealTiming {
     this.maxRetry = const Duration(seconds: 10),
     this.doubtAfter = const Duration(seconds: 2),
     this.lostAfter = const Duration(seconds: 10),
+    this.repeatFor = const Duration(minutes: 1),
     this.tablePoll = const Duration(seconds: 15),
   });
 
@@ -46,6 +47,10 @@ class HealTiming {
 
   /// No answer to a tap for this long: "Not sent." (it is still sent again).
   final Duration lostAfter;
+
+  /// A Start or a Play again with no answer is sent again by itself for at
+  /// most this long after the tap: later, the table is not the one tapped on.
+  final Duration repeatFor;
 
   /// At a waiting table (02) or a finished game (10, 11), where only an
   /// event would say the table moved on (a deal, play again), `/me/table/`

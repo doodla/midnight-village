@@ -19,6 +19,7 @@ import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/storage/user_storage.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
+import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/socket_health.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart'
     show WebSocketConnectionState;
@@ -130,6 +131,12 @@ class TableSetup {
   /// With `slowLobbySocket`: the lobby socket's first connection is open
   /// (the server listens to it) only from now on.
   void openLobbySocket() => _firstOpens?.complete();
+
+  void networkBack() => _network.add(null);
+  final _network = StreamController<void>.broadcast();
+
+  /// The phone itself says it is on no network (the browser's word).
+  bool noNetwork = false;
 
   /// With `holdGameSocket`: the dealt game's socket is open from now on.
   void openGameSocket() =>
@@ -261,6 +268,13 @@ class TableSetup {
             : AuthState.authenticated(
                 User(id: viewerId ?? userId ?? 900, displayName: name),
               ));
+    // Today (a saved sign-in's end is a real date), then on the test's clock,
+    // which starts years ago.
+    final opened = DateTime.now();
+    final since = tester.binding.clock.now();
+    DateTime phoneNow() => opened
+        .add(tester.binding.clock.now().difference(since))
+        .add(setup.slept);
     final client = AuthenticatedClient.forTesting(
       dio: http.dio,
       now: () => tester.binding.clock.now().add(setup.slept),
@@ -346,6 +360,9 @@ class TableSetup {
             return camera;
           }),
           healTimingProvider.overrideWithValue(healTiming),
+          networkReturnsProvider.overrideWithValue(setup._network.stream),
+          noNetworkProvider.overrideWithValue(() => setup.noNetwork),
+          clockProvider.overrideWithValue(phoneNow),
           wakelockServiceProvider.overrideWithValue(
             wakelock ?? FakeWakelockService(),
           ),

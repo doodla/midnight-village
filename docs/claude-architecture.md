@@ -2,12 +2,6 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
-A large tool also has a test per part: `test_phone_page.py` holds what `tool/phone_frames/` reads in
-the page, `test_phone_build.py` which build it measures (the one players get), that it is the one that ran, and that its files are served as the live host does,
-`test_openings.py` what an opening counts and which visits get no number,
-`test_bots_open_the_game.py` that its bots and tap-hold's open each game once dealt,
-`test_phone_waits.py` when its waits end and that one which gave up says so,
-`test_driven_film.py` a film as designed.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
@@ -102,6 +96,8 @@ branch's own run after each merge, and on main said in one issue, "main is red" 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
+Tools may still be joined and checked once, but never what the required checks or the release
+run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check

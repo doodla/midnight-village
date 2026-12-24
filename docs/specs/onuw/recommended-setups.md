@@ -52,22 +52,6 @@ Masons are recommended at 8+ players to give the village a reliable anchor.
 | All-in | Werewolf, Werewolf, Minion, Tanner, Hunter, Seer, Robber, Troublemaker, Mason, Mason, Drunk, Insomniac, [Villager(s)] |
 | With Doppelganger | Doppelganger, Werewolf, Werewolf, Minion, Seer, Robber, Troublemaker, Mason, Mason, Drunk, Insomniac, Tanner, [Villager(s)] |
 
-## Base + Daybreak
-
-### 5 Players (8 cards)
-
-| Setup | Roles |
-|-------|-------|
-| Werewolf power | Sentinel, Werewolf, Alpha Wolf, Mystic Wolf, Apprentice Seer, P.I., Witch, Troublemaker |
-| Classic + Daybreak | Werewolf, Werewolf, Seer, Robber, Troublemaker, Apprentice Seer, Witch, Revealer |
-
-### 10 Players (13 cards)
-
-| Setup | Roles |
-|-------|-------|
-| Official scenario | Werewolf, Mystic Wolf, Mason, Mason, Seer, P.I., Robber, Witch, Troublemaker, Revealer, Curator, Hunter, Tanner |
-| Balanced advanced | Werewolf, Alpha Wolf, Minion, Seer, Apprentice Seer, Robber, Witch, Troublemaker, Village Idiot, Insomniac, Mason, Mason, Tanner |
-
 ## Automatic Decks (the deck chips)
 
 A lobby whose settings say `deck: "auto"` (with `deck_chip` set to `simple`, `classic` or
