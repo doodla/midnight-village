@@ -213,26 +213,40 @@ def clean_killed(folder: Path) -> None:
             shutil.rmtree(drawing, ignore_errors=True)
 
 
+def stands_clean(held: Path, commit: str) -> bool:
+    """`held` is a checkout of its own at `commit`, now with nothing edited in it. A folder
+    that lost its `.git` is not: git would answer for, and reset, the worktree around it."""
+
+    def at(*args: str) -> str | None:
+        done = subprocess.run(
+            ["git", "-C", str(held), *args], capture_output=True, text=True
+        )
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    return (
+        at("rev-parse", "--show-toplevel") == str(held.resolve())
+        and at("rev-parse", "HEAD") == commit
+        and at("reset", "-q", "--hard") is not None
+        and at("clean", "-fdq") is not None
+    )
+
+
 def checkout(name: str, commit: str) -> Path:
     """`commit`'s own files, checked out once and reused: a picture is drawn from these,
     never from the worktree, which can be edited while it is drawn."""
     held = ROOT / "frontend" / "build" / "look" / name
-    at = subprocess.run(
-        ["git", "-C", str(held), "rev-parse", "HEAD"], capture_output=True, text=True
-    )
-    if at.stdout.strip() != commit:
+    if not stands_clean(held, commit):
         git("worktree", "remove", "--force", str(held), check=False)
+        shutil.rmtree(held, ignore_errors=True)
         git("worktree", "prune", check=False)
         held.parent.mkdir(parents=True, exist_ok=True)
         git("worktree", "add", "-q", "--detach", str(held), commit)
-    for undo in (["reset", "-q", "--hard"], ["clean", "-fdq"]):
-        subprocess.run(["git", "-C", str(held), *undo], check=True)
     return held
 
 
 def base_checkout(base: str, head: str) -> Path:
     """main, as this branch left it, drawn by this change's own drawing."""
-    held = checkout("base", base)
+    held = checkout("handover-base", base)  # `just look` edits its own, `base`
     (held / drawn_from.LOOK).write_text(look_at(head))
     return held
 

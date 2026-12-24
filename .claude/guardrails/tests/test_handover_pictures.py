@@ -521,6 +521,26 @@ class DrawnFromTheCommit(unittest.TestCase):
         self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
         self.assertFalse((again / "frontend/lib/left.dart").exists())
 
+    def test_a_checkout_that_lost_its_git_is_made_again_and_no_work_is_undone(self):
+        held = self.pictures.head_checkout(self.head)
+        for commit in (self.head, self.repo.commit({"docs/a.md": "words"})):
+            (held / ".git").unlink()
+            self.edit()
+            again = self.pictures.head_checkout(commit)
+            self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+            mine = (self.repo.root / self.SCREEN).read_text()
+            self.assertEqual(mine, "// EDITED\n", "the builder's own edit stays")
+            self.repo.git("checkout", "--", ".")
+
+    def test_a_lock_a_killed_git_left_does_not_stop_the_next_run(self):
+        held = self.pictures.head_checkout(self.head)
+        (
+            Path(self.repo.git("-C", str(held), "rev-parse", "--git-dir").strip())
+            / "index.lock"
+        ).write_text("")
+        again = self.pictures.head_checkout(self.head)
+        self.assertEqual((again / self.SCREEN).read_text(), "// this change\n")
+
     def test_the_estimate_stands_when_a_flutter_is_not_installed(self):
         def missing(*_):
             raise RuntimeError("no such Flutter here")
