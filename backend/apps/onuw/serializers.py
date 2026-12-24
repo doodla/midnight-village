@@ -31,16 +31,6 @@ def player_identity(pr: PlayerRole) -> dict[str, Any]:
     return identity
 
 
-class PlayerPublicSerializer(serializers.Serializer):
-    """
-    Public-only player info. NEVER includes roles, night_action_data,
-    or vote targets.
-    """
-
-    player_id = serializers.IntegerField()
-    display_name = serializers.CharField()
-
-
 class GameMeSerializer(serializers.Serializer):
     """
     Player-scoped game state serializer.

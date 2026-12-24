@@ -127,12 +127,6 @@ def _snapshot() -> Generator[None]:
         yield
 
 
-def own_view_messages(game_id: Any) -> Messages:
-    """Every person's own view of ``game_id`` as it is now (committed), each on
-    their own group."""
-    return stage_batch(game_id, [])[0]
-
-
 def stage_batch(game_id: Any, table: Messages) -> tuple[Messages, Messages]:
     """What a stage opening sends, built after its commit: every person's own
     view (to go first) and the table's messages ``table``, with the results on

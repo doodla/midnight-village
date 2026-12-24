@@ -10,19 +10,6 @@ from dataclasses import dataclass
 
 # Team classification for roles
 _WEREWOLF_TEAM_ROLES = frozenset({"Werewolf", "Minion"})
-_VILLAGE_TEAM_ROLES = frozenset(
-    {
-        "Villager",
-        "Seer",
-        "Robber",
-        "Troublemaker",
-        "Drunk",
-        "Insomniac",
-        "Hunter",
-        "Mason",
-        "Doppelganger",
-    }
-)
 _NEUTRAL_ROLES = frozenset({"Tanner"})
 
 
