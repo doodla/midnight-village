@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/primitives/torn_paper.dart';
+import 'package:midnight_village/design_system/skin/elevation.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
@@ -33,6 +36,15 @@ const _down = TornPaper(
   color: Color(0xFFE9DFC8),
   shape: DeckleBorder(seed: 5, grain: true, side: _edge),
 );
+
+/// One paper by its own drawing, or by the framework's.
+Decoration _dressed(int seed, List<BoxShadow> shadows, {required bool plain}) {
+  const color = Color(0xFFE9DFC8);
+  final shape = DeckleBorder(seed: seed, grain: true, side: _edge);
+  return plain
+      ? ShapeDecoration(color: color, shadows: shadows, shape: shape)
+      : TornPaper(color: color, shadows: shadows, shape: shape);
+}
 
 const _piece = ValueKey('piece');
 
@@ -140,6 +152,149 @@ void main() {
 
       expect((await of(255)).differFrom(await of(254)), greaterThan(1000));
     });
+  });
+
+  group('its own drawing is a plain ShapeDecoration\'s, but for a shade at '
+      'the edge', () {
+    const ink = Color(0xFF1B1626);
+    for (final lean in [-1.0, -0.45, 0.0, 0.2, 0.8]) {
+      for (final (what, drop) in [
+        ('pressed', 1.0),
+        ('lying', 8.0),
+        ('lifted', 18.0),
+      ]) {
+        testWidgets('$what, light at $lean', (tester) async {
+          addTearDown(tester.view.reset);
+          final shadows = Elevation([
+            const HardShadow.edge(Offset(0, 3), Color(0xFF6E5F4A)),
+            HardShadow.drop(Offset(0, drop), ink),
+          ]).boxShadowsLeaning(lean);
+          for (final ratio in [1.0, 2.0, 2.625, 3.0]) {
+            tester.view
+              ..devicePixelRatio = ratio
+              ..physicalSize = const Size(320, 260) * ratio;
+            Future<FramePixels> of({required bool plain}) async {
+              final pieces = [
+                for (final (seed, width, tilt) in [
+                  (3, 130.0, 0.0),
+                  (4, 211.3, -0.035),
+                  (5, 64.5, 0.05),
+                ])
+                  Transform.rotate(
+                    angle: tilt,
+                    child: DecoratedBox(
+                      decoration: _dressed(seed, shadows, plain: plain),
+                      child: SizedBox(width: width, height: 44.4),
+                    ),
+                  ),
+              ];
+              await tester.pumpWidget(
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: ColoredBox(
+                    color: const Color(0xFF9FB4C8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: pieces,
+                    ),
+                  ),
+                ),
+              );
+              return FramePixels.of(tester);
+            }
+
+            final plain = await of(plain: true);
+            final own = await of(plain: false);
+            final (many, most) = own.shadesFrom(plain);
+            printOnFailure('$ratio: $many pixels, by $most at most');
+            expect(most, lessThanOrEqualTo(_edgeShades), reason: '$ratio');
+          }
+        });
+      }
+    }
+  });
+
+  test('a turned shadow is whole: its parts leave no pixel out and paint none '
+      'twice', () async {
+    const see = Color(0x66FFFFFF);
+    final random = math.Random(7);
+    var wrong = 0;
+    for (var i = 0; i < 1500; i++) {
+      final rect =
+          Offset(50 + random.nextDouble() * 5, 105 + random.nextDouble() * 5) &
+          Size(100 + random.nextDouble() * 105, 44.4);
+      final tilt = (random.nextDouble() - 0.5) * 0.12;
+      final fall = Offset(
+        (random.nextDouble() * 2 - 1) * 28.8,
+        3 + random.nextDouble() * 33,
+      );
+      final shape = DeckleBorder(seed: i);
+      final Offset(:dx, :dy) = rect.center;
+      void turn(Canvas canvas) => canvas
+        ..translate(dx, dy)
+        ..rotate(tilt)
+        ..translate(-dx, -dy);
+      final whole = await _drawn((canvas) {
+        turn(canvas);
+        canvas
+          ..drawPath(shape.getOuterPath(rect).shift(fall), Paint()..color = see)
+          ..drawPath(shape.getOuterPath(rect), Paint());
+      });
+      final own = await _drawn((canvas) {
+        turn(canvas);
+        shape.paintPaper(canvas, rect, const Color(0xFF000000), [
+          FlatShadow(color: see, offset: fall),
+        ]);
+      });
+      for (var p = 0; p < own.length; p += 4) {
+        // Half a layer: far more than two smoothings of one edge differ by.
+        if ((own[p] - whole[p]).abs() > 50) wrong++;
+      }
+    }
+    expect(wrong, 0);
+  });
+
+  test('a size between two numbers of tears keeps the shadow it had', () async {
+    // Seven nibbles and a half: where the piece lies decides how the sum of
+    // its shadow's height rounds, so the shadow may have another number.
+    const size = Size(120, 45);
+    const drops = [Offset(1, 4), Offset(-3, 9.6)];
+    int tears(Rect rect) => (rect.height / 6).round();
+    var found = 0;
+    for (var y = 0; y < 2400 && found < 12; y++) {
+      final rect = Offset(20, 30 + y / 2.625) & size;
+      if (drops.every((d) => tears(rect.shift(d)) == tears(rect))) continue;
+      found++;
+      final shadows = [
+        for (final offset in drops)
+          FlatShadow(color: const Color(0xFF1B1626), offset: offset),
+      ];
+      Future<Uint8List> of({required bool plain}) => _drawn((canvas) {
+        canvas
+          ..drawColor(const Color(0xFF9FB4C8), BlendMode.src)
+          ..translate(0, 40 - rect.top);
+        final painter = _dressed(
+          found,
+          shadows,
+          plain: plain,
+        ).createBoxPainter(() {});
+        painter.paint(
+          canvas,
+          rect.topLeft,
+          const ImageConfiguration(size: size),
+        );
+        painter.dispose();
+      });
+      final plain = await of(plain: true);
+      final own = await of(plain: false);
+      var most = 0;
+      for (var i = 0; i < own.length; i++) {
+        most = math.max(most, (own[i] - plain[i]).abs());
+      }
+      // Smoothing here is under ten shades, a shadow torn otherwise over 100.
+      expect(most, lessThan(40), reason: '$rect');
+    }
+    expect(found, greaterThan(0), reason: 'no such place was tried');
   });
 
   group('a drawing is let go', () {
@@ -342,6 +497,22 @@ void main() {
     expect(TornPaper.drawnCount, drawn);
   });
 }
+
+Future<Uint8List> _drawn(void Function(Canvas) draw) async {
+  final recorder = ui.PictureRecorder();
+  draw(Canvas(recorder));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(320, 260);
+  final bytes = await image.toByteData();
+  picture.dispose();
+  image.dispose();
+  return bytes!.buffer.asUint8List();
+}
+
+/// How far a pixel on a torn edge may be from the framework's, in shades of
+/// 255: paper and grain are smoothed once there, not one after the other, and
+/// Skia smooths a short outline a little otherwise than a long one.
+const _edgeShades = 6;
 
 /// More than any paper screen's drawings hold together (measured 2026-12: at
 /// most 303 KB, 77 pieces, the deck page with a card's sheet open).

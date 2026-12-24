@@ -40,34 +40,11 @@ abstract final class PaperGrain {
     opacity: opacity,
   );
 
-  /// The grain tiled over [rect] on [canvas], exactly as [image] paints it
-  /// in a decoration (a torn piece paints its own, in parts: `DeckleBorder`).
-  static void paintOver(Canvas canvas, Rect rect) {
+  /// How the grain lies over [rect]: the part of the tile shown, and where
+  /// its first copy goes, laid as [image] is in a decoration.
+  static (Rect, Rect) _lay(Rect rect) {
     final grain = image;
-    paintImage(
-      canvas: canvas,
-      rect: rect,
-      image: tileImage,
-      scale: grain.scale,
-      opacity: grain.opacity,
-      repeat: grain.repeat,
-      alignment: grain.alignment.resolve(null),
-      filterQuality: grain.filterQuality,
-      isAntiAlias: grain.isAntiAlias,
-    );
-  }
-
-  /// The grain [paintOver] gives over [rect], only within [shape], with no
-  /// clip to [shape]: [shape] filled once with the tile, laid and repeated
-  /// as [paintOver] lays its tiles. A torn band paints its grain so, one
-  /// draw as cheap as its fill on every frame, however many tiles it crosses.
-  /// Where two tiles meet, a smoothed grain at a ratio that is not the
-  /// tile's own blends across the seam instead of stopping at it.
-  static void paintIn(Canvas canvas, Rect rect, Path shape) {
-    if (rect.isEmpty) return;
-    final grain = image;
-    final tile = tileImage;
-    final input = Size(tile.width.toDouble(), tile.height.toDouble());
+    final input = Size(tileImage.width.toDouble(), tileImage.height.toDouble());
     final fitted = applyBoxFit(
       BoxFit.scaleDown,
       input / grain.scale,
@@ -77,32 +54,69 @@ abstract final class PaperGrain {
       fitted.source * grain.scale,
       Offset.zero & input,
     );
-    final at = Alignment.center.inscribe(fitted.destination, rect);
-    final repeat = at.size != rect.size;
-    final (sx, sy) = (at.width / source.width, at.height / source.height);
-    final place = Float64List.fromList([
-      sx, 0, 0, 0, //
-      0, sy, 0, 0, //
-      0, 0, 1, 0, //
-      at.left - source.left * sx, at.top - source.top * sy, 0, 1,
-    ]);
-    final mode = repeat ? TileMode.repeated : TileMode.clamp;
-    canvas.save();
-    canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
-    canvas.drawPath(
-      shape,
-      Paint()
-        ..color = Color.fromRGBO(0, 0, 0, grain.opacity)
-        ..filterQuality = grain.filterQuality
-        ..shader = ImageShader(
-          tile,
-          mode,
-          mode,
-          place,
-          filterQuality: grain.filterQuality,
-        ),
+    return (source, Alignment.center.inscribe(fitted.destination, rect));
+  }
+
+  /// The grain tiled over [rect] on [canvas] as [image] paints it in a
+  /// decoration, only the tiles that reach [within] it. A tile may reach
+  /// past both: the caller clips (a torn piece's plain middle,
+  /// `DeckleBorder`).
+  static void paintOver(Canvas canvas, Rect rect, Rect within) {
+    if (rect.isEmpty) return;
+    final (source, at) = _lay(rect);
+    final (w, h) = (at.width, at.height);
+    final paint = Paint()
+      ..color = const Color.fromRGBO(0, 0, 0, opacity)
+      ..filterQuality = image.filterQuality
+      ..isAntiAlias = false;
+    final (left, right) = (
+      ((within.left - at.left) / w).floor(),
+      ((within.right - at.right) / w).ceil(),
     );
-    canvas.restore();
+    final (top, bottom) = (
+      ((within.top - at.top) / h).floor(),
+      ((within.bottom - at.bottom) / h).ceil(),
+    );
+    for (var x = left; x <= right; x++) {
+      for (var y = top; y <= bottom; y++) {
+        canvas.drawImageRect(
+          tileImage,
+          source,
+          at.translate(x * w, y * h),
+          paint,
+        );
+      }
+    }
+  }
+
+  /// A paint that fills any shape within [rect] with the grain [paintOver]
+  /// gives there, [on] the paper's colour if one is given: paper and grain
+  /// are one draw, however many tiles the shape crosses. Where two tiles
+  /// meet, a smoothed grain at a ratio that is not the tile's own blends
+  /// across the seam instead of stopping at it.
+  static Paint paintFor(Rect rect, {Color? on}) {
+    final (source, at) = _lay(rect);
+    final (sx, sy) = (at.width / source.width, at.height / source.height);
+    final mode = at.size != rect.size ? TileMode.repeated : TileMode.clamp;
+    final quality = image.filterQuality;
+    return Paint()
+      ..color = const Color.fromRGBO(0, 0, 0, opacity)
+      ..filterQuality = quality
+      ..colorFilter = on == null
+          ? null
+          : ColorFilter.mode(on, BlendMode.dstOver)
+      ..shader = ImageShader(
+        tileImage,
+        mode,
+        mode,
+        Float64List.fromList([
+          sx, 0, 0, 0, //
+          0, sy, 0, 0, //
+          0, 0, 1, 0, //
+          at.left - source.left * sx, at.top - source.top * sy, 0, 1,
+        ]),
+        filterQuality: quality,
+      );
   }
 
   static ui.Image _make() {

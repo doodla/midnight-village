@@ -73,6 +73,17 @@ class FramePixels {
     return count;
   }
 
+  /// How many pixels are not [other]'s, a frame of the same size, and by how
+  /// many shades of 255 the furthest one is off.
+  (int, int) shadesFrom(FramePixels other) {
+    var most = 0;
+    for (var i = 0; i < width * height * 4; i++) {
+      final by = (_rgba.getUint8(i) - other._rgba.getUint8(i)).abs();
+      if (by > most) most = by;
+    }
+    return (differFrom(other), most);
+  }
+
   /// How many pixels no widget painted.
   int get unpainted => all.where((p) => (p >> 24) & 0xFF != 0xFF).length;
 

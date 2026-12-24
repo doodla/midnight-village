@@ -79,29 +79,70 @@ class DeckleBorder extends ShapeBorder {
 
   DeckleParts _parts(Rect rect) {
     final (cut, by) = _find(rect);
-    final parts = cut.parts[reach] ??= () {
-      if (cut.parts.length >= _readings) cut.parts.clear();
-      final middle = plainMiddle(cut.rect);
-      if (middle == null) return DeckleParts.whole(cut.path);
-      return DeckleParts.round(
-        cut.path,
-        _points(cut.rect),
-        middle,
-        reach - depth,
-        smoothing,
-      );
-    }();
+    final parts = _partsOf(cut);
     return by == Offset.zero ? parts : parts.shift(by);
   }
 
+  DeckleParts _partsOf(_Cut cut) => cut.parts[reach] ??= () {
+    if (cut.parts.length >= _readings) cut.parts.clear();
+    final middle = plainMiddle(cut.rect);
+    if (middle == null) return DeckleParts.whole(cut.path);
+    return DeckleParts.round(
+      cut.path,
+      _points(cut.rect),
+      middle,
+      reach - depth,
+      smoothing,
+    );
+  }();
+
+  /// What a flat copy of [cut] fallen by [offset] still shows from under the
+  /// opaque piece itself; null where its top edge could show too, and it is
+  /// drawn in all its [parts].
+  DeckleFall? _fall(_Cut cut, DeckleParts parts, Offset offset) {
+    final middle = parts.middle;
+    if (round || middle == null) return null;
+    final Offset(:dx, :dy) = offset;
+    if (dy <= 0 || dy > middle.height || dx.abs() >= middle.width) return null;
+    final top = cut.top ??= DeckleTop(
+      _points(cut.rect).sublist(0, _tears(cut.rect).$1 + 1),
+    );
+    final hidden = top.hides(
+      offset,
+      middle.left + math.max(0, dx),
+      middle.right + math.min(0, dx),
+      smoothing,
+    );
+    if (!hidden) return null;
+    final leansLeft = dx <= 0;
+    final width = (dx.abs() / _fallStep).ceil() * _fallStep;
+    final key = (reach, leansLeft, width);
+    if (cut.falls.containsKey(key)) return cut.falls[key];
+    if (cut.falls.length >= _readings) cut.falls.clear();
+    return cut.falls[key] = DeckleFall.of(
+      parts,
+      _points(cut.rect),
+      reach - depth,
+      smoothing,
+      leansLeft: leansLeft,
+      reach: width,
+    );
+  }
+
+  /// A fall is cut for a lean rounded up to this, so one serves the copies of
+  /// a piece, and a shadow that tightens under a finger.
+  static const _fallStep = 8.0;
+
   /// Every path the parts of this edge cut at [rect] draw: the whole edge,
-  /// and each band's outline and line (`deckle_parts_test.dart`).
+  /// each band's outline and line, and each fall's (`deckle_parts_test.dart`).
   @visibleForTesting
   List<Path> partPaths(Rect rect) {
     final parts = _parts(rect);
     return [
       parts.whole,
       for (final band in parts.bands) ...[band.fill, band.line],
+      for (final fall in _find(rect).$1.falls.values)
+        if (fall != null) ...[fall.near, fall.far],
     ];
   }
 
@@ -134,13 +175,27 @@ class DeckleBorder extends ShapeBorder {
     return depth * (h < 0.12 ? 1 : 0.15 + 0.6 * h);
   }
 
+  /// How many nibbles the edge cut at [rect] has across and down (a disc's:
+  /// round it).
+  (int, int) _tears(Rect rect) {
+    final Rect(:width, :height) = rect;
+    if (round) {
+      final radius = math.min(width, height) / 2;
+      return (math.max(10, (2 * math.pi * radius / step).round()), 0);
+    }
+    return (
+      math.max(2, (width / step).round()),
+      math.max(2, (height / step).round()),
+    );
+  }
+
   /// The points of the edge cut at [rect], in order round it: a disc's rim
   /// (wax's pulls) or the four torn sides of a rectangle.
   List<Offset> _points(Rect rect) {
     if (round) {
       final centre = rect.center;
       final radius = math.min(rect.width, rect.height) / 2;
-      final n = math.max(10, (2 * math.pi * radius / step).round());
+      final (n, _) = _tears(rect);
       return [
         for (var i = 0; i < n; i++)
           centre +
@@ -152,8 +207,7 @@ class DeckleBorder extends ShapeBorder {
     }
     final w = rect.width;
     final h = rect.height;
-    final nx = math.max(2, (w / step).round());
-    final ny = math.max(2, (h / step).round());
+    final (nx, ny) = _tears(rect);
     return [
       Offset(rect.left + _bite(0, 0) * 0.5, rect.top + _bite(0, 0)),
       for (var i = 1; i <= nx; i++)
@@ -308,25 +362,98 @@ class DeckleBorder extends ShapeBorder {
   /// The grain, then the edge line (which never reaches the middle).
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    final grain = this.grain && !rect.isEmpty;
     final line = side.style != BorderStyle.none && side.width > 0;
     if (!grain && !line) return;
     final parts = _parts(rect);
     if (grain) {
+      final paint = PaperGrain.paintFor(rect);
       parts.paint(
         canvas,
         (fill, _) => fill == null
-            ? PaperGrain.paintOver(canvas, rect)
-            : PaperGrain.paintIn(canvas, rect, fill),
+            ? PaperGrain.paintOver(canvas, rect, parts.middle!)
+            : canvas.drawPath(fill, paint),
       );
     }
     if (!line) return;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = side.width
-      ..color = side.color;
+    final stroke = _stroke;
     parts.paint(canvas, (_, outline) {
       if (outline != null) canvas.drawPath(outline, stroke);
+    });
+  }
+
+  Paint get _stroke => Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = side.width
+    ..color = side.color;
+
+  /// The whole piece at [rect] in as few strokes as show: its [shadows], its
+  /// [color], the [grain] and the edge line, as a `ShapeDecoration` of this
+  /// shape paints them. Every layer is the paper's one cut, moved on the
+  /// canvas (but a shadow whose size, a hair off once moved, rounds to
+  /// another number of nibbles keeps its own); a flat shadow leaves out the
+  /// top edge an opaque paper hides ([DeckleFall]); a band's paper and grain
+  /// are one fill, its line drawn within the same clip.
+  void paintPaper(
+    Canvas canvas,
+    Rect rect,
+    Color? color,
+    List<BoxShadow>? shadows,
+  ) {
+    final (cut, by) = _find(rect);
+    final parts = _partsOf(cut);
+    for (final shadow in shadows ?? const <BoxShadow>[]) {
+      final at = rect.shift(shadow.offset).inflate(shadow.spreadRadius);
+      if (shadow.blurRadius > 0 ||
+          shadow.spreadRadius != 0 ||
+          _tears(at) != _tears(cut.rect)) {
+        paintInterior(canvas, at, shadow.toPaint());
+        continue;
+      }
+      final paint = Paint()..color = shadow.color;
+      void draw(Path? fill) => fill == null
+          ? canvas.drawRect(cut.rect, paint)
+          : canvas.drawPath(fill, paint);
+      canvas.save();
+      canvas.translate(by.dx + shadow.offset.dx, by.dy + shadow.offset.dy);
+      final fall = color?.a == 1 ? _fall(cut, parts, shadow.offset) : null;
+      if (fall == null) {
+        parts.paint(canvas, (fill, _) => draw(fill));
+      } else {
+        fall.paint(canvas, draw);
+      }
+      canvas.restore();
+    }
+    canvas.save();
+    canvas.translate(by.dx, by.dy);
+    _paintFace(canvas, cut.rect, parts, color);
+    canvas.restore();
+  }
+
+  void _paintFace(Canvas canvas, Rect rect, DeckleParts parts, Color? color) {
+    final grain = this.grain && !rect.isEmpty;
+    final flat = color == null ? null : (Paint()..color = color);
+    // A piece drawn whole keeps its paper and grain apart: its colour is
+    // nowhere else for a reader of the strokes (`amber_rule.dart`).
+    final apart = parts.middle == null;
+    final speckled = grain
+        ? PaperGrain.paintFor(rect, on: apart ? null : color)
+        : null;
+    final line = side.style != BorderStyle.none && side.width > 0
+        ? _stroke
+        : null;
+    parts.paint(canvas, (fill, outline) {
+      if (fill == null) {
+        if (flat != null) canvas.drawRect(rect, flat);
+        if (grain) PaperGrain.paintOver(canvas, rect, parts.middle!);
+        return;
+      }
+      if (flat != null && (apart || speckled == null)) {
+        canvas.drawPath(fill, flat);
+      }
+      if (speckled != null) canvas.drawPath(fill, speckled);
+      if (line != null) canvas.drawPath(outline!, line);
     });
   }
 
@@ -428,6 +555,12 @@ class _Cut {
   final Rect rect;
   final Path path;
   final parts = <double, DeckleParts>{};
+
+  /// Its shadow copies' parts, by the parts' reach, the side they lean to
+  /// and how far (null: too narrow for one), and the top edge they are
+  /// measured by.
+  final falls = <(double, bool, double), DeckleFall?>{};
+  DeckleTop? top;
 }
 
 /// A seed from any id (djb2 over its text; the same on every platform).

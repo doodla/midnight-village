@@ -16,8 +16,7 @@ import 'deckle.dart';
 /// decoration it paints, for as long as it is on screen with it. A piece on
 /// its way (its rect is not the one it was last painted at: a scroll) is
 /// drawn straight and keeps nothing until it holds still; a press's
-/// in-between paper is a plain [ShapeDecoration] ([ShapeDecoration.lerp]),
-/// never kept.
+/// in-between paper is never kept.
 class TornPaper extends ShapeDecoration {
   /// It takes no image: one may arrive after the first painting, and a kept
   /// drawing would never show it.
@@ -42,15 +41,58 @@ class TornPaper extends ShapeDecoration {
   @visibleForTesting
   static final kept = <ui.Picture>{};
 
+  void _paint(Canvas canvas, Rect rect) =>
+      (shape as DeckleBorder).paintPaper(canvas, rect, color, shadows);
+
+  @override
+  ShapeDecoration? lerpFrom(Decoration? a, double t) =>
+      _between(super.lerpFrom(a, t));
+
+  @override
+  ShapeDecoration? lerpTo(Decoration? b, double t) =>
+      _between(super.lerpTo(b, t));
+
+  static ShapeDecoration? _between(ShapeDecoration? d) => switch (d) {
+    null || TornPaper() => d,
+    ShapeDecoration(
+      :final color,
+      :final shadows,
+      shape: final DeckleBorder shape,
+      gradient: null,
+      image: null,
+    ) =>
+      _PassingPaper(color: color, shadows: shadows, shape: shape),
+    _ => d,
+  };
+
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _TornPaperPainter(super.createBoxPainter(onChanged ?? () {}));
+      _TornPaperPainter(this);
+}
+
+/// The paper between two others, on its way from one to the other.
+class _PassingPaper extends TornPaper {
+  const _PassingPaper({super.color, super.shadows, required super.shape});
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _PassingPaperPainter(this);
+}
+
+class _PassingPaperPainter extends BoxPainter {
+  _PassingPaperPainter(this._paper);
+
+  final TornPaper _paper;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) =>
+      _paper._paint(canvas, offset & configuration.size!);
 }
 
 class _TornPaperPainter extends BoxPainter {
   _TornPaperPainter(this._paper);
 
-  final BoxPainter _paper;
+  final TornPaper _paper;
 
   /// Where it was last painted, and its drawing there if one was kept.
   Rect? _at;
@@ -58,29 +100,29 @@ class _TornPaperPainter extends BoxPainter {
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final rect = offset & configuration.size!;
     if (!TornPaper.keeps) {
-      _draw(canvas, offset, configuration);
+      _draw(canvas, rect);
       return;
     }
-    final rect = offset & configuration.size!;
     final moved = _at != null && _at != rect;
     _at = rect;
     if (moved) {
       _letGo();
-      _draw(canvas, offset, configuration);
+      _draw(canvas, rect);
       return;
     }
-    canvas.drawPicture(_picture ??= _record(offset, configuration));
+    canvas.drawPicture(_picture ??= _record(rect));
   }
 
-  void _draw(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+  void _draw(Canvas canvas, Rect rect) {
     TornPaper.drawnCount++;
-    _paper.paint(canvas, offset, configuration);
+    _paper._paint(canvas, rect);
   }
 
-  ui.Picture _record(Offset offset, ImageConfiguration configuration) {
+  ui.Picture _record(Rect rect) {
     final recorder = ui.PictureRecorder();
-    _draw(Canvas(recorder), offset, configuration);
+    _draw(Canvas(recorder), rect);
     final picture = recorder.endRecording();
     assert(TornPaper.kept.add(picture));
     return picture;
@@ -97,7 +139,6 @@ class _TornPaperPainter extends BoxPainter {
   @override
   void dispose() {
     _letGo();
-    _paper.dispose();
     super.dispose();
   }
 }

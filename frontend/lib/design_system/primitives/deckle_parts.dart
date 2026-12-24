@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 /// A torn piece cut at one rect, in the parts it is painted in: its plain
@@ -6,6 +7,8 @@ import 'dart:ui';
 /// left, right, bottom), each drawn with its own short outline: the run of
 /// the torn edge that reaches into it, closed out of its sight. So a phone
 /// rasterises a few pixels' depth along the edge, never the whole piece.
+///
+/// What a flat shadow of the piece still shows is cut thinner ([DeckleFall]).
 ///
 /// Every part is clipped hard to rectangles: three strips across (above, by
 /// and below the middle) and three down (left of, by and right of it), the
@@ -34,9 +37,9 @@ class DeckleParts {
     final (top, bottom) = (middle.top + margin, middle.bottom - margin);
     final (above, below) = (middle.top - margin, middle.bottom + margin);
     final ends = [
-      _runs(points, (lo, hi) => lo < top),
-      _runs(points, (lo, hi) => lo < below && hi > above),
-      _runs(points, (lo, hi) => hi > bottom),
+      _runs(points, _y, (lo, hi) => lo < top),
+      _runs(points, _y, (lo, hi) => lo < below && hi > above),
+      _runs(points, _y, (lo, hi) => hi > bottom),
     ];
     var sides = ends[1] ?? const [];
     if (sides.length == 2 && _meanX(sides[0]) > _meanX(sides[1])) {
@@ -107,38 +110,40 @@ class DeckleParts {
   /// one part, its outline [whole] for both. The canvas is saved round each,
   /// so [draw] may clip.
   void paint(Canvas canvas, void Function(Path? fill, Path? line) draw) {
-    final middle = this.middle;
-    canvas.save();
-    if (middle == null) {
-      draw(whole, whole);
+    void part(Rect? clip, Path? fill, Path? line) {
+      canvas.save();
+      if (clip != null) canvas.clipRect(clip, doAntiAlias: false);
+      draw(fill, line);
       canvas.restore();
+    }
+
+    final middle = this.middle;
+    if (middle == null) {
+      part(null, whole, whole);
       return;
     }
-    canvas.clipRect(bands[1].within!, doAntiAlias: false);
-    canvas.clipRect(_by ?? middle, doAntiAlias: false);
-    draw(null, null);
+    final [top, left, right, bottom] = bands;
+    canvas.save();
+    canvas.clipRect(left.within!, doAntiAlias: false);
+    part(_by ?? middle, null, null);
+    part(left.clip, left.fill, left.line);
+    part(right.clip, right.fill, right.line);
     canvas.restore();
-    for (final band in bands) {
-      canvas.save();
-      if (band.within case final within?) {
-        canvas.clipRect(within, doAntiAlias: false);
-      }
-      canvas.clipRect(band.clip, doAntiAlias: false);
-      draw(band.fill, band.line);
-      canvas.restore();
-    }
+    part(top.clip, top.fill, top.line);
+    part(bottom.clip, bottom.fill, bottom.line);
   }
 
   /// The runs of the closed polygon [points] whose sides [touch] (given the
-  /// side's lowest and highest y), each as its points in order; null when
-  /// every side does.
+  /// side's lowest and highest place [along] one way), each as its points in
+  /// order; null when every side does.
   static List<List<Offset>>? _runs(
     List<Offset> points,
+    double Function(Offset) along,
     bool Function(double lo, double hi) touch,
   ) {
     final n = points.length;
     bool on(int i) {
-      final (a, b) = (points[i % n].dy, points[(i + 1) % n].dy);
+      final (a, b) = (along(points[i % n]), along(points[(i + 1) % n]));
       return touch(math.min(a, b), math.max(a, b));
     }
 
@@ -160,11 +165,173 @@ class DeckleParts {
     return runs;
   }
 
+  static double _x(Offset p) => p.dx;
+  static double _y(Offset p) => p.dy;
+
   static double _meanX(List<Offset> run) =>
       run.fold(0.0, (sum, p) => sum + p.dx) / run.length;
 
   static Path _closed(List<List<Offset>> runs) =>
       Path()..addPolygon([for (final run in runs) ...run], true);
+}
+
+/// The top edge of a torn piece, its points from left to right.
+class DeckleTop {
+  DeckleTop(List<Offset> points)
+    : _xs = Float64List.fromList([for (final p in points) p.dx]),
+      _ys = Float64List.fromList([for (final p in points) p.dy]);
+
+  final Float64List _xs;
+  final Float64List _ys;
+
+  /// The steepest it runs, as a length along it for each step across.
+  late final double _steepest = () {
+    var most = 0.0;
+    for (var i = 1; i < _xs.length; i++) {
+      most = math.max(
+        most,
+        ((_ys[i] - _ys[i - 1]) / (_xs[i] - _xs[i - 1])).abs(),
+      );
+    }
+    return math.sqrt(1 + most * most);
+  }();
+
+  /// Whether a copy of this edge moved by [offset] lies at least [clear]
+  /// under it all the way from [from] to [to]. The room between two such
+  /// edges is least at a corner of one of them.
+  bool hides(Offset offset, double from, double to, double clear) {
+    final Offset(:dx, :dy) = offset;
+    final least = clear * _steepest;
+    var (i, j) = (1, 1);
+    var x = from;
+    while (true) {
+      while (i < _xs.length - 1 && _xs[i] <= x) {
+        i++;
+      }
+      while (j < _xs.length - 1 && _xs[j] + dx <= x) {
+        j++;
+      }
+      if (_at(j, x - dx) + dy - _at(i, x) < least) return false;
+      if (x >= to) return true;
+      var next = to;
+      if (_xs[i] > x) next = math.min(next, _xs[i]);
+      if (_xs[j] + dx > x) next = math.min(next, _xs[j] + dx);
+      x = next;
+    }
+  }
+
+  double _at(int i, double x) {
+    final (x0, y0) = (_xs[i - 1], _ys[i - 1]);
+    return y0 + (_ys[i] - y0) * (x - x0) / (_xs[i] - x0);
+  }
+}
+
+/// What a flat copy of a torn piece still shows, fallen from under the opaque
+/// piece itself: all but its top edge, which the paper hides between [reach]
+/// from the side it leans to and the other side. Its plain middle is a
+/// rectangle; its left and right edges run up to its top, the one on the
+/// leaning side round the corner as far as [reach]; its bottom is the
+/// piece's own band. The parts meet as [DeckleParts]' do.
+class DeckleFall {
+  const DeckleFall._(
+    this._parts,
+    this._across,
+    this._short,
+    this._rest,
+    this._far,
+    this.near,
+    this.far,
+  );
+
+  /// The fall of the piece [parts] with the torn edge [points], leaning left
+  /// or right; null for a piece with no plain middle, or too narrow to hide
+  /// anything between its corners. [margin] and [gap] as in
+  /// [DeckleParts.round].
+  static DeckleFall? of(
+    DeckleParts parts,
+    List<Offset> points,
+    double margin,
+    double gap, {
+    required bool leansLeft,
+    required double reach,
+  }) {
+    final middle = parts.middle;
+    if (middle == null || middle.width <= reach + 2 * (margin + gap)) {
+      return null;
+    }
+    final fromLeft = middle.left + margin + (leansLeft ? reach + gap : 0);
+    final fromRight = middle.right - margin - (leansLeft ? 0 : reach + gap);
+    final left = DeckleParts._runs(
+      points,
+      DeckleParts._x,
+      (lo, hi) => lo < fromLeft,
+    );
+    final right = DeckleParts._runs(
+      points,
+      DeckleParts._x,
+      (lo, hi) => hi > fromRight,
+    );
+    if (left?.length != 1 || right?.length != 1) return null;
+    final f = parts.whole.getBounds().inflate(margin + gap);
+    // Two strips that share an edge must both run out past the band across
+    // them at any turn: Skia rounds the edge of a clip that fits inside the
+    // clip before it otherwise than one it has to cut off, and a pixel at
+    // the corner is then painted twice or not at all.
+    final long = f.inflate(f.width);
+    final (l, r) = (DeckleParts._closed(left!), DeckleParts._closed(right!));
+    return DeckleFall._(
+      parts,
+      Rect.fromLTRB(f.left, f.top, f.right, middle.bottom),
+      leansLeft
+          ? Rect.fromLTRB(long.left, long.top, middle.right, long.bottom)
+          : Rect.fromLTRB(middle.left, long.top, long.right, long.bottom),
+      leansLeft
+          ? Rect.fromLTRB(middle.left, middle.top, long.right, long.bottom)
+          : Rect.fromLTRB(long.left, middle.top, middle.right, long.bottom),
+      leansLeft
+          ? Rect.fromLTRB(middle.right, long.top, long.right, long.bottom)
+          : Rect.fromLTRB(long.left, long.top, middle.left, long.bottom),
+      leansLeft ? l : r,
+      leansLeft ? r : l,
+    );
+  }
+
+  final DeckleParts _parts;
+
+  /// Everything above the bottom band; within it everything but the far
+  /// edge; within that the plain middle (the rest is the near edge's); and
+  /// the far edge.
+  final Rect _across;
+  final Rect _short;
+  final Rect _rest;
+  final Rect _far;
+
+  /// The outline of the edge on the leaning side, and of the other.
+  final Path near;
+  final Path far;
+
+  /// Paints [draw] once for each part, clipped hard to it; its `fill` is
+  /// null for the plain middle, where a rectangle will do.
+  void paint(Canvas canvas, void Function(Path? fill) draw) {
+    void part(Rect clip, Path? fill, [ClipOp op = ClipOp.intersect]) {
+      canvas.save();
+      canvas.clipRect(clip, clipOp: op, doAntiAlias: false);
+      draw(fill);
+      canvas.restore();
+    }
+
+    canvas.save();
+    canvas.clipRect(_across, doAntiAlias: false);
+    canvas.save();
+    canvas.clipRect(_short, doAntiAlias: false);
+    part(_rest, null);
+    part(_rest, near, ClipOp.difference);
+    canvas.restore();
+    part(_far, far);
+    canvas.restore();
+    final bottom = _parts.bands.last;
+    part(bottom.clip, bottom.fill);
+  }
 }
 
 /// One band of a torn piece ([DeckleParts]): the strip it is clipped to
