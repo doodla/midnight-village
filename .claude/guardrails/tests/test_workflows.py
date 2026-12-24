@@ -1083,6 +1083,9 @@ class WorkflowAfterMerge(unittest.TestCase):
             live, r"(?m)^    if: .+ && needs\.promote\.outputs\.due == 'true'$"
         )
         self.assertIn("run: uv run tool/live_due.py", promote)
+        # a failed build is seen after every release, tried or not
+        self.assertIn("uv run tool/live_builds.py", promote)
+        self.assertRegex(promote, r"(?m)^      statuses: read\b")
         self.assertIn("due: ${{ steps.due.outputs.due }}", promote)
         self.assertNotIn("deployed_check.py", promote)
         # it needs no right and no key: the only job with either moves the branches
@@ -1145,7 +1148,7 @@ def write_token_problems(name, text):
     for job, body in jobs_of(code).items():
         if not (everyone_writes or re.search(r"(?m)^\s+[a-z-]+: write\b", body)):
             continue
-        for ref in re.findall(r"uses:\s*(\S+)", body):
+        for ref in re.findall(r"\buses:\s*(\S+)", body):
             if not ref.startswith("./") and not re.search(r"@[0-9a-f]{40}$", ref):
                 problems.append(
                     f"{name} job {job} holds a write token and runs `{ref}`: pin it by commit,"

@@ -54,8 +54,8 @@ jobs:
   promote:
     name: Put main live
     runs-on: ubuntu-latest
-    # main's checks (up to 45 minutes), the server's build (15)
-    timeout-minutes: 70
+    # main's checks (up to 45 minutes), the server's build (15), the app's (15)
+    timeout-minutes: 80
     # Only main is promoted.
     if: github.ref == 'refs/heads/main'
     # The release job's key (LIVE_DEPLOY_KEY) lives in this environment, which only main
@@ -67,6 +67,7 @@ jobs:
       actions: read  # ... or the runs that prove they passed on exactly its tree
       pull-requests: read  # ... and the pull requests those runs were for
       issues: read  # ... whose base never changed (their events)
+      statuses: read  # how Vercel's builds ended
     outputs:
       server: ${{ steps.live.outputs.server }}
       app: ${{ steps.live.outputs.app }}
@@ -108,6 +109,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run tool/live_due.py
+
+      # Read from GitHub, where Vercel writes it: seen after every release, tried or not.
+      - name: Vercel built what each live branch holds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: "1"
+        run: >
+          uv run tool/live_builds.py
+          "${{ steps.live.outputs.server }}" "${{ steps.live.outputs.app }}"
 
   live-game:
     name: Live game works after the merge
