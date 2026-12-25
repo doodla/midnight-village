@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/kept.dart';
 
+import '../../helpers/finger.dart';
+
 void main() {
   testWidgets('it builds again only for what it says or what it reads above '
       'it, and always calls the newest', (tester) async {
@@ -31,7 +33,7 @@ void main() {
     await show('five players', 'first');
     await show('five players', 'second');
     expect(built, 1);
-    await tester.tap(find.byType(GestureDetector));
+    await pressLikeAFinger(tester, find.byType(GestureDetector));
     expect(called, ['second']);
 
     await show('six players', 'third');
@@ -40,7 +42,7 @@ void main() {
 
     await show('six players', 'third', way: TextDirection.rtl);
     expect(built, 3);
-    await tester.tap(find.byType(GestureDetector));
+    await pressLikeAFinger(tester, find.byType(GestureDetector));
     expect(called, ['second', 'third']);
   });
 }

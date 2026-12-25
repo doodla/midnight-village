@@ -184,14 +184,19 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('while the ring breathes on 04, a frame lays out nothing and '
+  testWidgets('while the ring breathes on 04, a frame builds nothing and '
       'paints nothing but the ring', (tester) async {
     final s = await _aboutToDeal(tester);
     await s.settle(tester);
     await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
-    await tester.pump();
-    await tester.pump(Motion.nightfall + Motion.settle);
-    await tester.pump(const Duration(milliseconds: 100));
+    for (var at = 0; at < 2800; at += 16) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(
+      find.byType(ScreenFrame),
+      findsOneWidget,
+      reason: 'the deal is over',
+    );
     expect(find.byType(HoldCue), findsOneWidget);
     expect(tester.binding.transientCallbackCount, isPositive);
 
