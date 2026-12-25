@@ -38,9 +38,10 @@ once, home over the hill (`TableChanges.playAgain`); a guest's marks them as wan
 
 - The banner is red when the Werewolf team wins, or the Tanner without the village; bone otherwise, whoever you are
   (never red because this player lost).
-- When No one had as many votes as the most voted, the banner says why they hang all the same: "A tie hangs Dev."
-  Not with one vote each, a tie between friends only, No one ahead, or a Hunter's shot. With no room for a long name
-  it says "Dev hanged.": the name matters more than the reason, and a count comes last (`endBannerOf`).
+- A tie is said as the reason they hang: "A tie hangs Dev." when No one had as many votes as the most voted, "A tie
+  hangs Cleo and Dev." whenever the vote hangs two or more. Not with a Hunter's shot. Where the
+  tie takes a line more, "You lose." shortens first, then it says "Dev hanged.": a name, and the votes a lower board
+  would hide, matter more than the reason; a count comes last (`endBannerOf`, `EndBanner.drawn`).
 - A Doppelganger's card shows the role she copied, its strip "Doppelganger".
 - Vote tags hang **under the hanged cards only; when nobody is hanged, under every card**. A vote for no one hangs
   under the No one card. Tags whose names are short share a line (`TagPack`), at every table size; a long one has

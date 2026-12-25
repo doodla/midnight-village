@@ -6,9 +6,13 @@ import 'sound_set.dart';
 
 /// The theme's part of [SoundEngine]: its voices and its decoded variants.
 ///
-/// The music has a clock of its own: the audio time [_t0] its first variant
-/// started. Every variant is the same length, so a switch starts the new one
-/// at the place the old one has reached and the two crossfade in phase.
+/// The music never begins, it goes on: it starts at the place the phone's
+/// clock names ([AudioBackend.wallClock]), so no game opens with the same bars
+/// as the last, and a phone that comes late starts where the others are. While
+/// it sounds it keeps the audio clock ([_t0]: when it was at 0). Every variant
+/// is the same length, so a switch starts the new one at the place the old one
+/// has reached and the two crossfade in phase. Only a heart ([Tone.pulse]) has
+/// a place of its own: the file's first beat, a firm one (some are far weaker).
 ///
 /// Memory is bounded: at most [keptVariants] variants are decoded at once
 /// (a 60 s stereo variant is about 20 MB decoded), counting the one being
@@ -130,12 +134,16 @@ class ThemePlayer {
       _backend.baseLatency,
     );
     final at = _backend.now + lead;
-    final t0 = _t0 ??= at;
+    final t0 = _t0 ??= at - _backend.wallClock;
     _current = _backend.loop(
       clip,
       variant,
       at: at,
-      offset: loopPosition(at - t0, clip.seconds, file.loop),
+      offset: loopPosition(
+        file.tone.pulse == null ? at - t0 : file.loop?.start ?? 0,
+        clip.seconds,
+        file.loop,
+      ),
       fadeIn: fade,
       points: file.loop,
       tone: file.tone,
@@ -168,9 +176,9 @@ class ThemePlayer {
     }
   }
 
-  /// The theme out over [fade] seconds; the next variant starts afresh.
-  /// Nothing playing: nothing to do (a voice already fading out is left
-  /// to end, never cut by a second ask).
+  /// The theme out over [fade] seconds; the next variant starts where the
+  /// phone's clock has brought the tune. Nothing playing: nothing to do (a
+  /// voice already fading out is left to end, never cut by a second ask).
   void stop(double fade, {bool falls = false}) {
     final old = _current;
     _t0 = null;

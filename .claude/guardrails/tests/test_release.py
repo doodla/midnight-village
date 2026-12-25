@@ -100,7 +100,7 @@ class Groups(ReleaseRepo):
         self.assertEqual(self.github.pulls[1]["state"], "closed")
 
     def test_what_goes_alone_merges_alone_and_only_when_green(self):
-        self.pull(1, {"tool/x.py": "1\n"}, checked=False)
+        self.pull(1, {"tool/x.toml": "1\n"}, checked=False)
         self.refuses("has no run", "1", step=release.finish)
         self.github.check(self.github.pulls[0]["head"]["sha"], "pull_request", "b1")
         self.refuses("just release --merge 1", "1")
@@ -272,11 +272,11 @@ class Groups(ReleaseRepo):
         self.assertEqual(self.github.pulls[0]["state"], "closed")
 
     def test_one_change_may_always_be_merged_by_itself(self):
-        both = {"tool/x.py": "1\n", "frontend/lib/a.dart": "3\n"}
+        both = {"tool/x.toml": "1\n", "frontend/lib/a.dart": "3\n"}
         alone = [both] + [
             {name: "1\n"}
             for name in (
-                "frontend/pubspec.lock",
+                "backend/uv.lock",
                 "backend/pyproject.toml",
                 "frontend/justfile",
                 "frontend/vercel.json",
@@ -319,7 +319,10 @@ class Groups(ReleaseRepo):
         self.pull(2, {"backend/apps/core/migrations/0099_x.py": "1\n"})
         self.pull(3, {"tool/heavy.py": "1\n"})
         self.pull(4, {".github/workflows/x.yml": "1\n"})
-        self.pull(5, {"backend/tests/conftest.py": "1\n"})
+        self.pull(5, {"backend/tests/tiers.py": "1\n"})
+        both = {"backend/apps/core/migrations/0099_y.py": "1\n"}
+        self.pull(6, {"backend/tests/conftest.py": "1\n", **both})
+        self.refuses("has a migration", "1", "6")
         self.refuses("has a migration", "1", "2")
         for number in ("3", "4", "5"):
             self.refuses("goes alone", number, "1")
@@ -327,16 +330,34 @@ class Groups(ReleaseRepo):
 
     def test_a_tool_never_rides_with_what_players_get(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
-        self.pull(2, {"tool/x.py": "1\n"})
+        self.pull(2, {"tool/x.toml": "1\n"})
         self.pull(3, {"docs/a.md": "1\n"})
         self.refuses("never both in one group", "1", "2")
         self.refuses("never both in one group", "2", "3", "1")
         self.assertEqual(self.branches(), {})
 
+    def test_a_tool_that_nothing_runs_rides_with_what_players_get(self):
+        """Filming the game beside the game: live on the joined checks."""
+        base = self.main()
+        film = {"tool/film/look.py": "1\n", "frontend/lib/a.dart": "3\n"}
+        film |= {"frontend/pubspec.lock": "1\n", "backend/tests/conftest.py": "1\n"}
+        self.pull(1, film, on=base)
+        self.pull(2, {"backend/apps/a.py": "2\n"}, on=base)
+        self.pull(
+            3, {".claude/guardrails/tests/test_play_verdict.py": "import y\n"}, on=base
+        )
+        release.start(["1", "2", "3"], say=self.said.append)
+        ((branch, tip),) = self.branches().items()
+        self.github.check(tip, "push", branch)
+        release.finish(["1", "2", "3"], say=self.said.append)
+        self.assertNotIn("once main's own checks pass", "\n".join(self.said))
+        self.checkout()
+        release.proof().prove(self.main(), self.first, self.first, self.first)
+
     def tools(self) -> str:
         """Three changes that send players nothing, joined and green; the branch."""
         base = self.main()
-        self.pull(1, {"tool/x.py": "1\n"}, on=base)
+        self.pull(1, {"tool/x.toml": "1\n"}, on=base)
         self.pull(2, {".claude/guardrails/tests/test_y.py": "import y\n"}, on=base)
         self.pull(3, {"docs/a.md": "1\n"}, on=base)
         release.start(["1", "2", "3"], say=self.said.append)
@@ -399,7 +420,7 @@ class Groups(ReleaseRepo):
 
     def test_one_tool_that_stays_is_told_the_command_that_works(self):
         base = self.main()
-        self.pull(1, {"tool/x.py": "1\n"}, on=base)
+        self.pull(1, {"tool/x.toml": "1\n"}, on=base)
         self.pull(2, {".claude/guardrails/tests/test_y.py": "import y\n"}, on=base)
         release.start(["1", "2"], say=self.said.append)
         ((branch, tip),) = self.branches().items()

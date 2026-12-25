@@ -110,6 +110,8 @@ def night_shows():
     """What each night board shows first, whatever the role."""
     return [
         say("NightCopy.chooseNone"),
+        say("NightCopy.chooseTwo"),
+        say("NightCopy.chooseCards"),
         say("NightCopy.choose"),
         say("TalkCopy.myNight"),
         say("NightCopy.nothingToDo"),

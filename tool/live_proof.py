@@ -25,7 +25,7 @@ A proof holds only when ALL of this is true (each has a deliberate break in
    hold. At most `ROUND_DUE_AFTER` changes and a day ago they passed in full (`last_full`).
    A red main closes the short way until main is green again.
 4. **It does not vouch for itself.** Nothing that decides which checks run, how, or what is
-   built and released (`PROTECTED`: the libraries too, which can bring migrations) changed
+   built and released (tool/protected.py: the server's libraries too, which can bring migrations) changed
    since that full round. A changed test is not in this: it is read in review.
 5. **No migration** in any merge since what the server serves, not even one taken out
    again: those always wait.
@@ -42,6 +42,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 from change_base import MAIN
+from protected import protects
 
 WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
@@ -55,12 +56,6 @@ FIRST_JOB = (
     "files already passed"  # how the job that may skip main's round ends its name
 )
 DESCRIPTION = "PR description"
-# What decides which checks run, how, and what is built and goes live.
-PROTECTED = re.compile(
-    r"^(\.github/|\.claude/|(backend/|frontend/)?tool/|docs/dev/main-ruleset\.json$"
-    r"|(.*/)?(justfile|vercel\.json|pyproject\.toml|uv\.lock|conftest\.py"
-    r"|(ruff|ty|uv)\.toml|dart_test\.yaml|analysis_options\.yaml|pubspec\.yaml|pubspec\.lock)$|backend/tests/tiers\.py$)"
-)
 MIGRATION = re.compile(r"^backend/apps/[^/]+/migrations/")
 LOOK_BACK = 30  # merges between what is live and the merge; more is a doubt
 
@@ -514,7 +509,7 @@ class Proof:
         checked = self.last_full(commit)
         # after the waiting: it asks GitHub once for each release since the last try
         self.the_live_game_works(commit, live, floor)
-        itself = [p for p in self.changed(checked, commit) if PROTECTED.match(p)]
+        itself = [p for p in self.changed(checked, commit) if protects(p)]
         if itself:
             raise Doubt(f"it changes what checks or releases it ({itself[0]})")
         for _, pull in self.carried(live, commit):

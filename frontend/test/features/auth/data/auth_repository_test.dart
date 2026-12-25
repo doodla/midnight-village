@@ -431,6 +431,19 @@ void main() {
       });
     });
 
+    test('renamed keeps the new name and touches no token', () async {
+      when(
+        () => mockUserStorage.correctName(any(), id: any(named: 'id')),
+      ).thenAnswer((_) async {});
+
+      await repository.renamed(User(id: 1, displayName: 'Anna'));
+
+      verify(() => mockUserStorage.correctName('Anna', id: 1)).called(1);
+      verifyNoMoreInteractions(mockUserStorage);
+      verifyZeroInteractions(mockTokenStorage);
+      verifyZeroInteractions(mockAuthService);
+    });
+
     group('logout', () {
       test('clears tokens and user data', () async {
         when(() => mockTokenStorage.deleteTokens()).thenAnswer((_) async {});

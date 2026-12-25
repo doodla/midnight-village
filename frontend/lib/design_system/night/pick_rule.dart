@@ -92,6 +92,14 @@ class PickRule {
   /// The center cards (0 Left, 1 Middle, 2 Right) the prompt allows.
   final Set<int> centers;
 
+  /// How many cards a pick is when every shape takes as many; null when they
+  /// differ (a Seer: one player's card or two of the center). Read from the
+  /// shapes, never a role's name, so a role a Doppelganger copied is right too.
+  int? get count {
+    final sizes = {for (final shape in shapes) shape.size};
+    return sizes.length == 1 ? sizes.single : null;
+  }
+
   bool _allowed(NightPick pick) => switch (pick) {
     SelfPick() => false,
     PlayerPick(:final playerId) => players.contains(playerId),
@@ -111,9 +119,9 @@ class PickRule {
   /// [card] cannot join [picks]: tapping it would not add to the pick but
   /// replace it (a Seer's second player, a Drunk's second center card). The
   /// board dims such a card, but only once a pick has begun: with none made
-  /// (or "You" alone, which is none) nothing dims, for every role, so the
-  /// board is identical for every role until the first tap. "You" is never
-  /// dimmed and a card already picked is not. It reads the `shapes` only.
+  /// (or "You" alone, which is none) nothing dims, for every role.
+  /// "You" is never dimmed and a card already picked is not. It reads the
+  /// `shapes` only.
   bool dims(NightPick card, List<NightPick> picks) {
     if (card is SelfPick || picks.contains(card)) return false;
     final held = _alone(picks) ? const <NightPick>[] : picks;

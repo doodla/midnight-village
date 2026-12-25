@@ -16,7 +16,8 @@ import 'drawn_straight.dart';
 // (art aside). Seen by what is painted, not by what paints it: the screen is
 // painted once more onto a canvas that looks at every call, and any paint in
 // a skin's amber over a visible area (a fill, a stroke, a shadow, a run of
-// text, a box's gradient) that is not a ready primary button's is a line.
+// text, a box's gradient) that is not a ready primary button's (or one's that
+// stays down once pressed) is a line.
 // Pictures are art and are left out; so is a shader that is not a box's
 // gradient (its colours cannot be read). Held by the screen sweep on every
 // catalogue state ([amberProblems], sweep_run.dart) and by the fit sweep on
@@ -118,13 +119,17 @@ Element? _element(RenderObject o) => switch (o.debugCreator) {
   _ => null,
 };
 
-/// Whether [element] is inside the amber plaque: a ready [PrimaryButton]
-/// (a quiet, locked, waiting, done or on one is never amber).
+/// Whether [button] is on amber paper: ready, or pressed and staying down (a
+/// quiet, locked or waiting one is never amber).
+bool _isPlaque(PrimaryButton button) =>
+    button.phase == ButtonPhase.ready || button.stays;
+
+/// Whether [element] is inside the amber plaque ([_isPlaque]).
 bool inAmberPlaque(Element element) {
   var inside = false;
   element.visitAncestorElements((ancestor) {
     if (ancestor.widget case final PrimaryButton b) {
-      inside = b.phase == ButtonPhase.ready;
+      inside = _isPlaque(b);
       return false;
     }
     return true;
@@ -132,13 +137,12 @@ bool inAmberPlaque(Element element) {
   return inside;
 }
 
-/// The labels of the acting primary buttons in the front route: each is an
+/// The labels of the amber primary buttons in the front route: each is an
 /// amber plaque, in either dress.
 List<String> amberPlaques() => [
   for (final e in find.byType(PrimaryButton).evaluate())
     if (e.widget case final PrimaryButton b
-        when b.phase == ButtonPhase.ready &&
-            (ModalRoute.of(e)?.isCurrent ?? true))
+        when _isPlaque(b) && (ModalRoute.of(e)?.isCurrent ?? true))
       b.label,
 ];
 

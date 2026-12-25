@@ -255,6 +255,9 @@ class FakeAudioBackend implements AudioBackend {
   double get now => clock;
 
   @override
+  double wallClock = 0;
+
+  @override
   Future<void> resume() {
     _maybeThrow();
     resumes++;

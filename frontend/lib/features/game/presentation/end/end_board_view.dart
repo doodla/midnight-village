@@ -297,7 +297,7 @@ class _EndBoardViewState extends State<EndBoardView>
     );
   }
 
-  (Object, double, double)? _fit;
+  (Object, double, double, List<String>)? _fit;
   (Object, EndBoardPlan)? _plan;
   (Object, double)? _least;
   final _own = OwnLinePlan();
@@ -374,24 +374,26 @@ class _EndBoardViewState extends State<EndBoardView>
       type.screenTitle,
       widget.hostName,
     );
+    BannerFit fitOf(List<String> forms, int minLines) => BannerSlice.fit(
+      forms: forms,
+      minLines: minLines,
+      room: screen.width - 2 * BannerSlice.margin,
+      style: type.screenTitle,
+      direction: direction,
+      scale: scale,
+    );
     double heightOf(List<String> forms, int minLines) => BannerSlice.heightOf(
-      BannerSlice.fit(
-        forms: forms,
-        minLines: minLines,
-        room: screen.width - 2 * BannerSlice.margin,
-        style: type.screenTitle,
-        direction: direction,
-        scale: scale,
-      ),
+      fitOf(forms, minLines),
       type.screenTitle,
       direction,
     );
     // The banner keeps the room its tallest words need, the result's or a
     // line of the night's, so the board never moves when the words change.
-    final (bannerHeight, bannerRoom) = _fit?.$1 == fitKey
-        ? (_fit!.$2, _fit!.$3)
+    final (bannerHeight, bannerRoom, forms) = _fit?.$1 == fitKey
+        ? (_fit!.$2, _fit!.$3, _fit!.$4)
         : () {
-            final h = heightOf(banner.forms, 2);
+            final forms = banner.drawn((f) => fitOf(f, 2).lines.length);
+            final h = heightOf(forms, 2);
             final story = _night.story;
             final room = [
               h,
@@ -403,8 +405,8 @@ class _EndBoardViewState extends State<EndBoardView>
                 ])
                   heightOf([line], 1),
             ].reduce(math.max);
-            _fit = (fitKey, h, room);
-            return (h, room);
+            _fit = (fitKey, h, room, forms);
+            return (h, room, forms);
           }();
     // Where the banner's words may start: under the phone's status bar and
     // the screen's lantern, for every line it may show. Kept as the fit is.
@@ -416,7 +418,7 @@ class _EndBoardViewState extends State<EndBoardView>
             BannerSlice.leastTop(
               context,
               [
-                ...banner.forms,
+                ...forms,
                 ...?_night.story?.steps.map((s) => s.line),
                 StoryCopy.dealt,
                 ?_newGameLine,
@@ -512,7 +514,7 @@ class _EndBoardViewState extends State<EndBoardView>
                 EndRead.banner.part(
                   _NightBanner(
                     day: BannerSlice.sentences(
-                      forms: banner.forms,
+                      forms: forms,
                       minLines: 2,
                       red: banner.red,
                     ),

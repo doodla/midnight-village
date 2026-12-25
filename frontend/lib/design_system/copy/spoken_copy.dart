@@ -9,6 +9,12 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// Ready, pressed down (04, 08), before the count it carries.
+  static const isPressed = Words._('Pressed');
+  static const pressedWith = Template('Pressed, {count}');
+  static Words pressed(String? count) =>
+      count == null ? isPressed : pressedWith.fill({'count': count});
+
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
   static const tryAgain = Template('Try again, {action}');
@@ -25,6 +31,9 @@ abstract final class SpokenCopy {
 
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
+
+  /// The player's own name at the table (02): what a tap on it does.
+  static const changeName = Words._('Edit your name');
 
   /// The vote's button before a name is picked.
   static const pickFirst = Words._('Pick a name first');

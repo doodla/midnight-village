@@ -330,8 +330,8 @@ LEAKS: tuple[Break, ...] = (
         edits=(
             Edit(
                 GAME_SOCKET,
-                'me.read_me(self.game_id, self.scope["user"])',
-                "me.read_me(self.game_id, next(pr.user for pr in me.PlayerRole.objects"
+                'me.read(self.game_id, self.scope["user"])',
+                "me.read(self.game_id, next(pr.user for pr in me.PlayerRole.objects"
                 ".filter(game_id=self.game_id).exclude(user_id=self.user_id)))",
                 within="GameConsumer._view_at_opening",
             ),
@@ -357,7 +357,7 @@ LEAKS: tuple[Break, ...] = (
                 "        player_role = PlayerRole.objects.filter(game=game).first()\n"
                 "        if player_role is None:\n"
                 "            raise NotAPlayerError from error\n",
-                within="read_me",
+                within="read",
             ),
             SENT_UNCHECKED,
         ),
