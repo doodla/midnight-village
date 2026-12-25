@@ -41,7 +41,6 @@ from .protocol import (
 )
 from .view_helpers import MAX_NIGHT_RESULTS_SEEN, _bad_request, _stage_of, _wrong_stage
 from .voting import (
-    READY_ERROR_CODES,
     VOTE_ERROR_CODES,
     VOTE_GIVEN,
     end_discussion,
@@ -387,9 +386,10 @@ class VoteView(APIView):
 class ReadyView(APIView):
     """Tap "ready" at the stage that asks for it: ``{"ready": true | false}``.
 
-    In the talk it toggles "ready to vote"; when every present player is ready the
-    server ends the talk (what the host's button does). Answers
-    ``{"status": "ok", "ready": <stored>}``. 409 ``wrong_stage`` anywhere else.
+    It toggles at the look at the card and in the talk; when every present player is
+    ready the server opens the night or ends the talk (what the host's button does).
+    Answers ``{"status": "ok", "ready": <stored>, "progress": <the count>}``.
+    409 ``wrong_stage`` anywhere else.
     A look at the card may carry ``"asks": true``: the phone will ask "Who's with
     you?" in the night (``night_asks``); the answer does not mention it.
     """
@@ -427,21 +427,11 @@ class ReadyView(APIView):
             return refusal
         told: dict[str, Any] = {}
         try:
-            errors = set_ready(
-                game, request.user.id, ready, stage, asked, told, asks=asks
-            )
+            set_ready(game, request.user.id, ready, stage, asked, told, asks=asks)
         except WrongStageError:
             return _wrong_stage()
         except ask.StaleRequestError as stale:
             return ask.stale_response(stale.newest)
-        if errors:
-            return Response(
-                {
-                    "detail": errors[0],
-                    "code": READY_ERROR_CODES.get(errors[0], "bad_request"),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         # The stored flag and the count the table was sent: the tapper's phone
         # shows both as the server holds them and reads nothing after its tap.
         return Response({"status": "ok", "ready": ready, **told})

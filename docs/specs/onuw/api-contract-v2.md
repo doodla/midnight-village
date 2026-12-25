@@ -121,8 +121,8 @@ nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); t
 
 ## 5. The night
 
-**The look stage.** With `card_look_seconds > 0` the deal opens no window; looking is one way (`ready: false` is
-`400`). The night opens when everyone not gone past grace has looked, at the deadline, or on the host's advance.
+**The look stage.** With `card_look_seconds > 0` the deal opens no window; a Ready can be taken back
+(`ready: false`, as in the talk). The night opens when everyone not gone past grace is ready, at the deadline, or on the host's advance.
 
 **Windows.** Window 1 is the Doppelganger's (only when she is in the deck); window 2 everyone else's. A window opens
 with ONE group event, the same for every phone, with each person's own view just before it. `valid_targets` is the

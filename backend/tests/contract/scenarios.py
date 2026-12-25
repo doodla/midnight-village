@@ -1213,15 +1213,6 @@ def _plain_choose_table(run: Recording) -> None:
         about="/me/ in the look stage: night, window 0, the look deadline.",
     )
     t.record(
-        "game/ready_look_false_refused",
-        "POST",
-        "Ana",
-        GAME_READY,
-        {"ready": False},
-        status=400,
-        about="Looking at your card cannot be undone.",
-    )
-    t.record(
         "game/ready_bad_body",
         "POST",
         "Ana",
@@ -1254,6 +1245,16 @@ def _plain_choose_table(run: Recording) -> None:
         status=200,
         about="/me/ in the look stage after tapping ready.",
     )
+    t.record(
+        "game/ready_look_off",
+        "POST",
+        "Ana",
+        GAME_READY,
+        {"ready": False},
+        status=200,
+        about="At the look a player may take their ready back.",
+    )
+    t.call("POST", "Ana", GAME_READY, {"ready": True})
     t.record(
         "game/pack_look_robber",
         "GET",

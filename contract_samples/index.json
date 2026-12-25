@@ -1322,12 +1322,12 @@
       "description": "A player has looked at their card."
     },
     {
-      "name": "http/game/ready_look_false_refused",
+      "name": "http/game/ready_look_off",
       "kind": "http",
       "method": "POST",
       "path": "/onuw/games/{game_id}/ready/",
-      "status": 400,
-      "description": "Looking at your card cannot be undone."
+      "status": 200,
+      "description": "At the look a player may take their ready back."
     },
     {
       "name": "http/game/ready_stale",

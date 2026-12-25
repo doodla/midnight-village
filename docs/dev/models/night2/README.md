@@ -22,7 +22,7 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
 - The Doppelganger may resend her look once as if its answer was lost, then send her follow-up.
 - A given vote (or one for no one) may move until the reveal.
 
-Left out: other roles, the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`),
+Left out: other roles, a Ready taken back (`backend/tests/onuw/test_look_stage.py`), the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`),
 the open "Who's with you?" (it only puts the early end off, to the window's end the model has:
 `backend/tests/onuw/test_asks_hold.py`), card movements
 and the win; resends of anything but

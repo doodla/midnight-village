@@ -233,6 +233,20 @@ class TestWhatAPhoneSays:
         night.choose("seer")
         assert is_open(night)
 
+    def test_a_ready_taken_back_does_not_unsay_the_word(self, make_night) -> None:
+        night = make_night(PACK, card_look_seconds=20, night_wave_seconds=WAVE)
+        night.begin()
+        looks(night, "wolf", asks=True)
+
+        back = send(night, "wolf", READY, staged(night, {"ready": False}))
+
+        assert back.status_code == 200
+        assert night.role_of("wolf").asked["asks"] == "open"
+        for name in PACK:
+            looks(night, name)
+        night.choose("seer")
+        assert is_open(night)
+
     def test_a_doppelganger_may_answer_in_her_own_window(self, make_night) -> None:
         night = asked_night(make_night, with_doppelganger("Minion"))
         night.choose("dop", [player(night, "card")])
