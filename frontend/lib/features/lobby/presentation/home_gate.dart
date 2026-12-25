@@ -10,6 +10,7 @@ import '../../game/domain/screen_table.dart' show AppScreen, backRuleFor;
 import '../../game/presentation/shell/table_shell.dart';
 import '../../game/presentation/new_build_provider.dart';
 import '../../game/presentation/table_screen.dart' show tableScreenProvider;
+import '../../settings/presentation/settings_layer.dart';
 import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
@@ -36,7 +37,8 @@ import 'where_am_i_provider.dart';
 ///   shown: 01 and the opening waits leave the app (the seat is kept;
 ///   reopening restores it), "You're at another table." goes there, the
 ///   table's shell takes the rule of its screen ([backRuleFor]). A sheet
-///   open on one of them closes when another is shown.
+///   open on one of them closes when another is shown; this phone's settings
+///   ([SettingsLayer], round every screen, no route) stay open.
 class HomeGate extends ConsumerWidget {
   const HomeGate({super.key, this.code});
 
@@ -56,13 +58,21 @@ class HomeGate extends ConsumerWidget {
       // The table's shell and the gate's own screens (01, the opening)
       // crossfade, as the shell's screens do among themselves; the gate's
       // own change in place (the opening's village is 01's).
-      child: SceneSwitcher<Type>(
-        stage: switch (screen) {
-          TableShell() || DoorScreen() => screen.runtimeType,
-          _ => HomeGate,
+      child: SettingsLayer(
+        offered: place != 'opening',
+        atTable: place is AppScreen,
+        openDay: switch (place) {
+          'opening' || AppScreen.yourCard || AppScreen.nightBoard => false,
+          _ => true,
         },
-        changeBetween: _crossfade,
-        child: screen,
+        child: SceneSwitcher<Type>(
+          stage: switch (screen) {
+            TableShell() || DoorScreen() => screen.runtimeType,
+            _ => HomeGate,
+          },
+          changeBetween: _crossfade,
+          child: screen,
+        ),
       ),
     );
   }

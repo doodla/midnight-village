@@ -7,6 +7,7 @@ import '../../core/update/stale_smell.dart';
 
 import '../faces/held_face.dart';
 import '../faces/role_steps_plan.dart';
+import '../layout/space.dart';
 import '../load_once_bundle.dart';
 import '../models/role.dart';
 import '../skin/art_set.dart';
@@ -17,9 +18,11 @@ import '../skin/werewolf_portrait.dart';
 import 'death_mark.dart';
 import 'deck_pile.dart';
 import 'face_down_card.dart';
+import 'foot_row.dart';
 import 'role_card.dart';
 
-/// The pictures a secret can show, at the sizes it shows them: every role's
+/// What the start decodes: the settings' cog, which stands on every screen,
+/// and the pictures a secret can show, at the sizes it shows them: every role's
 /// portrait in a held face's portrait slot (`HeldFace`) and in every
 /// thumbnail (the deck strips), and the card back in use ([back]: at start,
 /// before any game, the fallback) at every face-down size. Only the back in
@@ -47,6 +50,9 @@ List<(ArtImage, Size)> secretArt(
   ),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
+  // Stands on every screen, so it pops in on none: the settings' cog, at the
+  // size its opener draws it.
+  (skin.art.cog, const Size.square(Sizes.finger - 2 * FootRow.clear)),
 ];
 
 /// The portraits of the deck in play ([roles], the Werewolf's [wolf]) in

@@ -46,8 +46,11 @@ neighbour who acted or what role someone holds.
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
   player coming or going; for anything only one phone gets.
+- One sample by the player's own hand: this phone's "Vibration" turned on gives one `light`, on 01 to 03 too, never on
+  a night screen; turned off, nothing.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
-  (`haptics_only_here_test.dart`). With no motor the screen is complete without it; the system's setting rules.
+  (`haptics_only_here_test.dart`). With no motor the screen is complete without it. This phone's
+  "Vibration" setting rules (the cog's sheet), and the system's own over it.
 
 ## 4. The micro-interactions
 
@@ -92,10 +95,12 @@ the rest.
 One tune, the owner's choice by ear, is the whole evening's: at the table as it is; through the night only its low
 strings, the same for every window, whoever wakes; at the dawn its light again for a few seconds; then the talk is
 silent. One file, let through differently (`Tone`), so a stage fetches nothing. Every cue is still to choose. **One phone plays it**,
-softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
+softly: the one that opened the table, and any whose player turns it on (02, the settings); off is remembered. It is fetched
 and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.
 
 **The soundboard** (08 only) is the other: any phone whose sound is not turned off plays what its player strikes, from
 that phone, at the finger's landing, one sound at a time. Its files are fetched when it is first opened, never before
-(sources: `docs/design/sounds/SOURCES.md`).
+(sources: `docs/design/sounds/SOURCES.md`). While it stands there, "Sound" in the settings says whether this phone's
+horn sounds (`Sounds.heard`). Turned on there, a phone that did not play the tune still does not; the one that opened
+the table, turned off before, plays it again.

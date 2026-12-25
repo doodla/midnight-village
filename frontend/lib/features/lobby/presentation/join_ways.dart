@@ -144,6 +144,9 @@ class _JoinFoot extends StatelessWidget {
   final String? link;
   final VoidCallback? onGetApp;
 
+  /// The frame's foot is wider than the form over it.
+  static const _side = Space.gutter - FootRow.edge;
+
   @override
   Widget build(BuildContext context) {
     final style = context.skin.typography.lede.copyWith(
@@ -190,28 +193,40 @@ class _JoinFoot extends StatelessWidget {
       children: [
         if (stats)
           Padding(
-            padding: const EdgeInsets.only(bottom: Space.xs),
+            padding: const EdgeInsets.fromLTRB(_side, 0, _side, Space.xs),
             child: _Arrives(
               here: online != null || won != null,
               child: const Rule.divider(height: Space.mdPlus),
             ),
           ),
-        if (numbers != null && getApp != null)
-          Row(
-            spacing: Space.sm,
+        // The settings' cog stands at their left.
+        Padding(
+          padding: const EdgeInsets.only(
+            left: FootRow.words - FootRow.edge,
+            right: _side,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: numbers),
-              getApp,
+              if (numbers != null && getApp != null)
+                Row(
+                  spacing: Space.sm,
+                  children: [
+                    Expanded(child: numbers),
+                    getApp,
+                  ],
+                )
+              else if (numbers != null)
+                numbers
+              else if (getApp != null)
+                Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
+              // Every phone passes 01 before its first game, a link's guest too.
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: NotesLine(),
+              ),
             ],
-          )
-        else if (numbers != null)
-          numbers
-        else if (getApp != null)
-          Align(alignment: AlignmentDirectional.centerEnd, child: getApp),
-        // Every phone passes 01 before its first game, a link's guest too.
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: NotesLine(),
+          ),
         ),
       ],
     );

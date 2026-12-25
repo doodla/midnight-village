@@ -14,6 +14,7 @@ import '../skin/skin.dart';
 import '../skin/system_bars.dart';
 import 'art_picture.dart';
 import 'cut_title.dart';
+import 'foot_row.dart';
 import 'hanging_lantern.dart';
 import 'layered_art.dart';
 import 'mood.dart';
@@ -57,6 +58,8 @@ class ScreenFrame extends StatelessWidget {
     required this.ground,
     required this.body,
     this.actions = const [],
+    this.aside,
+    this.overFoot,
     this.topArt,
     this.topScene,
     this.topSceneFrom,
@@ -98,9 +101,17 @@ class ScreenFrame extends StatelessWidget {
   final GroundKind ground;
   final Widget body;
 
-  /// Stacked at the bottom, full width, primary action first (or the
-  /// progress line under it, as the mocks have).
+  /// Stacked at the bottom, as wide as every screen's big button
+  /// ([FootRow]), primary action first (or the progress line under it, as the
+  /// mocks have).
   final List<Widget> actions;
+
+  /// In the corner at the right of the last of the [actions] ("Leave").
+  final Widget? aside;
+
+  /// Over the [actions], or alone in their place, as wide as the phone's
+  /// column: what does not fit in their width (the names on 04, 01's lines).
+  final Widget? overFoot;
 
   /// A picture across the top, under the status bar, fading into the ground.
   final ArtImage? topArt;
@@ -199,7 +210,7 @@ class ScreenFrame extends StatelessWidget {
   /// needs on a short phone or above the keyboard).
   final bool actionsFollow;
 
-  /// The air the last of the [actions] brings under its own words (a line
+  /// The air the foot's last line brings under its own words (a line
   /// with a 48 px reach): with [actionsFollow] it counts as part of the
   /// margin at the foot, so the reach costs the page no height and the
   /// picture stands where it did.
@@ -259,13 +270,13 @@ class ScreenFrame extends StatelessWidget {
     // the body's end stays above it: the screen runs under the bars.
     final bottom = bleed
         ? 0.0
-        : actions.isEmpty
+        : !_hasFoot
         ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
         : Space.md;
     final Widget top;
     Widget? standing;
     if (art != null && topArtLayout == TopArtLayout.fill) {
-      final follow = actionsFollow && actions.isNotEmpty;
+      final follow = actionsFollow && _hasFoot;
       final foot = follow
           ? Space.screenBottom - footAir + MediaQuery.paddingOf(context).bottom
           : bottom;
@@ -317,9 +328,9 @@ class ScreenFrame extends StatelessWidget {
                     if (follow)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                          Space.gutter,
+                          FootRow.edge,
                           overActions,
-                          Space.gutter,
+                          FootRow.edge,
                           0,
                         ),
                         child: _actions,
@@ -440,12 +451,6 @@ class ScreenFrame extends StatelessWidget {
     );
   }
 
-  Widget get _actions => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: actionGap,
-    children: actions,
-  );
-
   /// The [slot], and under it [rest] given what is left under the slot but
   /// at least [minBodyHeight]: where that is more, the two scroll together.
   Widget _slotThenLeast(
@@ -510,15 +515,14 @@ class ScreenFrame extends StatelessWidget {
                 child: LanternEdge(child: main),
               ),
       ),
-      if (actions.isNotEmpty &&
-          !(actionsFollow && topArtLayout == TopArtLayout.fill))
+      if (_hasFoot && !(actionsFollow && topArtLayout == TopArtLayout.fill))
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              Space.gutter,
+              FootRow.edge,
               Space.xs,
-              Space.gutter,
+              FootRow.edge,
               Space.screenBottom,
             ),
             child: ChangePart(name: ScreenPart.foot, child: _actions),

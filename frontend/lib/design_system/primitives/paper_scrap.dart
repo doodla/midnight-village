@@ -34,6 +34,7 @@ class PaperScrap extends StatelessWidget {
     this.width,
     this.sends = false,
     this.busy = false,
+    this.snug = false,
   }) : assert(!busy || sends, 'a scrap that can be busy is one that sends');
 
   /// The words. A break the caller wants is a newline.
@@ -53,6 +54,10 @@ class PaperScrap extends StatelessWidget {
   /// The least of their ink busy words breathe down to: still past 7:1 on
   /// bone.
   static const busyInk = 0.8;
+
+  /// The paper ends close round its words: a scrap in the corner of a foot
+  /// (`FootRow.aside`).
+  final bool snug;
 
   /// Seeds the tear and the tilt (the label when null).
   final Object? id;
@@ -83,7 +88,12 @@ class PaperScrap extends StatelessWidget {
       _Words(
         label,
         pinned: pinned && context.dress.isPaper,
-        endRoom: sends ? busyRoom : Space.md,
+        room: snug ? Space.xs : Space.md,
+        endRoom: snug
+            ? Space.xs
+            : sends
+            ? busyRoom
+            : Space.md,
         lit: busy,
       ),
     );
@@ -208,6 +218,7 @@ class _Words extends StatelessWidget {
     this.label, {
     required this.pinned,
     this.maxLines,
+    this.room = Space.md,
     this.endRoom = Space.md,
     this.lit = false,
     this.small = false,
@@ -220,6 +231,9 @@ class _Words extends StatelessWidget {
 
   /// Busy: bare on the ground, its words are lit at their edge.
   final bool lit;
+
+  /// The padding before the words.
+  final double room;
 
   /// The padding at its end: more on a scrap that sends.
   final double endRoom;
@@ -252,7 +266,7 @@ class _Words extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          pinned ? Space.md + pin : Space.md,
+          pinned ? room + pin : room,
           Space.xxs,
           endRoom,
           Space.xxs,

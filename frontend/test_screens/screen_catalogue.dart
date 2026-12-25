@@ -1,10 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
+import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 
 import '../test/helpers/component_sheet.dart';
+import '../test/helpers/finger.dart';
+import '../test/helpers/outcome_samples.dart';
 import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
@@ -33,6 +38,7 @@ part 'catalogue/pages_06.dart';
 part 'catalogue/pages_08.dart';
 part 'catalogue/pages_09.dart';
 part 'catalogue/pages_12.dart';
+part 'catalogue/pages_settings.dart';
 
 /// One screen, or one state of a screen, in the gallery.
 class ScreenEntry {
@@ -97,10 +103,12 @@ class ScreenEntry {
   /// is drawn, not swept again.
   final double textScale;
 
-  /// A night board kept past its turn (the table has moved on): the first
-  /// touch puts its result away and the next screen comes as the finger
-  /// lifts, so the own card's touch rule (`touchedEntries`) does not run on
-  /// it; `night_result_at_dawn_test.dart` holds what that touch does.
+  /// The first touch puts away what is up, so the own card's touch rule
+  /// (`touchedEntries`) does not run on it: a night board kept past its turn
+  /// (the table has moved on), its result gone and the next screen there as the
+  /// finger lifts (`night_result_at_dawn_test.dart` holds what that touch does);
+  /// this phone's settings open over a board, closed by a touch beside their
+  /// sheet (`test/features/settings/settings_layer_test.dart`).
   final bool leavesAtTouch;
 
   /// The `path:line` of each file frame of the call that made this entry, the
@@ -138,6 +146,7 @@ final screenCatalogue = <ScreenEntry>[
   ..._pages08,
   ..._pages09,
   ..._pages12,
+  ..._pagesSettings,
   ...endBoardEntries,
   ...endRevealEntries,
   ...endNightEntries,
@@ -182,11 +191,17 @@ const _done =
 /// lock): `SweepPlan.noMainAction`, the sweep's one opt-out; drawn at the
 /// phone's text size [scale].
 class _NoMain {
-  const _NoMain(this.why, this.build, {this.scale = 1});
+  const _NoMain(
+    this.why,
+    this.build, {
+    this.scale = 1,
+    this.leavesAtTouch = false,
+  });
 
   final String why;
   final _Pump build;
   final double scale;
+  final bool leavesAtTouch;
 }
 
 /// The state [build] draws, at the phone's text size [scale]: a page of its
@@ -223,14 +238,16 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
       ),
-      _NoMain(:final why, :final build, :final scale) => ScreenEntry(
-        '$id$suffix',
-        mock: mock,
-        build: build,
-        playerScreen: true,
-        sweep: SweepPlan.noMainAction(why),
-        textScale: scale,
-      ),
+      _NoMain(:final why, :final build, :final scale, :final leavesAtTouch) =>
+        ScreenEntry(
+          '$id$suffix',
+          mock: mock,
+          build: build,
+          playerScreen: true,
+          sweep: SweepPlan.noMainAction(why),
+          textScale: scale,
+          leavesAtTouch: leavesAtTouch,
+        ),
       _AtText(:final scale, :final build) => ScreenEntry(
         '$id$suffix',
         mock: mock,

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/skin/art_set.dart';
@@ -19,6 +20,8 @@ class CardFrame extends StatelessWidget {
     required this.countdown,
     required this.board,
     this.boardAt = Alignment.center,
+    this.overFoot,
+    this.actionGap = Space.mdPlus,
     this.actions = const [],
   });
 
@@ -35,6 +38,10 @@ class CardFrame extends StatelessWidget {
 
   /// Where in that room the [board] is.
   final Alignment boardAt;
+
+  /// `ScreenFrame.overFoot`, `ScreenFrame.actionGap`.
+  final Widget? overFoot;
+  final double actionGap;
   final List<Widget> actions;
 
   @override
@@ -53,6 +60,8 @@ class CardFrame extends StatelessWidget {
         child: ChangePart(name: ScreenPart.board, child: board(context, room)),
       ),
     ),
+    overFoot: overFoot,
+    actionGap: actionGap,
     actions: actions,
   );
 }

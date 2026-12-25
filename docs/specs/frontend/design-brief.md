@@ -135,7 +135,9 @@ The Daybreak expansion is not covered. Some of its roles put something on the ta
 
 - Trivia, quizzes, rumours and mini-games while waiting.
 - Tablet and landscape layouts.
-- A settings screen for the app (volume and the like).
+- A settings screen for the app. Changed on 24 December 2026: there is still no such screen, but a cog at the bottom left of every
+  screen opens a sheet with this phone's own settings (Sound, Vibration, Less movement, and the Android app in an Android browser);
+  nothing of the table or the game is on it (`frontend/lib/features/settings/README.md`).
 - Remote play as a designed mode. It may work, but nothing is built for it.
 
 ## 9. Decided

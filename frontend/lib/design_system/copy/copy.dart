@@ -15,6 +15,7 @@ part 'role_line.dart';
 part 'role_sheet_copy.dart';
 part 'saw_copy.dart';
 part 'scan_copy.dart';
+part 'settings_copy.dart';
 part 'spoken_copy.dart';
 part 'story_copy.dart';
 part 'table_copy.dart';

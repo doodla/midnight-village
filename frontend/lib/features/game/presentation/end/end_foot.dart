@@ -8,11 +8,10 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
+import '../../../../design_system/primitives/foot_row.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -20,6 +19,7 @@ import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import '../../domain/own_line.dart';
 
+import 'end_marked_again.dart';
 import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
@@ -104,14 +104,13 @@ class EndFootBand extends StatelessWidget {
   /// game is not said twice (its room is kept, so the board stays put).
   final bool newGame;
 
-  static double _topAir(double screenHeight) =>
+  static double _air(double screenHeight) =>
       lerpDouble(Space.sm, Space.lgPlus, EndMetrics.tallness(screenHeight))!;
 
   /// How much taller the foot is for [own]: what the board's window gets
   /// back while the night plays on a board that scrolls.
-  static double lineCost(OwnLine? own, double screenHeight) => own == null
-      ? 0
-      : Space.xxs + own.height + Space.xs - _topAir(screenHeight);
+  static double lineCost(OwnLine? own, double screenHeight) =>
+      own == null ? 0 : Space.xxs + own.height + Space.xs - _air(screenHeight);
 
   @override
   Widget build(BuildContext context) {
@@ -124,14 +123,15 @@ class EndFootBand extends StatelessWidget {
   }
 
   Widget _band(BuildContext context, OwnLine? own) {
+    final bare = own == null && failure == null;
     final tall = EndMetrics.tallness(screenHeight);
-    double air(double short, double tallAir) =>
-        lerpDouble(short, tallAir, tall)!;
-    // The line lies close under the lip: the board gives up no more for it.
-    final top = own == null ? _topAir(screenHeight) : Space.xxs;
-    final between = air(Space.sm, Space.md);
-    final bottom =
-        air(Space.sm, Space.lgPlus) + MediaQuery.paddingOf(context).bottom;
+    final between = lerpDouble(Space.sm, Space.md, tall)!;
+    final lift = FootRow.clearOfCorner(over: between, end: _air(screenHeight));
+    // The line lies close under the lip: the board gives up no more for it,
+    // and it moves up a hair for the turned corner of a scrap lifted under it.
+    final up = lift > 0 ? Space.hairline : 0.0;
+    final top = own == null ? _air(screenHeight) : Space.xxs - up;
+    final bottom = _air(screenHeight) + MediaQuery.paddingOf(context).bottom;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -143,35 +143,45 @@ class EndFootBand extends StatelessWidget {
           child: BoardFoot(height: double.infinity),
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(Space.sm, top, Space.sm, bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (failure case final failure?) ...[
-                EndRead.foot.part(
-                  Notice(
-                    message: failure.words,
-                    action: failure.canRetry ? BannerCopy.tryAgain : null,
-                    onAction: failure.canRetry ? onTryAgain : null,
+          padding: EdgeInsets.fromLTRB(
+            Space.sm,
+            bare ? 0 : top,
+            Space.sm,
+            bottom,
+          ),
+          child: UntilFootTaken(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (failure case final failure?) ...[
+                  EndRead.foot.part(
+                    Notice(
+                      message: failure.words,
+                      action: failure.canRetry ? BannerCopy.tryAgain : null,
+                      onAction: failure.canRetry ? onTryAgain : null,
+                    ),
+                  ),
+                  if (own != null) SizedBox(height: between),
+                ],
+                if (own != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: EndRead.own.part(
+                      EndOwnLine(line: own, onTell: onWhatHappened),
+                    ),
+                  ),
+                LayoutBuilder(
+                  builder: (context, box) => _rows(
+                    context,
+                    box.maxWidth,
+                    between,
+                    lift: lift,
+                    over: own != null ? Space.xs + up : (bare ? top : between),
                   ),
                 ),
-                SizedBox(height: between),
               ],
-              if (own != null) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: EndRead.own.part(
-                    EndOwnLine(line: own, onTell: onWhatHappened),
-                  ),
-                ),
-                const SizedBox(height: Space.xs),
-              ],
-              LayoutBuilder(
-                builder: (context, box) =>
-                    _rows(context, box.maxWidth, between),
-              ),
-            ],
+            ),
           ),
         ),
         // The first time the night plays, the cue that it goes on: on the
@@ -189,7 +199,14 @@ class EndFootBand extends StatelessWidget {
   /// "What happened" left of the middle cards when it fits there (on two lines
   /// if that makes it fit), else under them; who starts the next game on its
   /// slip, beside it on a low phone ([EndMetrics.lowPhone]); then the buttons.
-  Widget _rows(BuildContext context, double width, double between) {
+  /// The room [over] them is theirs: a scrap lifted into it is hit there too.
+  Widget _rows(
+    BuildContext context,
+    double width,
+    double between, {
+    required double lift,
+    required double over,
+  }) {
     final cards = _MiddleCards(roles: centre);
     final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
     // While the night plays the same scrap leads back to the result: as wide
@@ -198,9 +215,19 @@ class EndFootBand extends StatelessWidget {
       _scrapWidth(context, day),
       _scrapWidth(context, nightBackOf(day)),
     );
-    Widget scrap(Words label) => Transform.rotate(
-      angle: _whatHappenedTurn,
-      child: NightScrap(day: label, width: wide(label), onTap: onWhatHappened),
+    Widget lifted(Widget child) => Padding(
+      padding: EdgeInsets.only(bottom: lift),
+      child: child,
+    );
+    Widget scrap(Words label) => lifted(
+      Transform.rotate(
+        angle: _whatHappenedTurn,
+        child: NightScrap(
+          day: label,
+          width: wide(label),
+          onTap: onWhatHappened,
+        ),
+      ),
     );
     const one = EndCopy.whatHappened, two = EndCopy.whatHappenedTwoLines;
     final room = width - Space.xs - cards.widthIn(context);
@@ -208,6 +235,7 @@ class EndFootBand extends StatelessWidget {
       if (foot.whatHappened) ...[one, two],
     ].where((label) => wide(label) <= room).firstOrNull;
     final under = foot.whatHappened && beside == null;
+    final taken = beside == null ? 0.0 : lift;
     final slip = _slip();
     final paired =
         under &&
@@ -220,25 +248,32 @@ class EndFootBand extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SizedBox(height: over - taken),
         EndRead.foot.part(
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (beside != null) ...[scrap(beside), const Spacer()],
-              Flexible(flex: beside == null ? 1 : 0, child: fitted),
+              Flexible(
+                flex: beside == null ? 1 : 0,
+                child: Padding(
+                  padding: EdgeInsets.only(top: taken),
+                  child: fitted,
+                ),
+              ),
             ],
           ),
         ),
         if (under) ...[
           // Clear of the turned scrap's corners.
-          const SizedBox(height: Space.md),
+          SizedBox(height: Space.md - lift),
           EndRead.foot.part(
             Row(
               children: [
                 scrap(paired ? two : one),
                 if (paired) ...[
                   const SizedBox(width: Space.xs),
-                  Expanded(child: slip),
+                  Expanded(child: lifted(slip)),
                 ],
               ],
             ),
@@ -260,21 +295,15 @@ class EndFootBand extends StatelessWidget {
     label: EndCopy.leave,
     onTap: onLeave,
     pinned: false,
+    snug: true,
     sends: true,
     busy: busy == EndAct.leave,
   );
 
-  /// "Leave", then "Play again" across the rest of the row: amber, and for a
-  /// guest who has marked it, the tag of paper. While Leave is on its way it
+  /// "Play again": amber, and for a guest who has marked it, the tag of paper;
+  /// "Leave" in the corner at its right. While Leave is on its way "Play again"
   /// stays as it is (the screen takes no second request).
-  Widget _row(Widget playAgain) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      _leave(),
-      const SizedBox(width: Space.md),
-      Expanded(child: playAgain),
-    ],
-  );
+  Widget _row(Widget playAgain) => FootRow(aside: _leave(), child: playAgain);
 
   Widget _hostRow() => _row(
     PrimaryButton(
@@ -289,7 +318,7 @@ class EndFootBand extends StatelessWidget {
     final mark = onMark ?? () {};
     return _row(
       marked
-          ? _MarkedAgain(onTap: mark)
+          ? MarkedAgain(onTap: mark)
           : PrimaryButton(
               label: EndCopy.playAgain,
               onPressed: mark,
@@ -331,51 +360,6 @@ class EndFootBand extends StatelessWidget {
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
-  }
-}
-
-/// A guest's "Play again" once they have marked it: no longer the amber, the
-/// "Go again" stamp their card now wears, as wide and tall as the button. A
-/// tap clears the mark.
-class _MarkedAgain extends StatelessWidget {
-  const _MarkedAgain({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final type = ButtonSize.large.label(skin.typography);
-    return Semantics(
-      button: true,
-      toggled: true,
-      label: EndCopy.playAgain,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) => PressSink(
-          press: press,
-          by: PressSink.dip,
-          child: PressFade(press: press, to: skin.dimmed, child: child),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            height: ButtonSize.large.primaryHeight,
-            child: InkStamp(
-              label: EndCopy.againTag,
-              burst: false,
-              turn: 0,
-              plate: skin.parts.againStamp,
-              style: type,
-              inner: false,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

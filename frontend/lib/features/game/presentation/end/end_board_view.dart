@@ -14,6 +14,7 @@ import '../../../../design_system/primitives/hanging_lantern.dart'
     show LanternEdge;
 import '../../../../design_system/primitives/layered_art.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
+import '../../../../design_system/primitives/screen_head.dart';
 import '../../../../design_system/primitives/screen_lantern.dart';
 import '../../../../design_system/primitives/sky_stage.dart' show SkyHomeScope;
 import '../../../../design_system/primitives/sliced_art.dart';
@@ -210,6 +211,7 @@ class _EndBoardViewState extends State<EndBoardView>
     }
     final media = MediaQuery.of(context);
     _night.cut = media.disableAnimations || media.accessibleNavigation;
+    if (media.disableAnimations && _clock.isAnimating) _settle();
     if (_settled || _clock.isAnimating) return;
     if (media.disableAnimations || media.accessibleNavigation) {
       // The settled board, faded in (no motion of anything on it), and the
@@ -498,21 +500,23 @@ class _EndBoardViewState extends State<EndBoardView>
           child: ChangePart(
             name: ScreenPart.header,
             child: LanternEdge(
-              child: _unrolled(
-                context,
-                EndRead.banner.part(
-                  _NightBanner(
-                    day: BannerSlice.sentences(
-                      forms: banner.forms,
-                      minLines: 2,
-                      red: banner.red,
+              child: ScreenHead(
+                child: _unrolled(
+                  context,
+                  EndRead.banner.part(
+                    _NightBanner(
+                      day: BannerSlice.sentences(
+                        forms: banner.forms,
+                        minLines: 2,
+                        red: banner.red,
+                      ),
                     ),
                   ),
+                  width: screen.width,
+                  height: bannerHeight,
+                  // At rest the roll lies on the roof.
+                  restDrop: windowTop - bannerTop - FurledScroll.thickness,
                 ),
-                width: screen.width,
-                height: bannerHeight,
-                // At rest the roll lies on the roof.
-                restDrop: windowTop - bannerTop - FurledScroll.thickness,
               ),
             ),
           ),

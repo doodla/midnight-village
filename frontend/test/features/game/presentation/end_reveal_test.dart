@@ -351,6 +351,24 @@ void main() {
     expect(_buzzes, hasLength(1));
   });
 
+  testWidgets('less movement turned on while the reveal plays: the settled '
+      'board on that frame, with the one knock', (tester) async {
+    await _pump(tester, 'results_moved_dead_card');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_seen(_backs), greaterThan(0));
+    await pumpEndBoardOn(
+      tester,
+      recordedResults('results_moved_dead_card'),
+      reveal: true,
+      reduceMotion: true,
+    );
+    expect(_driver(tester), isNull);
+    expect(_backs, findsNothing);
+    expect(_buzzes, [_thud]);
+    await tester.pump(const Duration(seconds: 10));
+    expect(_buzzes, [_thud]);
+  });
+
   testWidgets('opened late (no reveal): settled, nothing moves or vibrates', (
     tester,
   ) async {

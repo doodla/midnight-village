@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
+import 'in_front.dart';
 import 'drawn_straight.dart';
 
 // The amber rule (docs/specs/frontend/first-time-play.md, copy rule 10): one
@@ -137,8 +138,7 @@ bool inAmberPlaque(Element element) {
 List<String> amberPlaques() => [
   for (final e in find.byType(PrimaryButton).evaluate())
     if (e.widget case final PrimaryButton b
-        when b.phase == ButtonPhase.ready &&
-            (ModalRoute.of(e)?.isCurrent ?? true))
+        when b.phase == ButtonPhase.ready && inFront(e))
       b.label,
 ];
 

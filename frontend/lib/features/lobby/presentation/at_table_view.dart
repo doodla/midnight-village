@@ -105,25 +105,23 @@ class AtTableView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: roomy ? Space.md : Space.sm,
             children: [
-              // A guest waits for the host: said by the screen's shape, no
-              // sentence (playtest: Leave read as the one thing to do). Who
-              // deals is the loudest line; Leave is a quiet word at the foot.
-              if (!host)
-                Semantics(
-                  header: true,
-                  child: FitWords(
-                    TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                    style: skin.typography.headline,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _HostTitle(
+                    host: host ? null : lobby.hostName,
+                    gap: roomy ? Space.md : Space.sm,
                   ),
-                ),
-              _JoinCard(
-                code: lobby.code,
-                link: link,
-                onShare: onShare,
-                headline: host,
-                // Set for a number there is more to show (the places, the
-                // deck): the QR code at its scannable least.
-                compact: !roomy || seats != null,
+                  _JoinCard(
+                    code: lobby.code,
+                    link: link,
+                    onShare: onShare,
+                    headline: host,
+                    // Set for a number there is more to show (the places, the
+                    // deck): the QR code at its scannable least.
+                    compact: !roomy || seats != null,
+                  ),
+                ],
               ),
               // At a number: who is here of it, an empty circle for each place
               // not taken (compact, so the deck and Leave stay in view).
@@ -165,16 +163,6 @@ class AtTableView extends StatelessWidget {
                 ),
               // The game as set up, face up for everyone; the host's opens 03.
               _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
-              // A guest has no main button: Leave is a quiet word right under
-              // what there is to see, not alone at the foot of an empty screen.
-              if (!host)
-                Center(
-                  child: TextAction(
-                    label: CommonCopy.leave,
-                    busy: leaving,
-                    onPressed: onLeave,
-                  ),
-                ),
             ],
           ),
         ),
@@ -206,26 +194,25 @@ class AtTableView extends StatelessWidget {
           Notice(message: refused)
         else if (copied)
           const Notice(message: BannerCopy.copied),
-        // The host's Leave is a quiet word at the main button's side (it
-        // asks first), so it never floats alone in the empty middle of the
-        // screen.
+        // A guest has no main button: its place is bare, so what stands beside
+        // it is where it is on every screen.
         if (host)
-          Builder(
-            builder: (context) => Row(
-              spacing: Space.md,
-              children: [
-                TextAction(
-                  label: CommonCopy.leave,
-                  busy: leaving,
-                  onPressed: onLeave == null
-                      ? null
-                      : () => unawaited(_confirmLeave(context)),
-                ),
-                Expanded(child: _dealButton()),
-              ],
-            ),
-          ),
+          _dealButton()
+        else
+          SizedBox(height: ButtonSize.large.primaryHeight),
       ],
+      aside: Builder(
+        builder: (context) => TextAction(
+          label: CommonCopy.leave,
+          busy: leaving,
+          snug: true,
+          onPressed: switch (onLeave) {
+            null => null,
+            final leave when !host => leave,
+            _ => () => unawaited(_confirmLeave(context)),
+          },
+        ),
+      ),
     );
   }
 
@@ -296,6 +283,59 @@ class AtTableView extends StatelessWidget {
             ? PrimaryButton.locked(label: label, onLockedTap: () => share(link))
             : PrimaryButton.waiting(label: label, reason: SpokenCopy.working),
     };
+  }
+}
+
+/// Who deals, a guest's title. A guest waits for the host: said by the
+/// screen's shape, no sentence (playtest: Leave read as the one thing to do);
+/// this is the loudest line. [host] null: this phone is the host's and has no
+/// title; one handed the table while 02 is up keeps the title's room, empty,
+/// so nothing under it moves.
+class _HostTitle extends StatefulWidget {
+  const _HostTitle({required this.host, required this.gap});
+
+  final String? host;
+
+  /// The room under the title.
+  final double gap;
+
+  @override
+  State<_HostTitle> createState() => _HostTitleState();
+}
+
+class _HostTitleState extends State<_HostTitle> {
+  /// The last host named since this 02 opened, whose line's room is kept.
+  late String? _named = widget.host;
+
+  @override
+  void didUpdateWidget(_HostTitle old) {
+    super.didUpdateWidget(old);
+    _named = widget.host ?? _named;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final named = _named;
+    if (named == null) return const SizedBox.shrink();
+    final title = Semantics(
+      header: true,
+      child: FitWords(
+        TableCopy.hostDeals.fill({'host': named}),
+        style: context.skin.typography.headline,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.gap),
+      child: widget.host == null
+          ? Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: title,
+            )
+          : ScreenHead(child: title),
+    );
   }
 }
 

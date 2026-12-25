@@ -36,7 +36,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      short name goes up into an earlier gap. Where names need more room the deck's portraits are smaller, then My night is
      a lower note (`SealedNote.low`, whatever the role), then the tags are smaller; only then are the deck's cards
      names alone, and last the deck scrolls. The tags never scroll, fade or shrink under 14 px.
-   - **04:** under the button, a tag for each player still to go.
+   - **04:** over the button, a tag for each player still to go.
    - **09:** the row of a player still to vote ends in the hourglass, of one who left in `CommonCopy.left`. Your own
      name is on no row, and the plaque asks for your vote. The rows never change places. Where they do not all
      fit, whoever is still to vote is on screen without a scroll:
@@ -261,13 +261,14 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **04 Your card**
 - Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
-  `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
+  `CommonCopy.progress` (playtest: a bare count read as cards), and over the button the tags of those still to go (rule 8; 24 December 2026: they were under it, where
+  the settings' cog now stands), the button in one place in every state.
   After Ready the count alone stands there, with a check (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
-  closes up; the rows keep their places. The held face comes down to the button, and where the tags leave the card
-  low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
-  the role. While the card is held, the button and every tag are out of sight and take no press, on every phone; let
-  go, they are back at once, and nothing on the page has moved.
+  closes up; the rows keep their places. The held face comes down to the foot, and where the tags leave the card
+  low (a small phone, a big table) into the tags' and the button's room as far as reading needs: one height whatever
+  the role. While the card is held, the button, every tag and the settings' cog are out of sight and take no press, on
+  every phone (the cog on 06 and 08 too, and while a night result is up); let go, they are back at once, and nothing on the page has moved.
 - The host has no "Don't wait": the backstop covers it.
 - Clock: the look stage's time left, in every state (owner, 24 November 2026: some stages showed no timer though
   the server runs one: a stage the server times is a stage the phone counts down). A table with no

@@ -368,11 +368,13 @@ class _JoinViewState extends State<JoinView> {
                         // Seated elsewhere: only the notice, and no gap under
                         // it, so the foot stays clear of the fade.
                         if (!widget.seated)
-                          _join(
-                            plaque: plaque,
-                            code: link,
-                            size: ButtonSize.large,
-                            busy: busy,
+                          FootRow(
+                            child: _join(
+                              plaque: plaque,
+                              code: link,
+                              size: ButtonSize.large,
+                              busy: busy,
+                            ),
                           ),
                       ] else ...[
                         if (_codeOpen)
@@ -429,20 +431,20 @@ class _JoinViewState extends State<JoinView> {
                               ?scan,
                             ],
                           ),
-                        _start(plaque: plaque, busy: busy),
+                        FootRow(
+                          child: _start(plaque: plaque, busy: busy),
+                        ),
                       ],
                     ],
                   ),
                 ),
               ),
-              actions: [
-                _JoinFoot(
-                  online: widget.online,
-                  lastWon: widget.lastWon,
-                  link: link,
-                  onGetApp: widget.onGetApp,
-                ),
-              ],
+              overFoot: _JoinFoot(
+                online: widget.online,
+                lastWon: widget.lastWon,
+                link: link,
+                onGetApp: widget.onGetApp,
+              ),
             ),
     );
   }

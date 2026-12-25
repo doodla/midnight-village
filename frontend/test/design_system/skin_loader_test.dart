@@ -104,6 +104,7 @@ void main() {
       hasLength(RoleId.values.length),
       reason: 'every secret is still decoded at start',
     );
+    expect(bundle.asked, contains(skin.art.cog.path));
     // The back the last game used (here the quilt), after the village; the
     // other four are read only when a game names them.
     final backs = [for (final b in CardBack.values) skin.art.cardBack(b).path];

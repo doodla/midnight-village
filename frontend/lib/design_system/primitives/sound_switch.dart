@@ -36,6 +36,42 @@ class SoundSwitch extends StatelessWidget {
   static const paper = Space.xl + Space.xs;
   static const sign = Space.xl;
 
+  /// The loudspeaker on its paper alone, for a control with a tap and a spoken
+  /// word of its own (a `SettingRow`).
+  static Widget mark({
+    required bool on,
+    required Animation<double> press,
+    bool onPanel = false,
+  }) => _Mark(on: on, press: press, onPanel: onPanel);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: on,
+    label: SpokenCopy.sound,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Pressable(
+      builder: (context, press, _) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: side,
+          child: Center(
+            child: _Mark(on: on, press: press, onPanel: onPanel),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Mark extends StatelessWidget {
+  const _Mark({required this.on, required this.press, required this.onPanel});
+
+  final bool on;
+  final Animation<double> press;
+  final bool onPanel;
+
   @override
   Widget build(BuildContext context) {
     final bone = PaperPiece.fillOf(context, PaperPart.scrap);
@@ -48,10 +84,10 @@ class SoundSwitch extends StatelessWidget {
         ? navy
         : bone;
     final speaker = SizedBox.square(
-      dimension: paper,
+      dimension: SoundSwitch.paper,
       child: Center(
         child: CustomPaint(
-          size: const Size.square(sign),
+          size: const Size.square(SoundSwitch.sign),
           painter: _SpeakerPainter(
             on: on,
             ink: ink,
@@ -61,37 +97,16 @@ class SoundSwitch extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(
-      toggled: on,
-      label: SpokenCopy.sound,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, _) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: side,
-            child: Center(
-              child: dressed
-                  ? PaperPiece(
-                      part: PaperPart.scrap,
-                      id: #sound,
-                      torn: true,
-                      fill: on ? bone : navy,
-                      press: press,
-                      child: speaker,
-                    )
-                  : PressFade(
-                      press: press,
-                      to: IconAction.pressedInk,
-                      child: speaker,
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return dressed
+        ? PaperPiece(
+            part: PaperPart.scrap,
+            id: #sound,
+            torn: true,
+            fill: on ? bone : navy,
+            press: press,
+            child: speaker,
+          )
+        : PressFade(press: press, to: IconAction.pressedInk, child: speaker);
   }
 }
 

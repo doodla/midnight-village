@@ -12,6 +12,7 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
+import '../../../design_system/primitives/foot_row.dart';
 import '../../../design_system/primitives/hanging_lantern.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
@@ -193,20 +194,18 @@ class OpeningWait extends ConsumerWidget {
           ),
         ),
       ),
-      actions: [
-        Visibility(
-          visible: false,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: _JoinFoot(
-            online: null,
-            lastWon: null,
-            link: code,
-            onGetApp: onGetApp,
-          ),
+      overFoot: Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: _JoinFoot(
+          online: null,
+          lastWon: null,
+          link: code,
+          onGetApp: onGetApp,
         ),
-      ],
+      ),
     );
   }
 }

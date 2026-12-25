@@ -21,6 +21,7 @@ import '../../test_screens/screen_catalogue.dart';
 import '../helpers/amber_rule.dart';
 import '../helpers/cut_title_rules.dart';
 import '../helpers/fit_checks.dart';
+import '../helpers/in_front.dart';
 import '../helpers/night_board_rules.dart';
 import '../helpers/same_for_every_role.dart';
 import '../helpers/screen_sweep.dart';
@@ -85,8 +86,9 @@ void runSweep(int shard, {int parts = sweepShards}) {
         // (night_board_rules.dart); the cut title is whole, lies under
         // nothing and keeps its size (cut_title_rules.dart); no word is
         // broken across two lines (fit_checks.dart); one amber plaque and
-        // no other amber (amber_rule.dart); a night board draws one own
-        // card, face down at rest (same_for_every_role.dart).
+        // no other amber (amber_rule.dart); what lies under this phone's
+        // open settings is out of reach (in_front.dart); a night board draws
+        // one own card, face down at rest (same_for_every_role.dart).
         SweepPlan(
           main: plan.main,
           mustSee: plan.mustSee,
@@ -98,6 +100,7 @@ void runSweep(int shard, {int parts = sweepShards}) {
             cutTitleProblems,
             brokenWordProblems,
             amberProblems,
+            underSettingsProblems,
             _ownCardDrawn(entry.id),
             ownCardAtRestProblems,
           ],

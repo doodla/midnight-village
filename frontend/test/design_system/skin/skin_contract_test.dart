@@ -530,6 +530,16 @@ void main() {
         expect(bundled, declared, reason: 'a piece nothing declares');
       });
 
+      test("the settings' opener is in the bundle at its declared size, and "
+          'no other file is', () async {
+        final cog = skin.art.cog;
+        expect(await _pixels(cog.path), cog.pixels);
+        expect(
+          assets.where((p) => p.startsWith('${skin.art.folder}/settings/')),
+          [cog.path],
+        );
+      });
+
       test('every house, its light and every sign is in the bundle at its '
           'declared size, and no other file is', () async {
         final art = skin.art;
