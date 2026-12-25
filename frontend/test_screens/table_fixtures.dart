@@ -46,14 +46,6 @@ const longNames = {
 Future<void> pumpJoinFresh(WidgetTester tester, {double textScale = 1}) =>
     TableSetup.pump(tester, textScale: textScale);
 
-/// 01 with the notes' slip open.
-Future<void> pumpJoinNotes(WidgetTester tester) async {
-  await pumpJoinFresh(tester);
-  await pressLikeAFinger(tester, find.text(NotesCopy.line));
-  await tester.pump();
-  await tester.pump(const Duration(seconds: 1));
-}
-
 /// 01 in an Android browser: the quiet "Get the app" at its foot.
 Future<void> pumpJoinAndroidWeb(WidgetTester tester, {double textScale = 1}) =>
     TableSetup.pump(
@@ -893,6 +885,17 @@ Future<void> pumpDeckLengths(WidgetTester tester) async {
   final last = find.text(DeckCopy.hostAway);
   await tester.ensureVisible(last);
   await tester.pumpAndSettle();
+}
+
+/// 03 with the slip that says what is in the notes, opened by its line.
+Future<void> pumpDeckNotes(WidgetTester tester) async {
+  await pumpDeckAlone(tester);
+  final line = find.text(NotesCopy.line);
+  await tester.ensureVisible(line);
+  await tester.pumpAndSettle();
+  await pressLikeAFinger(tester, line);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
 
 /// 03 on the host's own deck, which holds a Doppelganger, scrolled to its

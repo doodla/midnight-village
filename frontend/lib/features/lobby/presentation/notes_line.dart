@@ -49,12 +49,10 @@ class NotesLine extends StatelessWidget {
                 opacity: press.drive(Tween(begin: 1, end: context.skin.dimmed)),
                 child: Text(
                   NotesCopy.line,
-                  style: context.skin.typography.caption.copyWith(
+                  // The serif of every quiet action on paper: it can be tapped.
+                  style: context.skin.typography.name.copyWith(
+                    fontSize: context.skin.typography.caption.fontSize,
                     color: context.ground.text,
-                    // It opens something, and is no button (look and feel).
-                    decoration: TextDecoration.underline,
-                    decorationColor: context.ground.quietText,
-                    decorationThickness: 1,
                   ),
                 ),
               ),
