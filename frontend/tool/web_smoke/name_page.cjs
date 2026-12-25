@@ -36,7 +36,7 @@ const WHEN = [300, 600, 1000, 2000, 4000, null];
 // `refuses`: a browser that keeps nothing for the page (site data blocked).
 // Gives how far from the table (as it stands 4 s later) the furthest picture without the name page
 // was, and how far the app's own first page is ([first], or what lay under the name page at Join).
-async function seated({ browser, url, first, when = null, slow = false, refuses = false }) {
+async function seated({ browser, url, first, when = null, slow = false, refuses = false, noArt = false }) {
   const table = sample('lobby/joined');
   const ben = table.players.map((p) => p.user).find((u) => u.display_name === 'Ben');
   const answers = [
@@ -64,6 +64,7 @@ async function seated({ browser, url, first, when = null, slow = false, refuses 
     await line.send('Network.enable');
     await line.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 5e6 / 8, uploadThroughput: 1e6 / 8 });
   }
+  if (noArt) await page.route(/\/assets\/.*\.(webp|png)$/, (r) => r.abort());
   const from = Date.now();
   await page.goto(`${url}join/${table.code}`, { waitUntil: 'commit' });
   await page.waitForSelector('#mv-name input');
@@ -106,10 +107,11 @@ async function never({ browser, url, check }) {
     const { worst, far, frames, bare, first: page } = await seated({ browser, url, first, ...how });
     const at = how.when == null ? 'once the app is up' : `at ${how.when / 1000} s`;
     check(far > 10 && worst < far / 4,
-      `Join ${at}${how.slow ? ' on a slow line' : ''}${how.refuses ? ' where nothing is kept' : ''}: only the table is seen after the name page (${worst.toFixed(1)} from it at most, the app's first page ${far.toFixed(1)}; ${frames} frames, ${bare} without the name page)`);
+      `Join ${at}${how.slow ? ' on a slow line' : ''}${how.refuses ? ' where nothing is kept' : ''}${how.noArt ? ' when no picture of the app comes' : ''}: only the table is seen after the name page (${worst.toFixed(1)} from it at most, the app's first page ${far.toFixed(1)}; ${frames} frames, ${bare} without the name page)`);
     first = page;
   };
   await look({ refuses: true });
+  await look({ when: 600, noArt: true });
   for (const slow of [false, true]) {
     for (const at of [0, 3]) await Promise.all(WHEN.slice(at, at + 3).map((when) => look({ when, slow })));
   }
