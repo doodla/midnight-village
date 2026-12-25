@@ -8,6 +8,7 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/feel/sounds.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart'
@@ -243,18 +244,19 @@ class _EndBoardViewState extends State<EndBoardView>
     final r = _driver.reveal;
     if (r == null) return;
     while (_knocked < r.knocks.length && _driver.now >= r.knocks[_knocked]) {
-      _knock();
+      _knock(landed: true);
     }
   }
 
   /// One of the reveal's knocks, through the `Haptics` seam: a thud for a
   /// death, a light one when nobody hangs.
-  void _knock() {
+  void _knock({bool landed = false}) {
     if (!widget.reveal || !mounted) return;
     _knocked++;
     final r = _driver.reveal;
     final thud = r?.thud ?? !deathsOf(endSeatsOf(widget.outcome)).nobody;
     thud ? Haptics.thud(context) : Haptics.light(context);
+    if (_knocked == 1) Sounds.verdict(hanged: landed && thud);
   }
 
   /// The board settled before its time (a touch, a turned phone): the one
