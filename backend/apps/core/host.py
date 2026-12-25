@@ -490,9 +490,9 @@ def member_presence_changed(lobby_id: int, user_id: int, connected: bool) -> Non
 
 
 def _forget_sockets(lobby: Lobby, user_id: int) -> None:
-    """Whoever left has no lobby socket here any more."""
-    rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
-    LobbySocket.objects.filter(pk__in=presence.in_order(rows)).delete()
+    """Whoever left has no lobby socket here any more (``presence.locked``'s order)."""
+    rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id).order_by("pk")
+    LobbySocket.objects.filter(pk__in=rows.select_for_update()).delete()
 
 
 def member_leaving(lobby: Lobby, user_id: int) -> None:
@@ -500,8 +500,9 @@ def member_leaving(lobby: Lobby, user_id: int) -> None:
     holds the Lobby lock). If they hold the acting role, pass it to the next
     connected member, or to nobody (the role is back with the owner).
 
-    Their presence check is left to fire: it finds no member and stops, while a cancel
-    that comes late could take the check of one who is back."""
+    Their presence check, like an owner's (``transfer_ownership``), is left to fire: it
+    finds no member and stops, while a cancel that comes late could take the check of
+    one who is back."""
     _forget_sockets(lobby, user_id)
     if lobby.acting_host_id != user_id:
         return
@@ -538,7 +539,6 @@ def transfer_ownership(
 
     LobbyMember.objects.filter(lobby=lobby, user_id=leaver_id).delete()
     _forget_sockets(lobby, leaver_id)
-    after_commit(lambda: timers.cancel(presence_check_key(lobby.pk, leaver_id)))
     lobby.host = User.objects.get(pk=new_owner)
     lobby.acting_host = None
     lobby.save(update_fields=["host", "acting_host", "updated_at"])
@@ -546,10 +546,6 @@ def transfer_ownership(
     # The handover clock now belongs to the new owner (connected = no timer).
     _arm_timer(lobby, _Presence(lobby))
     return new_owner
-
-
-def presence_check_key(lobby_id: int, user_id: int) -> str:
-    return presence.check_key("lobby", lobby_id, user_id)
 
 
 def ensure_timers_after_restart() -> None:

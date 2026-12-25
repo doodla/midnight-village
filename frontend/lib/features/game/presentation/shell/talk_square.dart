@@ -107,7 +107,9 @@ class SquareBoard extends StatelessWidget {
                       portraitWidth: plan.portrait,
                       nameOnly: plan.nameOnly,
                       stripHeight: plan.strip,
-                      onOpen: () => unawaited(openRole(context, pile.role)),
+                      onOpen: () => unawaited(
+                        openRole(context, pile.role, inGame: deck.keys.toSet()),
+                      ),
                     ),
                   ),
               ],
@@ -163,22 +165,26 @@ class SquareBoard extends StatelessWidget {
     return plan.nameOnly ? double.infinity : plan.used;
   }
 
-  /// A role's sheet (03b), from a tap or a hold on its pile.
-  static Future<void> openRole(BuildContext context, RoleId role) =>
-      showSkinSheet<void>(
-        context,
-        builder: (sheet) => SheetScaffold(
-          actions: [
-            const Spacer(),
-            PrimaryButton(
-              label: RoleSheetCopy.close,
-              onPressed: () => Navigator.of(sheet).pop(),
-              size: ButtonSize.compact,
-            ),
-          ],
-          child: RoleSheetBody(role),
+  /// A role's sheet (03b), from a tap or a hold on its pile, in a game with
+  /// the roles [inGame].
+  static Future<void> openRole(
+    BuildContext context,
+    RoleId role, {
+    required Set<RoleId> inGame,
+  }) => showSkinSheet<void>(
+    context,
+    builder: (sheet) => SheetScaffold.sized(
+      actions: [
+        const Spacer(),
+        PrimaryButton(
+          label: RoleSheetCopy.close,
+          onPressed: () => Navigator.of(sheet).pop(),
+          size: ButtonSize.compact,
         ),
-      );
+      ],
+      builder: (room) => RoleSheetBody(role, inGame: inGame, room: room),
+    ),
+  );
 }
 
 /// How the square is set out in its room: the deck's rows, its portraits'

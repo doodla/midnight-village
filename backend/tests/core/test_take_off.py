@@ -387,21 +387,19 @@ class TestTheTableAfterwards:
             assert tap(table, seat, name) == DONE
 
         assert not LobbySocket.objects.filter(user_id=table.ids[seat]).exists()
-        if seat == OWNER:
-            assert not ScheduledTimer.objects.filter(key=key).exists()
-            return
         told.sent.clear()
         assert host.check_lobby_presence(lobby.pk, table.ids[seat]) is False
-        assert told.sent == [], "the guest's check finds nobody and says nothing"
+        assert told.sent == [], "their check finds nobody and says nothing"
 
     @pytest.mark.uses_timers
-    def test_a_guests_leave_touches_no_presence_check(self, table: Table) -> None:
-        host.register_lobby_connection(table.code, table.ids[NEXT], "phone")
-        key = presence.check_key("lobby", table.lobby().pk, table.ids[NEXT])
+    @pytest.mark.parametrize("seat", [OWNER, NEXT])
+    def test_a_leave_touches_no_presence_check(self, table: Table, seat: int) -> None:
+        host.register_lobby_connection(table.code, table.ids[seat], "phone")
+        key = presence.check_key("lobby", table.lobby().pk, table.ids[seat])
         check = ScheduledTimer.objects.filter(key=key).values("token", "due_at")
         before = list(check)
 
-        assert tap(table, NEXT, LEAVE) == DONE
+        assert tap(table, seat, LEAVE) == DONE
 
         assert before
         assert list(check.all()) == before

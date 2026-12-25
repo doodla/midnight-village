@@ -112,17 +112,13 @@ def check_params(scope: str, scope_id: Any, user_id: int) -> dict[str, Any]:
     return {"scope": scope, "scope_id": str(scope_id), "user_id": user_id}
 
 
-def in_order(rows: Any) -> Any:
-    """One user's socket rows, locked as the query reads them, lowest id first. Who
-    takes more than one takes them through here: two that took the same rows in opposite
-    orders would each wait for the other. ``rows`` joins no other table: its rows would
-    be locked too."""
-    return rows.order_by("pk").select_for_update()
-
-
 def locked(rows: Any) -> list[Any]:
-    """``rows`` taken ``in_order``, each with its ``age`` in seconds (database clock)."""
-    taken = list(in_order(rows).annotate(unseen=Now() - F("last_seen")))
+    """One user's socket rows, locked lowest id first, each with its ``age`` in seconds
+    (database clock). Who takes more than one takes them in this order: two that took
+    the same rows in opposite orders would each wait for the other. ``rows`` joins no
+    other table: its rows would be locked too."""
+    seen = rows.annotate(unseen=Now() - F("last_seen"))
+    taken = list(seen.order_by("pk").select_for_update())
     for row in taken:
         row.age = row.unseen.total_seconds()
     return taken
