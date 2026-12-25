@@ -123,10 +123,10 @@ void main() {
       ],
       'werewolf-lone': ['You were the only Werewolf.'],
       'insomniac-same': ['You are still the Insomniac.'],
-      'insomniac-changed': ['Swapped! You are now the Werewolf.'],
+      'insomniac-changed': ['Swapped! You are now a Werewolf.'],
       'doppelganger-insomniac-changed': [
         "You copied Ben's Insomniac card.",
-        'Swapped! You are now the Werewolf.',
+        'Swapped! You are now a Werewolf.',
       ],
       copiedNights[RoleId.insomniac]!: [
         'You copied Ben and are still an Insomniac.',

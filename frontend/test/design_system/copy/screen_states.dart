@@ -228,7 +228,10 @@ final _you = <String, (NightPrompt, List<Object>)>{
       [NightStoryCopy.wasOnlyWerewolf, SawCopy.centerLook],
     ),
     ('the Insomniac', [NightStoryCopy.stayed]),
-    ('the Insomniac, changed', [NightCopy.copiedCard, NightStoryCopy.changed]),
+    (
+      'the Insomniac, changed',
+      [NightCopy.copiedCard, NightStoryCopy.changed, NightStoryCopy.only],
+    ),
     (
       'the Insomniac, copied',
       [NightStoryCopy.copiedStill, NightStoryCopy.oneVowel],
@@ -337,7 +340,6 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.seerCenter,
     NightStoryCopy.drunk,
     NightStoryCopy.stayed,
-    NightStoryCopy.changed,
     NightStoryCopy.wasOnlyWerewolf,
     NightStoryCopy.minionOne,
     NightStoryCopy.wasOnlyMason,
@@ -363,6 +365,7 @@ final _myNight = <String, List<Object>>{
   for (final (line, one) in [
     (NightStoryCopy.copied, NightStoryCopy.one),
     (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
+    (NightStoryCopy.changed, NightStoryCopy.only),
     (NightStoryCopy.robbed, NightStoryCopy.only),
     (NightStoryCopy.copiedTook, NightStoryCopy.only),
   ])
@@ -372,7 +375,12 @@ final _myNight = <String, List<Object>>{
     ('lone Mason', NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter),
     ('copied, then changed', NightCopy.copied, NightStoryCopy.changed),
   ])
-    'both, $key': [NightStoryCopy.both, first, then],
+    'both, $key': [
+      NightStoryCopy.both,
+      first,
+      then,
+      if (then == NightStoryCopy.changed) NightStoryCopy.only,
+    ],
 };
 
 List<Line> _face(List<Object> lines) => [for (final l in lines) face(l)];

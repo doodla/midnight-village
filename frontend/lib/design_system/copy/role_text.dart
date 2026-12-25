@@ -293,7 +293,7 @@ class RoleText {
       (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
           .fill({'role': role.displayName});
 
-  /// The role a taken card is: "the Seer", but "a Werewolf", since a set may
+  /// The role a player's new card is: "the Seer", but "a Werewolf", since a set may
   /// hold more than one Werewolf, Mason or Villager.
   static String theOne(RoleId role) => switch (role) {
     RoleId.werewolf || RoleId.mason || RoleId.villager => one(role),

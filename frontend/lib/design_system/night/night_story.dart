@@ -337,7 +337,7 @@ class NightStory {
       _ => switch (saw) {
         NewCardResult(role: final now) when now != you.role => StoryLine._(
           NightStoryCopy.changed,
-          {'role': now.displayName},
+          {'role': RoleText.theOne(now)},
         ),
         NewCardResult() => StoryLine._(NightStoryCopy.copiedStill, {
           ...whom,
@@ -490,7 +490,7 @@ class _Piece {
         each(StoryLinkKind.look, 1),
         StoryLine._(
           role == dealt ? NightStoryCopy.stayed : NightStoryCopy.changed,
-          {'role': role.displayName},
+          {'role': role == dealt ? role.displayName : RoleText.theOne(role)},
         ),
       ),
       SwappedResult(:final a, :final b) => _Piece(

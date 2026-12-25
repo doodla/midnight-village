@@ -136,7 +136,7 @@ abstract final class FaceReport {
         SawCopy.cardNow,
         const [],
         then: talk
-            ? NightStoryCopy.changed.fill({'role': role.displayName})
+            ? NightStoryCopy.changed.fill({'role': RoleText.theOne(role)})
             : null,
       ),
       // A Robber who took no card is a Robber, on the Village's side.

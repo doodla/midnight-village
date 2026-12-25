@@ -287,7 +287,7 @@ Map<String, Object> _wire(LiveTable t, ReferenceGame g, _Pick pick) =>
 String? _ownCard(List<ExpectedView> views) =>
     views.where((v) => v.kind == 'own_card').firstOrNull?.value as String?;
 
-/// The role of a card the Robber took, by the game's name for it.
+/// The role of a card that became this player's, by the game's name for it.
 String _taken(String role) =>
     RoleText.theOne(RoleId.values.byName(role.toLowerCase()));
 
@@ -330,7 +330,7 @@ List<String> _learned(ReferenceGame g, int seat) {
           'pos': NightCopy.center[picks.single.$2!].toLowerCase(),
         }),
       'Insomniac' when _ownCard(views) != dealt => NightStoryCopy.changed.fill({
-        'role': _ownCard(views)!,
+        'role': _taken(_ownCard(views)!),
       }),
       // Copied, and nothing to do at once: at least what she copied.
       _ => 'You copied $copied',
@@ -360,7 +360,7 @@ List<String> _learned(ReferenceGame g, int seat) {
         ],
         ('own_card', final String role) => [
           (role == dealt ? NightStoryCopy.stayed : NightStoryCopy.changed).fill(
-            {'role': role},
+            {'role': role == dealt ? role : _taken(role)},
           ),
         ],
         ('saw_center', final List<dynamic> seen) => [

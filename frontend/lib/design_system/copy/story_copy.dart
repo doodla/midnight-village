@@ -16,7 +16,7 @@ abstract final class NightStoryCopy {
 
   /// The Insomniac's, by the card she was dealt: she looks last.
   static const stayed = Template('You are still the {role}.');
-  static const changed = Template('Swapped! You are now the {role}.');
+  static const changed = Template('Swapped! You are now {role}.');
 
   /// The caption over the card a step gave you: it is yours now.
   static const nowCard = Words._('Now');
