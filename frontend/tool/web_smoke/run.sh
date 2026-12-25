@@ -9,7 +9,8 @@
 # the server and the commit, the toolbar check finds a debug build), against a server that is not
 # there: the page opens on 01 with nothing signed in. Then smoke.cjs opens what it built,
 # build/web (or the build given), in Chromium: a first visit, a return, a deploy, the phones the
-# WebAssembly build is not for, and a phone on main's JavaScript-only deploy (fallback.cjs).
+# WebAssembly build is not for, a phone on main's JavaScript-only deploy (fallback.cjs), and the
+# scanned link's name page (name_page.cjs).
 # Needs node, `@vercel/routing-utils` and the `playwright` package with its Chromium: installed beside
 # this script (CI: npm install there), or on NODE_PATH (the cloud container's /opt/node-tools); and uv.
 # usage: tool/web_smoke/run.sh [existing build/web, made with BUILD_COMMIT=<40 times "a">]   (from frontend/)
