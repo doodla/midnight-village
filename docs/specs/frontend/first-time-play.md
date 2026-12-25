@@ -394,8 +394,8 @@ nothing. Where the server then acts for the player (a late Drunk), the board lif
   waits for the close. The Doppelganger's look opens it too, even when the look timed out; a new turn leaves it open.
   Where her new role asks for a choice, the card opens by itself only if its reading time is at most two thirds of what
   is left, and covers once it was read; else the question comes first and the card is under "You". A finger that is down
-  keeps the card until it lifts, and that lift picks nothing. While the question is open, `NightCopy.nowThe` stands small
-  over its title.
+  keeps the card until it lifts, and that lift picks nothing. While the question is open, `NightCopy.newRole` stands small
+  over its title; only the held card names the role.
 - **The Doppelganger's card is one card for every copy:** the art, `NightCopy.youAreNow`, the role as the biggest
   word, what to do now while it is her turn (larger, first under the name), how she wins, her team. A sleeper's
   "Night" row is left out: the board says it. Whom she copied is said here only when the server picked for her; My

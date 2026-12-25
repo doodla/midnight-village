@@ -559,7 +559,7 @@ final screens = <String, Screen>{
             // Her copied role's own question.
             if (key.startsWith('became ') &&
                 prompt.instruction != NightCopy.noChoice)
-              text(NightCopy.nowThe),
+              text(NightCopy.newRole),
             // The clock's number in its last minute.
             text(CommonCopy.seconds),
             text(NightCopy.you),

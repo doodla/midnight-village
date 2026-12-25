@@ -63,12 +63,6 @@ mixin _NightBoardButton
     return left == null || _reading * 3 <= left * 2;
   }
 
-  /// Who she is now, over that question's title: the card's own name for it.
-  String? get _nowThe => switch (widget.face.pages.first.name) {
-    final role? when _asksAgain => NightCopy.nowThe.fill({'role': role}),
-    _ => null,
-  };
-
   /// Her title is said as the card over it goes, and not again once she chose.
   bool? get _hears =>
       widget.became && !widget.prompt.sleeps ? _asksAgain && !_opened : null;

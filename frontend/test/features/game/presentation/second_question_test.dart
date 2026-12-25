@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_pin.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
@@ -34,8 +35,7 @@ NightBoard _board(WidgetTester tester) =>
     tester.widget<NightBoard>(find.byType(NightBoard));
 String _title(WidgetTester tester) =>
     tester.widget<ClockBanner>(find.byType(ClockBanner)).title;
-Finder _nowThe(RoleId role) =>
-    find.text(NightCopy.nowThe.fill({'role': role.displayName}));
+Finder get _newRole => find.text(NightCopy.newRole);
 int? _clock(WidgetTester tester) => _board(tester).countdown?.secondsNow;
 Finder get _button => find.byType(PrimaryButton).last;
 
@@ -175,7 +175,7 @@ void main() {
         await _wait(tester, s, _second * 2);
         expect(_card, findsNothing);
       }
-      expect(_nowThe(RoleId.seer), findsOneWidget);
+      expect(_newRole, findsOneWidget);
       await s.close(tester);
     });
   }
@@ -192,7 +192,7 @@ void main() {
     me.releaseAll();
     await _wait(tester, s, _ms * 100);
     expect(_card, findsNothing);
-    expect(_nowThe(RoleId.seer), findsOneWidget);
+    expect(_newRole, findsOneWidget);
     await s.close(tester);
   });
 
@@ -314,8 +314,8 @@ void main() {
 
   for (final role in _titles.keys) {
     for (final (width, scale) in [(360.0, 1.0), (360.0, 2.0), (411.0, 1.0)]) {
-      testWidgets('${role.name}: who she is now stands whole over the '
-          'question, at $width, text x$scale', (tester) async {
+      testWidgets('${role.name}: her new role is said, not named, whole over '
+          'the question, at $width, text x$scale', (tester) async {
         tester.view
           ..devicePixelRatio = 1
           ..physicalSize = Size(width, 640);
@@ -329,7 +329,7 @@ void main() {
         );
         await _wait(tester, s, _second * 11);
         expect(_card, findsNothing);
-        final line = _nowThe(role);
+        final line = _newRole;
         final title = find.text(_titles[role]!);
         final banner = tester.getRect(find.byType(ClockBanner));
         final small = tester.renderObject<RenderParagraph>(line);
@@ -355,6 +355,16 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(find.textContaining(role.displayName), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(role.displayName)),
+          findsNothing,
+          reason: 'only the held card names it',
+        );
+        for (final pin in find.byType(PaperPin).evaluate()) {
+          final at = tester.getRect(find.byElementPredicate((e) => e == pin));
+          expect(at.overlaps(tester.getRect(line)), isFalse);
+        }
         expect(tester.takeException(), isNull);
         semantics.dispose();
         await s.close(tester);
@@ -370,10 +380,10 @@ void main() {
     s.answerMe(roomToRead(lookAnswered(RoleId.drunk)));
     await pressLikeAFinger(tester, _button);
     await _wait(tester, s, _second * 12);
-    expect(_nowThe(RoleId.drunk), findsOneWidget);
+    expect(_newRole, findsOneWidget);
     _windowTwo(s, herWindowTwo(RoleId.drunk, HerTurn.acted));
     await _wait(tester, s, _second);
-    expect(_nowThe(RoleId.drunk), findsNothing);
+    expect(_newRole, findsNothing);
     await s.close(tester);
   });
 

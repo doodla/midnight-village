@@ -458,7 +458,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
           clock: _clock,
           title: _title,
           titleAtZero: _titleAtZero,
-          over: _nowThe,
+          over: _asksAgain ? NightCopy.newRole : null,
           titleHeard: _hears,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),

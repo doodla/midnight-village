@@ -23,7 +23,8 @@ class TitleWords extends StatefulWidget {
   final String title;
 
   /// A small line on the title, said with it as one: on one line, it grows
-  /// with the text size only as far as it fits.
+  /// with the text size only as far as it fits, and it stands clear of the
+  /// paper's pin.
   final String? over;
 
   /// True: it cannot wait (the night's clock is at 0): it comes and goes at
@@ -111,11 +112,14 @@ class _TitleWordsState extends State<TitleWords>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FitLine(
-                  over,
-                  alignment: AlignmentDirectional.centerStart,
-                  style: context.skin.typography.caption.copyWith(
-                    color: widget.style.color,
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.sm),
+                  child: FitLine(
+                    over,
+                    alignment: AlignmentDirectional.centerStart,
+                    style: context.skin.typography.caption.copyWith(
+                      color: widget.style.color,
+                    ),
                   ),
                 ),
                 title,

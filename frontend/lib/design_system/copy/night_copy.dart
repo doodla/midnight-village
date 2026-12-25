@@ -110,8 +110,9 @@ abstract final class NightCopy {
   /// The tag over the role a Doppelganger copied, on the card it is now.
   static const youAreNow = Words._('You are now');
 
-  /// Over the title while that role asks her for a choice of its own.
-  static const nowThe = Template('You are now the {role}');
+  /// Over the title while that role asks her for a choice of its own. It
+  /// names no role: only a held card does.
+  static const newRole = Words._('You have a new role');
 
   // The window-1 page.
   static const copied = Template('You copied {name}.');
