@@ -20,7 +20,7 @@ enum TokenSize {
   row(32),
 
   /// A row at the table (S02).
-  lobby(26),
+  lobby(PlayerToken.tableArt),
 
   /// A row in the vote (S09).
   vote(38),
@@ -57,6 +57,11 @@ class PlayerToken extends StatelessWidget {
       away = false,
       ringColor = null,
       _rope = true;
+
+  /// The size a table's emblem is decoded at before a game, whatever size it
+  /// is drawn at up to this: 02 draws the ones decoded ahead
+  /// (`ArtAhead.table`).
+  static const tableArt = 26.0;
 
   /// The rope's width on the disc, as a share of it.
   static const ropeShare = 0.8;

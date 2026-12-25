@@ -130,11 +130,19 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// decode (in Chrome each ends with a resize on the main thread). One the
 /// cache holds costs nothing; it stops at the first picture after [stop]
 /// says so.
+///
+/// [together], with [paced]: for small pictures any of which may be drawn next
+/// (02's emblems). Every file is asked for at once, and decoded in the order
+/// they come. A silent or lost one holds up no other, and is no picture on
+/// its way (`ImageCache.pendingImageCount`) until it is in. [bundle] keeps what
+/// it read ([LoadOnceBundle]), so nothing is fetched twice; a lost one is asked
+/// for again by whoever draws it.
 Future<void> precacheArt(
   Iterable<(ArtImage, Size)> uses, {
   required double devicePixelRatio,
   AssetBundle? bundle,
   bool paced = false,
+  bool together = false,
   bool Function()? stop,
 }) {
   final configuration = ImageConfiguration(
@@ -149,7 +157,8 @@ Future<void> precacheArt(
           image.path,
         ),
     };
-    return _oneByOne(decodes.values, configuration, stop ?? () => false);
+    final run = together ? _asTheyCome : _oneByOne;
+    return run(decodes.values, configuration, stop ?? () => false);
   }
   return Future.wait([
     for (final (image, box) in uses)
@@ -196,6 +205,33 @@ Future<void> _oneByOne(
     await _resolve(provider, config, path);
     await SchedulerBinding.instance.endOfFrame;
   }
+}
+
+Future<void> _asTheyCome(
+  Iterable<(ImageProvider, String)> decodes,
+  ImageConfiguration config,
+  bool Function() stop,
+) {
+  var turn = Future<void>.value();
+  Future<void> decode(ImageProvider provider, String path) async {
+    if (stop()) return;
+    final key = await provider.obtainKey(config);
+    final status = PaintingBinding.instance.imageCache.statusForKey(key);
+    if (status.tracked && !status.pending) return;
+    debugPacedDecode?.call(key);
+    await _resolve(provider, config, path);
+    await SchedulerBinding.instance.endOfFrame;
+  }
+
+  return Future.wait([
+    for (final (provider, path) in decodes)
+      config.bundle!
+          .load(path)
+          .then(
+            (_) => turn = turn.then((_) => decode(provider, path)),
+            onError: (Object _) {},
+          ),
+  ]);
 }
 
 Future<void> _resolve(
