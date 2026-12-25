@@ -65,12 +65,14 @@ NewBuild? newBuild(Ref ref) {
     reload: ref.read(pageReloadProvider),
     reloadedFor: () async => storage.read(reloadedForKey),
     rememberReload: (build) async => storage.write(reloadedForKey, build),
-    safe: (place, moment) => mayReloadNow(
-      place: place,
-      moment: moment,
-      busy: _tapsOnTheWay(ref),
-      halfTyped: _halfDone(ref),
-    ),
+    safe: (place, moment) =>
+        !storageRefused &&
+        mayReloadNow(
+          place: place,
+          moment: moment,
+          busy: tapsOnTheWay(ref),
+          halfTyped: _halfDone(ref),
+        ),
     now: ref.read(newBuildClockProvider),
   );
   // The tab hidden and coming back (the web reports it as the app's
@@ -112,7 +114,7 @@ NewBuild? newBuild(Ref ref) {
 /// Something this phone has asked for that is not settled: a request out, a
 /// game tap not sent or not answered, a host's change at the table still on
 /// its way. Reads only what is held: nothing is created to ask.
-bool _tapsOnTheWay(Ref ref) {
+bool tapsOnTheWay(Ref ref) {
   if (playerRequestsOut.value > 0) return true;
   if (ref.read(tableSendingsProvider) != null) return true;
   final table = ref.read(myTableProvider.exists)

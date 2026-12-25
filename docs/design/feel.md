@@ -91,7 +91,11 @@ the rest.
 
 One tune, the owner's choice by ear, is the whole evening's: at the table as it is; through the night only its low
 strings, the same for every window, whoever wakes; at the dawn its light again for a few seconds; then the talk is
-silent. One file, let through differently (`Tone`), so a stage fetches nothing. Every cue is still to choose. **One phone plays it**,
+silent, until the last seconds of its clock (when it has one): the low strings as a heart, quickening, for its last quarter at most, still at 0
+however long the host then waits. The vote is the strings trembling; when HANGED lands they fall, slower and
+lower until they are gone (nobody hanged: they fade). One file, let through differently (`Tone`), so a stage fetches nothing. It never
+begins, it goes on: its place is the phone's clock, so no game opens with the same bars as the last. Every cue is
+still to choose. **One phone plays it**,
 softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
 and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.

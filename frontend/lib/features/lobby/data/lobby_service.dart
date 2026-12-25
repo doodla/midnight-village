@@ -4,6 +4,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/authenticated_client.dart';
 import '../../../core/requests/player_request.dart';
 import '../domain/lobby_state.dart';
+import '../domain/meant_for.dart';
 import '../domain/where_am_i.dart';
 
 /// HTTP service for lobby CRUD operations.
@@ -149,10 +150,19 @@ class LobbyService {
     }
   }
 
-  /// Leaves a lobby: POST /lobbies/<code>/leave/.
-  Future<void> leaveLobby(Door door, String code) async {
+  /// Leaves a lobby: POST /lobbies/<code>/leave/ with what the tap was
+  /// [meant] for. 409 `game_dealt`: the table has dealt since.
+  Future<void> leaveLobby(
+    Door door,
+    String code, {
+    required MeantFor meant,
+  }) async {
     try {
-      await _client.post<Map<String, dynamic>>(door, '/lobbies/$code/leave/');
+      await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/leave/',
+        data: meant.leaveBody,
+      );
     } on DioException catch (e) {
       throw mapDioException(e);
     }
@@ -177,13 +187,19 @@ class LobbyService {
   /// Takes the table back to waiting after a finished game (host only).
   ///
   /// POST /lobbies/<code>/play-again/
-  /// 403 for a non-host, 409 when the game is not in results. Returns the
-  /// lobby (same players, same deck, waiting).
-  Future<LobbyState> playAgain(Door door, String code) async {
+  /// 403 for a non-host, 409 when the game is not in results, or when the
+  /// table has dealt since what the tap was [meant] for (`game_dealt`).
+  /// Returns the lobby (same players, same deck, waiting).
+  Future<LobbyState> playAgain(
+    Door door,
+    String code, {
+    required MeantFor meant,
+  }) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         door,
         '/lobbies/$code/play-again/',
+        data: meant.playAgainBody,
       );
       return _parseLobbyResponse(response);
     } on DioException catch (e) {
