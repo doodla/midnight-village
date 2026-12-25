@@ -44,6 +44,7 @@ table its first row opens the table's code, for a friend who comes late.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
 - **On 08 the soundboard's horn stands at the right as the cog does at the left** (`SquareFoot.beside`). Its strip closes as the sheet opens,
-  also when a screen reader opens it. It hangs still with "Less movement" on.
+  also when a screen reader opens it; a finger that slides off the cog leaves it open. The horn hangs still with "Less movement" on.
 - **On 08 "Sound" is the horn's**: on for every phone not turned off, also one that does not play the tune. One tap takes the horn
-  away, one brings it back, and neither makes this phone play the tune.
+  away, one brings it back. A phone that did not play the tune, or gave it up on 02, still does not after that; the one that
+  opened the table does.

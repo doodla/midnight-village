@@ -172,7 +172,12 @@ void main() {
         async.flushMicrotasks();
         expect(
           again.value,
-          const SoundLevel(muted: true, volume: 0.25, playsAt: 'K7QX4M'),
+          const SoundLevel(
+            muted: true,
+            volume: 0.25,
+            playsAt: 'K7QX4M',
+            opened: 'K7QX4M',
+          ),
         );
       });
     });
@@ -320,6 +325,44 @@ void main() {
         expect(backend.fetches, isEmpty);
       });
     });
+
+    for (final opened in [true, false]) {
+      test(
+        'the tune turned off at the table, then the horn turned on: '
+        '${opened ? 'the phone that opened the table plays it again' : 'a phone that had asked for it does not get it back'}',
+        () {
+          for (final reload in [true, false]) {
+            fakeAsync((async) {
+              void start() {
+                Sounds.reset();
+                Sounds.startWith(
+                  sounds,
+                  FakeAudioBackend.new,
+                  watchLifecycle: false,
+                );
+                async.flushMicrotasks();
+                Sounds.claimTheme().at('K7QX4M');
+              }
+
+              SharedPreferences.setMockInitialValues({});
+              start();
+              opened ? Sounds.opened('K7QX4M') : Sounds.turn(on: true);
+              async.flushMicrotasks();
+              if (reload) start();
+              expect(Sounds.on.value, isTrue);
+              Sounds.turn(on: false);
+
+              final board = Object();
+              Sounds.boardStands(board, here: true);
+              Sounds.turnHeard(on: true);
+              expect(Sounds.heard.value, isTrue);
+              Sounds.boardStands(board, here: false);
+              expect(Sounds.on.value, opened, reason: 'reload: $reload');
+            });
+          }
+        },
+      );
+    }
 
     test('turned off, the soundboard is silent and says so', () {
       fakeAsync((async) {
