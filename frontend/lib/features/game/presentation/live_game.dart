@@ -268,6 +268,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       final fetched = await read;
       if (!ref.mounted) return;
       _accept(seq, fetched, crossed: answered());
+      if (_behindBeat()) _again = true;
       _lineHeard(read: seq);
     } on NotFoundException {
       if (ref.mounted) _tableGone();
@@ -287,6 +288,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
       // Whatever asked for this fetch (a taken choose, an event, a "Try
       // again") still needs it: again, with backoff, until one succeeds.
       _scheduleRetry();
+    } finally {
+      _beatAhead = null;
     }
   }
 
