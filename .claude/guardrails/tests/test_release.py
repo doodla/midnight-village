@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import joined_try
 import live_proof
 import release
 from release_repo import FILES, NAME, ReleaseRepo, promote_live
@@ -34,6 +35,16 @@ class Groups(ReleaseRepo):
             self.addCleanup(setattr, release, name, getattr(release, name))
             setattr(release, name, value)
         self.said: list[str] = []
+        self.tried: list[str] = []
+        breaks = mock.patch.object(joined_try, "what_breaks", self.quick_checks)
+        breaks.start()
+        self.addCleanup(breaks.stop)
+        self.broken = ""
+
+    def quick_checks(self, repo: Path, main: str, merged: str) -> str:
+        """The gate's place: test_joined_try.py runs the real one."""
+        self.tried.append(merged)
+        return self.broken
 
     def branches(self) -> dict[str, str]:
         lines = self.sh("ls-remote", "origin", "refs/heads/release/*").splitlines()
@@ -106,6 +117,49 @@ class Groups(ReleaseRepo):
         release.finish(["1"], say=self.said.append)
         self.assertIn("once main's own checks pass", " ".join(self.said))
         self.assertEqual(self.github.pulls[0]["state"], "closed")
+
+    def test_one_change_older_than_main_is_tried_with_it_before_it_merges(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "reachOf isn't defined"
+        self.refuses("reachOf isn't defined", "1", step=release.finish)
+        self.broken = ""
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.github.pulls[1]["state"], "closed")
+        self.assertEqual(len(self.tried), 2)
+
+    def test_what_was_checked_with_all_of_main_is_not_tried_again(self):
+        self.pull(1, {"tool/x.py": "1\n"})
+        release.finish(["1"], say=self.said.append)
+        self.assertEqual(self.tried, [])
+
+    def test_a_way_back_does_not_wait_for_the_quick_checks(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        pull = self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "anything"
+        with mock.patch.object(release, "is_way_back", lambda proved, pulls: True):
+            release.finish(["1"], say=self.said.append)
+        self.assertEqual((pull["state"], self.tried), ("closed", []))
+
+    def test_a_main_that_moves_during_the_quick_checks_starts_them_again(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        other = self.pull(9, {"docs/y.md": "1\n"})
+
+        def slow(repo, main, merged):
+            self.squash(other)
+            return ""
+
+        with (
+            mock.patch.object(joined_try, "what_breaks", slow),
+            self.assertRaises(release.Refused) as raised,
+        ):
+            release.finish(["1"], say=self.said.append)
+        self.assertIn("main moved during", str(raised.exception))
+        self.assertEqual(self.github.pulls[1]["state"], "open")
 
     def test_joining_again_works_whenever_it_was_told_to(self):
         """A refusal's own advice, followed at once, with main where it was."""
