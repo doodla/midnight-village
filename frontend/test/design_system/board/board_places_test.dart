@@ -4,6 +4,9 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';
+import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 /// The phones a table brings, and every height between.
 final _phones = [
@@ -42,13 +45,58 @@ const _names = [
   (20, 10),
 ];
 
-List<String> problems(BoardPlaces p) {
+/// Real names, as long as the app lets them be: the longest at a table sets how
+/// all of them are written.
+const _tables = [
+  ['Alexandra Smith', 'Christopher', 'Maximilian Moon'],
+  ['Anna-Lena Maria', 'Bo', 'Wilhelmina Woods'],
+  ['Mary Ann Williams', 'Jonathan Livingston', 'Kim'],
+  ['Emma Montgomery', 'Will Wimmelman', 'Mo'],
+  ['Wolfgang Amadeus M', 'Bartholomew', 'Seraphina'],
+  ['Maximiliananderssonn', 'Theo'],
+  ['WWWWWWWWWWWWWWWWWWWW', 'Mim Mam Mom Mum Mem'],
+  ['Alexandria', 'Sebastian', 'Guinevere'],
+  ['Ann', 'Bo', 'Cy'],
+];
+
+/// [friends] of a table of [names], the longest first, with the viewer last.
+(BoardPlaces, List<BoardName>) _seated(
+  Size size,
+  double text,
+  int friends,
+  List<String> names,
+) {
+  final skin = SkinId.shadowPaper.skin;
+  final all = [
+    for (var i = 0; i < friends - 1; i++) names[i % names.length],
+    NightCopy.you,
+  ];
+  final longest = BoardName.longest(all, skin);
+  final places = BoardPlaces(
+    size: size,
+    friends: friends,
+    textScale: text,
+    longestName: longest.whole,
+    longestLine: longest.line,
+  );
+  return (
+    places,
+    [for (final name in all) BoardName.of(name, skin, places.names)],
+  );
+}
+
+/// What touches on the board, each sign as wide as [written], or as the plan
+/// counts the longest name.
+List<String> problems(BoardPlaces p, [List<double>? written]) {
   final out = <String>[];
   final screen = Offset.zero & p.size;
   final n = p.friends.length;
   final names = [
     for (var i = 0; i < n; i++)
-      i == n - 1 ? 3 * BoardPlaces.letter * p.names.size : p.names.widest,
+      if (written != null)
+        written[i]
+      else
+        i == n - 1 ? 3 * BoardPlaces.letter * p.names.size : p.names.widest,
   ];
   final cards = {
     for (var i = 0; i < n; i++) 'card $i': p.cardAt(i),
@@ -131,6 +179,29 @@ void main() {
     });
   }
 
+  for (var n = 3; n <= 10; n++) {
+    test('no sign of $n friends touches another as it is written, on any '
+        'phone', () {
+      final wrong = <String>[];
+      for (final (size, text) in _phones) {
+        for (final table in _tables) {
+          final (places, names) = _seated(size, text, n, table);
+          final found = [
+            ...problems(places, [
+              for (final name in names) name.width,
+            ]).where((found) => !found.startsWith('name ')),
+            for (final name in names)
+              if (name.lines > places.names.lines) '${name.written} is cut',
+          ];
+          if (found.isNotEmpty) {
+            wrong.add('$size x$text ${table.first}: $found');
+          }
+        }
+      }
+      expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
+    });
+  }
+
   test('a name keeps 14, and grows with the text, before it is parted', () {
     for (final (size, text) in _phones) {
       for (var n = 3; n <= 10; n++) {
@@ -163,6 +234,30 @@ void main() {
       final places = placed(size, 2, 10, (13, 7));
       expect(places.names.size, greaterThanOrEqualTo(18), reason: '$size');
     }
+  });
+
+  test('a moon with no sky left for it is not there, and leaves the title the '
+      'whole width', () {
+    for (final (size, _) in _phones) {
+      for (var inset = 0.0; inset <= 80; inset += 4) {
+        final places = BoardPlaces(size: size, friends: 10, inset: inset);
+        final why = '$size, $inset from the top';
+        expect(
+          places.moon.isEmpty || places.moon.height >= 14,
+          isTrue,
+          reason: '$why: ${places.moon}',
+        );
+        if (!places.moon.isEmpty) continue;
+        expect(places.moon, Size.zero, reason: why);
+        expect(places.titleWidest, size.width - 8, reason: why);
+      }
+    }
+    final none = BoardPlaces(
+      size: const Size(320, 454),
+      friends: 10,
+      inset: 59,
+    );
+    expect(none.moon, Size.zero);
   });
 
   for (final (size, inset) in const [

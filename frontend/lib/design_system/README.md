@@ -34,7 +34,9 @@ its line out.
 
 ## The painted board (`board/`, only with `--dart-define=BOLD_BOARD=true`)
 
-- `NightScreen.bold` is the one place that reads the switch; no workflow, script or deploy file sets it.
+- `NightScreen.bold` is the one place that reads the switch; no workflow or deploy file sets it, and no script that releases. Checks build
+  with it for themselves: `just tap-hold` (a hold on the board is a part there too) and `frontend/tool/board_moment.py`.
+- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
   What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
