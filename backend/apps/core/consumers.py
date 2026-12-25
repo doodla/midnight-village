@@ -119,6 +119,16 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
         await self.close(code=code)
         await self.websocket_disconnect({"code": code})
 
+    async def seat_lost(self, event):
+        """A player's seat is another account's now (``apps.core.take_over``): their own
+        lines at the table close, and no other line says a word of it. One who has sat
+        down again since keeps theirs."""
+        user = self.scope["user"]
+        if user.id != event["player_id"]:
+            return
+        if not await self._is_seated(event["lobby_code"], user.id):
+            await self._end(NO_SEAT)
+
     async def player_taken_off(self, event):
         """The host took a player off the table (``apps.core.leaving``): their own lines
         there close. One who has sat down again since keeps theirs."""

@@ -11,7 +11,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from apps.core import after_game, games, presence, tokens
+from apps.core import after_game, games, keeps_nothing, presence, tokens
 from apps.core.effects import send_after_commit
 from apps.core.models import Lobby, LobbyMember
 
@@ -62,19 +62,18 @@ def add_member(lobby: Lobby, user_id: int, token: str | None = None) -> LobbyMem
 def current_table(user_id: int) -> dict[str, Any] | None:
     """The table the user is seated at now, for the app to resume (None = none).
 
-    Starts from membership: the user's newest-joined lobby with activity within
+    Starts from membership: the lobby the user sat down at last, with activity within
     ``CORE_TABLE_RESUME_HOURS`` (``Lobby.updated_at``: created, joined, left,
     settings, dealt, finished, played again). A table left last week, or a game
     nobody finished, does not pull them back. ``game`` is the lobby's newest game
     when the user plays in it, as the game app's hook reports it; the client
     routes on ``game.phase`` and ``status``.
     """
-    member = (
-        LobbyMember.objects.filter(user_id=user_id)
-        .filter(lobby__updated_at__gte=resume_cutoff())
-        .select_related("lobby")
-        .order_by("-joined_at", "-id")
-        .first()
+    seats = LobbyMember.objects.filter(
+        user_id=user_id, lobby__updated_at__gte=resume_cutoff()
+    ).select_related("lobby")
+    member = max(
+        seats, key=lambda seat: (keeps_nothing.sat_down(seat), seat.pk), default=None
     )
     if member is None:
         return None

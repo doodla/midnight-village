@@ -27,7 +27,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import after_game, again, games, host, practice
+from . import after_game, again, games, host, keeps_nothing, practice
 from .effects import send_after_commit
 from .lobbies import announce_lobby, touch
 from .models import Lobby, LobbyMember
@@ -145,7 +145,7 @@ def _goes(
 
     The owner's going moves the ownership for good, to ``heir_id`` if given; with nobody
     else there but practice players the table closes instead, and None is returned."""
-    user_id = member.user_id
+    user_id, seat_id = member.user_id, member.pk
     if lobby.host_id == user_id:
         if host.transfer_ownership(lobby, user_id, heir_id) is None:
             practice.close_table(lobby)
@@ -154,6 +154,7 @@ def _goes(
         member.delete()
         touch(lobby.pk)
         host.member_leaving(lobby, user_id)
+    keeps_nothing.forget(lobby, seat_id)
     body = announce_lobby(lobby)
     again.tell_left(lobby, user_id)
     left = {"type": "player.left", "username": member.user.username}
