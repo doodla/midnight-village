@@ -44,7 +44,8 @@ quote).
 Every required check runs on GitHub (`docs/claude-architecture.md`, "GitHub: the wall", lists them).
 
 - A piece merges only when every GitHub check on its head commit is green: never on red, never
-  while a check is still running. It merges with `just release --merge <PR>`, which keeps the turns
+  while a check is still running. The release session merges it,
+  nobody else, with `just release --merge <PR>`, which keeps the turns
   (`docs/dev/deploy-vercel.md`, "Without waiting twice, and groups").
 - A red check is read, not re-run: find the cause (the job's log, the uploaded pictures) and
   fix it. A job is re-run at most once, and only after saying why it is believed flaky; a
@@ -64,8 +65,11 @@ through the remote `send_message` tool. No other cloud sessions.
 ## Heavy work
 
 **The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
-`just heavy --ask <job>` (under 4.5 minutes; exit 3: ask again). `just handover` first,
-review once its file says `**READY`, then the pull request. Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
+`just heavy --ask <job>` (under 3.5 minutes; exit 3: ask again). Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
+
+**The hand-over.** `just handover <file>` runs what only this machine can. At `REVIEW NOW` the reviewer reads the
+pushed branch; that costs GitHub nothing. Then `--draft <words>` opens the draft, and `READY` is GitHub's green on that
+commit. Push to a draft only to mend a red, all fixes in one: each push takes most of GitHub's machines for a round.
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 

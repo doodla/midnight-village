@@ -4,9 +4,10 @@ It is worked out, not listed: a test file can see a change when it, or anything 
 (followed all the way down), is one of the changed files. Each changed file runs the tests
 nearest to it and the test of its own name, and every test file you edited runs. A test
 that reads a file of the other side by its path runs when that file changed: an app test
-by `choose`, a server test by `server_tests`. GitHub
-runs the far ones, and the sweeps (`sweeps`: a test that goes over the screens or several
-phones, minutes a file).
+by `choose`, a server test by `server_tests`. A change of the server runs the tests nearest
+to it (`server_near`). A test that reads the whole app
+(`reads_the_app`) runs for every change of its code. GitHub runs the far ones, and the
+sweeps (`sweeps`: a test that goes over the screens or several phones, minutes a file).
 """
 
 import re
@@ -89,6 +90,63 @@ def server_tests(root: Path, changed: list[str]) -> list[str]:
     ]
 
 
+# The two tests that watch the whole server from outside: what it sends, and what each
+# request costs (40 s together).
+WATCH_THE_SERVER = (
+    "tests/contract/test_contract_samples.py",
+    "tests/perf/test_tap_query_budget.py",
+)
+SERVER_CODE = ("backend/apps/", "backend/config/")
+# The sweep that no payload holds a secret, and the games of tests/privacy that take a
+# minute: for any change of the game's code, as all of it can change what a seat is told.
+NO_LEAK = "tests/onuw/test_payloads_no_leak.py"
+PRIVACY = ("backend/apps/core/", "backend/apps/onuw/", "backend/tests/privacy/")
+# A module that more test files import than this is near to none of them.
+NEAR_TO = 5
+# Named by its file it would run 95 long games (backend/tests/tiers.py): GitHub's own job.
+LONG_TIER = "@pytest.mark.privacy_wide"
+
+
+def runs_all(changed: list[str]) -> bool:
+    """GitHub's jobs changed: a job emptied there would be green, so nothing of the
+    server's is left to it."""
+    return any(c.startswith(".github/") for c in changed)
+
+
+def server_near(root: Path, changed: list[str]) -> list[str]:
+    """The server's tests, from backend/, for a change of the server: each test file it
+    edits, the tests of a changed module's name or that import it, the quick privacy tests
+    when the game's code changed (`PRIVACY`), and the two that watch the whole. A
+    helper many tests share (conftest.py) adds none: GitHub runs them all."""
+    if not any(c.startswith(("backend/", "contract_samples/")) for c in changed):
+        return []
+    backend = root / "backend"
+    texts = {f: f.read_text() for f in (backend / "tests").rglob("test_*.py")}
+    found = {f for f in texts if str(f.relative_to(root)) in changed}
+    for name in changed:
+        path = Path(name)
+        if not name.startswith(SERVER_CODE) or path.suffix != ".py":
+            continue
+        *package, module = path.with_suffix("").parts[1:]
+        inside = re.escape(".".join(package))
+        # a settings module is named in words, never imported
+        named = rf"|\b{inside}\.{module}\b" if inside == r"config\.settings" else ""
+        imports = re.compile(
+            rf"^\s*(?:(?:from|import) {inside}\.{module}\b"
+            rf"|from {inside} import (?:\([^)]*|[^(\n]*)\b{module}\b)" + named,
+            re.M,
+        )
+        near = {f for f, text in texts.items() if imports.search(text)}
+        found |= near if len(near) <= NEAR_TO else set()
+        found |= {f for f in texts if f.stem.startswith(f"test_{module}")}
+    if any(c.startswith(PRIVACY) and "/migrations/" not in c for c in changed):
+        found |= set((backend / "tests" / "privacy").glob("test_*.py")) & set(texts)
+        found |= {backend / NO_LEAK} & set(texts)
+    found = {f for f in found if LONG_TIER not in texts[f]}
+    watch = {backend / name for name in WATCH_THE_SERVER} & set(texts)
+    return sorted(str(f.relative_to(backend)) for f in found | watch)
+
+
 def dart_imports(path: Path, lib: Path, package: str) -> set[Path]:
     """Files this Dart file imports, exports or holds as parts."""
     try:
@@ -126,6 +184,15 @@ def distances(start: Path, imports, targets: set[Path], cache: dict) -> dict[Pat
 
 def is_phone(width: float, height: float) -> bool:
     return 320 <= width <= 430 and 1.6 <= height / width <= 2.3
+
+
+def reads_the_app(test: Path) -> bool:
+    """A test that lists the app's files and holds each to a rule: it sees every change of
+    the app, whatever it imports (about 25 files, a minute in all)."""
+    try:
+        return bool(re.search(r"lib_scan\.dart'|\blistSync\(", test.read_text()))
+    except UnicodeDecodeError, OSError:
+        return False
 
 
 def sweeps(test: Path) -> bool:
@@ -196,6 +263,11 @@ def choose(root: Path, changed: list[str]) -> Choice:
             stack.extend(cache[here])
         return False
 
+    def judges_samples(test: Path) -> bool:
+        """It goes through the samples' folder itself, not through one it names."""
+        said = [q for q in quoted(test) if "contract_samples" in q]
+        return any(not q.endswith((".json", ".dart")) for q in said)
+
     def names_samples(file: Path) -> bool:
         try:
             return "contract_samples" in file.read_text()
@@ -222,13 +294,12 @@ def choose(root: Path, changed: list[str]) -> Choice:
         if stems
         else None
     )
-    contract = (top / "test" / "helpers" / "contract").resolve()
 
     def builds_a_payload(test: Path) -> bool:
-        """A test that builds its game from a changed sample, however far its
-        imports sit from the change: it imports a contract helper itself, or it
-        reads samples and names a changed one."""
-        if any(contract in p.parents for p in resolved_imports(test)):
+        """A test of a changed sample: it goes through all of them, or it reads samples
+        and names a changed one. The helper that reads them is shared by half the suite,
+        which GitHub runs."""
+        if judges_samples(test):
             return True
         if names_a_stem is None or not sees_samples(test):
             return False
@@ -240,18 +311,22 @@ def choose(root: Path, changed: list[str]) -> Choice:
     every = {test.resolve() for test in (top / "test").rglob("*_test.dart")}
     swept = {test for test in every if sweeps(test)}
     picked = every & edited
+    if any(re.match(r"frontend/lib/.*\.dart$", c) for c in mine):
+        picked |= {test for test in every if reads_the_app(test)}
     left: dict[Path, int] = {}
     seen_by: dict[Path, dict[Path, int]] = {}
     for test in every:
         found = distances(test, resolved_imports, targets, cache)
         for target, steps in found.items():
             seen_by.setdefault(target, {})[test] = steps
-        fed = samples and (builds_a_payload(test) or (not found and sees_samples(test)))
+        fed = samples and builds_a_payload(test)
         fed = fed or (bool(others) and sees_others(test))
-        if test in swept and (found or fed):
-            left[test] = 0 if fed else min(found.values())
-        elif fed:
+        if fed and test not in swept:
             picked.add(test)
+        elif fed or (samples and sees_samples(test)):
+            left[test] = 0
+        elif test in swept and found:
+            left[test] = min(found.values())
     # Each changed file's nearest tests: a central file is seen by half the suite through
     # the app's router, and those far tests say little about this change. A sweep stands
     # in only where nothing else sees the file, or as the test of the file's own name.
@@ -287,7 +362,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
 
 def left_out(root: Path, changed: list[str]) -> list[str]:
     """What the plan does not run for this change, a short line each: the changed files
-    no app test here sees, and the sweeps left to GitHub."""
+    no app test here sees, and the tests left to GitHub."""
     choice = choose(root, changed)
 
     def few(names: list[str]) -> str:
@@ -300,5 +375,12 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
         lines.append(f"no app test here sees ({len(files)}): {few(files)}")
     if choice.left:
         tests = [Path(t).stem for t in choice.left]
-        lines.append(f"sweeps left to GitHub ({len(tests)}): {few(tests)}")
+        lines.append(f"app tests left to GitHub ({len(tests)}): {few(tests)}")
+    near = [] if runs_all(changed) else server_near(root, changed)
+    if near:
+        every = sum(1 for _ in (root / "backend" / "tests").rglob("test_*.py"))
+        lines.append(
+            f"server tests left to GitHub: {every - len(near)} of {every} files; the"
+            " privacy games run on GitHub"
+        )
     return lines

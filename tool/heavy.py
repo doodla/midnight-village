@@ -295,6 +295,7 @@ def status_text(queue: Queue) -> str:
     for place, (_path, info) in enumerate(waiting, 1):
         out.append(
             f"  waiting {place}: {who(info)}, for {span(now - info.get('queued', now))}"
+            " (yours: `just heavy --cancel <job>` stops it)"
         )
     recent = history(queue.root)[-3:]
     for row in recent:

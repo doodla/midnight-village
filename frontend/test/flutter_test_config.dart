@@ -25,6 +25,10 @@ import 'helpers/test_fonts.dart';
 /// 5. Resolve golden paths against `test/design_system/`, so every golden
 ///    test shares one baseline set in `test/design_system/goldens/`.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // Without it the app is the live one, and tests fail that have nothing wrong.
+  if (!const bool.hasEnvironment('ENV')) {
+    throw StateError('Run it as `flutter test --dart-define=ENV=dev <file>`.');
+  }
   TestWidgetsFlutterBinding.ensureInitialized();
   await loadAppFonts();
 

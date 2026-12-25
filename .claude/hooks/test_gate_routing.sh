@@ -357,15 +357,38 @@ rm -f "$R/.git/config.lock"
 [ "$(printf '%s\n' "$out" | wc -l)" = 1 ] && [ -n "$out" ] || fail "session-start: want one line when it fails, got '$out'"
 (cd "$R" && git config core.hooksPath .claude/hooks/git)
 
-# ---- session-start.sh says so when the checkout is behind main, or a guard is missing ----
+# ---- session-start.sh moves a checkout behind main on, or says why not; a missing guard ----
 git init -q --bare -b main "$TMP/origin.git"
 (cd "$R" && git remote add origin "$TMP/origin.git" && git push -q origin HEAD:main 2>/dev/null && git fetch -q origin)
 git clone -q "$TMP/origin.git" "$TMP/ahead" 2>/dev/null
-(cd "$TMP/ahead" && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m "chore: newer" && git push -q origin HEAD:main 2>/dev/null)
+echo theirs > "$TMP/ahead/ignored_here.txt"; git -C "$TMP/ahead" add -f ignored_here.txt
+(cd "$TMP/ahead" && git -c user.email=t@t -c user.name=t commit -q -m "chore: newer" && git push -q origin HEAD:main 2>/dev/null)
+old=$(git -C "$R" rev-parse HEAD)
+unmoved() {  # with <what> unfinished in it: warned, and nothing in it touched
+  before=$(git -C "$R" status --porcelain; git -C "$R" rev-parse HEAD)
+  out=$("$HOOKS/session-start.sh" "$R" 2>&1); rc=$?
+  [ "$rc" = 0 ] || fail "session-start failed the session when behind main"
+  case "$out" in *"WARNING"*"1 commits behind origin/main"*) ;; *) fail "session-start: want a warning when behind main with $1, got '$out'" ;; esac
+  [ "$before" = "$(git -C "$R" status --porcelain; git -C "$R" rev-parse HEAD)" ] || fail "session-start moved a checkout with $1"
+}
+git -C "$R" stash -q -u 2>/dev/null; clean=$(git -C "$R" status --porcelain)
+[ -z "$clean" ] || fail "the test's checkout is not clean: $clean"
+echo x > "$R/unfinished.txt"; unmoved "a new file"
+git -C "$R" add unfinished.txt; unmoved "a staged file"
+git -C "$R" -c user.email=t@t -c user.name=t commit -q --no-gpg-sign -m "chore: mine" >/dev/null 2>&1; unmoved "a commit of its own"
+git -C "$R" reset -q --hard "$old"
+on=$(git -C "$R" symbolic-ref --short HEAD)
+git -C "$R" checkout -q --detach; unmoved "no branch"
+git -C "$R" checkout -q "$on"
+git -C "$R" bisect start -q >/dev/null 2>&1; unmoved "a bisect under way"
+git -C "$R" bisect reset -q >/dev/null 2>&1; rm -f "$R/.git/BISECT_LOG"
+echo ignored_here.txt >> "$R/.git/info/exclude"; echo mine > "$R/ignored_here.txt"; unmoved "an ignored file main now has"
+[ "$(cat "$R/ignored_here.txt")" = mine ] || fail "session-start wrote over an ignored file"
+rm "$R/ignored_here.txt"
 out=$("$HOOKS/session-start.sh" "$R" 2>&1); rc=$?
-[ "$rc" = 0 ] || fail "session-start failed the session when behind main"
-case "$out" in *"1 commits behind origin/main"*) ;; *) fail "session-start: want a warning when behind main, got '$out'" ;; esac
-(cd "$R" && git merge -q --ff-only origin/main)
+[ "$rc" = 0 ] || fail "session-start failed the session when it moved the checkout on"
+case "$out" in *"was 1 commits behind origin/main and is up to date now"*) ;; *) fail "session-start: want one line when it moved the checkout on, got '$out'" ;; esac
+[ "$(git -C "$R" rev-parse HEAD)" = "$(git -C "$R" rev-parse origin/main)" ] || fail "session-start did not bring a clean checkout up to main"
 out=$("$HOOKS/session-start.sh" "$R" 2>&1)
 [ -z "$out" ] || fail "session-start: want silence once up to date with main, got '$out'"
 printf '{"hooks": {"x": "f=.claude/hooks/no_such_guard.py; exec python3 $f"}}\n' > "$R/.claude/settings.json"

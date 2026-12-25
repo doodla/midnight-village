@@ -334,9 +334,8 @@ def run_steps(
     files changed) or `publish` (which saves the state and says why it must stop, or "")
     stops it. `progress` saves what a running step printed (its first failing line at once).
     Each step's `at` is when it began. A step marked `github` is not run: `ask(state)`,
-    called while the others run and then until none is left, records its result, or takes
-    the mark away and it runs here (`by`: another answered it;
-    tool/handover_github.py)."""
+    called while the others run and then until none is left, records its result
+    (tool/handover_github.py)."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -377,10 +376,7 @@ def run_steps(
             (
                 (n, s)
                 for n, s in enumerate(steps, 1)
-                if n not in begun
-                and s["status"] != PASSED
-                and not s.get("github")
-                and not s.get("by")
+                if n not in begun and s["status"] != PASSED and not s.get("github")
             ),
             None,
         )
@@ -394,7 +390,7 @@ def run_steps(
                     break
             found = following()
             if found is None:
-                if ask is None or not any(
+                if not state.get("pull") or not any(
                     s.get("github") and s["status"] == WAITING for s in steps
                 ):
                     break
@@ -432,6 +428,9 @@ def run_steps(
                 cwd=Path(state["root"]) / step["folder"],
             )
             ended(step, ok, time.monotonic() - began, log)
+            for heard_early in steps:  # that answer may be old by now: asked again
+                if heard_early.get("github") and heard_early["status"] == PASSED:
+                    heard_early["status"] = WAITING
             print(
                 f"== {step['status']} in {step['seconds']} s: {step['what']}",
                 flush=True,
