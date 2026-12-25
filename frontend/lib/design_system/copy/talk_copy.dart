@@ -10,8 +10,9 @@ abstract final class TalkCopy {
   static const myNight = Words._('My night');
   static const readyToVote = Words._('Ready to vote');
 
-  /// Under "Try again", when taking ready back was lost.
-  static const notReady = Words._('Not ready');
+  /// What a tap on Ready does while it is down: spoken, and under "Try again"
+  /// when it was lost.
+  static const takeBack = Words._('Take it back');
 
   /// My night's first page.
   static const dealt = Template('Started as {role}');

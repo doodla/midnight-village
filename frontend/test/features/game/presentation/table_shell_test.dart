@@ -43,6 +43,15 @@ ButtonPhase _phase(WidgetTester tester) => _plaque(tester).phase;
 /// This phone alone is ready at a table of five.
 const _oneReady = '1 of 5 ready';
 
+/// 04's Ready once the server has it: the same button and word, pressed down
+/// (never a second look), the count of this phone alone under it.
+void _expectReadyDown(WidgetTester tester) {
+  expect(_button(tester), CardCopy.ready);
+  expect(_plaque(tester).stays, isTrue);
+  expect(_phase(tester), ButtonPhase.done);
+  expect(find.text(_oneReady), findsOneWidget);
+}
+
 /// Who 04 says is still to go: the names on its tags.
 List<String> _waitsOn(WidgetTester tester) => [
   for (final tag in tester.widgetList<NameTag>(find.byType(NameTag)))
@@ -306,8 +315,8 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('Ready goes down on the tap and sends the stage; "Ready ✓" '
-        'once the server has it', (tester) async {
+    testWidgets('Ready goes down on the tap and sends the stage; it stays '
+        'down, with the count, once the server has it', (tester) async {
       final s = await ShellSetup.pump(
         tester,
         recordedMe('me_look_stage'),
@@ -338,8 +347,8 @@ void main() {
       });
       replies.releaseAll();
       await s.settle(tester);
-      expect(_button(tester), _oneReady);
-      // A check and the count, one line: the answer takes this phone's own
+      _expectReadyDown(tester);
+      // The count under the word: the answer takes this phone's own
       // tag away, the others' stay; then the server's pending, read with
       // this phone's flag from one /me/ (the event, arriving before that is
       // confirmed, fetches it): still one, never two.
@@ -350,15 +359,14 @@ void main() {
       await s.settle(tester);
       expect(_waitsOn(tester), ['Ben', 'Cleo', 'Dev', 'Esme']);
       expect(find.text(_oneReady), findsOneWidget);
-      expect(_button(tester), _oneReady);
+      _expectReadyDown(tester);
       await s.close(tester);
     });
 
     testWidgets('a restart after Ready opens as ready', (tester) async {
       final s = await ShellSetup.pump(tester, recordedMe('me_look_ready'));
       await s.settle(tester);
-      expect(_button(tester), _oneReady);
-      expect(_phase(tester), ButtonPhase.done);
+      _expectReadyDown(tester);
       expect(s.posts('/ready/'), 0);
       await s.close(tester);
     });
@@ -477,7 +485,7 @@ void main() {
       expect(s.meFetches, greaterThan(fetched));
       expect(s.posts('/ready/'), sent + 1);
       expect(find.text(BannerCopy.tryAgain), findsNothing);
-      expect(_button(tester), _oneReady);
+      _expectReadyDown(tester);
       await s.close(tester);
     });
   });
@@ -819,7 +827,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       // Her follow-up turn: armed, nothing picked.
-      expect(_button(tester), NightCopy.chooseNone);
+      expect(_button(tester), NightCopy.chooseCards);
       expect(tester.widget<NightBoard>(find.byType(NightBoard)).prompt.turn, 1);
       await s.close(tester);
     });
