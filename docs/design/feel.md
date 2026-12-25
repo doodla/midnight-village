@@ -101,4 +101,5 @@ board kept up past the dawn must not be heard.
 
 **The soundboard** (08 only) is the other: any phone whose sound is not turned off plays what its player strikes, from
 that phone, at the finger's landing, one sound at a time. Its files are fetched when it is first opened, never before
-(sources: `docs/design/sounds/SOURCES.md`).
+(sources: `docs/design/sounds/SOURCES.md`). While it stands there, "Sound" in the settings says whether this phone's
+horn sounds, and turned on there does not make it play the tune (`Sounds.heard`).

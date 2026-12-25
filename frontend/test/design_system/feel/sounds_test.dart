@@ -291,6 +291,36 @@ void main() {
       });
     });
 
+    test('turned off and on beside the soundboard, a phone that plays no tune '
+        'stays out of the next one', () {
+      fakeAsync((async) {
+        final backend = FakeAudioBackend();
+        Sounds.startWith(sounds, () => backend, watchLifecycle: false);
+        async.flushMicrotasks();
+        final shell = Sounds.claimTheme()..at('K7QX4M');
+        backend.touch();
+        expect(Sounds.heard.value, isFalse);
+
+        final board = Object();
+        Sounds.boardStands(board, here: true);
+        expect(Sounds.heard.value, isTrue);
+        Sounds.turnHeard(on: false);
+        expect(Sounds.heard.value, isFalse);
+        expect(Sounds.silenced.value, isTrue);
+        Sounds.turnHeard(on: true);
+        expect(Sounds.heard.value, isTrue);
+        expect(Sounds.silenced.value, isFalse);
+
+        Sounds.boardStands(board, here: false);
+        expect(Sounds.heard.value, isFalse);
+        shell.set(ThemeVariant.table);
+        backend.touch();
+        async.flushMicrotasks();
+        expect(backend.loops, isEmpty);
+        expect(backend.fetches, isEmpty);
+      });
+    });
+
     test('turned off, the soundboard is silent and says so', () {
       fakeAsync((async) {
         final backend = FakeAudioBackend();

@@ -53,10 +53,15 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   void initState() {
     super.initState();
     Sounds.boarded.addListener(_left);
+    _stands(true);
     if (ref.read(learnedCuesProvider).contains(Cue.horn)) return;
     _swings = false;
     _scene = Timer(Motion.dawn, () => setState(() => _swings = true));
   }
+
+  /// Once the tree is built: the settings' switch over this screen redraws.
+  void _stands(bool here) =>
+      scheduleMicrotask(() => Sounds.boardStands(this, here: here));
 
   /// The talk is over while its screen still stands: the strip lies over
   /// every screen, so it goes at once.
@@ -69,6 +74,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
     _scene?.cancel();
     Sounds.boarded.removeListener(_left);
     Sounds.leaveBoard();
+    _stands(false);
     super.dispose();
   }
 

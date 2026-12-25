@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/audio/fake_audio_backend.dart';
 import '../../helpers/component_sheet.dart' show holdDown;
 import '../../helpers/finger.dart';
+import '../../helpers/game_events.dart';
 import '../../helpers/shell_setup.dart';
 
 // 08's foot: the settings' cog at the left, the soundboard's horn at the right,
@@ -26,6 +27,7 @@ final _sheet = find.byType(SettingsSheet);
 final _horn = find.byType(SoundHorn);
 final _keys = find.byType(SoundKey);
 final _ready = find.widgetWithText(PrimaryButton, TalkCopy.readyToVote);
+final _sound = find.widgetWithText(SettingRow, SpokenCopy.sound);
 final _close = find.widgetWithText(PrimaryButton, RoleSheetCopy.close);
 final _saidHorn = find.semantics.byLabel(SpokenCopy.sounds);
 final _saidKey = find.semantics.byLabel(soundNames[Sounds.board.first.name]!);
@@ -41,6 +43,7 @@ Future<ShellSetup> _talk(
   Size phone = const Size(360, 640),
   Set<Cue>? learned,
   bool settle = true,
+  String at = 'me_talk_results_seen',
 }) async {
   tester.view.physicalSize = phone;
   tester.view.devicePixelRatio = 1;
@@ -54,7 +57,7 @@ Future<ShellSetup> _talk(
   );
   final s = await ShellSetup.pump(
     tester,
-    recordedMe('me_talk_results_seen'),
+    recordedMe(at),
     learned: learned ?? {...Cue.values},
     appRoutes: true,
     ownMovement: true,
@@ -153,28 +156,91 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the sound turned off in the sheet takes the horn, turned on '
-      'brings it back, and the row stands still', (tester) async {
-    final s = await _talk(tester);
-    List<Rect> row() => [tester.getRect(_cog), tester.getRect(_ready)];
-    final before = row();
-    final horn = tester.getRect(_horn);
+  // The row says what this phone does here, where only the horn sounds: also
+  // on a phone that does not play the table's tune.
+  for (final (phone, turned) in [
+    ('never touched', null),
+    ('turned on', true),
+    ('turned off', false),
+  ]) {
+    testWidgets('$phone, "Sound" and the horn say the same, and one tap '
+        'changes both', (tester) async {
+      final s = await _talk(tester);
+      if (turned != null) Sounds.turn(on: turned);
+      await _pass(tester);
+      final tuneAt = Sounds.settings.value.playsAt;
+      List<Rect> row() => [tester.getRect(_cog), tester.getRect(_ready)];
+      final before = row();
 
-    Future<void> sound({required bool on}) async {
-      await _press(tester, _cog);
-      for (var i = 0; i < 2 && Sounds.silenced.value == on; i++) {
-        await _turn(tester, SpokenCopy.sound);
+      Future<void> says({required bool on}) async {
+        expect(tester.widget<SettingRow>(_sound).on, on);
+        await _press(tester, _close);
+        expect(_horn.hitTestable(), on ? findsOneWidget : findsNothing);
+        expect(row(), before);
+        await _press(tester, _cog);
       }
-      expect(Sounds.silenced.value, !on);
-      await _press(tester, _close);
-      expect(row(), before);
-    }
 
-    await sound(on: false);
+      final on = turned ?? true;
+      await _press(tester, _cog);
+      await says(on: on);
+      await _turn(tester, SpokenCopy.sound);
+      await says(on: !on);
+      await _turn(tester, SpokenCopy.sound);
+      await says(on: on);
+      expect(
+        Sounds.settings.value.playsAt,
+        tuneAt,
+        reason: 'the talk\'s switch never makes this phone play the tune',
+      );
+      await _leave(tester, s);
+    });
+  }
+
+  testWidgets('the talk ends under the open sheet: "Sound" says what the next '
+      'screen\'s switch does', (tester) async {
+    final s = await _talk(tester);
+    await _press(tester, _cog);
+    expect(tester.widget<SettingRow>(_sound).on, isTrue);
+    s.answerMe(recordedMe('me_voting_picked'));
+    s.ws.addServerEvent(GameEvents.phaseChange(phase: 'voting'));
+    await _pass(tester, 3000);
     expect(_horn, findsNothing);
-    await sound(on: true);
-    expect(tester.getRect(_horn), horn);
-    expect(_horn.hitTestable(), findsOneWidget);
+    expect(_sheet, findsOneWidget);
+    expect(tester.widget<SettingRow>(_sound).on, isFalse);
+    await _leave(tester, s);
+  });
+
+  testWidgets('the talk comes under the open sheet: "Sound" is the horn\'s', (
+    tester,
+  ) async {
+    final s = await _talk(tester, at: 'me_choose_prompt_seer');
+    await _press(tester, _cog);
+    expect(tester.widget<SettingRow>(_sound).on, isFalse);
+    s.answerMe(recordedMe('me_talk_results_seen'));
+    s.ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await _pass(tester, 8000);
+    expect(_horn, findsOneWidget);
+    expect(_sheet, findsOneWidget);
+    expect(tester.widget<SettingRow>(_sound).on, isTrue);
+    await _leave(tester, s);
+  });
+
+  testWidgets('beside "Close" the horn is not seen and not in reach', (
+    tester,
+  ) async {
+    final s = await _talk(tester);
+    bool seen() => !tester
+        .widgetList<Visibility>(
+          find.ancestor(of: _horn, matching: find.byType(Visibility)),
+        )
+        .any((part) => !part.visible);
+    expect(seen(), isTrue);
+    await _press(tester, _cog);
+    expect(_close.hitTestable(), findsOneWidget);
+    expect(seen(), isFalse);
+    expect(_horn.hitTestable(), findsNothing);
+    await _press(tester, _close);
+    expect(seen(), isTrue);
     await _leave(tester, s);
   });
 

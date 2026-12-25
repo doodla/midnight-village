@@ -98,6 +98,15 @@ abstract final class Sounds {
   static ValueListenable<bool> get boarded => _boarded;
   static final _boarded = ValueNotifier(false);
 
+  /// What the settings' switch shows: whether this phone sounds on the screen
+  /// under it. Where the soundboard stands (08) that is its horn, on every
+  /// phone not turned off; everywhere else the tune ([on]).
+  static ValueListenable<bool> get heard => _heard;
+  static final _heard = ValueNotifier(false);
+
+  /// The soundboards on the screen: two for a moment, where one takes over.
+  static final _boards = <Object>{};
+
   /// Whether this platform can sound: where not, no switch is drawn. The
   /// tests draw what the web does.
   static bool available = platformSounds;
@@ -225,12 +234,27 @@ abstract final class Sounds {
     unawaited(settings.setMuted(!on));
   }
 
+  /// The settings' switch ([heard]). Where the soundboard stands it only ends
+  /// or lifts the silence: the phone does not become one that plays the tune.
+  static void turnHeard({required bool on}) =>
+      _boards.isEmpty ? turn(on: on) : unawaited(settings.setMuted(!on));
+
+  /// A soundboard came to the screen or left it; not while the tree is built.
+  static void boardStands(Object board, {required bool here}) {
+    here ? _boards.add(board) : _boards.remove(board);
+    _hear();
+  }
+
+  static void _hear() =>
+      _heard.value = _boards.isEmpty ? _on.value : !_silenced.value;
+
   static void setVolume(double volume) => unawaited(settings.setVolume(volume));
 
   static void _follow() {
     final level = settings.value;
     _on.value = level.soundsAt(_table);
     _silenced.value = level.muted;
+    _hear();
     _engineDo(
       'settings',
       (engine) => engine
@@ -252,6 +276,8 @@ abstract final class Sounds {
     _table = null;
     _boarded.value = false;
     _on.value = false;
+    _boards.clear();
+    _hear();
     _struck.value = null;
   }
 }

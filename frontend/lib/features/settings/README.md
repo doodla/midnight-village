@@ -8,7 +8,7 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 | What is set, and kept on this phone | `frontend/lib/features/settings/phone_settings.dart` (`PhoneSettings`, read once at start) |
 | Movement: what the app draws | `frontend/lib/features/settings/presentation/less_movement.dart`: `MediaQuery.disableAnimations` for the whole app; the phone's own setting until the player chooses |
 | Movement: Flutter's own animations | `ChosenMovement` in `frontend/lib/core/host/app_binding.dart`, the app's binding: they ask it and never the page; the same choice |
-| Sound | `Sounds` in `frontend/lib/design_system/feel/sounds.dart`, never here: the row listens to `Sounds.on` and taps `Sounds.turn`, as 02's switch does, so they are one switch |
+| Sound | `Sounds` in `frontend/lib/design_system/feel/sounds.dart`, never here: the row listens to `Sounds.heard` and taps `Sounds.turnHeard`. That is 02's switch (`Sounds.on`, the tune), but on 08 the horn: see below |
 | The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
 | The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
 | The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |
@@ -34,4 +34,6 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
 - **On 08 the soundboard's horn stands at the right as the cog does at the left** (`SquareFoot.beside`). Its strip closes as the sheet opens,
-  also when a screen reader opens it. The horn is away while "Sound" is off, and hangs still with "Less movement" on.
+  also when a screen reader opens it. It hangs still with "Less movement" on.
+- **On 08 "Sound" is the horn's**: on for every phone not turned off, also one that does not play the tune. One tap takes the horn
+  away, one brings it back, and neither makes this phone play the tune.
