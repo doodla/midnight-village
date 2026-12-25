@@ -60,7 +60,7 @@ final _pages04 = <ScreenEntry>[
       _onItsWay,
       (tester) => pumpYourCardTapped(tester, Sent.onItsWay),
     ),
-    '-not-sent': (tester) => pumpYourCardTapped(tester, Sent.lost),
+    '-not-sent': (WidgetTester tester) => pumpYourCardTapped(tester, Sent.lost),
     '-offline': pumpYourCardOffline,
   }),
 ];

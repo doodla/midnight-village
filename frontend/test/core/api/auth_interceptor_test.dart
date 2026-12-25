@@ -245,7 +245,11 @@ void main() {
             retryFetch: (opts) async {
               retryCalled = true;
               retryOptions = opts;
-              return Response(requestOptions: opts, statusCode: 200, data: {});
+              return Response(
+                requestOptions: opts,
+                statusCode: 200,
+                data: <String, dynamic>{},
+              );
             },
           );
 
@@ -297,7 +301,11 @@ void main() {
             retryFetch: (opts) async {
               retryCalled = true;
               retryOptions = opts;
-              return Response(requestOptions: opts, statusCode: 200, data: {});
+              return Response(
+                requestOptions: opts,
+                statusCode: 200,
+                data: <String, dynamic>{},
+              );
             },
           );
 

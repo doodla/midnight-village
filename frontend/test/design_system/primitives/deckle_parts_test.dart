@@ -183,8 +183,8 @@ List<String> _overMiddles(List<_Torn> torn) {
           final middle = middles[path];
           if (middle != null) {
             var box = middle.intersect(path.getBounds());
-            for (final (m, r, away) in clips) {
-              final clip = MatrixUtils.transformRect(back * m, r);
+            for (final (Matrix4 m, Rect r, bool away) in clips) {
+              final clip = MatrixUtils.transformRect(back.multiplied(m), r);
               box = away ? _without(box, clip) : box.intersect(clip);
             }
             if (box.width > _slack && box.height > _slack) {

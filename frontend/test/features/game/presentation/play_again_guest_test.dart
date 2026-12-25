@@ -33,11 +33,12 @@ Map<String, dynamic> _tableOf(ShellSetup s, String sample) {
   final event = ContractSamples.map(sample);
   final body = (event['data'] ?? event) as Map<String, dynamic>;
   final ids = {
-    for (final p in (s.me['players'] as List).cast<Map>())
+    for (final p in (s.me['players'] as List).cast<Map<dynamic, dynamic>>())
       p['display_name']: p['player_id'],
   };
   final was = <int, int>{};
-  for (final player in (body['players'] as List).cast<Map>()) {
+  for (final player
+      in (body['players'] as List).cast<Map<dynamic, dynamic>>()) {
     final user = player['user'] as Map;
     final id = ids[user['display_name']] as int;
     was[user['id'] as int] = id;

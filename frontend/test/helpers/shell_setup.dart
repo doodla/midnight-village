@@ -358,7 +358,8 @@ class ShellSetup {
     final viewer = me['player_id'] as int;
     final host = body['host'] as Map<String, dynamic>;
     final was = host['id'] as int;
-    for (final player in (body['players'] as List).cast<Map>()) {
+    for (final player
+        in (body['players'] as List).cast<Map<dynamic, dynamic>>()) {
       final user = player['user'] as Map;
       user['id'] = switch (user['id']) {
         final id when id == was => viewer,

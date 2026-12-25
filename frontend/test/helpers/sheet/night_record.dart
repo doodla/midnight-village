@@ -33,7 +33,8 @@ class NightRecord {
   NightRecord(Map<String, dynamic> me)
     : dealt = (me['your_role'] as Map)['original_role'] as String,
       entries = [
-        for (final e in (me['night_results'] as List).cast<Map>())
+        for (final e
+            in (me['night_results'] as List).cast<Map<dynamic, dynamic>>())
           (
             wave: e['wave'] as int,
             type: e['action_type'] as String,
@@ -41,7 +42,7 @@ class NightRecord {
           ),
       ],
       table = [
-        for (final p in (me['players'] as List).cast<Map>())
+        for (final p in (me['players'] as List).cast<Map<dynamic, dynamic>>())
           if (p['player_id'] != me['player_id']) p['display_name'] as String,
       ];
 

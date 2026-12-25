@@ -61,7 +61,8 @@ void main() {
   test('the shared results parser names vote targets from the results', () {
     final json = ContractSamples.map('http/game/results');
     final result = outcome('results').result;
-    for (final (i, p) in (json['players'] as List).cast<Map>().indexed) {
+    for (final (i, p)
+        in (json['players'] as List).cast<Map<dynamic, dynamic>>().indexed) {
       final target = p['vote_target_id'] as int?;
       expect(result.players[i].voteTargetId, target?.toString());
       if (target != null) expect(result.players[i].voteTargetName, isNotNull);

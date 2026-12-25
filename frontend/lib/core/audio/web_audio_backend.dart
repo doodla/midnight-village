@@ -165,7 +165,7 @@ class WebAudioBackend implements AudioBackend {
     final Future<JSArrayBuffer> bytes = _bytes(path);
     // decodeAudioData takes the buffer over: a later decode fetches again
     // (from the browser's cache).
-    _fetched.remove(path);
+    unawaited(_fetched.remove(path));
     final buffer = await context.decodeAudioData(await bytes).toDart;
     return Clip(buffer, buffer.duration);
   }

@@ -44,8 +44,9 @@ class _CardPageState extends State<CardPage> {
     (widget.look ?? recordedMe('me_look_stage'))['progress']
         as Map<String, dynamic>,
   );
-  static String _countOf(Map<String, dynamic> look) =>
-      CommonCopy.progress.fill({'d': look['done'], 'n': look['needed']});
+  static String _countOf(Map<String, dynamic> look) => CommonCopy.progress.fill(
+    {'d': look['done'] as int, 'n': look['needed'] as int},
+  );
   late final _face = widget.look == null
       ? widget.viewer.card
       : NightReport.fromMe(widget.look!).card;

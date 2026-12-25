@@ -44,7 +44,8 @@ List<String> servedCardsOf(Map<String, dynamic> results, int id) {
   String at(Object? positions) =>
       ((positions! as Map)['players'] as Map)['$id'] as String;
   final cards = [at(timeline['dealt'])];
-  for (final step in (timeline['steps'] as List).cast<Map>()) {
+  for (final step
+      in (timeline['steps'] as List).cast<Map<dynamic, dynamic>>()) {
     final now = at(step['positions_after']);
     if (now != cards.last) cards.add(now);
   }
@@ -133,7 +134,8 @@ Map<String, dynamic> widened(
     for (final positions in [
       timeline['dealt'],
       timeline['final'],
-      for (final step in (timeline['steps'] as List).cast<Map>())
+      for (final step
+          in (timeline['steps'] as List).cast<Map<dynamic, dynamic>>())
         step['positions_after'],
     ]) {
       ((positions as Map)['players'] as Map)['$id'] = card;

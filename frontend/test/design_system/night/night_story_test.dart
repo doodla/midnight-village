@@ -248,7 +248,8 @@ void main() {
       ).first;
       Map<String, dynamic> endingAs(String role) {
         final me = _told[night]!();
-        for (final e in (me['night_results'] as List).cast<Map>()) {
+        for (final e
+            in (me['night_results'] as List).cast<Map<dynamic, dynamic>>()) {
           if (e['action_type'] == 'insomniac') {
             (e['revealed_info'] as Map)['current_role'] = role;
           }

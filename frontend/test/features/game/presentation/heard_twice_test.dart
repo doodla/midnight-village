@@ -164,7 +164,11 @@ int _place(Json me) => FromSample.gameMe(me).place;
 
 ({Json request, Json answer}) _recordedTap(String end, {int nth = 0}) {
   final at = _ana.indexed
-      .where((i) => (i.$2['request'] as Json?)?['path'].endsWith(end) ?? false)
+      .where(
+        (i) =>
+            ((i.$2['request'] as Json?)?['path'] as String?)?.endsWith(end) ??
+            false,
+      )
       .elementAt(nth)
       .$1;
   return (

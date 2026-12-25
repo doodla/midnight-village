@@ -151,7 +151,7 @@ void main() {
       }
       expect(
         widths,
-        orderedEquals([...widths]..sort((a, b) => b.compareTo(a))),
+        orderedEquals(<double>[...widths]..sort((a, b) => b.compareTo(a))),
       );
       expect(tops, orderedEquals([...tops]..sort()));
       expect(widths.last, lessThan(120));

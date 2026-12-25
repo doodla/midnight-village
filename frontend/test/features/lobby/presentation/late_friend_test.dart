@@ -43,7 +43,8 @@ Map<String, dynamic> _gone({String status = 'finished'}) {
   final table = v2Lobby('detail_in_game')
     ..['code'] = _code
     ..['status'] = status;
-  for (final player in (table['players'] as List).cast<Map>()) {
+  for (final player
+      in (table['players'] as List).cast<Map<dynamic, dynamic>>()) {
     player['connected'] = false;
   }
   return table;
