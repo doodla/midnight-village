@@ -4,6 +4,8 @@
 // to vote, once they fit on two lines; and the ballot gives up their room
 // once, not at every vote.
 
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +38,35 @@ GameMe _ten(Iterable<String> pending, {bool voted = true}) => GameMe.fromJson(
     pending.toSet(),
   ),
 );
+
+/// [others] to vote for, the first [pending] of them still to vote (null: as
+/// recorded); [short]: under names of a few letters.
+GameMe _table(
+  int others, {
+  required bool voted,
+  int? pending,
+  bool short = false,
+}) {
+  var json = sheet.tenLong(
+    sheet.recordedMe(voted ? 'me_voting_locked' : 'me_voting_unpicked'),
+  );
+  final targets = (json['vote_targets'] as List).take(others).toList();
+  if (pending != null) {
+    json = sheet.pendingOnly(json, {
+      for (final seat in GameMe.fromJson(json).seats)
+        if (targets.take(pending).contains(seat.id)) seat.name,
+    });
+  }
+  json['vote_targets'] = targets;
+  if (short) {
+    var text = jsonEncode(json);
+    for (final (i, name) in _names.indexed) {
+      text = text.replaceAll(jsonEncode(name), '"P$i"');
+    }
+    json = jsonDecode(text) as Map<String, dynamic>;
+  }
+  return GameMe.fromJson(json);
+}
 
 Future<void> _show(
   WidgetTester tester,
@@ -138,16 +169,19 @@ void main() {
         for (final scale in sweepScales) {
           _phone(tester, size, scale);
           for (final others in [2, 4, 6, 7, 8, 9]) {
-            for (final voted in [false, true]) {
-              final json = sheet.tenLong(
-                sheet.recordedMe(
-                  voted ? 'me_voting_locked' : 'me_voting_unpicked',
-                ),
+            for (final (voted, pending, short) in [
+              (false, null, false),
+              (true, null, false),
+              // Opened again on a given vote, when the tags fit in the foot.
+              (true, 1, true),
+              (true, 3, true),
+            ]) {
+              final me = _table(
+                others,
+                voted: voted,
+                pending: pending,
+                short: short,
               );
-              json['vote_targets'] = (json['vote_targets'] as List)
-                  .take(others)
-                  .toList();
-              final me = GameMe.fromJson(json);
               final looks = <Object>[];
               for (final rule in [false, true]) {
                 await _show(tester, me, rule: rule, key: UniqueKey());
@@ -169,7 +203,10 @@ void main() {
                 }
               }
               if (looks[0] != looks[1]) {
-                wrong.add('$size x$scale, $others, voted $voted: $looks');
+                wrong.add(
+                  '$size x$scale, $others, voted $voted, '
+                  'pending $pending: $looks',
+                );
               }
             }
           }

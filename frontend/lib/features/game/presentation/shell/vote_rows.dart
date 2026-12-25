@@ -307,8 +307,12 @@ class _VoteRowsState extends State<VoteRows> {
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        widget.onFits?.call(_layout.fits);
-        if (_headCosts) widget.onHeadCosts?.call();
+        // The head's line goes first: what does not fit under it may fit then.
+        if (widget.onHeadCosts case final costs? when _headCosts) {
+          costs();
+        } else {
+          widget.onFits?.call(_layout.fits);
+        }
       });
       final rows = Padding(
         padding: _inset,
