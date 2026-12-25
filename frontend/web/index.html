@@ -157,7 +157,7 @@
         for (var i = 0; i < localStorage.length; i++) {
           if (localStorage.key(i).indexOf('FlutterSecureStorage') === 0) return;
         }
-      } catch (e) { return; }
+      } catch (e) { /* It keeps nothing, so it knows no name. */ }
       document.body.appendChild(document.getElementById('name-page').content.cloneNode(true));
       var page = document.getElementById('mv-name');
       var form = page.querySelector('form'), field = page.querySelector('input'), art = page.querySelector('img');

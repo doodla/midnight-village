@@ -28,7 +28,8 @@ const GLASS = () => {
 };
 
 // Joined, the page goes when the table is on the glass: the app's own first page is never seen.
-async function seated({ browser, url, check }) {
+// `refuses`: a browser that keeps nothing for the page (site data blocked).
+async function seated({ browser, url, check, refuses = false }) {
   const table = sample('lobby/joined');
   const ben = table.players.map((p) => p.user).find((u) => u.display_name === 'Ben');
   const answers = [
@@ -44,6 +45,10 @@ async function seated({ browser, url, check }) {
     return route.fulfill({ status: found ? found[1] : 404, headers, contentType: 'application/json', body: JSON.stringify(found ? found[2] : {}) });
   });
   await context.routeWebSocket(/\/ws\//, () => {});
+  if (refuses) {
+    await context.addInitScript(() => ['localStorage', 'sessionStorage'].forEach((kept) =>
+      Object.defineProperty(window, kept, { get() { throw new DOMException('refused', 'SecurityError'); } })));
+  }
   const page = await context.newPage();
   await page.goto(`${url}join/${table.code}`);
   await page.waitForFunction(UP);
@@ -64,7 +69,7 @@ async function seated({ browser, url, check }) {
     return [from(window.mvFirst), from(window.mvAsItGoes)];
   })()`);
   check(first > 10 && going < first / 4,
-    `as the name page goes, the table is there (${going.toFixed(1)} from it, the app's first page ${first.toFixed(1)})`);
+    `${refuses ? 'where nothing is kept, ' : ''}as the name page goes, the table is there (${going.toFixed(1)} from it, the app's first page ${first.toFixed(1)})`);
   await context.close();
 }
 
@@ -158,6 +163,7 @@ async function rows({ browser, url, check }) {
   await known.close();
 
   await seated({ browser, url, check });
+  await seated({ browser, url, check, refuses: true });
 }
 
 module.exports = { rows, seated };
