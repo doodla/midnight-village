@@ -347,8 +347,8 @@ LEAKS: tuple[Break, ...] = (
         edits=(
             Edit(
                 GAME_SOCKET,
-                "if not is_player:",
-                "if is_player is None:",
+                "if refused is not None:",
+                "if refused == NO_SEAT:",
                 within="GameConsumer.connect",
             ),
             Edit(
