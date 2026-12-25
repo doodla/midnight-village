@@ -18,8 +18,9 @@ enum DoorAsking {
   /// So it is, but no answer came twice in a row.
   lost,
 
-  /// The page was left open too long, or every phone at the table has gone
-  /// ([HealTiming.doorTableAsleep]): one tap asks again.
+  /// The page was left open too long, every phone at the table has gone
+  /// ([HealTiming.doorTableAsleep]) or the server says the table sleeps
+  /// ([LobbyState.asleep]): one tap asks again.
   stopped,
 }
 
@@ -41,6 +42,10 @@ class DoorWatch extends Notifier<DoorAsking> {
   var _soon = false;
   var _hidden = false;
   var _missed = 0;
+
+  /// Someone has just come to the page or tapped it, and the table has not
+  /// been found since: their knock may wake it, the page's own may not.
+  var _touched = true;
 
   /// When the page was opened, came back or was tapped, and when the game
   /// was first seen over.
@@ -77,6 +82,7 @@ class DoorWatch extends Notifier<DoorAsking> {
   /// Asks now (the page is back, or the player tapped).
   void again() {
     _hidden = false;
+    _touched = true;
     _since = _now;
     _over = _looked = _asleep = null;
     _soon = _asking;
@@ -153,6 +159,12 @@ class DoorWatch extends Notifier<DoorAsking> {
       }
       if (!ref.mounted) return true;
       _looked = _now;
+      final touched = _touched;
+      _touched = false;
+      if (table.asleep && !touched) {
+        state = DoorAsking.stopped;
+        return true;
+      }
       if (table.status == 'in_game') {
         _over = _asleep = null;
         return false;

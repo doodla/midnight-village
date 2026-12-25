@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
+import '../../../../core/sleep/table_sleep_provider.dart';
 import '../../../../core/wakelock/wakelock_service.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
@@ -30,6 +31,7 @@ import '../card_back_provider.dart';
 import '../live_game.dart';
 import '../table_screen.dart';
 import 'art_ahead.dart';
+import 'asleep_cover.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
 import 'table_changes.dart';
@@ -95,6 +97,7 @@ class TableShell extends ConsumerStatefulWidget {
 class _TableShellState extends ConsumerState<TableShell>
     with WidgetsBindingObserver {
   late final WakelockService _wakelock;
+  late final _sleep = ref.read(tableSleepProvider);
 
   /// This phone was at the table (02, 03) or at the end of the game before
   /// (a deal straight after play again) and a game has started: until the
@@ -174,7 +177,17 @@ class _TableShellState extends ConsumerState<TableShell>
   void initState() {
     super.initState();
     _wakelock = ref.read(wakelockServiceProvider);
-    _keepAwake(_wakelock.enable(this));
+    _askAwake();
+    ref.listenManual(tableAsleepProvider, (_, _) => _askAwake());
+    ref.listenManual(tableScreenProvider, (_, shown) {
+      _sleep.gameRuns = switch (shown.value?.screen) {
+        AppScreen.yourCard ||
+        AppScreen.nightBoard ||
+        AppScreen.talk ||
+        AppScreen.vote => true,
+        _ => false,
+      };
+    }, fireImmediately: true);
     WidgetsBinding.instance.addObserver(this);
     _warmVillage();
   }
@@ -253,6 +266,7 @@ class _TableShellState extends ConsumerState<TableShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _keepAwake(_wakelock.disable(this));
+    _sleep.gameRuns = false;
     super.dispose();
   }
 
@@ -260,8 +274,12 @@ class _TableShellState extends ConsumerState<TableShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The platform drops the lock in the background. (The game fetches
     // again on resume by itself: `appResumesProvider`.)
-    if (state == AppLifecycleState.resumed) _keepAwake(_wakelock.enable(this));
+    if (state == AppLifecycleState.resumed) _askAwake();
   }
+
+  void _askAwake() => _keepAwake(
+    _sleep.asleep ? _wakelock.disable(this) : _wakelock.enable(this),
+  );
 
   void _keepAwake(Future<void> call) => unawaited(
     call.catchError((Object e) => logger.d('Wakelock call failed: $e')),
@@ -344,7 +362,9 @@ class _TableShellState extends ConsumerState<TableShell>
     // a fetch that fails with the socket up is no less a phone the server
     // cannot reach). The waits above say it in their own frame.
     final offline =
-        shown != null && ((game?.fetchFailing ?? false) || tableFailing);
+        shown != null &&
+        !ref.watch(tableAsleepProvider) &&
+        ((game?.fetchFailing ?? false) || tableFailing);
     // A night well on as this phone comes back to it does not fall again.
     PhaseChange changeBetween(_Stage from, _Stage to) =>
         to.screen == AppScreen.nightBoard &&
@@ -395,6 +415,7 @@ class _TableShellState extends ConsumerState<TableShell>
           ),
         ),
         if (offline) const _OfflineBanner(),
+        const AsleepCover(),
       ],
     );
   }

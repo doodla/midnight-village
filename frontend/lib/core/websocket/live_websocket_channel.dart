@@ -36,4 +36,7 @@ class LiveWebSocketChannel implements WebSocketChannelInterface {
 
   @override
   bool get isClosed => _isClosed;
+
+  @override
+  int? get closeCode => _channel.closeCode;
 }

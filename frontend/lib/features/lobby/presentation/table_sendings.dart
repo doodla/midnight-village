@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/sleep/table_sleep_provider.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/requests/resending.dart';
 import '../../../core/websocket/reopen_on_network_return.dart';
@@ -76,7 +77,8 @@ class TapCopy {
 /// - A Leave the player has seen lost ends at their next tap on anything but
 ///   Leave or What happened ([ControlTaps]): they stay.
 /// - All of it stops when this phone sits down at a table ([dropAll]), when
-///   the table is gone ([tableGone]), and when another player signs in.
+///   the table is gone ([tableGone]) or falls asleep (`TableSleep`: hours
+///   later the tap is not meant any more), and when another player signs in.
 /// - A 5xx is not a line that dropped: the tap is lost at once, and goes
 ///   again when the line comes back or the player says so.
 class TableSendings extends Notifier<TableSending?> {
@@ -91,6 +93,13 @@ class TableSendings extends Notifier<TableSending?> {
   @override
   TableSending? build() {
     ref.onDispose(() => _now?.drop());
+    final sleep = ref.watch(tableSleepProvider);
+    void slept() {
+      if (sleep.quiet) _now?.noMore();
+    }
+
+    sleep.addListener(slept);
+    ref.onDispose(() => sleep.removeListener(slept));
     return null;
   }
 

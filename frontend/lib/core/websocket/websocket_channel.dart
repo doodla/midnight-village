@@ -31,6 +31,10 @@ abstract interface class WebSocketChannelInterface {
 
   /// Whether the channel has been closed.
   bool get isClosed;
+
+  /// What the server closed it with, once [stream] is done (`CloseCode`);
+  /// null: nothing said.
+  int? get closeCode;
 }
 
 /// Connection lifecycle states for a [WebSocketChannelInterface].

@@ -91,6 +91,11 @@ touch the thing its rule is about.
 
 - **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`; back online: `readOnReturn`).**
+- **At a table that sleeps the app sends nothing by itself (`TableSleep`, `frontend/lib/core/sleep/`).** The server says it
+  (a line closed with `CloseCode.asleep`, `asleep` in a read). Reads wait at the two HTTP clients until someone is at the
+  phone, so whatever polls or retries needs no switch of its own; something that sends past those clients or the
+  sockets asks `TableSleep.quiet`. A line the app opens by itself says `auto=1`; one without it is a person's and
+  wakes the table. A running game never sleeps. Held by `frontend/test/core/sleep/`: five hours, nothing sent.
 - **No waits but the table's settings (the extra night time is one): no added wait, minimum time or assumed timer
   length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**

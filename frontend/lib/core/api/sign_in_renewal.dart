@@ -25,13 +25,19 @@ class SignInRenewal {
     required TokenStorage tokenStorage,
     required ApiClient client,
     DateTime Function() now = DateTime.now,
-  }) : _tokenStorage = tokenStorage,
+    bool Function()? quiet,
+  }) : _quiet = quiet,
+       _tokenStorage = tokenStorage,
        _client = client,
        _now = now;
 
   final TokenStorage _tokenStorage;
   final ApiClient _client;
   final DateTime Function() _now;
+
+  /// Whether nothing may be sent now (the table sleeps): whoever ends that
+  /// calls [look].
+  final bool Function()? _quiet;
 
   /// How long before its end a token is renewed.
   static const ahead = Duration(minutes: 10);
@@ -66,6 +72,7 @@ class SignInRenewal {
   /// network again.
   void look() {
     _timer?.cancel();
+    if (_quiet?.call() ?? false) return;
     final held = _tokenStorage.held;
     final (access, refresh) = (held?.access, held?.refresh);
     if (access == null || refresh == null) return;

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/env.dart';
 import '../requests/player_request.dart';
+import '../sleep/table_sleep.dart';
 import 'auth_interceptor.dart';
 import 'in_this_task.dart';
 import '../update/stale_page_interceptor.dart';
@@ -31,7 +32,9 @@ class AuthenticatedClient {
     Dio? dio,
     DateTime Function() now = DateTime.now,
     bool browserAsksFirst = false,
-  }) : _now = now,
+    TableSleep? sleep,
+  }) : _sleep = sleep,
+       _now = now,
        _browserAsksFirst = browserAsksFirst,
        _dio =
            dio ??
@@ -62,13 +65,22 @@ class AuthenticatedClient {
     required Dio dio,
     DateTime Function() now = DateTime.now,
     bool browserAsksFirst = false,
-  }) : _dio = dio,
+    TableSleep? sleep,
+  }) : _sleep = sleep,
+       _dio = dio,
        _now = now,
        _browserAsksFirst = browserAsksFirst;
 
   final Dio _dio;
   final DateTime Function() _now;
   final bool _browserAsksFirst;
+
+  /// While the table sleeps nothing leaves: a read waits here until it wakes
+  /// ([_held], one per address however often it is asked for), a write is
+  /// refused as if there were no network, never kept for then: what was
+  /// tapped hours ago is not meant any more.
+  final TableSleep? _sleep;
+  final _held = <(String, Type), Future<Response<Object?>>>{};
 
   /// Lets requests under way finish, then closes every connection instead of
   /// keeping it for the next request (a kept one arms an idle timer).
@@ -84,6 +96,17 @@ class AuthenticatedClient {
   final _readsOut = <RepeatableRead<Object?>>{};
 
   Future<Response<T>> get<T>(String path) {
+    if (_sleep case final sleep? when sleep.quiet) {
+      return (_held[(path, T)] ??= sleep.awake.then((_) {
+            _held.remove((path, T));
+            return get<T>(path);
+          }))
+          as Future<Response<T>>;
+    }
+    return _readNow(path);
+  }
+
+  Future<Response<T>> _readNow<T>(String path) async {
     final read = RepeatableRead<T>(
       (asking) => inThisTask(
         () => _dio.get<T>(
@@ -95,7 +118,16 @@ class AuthenticatedClient {
     );
     _readsOut.add(read);
     read.ask();
-    return read.answer.whenComplete(() => _readsOut.remove(read));
+    try {
+      final answer = await read.answer;
+      _sleep?.heard(path, answer.data);
+      return answer;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) _sleep?.notThere();
+      rethrow;
+    } finally {
+      _readsOut.remove(read);
+    }
   }
 
   /// Every read out for longer than [healthyRead] is asked again, beside the
@@ -108,6 +140,7 @@ class AuthenticatedClient {
   /// clock: a phone's timers may not run while it sleeps. Never a write: the
   /// server may have taken it.
   void askAgain() {
+    if (_sleep?.quiet ?? false) return;
     for (final read in [..._readsOut]) {
       if (read.outFor > healthyRead) read.ask();
     }
@@ -127,7 +160,7 @@ class AuthenticatedClient {
   /// is only asked again next time. Refused for a sign-in that ran out, it has
   /// done its work (the browser had its permission first) and renews nothing.
   void askAhead(String path) {
-    if (!_browserAsksFirst) return;
+    if (!_browserAsksFirst || (_sleep?.quiet ?? false)) return;
     final asked = _askedAhead[path];
     if (asked != null && _now().difference(asked) < askedAheadFor) return;
     _askedAhead[path] = _now();
@@ -157,22 +190,40 @@ class AuthenticatedClient {
   /// one door every request a player's tap makes goes through.
   Future<Response<T>> post<T>(Door door, String path, {Object? data}) {
     door.require('POST $path');
-    return inThisTask(
+    return _write(
+      path,
       () => _dio.post<T>(path, data: data, options: _through(door)),
     );
   }
 
   Future<Response<T>> patch<T>(Door door, String path, {Object? data}) {
     door.require('PATCH $path');
-    return inThisTask(
+    return _write(
+      path,
       () => _dio.patch<T>(path, data: data, options: _through(door)),
     );
   }
 
   Future<Response<T>> delete<T>(Door door, String path, {Object? data}) {
     door.require('DELETE $path');
-    return inThisTask(
+    return _write(
+      path,
       () => _dio.delete<T>(path, data: data, options: _through(door)),
     );
+  }
+
+  Future<Response<T>> _write<T>(
+    String path,
+    Future<Response<T>> Function() send,
+  ) {
+    if (_sleep?.quiet ?? false) {
+      return Future.error(
+        DioException.connectionError(
+          requestOptions: RequestOptions(path: path),
+          reason: 'the table sleeps',
+        ),
+      );
+    }
+    return inThisTask(send);
   }
 }

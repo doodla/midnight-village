@@ -57,8 +57,14 @@ void main() {
         recordedMe('me_discussion_choose_seer'),
         before: (s) => s.answerNightResultsSeen(),
       );
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
       await tester.pump();
       expect(s.wakelock.enableCount, 2);
       await s.close(tester);

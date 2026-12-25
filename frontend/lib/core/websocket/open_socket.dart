@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 
 import '../config/env.dart';
+import '../healing/healing.dart' show clockProvider;
+import '../sleep/table_sleep_provider.dart';
 import '../storage/token_storage.dart';
 import 'pause_while_hidden.dart';
 import 'reconnecting_websocket.dart';
@@ -26,10 +28,11 @@ typedef SocketOpener =
 
 /// THE way the app opens a socket (the lobby's, the game's): kept open
 /// ([ReconnectingWebSocket]), quiet while the app is hidden, opened again as
-/// the network returns.
+/// the network returns, closed while the table sleeps.
 final socketOpenerProvider = Provider<SocketOpener>((ref) {
   final returns = ref.watch(networkReturnsProvider);
   final channels = ref.watch(webSocketChannelsProvider);
+  final sleep = ref.watch(tableSleepProvider);
   return (tokenStorage, path, {required at}) {
     final ws = ReconnectingWebSocket(
       url: '${Env.wsBaseUrl}$path',
@@ -37,6 +40,8 @@ final socketOpenerProvider = Provider<SocketOpener>((ref) {
       channelFactory: channels,
       at: at,
       expectsBeat: true,
+      now: ref.read(clockProvider),
+      sleep: sleep,
     );
     pauseWhileHidden(ws);
     reopenOnNetworkReturn(ws, returns);

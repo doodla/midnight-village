@@ -52,7 +52,7 @@ final class ApiClientProvider
   }
 }
 
-String _$apiClientHash() => r'90c807f03b90249684265cc91739139c2c89eeb9';
+String _$apiClientHash() => r'5c3f965adec0298885fbc1a8946b9a225efac30b';
 
 /// Provides the token storage: the session's tokens, held in memory once
 /// read ([TokenStorage]).
@@ -310,7 +310,7 @@ final class AuthenticatedClientProvider
 }
 
 String _$authenticatedClientHash() =>
-    r'0058e578892dc020d7b9183df0cfb49ce9fcb95f';
+    r'7ed5305f45263517ad647fd5a7f715db21de1dee';
 
 /// Manages authentication state.
 ///

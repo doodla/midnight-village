@@ -13,6 +13,7 @@ import '../../../core/config/env.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../core/sleep/table_sleep_provider.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/storage/user_storage.dart';
 import '../../../design_system/skin/skin_choice.dart'
@@ -27,7 +28,7 @@ part 'auth_notifier.g.dart';
 
 /// Provides the API client.
 @Riverpod(keepAlive: true)
-ApiClient apiClient(Ref ref) => ApiClient();
+ApiClient apiClient(Ref ref) => ApiClient(sleep: ref.watch(tableSleepProvider));
 
 /// Provides the token storage: the session's tokens, held in memory once
 /// read ([TokenStorage]).
@@ -65,12 +66,18 @@ AuthRepository authRepository(Ref ref) => AuthRepository(
 /// end too ([SignInRenewal]), also when the phone wakes near or past it.
 @Riverpod(keepAlive: true)
 AuthenticatedClient authenticatedClient(Ref ref) {
+  final sleep = ref.watch(tableSleepProvider);
   final renewal = SignInRenewal(
     tokenStorage: ref.watch(tokenStorageProvider),
     client: ref.watch(apiClientProvider),
     now: ref.watch(clockProvider),
+    quiet: () => sleep.quiet,
   );
-  ref.onDispose(renewal.dispose);
+  sleep.addListener(renewal.look);
+  ref.onDispose(() {
+    sleep.removeListener(renewal.look);
+    renewal.dispose();
+  });
   onReturn(ref, renewal.look);
   final interceptor = AuthInterceptor(
     tokenStorage: ref.watch(tokenStorageProvider),
@@ -84,6 +91,7 @@ AuthenticatedClient authenticatedClient(Ref ref) {
       baseUrl: Env.apiUrl,
       interceptor: interceptor,
       now: ref.watch(clockProvider),
+      sleep: sleep,
       browserAsksFirst:
           kIsWeb && browserAsksFirst(Uri.base, Uri.parse(Env.apiUrl)),
     ),

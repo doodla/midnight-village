@@ -41,6 +41,9 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
   Leave stops when this phone sits down anywhere, and after an hour without an answer
   (`HealTiming.doorStopsAfter`): then only a sign that the line is back sends it.
+  A table that falls asleep (`TableSleep`) ends every one of them: hours later it is not meant any more.
+- **At the door of a table that sleeps** (`LobbyState.asleep`) the page stops asking; coming back to it or a tap
+  knocks once more (`late_friend_test.dart`).
 - **A Leave and a Play again say what they were tapped at** (`MeantFor`: the table's newest game and
   this stay, read once in `TableSendings._begin` by `meantNow`; left out of the body while this phone has
   not read where it sits). The server's 409 `game_dealt` drops the tap with no words: `late_leave_test.dart`.

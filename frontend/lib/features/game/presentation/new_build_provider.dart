@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/storage/refused_storage.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../core/sleep/table_sleep_provider.dart';
 import '../../../core/update/build_id.dart';
 import '../../../core/update/new_build.dart';
 import '../../../core/update/page_stub.dart'
@@ -58,6 +59,7 @@ NewBuild? newBuild(Ref ref) {
   final mine = ref.watch(buildIdProvider);
   if (!BuildId.isReal(mine) || storageRefused) return null;
   final storage = ref.read(tabStorageProvider);
+  final sleep = ref.read(tableSleepProvider);
   final watch = NewBuild(
     mine: mine,
     fetchLive: ref.read(liveBuildFetchProvider),
@@ -74,6 +76,7 @@ NewBuild? newBuild(Ref ref) {
           halfTyped: _halfDone(ref),
         ),
     now: ref.read(newBuildClockProvider),
+    quiet: () => sleep.quiet,
   );
   // The tab hidden and coming back (the web reports it as the app's
   // lifecycle): a running game renews itself only at a come-back after a

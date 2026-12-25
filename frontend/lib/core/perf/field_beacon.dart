@@ -50,6 +50,10 @@ class FieldBeacon {
   /// What a summary sent at the end board says of its end.
   static const endOfGame = 'end_board';
 
+  /// Nothing is sent meanwhile: the table sleeps (`TableSleep`). What was
+  /// recorded goes with the next summary.
+  static bool quiet = false;
+
   Timer? _atEnd;
 
   /// The recorder's screen changed to [screen].
@@ -60,7 +64,7 @@ class FieldBeacon {
     _atEnd = Timer.periodic(
       Duration(milliseconds: FieldRecorder.busyFor.round()),
       (timer) {
-        if (!recorder.atRest) return;
+        if (quiet || !recorder.atRest) return;
         timer.cancel();
         _atEnd = null;
         flush(endOfGame);
@@ -87,6 +91,7 @@ class FieldBeacon {
   /// whether anything was sent.
   bool flush(String end) =>
       quietly(() {
+        if (quiet) return false;
         if (recorder.taps.isEmpty && recorder.requests.isEmpty) return false;
         _environment ??= environment?.call();
         final summary = fieldSummaryJson(

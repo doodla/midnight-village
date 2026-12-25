@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' show min;
 
 import '../logging/app_logger.dart';
 import '../perf/perf.dart';
+import '../sleep/table_sleep.dart';
 import '../storage/token_storage.dart';
+import 'beat.dart';
+import 'close_code.dart';
 import 'live_websocket_channel.dart';
 import 'websocket_channel.dart';
 
@@ -32,7 +34,7 @@ typedef WebSocketChannelFactory = WebSocketChannelInterface Function(Uri uri);
 /// ws.send({'type': 'ready'});
 /// ws.dispose();
 /// ```
-class ReconnectingWebSocket implements WebSocketChannelInterface {
+class ReconnectingWebSocket implements WebSocketChannelInterface, SleepingLine {
   ReconnectingWebSocket({
     required String url,
     required TokenStorage tokenStorage,
@@ -43,7 +45,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     this.at,
     this.expectsBeat = false,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now,
+    TableSleep? sleep,
+  }) : _sleep = sleep,
+       _now = now ?? DateTime.now,
        _url = url,
        _openTimeout = openTimeout,
        _tokenStorage = tokenStorage,
@@ -191,21 +195,48 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// Learns from [event] if it is the server's beat (it is passed on like any
   /// event: the screens read the table's token on it).
   void _learn(dynamic event) {
-    if (event is! String || event.length > 200 || !event.contains('"beat"')) {
-      return;
-    }
-    try {
-      final frame = jsonDecode(event);
-      if (frame is! Map || frame['type'] != 'beat') return;
-      final every = frame['every'];
-      if (every is num && every > 0) {
-        _beatEvery = Duration(milliseconds: (every * 1000).round());
-        _heardBeat = true;
-        _expectBeats();
-      }
-    } on FormatException {
-      return;
-    }
+    final every = beatIn(event);
+    if (every == null) return;
+    _beatEvery = every;
+    _heardBeat = true;
+    _expectBeats();
+  }
+
+  /// The table's sleep; null: a line that never sleeps, nor says who opens it.
+  final TableSleep? _sleep;
+  bool _still = false;
+
+  /// Since when somebody has waited for this line to open: until it does, or
+  /// [TableSleep.wishLasts], it is dialled for them (no `auto=1`).
+  DateTime? _wantedSince;
+  bool _wantedWithin(Duration time) =>
+      _wantedSince != null && _now().difference(_wantedSince!) < time;
+
+  @override
+  void standStill() {
+    if (_disposed || _still) return;
+    _still = true;
+    _wantedSince = null;
+    _attempt++; // nothing the closed connection still says is heard
+    _reconnectTimer?.cancel();
+    unawaited(_channelSubscription?.cancel() ?? Future.value());
+    _channelSubscription = null;
+    unawaited(_currentChannel?.close() ?? Future.value());
+    _currentChannel = null;
+    _endConnection();
+    _emitState(WebSocketConnectionState.disconnected);
+  }
+
+  @override
+  void dialForPerson() {
+    if (_disposed || _dropCurrent != null) return;
+    final waits = _still || (_reconnectTimer?.isActive ?? false);
+    if (!waits && _wantedWithin(_maxBackoff)) return;
+    _still = false;
+    _reconnectTimer?.cancel();
+    _wantedSince = _now();
+    _currentBackoff = _initialBackoff;
+    unawaited(_doConnect(isReconnect: true));
   }
 
   final _disposers = <void Function()>[];
@@ -234,6 +265,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     if (_disposed) return false;
     _paused = false;
     _expectBeats();
+    if (_sleep case final sleep? when sleep.asleep) {
+      sleep.wake();
+      return true;
+    }
+    if (_dropCurrent == null) _wantedSince = _now();
     if (_reconnectTimer?.isActive ?? false) {
       _reconnectTimer?.cancel();
       unawaited(_doConnect(isReconnect: true));
@@ -250,6 +286,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     final quiet = _now().difference(last);
     final every = _beatEvery;
     if (quiet >= (every == null ? patience : every * 1.2)) {
+      _wantedSince = _now();
       _reopenCurrent?.call();
       return true;
     }
@@ -263,7 +300,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   /// one still opening or waiting to is tried on the new network now. Hidden:
   /// left for [verify], which takes it for silent unless a frame came since.
   void networkReturned() {
-    if (_disposed) return;
+    if (_disposed || _still) return;
     _expectBeats();
     if (_paused) {
       final longAgo = DateTime.utc(1970);
@@ -313,6 +350,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   @override
   bool get isClosed => _disposed;
 
+  @override
+  int? get closeCode => _currentChannel?.closeCode;
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------
@@ -327,6 +367,14 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _currentBackoff = _initialBackoff;
+    if (_sleep case final sleep?) {
+      sleep.add(this);
+      if (sleep.quiet) {
+        _still = true;
+        return;
+      }
+      if (sleep.personOpens) _wantedSince = _now();
+    }
     await _doConnect(isReconnect: false);
   }
 
@@ -337,6 +385,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _sleep?.remove(this);
     if (!_firstOpen.isCompleted) _firstOpen.complete();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
@@ -362,11 +411,11 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
   // ---------------------------------------------------------------------------
 
   Future<void> _doConnect({required bool isReconnect}) async {
-    if (_disposed) return;
+    if (_disposed || _still) return;
     _emitState(WebSocketConnectionState.connecting);
 
     final token = await _tokenStorage.accessToken;
-    if (_disposed) return;
+    if (_disposed || _still) return;
 
     final uri = _buildUri(token);
     final attempt = ++_attempt;
@@ -376,6 +425,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     void lost() {
       if (over || _disposed || attempt != _attempt) return;
       over = true;
+      final why = CloseCode.of(_currentChannel?.closeCode);
+      // Asleep: every line of this phone has been closed for it, this one too.
+      if (why == CloseCode.asleep && (_sleep?.saidByLine() ?? false)) return;
       _onChannelClosed();
     }
 
@@ -474,6 +526,8 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       unawaited(_doConnect(isReconnect: true));
     };
     _heard();
+    _wantedSince = null;
+    _sleep?.lineOpened(this);
     _emitState(WebSocketConnectionState.connected);
   }
 
@@ -488,6 +542,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
     _silence = null;
     _dropCurrent = null;
     _reopenCurrent = null;
+    _sleep?.lineClosed(this);
     _lastHeard = null;
     _openingSince = null;
   }
@@ -519,6 +574,9 @@ class ReconnectingWebSocket implements WebSocketChannelInterface {
       params['token'] = token;
     }
     if (at case final at?) params['at'] = at();
+    if (_sleep != null && !_wantedWithin(TableSleep.wishLasts)) {
+      params['auto'] = '1';
+    }
     return base.replace(queryParameters: params);
   }
 

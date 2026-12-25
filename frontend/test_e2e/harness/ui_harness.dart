@@ -479,6 +479,9 @@ class _OriginChannel implements WebSocketChannelInterface {
   bool _closed = false;
 
   @override
+  int? get closeCode => _channel.closeCode;
+
+  @override
   Stream<dynamic> get stream => _channel.stream;
 
   @override

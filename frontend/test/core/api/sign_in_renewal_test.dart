@@ -11,6 +11,7 @@ import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/api/sign_in_renewal.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
+import 'package:midnight_village/core/sleep/table_sleep_provider.dart';
 import 'package:midnight_village/core/storage/token_claims.dart';
 import 'package:midnight_village/core/storage/token_storage.dart';
 import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
@@ -147,6 +148,21 @@ void main() {
     await phone.plays(55);
     phone.network.add(null);
     await phone.plays(245);
+    expect(phone.renewals, 1);
+    await phone.close();
+  });
+
+  testWidgets('at a table that sleeps nothing is renewed until it wakes', (
+    tester,
+  ) async {
+    final phone = _Phone(tester);
+    await phone.asks();
+    final sleep = phone.container.read(tableSleepProvider)..saidByLine();
+    phone.network.add(null);
+    await phone.plays(300);
+    expect(phone.renewals, 0);
+    sleep.wake();
+    await tester.pump(const Duration(seconds: 1));
     expect(phone.renewals, 1);
     await phone.close();
   });

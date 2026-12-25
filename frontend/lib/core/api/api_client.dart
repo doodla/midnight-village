@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../config/env.dart';
+import '../sleep/table_sleep.dart';
 import '../update/stale_page_interceptor.dart';
 import 'in_this_task.dart';
 import 'logging_interceptor.dart';
@@ -12,8 +13,9 @@ import 'logging_interceptor.dart';
 /// The [dio] parameter allows injecting a pre-configured Dio instance, which
 /// is used in integration tests to wire in a [MockHttpClient].
 class ApiClient {
-  ApiClient({String? baseUrl, Dio? dio})
-    : _dio =
+  ApiClient({String? baseUrl, Dio? dio, TableSleep? sleep})
+    : _sleep = sleep,
+      _dio =
           dio ??
           Dio(
             BaseOptions(
@@ -35,12 +37,19 @@ class ApiClient {
 
   final Dio _dio;
 
+  /// While the table sleeps, a read waits here until it wakes.
+  final TableSleep? _sleep;
+
   /// Lets requests under way finish, then closes every connection instead of
   /// keeping it for the next request (a kept one arms an idle timer).
   void close() => _dio.close();
 
-  Future<Response<T>> get<T>(String path) =>
-      inThisTask(() => _dio.get<T>(path));
+  Future<Response<T>> get<T>(String path) {
+    if (_sleep case final sleep? when sleep.quiet) {
+      return sleep.awake.then((_) => get<T>(path));
+    }
+    return inThisTask(() => _dio.get<T>(path));
+  }
 
   Future<Response<T>> post<T>(String path, {Object? data}) =>
       inThisTask(() => _dio.post<T>(path, data: data));

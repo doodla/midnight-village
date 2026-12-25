@@ -194,6 +194,10 @@ abstract class LobbyState with _$LobbyState {
     /// left). The screen says so and goes home. Frontend only.
     @Default(false) bool tableClosed,
 
+    /// Nobody has touched the table for long and it sleeps (`asleep`): what
+    /// its door goes by; a phone at the table has `TableSleep`.
+    @Default(false) bool asleep,
+
     /// The automatic deck the deal would build now (`deck_preview`, role name
     /// to count); null for a custom deck or a player count with no automatic
     /// deck.
@@ -301,6 +305,7 @@ abstract class LobbyState with _$LobbyState {
       seatsRange: (json['seats_range'] as List?)?.cast<int>(),
       practiceMost:
           (json['practice'] as Map<String, dynamic>?)?['most'] as int?,
+      asleep: json['asleep'] == true,
       rev: json['rev'] as int?,
       createdAt: json['created_at'] as String?,
     );

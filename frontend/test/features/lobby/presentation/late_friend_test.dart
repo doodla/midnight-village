@@ -213,6 +213,27 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('the table falls asleep: the asking stops, and a tap knocks', (
+    tester,
+  ) async {
+    final s = await _ben(tester);
+    s.http.answer('GET', _table, {
+      ...v2Lobby('detail_in_game'),
+      'code': _code,
+      'status': 'finished',
+      'asleep': true,
+    }, offContract: true);
+    await _wait(tester, const Duration(seconds: 6));
+    final asked = _joins(s) + _reads(s);
+    await _wait(tester, const Duration(minutes: 5));
+    expect(_joins(s) + _reads(s), asked);
+    final joins = _joins(s);
+    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+    await _wait(tester, const Duration(seconds: 5));
+    expect(_joins(s), greaterThan(joins));
+    await s.close(tester);
+  });
+
   testWidgets('ten minutes after a result nobody plays on from, it asks '
       'slowly', (tester) async {
     final s = await _ben(tester);

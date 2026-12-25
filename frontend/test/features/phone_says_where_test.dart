@@ -79,15 +79,15 @@ void main() {
     expect(said().skip(2), ['night.2', 'discussion.0', 'voting.0']);
   });
 
-  test('nothing else is in the address: the stage is the whole table\'s, '
-      'the same for a seer and a sleeper', () async {
+  test('the address of a line opened by itself: that, and the stage, which is '
+      'the whole table\'s, the same for a seer and a sleeper', () async {
     for (final me in ['me_choose_prompt_seer', 'me_choose_prompt_villager']) {
       final setup = LiveGameSetup.create(recordedMe(me), channels: channel);
       addTearDown(setup.dispose);
       await setup.load();
       await setup.settle();
       await reopen(setup);
-      expect(opened.last.queryParameters, {'at': 'night.2'});
+      expect(opened.last.queryParameters, {'at': 'night.2', 'auto': '1'});
       expect(opened.last.path, '/ws/game/${setup.gameId}/');
     }
   });
@@ -109,7 +109,12 @@ void main() {
     ws.networkReturned();
     await pumpEventQueue();
     expect(said(), ['waiting', 'waiting']);
-    expect(opened.last.queryParameters, {'token': 'jwt', 'at': 'waiting'});
+    expect(opened.first.queryParameters, {'token': 'jwt', 'at': 'waiting'});
+    expect(opened.last.queryParameters, {
+      'token': 'jwt',
+      'at': 'waiting',
+      'auto': '1',
+    });
     expect(opened.last.path, '/ws/lobby/ABC123/');
   });
 }

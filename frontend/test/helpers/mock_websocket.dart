@@ -107,8 +107,12 @@ class MockWebSocketChannel implements WebSocketChannelInterface {
   }
 
   @override
+  int? closeCode;
+
+  @override
   Future<void> close([int? code, String? reason]) async {
     _isClosed = true;
+    closeCode ??= code;
     await _controller.close();
   }
 }
