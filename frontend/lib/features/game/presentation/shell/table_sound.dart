@@ -55,11 +55,14 @@ class _TableSoundState extends ConsumerState<TableSound>
         (_, table) => scheduleMicrotask(() => _theme.at(table)),
         fireImmediately: true,
       )
-      ..listenManual(
-        tableScreenProvider.select((at) => at.value?.screen),
-        (_, screen) => _stage(screen),
-        fireImmediately: true,
-      );
+      ..listenManual(tableScreenProvider.select((at) => at.value?.screen), (
+        _,
+        screen,
+      ) {
+        _stage(screen);
+        // The soundboard is the talk's: the old screen stands a moment more.
+        if (screen != AppScreen.talk) scheduleMicrotask(Sounds.leaveBoard);
+      }, fireImmediately: true);
   }
 
   static bool _atTable(AppScreen? screen) =>

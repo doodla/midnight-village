@@ -228,12 +228,14 @@ def revert(*whats: str, push: bool = False, fetch: bool = True, say=print) -> in
         if migrations:
             git("checkout", MAIN, "--", *migrations)
         subjects = [git("log", "-1", "--format=%s", c).stdout.strip() for c in commits]
-        title = (
-            f'undo {label}, "{subjects[0]}"'
-            if len(commits) == 1
-            else f"undo {', '.join(found[c] for c in commits)}, released together"
+        names = [f"#{n}" if (n := found[c]).isdigit() else n for c in commits]
+        title = f"undo {', '.join(names)}"
+        if len(title) > 50:  # with its type, within commit_msg.py's limit
+            title = f"undo {len(commits)} changes released together"
+        undoes = "\n".join(
+            f"This reverts commit {c} ({s})."
+            for c, s in zip(commits, subjects, strict=True)
         )
-        undoes = "\n".join(f"This reverts commit {c}." for c in commits)
         git("commit", "-q", "-m", f"fix(revert): {title}", "-m", undoes)
         touched = {side for c in commits for side in shipped_sides(c)}
         sides = [side for side in promote_live.SIDES if side in touched]

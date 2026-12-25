@@ -192,6 +192,38 @@ class WebAudioBackend implements AudioBackend {
   }
 
   @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) {
+    final context = _context!;
+    final own = context.createGain()..gain.value = gain;
+    own.connect(_master!);
+    final source = context.createBufferSource()
+      ..buffer = clip.native as web.AudioBuffer;
+    source.connect(own);
+    source.onended = ((web.Event _) {
+      source.disconnect();
+      own.disconnect();
+      ended();
+    }).toJS;
+    source.start();
+    return Shot((source, own));
+  }
+
+  @override
+  void cut(Shot shot, double seconds) {
+    final context = _context;
+    if (context == null) return;
+    final (source, own) =
+        shot.native as (web.AudioBufferSourceNode, web.GainNode);
+    final now = context.currentTime;
+    _ramp(own.gain, now, 0, seconds);
+    source.stop(now + seconds);
+  }
+
+  @override
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
