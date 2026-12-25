@@ -118,7 +118,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -128,7 +128,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
     _stepsShown(
       RoleSteps(
         RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
-        act: RoleSteps.actOf(RoleId.drunk),
+        act: RoleSteps.actOf(RoleText.of(RoleId.drunk)),
         over: NightCopy.youAreNow,
       ),
     ),
@@ -146,7 +146,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
       _stepsShown(
         RoleSteps(
           RoleText.copied(role).tonight([for (final l in lines) '$l']),
-          act: RoleSteps.actOf(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
           over: NightCopy.youAreNow,
         ),
       ),
@@ -182,7 +182,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    NightCopy.whoIsWithYou,
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
     _asked(prompt).$1,
