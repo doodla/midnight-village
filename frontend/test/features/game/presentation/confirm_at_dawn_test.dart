@@ -48,6 +48,8 @@ Future<void> _nightEnds(WidgetTester tester, ShellSetup s) async {
     await tester.pump(_ms * 5);
   }
   expect(find.byType(TalkScreen), findsOneWidget);
+  // The first frame that shows any of it.
+  await tester.pump(fingerFrame);
 }
 
 void main() {
