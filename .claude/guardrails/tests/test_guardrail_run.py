@@ -288,7 +288,7 @@ class Remembered(Tree):
         commit = ("commit", "-q", "--allow-empty", "-m")
         for what, change in (
             ("a file git does not know", lambda: self.put("tool/new.txt", "x")),
-            ("a file git ignores", lambda: self.put("own.txt", "changed")),
+            ("a file git ignores", lambda: self.put("own.txt", "ours")),
             (
                 "a file in a folder git ignores",
                 lambda: self.put(".claude/lead/memory.json", '{"a": 1}'),
