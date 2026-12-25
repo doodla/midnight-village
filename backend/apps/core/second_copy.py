@@ -19,7 +19,8 @@ of request: nothing here runs.
   is answered as ``text/plain`` always was.
 * **``asked`` is required** (``asked.py``): a copy may arrive after a newer tap, and must
   then lose to it.
-* **``LIMIT``** is checked before the body is parsed. The largest real one is 450 bytes.
+* **``LIMIT``** is checked before the body is parsed. The largest real one is under
+  half of it.
 * **The key is dropped once it is judged.** The view gets the tap's body alone,
   ``request.auth`` stays empty (a token's text is the key), and an error raised while the
   key was judged leaves without the frames that held it.
@@ -50,7 +51,7 @@ from rest_framework_simplejwt.authentication import (
 from . import asked as ask
 from .parsers import SafeJSONParser
 
-LIMIT = 512
+LIMIT = 1024
 KIND = "text/plain"
 
 

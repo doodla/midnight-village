@@ -289,23 +289,27 @@ def test_a_key_in_the_header_too_makes_it_no_copy(voting, kind) -> None:
     assert voting.role_of("seer").vote_target_id is None
 
 
-def test_the_largest_real_copy_fits_and_little_more_does(voting) -> None:
-    """Ids as large as the database holds, two cards, the longest stage's name."""
+@pytest.mark.parametrize("stage", ["night", "pick", "talk", "vote"])
+def test_the_largest_real_copy_leaves_a_quarter_of_the_limit_free(
+    make_night, stage
+) -> None:
+    """Each tap as a phone builds it, its ids as large as the database holds and two
+    cards. A longer key or word turns this red, not a player's tap."""
+    night = make_night(LONE, **TIMED)
+    night.start()
+    {"talk": to_talk, "vote": to_vote}.get(stage, lambda _: None)(night)
     token = AccessToken()
     token["user_id"] = str(2**63 - 1)
-    largest = wrapped(
-        str(token),
-        {
-            "action_type": "choose",
-            "picks": [{"player_id": 2**63 - 1}, {"player_id": 2**63 - 2}],
-            "chosen": 1,
-            "stage": f"discussion.{voting.game.id.hex[:12]}",
-            "asked": 2**53 - 1,
-        },
-    )
+    most = {
+        "picks": [{"player_id": 2**63 - 1}, {"player_id": 2**63 - 2}],
+        "target_player_id": 2**63 - 1,
+        "asked": 2**53 - 1,
+    }
+    _, body = taps(night, stage)
+    largest = wrapped(str(token), {k: most.get(k, v) for k, v in body.items()})
 
     assert second_copy.LIMIT == LIMIT
-    assert len(largest) <= LIMIT < 1.25 * len(largest)
+    assert len(largest) <= LIMIT * 3 // 4
 
 
 def test_a_body_over_the_limit_is_refused_before_it_is_read(
@@ -425,7 +429,7 @@ def test_a_hostile_copy_never_makes_the_route_fail(voting, name) -> None:
     url = f"/api/onuw/games/{voting.game.id}/{name}/"
     key = key_of(voting.users["seer"])
     odd = [body for body, _ in HOSTILE]
-    odd += [b"[" * LIMIT, b'{"key":' * 70, b"9" * LIMIT, b'{"key":"\\ud800"}']
+    odd += [b"[" * LIMIT, b'{"key":' * (LIMIT // 7), b"9" * LIMIT, b'{"key":"\\ud800"}']
     odd += [wrapped("\u00e9\u2028", {}).encode(), b'{"key":"' + b"\xff" * 9 + b'"}']
     odd += [wrapped(key, {"asked": 1, "stage": "\x00", "picks": [[]]}).encode()]
     for body in odd:

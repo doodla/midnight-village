@@ -214,7 +214,7 @@ send it again above `newest` (the app does, once), as a player's second phone wi
 **A second copy, as a plain request.** A browser may hang every request on a dead line, so three routes, `vote`,
 `ready` and the night `action`, also take the same tap as a "simple" cross-origin POST, which gets a line of its own:
 `Content-Type: text/plain`, no `Authorization` header, body `{"key": "<access key>", "body": {<the tap's own body>}}`,
-512 bytes at most. The key is judged as the header is, with the same `401`s; a cookie counts for nothing. The answer
+1024 bytes at most. The key is judged as the header is, with the same `401`s; a cookie counts for nothing. The answer
 is the tap's own: a copy of a tap already taken is a resend (above). `asked` is required, for a `choose` too
 (`400` without), and is the first copy's own number. An older copy never wins: `409 stale_request`, a `choose` older
 than the newest `pick` for its prompt included. `413`: too large, not read. With an `Authorization` header it is no

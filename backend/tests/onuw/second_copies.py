@@ -20,7 +20,7 @@ APP = "https://app.example"
 VOTE = "onuw:vote"
 READY = "onuw:ready"
 ACTION = "onuw:night-action"
-LIMIT = 512  # bytes: what a copy may weigh
+LIMIT = 1024  # bytes: what a copy may weigh
 
 
 def key_of(user: Any) -> str:
