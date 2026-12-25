@@ -14,8 +14,20 @@ NAMES = {"wasm": "WebAssembly", "js": "JavaScript"}
 # CanvasKit draws for the JavaScript build only, skwasm for the WebAssembly one only
 # (page_probe.LIBRARY_MEMORY); after a fall back both may be there, and CanvasKit draws.
 # `files`: when (ms) each of the app's program files was in, and its size as sent and
-# unpacked (bytes).
-RAN = r"""() => {
+# unpacked (bytes). A page that has just started anew (a screen reader switched on) has no
+# engine yet, then one that was asked for no picture: read then, it would look like a page
+# that draws on its own thread. So it is given up to `most` ms (10 s) to ask for one.
+RAN = r"""async (most) => {
+  const early = () => {
+    if (window.flutterCanvasKit) return false;
+    const engine = window._flutter_skwasmInstance, D = window.__pfOwed;
+    if (!engine) return true;
+    const shared = typeof SharedArrayBuffer !== 'undefined'
+      && engine.wasmMemory?.buffer instanceof SharedArrayBuffer;
+    return !!shared && !(D && D.asked > 0);
+  };
+  const until = Date.now() + (most ?? 10000);
+  while (early() && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
   const D = window.__pfOwed, files = {};
   for (const e of performance.getEntriesByType('resource')) {
     const name = new URL(e.name).pathname.split('/').pop();

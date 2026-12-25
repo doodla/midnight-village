@@ -463,8 +463,12 @@ class TheBuildThatRan(unittest.TestCase):
     CANVASKIT = "window.flutterCanvasKit = {};"
     SKWASM = "window._flutter_skwasmInstance = {}; window.__pfOwed.asked = 3;"
     ONE_THREAD = "window._flutter_skwasmInstance = {};"
+    SHARED = (
+        "window._flutter_skwasmInstance ="
+        " {wasmMemory: {buffer: new SharedArrayBuffer(8)}}; "
+    )
 
-    def ran(self, page, *files):
+    def ran(self, page, *files, most=0):
         entries = [
             {
                 "name": f"http://a/{f}?v=1",
@@ -477,7 +481,7 @@ class TheBuildThatRan(unittest.TestCase):
         script = (
             f"const performance = {{getEntriesByType: () => {json.dumps(entries)}}};"
             f"const window = {{__pfOwed: {{asked: 0}}}}; {page}"
-            f"console.log(JSON.stringify(({build_ran.RAN})()));"
+            f"({build_ran.RAN})({most}).then((r) => console.log(JSON.stringify(r)));"
         )
         done = subprocess.run(
             ["node", "-e", script], capture_output=True, text=True, timeout=BOUND
@@ -519,6 +523,22 @@ class TheBuildThatRan(unittest.TestCase):
                 self.assertIsNone(build_ran.other(ran, "", "own"))
         js = self.ran(self.CANVASKIT, "main.dart.js")
         self.assertIsNone(build_ran.other(js, "js", "own"))
+
+    def test_a_page_that_just_started_anew_is_given_time_to_draw(self):
+        drawn = "window.__pfOwed.asked = 1"
+        for page in (
+            f"{self.SHARED} setTimeout(() => {{ {drawn} }}, 120);",
+            f"setTimeout(() => {{ {self.SHARED} }}, 60);"
+            f" setTimeout(() => {{ {drawn} }}, 160);",
+        ):
+            with self.subTest(page=page):
+                ran = self.ran(page, "main.dart.wasm", most=5000)
+                self.assertIsNone(build_ran.other(ran, "wasm", "own"))
+
+    def test_a_drawing_thread_never_heard_still_ends_the_run(self):
+        ran = self.ran(self.SHARED, "main.dart.wasm", most=60)
+        why = build_ran.other(ran, "wasm", "own")
+        self.assertIn("drawing on the page's thread", why)
 
     def test_a_page_with_no_drawing_library_is_no_build(self):
         self.assertIn("an unknown build ran", build_ran.other(self.ran(""), "wasm"))
