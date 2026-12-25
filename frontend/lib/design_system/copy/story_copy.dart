@@ -13,31 +13,38 @@ abstract final class NightStoryCopy {
   static const seerCenter = Words._('You saw 2 center cards.');
   static const robbed = Template("You took {name}'s card, the {role}.");
   static const drunk = Template('You took the {pos} card, unseen.');
-  static const now = Template('Your card is now the {role}.');
+
+  /// The Insomniac's, by the card she was dealt: she looks last.
+  static const stayed = Template('You are still the {role}.');
+  static const changed = Template('Swapped! You are now the {role}.');
 
   /// The caption over the card a step gave you: it is yours now.
   static const nowCard = Words._('Now');
+
+  /// [stayed] on her card while it is still night.
   static const still = Template('Your card is still the {role}.');
   static const werewolves = Template('You and {names} are the Werewolves.');
 
-  /// A team of one: on the card at night and in My night.
+  /// A team of one: on the card at night, and once the night is over.
   static const onlyWerewolf = Words._('You are the only Werewolf.');
+  static const wasOnlyWerewolf = Words._('You were the only Werewolf.');
   static const minion = Template('{names} are the Werewolves.');
   static const minionOne = Template('{names} is the Werewolf.');
   static const masons = Template('You and {names} are the Masons.');
   static const onlyMason = Words._('You are the only Mason.');
+  static const wasOnlyMason = Words._('You were the only Mason.');
+
+  /// Two whole sentences as one line.
+  static const both = Template('{first} {then}');
 
   /// The Doppelganger's: whom she copied and what she became. Two may hold
   /// the role, so it is never "the".
   static const copied = Template('You copied {copied} and became {role}.');
 
-  /// Hers when she copied the Insomniac, who looks last: her card still plays
-  /// as the Insomniac, or is another by now.
+  /// Hers when she copied the Insomniac and her own card is still there; any
+  /// other card is [changed].
   static const copiedStill = Template(
     'You copied {copied} and are still {role}.',
-  );
-  static const copiedNow = Template(
-    'You copied {copied}; your card now: {role}.',
   );
 
   /// Hers when the copy went on to its own turn at once: a start, then what

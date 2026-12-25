@@ -367,7 +367,7 @@ void main() {
     expect(result('me_discussion_choose_robber'), "You took Ana's card: Seer.");
     expect(
       result('me_discussion_choose_werewolf_lone'),
-      'You are the only Werewolf. Left was: Werewolf.',
+      'You were the only Werewolf. Left was: Werewolf.',
     );
     expect(result('me_discussion_choose_villager'), NightCopy.slept);
     // Chose, and nothing picked meant anything: the server says so.

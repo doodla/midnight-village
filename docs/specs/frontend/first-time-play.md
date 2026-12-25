@@ -57,7 +57,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
-   text"). No "!", "please", "Are you sure" or "you can". The only question is "Who dies today?", and on the role
+   text"). No "!" (but `NightStoryCopy.changed`, `shoutKept`), "please", "Are you sure" or "you can". The only question is "Who dies today?", and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
@@ -176,16 +176,21 @@ sees, dealt and center, never who was dealt what. Each line says in itself which
 role wakes, on the held `NightCopy.you`, and again at dawn in My night; so these role texts say "See", not "At dawn".
 On the held face each of them is a card with a name, whole, where the act's picture stands, and the words beside say only what
 they are; a long name stands beside its art, on a line of its own. Nobody there: the answer is known, so nothing is asked. It is
-the first line under `RoleCopy.tonight` (`NightStoryCopy.onlyWerewolf` or `onlyMason`, a Minion's `SawCopy.noWerewolves`: My night's own words), then only what still applies,
+the first line under `RoleCopy.tonight` (`NightStoryCopy.onlyWerewolf` or `onlyMason`, a Minion's `SawCopy.noWerewolves`), then only what still applies,
 from the role's own words; a lone Werewolf keeps the three center cards. The Insomniac's own small card lies face down at night,
 where a face would read as what she saw. The face never covers the board's title or clock.
 On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name while her night goes on.
 **Once the turn is over** the card leaves no order: it says what the turn did, with a picture of every card seen, and how the
 card now held wins. A later swap may still move that card, so the small line over the name says what happened, never who the
-player is: `SawCopy.youTook`, `SawCopy.cardNow`, and at the talk `SawCopy.youCopied`. A Drunk does not know his card: it lies face
+player is: `SawCopy.youTook`, `SawCopy.cardNow`, and once the night is over `SawCopy.youCopied`. A Drunk does not know his card: it lies face
 down, and `NightStoryCopy.drunk` stands where a name and a team would. A copied Drunk and a copied Insomniac have a morning of their own
 (`RoleCopy.copiedDrunkMorning`, or `RoleCopy.copiedDrunkMorningUnswapped` where nobody can swap it, and
 `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
+**Once the night is over** (`NightReport.you`, `talk: true`; `RoleText.after`) the same card says how you win first, the Hunter's
+vote over it, then the portrait with `RoleCopy.lastNight`, in the past, then in the place of the morning My night's own line whether
+the card may have moved (`RoleText.since`), with its arrows where it may. A player whose turn told nothing slept, or did nothing. The
+Insomniac goes by the card she was dealt: `NightStoryCopy.stayed` or `changed`; one who copied the Insomniac reads `copiedStill` only
+while she has the Doppelganger's card, and `changed` for any other, another Insomniac's too.
 The Minion is never among her Werewolves.
 Whether someone may still swap the card goes by what the player did (`RoleText.maySwapAfter`), on the card and in My night alike.
 
@@ -299,8 +304,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   sentence its short form, the gaps and the held envelope smaller (`StorySqueeze`). At normal text the slip is whole from
   360x640; on a shorter phone only its last lines slide, in the slip, fading into its paper.
   Its slip says how you win now, by the card you know you have, and under a line whether another card in the set may have
-  moved it since (`RoleText.since`): `RoleCopy.askAround`, always; or why it cannot have (`nobodySwaps`, `nobodyAfter`,
-  `lookedLast`), left out only where it alone would make the slip slide. By the whole deck, never by who holds what.
+  moved it since (`RoleText.since`): `RoleCopy.askAround`, always; or why it cannot have (`nobodySwapped`, `nobodyAfter`,
+  `lookedLast`; a Robber who took a card reads `nobodyAfter`, since a copied Robber may have moved it before his turn), left out only where it alone would make the slip slide. By the whole deck, never by who holds what.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
   that role, with "a", never "the": two may hold it. Where the cards are chips her own is not drawn, so the sentence
   says whom she copied, too (`NightStory.inChips`; its short form `brief`).

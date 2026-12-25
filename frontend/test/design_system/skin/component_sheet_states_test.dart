@@ -27,7 +27,7 @@ void main() {
     ComponentPage.actionNotSent: [BannerCopy.tryAgain],
     ComponentPage.talkHeld: [RoleCopy.askAround],
     ComponentPage.talkRobber: ["You took Ana's card, the Seer."],
-    ComponentPage.talkLoneWerewolf: ['You are the only Werewolf.'],
+    ComponentPage.talkLoneWerewolf: ['You were the only Werewolf.'],
     ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
     ComponentPage.talkDoppelganger: [
       'You became a Seer, then saw 2 center cards.',

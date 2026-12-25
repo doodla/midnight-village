@@ -126,7 +126,7 @@ void main() {
           final steps = RoleText.of(role);
           final heading = _readAt(
             tester,
-            _inFace(find.text(steps.morning.label)),
+            _inFace(find.text(steps.morning.label!)),
           );
           final line = _readAt(
             tester,
@@ -167,7 +167,7 @@ void main() {
       _phone(tester, phone);
       for (final role in RoleId.values) {
         await _pumpRole(tester, role, card);
-        final wins = RoleText.of(role).wins.label;
+        final wins = RoleText.of(role).wins.label!;
         expect(
           tester.getRect(_inFace(find.byType(StepCard)).last).top,
           closeTo(tester.getRect(_inFace(find.text(wins))).top, 1),

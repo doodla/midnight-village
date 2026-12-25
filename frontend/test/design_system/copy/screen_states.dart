@@ -47,12 +47,12 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [NightStoryCopy.onlyWerewolf],
-  'Lone Werewolf, looked': [NightStoryCopy.onlyWerewolf, SawCopy.centerLook],
+  'Lone Werewolf': [NightStoryCopy.wasOnlyWerewolf],
+  'Lone Werewolf, looked': [NightStoryCopy.wasOnlyWerewolf, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
   'Masons': [SawCopy.masons],
-  'Mason alone': [NightStoryCopy.onlyMason],
+  'Mason alone': [NightStoryCopy.wasOnlyMason],
   'Slept': [NightCopy.slept],
   'Chose, nothing happened': [SawCopy.didNothing],
 };
@@ -199,6 +199,53 @@ final _you = <String, (NightPrompt, List<Object>)>{
         ),
       ),
     ),
+  // The night over: how you win, last night, whether the card may have moved.
+  for (final role in RoleId.values)
+    for (final since in [
+      RoleCopy.askAround,
+      RoleCopy.nobodySwapped,
+      RoleCopy.nobodyAfter,
+      RoleCopy.lookedLast,
+    ])
+      'after the night, ${role.name}, $since': (
+        _promptOf('villager'),
+        _stepsShown(
+          RoleSteps(
+            RoleText.of(role).after(since),
+            act: const [],
+            over: '${SawCopy.youCopied}',
+          ),
+        ),
+      ),
+  for (final (key, lines) in const [
+    ('the Minion', [RoleCopy.minionWasUnseen]),
+    (
+      'alone, the Mason',
+      [NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter],
+    ),
+    (
+      'alone, the Werewolf',
+      [NightStoryCopy.wasOnlyWerewolf, SawCopy.centerLook],
+    ),
+    ('the Insomniac', [NightStoryCopy.stayed]),
+    ('the Insomniac, changed', [NightCopy.copiedCard, NightStoryCopy.changed]),
+    (
+      'the Insomniac, copied',
+      [NightStoryCopy.copiedStill, NightStoryCopy.oneVowel],
+    ),
+  ])
+    'after the night, $key': (
+      _promptOf('villager'),
+      _stepsShown(
+        RoleSteps(
+          RoleText.of(
+            RoleId.villager,
+          ).after(RoleCopy.askAround).tonight([for (final l in lines) '$l']),
+          act: const [],
+          over: SawCopy.cardNow,
+        ),
+      ),
+    ),
   'turn over, the Drunk': (
     _promptOf('villager'),
     _stepsShown(
@@ -267,7 +314,7 @@ final _wins = <String, List<Object>>{
         ...wins.lines.skip(1),
       ],
   for (final since in [
-    RoleCopy.nobodySwaps,
+    RoleCopy.nobodySwapped,
     RoleCopy.nobodyAfter,
     RoleCopy.lookedLast,
   ])
@@ -288,12 +335,11 @@ final _myNight = <String, List<Object>>{
     SawCopy.noWerewolves, NightStoryCopy.seerPlayer, NightStoryCopy.seerCenter,
     NightStoryCopy.robbed,
     NightStoryCopy.drunk,
-    NightStoryCopy.now,
-    NightStoryCopy.still,
-    NightStoryCopy.onlyWerewolf,
+    NightStoryCopy.stayed,
+    NightStoryCopy.changed,
+    NightStoryCopy.wasOnlyWerewolf,
     NightStoryCopy.minionOne,
-    NightStoryCopy.onlyMason,
-    NightStoryCopy.copiedNow,
+    NightStoryCopy.wasOnlyMason,
     NightStoryCopy.startBecame,
     NightStoryCopy.startCopied,
     NightStoryCopy.startBrief,
@@ -319,6 +365,12 @@ final _myNight = <String, List<Object>>{
     (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
   ])
     '$line': [line, one],
+  // Two sentences as one line.
+  for (final (key, first, then) in <(String, Object, Object)>[
+    ('lone Mason', NightStoryCopy.wasOnlyMason, RoleCopy.otherMasonCenter),
+    ('copied, then changed', NightCopy.copied, NightStoryCopy.changed),
+  ])
+    'both, $key': [NightStoryCopy.both, first, then],
 };
 
 List<Line> _face(List<Object> lines) => [for (final l in lines) face(l)];

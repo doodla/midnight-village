@@ -362,47 +362,6 @@ class _Planner {
         aside: _aside,
       );
 
-  static StepWords _how(String line) =>
-      line == RoleCopy.sleep ? StepWords.sleep : StepWords.line;
-
-  /// A step's words into [placed] from [at], [room] wide; where they end.
-  double _part(
-    List<Placed> placed,
-    String label,
-    List<String> lines,
-    Offset at,
-    double room,
-  ) {
-    var top = at.dy;
-    void set(String words, StepWords how) {
-      final text = _words(words, how);
-      final tall = text.sizeIn(room).height.ceilToDouble();
-      // No paragraph ends on one word alone; a hair over the measured width,
-      // so it is laid out as measured.
-      final wide = _balanced
-          ? text.ask((
-              #balanced,
-              room,
-            ), (painter) => FitWords.widowFreeWidth(painter, room))
-          : room;
-      placed.add(
-        PlacedWords(
-          Rect.fromLTWH(at.dx, top, math.min(room, wide + 0.5), tall),
-          words,
-          how,
-        ),
-      );
-      top += tall;
-    }
-
-    set(label, StepWords.label);
-    for (final (i, line) in lines.indexed) {
-      top += i == 0 ? Space.hairline : Space.xxs;
-      set(line, _how(line));
-    }
-    return top;
-  }
-
   /// The size the role's name is set at, of its style at [scale]: never so
   /// near a sleeper's words that they read as the name.
   double get _nameSize =>
@@ -478,7 +437,7 @@ class _Planner {
     final side = width - x;
     if (!under) {
       final widest = [
-        if (night.lines.isNotEmpty) _wide(night.label, StepWords.label),
+        if (night.lines.isNotEmpty) _wide(night.label!, StepWords.label),
         for (final line in night.lines)
           _words(line, _how(line)).widestWord.ceilToDouble(),
       ].fold(0.0, math.max);
@@ -505,32 +464,6 @@ class _Planner {
     return (placed, math.max(portrait, end));
   }
 
-  /// A small card at the left, level with the heading of the words beside it.
-  /// The ribbon on a card that dies is clear of the row over it.
-  (List<Placed>, double) _row(
-    CardPiece card,
-    String label,
-    List<String> lines,
-  ) {
-    final size = _cardSize(card.label, dead: card.dead);
-    final top = card.dead
-        ? math.max(
-            0.0,
-            RoleStepsPlan.ribbonOver.dy + RoleStepsPlan.ribbonClear - type.gap,
-          )
-        : 0.0;
-    final left =
-        _cardSize(RoleCopy.player, dead: true).width +
-        RoleStepsPlan.ribbonOver.dx +
-        math.min(type.gap, Space.sm);
-    final words = <Placed>[];
-    final end = _part(words, label, lines, Offset(left, top), width - left);
-    return (
-      [PlacedPiece(Offset(0, top) & size, card), ...words],
-      math.max(end, top + size.height),
-    );
-  }
-
   /// The whole with the portrait [p] wide. A [probe] is only asked how tall it
   /// is, so its lines are not balanced.
   RoleStepsPlan? _draw(
@@ -545,20 +478,26 @@ class _Planner {
     final act = _act(wide, under: under, force: force);
     if (act == null) return null;
     final morning = <Placed>[];
-    final morningTall = _part(
-      morning,
-      text.morning.label,
-      text.morning.lines,
-      Offset.zero,
-      width,
-    );
     final parts = [
       _head(),
-      act,
+      if (!text.past) act,
       if (text.vote case final vote?)
         _row(RoleSteps.voteCard, vote.label, vote.lines),
       _row(steps.winCard, text.wins.label, text.wins.lines),
-      (morning, morningTall),
+      if (text.past) ...[
+        act,
+        _since(text.morning.lines),
+      ] else
+        (
+          morning,
+          _part(
+            morning,
+            text.morning.label,
+            text.morning.lines,
+            Offset.zero,
+            width,
+          ),
+        ),
     ];
     final least =
         parts.fold(0.0, (sum, part) => sum + part.$2) +
@@ -574,7 +513,8 @@ class _Planner {
       placed.addAll([for (final one in part) one.down(top)]);
       top += tall + gap;
     }
-    if (text.vote != null && !under) {
+    // Once the night is over the vote stands over the portrait: no thread.
+    if (text.vote != null && !under && !text.past) {
       final from = placed.whereType<PlacedPortrait>().single.at;
       final to = placed
           .whereType<PlacedPiece>()

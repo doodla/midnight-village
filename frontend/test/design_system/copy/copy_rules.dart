@@ -130,6 +130,10 @@ const bannedKept = <String>{
   RoleCopy.lookedLast,
 };
 
+/// The one line with a "!", decided on 25 December 2026: the Insomniac's card
+/// was swapped, on My night's slip and the card after the night.
+final shoutKept = <String>{'${NightStoryCopy.changed}'};
+
 /// Rule 9: the one question.
 const onlyQuestion = 'Who dies today?';
 
@@ -171,7 +175,7 @@ List<String> lineViolations(
   for (final s in sentences(line))
     if (!onRoleCard && wordCount(s) > sentenceMax)
       '"$s" is a sentence of ${wordCount(s)} words (at most $sentenceMax)',
-  if (line.contains('!')) '"$line" has a "!"',
+  if (line.contains('!') && !shoutKept.contains(line)) '"$line" has a "!"',
   if (line.contains('?') &&
       line != onlyQuestion &&
       !questionKept.contains(line))

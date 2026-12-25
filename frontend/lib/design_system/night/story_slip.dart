@@ -57,7 +57,6 @@ class StorySlip extends StatelessWidget {
   /// one column, so the words after them line up.
   static const _mark = 36.0;
   static const _markGap = Space.md;
-  static const _arrows = Size(22, 20);
 
   static const _tightPadding = EdgeInsets.fromLTRB(
     Space.lg,
@@ -116,7 +115,7 @@ class StorySlip extends StatelessWidget {
           _rule +
           (story.wins.mayHaveMoved
               ? math.max(
-                  _arrows.height,
+                  SwapArrows.besideWords.height,
                   tall(words.since, room - _mark - _markGap),
                 )
               : tall(words.since, room));
@@ -174,7 +173,10 @@ class StorySlip extends StatelessWidget {
           SizedBox(height: gaps.rule),
           if (story.wins.mayHaveMoved)
             row(
-              CustomPaint(painter: SwapArrows(ink), size: _arrows),
+              CustomPaint(
+                painter: SwapArrows(ink),
+                size: SwapArrows.besideWords,
+              ),
               words.since,
             )
           else

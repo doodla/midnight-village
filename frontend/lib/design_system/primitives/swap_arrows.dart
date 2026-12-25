@@ -7,6 +7,9 @@ class SwapArrows extends CustomPainter {
 
   final Color ink;
 
+  /// Its size before a line of words.
+  static const besideWords = Size(22, 20);
+
   static const _shaft = 2.0;
   static const _headLong = 6.0;
   static const _headWide = 7.0;

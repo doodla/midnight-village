@@ -11,6 +11,9 @@ abstract final class RoleCopy {
 
   /// [tonight] where no night is being played (03b).
   static const atNight = Words._('At night');
+
+  /// [tonight] once the night is over.
+  static const lastNight = Words._('Last night');
   static const vote = Words._('If the vote kills you');
 
   /// Over a win that is a condition ("A Werewolf dies."), and over one that
@@ -78,6 +81,13 @@ abstract final class RoleCopy {
   static const otherMasons = Words._('The other Masons.');
   static const otherMason = Words._('The other Mason.');
   static const minionUnseen = Words._("They don't see you.");
+
+  // Last night, the same once it is over.
+  static const sawNothing = Words._('You saw nothing.');
+  static const minionWasUnseen = Words._("They didn't see you.");
+  static const otherMasonCenter = Words._(
+    'The other Mason card was in the center.',
+  );
 
   static const hunterVote = Words._('The player you voted for dies too.');
 
@@ -153,9 +163,10 @@ abstract final class RoleCopy {
     'The new one counts.',
   );
 
-  // Where it cannot have, in its place: the mornings' own sentences.
-  static const lookedLast = Words._("It won't change again.");
-  static const nobodyAfter = Words._('Nobody swaps it after you.');
+  // Where it cannot have, in its place.
+  static const lookedLast = Words._("It can't change now.");
+  static const nobodyAfter = Words._('Nobody swapped it after you.');
+  static const nobodySwapped = Words._('No other player could swap your card.');
 
   static const maySwap = Words._(
     'Someone may swap your card. '

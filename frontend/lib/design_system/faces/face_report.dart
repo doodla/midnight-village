@@ -6,17 +6,22 @@ abstract final class FaceReport {
   /// What [result] made of the card of [played], the role this player had the
   /// turn of: dealt, or by a [copy]. The line over the name says what
   /// happened, so it stays true if the card moves later; "You are now" is a
-  /// Doppelganger's while her night goes on, not at the [talk].
+  /// Doppelganger's while her night goes on. [since]: the night is over, and
+  /// whether the card may have moved after ([RoleText.after]); null at night.
   static RoleSteps steps(
     RoleId played,
     NightResult result, {
     CopiedResult? copy,
     Set<RoleId>? inGame,
-    bool talk = false,
+    String? since,
   }) {
-    final text = copy == null
-        ? RoleText.of(played, inGame: inGame)
-        : RoleText.copied(played, inGame: inGame);
+    final talk = since != null;
+    RoleText now(RoleText text) => since == null ? text : text.after(since);
+    final text = now(
+      copy == null
+          ? RoleText.of(played, inGame: inGame)
+          : RoleText.copied(played, inGame: inGame),
+    );
     final over = copy == null
         ? null
         : talk
@@ -46,13 +51,15 @@ abstract final class FaceReport {
       String? unseen,
     }) => RoleSteps(text.tonight(lines), act: act, over: over, unseen: unseen);
     // Another card is hers since: whose copy moved it is said in full.
-    RoleSteps moved(RoleId role, String over, List<StepPiece> act) => RoleSteps(
-      RoleText.taken(
-        role,
-        by: played,
-        copy: copy != null,
-        inGame: inGame,
-      ).tonight(copiedCard),
+    RoleSteps moved(
+      RoleId role,
+      String over,
+      List<StepPiece> act, {
+      String? then,
+    }) => RoleSteps(
+      now(
+        RoleText.taken(role, by: played, copy: copy != null, inGame: inGame),
+      ).tonight([...copiedCard, ?then]),
       act: [...copiedPieces, ...act],
       over: over,
     );
@@ -103,6 +110,19 @@ abstract final class FaceReport {
           'pos': centerName(center).toLowerCase(),
         }),
       ),
+      // Her own card, still hers: the line says whom she copied too.
+      NewCardResult(:final role) when role == own && talk => still(
+        [
+          copy == null
+              ? NightStoryCopy.stayed.fill({'role': played.displayName})
+              : NightStoryCopy.copiedStill.fill({
+                  'copied': copy.name,
+                  'role': RoleText.one(played),
+                }),
+        ],
+        copiedPieces,
+        over: copy == null ? SawCopy.cardNow : null,
+      ),
       NewCardResult(:final role) when role == own => still(
         [
           ...copied,
@@ -111,15 +131,24 @@ abstract final class FaceReport {
         copiedPieces,
         over: over ?? SawCopy.cardNow,
       ),
-      NewCardResult(:final role) => moved(role, SawCopy.cardNow, const []),
+      NewCardResult(:final role) => moved(
+        role,
+        SawCopy.cardNow,
+        const [],
+        then: talk
+            ? NightStoryCopy.changed.fill({'role': role.displayName})
+            : null,
+      ),
       // A Robber who took no card is a Robber, on the Village's side.
       DidNothingResult() when played == RoleId.robber => RoleSteps(
-        RoleText.taken(
-          played,
-          by: played,
-          copy: copy != null,
-          took: false,
-          inGame: inGame,
+        now(
+          RoleText.taken(
+            played,
+            by: played,
+            copy: copy != null,
+            took: false,
+            inGame: inGame,
+          ),
         ).tonight([...copied, ...result.lines]),
         act: const [],
         over: over,

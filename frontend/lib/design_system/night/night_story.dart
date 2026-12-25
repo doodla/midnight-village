@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../copy/copy.dart';
+import '../copy/role_text.dart';
 import '../copy/win_text.dart';
 import '../faces/face_content.dart';
 import '../faces/night_report.dart';
@@ -277,13 +278,10 @@ class NightStory {
         ],
         links: p.links,
         line: p.line,
+        brief: p.brief,
         wins: wins,
         shown: p.shown,
       );
-
-  static String _one(RoleId role) =>
-      (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
-          .fill({'role': role.displayName});
 
   static NightStory _copied(
     StoryCard you,
@@ -303,7 +301,7 @@ class NightStory {
         : tells
         ? _Piece.of(saw, you.role!, base: 1, plays: copy.role, shown: copy.name)
         : null;
-    final role = {'role': _one(copy.role)};
+    final role = {'role': RoleText.one(copy.role)};
     final whom = {'copied': copy.name};
     StoryLine starting(StoryLine start) => switch (then) {
       SeerPlayerResult(:final name) => StoryLine._(NightStoryCopy.copiedSaw, {
@@ -338,8 +336,8 @@ class NightStory {
       }),
       _ => switch (saw) {
         NewCardResult(role: final now) when now != you.role => StoryLine._(
-          NightStoryCopy.copiedNow,
-          {...whom, 'role': now.displayName},
+          NightStoryCopy.changed,
+          {'role': now.displayName},
         ),
         NewCardResult() => StoryLine._(NightStoryCopy.copiedStill, {
           ...whom,
@@ -348,16 +346,26 @@ class NightStory {
         _ => StoryLine._(NightStoryCopy.copied, {...whom, ...role}),
       },
     };
+    final line = starting(StoryLine._(NightStoryCopy.startBecame, role));
     return NightStory._(
       rows: [
         [you, copied],
         ...?picture?.rows,
       ],
       links: [look, ...?picture?.links],
-      line: starting(StoryLine._(NightStoryCopy.startBecame, role)),
-      inChips: starting(
-        StoryLine._(NightStoryCopy.startCopied, {...whom, ...role}),
-      ),
+      line: line,
+      inChips: switch (saw) {
+        NewCardResult(role: final now) when now != you.role => StoryLine._(
+          NightStoryCopy.both,
+          {
+            'first': StoryLine._(NightCopy.copied, {'name': copy.name}),
+            'then': line,
+          },
+        ),
+        _ => starting(
+          StoryLine._(NightStoryCopy.startCopied, {...whom, ...role}),
+        ),
+      },
       brief: switch (then) {
         // The chips are the Werewolves she saw.
         MinionResult(:final names) when names.isNotEmpty => StoryLine._(
@@ -374,11 +382,20 @@ class NightStory {
 /// What one result adds under your card: its rows (from row [base]), the
 /// threads from your card, and its own sentence.
 class _Piece {
-  const _Piece(this.rows, this.links, this.line, {this.shown = false});
+  const _Piece(
+    this.rows,
+    this.links,
+    this.line, {
+    this.brief,
+    this.shown = false,
+  });
 
   final List<List<StoryCard>> rows;
   final List<StoryLink> links;
   final StoryLine line;
+
+  /// [NightStory.brief], where the line has a shorter form.
+  final StoryLine? brief;
 
   /// [NightStory.shown].
   final bool shown;
@@ -471,9 +488,10 @@ class _Piece {
           ],
         ],
         each(StoryLinkKind.look, 1),
-        StoryLine._(role == dealt ? NightStoryCopy.still : NightStoryCopy.now, {
-          'role': role.displayName,
-        }),
+        StoryLine._(
+          role == dealt ? NightStoryCopy.stayed : NightStoryCopy.changed,
+          {'role': role.displayName},
+        ),
       ),
       SwappedResult(:final a, :final b) => _Piece(
         [
@@ -514,7 +532,7 @@ class _Piece {
           if (look case (final i, final role)) _center({i: role}),
         ],
         [if (look case (final i, _)) _link(StoryLinkKind.look, base, i)],
-        StoryLine._(NightStoryCopy.onlyWerewolf),
+        StoryLine._(NightStoryCopy.wasOnlyWerewolf),
       ),
       MinionResult(:final names) when names.isEmpty => _Piece(
         const [],
@@ -535,7 +553,11 @@ class _Piece {
       MasonsResult(:final names) when names.isEmpty => _Piece(
         const [],
         const [],
-        StoryLine._(NightStoryCopy.onlyMason),
+        StoryLine._(NightStoryCopy.both, {
+          'first': StoryLine._(NightStoryCopy.wasOnlyMason),
+          'then': StoryLine._(RoleCopy.otherMasonCenter),
+        }),
+        brief: StoryLine._(NightStoryCopy.wasOnlyMason),
       ),
       MasonsResult(:final names) => switch (team(names, RoleId.mason)) {
         (final rows, final links) => _Piece(

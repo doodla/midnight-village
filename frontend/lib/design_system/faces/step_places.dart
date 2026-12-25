@@ -77,6 +77,14 @@ final class PlacedThread extends Placed {
   Placed down(double by) => PlacedThread(at.translate(0, by));
 }
 
+/// The swap's arrows before the words that the card may have moved.
+final class PlacedArrows extends Placed {
+  const PlacedArrows(super.at);
+
+  @override
+  Placed down(double by) => PlacedArrows(at.translate(0, by));
+}
+
 /// The type a card is set in: the skin's styles, the gap between its parts,
 /// the least width of the art on its small cards, on one with its name beside
 /// it and on the three in the center, the moon, and the paper round a small

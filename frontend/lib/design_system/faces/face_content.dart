@@ -281,7 +281,7 @@ final class LoneWerewolfResult extends NightResult {
 
   @override
   List<String> get lines => [
-    NightStoryCopy.onlyWerewolf,
+    NightStoryCopy.wasOnlyWerewolf,
     if (look case (final index, final role))
       SawCopy.centerLook.fill({
         'pos': centerName(index),
@@ -323,7 +323,7 @@ final class MasonsResult extends NightResult {
   @override
   List<String> get lines => [
     names.isEmpty
-        ? NightStoryCopy.onlyMason
+        ? NightStoryCopy.wasOnlyMason
         : SawCopy.masons.fill({'names': nameList(names)}),
   ];
 
@@ -421,15 +421,28 @@ class FaceContent {
   /// under the result of a turn just taken reads as wrong. Once the server has
   /// told this phone something ([saw]: its team when it woke, or what its turn
   /// showed or did), the card says that and no longer what to do
-  /// ([FaceReport]); a lone Werewolf, by its prompt, is alone.
+  /// ([FaceReport]); a lone Werewolf, by its prompt, is alone. [since]: the
+  /// night is over ([RoleText.after]).
   factory FaceContent.nightYou({
     required RoleId dealt,
     required NightPrompt prompt,
     NightResult? saw,
     Set<RoleId>? inGame,
+    String? since,
   }) => FaceContent([
     FacePage.role(switch (saw) {
-      final result? => FaceReport.steps(dealt, result, inGame: inGame),
+      final result? => FaceReport.steps(
+        dealt,
+        result,
+        inGame: inGame,
+        since: since,
+      ),
+      null when since != null => _toldNothing(
+        dealt,
+        RoleText.of(dealt, inGame: inGame),
+        since,
+        inGame: inGame,
+      ),
       null when prompt == NightPrompt.loneWerewolf => const FaceTeam.werewolves(
         [],
       ).steps(RoleText.of(dealt, inGame: inGame)),
@@ -441,17 +454,18 @@ class FaceContent {
   /// back: the card of the role she is now, "You are now" over its name. Once
   /// her turn has shown or done something ([saw]: window 2's result, else her
   /// follow-up's) it says that, and whom she copied ([FaceReport]); until then
-  /// whom is said only when she did not pick them. [talk]: the night is over,
-  /// and the line over the name is whom she copied.
+  /// whom is said only when she did not pick them. [since]: the night is over
+  /// ([RoleText.after]), and the line over the name is whom she copied.
   factory FaceContent.became(
     CopiedResult look,
     NightPrompt prompt, {
     NightResult? saw,
     Set<RoleId>? inGame,
-    bool talk = false,
+    String? since,
   }) {
     final result = saw ?? look.followUp;
     final text = RoleText.copied(look.role, inGame: inGame);
+    final talk = since != null;
     final over = talk
         ? SawCopy.youCopied.fill({'name': look.name})
         : NightCopy.youAreNow;
@@ -461,7 +475,14 @@ class FaceContent {
         result,
         copy: look,
         inGame: inGame,
-        talk: talk,
+        since: since,
+      ),
+      null when since != null => _toldNothing(
+        look.role,
+        text,
+        since,
+        copy: look,
+        inGame: inGame,
       ),
       null when prompt == NightPrompt.loneWerewolf => const FaceTeam.werewolves(
         [],
@@ -478,6 +499,32 @@ class FaceContent {
     return FaceContent([
       FacePage.role(look.chose || said ? steps : steps.also(copied)),
     ]);
+  }
+
+  /// The card after the night of [played], whose turn told this phone nothing:
+  /// it slept, or did nothing. A Doppelganger slept too, but had seen a card.
+  static RoleSteps _toldNothing(
+    RoleId played,
+    RoleText text,
+    String since, {
+    CopiedResult? copy,
+    Set<RoleId>? inGame,
+  }) {
+    if (!text.sleeps) {
+      return FaceReport.steps(
+        played,
+        const DidNothingResult._(),
+        copy: copy,
+        inGame: inGame,
+        since: since,
+      );
+    }
+    final after = text.after(since);
+    return RoleSteps(
+      copy == null ? after : after.tonight(const [NightCopy.slept]),
+      act: RoleSteps.actOf(played),
+      over: copy == null ? null : SawCopy.youCopied.fill({'name': copy.name}),
+    );
   }
 
   /// 08's My night: what window 2 told this phone first (the page most

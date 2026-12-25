@@ -28,18 +28,19 @@ class FaceTeam {
   final List<String> names;
   final bool withYou;
 
-  /// What the card says first under "Tonight" when there are none.
-  String? get alone => names.isNotEmpty
+  /// What the card says first under "Tonight", or once the night is [past],
+  /// when there are none.
+  String? alone({bool past = false}) => names.isNotEmpty
       ? null
       : !withYou
       ? SawCopy.noWerewolves
       : role == RoleId.mason
-      ? NightStoryCopy.onlyMason
-      : NightStoryCopy.onlyWerewolf;
+      ? (past ? NightStoryCopy.wasOnlyMason : NightStoryCopy.onlyMason)
+      : (past ? NightStoryCopy.wasOnlyWerewolf : NightStoryCopy.onlyWerewolf);
 
-  /// The words under "Tonight" once the picture names the others.
-  String get _short => switch (names.length) {
-    _ when !withYou => RoleCopy.minionUnseen,
+  /// The words there once the picture names the others.
+  String _short({required bool past}) => switch (names.length) {
+    _ when !withYou => past ? RoleCopy.minionWasUnseen : RoleCopy.minionUnseen,
     1 when role == RoleId.mason => RoleCopy.otherMason,
     1 => RoleCopy.otherWerewolf,
     _ when role == RoleId.mason => RoleCopy.otherMasons,
@@ -55,9 +56,18 @@ class FaceTeam {
     CenterPiece? center,
     List<String>? saw,
   }) {
-    if (alone case final nobody?) {
+    final past = text.past;
+    if (alone(past: past) case final nobody?) {
       return RoleSteps(
-        saw == null ? text.answered(nobody) : text.tonight([nobody, ...saw]),
+        past
+            ? text.tonight([
+                nobody,
+                if (withYou && role == RoleId.mason) RoleCopy.otherMasonCenter,
+                ...?saw,
+              ])
+            : saw == null
+            ? text.answered(nobody)
+            : text.tonight([nobody, ...saw]),
         over: over,
         act: [
           // Nothing looked at is nothing to picture once the turn is over.
@@ -69,7 +79,7 @@ class FaceTeam {
       );
     }
     return RoleSteps(
-      text.tonight([_short]),
+      text.tonight([_short(past: past)]),
       over: over,
       told: spoken,
       act: [
@@ -82,7 +92,7 @@ class FaceTeam {
   /// What a screen reader says of it: "Werewolves: You, Ida.", or that
   /// there is nobody ([alone]).
   String get spoken =>
-      alone ??
+      alone() ??
       SpokenCopy.team.fill({
         'team': label,
         'names': nameList([if (withYou) NightCopy.you, ...names]),

@@ -7,6 +7,7 @@ import '../copy/role_text.dart';
 import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../primitives/fit_line.dart';
+import '../primitives/swap_arrows.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import '../skin/werewolf_portrait.dart';
@@ -16,6 +17,7 @@ import 'step_places.dart';
 import 'step_rows.dart';
 
 part 'role_steps_planner.dart';
+part 'step_words_rows.dart';
 
 /// Where everything on a role's card goes (`RoleStepsCard` draws it), from the
 /// words as they measure, kept ([KeptMeasures]) from when the card was dealt.

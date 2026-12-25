@@ -78,23 +78,26 @@ class NightReport {
 
   /// "You" on the board for [prompt]: once the Doppelganger's look is back,
   /// for the rest of the night, the role she is now; else the prompt. [talk]:
-  /// the same card once the night is over, where her card may have moved
-  /// since: it says whom she copied, not who she is now.
+  /// the same card once the night is over: how it wins first, then what
+  /// happened last night, and whether the card may have moved since, in My
+  /// night's own words ([wins]).
   FaceContent you(ChoosePrompt prompt, {bool talk = false}) {
-    final told = prompt.window == 2 ? saw : null;
+    final told = prompt.window == 2 || talk ? saw : null;
+    final since = talk ? _since : null;
     return switch (windowOne) {
       final CopiedResult look => FaceContent.became(
         look,
         prompt.kind,
         saw: told,
         inGame: inGame,
-        talk: talk,
+        since: since,
       ),
       _ => FaceContent.nightYou(
         dealt: dealt,
         prompt: prompt.kind,
         saw: told,
         inGame: inGame,
+        since: since,
       ),
     };
   }
@@ -151,24 +154,30 @@ class NightReport {
     };
   }
 
+  CopiedResult? get _copy => switch (windowOne) {
+    final CopiedResult copied => copied,
+    _ => null,
+  };
+
+  /// The result that moved or showed this player's own card.
+  NightResult? get _moved => [?saw, ?_copy?.followUp]
+      .where((r) => r is RobbedResult || r is DrunkResult || r is NewCardResult)
+      .firstOrNull;
+
+  /// Whether the card may have moved after this player's turn.
+  String get _since => RoleText.since(
+    by: _copy?.role ?? dealt,
+    copy: _copy != null,
+    took: _moved is RobbedResult,
+    inGame: inGame,
+  );
+
   /// How this player wins, by the last card they know they have.
   WinText get wins {
-    final copy = switch (windowOne) {
-      final CopiedResult copied => copied,
-      _ => null,
-    };
+    final copy = _copy;
     final played = copy?.role ?? dealt;
-    final act = [?saw, ?copy?.followUp]
-        .where(
-          (r) => r is RobbedResult || r is DrunkResult || r is NewCardResult,
-        )
-        .firstOrNull;
-    final since = RoleText.since(
-      by: played,
-      copy: copy != null,
-      took: act is RobbedResult,
-      inGame: inGame,
-    );
+    final act = _moved;
+    final since = _since;
     WinText holding(RoleId role) =>
         WinText.holding(role, inGame: inGame, since: since);
     return switch (act) {

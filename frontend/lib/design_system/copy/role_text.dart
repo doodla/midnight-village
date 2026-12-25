@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart';
 import '../models/role.dart';
 import 'copy.dart';
 
-/// One step of a role's text: its [label] ("Tonight", "You win if") and its
-/// [lines], one per case.
+/// One step of a role's text: its [label] ("Tonight", "You win if"; null: the
+/// lines stand alone) and its [lines], one per case.
 @immutable
 class RolePart {
   const RolePart(this.label, this.lines);
 
-  final String label;
+  final String? label;
   final List<String> lines;
 }
 
@@ -126,6 +126,23 @@ class RoleText {
   RoleText tonight(List<String> lines) =>
       _nightAs(RolePart(night.label, lines));
 
+  /// The same once the night is over: "Last night" and what a role that was
+  /// told nothing did then, after how it wins; and, for the morning, [since]:
+  /// whether the card may have moved after its turn ([RoleText.since]).
+  RoleText after(String since) => RoleText._(
+    role,
+    night: RolePart(
+      RoleCopy.lastNight,
+      sleeps
+          ? const [NightCopy.slept, RoleCopy.sawNothing]
+          : const [SawCopy.didNothing],
+    ),
+    vote: vote,
+    wins: wins,
+    morning: RolePart(null, [since]),
+    taken: taken,
+  );
+
   /// The same once the night has answered the question in its words ("Alone?",
   /// "None?"): the [answer], and of those words only what follows the
   /// question. A role that is asked nothing there has the answer alone.
@@ -193,8 +210,10 @@ class RoleText {
     _ => maySwap(by, inGame),
   };
 
-  /// What My night says of the card since that turn, by [maySwapAfter]: to
-  /// ask around, or why there is no need to.
+  /// What My night, and the card after the night, say of the card since that
+  /// turn, by [maySwapAfter]: to ask around, or why there is no need to. Of a
+  /// Robber's new card only that nobody moved it after him: a Doppelganger who
+  /// copied the Robber may have taken it before.
   static String since({
     required RoleId by,
     bool copy = false,
@@ -205,7 +224,8 @@ class RoleText {
       : switch (by) {
           RoleId.insomniac => RoleCopy.lookedLast,
           RoleId.drunk => RoleCopy.nobodyAfter,
-          _ => RoleCopy.nobodySwaps,
+          RoleId.robber when took => RoleCopy.nobodyAfter,
+          _ => RoleCopy.nobodySwapped,
         };
 
   /// Whether a card in the set is on the Werewolf team.
@@ -246,7 +266,7 @@ class RoleText {
 
   final RoleId role;
 
-  /// "Tonight" ("At night" on the sheet).
+  /// "Tonight" ("At night" on the sheet, "Last night" once it is over).
   final RolePart night;
 
   /// "If the vote kills you": the Hunter's alone.
@@ -255,17 +275,26 @@ class RoleText {
   /// "You win if", or "You win".
   final RolePart wins;
 
-  /// "By morning".
+  /// "By morning"; once the night is over, a line with no label.
   final RolePart morning;
+
+  /// The night is over ([after]).
+  bool get past => night.label == RoleCopy.lastNight;
 
   /// Whether the card was taken or found tonight ([RoleText.taken]).
   final bool taken;
 
   /// The steps, in reading order.
-  List<RolePart> get parts => [night, ?vote, wins, morning];
+  List<RolePart> get parts =>
+      past ? [?vote, wins, night, morning] : [night, ?vote, wins, morning];
+
+  /// "a Seer", "an Insomniac": more than one player may be it.
+  static String one(RoleId role) =>
+      (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
+          .fill({'role': role.displayName});
 
   /// A role with nothing to do at night: its card says so large, under a moon.
-  bool get sleeps => night.lines.first == RoleCopy.sleep;
+  bool get sleeps => night.lines.firstOrNull == RoleCopy.sleep;
 
   /// The role's tag: its team, as the card in hand would play it, never the
   /// role's own name.
@@ -287,7 +316,7 @@ class RoleText {
   /// label and lines.
   List<String> get lines => [
     tag,
-    for (final part in parts) ...[part.label, ...part.lines],
+    for (final part in parts) ...[?part.label, ...part.lines],
   ];
 
   /// A team's tag on the end board, from the server's `team`.

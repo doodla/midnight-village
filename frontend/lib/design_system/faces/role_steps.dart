@@ -218,10 +218,15 @@ class RoleSteps {
   List<String> get spoken => [
     ?over,
     ...unseen == null ? [role.displayName, text.tag] : [unseen!],
-    if (text.night.lines.isNotEmpty || told != null) text.night.label,
-    ?told,
-    ...text.night.lines,
-    for (final part in text.parts.skip(1)) ...[part.label, ...part.lines],
+    for (final part in text.parts)
+      if (part != text.night) ...[
+        ?part.label,
+        ...part.lines,
+      ] else if (part.lines.isNotEmpty || told != null) ...[
+        part.label!,
+        ?told,
+        ...part.lines,
+      ],
   ];
 
   @override

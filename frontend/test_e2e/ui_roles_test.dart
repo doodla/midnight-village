@@ -281,6 +281,10 @@ Map<String, Object> _wire(LiveTable t, ReferenceGame g, _Pick pick) =>
       _ => throw ArgumentError(pick),
     };
 
+/// The card the last look of an Insomniac, dealt or copied, found.
+String? _ownCard(List<ExpectedView> views) =>
+    views.where((v) => v.kind == 'own_card').firstOrNull?.value as String?;
+
 /// The words My night's story shows for what [seat] did and saw in the
 /// game: its one sentence and the cards it shows face up (never what was done
 /// to the seat).
@@ -319,6 +323,9 @@ List<String> _learned(ReferenceGame g, int seat) {
           ...c,
           'pos': NightCopy.center[picks.single.$2!].toLowerCase(),
         }),
+      'Insomniac' when _ownCard(views) != dealt => NightStoryCopy.changed.fill({
+        'role': _ownCard(views)!,
+      }),
       // Copied, and nothing to do at once: at least what she copied.
       _ => 'You copied $copied',
     };
@@ -346,9 +353,9 @@ List<String> _learned(ReferenceGame g, int seat) {
           }),
         ],
         ('own_card', final String role) => [
-          (role == dealt ? NightStoryCopy.still : NightStoryCopy.now).fill({
-            'role': role,
-          }),
+          (role == dealt ? NightStoryCopy.stayed : NightStoryCopy.changed).fill(
+            {'role': role},
+          ),
         ],
         ('saw_center', final List<dynamic> seen) => [
           if (dealt == 'Seer') NightStoryCopy.seerCenter,
@@ -358,13 +365,18 @@ List<String> _learned(ReferenceGame g, int seat) {
           if (dealt == 'Minion')
             SawCopy.noWerewolves
           else
-            NightStoryCopy.onlyWerewolf,
+            NightStoryCopy.wasOnlyWerewolf,
         ],
         ('werewolves', final List<dynamic> wolves) => [
           'the Werewolf',
           for (final i in wolves) g.players[i as int],
         ],
-        ('masons', []) => [NightStoryCopy.onlyMason],
+        ('masons', []) => [
+          NightStoryCopy.both.fill({
+            'first': NightStoryCopy.wasOnlyMason,
+            'then': RoleCopy.otherMasonCenter,
+          }),
+        ],
         ('masons', final List<dynamic> masons) => [
           'the Masons.',
           for (final i in masons) g.players[i as int],

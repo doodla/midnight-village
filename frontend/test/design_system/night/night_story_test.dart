@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_story.dart';
@@ -172,7 +173,9 @@ void main() {
         expect(copy.label, record.copiedName);
         expect(copy.role?.canonical, record.copiedRole);
         expect(
-          story.line.text,
+          // A changed card is the news; whom she copied is said where her own
+          // card is not drawn.
+          (record.foundChanged ? story.inChips : story.line).text,
           startsWith(
             record.copyWentOn
                 ? 'You became ${_one(record.copiedRole!)}'
@@ -267,7 +270,7 @@ void main() {
       expect(now(kept).role, RoleId.doppelganger);
 
       final moved = story('Seer');
-      expect(moved.line.text, 'You copied $name; your card now: Seer.');
+      expect(moved.line.text, 'Swapped! You are now the Seer.');
       expect(now(moved).face, RoleId.seer);
       expect(now(moved).role, RoleId.seer);
     });
@@ -352,7 +355,13 @@ void main() {
         final story = _story(night);
         final record = _record(night);
         final text = story.line.text;
-        expect(RegExp(r'[.!?](\s|$)').allMatches(text), hasLength(1));
+        final two =
+            record.foundChanged || text.startsWith(NightStoryCopy.wasOnlyMason);
+        expect(
+          RegExp(r'[.!?](\s|$)').allMatches(text),
+          hasLength(two ? 2 : 1),
+          reason: '"Swapped!", and where the other Mason card was, stand alone',
+        );
         expect(text, endsWith('.'));
         for (final name in record.sentenceNames) {
           expect(_says(text, name), isTrue, reason: '$name in "$text"');

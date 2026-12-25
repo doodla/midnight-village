@@ -169,6 +169,9 @@ void main() {
           expect(steps.unseen, endsWith('card, unseen.'));
         case NewCardResult(:final role) when role != RoleId.doppelganger:
           expect(steps.over, SawCopy.cardNow);
+        case NewCardResult():
+          expect(steps.over, isNull, reason: 'the line says whom she copied');
+          expect(steps.text.night.lines, ['$said and are still an Insomniac.']);
         default:
           expect(steps.over, said, reason: role.name);
           expect(steps.text.night.lines, isNot(contains('$said.')));

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../primitives/screen_frame.dart';
+import '../primitives/swap_arrows.dart';
 import '../primitives/tag_chip.dart';
 import '../skin/skin.dart';
 import 'role_steps.dart';
@@ -13,8 +14,9 @@ import 'step_pictures.dart';
 /// A role's card as picture steps, the one drawing of it on 04, "You" at
 /// night and the role sheet (03b): the name and its team, the player's own
 /// card with what it does tonight pictured beside it, then a small card and
-/// words for how it wins, and what is true by morning. Every role has the same
-/// places. [RoleStepsPlan] says where; this draws it, on the paper it is given,
+/// words for how it wins, and what is true by morning. Once the night is over
+/// how it wins comes first, and a line whether the card may have moved is last.
+/// Every role has the same places. [RoleStepsPlan] says where; this draws it, on the paper it is given,
 /// in [height] exactly, or as tall as it needs: in [most] where the text is
 /// not large. What does not fit in [height] at the reading floor slides, and
 /// fades at its foot while there is more.
@@ -110,6 +112,8 @@ class RoleStepsCard extends StatelessWidget {
     switch (placed) {
       case PlacedThread():
         return const StepThread();
+      case PlacedArrows():
+        return CustomPaint(painter: SwapArrows(context.ground.text));
       case PlacedPortrait():
         return StepCard(
           steps.unseen == null ? steps.role : null,

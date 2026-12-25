@@ -139,13 +139,17 @@ class NightRecord {
   /// Her copy went on to its own turn in the first window (a pass too).
   bool get copyWentOn => entries.any((e) => e != copy && e.wave == 1);
 
+  /// The Insomniac's last look found another card than the one dealt.
+  bool get foundChanged =>
+      acts.any((e) => e.type == 'insomniac' && e.info['current_role'] != dealt);
+
   /// The names the one sentence must carry: whom she copied, unless her copy
   /// went on (the sentence is then what it did, the picture whom); whom a Seer
   /// looked at or a Robber took from; whom a Troublemaker swapped; and a
   /// team (Werewolves, Masons, the Minion's pack) for a player who was dealt
   /// that role (a Doppelganger's sentence is about her copy).
   List<String> get sentenceNames => [
-    if (!copyWentOn) ?copiedName,
+    if (!copyWentOn && !foundChanged) ?copiedName,
     for (final e in acts) ...[
       if (e.type == 'peek_player' || e.type == 'swap_with_player')
         e.info['target_name'] as String,

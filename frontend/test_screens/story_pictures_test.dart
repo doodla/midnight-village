@@ -1,7 +1,7 @@
 // What a night leaves a player to read, every night and the longest names a
 // table can give it, on the phones and text sizes it must fit whole, at 2x:
 // My night held (08), and in `cards/` "You" held on the night board (06) once
-// the turn is over.
+// the turn is over, and in `after/` the same card once the night is.
 // Run it with `just story-pictures`; it is not part of `just flutter-test`.
 // `just contact-sheet <folder>` makes one sheet of each phone's folder.
 
@@ -25,6 +25,7 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 
 import '../test/helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../test/helpers/pump_skinned.dart';
+import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
 
@@ -69,6 +70,7 @@ void main() {
   for (final MapEntry(key: folder, value: (size, scale)) in _phones.entries) {
     for (final MapEntry(key: name, value: body) in {
       ...allNights,
+      ...joinedNights,
       ...worstNights,
     }.entries) {
       testWidgets('$name, $folder', (tester) async {
@@ -117,32 +119,30 @@ void main() {
         );
         await _save(tester, 'cards/$folder', name);
       });
-      // A Doppelganger's card once the talk is on: whom she copied.
-      if (NightReport.fromMe(body()).became) {
-        testWidgets('$name, the card at the talk, $folder', (tester) async {
-          tester.view.physicalSize = size * _ratio;
-          tester.view.devicePixelRatio = _ratio;
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.view.reset);
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final me = turnOver(body());
-          await pumpSkinned(
-            tester,
-            Center(
-              child: SizedBox(
-                width: HeldFace.widthFor(size.width),
-                child: HeldFace(
-                  page: 0,
-                  content: NightReport.fromMe(
-                    me,
-                  ).you(ChoosePrompt.fromMe(me), talk: true),
-                ),
+      // The same card once the night is over.
+      testWidgets('$name, the card at the talk, $folder', (tester) async {
+        tester.view.physicalSize = size * _ratio;
+        tester.view.devicePixelRatio = _ratio;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final me = turnOver(body());
+        await pumpSkinned(
+          tester,
+          Center(
+            child: SizedBox(
+              width: HeldFace.widthFor(size.width),
+              child: HeldFace(
+                page: 0,
+                content: NightReport.fromMe(
+                  me,
+                ).you(ChoosePrompt.fromMe(me), talk: true),
               ),
             ),
-          );
-          await _save(tester, 'cards/$folder', '$name-talk');
-        });
-      }
+          ),
+        );
+        await _save(tester, 'after/$folder', name);
+      });
     }
   }
 }

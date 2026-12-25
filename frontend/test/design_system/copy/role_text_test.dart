@@ -214,25 +214,12 @@ void main() {
       }
     });
 
-    test("My night's lines on a card that cannot move are the mornings' own "
-        'sentences', () {
-      for (final (line, mornings) in [
-        (
-          RoleCopy.lookedLast,
-          [RoleCopy.insomniacMorning, RoleCopy.copiedInsomniacMorning],
-        ),
-        (RoleCopy.nobodyAfter, [RoleCopy.drunkMorning]),
-        (
-          RoleCopy.nobodySwaps,
-          [
-            RoleCopy.robberMorningUnswapped,
-            RoleCopy.copiedDrunkMorningUnswapped,
-          ],
-        ),
+    test('the longer mornings say that nobody can swap it in one sentence', () {
+      for (final morning in [
+        RoleCopy.robberMorningUnswapped,
+        RoleCopy.copiedDrunkMorningUnswapped,
       ]) {
-        for (final morning in mornings) {
-          expect(morning, contains(line));
-        }
+        expect(morning, contains(RoleCopy.nobodySwaps));
       }
     });
 
