@@ -43,8 +43,9 @@ table its first row opens the table's code, for a friend who comes late.
   nothing. A tap elsewhere and any hold on the board count at once.
 - **What a screen draws over itself is under the sheet too** (a held face, a night result, the card flying to 06): the screens have an
   overlay of their own inside the layer (`Overlay.wrap`). A dialog or a sheet of the screen's is a route, over all of it.
-- **While a face is up the cog is out of sight and takes no press**: every `HoldToReveal` tells `FacesUp`
+- **While a face is up the cog is out of sight and takes no press**: every `HoldToReveal`, and a card carried over from the night's board to the morning (`NightCardOver`), tells `FacesUp`
   (`frontend/lib/design_system/primitives/face_up.dart`). A sheet already open keeps its cog and "Close".
+  A night's card that opens only in the morning lies clear of the foot: the cog stays and answers.
 - **The sheet and the dimming stay under the screen's title and clock**: a screen's title stands in a `ScreenHead`
   (`frontend/lib/design_system/primitives/screen_head.dart`); one with none, or with a face over it
   (`OverHeads`), is dimmed from the top.

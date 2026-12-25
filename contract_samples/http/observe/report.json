@@ -251,6 +251,21 @@
       }
     }
   },
+  "errors": {
+    "summaries_with_any": 1,
+    "by": [
+      {
+        "screen": "vote",
+        "kind": "widgets type",
+        "n": 3
+      },
+      {
+        "screen": "talk",
+        "kind": "async state",
+        "n": 1
+      }
+    ]
+  },
   "stalls": {
     "measured": 1,
     "with_any": 1,
@@ -515,6 +530,21 @@
             "landed": 0
           }
         }
+      },
+      "errors": {
+        "summaries_with_any": 1,
+        "by": [
+          {
+            "screen": "vote",
+            "kind": "widgets type",
+            "n": 3
+          },
+          {
+            "screen": "talk",
+            "kind": "async state",
+            "n": 1
+          }
+        ]
       },
       "stalls": {
         "measured": 1,

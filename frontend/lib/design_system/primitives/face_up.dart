@@ -2,8 +2,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// Round the screens: whether a secret's face is up on one of them (held, or a
-/// result that opened by itself). Every `HoldToReveal` says so, and what is
-/// laid over the screens (the settings' cog) keeps out of its way.
+/// result that opened by itself). Every `HoldToReveal` says so, as does a card
+/// carried over from the night's board to the morning (`NightCardOver`), and
+/// what is laid over the screens (the settings' cog) keeps out of its way.
 class FacesUp extends InheritedWidget {
   const FacesUp({super.key, required this.faces, required super.child});
 

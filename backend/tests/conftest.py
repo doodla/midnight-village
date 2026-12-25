@@ -22,6 +22,9 @@ from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_terminal_summary,
 )
 from tests.seeded_deals import seeded_deals  # noqa: F401  (autouse: an unseeded deal)
+from tests.shared_thread import (  # noqa: F401  (autouse: no socket's leftovers)
+    shared_thread_left_clean,
+)
 from tests.tiers import (  # noqa: F401  (a plain run leaves the slow tiers out)
     pytest_collection_modifyitems,
 )

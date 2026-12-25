@@ -112,7 +112,16 @@ Future<(List<Object>, Rect)> _held(
   return (measured, face);
 }
 
+/// The words of the questions [asked]; a question of another kind as it is.
+List<Object> _wordsOf(List<Object> asked) => [
+  for (final one in asked)
+    if (one case (final SetWords words, _)) words.span.toPlainText() else one,
+];
+
 void main() {
+  // Each test begins with nothing measured, whatever ran before it.
+  setUp(KeptMeasures.clear);
+
   for (final MapEntry(key: phone, value: card) in _cards.entries) {
     for (final text in const [1.0, 1.6, 2.0]) {
       testWidgets('$phone x$text: one text size for every role, never under '
@@ -317,7 +326,8 @@ void main() {
       final shell = await ShellSetup.pump(tester, recordedMe('me_look_stage'));
       await shell.settle(tester);
       final (measured, _) = await _held(tester, find.byType(FaceDownCard), 0.5);
-      expect(measured, isEmpty);
+      // The team's chip, one word; and the button the look has just unlocked.
+      expect(_wordsOf(measured), unorderedEquals([CardCopy.ready, 'Village']));
       await shell.close(tester);
     });
 
@@ -327,6 +337,9 @@ void main() {
     ) async {
       _phone(tester, phone);
       final places = <Rect>{};
+      // The team's chip alone is set out as it is drawn: once a team.
+      final chips = <Object>[];
+      final teams = {for (final role in RoleId.values) RoleText.of(role).tag};
       for (final sample in const [
         'me_choose_prompt_villager',
         'me_choose_prompt_minion',
@@ -340,12 +353,18 @@ void main() {
         await shell.settle(tester);
         for (final at in const [0.2, 0.5, 0.9]) {
           final (measured, face) = await _held(tester, _you, at);
-          expect(measured, isEmpty, reason: '$sample at $at');
+          expect(
+            _wordsOf(measured),
+            anyOf(isEmpty, [isIn(teams)]),
+            reason: '$sample at $at',
+          );
+          chips.addAll(_wordsOf(measured));
           places.add(face);
         }
         await shell.close(tester);
       }
       expect(places, hasLength(1));
+      expect(chips, unorderedEquals(chips.toSet()));
     });
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/perf/perf.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/scene_switcher.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
@@ -14,6 +15,7 @@ import '../../settings/presentation/settings_layer.dart';
 import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
+import 'name_page_join.dart';
 import 'table_code.dart';
 import 'where_am_i_provider.dart';
 
@@ -73,6 +75,9 @@ class HomeGate extends ConsumerWidget {
             _ => HomeGate,
           },
           changeBetween: _crossfade,
+          // Under the web page's own name field the table is simply there: the
+          // page goes as it is drawn, and would show a fade from 01.
+          late: ref.watch(namePageJoinProvider) ? Motion.settle : Duration.zero,
           child: screen,
         ),
       ),
@@ -85,6 +90,8 @@ class HomeGate extends ConsumerWidget {
   /// does on it.
   (BackRule, Object, Widget) _place(WidgetRef ref) {
     final auth = ref.watch(authProvider);
+    // The web page's own name field goes also where no 01 is shown.
+    ref.listen(namePageJoinProvider, (_, _) {});
     // Where this phone sits is held for as long as home is shown: while a way
     // in is on its way 01 is shown on its own (the account made first would
     // swap the shell away), and the read of the seat, which is all that

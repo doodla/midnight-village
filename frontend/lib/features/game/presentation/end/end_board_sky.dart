@@ -6,7 +6,8 @@ part of 'end_board_view.dart';
 /// in with the change's ink. The band shows once the dusk's own stage has
 /// brought its village home ([Motion.duskHome]): until then that stage draws
 /// the village, and from then the band draws it in the same place and size,
-/// the gallows, which only the band has, fading in on the skyline.
+/// the gallows, which only the band has, fading in on the skyline. As the
+/// table comes back ([TableChanges.playAgain]) it goes with the ground.
 class EndSky extends StatelessWidget {
   const EndSky({super.key, required this.width, required this.band});
 
@@ -19,6 +20,7 @@ class EndSky extends StatelessWidget {
     final scope = ChangeScope.maybeOf(context);
     final ink = scope?.ground;
     final dusk = scope?.change?.name == TableChanges.voteEnds.name;
+    final home = scope?.change?.name == TableChanges.playAgain.name;
     final sky = Stack(
       children: [
         Positioned.fill(
@@ -52,10 +54,11 @@ class EndSky extends StatelessWidget {
               : AnimatedBuilder(
                   animation: dusk ? scope!.clock : ink,
                   builder: (context, sky) => Opacity(
-                    opacity:
-                        (dusk
-                            ? scope!.clock.value >= Motion.duskHome.end
-                            : ink.value > 0)
+                    opacity: home
+                        ? ink.value.clamp(0.0, 1.0)
+                        : (dusk
+                              ? scope!.clock.value >= Motion.duskHome.end
+                              : ink.value > 0)
                         ? 1
                         : 0,
                     child: sky,
@@ -137,22 +140,45 @@ class _NightBanner extends StatelessWidget {
   }
 }
 
-/// The banner; in the reveal furled on the roof until its beat.
-Widget _unrolled(
-  BuildContext context,
-  Widget banner, {
-  required double width,
-  required double height,
-  required double restDrop,
-}) {
-  final driver = EndRevealScope.maybeOf(context);
-  return driver == null
-      ? banner
-      : revealUnroll(
-          driver,
-          banner,
-          width: width,
-          height: height,
-          restDrop: restDrop,
-        );
+/// The banner in its place, the screen's title ([ScreenHead]): its [height]
+/// is its words'; in the reveal furled on the roof until its beat.
+class _HungBanner extends StatelessWidget {
+  const _HungBanner({
+    required this.banner,
+    required this.width,
+    required this.height,
+    required this.restDrop,
+  });
+
+  final EndBanner banner;
+  final double width;
+  final double height;
+  final double restDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final driver = EndRevealScope.maybeOf(context);
+    final words = EndRead.banner.part(
+      _NightBanner(
+        day: BannerSlice.sentences(
+          forms: banner.forms,
+          minLines: 2,
+          red: banner.red,
+        ),
+      ),
+    );
+    return LanternEdge(
+      child: ScreenHead(
+        child: driver == null
+            ? words
+            : revealUnroll(
+                driver,
+                words,
+                width: width,
+                height: height,
+                restDrop: restDrop,
+              ),
+      ),
+    );
+  }
 }

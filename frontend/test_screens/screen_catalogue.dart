@@ -104,12 +104,9 @@ class ScreenEntry {
   /// is drawn, not swept again.
   final double textScale;
 
-  /// The first touch puts away what is up, so the own card's touch rule
-  /// (`touchedEntries`) does not run on it: a night board kept past its turn
-  /// (the table has moved on), its result gone and the next screen there as the
-  /// finger lifts (`night_result_at_dawn_test.dart` holds what that touch does);
-  /// this phone's settings open over a board, closed by a touch beside their
-  /// sheet (`test/features/settings/settings_layer_test.dart`).
+  /// This phone's settings are open over the screen, closed by the first touch
+  /// beside their sheet (`test/features/settings/settings_layer_test.dart`):
+  /// the own card's touch rule (`touchedEntries`) does not run on it.
   final bool leavesAtTouch;
 
   /// The `path:line` of each file frame of the call that made this entry, the
@@ -215,17 +212,8 @@ class _AtText {
   final _Pump build;
 }
 
-/// A night board kept past its turn at [scale] (`ScreenEntry.leavesAtTouch`):
-/// done, it waits for the player's touch.
-class _KeptAtDawn {
-  const _KeptAtDawn(this.build, {this.scale = 1});
-
-  final _Pump build;
-  final double scale;
-}
-
-/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain], an
-/// [_AtText] or a [_KeptAtDawn]), each a player screen next to [mock].
+/// A rebuilt screen's states ([states]: suffix to a builder, a [_NoMain] or an
+/// [_AtText]), each a player screen next to [mock].
 List<ScreenEntry> _rebuilt(
   String id,
   String? mock,
@@ -255,15 +243,6 @@ List<ScreenEntry> _rebuilt(
         build: build,
         playerScreen: true,
         textScale: scale,
-      ),
-      _KeptAtDawn(:final build, :final scale) => ScreenEntry(
-        '$id$suffix',
-        mock: mock,
-        build: build,
-        playerScreen: true,
-        sweep: SweepPlan.noMainAction(_done),
-        textScale: scale,
-        leavesAtTouch: true,
       ),
       _ => throw ArgumentError('$id$suffix: not a state: $state'),
     },

@@ -57,6 +57,7 @@ ONE_GONE = " (one gone)"
 
 LOBBY = "/lobbies/{code}/"
 ME = "/onuw/games/{game_id}/me/"
+LEAVE = "/lobbies/{code}/leave/"
 MY_TABLE = "/me/table/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
@@ -172,7 +173,8 @@ class MeteredTable(Table):
         self._staging = False
         outcome: dict[str, int] = {}
         try:
-            with self._measured(f"{method} {path}", outcome):
+            named = " naming its game" if "after_game" in (body or {}) else ""
+            with self._measured(f"{method} {path}{named}", outcome):
                 status, payload = super().request(method, who, path, body, **kwargs)
                 outcome["status"] = status
         finally:
@@ -331,6 +333,13 @@ def _picks(t: Table, names: list[str], seat: int, role: str) -> list[dict[str, A
     return []
 
 
+def _tap(t: MeteredTable, name: str, picks: list[dict[str, Any]]) -> None:
+    """The cards tapped, not confirmed: a line of its own in the ledger."""
+    tag, t.tag = t.tag, " (pick)"
+    t.call("POST", name, ACTION, {"action_type": "pick", "picks": picks, "asked": 1})
+    t.tag = tag
+
+
 def _deck(players: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     for role in [*DEALT[players], *CENTRE[players]]:
@@ -339,7 +348,8 @@ def _deck(players: int) -> dict[str, int]:
 
 
 def play(run: Recording, players: int) -> list[Cost]:
-    """One game at ``players`` seats, from the guests' sign-in to play again."""
+    """One game at ``players`` seats, from the guests' sign-in to play again,
+    two more on it, and two who leave."""
     names = list(NAMES[:players])
     with metered(run) as t:
         for name in names:
@@ -367,13 +377,14 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect(name)
         _reads(t, names)
 
-        # The look stage, then window 2: every phone with a choice chooses.
+        # The look stage, then window 2: every phone with a choice taps, then chooses.
         _everyone(t, names, READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(5)
         for seat, name in enumerate(names):
             if _choose_left(t, name):
                 picks = _picks(t, names, seat, dealt[name])
+                _tap(t, name, picks)
                 t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
         t.clock.advance(10)
         key = f"{t.game_id}:wave:2"
@@ -402,6 +413,9 @@ def play(run: Recording, players: int) -> list[Cost]:
         _doppelganger_hand(t, names)
         t.tag = ONE_GONE
         _hand_with_one_gone(t, names)
+        t.tag = ""
+        t.call("POST", names[-1], LEAVE)
+        t.call("POST", names[-2], LEAVE, {"after_game": t.game_id})
         return t.costs
 
 
@@ -468,7 +482,8 @@ def _hand_with_one_gone(t: MeteredTable, names: list[str]) -> None:
         t.fire(f"{t.game_id}:grace:{t.pid(gone)}")
         _reads(t, here)
 
-    t.call("POST", names[0], "/lobbies/{code}/play-again/")
+    over = {"after_game": t.game_id}
+    t.call("POST", names[0], "/lobbies/{code}/play-again/", over)
     deck = {"deck": "custom", "roles": _deck(players), "discussion_seconds": 240}
     t.call("PATCH", names[0], LOBBY, {"settings": deck})
     t.clock.advance(30)

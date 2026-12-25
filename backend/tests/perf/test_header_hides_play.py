@@ -1,4 +1,5 @@
-"""The live ``Server-Timing`` header says nothing about other players' hidden play.
+"""The live headers say nothing about other players' hidden play: ``Server-Timing``,
+and ``Server-Now``, the time the request arrived.
 
 The rule: nothing in an answer, body or header, may vary with game state the caller
 cannot see. The host's answers are compared under two games that differ only in
@@ -7,6 +8,9 @@ at a card, or she copies a Villager and does nothing. With the header's detail o
 the host's "move on" in window 1 makes one more round trip in the first game (her
 follow-up is written), so the counts would tell; live (detail off) every answer the
 host gets must carry the same header but for the rounded time.
+
+``Server-Now`` is held to the same two games with a clock that every query moves on:
+the first game's longer work ends later, and the header must not say so.
 """
 
 from __future__ import annotations
@@ -14,12 +18,14 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from django.db import connection
 from django.test import override_settings
 
 import pytest
 
+from apps.core import server_timing
 from apps.core.models import ScheduledTimer
-from tests.contract.recorder import Recording, Table, recording
+from tests.contract.recorder import START, Recording, Table, recording
 
 pytestmark = [pytest.mark.django_db, pytest.mark.uses_timers]
 
@@ -55,6 +61,31 @@ class HostsHeaders(Table):
         return status, body
 
 
+class SlowWork(HostsHeaders):
+    """The clock is held when a request arrives, each query of its work takes
+    ``QUERY_SECONDS`` on it, and the next request arrives at a time of its own."""
+
+    QUERY_SECONDS = 0.3
+    told: list[tuple[str, str]]  # the host's requests and their Server-Now
+    ended: list[float]  # how long after the arrival each one's work ended
+
+    def request(self, method: str, who: str, path: str, *args: Any, **kw: Any):
+        arrived = self.clock.now
+
+        def slow(execute: Any, *query: Any) -> Any:
+            if server_timing.waited() is not None:  # the server's work, not the test's
+                self.clock.advance(self.QUERY_SECONDS)
+            return execute(*query)
+
+        with connection.execute_wrapper(slow):
+            status, body = super().request(method, who, path, *args, **kw)
+        if who == "Ana":
+            self.told.append((f"{method} {path}", self.last_response["Server-Now"]))
+            self.ended.append((self.clock.now - arrived).total_seconds())
+        self.clock.now = arrived
+        return status, body
+
+
 def _choose(t: Table, who: str, picks: list[dict[str, Any]]) -> None:
     t.call("POST", who, ACTION, {"action_type": "choose", "picks": picks})
 
@@ -63,9 +94,9 @@ def _player(t: Table, name: str) -> dict[str, Any]:
     return {"player_id": t.pid(name)}
 
 
-def _host_headers(run: Recording, copies: str) -> list[tuple[str, str]]:
-    """One game; the Doppelganger copies ``copies``'s card. The host's headers."""
-    t = HostsHeaders(
+def _game[T: HostsHeaders](run: Recording, copies: str, table: type[T]) -> T:
+    """One game; the Doppelganger copies ``copies``'s card. The table, played."""
+    t = table(
         run.recorder,
         run.clock,
         run.layer,
@@ -75,6 +106,8 @@ def _host_headers(run: Recording, copies: str) -> list[tuple[str, str]]:
     )
     t.seen = []
     t.chooses = []
+    if isinstance(t, SlowWork):
+        t.told, t.ended = [], []
     for name in NAMES:
         t.guest(name)
     t.call("POST", "Ana", "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
@@ -123,6 +156,11 @@ def _host_headers(run: Recording, copies: str) -> list[tuple[str, str]]:
         target = t.pid(NAMES[(index + 1) % len(NAMES)])
         t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
     t.call("GET", "Ana", "/onuw/games/{game_id}/results/")
+    return t
+
+
+def _host_headers(run: Recording, copies: str) -> list[tuple[str, str]]:
+    t = _game(run, copies, HostsHeaders)
     _CHOOSES[copies] = t.chooses
     return t.seen
 
@@ -177,3 +215,15 @@ def test_with_detail_the_hosts_move_on_would_tell_what_she_did(
 
     assert [what for what, _ in looked] == [what for what, _ in idle]
     assert _without_times(looked) != _without_times(idle)
+
+
+def test_the_time_told_is_the_arrival_whatever_the_work_then_took(
+    django_capture_on_commit_callbacks: Any,
+) -> None:
+    with recording(django_capture_on_commit_callbacks) as run:
+        looked = _game(run, "Cleo", SlowWork)
+        run.clock.now = START
+        idle = _game(run, "Ana", SlowWork)
+
+    assert looked.ended != idle.ended  # the case is a real one: her play costs time
+    assert looked.told == idle.told
