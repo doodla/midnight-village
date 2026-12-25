@@ -39,6 +39,10 @@ Future<void> _atZero(
 Future<void> pumpMomentLeft(WidgetTester tester) =>
     _atZero(tester, sheet.recordedMe('me_choose_prompt_seer'));
 
+/// 06 at 0 on a phone with nothing to choose: "Who's with you?" stays.
+Future<void> pumpMomentLeftSleeper(WidgetTester tester) =>
+    _atZero(tester, sheet.recordedMe('me_choose_prompt_villager'));
+
 /// 06 at 0 on the Troublemaker's phone, one of her two tapped.
 Future<void> pumpMomentLeftOneOfTwo(WidgetTester tester) => _atZero(
   tester,

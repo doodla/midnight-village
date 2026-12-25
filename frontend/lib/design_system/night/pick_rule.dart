@@ -120,7 +120,8 @@ class PickRule {
   /// replace it (a Seer's second player, a Drunk's second center card). The
   /// board dims such a card, but only once a pick has begun: with none made
   /// (or "You" alone, which is none) nothing dims, for every role.
-  /// "You" is never dimmed and a card already picked is not. It reads the `shapes` only.
+  /// "You" is never dimmed and a card already picked is not. It reads the
+  /// `shapes` only.
   bool dims(NightPick card, List<NightPick> picks) {
     if (card is SelfPick || picks.contains(card)) return false;
     final held = _alone(picks) ? const <NightPick>[] : picks;

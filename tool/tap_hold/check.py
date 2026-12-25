@@ -232,6 +232,9 @@ class Toucher:
         if kind == "shows":
             # a node said exactly the words, which it did not say before the touch
             held = words in got["shown"]
+            if part.tap and part.tap[0] == "opens":
+                # still up, the finger gone: a tap opened it, no hold showed it
+                held = held and not tapped
         elif kind == "count":
             held = before[words] != text.count(words)
         else:
@@ -279,11 +282,16 @@ class Toucher:
                         f" hold {held}, {lift(timing)}",
                         flush=True,
                     )
-                if held:
-                    await self.undo(part)
+                if held or (tapped and part.tap[0] == "opens"):
+                    await self.undo(part, box)
 
-    async def undo(self, part):
-        """Put a hold's sheet away (a touch on the page's top, above any sheet)."""
+    async def undo(self, part, box):
+        """Put a hold's sheet away (a touch on the page's top, above any sheet), and
+        down the face a tap opened (a touch on it): the page's semantics are on, and
+        for a screen reader it never covers itself."""
+        if part.tap and part.tap[0] == "opens" and not await self.has(part.tap[1]):
+            await self.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 60)
+            await self.P.find(part.find)
         if part.held[0] == "shows" and part.held[1] == "Close":
             await self.finger(206, 30, 60)
             await asyncio.sleep(0.3)
@@ -471,6 +479,9 @@ async def play(args):
         if args.dump:
             print(f"--- 08 arrived: {await page.evaluate(NODES)}", flush=True)
         if "08 My night" in by:
+            # the card of what the night did lies over the talk until a touch
+            if await t.has("Close"):
+                await run.tap("the night's card goes in", "^Close$", ["!Close"])
             await speeds(t, by["08 My night"], cpus)
         await browser.close()
     return t.results

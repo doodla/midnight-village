@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/paper_card.dart';
+import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/skin_tilt.dart';
@@ -64,7 +65,7 @@ void main() {
       (Viewer.loneWerewolf, NightCopy.loneWerewolfTitle),
       (Viewer.doppelganger, NightCopy.doppelgangerTitle),
       (Viewer.villager, CommonCopy.nightTitle),
-      (Viewer.windowOneSleeper, CommonCopy.nightTitle),
+      (Viewer.windowOneSleeper, NightCopy.nightFalls),
     ]) {
       await BoardHarness.of(viewer).pump(tester);
       expect(find.text(title), findsOneWidget, reason: viewer.name);
@@ -450,36 +451,37 @@ void main() {
     }
   });
 
-  testWidgets('a sleeper is asked nothing: no button, "Nothing to do" in its '
-      'place, and a tap bobs a card and picks or sends nothing', (
-    tester,
-  ) async {
-    final board = BoardHarness.of(Viewer.villager);
-    expect(board.prompt.sleeps, isTrue);
-    await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+  testWidgets(
+    'a sleeper is asked only to look at their own card, then '
+    '"Nothing to do" is in its place; a tap bobs a card and picks or sends nothing',
+    (tester) async {
+      final board = BoardHarness.of(Viewer.villager);
+      expect(board.prompt.sleeps, isTrue);
+      await board.pump(tester);
+      expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
 
-    await tapCard(tester, ben.name);
-    // The card lifts and settles: a fidget, never a pick.
-    final bob = find.ancestor(
-      of: find.text(ben.name),
-      matching: find.byType(CueWave),
-    );
-    expect(bob, findsWidgets);
-    await tapCard(tester, NightCopy.middle);
-    await tapCard(tester, NightCopy.you);
-    await tester.pump(const Duration(seconds: 1));
-    expect(lifted(tester), isEmpty);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
-    await tester.pump();
-    expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+      await tapCard(tester, ben.name);
+      // The card lifts and settles: a fidget, never a pick.
+      final bob = find.ancestor(
+        of: find.text(ben.name),
+        matching: find.byType(CueWave),
+      );
+      expect(bob, findsWidgets);
+      await tapCard(tester, NightCopy.middle);
+      await tapCard(tester, NightCopy.you);
+      await tester.pump(const Duration(seconds: 1));
+      expect(lifted(tester), isEmpty);
+      expect(board.sent, isEmpty);
+      // A tap on "You" was the look (own_card_look_test.dart).
+      expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
 
-    final press = await tester.startGesture(tester.getCenter(you));
-    await tester.pump(HoldToReveal.holdDelay);
-    expect(find.text(RoleCopy.sleep), findsOneWidget);
-    await press.up();
-  });
+      // Holding "You" still shows the card: she sleeps.
+      final press = await tester.startGesture(tester.getCenter(you));
+      await tester.pump(HoldToReveal.holdDelay);
+      expect(find.text(RoleCopy.sleep), findsOneWidget);
+      await press.up();
+    },
+  );
 
   testWidgets('a sleeper in a first game is not waved at to pick', (
     tester,
@@ -609,10 +611,10 @@ void main() {
     expect(board.prompt.choosesLeft, 0);
     await board.pump(tester);
     await tapCard(tester, NightCopy.left);
-    await pressLikeAFinger(tester, find.byType(PrimaryButton));
+    await pressLikeAFinger(tester, find.byType(WaitingMark));
     await tester.pump();
     expect(board.sent, isEmpty);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(HeldFace), findsNothing);
   });
 
   group('a phone whose turn the server already has starts at "Chosen"', () {
@@ -643,7 +645,7 @@ void main() {
   testWidgets('a new stage starts a fresh board', (tester) async {
     final board = BoardHarness.of(Viewer.windowOneSleeper);
     await board.pump(tester);
-    expect(button(tester), (NightCopy.nothingToDo, ButtonPhase.done));
+    expect(find.byType(WaitingMark), findsOneWidget);
     board.show(recordedMe('me_choose_prompt_drunk'));
     await tester.pumpWidget(board.build());
     expect(lifted(tester), isEmpty);
