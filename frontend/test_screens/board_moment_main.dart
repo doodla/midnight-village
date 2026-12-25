@@ -270,11 +270,16 @@ class _MomentState extends State<_Moment> {
     }
     _ends();
     _owed.add(('run', _now));
+    // The way back to dusk is the judge's own, not the night's: it begins once
+    // the run is written down.
+    while (_owed.isNotEmpty) {
+      SchedulerBinding.instance.scheduleFrame();
+      await SchedulerBinding.instance.endOfFrame;
+    }
     if (!widget.touch) {
       _boardStill = Completer();
       setState(() => _night = false);
     }
-    SchedulerBinding.instance.scheduleFrame();
     await _ready();
   }
 
