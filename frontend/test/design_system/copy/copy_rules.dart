@@ -118,6 +118,13 @@ const banned = [
   'please',
   'Are you sure',
   'you can',
+  'deal',
+  'deals',
+  'dealt',
+  'dealing',
+  'dealer',
+  'dealers',
+  'redeal',
 ];
 
 /// Lines that use a banned word and stay, each by a decision in the spec:
@@ -182,14 +189,15 @@ List<String> lineViolations(
     '"$line" explains a gesture ("${_gesture.firstMatch(line)![0]}")',
 ];
 
-/// Whether [line] contains [phrase] as whole words, in any case.
+/// Whether [line] contains [phrase] as whole words, in any case; a
+/// placeholder's own name (`{dealt}`) is never shown, so it does not count.
 bool _contains(String line, String phrase) {
   final edge = RegExp(r'^\w').hasMatch(phrase) ? r'\b' : '';
   final end = RegExp(r'\w$').hasMatch(phrase) ? r'\b' : '';
   return RegExp(
     '$edge${RegExp.escape(phrase)}$end',
     caseSensitive: false,
-  ).hasMatch(line);
+  ).hasMatch(line.replaceAll(RegExp(r'\{\w+\}'), '{}'));
 }
 
 /// What is wrong with one screen state, [lines] being everything visible at

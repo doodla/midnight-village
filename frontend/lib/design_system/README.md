@@ -13,8 +13,8 @@ its line out.
 
 ## The dress: plain, or paper (one switch per screen)
 
-- Paper today (the owner, one by one): 01, 02, 03, 04, 06, 08, 09 and the end board; every other screen is plain until the owner chooses it.
-- The plain dress is each component's own code, kept exactly as it is.
+- Paper today (the owner, one by one): 01, 02, 03, 04, 06, 08, 09 and the end board, and the waiting screens.
+- The plain dress is each component's own code. It goes (#590).
 - A new game-wide scope (ground, dress, card back, Werewolf portrait) is added in `GameScopes` (`frontend/lib/design_system/skin/game_scopes.dart`), nowhere else.
 - The paper language (owner, 23 November 2026): the primary is one amber piece on a darker backing; a secondary is a
   bone scrap; a quiet action is plain serif words; chips and tags are cut-paper tags; picked and done are the

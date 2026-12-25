@@ -217,6 +217,21 @@ phone-frames-live *args:
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
 
+# Print docs/dev/status.md again from the open issues labelled "decided" and "ask-owner"; its lines above the first heading stay.
+status:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    page=docs/dev/status.md; new=$(mktemp); sed '/^## /,$d' "$page" > "$new"
+    for part in "decided:Decided, not on main yet" "ask-owner:Waits for the owner"; do
+        printf '## %s\n\n' "${part#*:}" >> "$new"
+        gh api "repos/doodla/midnight-village/issues?state=open&per_page=100&labels=${part%%:*}" --jq \
+            'sort_by(.number)[] | "- **\(.title)** (#\(.number)). \([.body // "" | scan("(?m)^Detail: (.*)$")][0][0] // "")" | sub(" +$"; "")' >> "$new"
+        grep -q '^- \*\*' "$new" || { echo "status: GitHub gave no decided issue; the page stays as it was" >&2; exit 1; }
+        tail -n 1 "$new" | grep -q . || echo "status: no open issue is labelled ${part%%:*}" >&2
+        echo >> "$new"
+    done
+    sed '$d' "$new" > "$page"; rm "$new"; tool/doc_lines.py --fix "$page"
+
 # The week's numbers for the owner's board, read from GitHub (REST, about 2 minutes): hours from opened to merged, rounds of fixes, false alarms, check minutes per merged pull request. Usage: just week-numbers [--end YYYY-MM-DD] [--json]
 week-numbers *args:
     uv run --quiet tool/week_numbers.py {{args}}

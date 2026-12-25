@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_tests
 import by_path
 import owner_words
-from brief_docs import DOCS, app_rules, capped
+from brief_docs import DOCS, app_rules, capped, today
 from change_base import MAIN, base_ref
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -350,6 +350,8 @@ def the_names(numbers: list[str], sections) -> list[str]:
 def doc_part(asked: str, numbers: list[str], sections) -> list[str]:
     """The part of a screen's brief quoted from documents: the spec, the owner."""
     out = [f"# Brief: screen {' and '.join(numbers)}\n"]
+    if look := today(DOCS.text("docs/dev/status.md")):
+        out.append(look)
     out.append(
         "Everything below is copied from the sources named. "
         "Read the source before changing what it says.\n"

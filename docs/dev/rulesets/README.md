@@ -7,7 +7,7 @@ pass. These files make GitHub hold that, not only our own code.
 
 | File | What it does | Who imports it |
 |---|---|---|
-| `live-branches-step1.json` | Nobody deletes or rewinds a live branch. No way through, not even for the release job. | The owner, already. |
+| `live-branches-step1.json` | Nobody deletes or rewinds a live branch. No way through, not even for the release job. | The owner. Not on GitHub on 24 December 2026. |
 | `live-rehearsal.json` | Step 2, aimed at the scratch branch `live-rehearsal`. | The owner, step 5 below. |
 | `live-branches-step2.json` | Nobody but the release job's key moves a live branch at all. | The owner, step 7 below, after the rehearsal passed. |
 | `spec-branches.json` | A `spec/<name>` moves by green pull request. | The owner, as step 5. |
@@ -21,7 +21,7 @@ through, so even the key can only move a live branch forward.
 2. On your computer, in the project folder, run `tool/make_live_key.sh`. It shows two blocks.
 3. Settings, Deploy keys, Add: paste block 1, tick "Allow write access".
 4. Environments, `live`, Add secret `LIVE_DEPLOY_KEY`: paste block 2.
-5. Settings, Rules, Rulesets, New, Import: `live-rehearsal.json`. Create.
+5. Settings, Rules, Rulesets, New, Import: `live-branches-step1.json`. Create. Then `live-rehearsal.json` the same way.
 6. Actions, "Live Branches Rehearsal", Run workflow. Wait for green and three PASS lines.
 7. Only then import `live-branches-step2.json` the same way, and delete the rehearsal ruleset.
 

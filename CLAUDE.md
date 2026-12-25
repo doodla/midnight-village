@@ -25,17 +25,19 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 ## How we work
 
 - Write plainly and briefly: the owner is not an engineer. Decide and carry on.
-- Fun first: a friendly game at a table. Do not over-index on secrecy or peeking.
+- The game is for strangers who come back. Fun first: a friendly game at a table. Do not over-index on secrecy or peeking.
   No added waits, minimum response times or assumed timer lengths:
   every length is the table's setting. Test:
   would friends notice the protection, or only the friction?
 - Few words on screen; elements do the job; teach a gesture once by doing it, then never again. A player's name is never truncated.
 - A look ("skin") is a complete design with its own layouts and original art, never a recolour or filter. One look today: Shadow paper.
+  The bold board (#583) replaces it whole, behind a switch: no new work that only polishes the old board.
 - A screen is judged by eye, on the contact sheets `just handover` draws beside main.
 - Fix the cause as a mechanism, not the instance.
 - The server is LIVE: every push migrates the shared database (rules: `docs/dev/deploy-vercel.md`, "Deploy-safe changes").
   Do not touch the owner's Vercel, Neon or Redis accounts;
-  ask before generating large batches of art.
+  ask before generating large batches of art or any paid sound.
+  The live server is tried once in ten changes; add no other check that runs against it.
 
 ## Commands (repo root; every recipe also runs from `backend/` and `frontend/`)
 
@@ -58,7 +60,8 @@ More: `just --list`. Setup: `docs/dev/environment.md`.
 - `type(scope): verb what`, at most 65 characters, completing "This change will ...": add, fix, remove, show, reject.
   Types feat, fix, perf, test, refactor, docs, ci, chore. A pull request's title too: it becomes the commit.
   Usual software names (request, tab, cache, timeout, lobby); no metaphor, no story, no "never ... again", no second
-  clause after a comma. One title, one change. Issue titles and headings read the same way.
+  clause after a comma. One title, one change; shorter, never vaguer: a second half opens the body.
+  Issue titles and headings read the same way.
   - "a sign-in is one player's in each tab, and renewed before it ends": `fix(auth): isolate sign-ins between browser tabs`
   - "an odd request gets a clear no, never a server error": `fix(core): reject malformed requests instead of crashing`
   - "a new commit draws only the pictures it can have changed": `perf(tools): cache screenshots between commits`

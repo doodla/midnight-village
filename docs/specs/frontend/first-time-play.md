@@ -62,7 +62,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
    text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and
    `NightCopy.whoIsWithYou`, and on the role
-   cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
+   cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") and "deal" in any form are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
