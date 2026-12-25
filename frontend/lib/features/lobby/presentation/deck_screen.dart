@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,6 +31,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import '../domain/role_config.dart';
 import 'lobby_notifier.dart';
+import 'notes_line.dart';
 import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
@@ -54,6 +56,7 @@ String lengthText(int seconds, [Length? length]) => switch (seconds) {
 String lengthLabel(Length length) => switch (length) {
   Length.look => DeckCopy.look,
   Length.night => DeckCopy.night,
+  Length.nightExtra => DeckCopy.nightExtra,
   Length.nightMinimum => DeckCopy.nightMinimum,
   Length.doppelganger => RoleId.doppelganger.displayName,
   Length.talk => DeckCopy.talk,
@@ -67,6 +70,7 @@ String lengthLabel(Length length) => switch (length) {
 String? lengthCaption(Length length) => switch (length) {
   Length.look => DeckCopy.lookCaption,
   Length.night => DeckCopy.nightCaption,
+  Length.nightExtra => DeckCopy.nightExtraCaption,
   Length.nightMinimum => DeckCopy.nightMinimumCaption,
   Length.doppelganger => DeckCopy.doppelgangerCaption,
   Length.droppedPhone => DeckCopy.droppedPhoneCaption,
@@ -148,6 +152,7 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       );
     }
     final notifier = ref.read(lobbyProvider(lobby.code).notifier);
+    LobbyState now() => ref.read(lobbyProvider(lobby.code)).value ?? lobby;
     // Back leaves as "Done" does: with the wrong number of cards it shows the
     // count instead (never a silent exit to a table that cannot start).
     return BackHandler(
@@ -155,10 +160,11 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       child: DeckView(
         key: _view,
         lobby: lobby,
+        now: now,
         onSeats: (seats) => unawaited(notifier.setSeats(seats)),
         onChip: (chip) => unawaited(notifier.chooseChip(chip)),
         onDeck: (roles, {seats}) => unawaited(
-          lobby.table.autoDeck
+          now().table.autoDeck
               ? notifier.startCustomDeck(roles, seats: seats)
               : notifier.setRoles(roles),
         ),

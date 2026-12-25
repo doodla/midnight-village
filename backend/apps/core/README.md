@@ -20,8 +20,8 @@ durable timers: the parts any game uses. What each request and event carries:
 | `effects.py`, `channel_layer.py` | every message to a table, sent after the commit, one batch per call: one that cannot be sent is logged and the tap still answers as done; a read timeout longer than the listener's wait, so a quiet connection stays open; a send or a leave waits 4 s at most for a silent Redis, and for 10 s after that 1 s (`Patience`); the waits that run out take 8 s at most from one request, however many it sends, 2 s from a cancelled connection (`hurry`) |
 | `loop_calls.py` | the only `async_to_sync` our code uses: it never waits for an event loop that has ended |
 | `practice.py`, `tokens.py`, `seed.py` | practice seats; the ten seat tokens; a seeded table (DEBUG) |
-| `auth.py`, `throttles.py`, `asked.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one |
-| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
+| `auth.py`, `throttles.py`, `asked.py`, `after_game.py` | renewing a sign-in; request limits; a late tap never overwriting a newer one, nor acting on a later game |
+| `parsers.py`, `converters.py`, `frames.py`, `server_timing.py`, `server_now.py`, `health.py` | bodies and table codes that cannot crash the server; no writes from a socket frame; the timing header; the header with the server's time (`Server-Now`); the deep health check (a failed database adds one word: `slow`, `slow_query`, `refused` or `error`) |
 | `too_late.py` | a request every phone has given up on (18.5 s; a browser waits 20, Android 10) makes nothing: signing in as a guest and opening a table check the time before their commit |
 
 ## Rules that bite here
@@ -46,7 +46,9 @@ durable timers: the parts any game uses. What each request and event carries:
 - **The live `Server-Timing` header says only the connection time and a rounded total**:
   round-trip and message counts can depend on other players' hidden moves
   (`backend/tests/perf/test_header_hides_play.py`; full detail only with `SERVER_TIMING_DETAIL`).
-- **Sign-in**: a rotated refresh token is not blacklisted (`BLACKLIST_AFTER_ROTATION = False`),
+- **`Server-Now` is the time the request arrived**, never the time the answer left: that would tell
+  how long the work took (the same test). Its middleware stands first.
+- **Sign-in**: a phone unused for up to 90 days is still signed in; each renewal starts them again. A rotated refresh token is not blacklisted (`BLACKLIST_AFTER_ROTATION = False`),
   so a renewal whose answer was lost works when sent again; an account that is gone is 401
   everywhere, the refresh included (`backend/tests/core/test_auth.py`).
 - **Practice players** are accounts whose username starts with `practice-` (no phone can sign in

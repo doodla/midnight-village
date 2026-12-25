@@ -3,16 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test/core/audio/fake_audio_backend.dart';
 import '../test/helpers/component_sheet.dart' show holdDown;
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/contract/contract_samples.dart';
@@ -524,6 +528,37 @@ Future<void> pumpTalkTenLong(WidgetTester tester) => pumpTalkAt(
   tester,
   sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')),
 );
+
+/// 08 at ten with long names, the soundboard open and its last sound on.
+Future<void> pumpTalkSounds(WidgetTester tester) async {
+  addTearDown(Sounds.reset);
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues({});
+  Sounds.reset();
+  final backend = FakeAudioBackend();
+  await Sounds.startWith(
+    Sounds.catalogue,
+    () => backend,
+    watchLifecycle: false,
+  );
+  await pumpTalkTenLong(tester);
+  await pressLikeAFinger(tester, find.byType(SoundHorn));
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(SoundKey).last);
+  await tester.pump();
+  // Nothing left to put to sleep when the picture is taken down, whatever is
+  // touched on it: the output is gone and opens no more.
+  backend
+    ..discard()
+    ..everything = StateError('no output');
+}
+
+/// 08 where this phone's sound was turned off: no horn.
+Future<void> pumpTalkSilenced(WidgetTester tester) async {
+  addTearDown(Sounds.reset);
+  Sounds.turn(on: false);
+  await pumpTalkSeer(tester);
+}
 
 /// 08 at ten with long names, Jo ready: nine tags raised, this phone's
 /// among them.

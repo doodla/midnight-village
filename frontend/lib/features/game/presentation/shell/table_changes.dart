@@ -12,6 +12,8 @@ import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import 'art_ahead.dart';
 
+part 'table_changes_home.dart';
+
 typedef ReadyArt =
     List<(ArtImage, Size)> Function(
       GameMe me,
@@ -303,6 +305,9 @@ abstract final class TableChanges {
     ],
   );
 
+  /// Play again (the end board to the table): everybody home ([_home]).
+  static const playAgain = _home;
+
   /// 09's or 10's data landing on its waiting frame once the frame is up:
   /// the wait folds flat, and from the frame the data lands on the board
   /// stands as one piece, as at the scene into it, then its other parts
@@ -477,6 +482,12 @@ abstract final class TableChanges {
       to: {AppScreen.end},
       ready: _stage,
     ),
+    TableChange(
+      playAgain,
+      from: {AppScreen.end},
+      to: {AppScreen.table},
+      ready: _stage,
+    ),
   ];
 
   /// The day the dawn brings: its stage, the talk, then the vote's sigils,
@@ -548,13 +559,13 @@ abstract final class TableChanges {
 
   /// Whose the change is (`SceneSwitcher.byHand`): the deck is opened and
   /// left by hand; the end of the night and of the vote is never the player's,
-  /// the last one to act included; for any other their tap may have brought
-  /// it (null).
+  /// the last one to act and a phone that missed the vote included; for any
+  /// other their tap may have brought it (null).
   static bool? byHand(AppScreen? from, AppScreen? to) => switch ((from, to)) {
     (AppScreen.table, AppScreen.deck) ||
     (AppScreen.deck, AppScreen.table) => true,
     (AppScreen.yourCard || AppScreen.nightBoard, AppScreen.talk) ||
-    (AppScreen.vote, AppScreen.end) => false,
+    (AppScreen.talk || AppScreen.vote, AppScreen.end) => false,
     _ => null,
   };
 

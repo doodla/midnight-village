@@ -430,6 +430,9 @@ const _lengths = [
   DeckCopy.lookCaption,
   DeckCopy.night,
   DeckCopy.nightCaption,
+  // Under Night, from a server that has the length.
+  DeckCopy.nightExtra,
+  DeckCopy.nightExtraCaption,
   DeckCopy.nightMinimum,
   DeckCopy.nightMinimumCaption,
   DeckCopy.talk,
@@ -441,6 +444,7 @@ const _lengths = [
   // The Doppelganger's row (the role's name) and its caption, while the
   // deck holds one.
   DeckCopy.doppelgangerCaption,
+  NotesCopy.line,
 ];
 
 final screens = <String, Screen>{
@@ -454,6 +458,7 @@ final screens = <String, Screen>{
           button(JoinCopy.joinTable),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
         // "Join a table" gives way to the code and, until the code is
         // whole, "Join" locked, saying "Code"; "Start a table" the plaque.
@@ -465,6 +470,7 @@ final screens = <String, Screen>{
           button(JoinCopy.codeHint),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
         // The code whole: "Join" the plaque, "Start a table" a scrap.
         'join a table opened ($last)': [
@@ -475,12 +481,14 @@ final screens = <String, Screen>{
           button(JoinCopy.join),
           text(JoinCopy.online),
           text(last),
+          text(NotesCopy.line),
         ],
       },
       'opened from a link': [
         headline(JoinCopy.title),
         text(JoinCopy.nameHint),
         button(JoinCopy.join),
+        text(NotesCopy.line),
       ],
       // Came while the table plays.
       'at the door': [headline(JoinCopy.nextGame), button(CommonCopy.leave)],
@@ -497,6 +505,15 @@ final screens = <String, Screen>{
         text(JoinCopy.online),
         text(JoinCopy.lastWon),
         button(JoinCopy.getApp),
+        text(NotesCopy.line),
+      ],
+      'what is in the notes': [
+        headline(NotesCopy.inThem),
+        text(NotesCopy.kept),
+        text(NotesCopy.never),
+        text(NotesCopy.neverKept),
+        text(NotesCopy.why),
+        button(RoleSheetCopy.close),
       ],
     },
   ),
@@ -744,6 +761,31 @@ final screens = <String, Screen>{
             button(label),
             ..._face(face),
           ],
+      // The second turn at 0, a choice still owed: the title's first sentence
+      // is the headline, what is missing stands after it. A whole pick has
+      // the first alone, over the button as it was.
+      for (final prompt in NightPrompt.values)
+        if (prompt.instruction != NightCopy.noChoice)
+          for (final (missing, label) in [
+            (NightCopy.momentNone, NightCopy.chooseNone),
+            (NightCopy.momentMore, NightCopy.chooseMore),
+            (null, prompt.go),
+          ])
+            'a moment left, ${prompt.name}, $label': [
+              headline(NightCopy.momentLeft),
+              if (missing != null) text(missing),
+              text(CommonCopy.seconds),
+              text(NightCopy.you),
+              if (prompt.seats case final seats?) ...[
+                text(seats),
+                text(NightCopy.seerOr),
+                if (prompt.strip case final strip?) text(strip),
+              ] else
+                text(NightCopy.centerLabel),
+              for (final side in NightCopy.center) text(side),
+              cue(CommonCopy.hold),
+              button(label),
+            ],
     },
   ),
   '08 Talk': (
@@ -900,6 +942,13 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
+      'hanged by a tie with no one': [
+        text(EndCopy.tieHangs),
+        headline(EndCopy.youLoseWerewolves),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'nobody hanged, count form': [
         text(EndCopy.nobodyHanged),
         text(EndCopy.hangedCount),
@@ -1044,6 +1093,16 @@ final spoken = [
   TableCopy.share,
   // 02's sound switch.
   SpokenCopy.sound,
+  // 08's soundboard: the horn, and each picture.
+  SpokenCopy.sounds,
+  SpokenCopy.gasp,
+  SpokenCopy.boo,
+  SpokenCopy.crickets,
+  SpokenCopy.drum,
+  SpokenCopy.cat,
+  SpokenCopy.clock,
+  SpokenCopy.door,
+  SpokenCopy.howl,
   // 03's steppers and the grid card's minus.
   SpokenCopy.lower,
   SpokenCopy.higher,

@@ -74,6 +74,19 @@ const inventory = <PartEntry>[
         'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
   ),
   PartEntry(
+    'SoundHorn',
+    'primitives/sound_board.dart',
+    plain: 'the painted horn on its nail',
+    paper: 'the painted horn on its nail (EndPiece.horn)',
+  ),
+  PartEntry(
+    'SoundKey',
+    'primitives/sound_board.dart',
+    plain: 'the shape alone, in bone',
+    paper:
+        'an uneven shape cut from bone paper on the torn navy strip; navy on a scrap of bone paper while its sound is on',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',
@@ -530,12 +543,16 @@ const notAComponent = <String, String>{
       'primitives draw it, it draws nothing of its own',
   'primitives/card_link.dart':
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
+  'primitives/sound_shapes.dart':
+      'the eight cut shapes and their spoken names, nothing drawn: SoundKey paints them',
   'primitives/swap_arrows.dart':
       'the mark of a swap, two cut arrows in the ink of the words beside them',
   'primitives/screen_frame_layout.dart':
       'part of screen_frame.dart: how the screen lays its body out',
   'primitives/art_picture.dart': 'draws a picture of the art set',
   'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
+  'primitives/asked_again.dart':
+      'asks again for a picture that did not load; its caller draws it',
   'primitives/card_back_paper.dart':
       'part of the FaceDownCard row: the card back and a role face on layered paper',
   'primitives/cut_paper.dart': 'the plain decoration helpers',
@@ -547,6 +564,8 @@ const notAComponent = <String, String>{
       "part of the PrimaryButton row: its label and the line under it",
   'primitives/sent_tap.dart':
       'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
+  'primitives/vote_stamp.dart':
+      "the vote slip's stamp in time, nothing drawn: the slip and its PaperSeal paint it",
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':
