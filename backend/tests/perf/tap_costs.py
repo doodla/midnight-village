@@ -62,6 +62,7 @@ MY_TABLE = "/me/table/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
+KNOCK = "/onuw/games/{game_id}/knock/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 END_TALK = "/onuw/games/{game_id}/end-discussion/"
 REVEAL = "/onuw/games/{game_id}/reveal-votes/"
@@ -393,8 +394,12 @@ def play(run: Recording, players: int) -> list[Cost]:
         _reads(t, names)
 
         # The talk, then the vote; everyone points at the next seat and locks.
+        # Before the last ready and the last lock, a knock on the one still missing.
+        last = {"player_id": t.pid(names[-1])}
         t.clock.advance(60)
-        _everyone(t, names, READY, {"ready": True})
+        _everyone(t, names[:-1], READY, {"ready": True})
+        t.call("POST", names[0], KNOCK, last)
+        _everyone(t, names[-1:], READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(20)
         for index, name in enumerate(names):
@@ -402,6 +407,8 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": False})
         for index, name in enumerate(names):
             target = t.pid(names[(index + 1) % players])
+            if name == names[-1]:
+                t.call("POST", names[0], KNOCK, last)
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
         _reads(t, names)
         for name in names:

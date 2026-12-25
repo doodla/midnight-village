@@ -13,7 +13,8 @@ holds a view of that stage when the group event comes reads nothing; one that do
 not (an older server, a lost message) reads ``/me/`` as before. Within a game the
 stage only moves forward (phase, then window: ``protocol``) and a view goes out only
 when a stage opens (``tests/onuw/test_own_view.py`` fails one sent within a stage) or
-to a phone whose socket opens at an earlier stage (``GameConsumer._view_at_opening``),
+to a phone whose socket opens at an earlier stage (``GameConsumer._view_at_opening``;
+at the end the results follow it there too),
 so "newest wins" is a compare of the stage's place, on the phone.
 
 Hidden information, by construction (principle 2):
