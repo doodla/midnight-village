@@ -477,6 +477,12 @@ def changes(shots, since, box=None, scale=1.0, threshold=24, width=WIDTH):
         return []
     out = []
     prev = _img(before[-1][1])
+    if before[-1][0] > since and prev.getextrema()[1] - prev.getpixel((0, 0)) > 64:
+        # It is not empty: the page's own words are up as it opens (web/index.html).
+        first = prev.point(lambda v: 255 if v > 64 else 0).histogram()[255]
+        out.append(
+            (round(before[-1][0] - since, 3), round(first / sum(prev.histogram()), 3))
+        )
     for t, jpeg in after:
         cur = _img(jpeg)
         if cur.size != prev.size:
