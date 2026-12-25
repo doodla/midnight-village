@@ -50,6 +50,9 @@ abstract final class Sizes {
   static const qrScannable = 160.0;
   static const qrLargest = 220.0;
 
+  /// The QR code on a page of its own, held up across the table: at most this.
+  static const qrAcross = 300.0;
+
   /// The scanner's window (01b), at most this wide and always square.
   static const viewfinderLargest = 320.0;
 
@@ -133,6 +136,10 @@ abstract final class Motion {
   /// A beat held before the moment a screen is about (the count's cards
   /// turning). A tap skips it; nothing waits on it.
   static const beat = Duration(milliseconds: 1200);
+
+  /// How far under its place a sheet that comes up starts, as a share of its
+  /// own height.
+  static const under = Offset(0, 0.2);
 
   /// A larger arrival on the end board: the night's story opening, and the
   /// reveal's banner coming down.

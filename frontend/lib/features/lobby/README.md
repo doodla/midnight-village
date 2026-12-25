@@ -11,6 +11,7 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
 | 01 Join and its two ways in | `frontend/lib/features/lobby/presentation/join_screen.dart`, `join_view.dart`, `join_ways.dart`; the flow outside any widget, `join_flow.dart` (`JoinFlow`) |
 | 01b the scanner | `frontend/lib/features/lobby/presentation/scan` (`CodeScanner`, `ScanSession`); codes read by `frontend/lib/features/lobby/domain/table_link.dart` (`tableCodeFrom`) |
 | 02 Table | `frontend/lib/features/lobby/presentation/at_table_screen.dart` |
+| The table's code on a page of its own, from the settings | `frontend/lib/features/lobby/presentation/show_code_page.dart` (`ShowCodePage`, only what is drawn), `table_code.dart` (`TableStage`, `TableCodePage`) |
 | 03 Tonight's game | `frontend/lib/features/lobby/presentation/deck_screen.dart` |
 | The saved account | `frontend/lib/features/auth/` (`AuthNotifier`, `AuthRepository.tryRestoreSession`) |
 | The seat kept on the device | `frontend/lib/features/lobby/presentation/last_seat.dart` (`LastSeat`), `where_am_i_provider.dart` (`SeatSeed`, `seatFromServer`; its waiting read: `readOnReturn`) |
@@ -27,6 +28,9 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   (the start's or join's answer opens 02 with its own seat and does not go through it). Another
   player is host: 03 closes at once and 02 names them. Only a phone whose own part changed reads
   `/me/table/`, in place of a read asked before the change.
+- **The table handed over moves nothing on 02**: a guest who becomes the host keeps the title's room, empty, until
+  02 is opened again (`_HostTitle` in `at_table_view.dart`). A host who becomes a guest there gets a title, and the page
+  under it moves down.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
   kept (unless the player, signed in with it and at no table, asks for another name; that name may
   be tried again as often as it fails). What the server says of a sign-in another has replaced

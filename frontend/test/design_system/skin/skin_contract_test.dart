@@ -71,6 +71,8 @@ enum _Kind {
   hero(28, 36),
   // The role's name on your own card, read across the table.
   heroRole(46, 46),
+  // The table's code on a page of its own, read across the table.
+  heroAcross(40, 40),
   display(28, 28),
   // A screen's question.
   question(24, 24),
@@ -98,6 +100,7 @@ enum _Kind {
 const _kinds = {
   'heroTitle': _Kind.hero,
   'heroCode': _Kind.hero,
+  'heroCodeLarge': _Kind.heroAcross,
   'heroVerdict': _Kind.hero,
   'heroWinner': _Kind.hero,
   'heroRole': _Kind.heroRole,
@@ -528,6 +531,16 @@ void main() {
             .where((path) => path.startsWith('${art.folder}/dawn/'))
             .toSet();
         expect(bundled, declared, reason: 'a piece nothing declares');
+      });
+
+      test("the settings' opener is in the bundle at its declared size, and "
+          'no other file is', () async {
+        final cog = skin.art.cog;
+        expect(await _pixels(cog.path), cog.pixels);
+        expect(
+          assets.where((p) => p.startsWith('${skin.art.folder}/settings/')),
+          [cog.path],
+        );
       });
 
       test('every house, its light and every sign is in the bundle at its '

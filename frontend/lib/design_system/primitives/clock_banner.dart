@@ -14,6 +14,7 @@ import 'countdown.dart';
 import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
+import 'screen_head.dart';
 import 'screen_lantern.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
@@ -120,9 +121,11 @@ class ClockBanner extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: maxScale,
-    child: Builder(builder: _banner),
+  Widget build(BuildContext context) => ScreenHead(
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: maxScale,
+      child: Builder(builder: _banner),
+    ),
   );
 
   Widget _banner(BuildContext context) {

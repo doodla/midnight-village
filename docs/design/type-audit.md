@@ -11,6 +11,7 @@ G = Gloock (display serif), F = Figtree (text face). A mock's number is never co
 |---|---|---|---|
 | heroTitle | G | 36 | "Midnight Village" |
 | heroCode | G | 28 | the table code |
+| heroCodeLarge | G | 40 | the table code on "Show the code", read across the table |
 | heroVerdict / heroWinner | G | 32 | "Dev dies.", "The village wins" |
 | heroRole | G | **46** | the role on your own card (unchanged) |
 | display | G | 28 | the dead player's role, "My night" large |

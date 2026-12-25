@@ -396,7 +396,7 @@ class _Layer extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
     ignoring: !live,
     child: BackMute(
-      muted: !live,
+      muted: !live || BackMute.of(context),
       child: ExcludeSemantics(
         excluding: !live,
         child: Listener(

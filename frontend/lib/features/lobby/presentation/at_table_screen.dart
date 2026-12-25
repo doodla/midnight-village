@@ -25,6 +25,7 @@ import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/qr_picture.dart';
 import '../../../design_system/primitives/role_card.dart';
 import '../../../design_system/primitives/screen_frame.dart';
+import '../../../design_system/primitives/screen_head.dart';
 import '../../../design_system/primitives/secondary_button.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../../design_system/primitives/text_action.dart';
@@ -64,7 +65,7 @@ part 'at_table_parts.dart';
 ///   what to do and a tap does it: the friends first ("Need 3 players", "Need
 ///   {n} more": shares the link), then the deck ("Add 1 card", "Remove 2 cards":
 ///   opens 03, and "Edit" is hidden: one way in); a refused deal says why; a
-///   quiet "Leave" under the button that asks first ("Stay" / "Leave"), so one
+///   quiet "Leave" at the right of the button that asks first ("Stay" / "Leave"), so one
 ///   stray tap never hands the table away.
 /// - Guest: "{host} deals" over the same code, the rows, and a quiet "Leave"
 ///   at the end.

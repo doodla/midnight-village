@@ -7,11 +7,12 @@ import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'busy_glow.dart';
 import 'fit_line.dart';
+import 'foot_row.dart';
 
 /// A quiet action said in words: its label in the small button type and
 /// the ground's text colour, underlined, with no fill and no outline, so it
-/// is never the loudest thing on a screen yet reads at a glance (a guest's
-/// "Leave" on 02, at the foot, and on 11, beside "{host} deals next.";
+/// is never the loudest thing on a screen yet reads at a glance ("Leave" on 02,
+/// in the corner of the foot, and on 11, beside "{host} deals next.";
 /// playtest: a 16 px "Leave" read as tiny). At least [minTap] square to
 /// touch; dims while pressed, from the frame the finger lands (`Pressable`,
 /// by paint alone); faint and inert with no [onPressed].
@@ -22,6 +23,7 @@ class TextAction extends StatefulWidget {
     required this.onPressed,
     this.busy = false,
     this.quiet = false,
+    this.snug = false,
   });
 
   final String label;
@@ -34,6 +36,10 @@ class TextAction extends StatefulWidget {
   /// Quieter still, to sit beside a line of text (01's "Get the app" beside
   /// "N at tables"): the lede's size and face, the ground's quiet ink.
   final bool quiet;
+
+  /// In the corner of a foot (`FootRow.aside`): the words end
+  /// [FootRow.clear] from the target's right edge, with no other room kept.
+  final bool snug;
 
   /// The smallest touch target, both ways: the sweep's 48 for everything a
   /// finger takes (`reachProblems`).
@@ -84,8 +90,13 @@ class _TextActionState extends State<TextAction> {
               minHeight: TextAction.minTap,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-              child: Center(
+              padding: widget.snug
+                  ? const EdgeInsets.only(right: FootRow.clear)
+                  : const EdgeInsets.symmetric(horizontal: Space.sm),
+              child: Align(
+                alignment: widget.snug
+                    ? Alignment.centerRight
+                    : Alignment.center,
                 widthFactor: 1,
                 child: FadeTransition(
                   opacity: press.drive(

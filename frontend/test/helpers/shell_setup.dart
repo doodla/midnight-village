@@ -41,6 +41,9 @@ import 'package:midnight_village/features/game/domain/screen_table.dart'
     show AppScreen;
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
+import 'package:midnight_village/features/lobby/presentation/table_code.dart';
+import 'package:midnight_village/features/settings/presentation/less_movement.dart';
+import 'package:midnight_village/features/settings/presentation/settings_layer.dart';
 
 import 'component_sheet.dart' show SheetLearned;
 import 'contract/contract_samples.dart';
@@ -101,7 +104,8 @@ class ShellSetup {
   /// [appRoutes] opens the app's own routes at home (`HomeGate`, its back
   /// policy, the browser history the app keeps) instead of the shell alone.
   /// [upright] puts the app's own cover for a phone held sideways over it
-  /// ([Upright], inside [LostFingers], as `App` does).
+  /// ([Upright], inside [LostFingers], as `App` does); [ownMovement] puts this
+  /// phone's "Less movement" round it, as `App` does, over [disableAnimations].
   static Future<ShellSetup> pump(
     WidgetTester tester,
     Map<String, dynamic> me, {
@@ -117,6 +121,7 @@ class ShellSetup {
     bool entry = false,
     bool appRoutes = false,
     bool upright = false,
+    bool ownMovement = false,
     int? userId,
     FakeWakelockService? wakelock,
     HealTiming healTiming = testHealTiming,
@@ -154,6 +159,7 @@ class ShellSetup {
         entry: entry,
         appRoutes: appRoutes,
         upright: upright,
+        ownMovement: ownMovement,
         userId: userId ?? me['player_id'] as int,
       ),
     );
@@ -193,6 +199,7 @@ class ShellSetup {
     required bool entry,
     required bool appRoutes,
     required bool upright,
+    required bool ownMovement,
     required int userId,
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
@@ -233,7 +240,7 @@ class ShellSetup {
       ],
       child: Consumer(
         builder: (context, ref, _) {
-          Widget builder(BuildContext context, Widget? child) => MediaQuery(
+          Widget inApp(BuildContext context, Widget? child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: ambientTextScaler(context, textScale),
               disableAnimations: disableAnimations,
@@ -247,6 +254,8 @@ class ShellSetup {
               },
             ),
           );
+          Widget builder(BuildContext context, Widget? child) =>
+              inApp(context, ownMovement ? LessMovement(child: child!) : child);
           if (appRoutes) {
             return MaterialApp.router(
               debugShowCheckedModeBanner: false,
@@ -262,7 +271,12 @@ class ShellSetup {
               debugShowCheckedModeBanner: false,
               theme: ref.watch(appThemeProvider),
               builder: builder,
-              home: const TableShell(),
+              // As home shows it: this phone's settings lie over every screen.
+              home: const SettingsLayer(
+                atTable: true,
+                codePage: tableCodePage,
+                child: TableShell(),
+              ),
             );
           }
           return MaterialApp.router(

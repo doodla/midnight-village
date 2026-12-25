@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 
+import 'in_front.dart';
 import 'contract/contract_samples.dart';
 import 'truncated_text.dart';
 
@@ -105,7 +106,7 @@ Rect _own(Element e) {
   );
 }
 
-bool _current(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
+bool _current(Element e) => inFront(e);
 
 /// [e] is part of what a hold is showing: the kit's [HeldFace] (which
 /// `HoldToReveal` draws only while the finger is down), anything in it, and

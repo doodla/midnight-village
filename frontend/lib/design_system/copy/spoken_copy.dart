@@ -26,7 +26,8 @@ abstract final class SpokenCopy {
   /// The vote's button before a name is picked.
   static const pickFirst = Words._('Pick a name first');
 
-  /// The sound switch (02), read out with on or off.
+  /// The sound switch, read out with on or off (02), and its row in the
+  /// settings.
   static const sound = Words._('Sound');
 
   /// The horn that opens the soundboard (08), and its pictures.

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/host/app_binding.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
 import 'core/web/start_done_stub.dart'
@@ -22,9 +23,10 @@ import 'design_system/skin_loader.dart';
 import 'design_system/teach/learned_store.dart';
 import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
+import 'features/settings/phone_settings.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding.ensureInitialized();
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
   usePathUrlStrategy();
@@ -42,6 +44,8 @@ Future<void> main() async {
   startPerfField();
   // The cues this device has learned, before the first frame, so it is right.
   await restoreLearned();
+  // What this phone is set to (vibration, less movement), as early.
+  await restorePhoneSettings();
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));

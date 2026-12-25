@@ -14,10 +14,12 @@ import '../layout/space.dart';
 import '../skin/ground_scope.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
+import 'face_up.dart';
 import 'finger_hold.dart';
 import 'hold_press.dart';
 import 'paper_flip.dart';
 import 'paper_light.dart';
+import 'screen_head.dart';
 
 /// How the face came to be shown.
 enum _Shown { held, activated, opened }
@@ -53,8 +55,8 @@ enum _Shown { held, activated, opened }
 /// - Each new showing shows the face's next page.
 ///
 /// A face shown in any way still hides by itself when focus moves away from
-/// it, when another route covers its screen (a dialog's scrim never has the
-/// secret faintly behind it), and when the app leaves the foreground.
+/// it, when a route or a page covers its screen ([PageOver]: a scrim never has
+/// the secret faintly behind it), and when the app leaves the foreground.
 ///
 /// Nothing about the hidden state depends on the secret: the face is built
 /// only while shown (it is not in the tree, or read out, otherwise), and the
@@ -167,6 +169,13 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   bool get _visible => _shown != null;
 
+  FacesUpNow? _faces;
+
+  void _tell(bool up) {
+    _faces?.tell(this, up: up);
+    widget.onRevealChanged?.call(up);
+  }
+
   @override
   void didUpdateWidget(HoldToReveal old) {
     super.didUpdateWidget(old);
@@ -182,7 +191,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _open() {
-    if (_covered || widget.face == null || _shown == _Shown.opened) return;
+    if (widget.face == null || _shown == _Shown.opened) return;
+    if (_covered) return widget.onRevealChanged?.call(false);
     _stay();
     final wasVisible = _visible;
     setState(() {
@@ -191,7 +201,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       _showings = 0;
     });
     _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    if (!wasVisible) _tell(true);
   }
 
   @override
@@ -203,15 +213,14 @@ class _HoldToRevealState extends State<HoldToReveal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Another route over this one (a dialog, a sheet, the next screen).
-    if (ModalRoute.of(context)?.isCurrent == false && _visible) {
-      _hideQuietly();
-    }
+    _faces = FacesUp.of(context);
+    if (_covered && _visible) _hideQuietly();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _faces?.tell(this, up: false);
     _stay();
     _slide.dispose();
     super.dispose();
@@ -222,7 +231,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (state != AppLifecycleState.resumed) _hide();
   }
 
-  bool get _covered => ModalRoute.of(context)?.isCurrent == false;
+  bool get _covered => PageOver.covers(context);
 
   void _show(_Shown how, Offset anchor) {
     if (_covered || widget.face == null) return;
@@ -239,7 +248,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    if (!wasVisible) _tell(true);
   }
 
   void _hide() {
@@ -247,7 +256,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     _stay();
     setState(() => _shown = null);
     _closePortal();
-    widget.onRevealChanged?.call(false);
+    _tell(false);
   }
 
   /// Hides while this widget is being rebuilt, without calling setState.
@@ -257,6 +266,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     final changed = widget.onRevealChanged;
     scheduleMicrotask(() {
       _closePortal();
+      _faces?.tell(this, up: false);
       changed?.call(false);
     });
   }
@@ -506,15 +516,15 @@ class _HoldToRevealState extends State<HoldToReveal>
     press: press,
     reach: widget.reach,
     back: widget.cover,
-    face: (context) => IgnorePointer(
-      child: HeldFace(
-        content: widget.face!,
-        page: math.max(0, _showings - 1),
-        announce: _shown == _Shown.activated,
-        slide: _slide,
-        fill: true,
-      ),
-    ),
+    face: (context) => IgnorePointer(child: _heldFace(fill: true)),
+  );
+
+  Widget _heldFace({bool fill = false}) => HeldFace(
+    content: widget.face!,
+    page: math.max(0, _showings - 1),
+    announce: _shown == _Shown.activated,
+    slide: _slide,
+    fill: fill,
   );
 
   /// The face, in the overlay, above the touch point, as tall as it needs and
@@ -572,12 +582,7 @@ class _HoldToRevealState extends State<HoldToReveal>
         constraints: BoxConstraints(
           maxHeight: math.max(0, above ? roomAbove : roomBelow),
         ),
-        child: HeldFace(
-          content: widget.face!,
-          page: math.max(0, _showings - 1),
-          announce: _shown == _Shown.activated,
-          slide: _slide,
-        ),
+        child: OverHeads(child: _heldFace()),
       ),
     );
     return Stack(

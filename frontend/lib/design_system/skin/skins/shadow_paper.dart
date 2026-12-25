@@ -204,6 +204,7 @@ TextStyle _figtree(
 final _type = SkinType(
   heroTitle: _gloock(36, height: 1, em: -0.02), // S01 (mock 46)
   heroCode: _gloock(28, height: 1, em: 0.08), // S02 (mock 46)
+  heroCodeLarge: _gloock(40, height: 1, em: 0.08), // "Show the code"
   heroVerdict: _gloock(32, height: 0.95, em: -0.01), // S10 (mock 44)
   heroWinner: _gloock(32, height: 0.95, em: -0.01), // S11 (mock 40)
   heroRole: _gloock(46, height: 0.9, em: -0.02), // S04 (mock 58): your own card

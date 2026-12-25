@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -322,7 +324,7 @@ void main() {
 
   for (final textScale in [1.0, 1.6]) {
     testWidgets('04 at ten long names at 360x640 and text x$textScale: every '
-        'tag whole under the button, none touching another', (tester) async {
+        'tag whole over the button, none touching another', (tester) async {
       _phone(tester, _small);
       final shell = await ShellSetup.pump(
         tester,
@@ -341,7 +343,7 @@ void main() {
           drawn[i],
           reason: tag.name,
         );
-        expect(drawn[i].top, greaterThanOrEqualTo(button.bottom));
+        expect(drawn[i].bottom, lessThanOrEqualTo(button.top));
         for (var j = 0; j < i; j++) {
           expect(drawn[i].overlaps(drawn[j]), isFalse, reason: tag.name);
         }
@@ -367,13 +369,14 @@ void main() {
           await shell.settle(tester);
           final button = tester.getRect(find.byType(PrimaryButton));
           final card = tester.getRect(find.byType(FaceDownCard));
+          final tags = [for (final t in _tags(tester)) _rectOf(tester, t).top];
           final held = await holdDown(tester, find.byType(FaceDownCard));
           final face = tester.getRect(find.byType(HeldFace));
           expect(face.top, card.top);
           expect(face.height, greaterThanOrEqualTo(388), reason: role);
           expect((Offset.zero & _small).intersect(face), face, reason: role);
           expect(tester.getRect(find.byType(PrimaryButton)), button);
-          expect(face.bottom, greaterThan(button.top));
+          expect(face.bottom, greaterThan(tags.reduce(math.min)));
           expect(_cutOff(tester, find.byType(HeldFace)), isEmpty, reason: role);
           heights.add(face.height);
           await held.up();

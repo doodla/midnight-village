@@ -93,6 +93,7 @@ flutter:
     - assets/skins/shadow_paper/layers/dawn_gallows/
     - assets/skins/shadow_paper/end/
     - assets/skins/shadow_paper/dawn/
+    - assets/skins/shadow_paper/settings/
     - assets/skins/shadow_paper/village/
     # The tune (lib/design_system/feel/sounds.dart), asked for only by the
     # phone that plays it.

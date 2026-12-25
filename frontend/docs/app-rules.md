@@ -121,3 +121,8 @@ touch the thing its rule is about.
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
   at the touch point, and opened from a context under the screen's `ScreenFrame` (asserted), so it is dressed and lit as its screen is
   (`frontend/lib/design_system/README.md`, "Where information a player asks for appears").
+  The one other sheet is this phone's settings: a layer over every screen, not a route, so the screen under it goes on; its one page ("Show the code") lies in the same layer.
+- **The bottom left corner of every screen is the settings cog's: a foot is a `FootRow` (the big button over the middle 0.6 of the width, a quiet thing at its right)**
+  (`frontend/lib/features/settings/README.md`).
+- **This phone's settings are decided in one place each: movement by `MediaQuery.disableAnimations` (set by `LessMovement`), vibration in `Haptics`**; never a second check beside it.
+  Flutter's own animations get the same choice from the app's binding (`ChosenMovement`).
