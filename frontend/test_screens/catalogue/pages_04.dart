@@ -1,5 +1,13 @@
 part of '../screen_catalogue.dart';
 
+/// The roles whose held card no other state of 04 draws: the Seer's is
+/// `-held`, and the Minion and the Werewolf have their own.
+final _heldOnce = [
+  for (final role in RoleId.values)
+    if (!const {RoleId.seer, RoleId.minion, RoleId.werewolf}.contains(role))
+      role,
+];
+
 /// Screen 04's states (one file per screen, so two screens' work never
 /// meets in one file). In the gallery's order within the screen.
 final _pages04 = <ScreenEntry>[
@@ -9,10 +17,21 @@ final _pages04 = <ScreenEntry>[
     '': pumpYourCard,
     '-held': const _NoMain(_held, pumpYourCardHeld),
     '-held-minion': const _NoMain(_held, pumpYourCardHeldMinion),
-    '-held-doppelganger': _NoMain(
-      _held,
-      (tester) => pumpYourCardHeldAs(tester, 'Doppelganger'),
-    ),
+    for (final role in _heldOnce)
+      '-held-${role.name}': _NoMain(
+        _held,
+        (tester) => pumpYourCardHeldAs(tester, role.displayName),
+      ),
+    // A game with no Tanner in it: the card does not name him.
+    for (final role in [RoleId.werewolf, RoleId.minion])
+      '-held-${role.name}-no-tanner': _NoMain(
+        _held,
+        (tester) => pumpYourCardHeldAs(
+          tester,
+          role.displayName,
+          without: RoleId.tanner.displayName,
+        ),
+      ),
     // The Werewolf's three portraits, each held on the card.
     for (final wolf in WerewolfPortrait.values)
       '-held-werewolf-${wolf.name}': _NoMain(

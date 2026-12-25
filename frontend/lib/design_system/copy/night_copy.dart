@@ -57,24 +57,22 @@ abstract final class NightCopy {
   static const noChoice = Words._('Nothing to do tonight.');
 
   /// Spec: "Look at 1 player's card, or 2 center cards." (cold read on the
-  /// real screens: whose card?) The role text's own words.
-  static const seer = RoleCopy.seerNight;
+  /// real screens: whose card?)
+  static const seer = Words._("See 1 player's card or 2 center cards.");
   static const robber = Words._('Swap with 1 player. See your new card.');
   static const troublemaker = Words._("Swap 2 other players' cards.");
   static const drunk = Words._("Swap with 1 center card. Don't look.");
   static const loneWerewolf = Words._('You may see 1 center card.');
   static const doppelgangerLook = Words._("Copy 1 player's role.");
 
-  /// The team a role is told when it wakes (#341), drawn as the end board's
-  /// cards on the held face: the team's one word over a card each,
-  /// [onlyYou] for a role alone, [noWerewolves] over a Minion's card when
-  /// there are none ([noOne] under a copied Minion's text). My night says it
-  /// in the past (`SawCopy`).
+  /// The team a role is told when it wakes (#341), a card each on the held
+  /// face: [onlyYou] in their place for a role alone, [noWerewolves] for a
+  /// Minion when there are none. The team's word is for a screen reader. My
+  /// night says it in the past (`SawCopy`).
   static const werewolves = Words._('Werewolves');
   static const masons = Words._('Masons');
   static const onlyYou = Words._('Only you');
   static const noWerewolves = Words._('No Werewolves');
-  static const noOne = VoteCopy.noOne;
 
   // The board's title on a phone with a choice: the role's night line
   // (RoleText) in a few words (a headline; the board's budget of 20 leaves
