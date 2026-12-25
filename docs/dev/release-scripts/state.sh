@@ -1,0 +1,2 @@
+# newest result of each check on a sha that isn't green ("[]" = green); a sum that hasn't begun counts as missing
+gh api "repos/doodla/midnight-village/commits/$1/check-runs?per_page=100" --jq '(.check_runs|group_by(.name)|map(max_by(.id))) as $c | ([$c[]|select(.name!="PR description" and .conclusion!="success" and .conclusion!="skipped")|.name+" "+(.conclusion//.status)] + (["Backend Checks","Widget Tests"] - [$c[].name] | map(.+" missing")))|tostring'

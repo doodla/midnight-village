@@ -1,0 +1,3 @@
+# tries `just release --merge` until main is free (the tool itself refuses before)
+cd ${TRAIN:?a clean checkout of main}
+for i in $(seq 60); do git fetch -q; git checkout -q --detach origin/main; n=$(gh api "repos/doodla/midnight-village/actions/workflows/deployed-check.yml/runs?branch=main&per_page=5" --jq '[.workflow_runs[]|select(.status!="completed")]|length'); [ "$n" = 0 ] || { sleep 20; continue; }; o=$(just release --merge "$@" 2>&1); if echo "$o" | grep -q "^merged"; then echo "$o" | tail -6; date -u +%T; git fetch -q; git rev-parse origin/main; exit 0; fi; echo "$o" | grep -qE "is first|about to begin|has not finished|still run" || { echo "$o" | tail -8; date -u +%T; exit 1; }; sleep 20; done; echo "$o" | tail -5

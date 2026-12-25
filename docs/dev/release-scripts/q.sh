@@ -1,0 +1,1 @@
+for s in in_progress queued; do gh api "repos/doodla/midnight-village/actions/runs?status=$s&per_page=100" --jq '.workflow_runs[]|"\(.status) \(.name) \(.head_branch) \(.event) \(.created_at[11:16])"'; done | sort | uniq -c
