@@ -73,7 +73,7 @@ class FakeGitHub:
         self.runs = [run(1, BACKEND), run(2, FLUTTER)]
         self.jobs = {
             1: [
-                job("Backend checks and tests"),
+                job("Backend tests"),
                 job("Backend privacy cases"),
                 job("Backend Checks"),
             ],
@@ -284,7 +284,7 @@ class TheWaitEnds(Asked):
 
     def test_a_check_still_running_long_past_the_usual_runs_here(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
-        self.hub.jobs[1] = [job("Backend checks and tests", status="in_progress")]
+        self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.LONG - 1))

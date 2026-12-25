@@ -23,8 +23,17 @@ Which checks a path needs, what already passed and the 100 s stop: the comments 
 
 Every check runs on every pull request to main (and each push to main), as parallel jobs that
 only call `just` recipes. No check workflow filters on paths: a required check that never starts blocks
-the merge for ever. "Backend Checks" stands for its tests' job and the privacy cases' job
-(`backend/tests/README.md`). Every job gets `just` from one shared step (`.github/actions/install-just`):
+the merge for ever. "Backend Checks" stands for three jobs: lint, format and types; the tests; the
+privacy cases (`backend/tests/README.md`).
+
+**A draft runs only the fast checks**: "Analyze and Format", "PR description", and the backend's lint
+and privacy jobs. Marked ready, it runs them all, and so does each push from then on. GitHub counts a
+skipped required check as passed, so a job a draft leaves out has another name there
+(`tool/github_checks.py`, `NOT_ON_A_DRAFT`), and "Backend Checks" and "Widget Tests" are red: "draft: full round not
+run". A push in the same second as "ready" can leave a ready pull request red with no full round: back to
+draft and ready again. `test_drafts.py` holds this.
+
+Every job gets `just` from one shared step (`.github/actions/install-just`):
 one version, and a failed download is tried again. The Android build's tools come from
 another (`android-tools`): its saved files are asked for twice (`test_android_downloads.py`). `.claude/guardrails/tests/test_workflows.py` holds all of this.
 
