@@ -127,6 +127,42 @@ void main() {
   int patches(TableSetup setup) =>
       setup.http.requests.where((r) => r.method == 'PATCH').length;
 
+  testWidgets('03 open while the text grows and the phone gets narrower looks '
+      'as it does opened that way', (tester) async {
+    void set({required double text, required double wide}) {
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      tester.view.physicalSize = Size(wide, 844) * tester.view.devicePixelRatio;
+    }
+
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.view.resetPhysicalSize);
+    List<String> words() => [
+      for (final paragraph
+          in find
+              .descendant(
+                of: find.byType(DeckScreen),
+                matching: find.byType(RichText),
+              )
+              .evaluate()
+              .map((e) => e.renderObject)
+              .whereType<RenderParagraph>())
+        '${paragraph.text.toPlainText()} ${paragraph.size}',
+    ];
+
+    var setup = await open(tester);
+    set(text: 1, wide: 390);
+    await setup.settle(tester);
+    final before = words();
+    set(text: 1.3, wide: 360);
+    await setup.settle(tester);
+    final changed = words();
+    await tester.pumpWidget(const SizedBox());
+    setup = await open(tester);
+    await setup.settle(tester);
+    expect(changed, words());
+    expect(changed, isNot(before));
+  });
+
   testWidgets('03: a role put in, and taken out, builds and paints the words '
       'of its card and the count, and no others', (tester) async {
     final setup = await open(tester);

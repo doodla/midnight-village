@@ -134,8 +134,8 @@ class DeckViewState extends State<DeckView> {
     child: _PageScope(view: widget, state: this, child: _page),
   );
 
-  /// The page, built once: a change of the lobby reaches the [_Part]s that
-  /// show it and nothing else.
+  /// A change of the lobby reaches the [_Part]s that show it and nothing else;
+  /// only the count or "Not sent" coming or going builds the whole page again.
   late final Widget _page = _Part(
     read: (page) => (
       counted: page.lobby.cardsNeeded != null,
