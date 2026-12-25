@@ -205,7 +205,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
 
   Widget _screen(BuildContext context) {
     final me = widget.game.settledMe;
-    return CardFrame(
+    final frame = CardFrame(
       countdown: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -222,34 +222,34 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       ),
       actionGap: _actionGap,
       overFoot: WaitingTags.shows(me)
-          ? _whileUp(context, me, WaitingTags(me, planner: _tags))
+          ? _whileUp(context, WaitingTags(me, planner: _tags))
           : null,
-      actions: [_whileUp(context, me, _button(me))],
+      actions: [_whileUp(context, _button(me))],
+    );
+    // A tap opened the card: the next one puts it down, wherever it lands.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: _open ? () => _tapped(me) : null,
+      child: frame,
     );
   }
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  /// A tap opened the card: the next one, here too, puts it down.
-  Widget _whileUp(BuildContext context, GameMe me, Widget child) =>
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: _open ? () => _tapped(me) : null,
-        child: _OutOfReach(
-          when: _held || _justCovered,
-          child: AnimatedOpacity(
-            opacity: _held ? 0 : 1,
-            duration: Motion.within(
-              context,
-              _held ? PaperFlip.turn : PaperFlip.turnBack,
-            ),
-            alwaysIncludeSemantics: true,
-            child: child,
-          ),
-        ),
-      );
+  Widget _whileUp(BuildContext context, Widget child) => _OutOfReach(
+    when: _held || _justCovered,
+    child: AnimatedOpacity(
+      opacity: _held ? 0 : 1,
+      duration: Motion.within(
+        context,
+        _held ? PaperFlip.turn : PaperFlip.turnBack,
+      ),
+      alwaysIncludeSemantics: true,
+      child: child,
+    ),
+  );
 
   static const _actionGap = Space.xs;
 

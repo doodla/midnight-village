@@ -16,6 +16,7 @@ import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -27,7 +28,10 @@ import '../../../helpers/sheet/sheet_data.dart' as sheet;
 
 final _hidden = RegExp('^${RegExp.escape(TalkCopy.myNight)}, hidden');
 
-Future<void> _pump(WidgetTester tester) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  ButtonTap tap = ButtonTap.rest,
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -38,6 +42,7 @@ Future<void> _pump(WidgetTester tester) async {
       child: TalkView(
         me: GameMe.fromJson(sheet.recordedMe('me_talk_results_seen')),
         clock: Countdown.held(192),
+        tap: tap,
         onReady: () {},
       ),
     ),
@@ -66,6 +71,21 @@ Future<void> _activate(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('My night closes when the finger lifts, also while the own Ready '
+      'is on its way', (tester) async {
+    await _pump(tester, tap: ButtonTap.sending);
+    final hold = await tester.startGesture(
+      tester.getCenter(find.byType(HoldToReveal)),
+    );
+    await tester.pump(HoldToReveal.holdDelay);
+    await tester.pump(HoldToReveal.flip);
+    expect(find.byType(NightStoryView), findsOneWidget);
+    await hold.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NightStoryView), findsNothing);
+  });
+
   group('a screen reader, a switch or the keyboard opens My night', () {
     testWidgets('activating the note shows the night on the board until it '
         'is activated again', (tester) async {

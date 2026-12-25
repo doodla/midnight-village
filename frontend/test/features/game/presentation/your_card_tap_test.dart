@@ -1,10 +1,14 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/reading_time.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/foot_row.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/features/game/presentation/shell/waiting_tags.dart';
 
 import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart';
@@ -62,6 +66,55 @@ void main() {
     final (s, _) = await _opened(tester);
     await pressAtLikeAFinger(tester, tester.getCenter(_button));
     await _covered(tester, s);
+  });
+
+  // Nothing in the foot answers the tap that puts the card down: not what
+  // stands there, nor what is between or beside it.
+  for (final (where, spot) in <(String, Offset Function(WidgetTester))>[
+    ('on a name', (t) => t.getCenter(find.byType(NameTag).first)),
+    (
+      'between the names and Ready',
+      (t) => Offset(
+        t.getCenter(_button).dx,
+        (t.getRect(find.byType(WaitingTags)).bottom + t.getRect(_button).top) /
+            2,
+      ),
+    ),
+    (
+      'where the cog was',
+      (t) => Offset(FootRow.edge + 20, t.getCenter(_button).dy),
+    ),
+    (
+      'in the corner at the right',
+      (t) => Offset(
+        t.getRect(find.byType(WaitingTags)).right - 20,
+        t.getCenter(_button).dy,
+      ),
+    ),
+    (
+      'under Ready',
+      (t) => t.getRect(_button).bottomCenter + const Offset(0, 6),
+    ),
+  ]) {
+    testWidgets('a tap $where covers it, and presses nothing', (tester) async {
+      final (s, _) = await _opened(tester);
+      await pressAtLikeAFinger(tester, spot(tester));
+      await _covered(tester, s);
+    });
+  }
+
+  testWidgets('a screen reader still presses Ready with the card open', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (s, _) = await _opened(tester);
+    s.answerPost('/ready/', 'game/ready_look');
+    final ready = tester.getSemantics(_button);
+    ready.owner!.performAction(ready.id, SemanticsAction.tap);
+    await tester.pump();
+    expect(s.posts('/ready/'), 1);
+    semantics.dispose();
+    await s.close(tester);
   });
 
   testWidgets('a hold on the open card keeps it past its reading time, and '

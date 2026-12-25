@@ -11,6 +11,7 @@ import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
+import '../primitives/face_up.dart';
 import '../primitives/sealed_note.dart';
 import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
@@ -160,6 +161,8 @@ class _NightCardOverState extends State<NightCardOver>
   /// The app is not in front: a card that waits is hidden, and back with it.
   var _away = false;
 
+  FacesUpNow? _faces;
+
   /// The fingers that came down beside a card that waits, once it answers.
   final _besides = <int>{};
 
@@ -188,6 +191,10 @@ class _NightCardOverState extends State<NightCardOver>
         ModalRoute.of(context)?.isCurrent == false) {
       _gone();
       return;
+    }
+    // One still to come lies clear of the foot, and the cog there answers.
+    if (_card!.place != null) {
+      _faces = FacesUp.of(context)?..tell(this, up: true);
     }
     if (_stands) return;
     _change?.removeStatusListener(_changed);
@@ -254,6 +261,7 @@ class _NightCardOverState extends State<NightCardOver>
     void close() {
       if (!mounted) return;
       guards ? _went = Timer(NightCardOver.goesIn, hide) : hide();
+      _faces?.tell(this, up: false);
       widget.onIn();
     }
 
@@ -273,6 +281,7 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _faces?.tell(this, up: false);
     _change?.removeStatusListener(_changed);
     _read?.cancel();
     _first?.cancel();
