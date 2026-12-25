@@ -42,7 +42,9 @@ BUSY = """window.__busy = []; new PerformanceObserver(l => l.getEntries().forEac
   const from = (performance.timeOrigin + e.startTime) / 1000;
   window.__busy.push([from, from + e.duration / 1000]);
 })).observe({type: "longtask", buffered: true});
-window.__touches = []; window.__first = null;
+window.__touches = []; window.__landed = []; window.__first = null;
+addEventListener("pointerdown", e => window.__landed.push(
+  (performance.timeOrigin + e.timeStamp) / 1000), {capture: true});
 addEventListener("flutter-first-frame", () => { window.__first = Date.now() / 1000; });
 for (const kind of ["pointerdown", "pointerup", "pointercancel"])
   addEventListener(kind, e => window.__touches.push(

@@ -14,9 +14,9 @@ from own_taps import ACTS
 from seats import Fault
 
 
-async def to_the_night(t, roles, centre):
-    """Deals, everyone ready; the time the window everyone acts in ends, 30 s long."""
-    await t.deal(roles, centre, LENGTHS | {"night_wave_seconds": 30})
+async def to_the_night(t, roles, centre, seconds=30):
+    """Deals, everyone ready; the time the window everyone acts in ends."""
+    await t.deal(roles, centre, LENGTHS | {"night_wave_seconds": seconds})
 
     async def ready(p):
         await p.tap("Your card, hidden", 60)
@@ -143,7 +143,8 @@ async def dawn_finger(t):
     ada, bea, cal, dan, eve = names
     kinds = ["Seer", "Robber", "Troublemaker", "Villager", "Werewolf"]
     roles = dict(zip(names, kinds, strict=True))
-    ends = await to_the_night(t, roles, ["Werewolf", "Villager", "Drunk"])
+    # 60 s: five second tabs of the JavaScript build are not all ready in 30
+    ends = await to_the_night(t, roles, ["Werewolf", "Villager", "Drunk"], 60)
     picked = {ada: [bea], bea: [eve], cal: [ada, dan], eve: ["Left"]}
     late_by = dict(
         zip(names, random.sample((0.1, 0.3, 0.45, 0.7, 1.2), 5), strict=True)
@@ -205,6 +206,7 @@ async def dawn_finger(t):
         downs = [
             at for k, at, _ in await page.evaluate("__touches") if k == "pointerdown"
         ]
+        landed = (await page.evaluate("__landed"))[-1]  # on the glass; `downs`: heard
         drawn = [f for f in await page.evaluate("__frames") if f > word[0]][:4]
         busy = [(a, b) for a, b in await page.evaluate("__busy") if b > word[0]][:3]
         first = bool(sent)
@@ -212,12 +214,18 @@ async def dawn_finger(t):
             await press(x, y)
             await asyncio.sleep(2)
         t.verdicts.append(
-            f"{p.name} ({roles[p.name]}), a real finger {downs[-1] - word[0]:.2f} s after "
-            f"the word: ready sent {first}; pictures drawn at "
+            f"{p.name} ({roles[p.name]}), a real finger on the glass "
+            f"{landed - word[0]:.2f} s after the word, heard at "
+            f"{downs[-1] - word[0]:.2f} s: ready sent {first}; pictures drawn at "
             f"{[round(f - word[0], 2) for f in drawn]}, busy "
             f"{[(round(a - word[0], 2), round(b - word[0], 2)) for a, b in busy]}"
             + ("" if first else f"; the same press 3 s later: ready sent {bool(sent)}")
         )
+        if first and drawn and landed < drawn[0] + 0.45:
+            t.fault(
+                f"{p.name}: a finger {landed - drawn[0]:.2f} s after the morning's first "
+                f"picture, heard at {downs[-1] - drawn[0]:.2f} s, sent ready"
+            )
         await page.close()
 
     await t.every(finger)
