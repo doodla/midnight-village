@@ -197,7 +197,7 @@ class LobbyDetailView(RetrieveAPIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            lobby.settings = merged
+            lobby.settings = hooks.noted_settings(lobby, merged)
             lobby.asked = ask.noted(lobby.asked, list(given), request.user.id, asked)
             lobby.save(update_fields=["settings", "asked", "updated_at"])
             data = told_body(lobby)  # one bump: the answer and lobby_update

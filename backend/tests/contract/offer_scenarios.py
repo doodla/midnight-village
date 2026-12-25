@@ -25,10 +25,13 @@ def offer_table(run: Recording) -> None:
     """The lobby code is taken from the create's answer (as the pass table's)."""
     t = run.table()
     _sign_in(t, [*FOUR, "Eli"])
-    settings = {"deck": "custom", "roles": FOR_SIX, "seats": 6}
+    before = {**FOR_SIX, "Insomniac": 0}
+    settings = {"deck": "custom", "roles": before, "seats": 6}
     table = {"game_type": "onuw", "defaults": "v2", "settings": settings}
     t.code = t.call("POST", "Ana", CREATE, table)["code"]
     _join(t, FOUR[1:])
+    # Put in by hand: noted, and the last to go.
+    t.call("PATCH", "Ana", LOBBY, {"settings": {"roles": FOR_SIX}})
 
     shown = t.record(
         "lobby/offer_for_fewer",

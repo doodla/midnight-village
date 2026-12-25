@@ -7,6 +7,7 @@ NO Django imports allowed in this module. This is pure game logic.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from .roles import ROLE_REGISTRY
@@ -45,6 +46,12 @@ IN_ORDER: tuple[str, ...] = (
     "Troublemaker",
     "Mason",
 )
+# The cards no game should lose while another can go; and those a host puts in because
+# they like them (a Villager only fills the set).
+CORE = frozenset({"Troublemaker", "Robber", "Seer"})
+CHOSEN = frozenset(OUT_ORDER) - CORE - {"Villager"}
+# Beside the table's settings: ``{role: count}``, the CHOSEN the host put in one by one.
+BY_HAND = "by_hand"
 # Roles that only move this many cards at a time.
 TOGETHER = {"Mason": 2}
 
@@ -65,6 +72,44 @@ def exactly(
         others = exactly(count - taken, tuple(rest), available)
         if others is not None:
             return {role: taken, **others} if taken else others
+    return None
+
+
+def with_by_hand(settings: dict[str, Any], before: dict[str, int]) -> dict[str, Any]:
+    """``settings`` as the host just changed them, with the cards put in by hand: those
+    noted and still in, and each one more than ``before``, the cards that stood."""
+    noted = {key: value for key, value in settings.items() if key != BY_HAND}
+    if settings.get("deck") == "auto":
+        return noted
+    old = settings.get(BY_HAND) or {}
+    by_hand = {
+        role: count
+        for role, now in cards_in(settings.get("roles")).items()
+        if role in CHOSEN
+        and (count := min(now, old.get(role, 0) + max(0, now - before.get(role, 0))))
+    }
+    return {**noted, BY_HAND: by_hand} if by_hand else noted
+
+
+def taken_out(
+    count: int, cards: dict[str, int], by_hand: dict[str, int]
+) -> dict[str, int] | None:
+    """``count`` cards to take out of ``cards``, or None: the game's core last, and
+    before it as few as possible of those ``by_hand``."""
+    own = {r: min(by_hand.get(r, 0), n) for r, n in cards.items() if r in CHOSEN}
+    for role, step in TOGETHER.items():
+        if own.get(role, 0) % step:
+            own[role] = cards[role]
+    core = {r: n for r, n in cards.items() if r in CORE}
+    rest = {r: n - own.get(r, 0) for r, n in cards.items() if r not in CORE}
+    for last in range(count + 1):
+        for chosen in range(count - last + 1):
+            split = zip(
+                (count - last - chosen, chosen, last), (rest, own, core), strict=True
+            )
+            parts = [exactly(n, OUT_ORDER, pool) for n, pool in split]
+            if None not in parts:
+                return dict(sum(map(Counter, filter(None, parts)), Counter()))
     return None
 
 
@@ -89,7 +134,7 @@ def offer_for(
     if surplus == 0:
         return None
     if surplus > 0:
-        moved = exactly(surplus, OUT_ORDER, cards)
+        moved = taken_out(surplus, cards, settings.get(BY_HAND) or {})
     else:
         room = {r: ROLE_REGISTRY[r].max_count - cards.get(r, 0) for r in IN_ORDER}
         moved = exactly(-surplus, IN_ORDER, room)

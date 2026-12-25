@@ -24,6 +24,11 @@
         "Insomniac": 1,
         "Doppelganger": 1
       },
+      "by_hand": {
+        "Minion": 1,
+        "Tanner": 1,
+        "Doppelganger": 1
+      },
       "deck_chip": "simple",
       "card_look_seconds": 30
     },

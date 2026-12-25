@@ -49,6 +49,11 @@ class GameHooks:
         """The settings keys a create or a PATCH may give (``known_only``)."""
         return frozenset()
 
+    def noted_settings(self, lobby, merged: dict[str, Any]) -> dict[str, Any]:
+        """``merged`` as a host's PATCH leaves it, with what the game notes of the change
+        for itself (``lobby.settings`` still holds what stood before)."""
+        return merged
+
     def default_settings(self, name: str) -> dict[str, Any] | None:
         """The named set of lobby settings a create may ask for (``defaults`` in the
         create body), or None if the game has no set of that name."""

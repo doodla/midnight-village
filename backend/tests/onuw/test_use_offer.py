@@ -55,6 +55,31 @@ def change(t: Tables, code: str, settings: dict[str, Any], **more: Any) -> Any:
     return t.call("ana", "patch", t.url(code), {"settings": settings, **more})
 
 
+class TestCardsPutInByHand:
+    def test_the_hosts_own_cards_stay_when_friends_go_home(self, four) -> None:
+        t, code = four
+        own = {**CORE, "Mason": 2, "Drunk": 1, "Insomniac": 1}
+        change(t, code, {"roles": own, "seats": 6})
+        change(t, code, {"by_hand": {"Seer": 1}})  # the server's own: not taken
+        assert t.get(code)["settings"]["by_hand"] == {"Mason": 2, "Drunk": 1}
+
+        # The Insomniac was in the set before: it goes before the Drunk.
+        special = {"Drunk": 1, "Insomniac": 1, "Hunter": 1}
+        change(t, code, {"roles": {**CORE, **special, "Villager": 1}})
+        change(t, code, {"seats": 4})
+        two_out = t.get(code)["deal"]["offer"]
+        assert two_out == {
+            "seats": None,
+            "out": {"Villager": 1, "Insomniac": 1},
+            "in": {},
+        }
+        assert use(t, code, two_out).status_code == 200
+        assert t.get(code)["settings"]["roles"]["Drunk"] == 1
+
+        change(t, code, {"deck": "auto"})
+        assert "by_hand" not in t.get(code)["settings"]
+
+
 class TestTheHostsTap:
     def test_it_is_applied_answered_and_told_once(self, four) -> None:
         t, code = four
