@@ -20,7 +20,8 @@ import '../../../helpers/shell_setup.dart';
 
 // Friends read their result with the clock at 0 and did not see that the
 // table was waiting for their touch. Once the server has moved on, and only
-// then, the button says where the touch leads and the clock is gone.
+// then, the button says where the touch leads, and the banner is the running
+// stage's: its title, its clock.
 
 const _ms = Duration(milliseconds: 1);
 const _elsewhere = Offset(10, 300);
@@ -32,16 +33,68 @@ Finder get _button => find.descendant(
 );
 PrimaryButton _shown(WidgetTester tester) => tester.widget(_button);
 
-/// The seconds the board shows; null: no clock.
-int? _seconds(WidgetTester tester) => tester
-    .widget<ClockBanner>(
-      find.descendant(
-        of: find.byType(NightBoard),
-        matching: find.byType(ClockBanner),
-      ),
-    )
-    .countdown
-    ?.secondsNow;
+Finder get _banner => find.descendant(
+  of: find.byType(NightBoard),
+  matching: find.byType(ClockBanner),
+);
+
+/// The seconds the board shows; null: no number.
+int? _seconds(WidgetTester tester) =>
+    tester.widget<ClockBanner>(_banner).countdown?.secondsNow;
+
+/// What must change together: the banner's title and number, the button.
+typedef _Says = ({String title, int? seconds, String button});
+_Says _says(WidgetTester tester) => (
+  title: tester.widget<ClockBanner>(_banner).title,
+  seconds: _seconds(tester),
+  button: _shown(tester).label,
+);
+
+/// 4:52 left of the talk.
+final _talkClock = DateTime.parse('2024-03-07T21:15:46Z');
+const _Says _talkSays = (
+  title: TalkCopy.headline,
+  seconds: 292,
+  button: NightCopy.joinTheTalk,
+);
+
+/// 5 s left of the Doppelganger's turn, 25 of the night's second one.
+final _herClock = DateTime.parse('2024-03-07T21:24:43Z');
+_Says _asleepSays({int? seconds = 25}) => (
+  title: CommonCopy.nightTitle,
+  seconds: seconds,
+  button: NightCopy.backToSleep,
+);
+
+/// Pumps to [then]: each frame says all of it or none, and nothing shifts.
+Future<void> _turnsAtOnce(WidgetTester tester, _Says then) async {
+  final before = _says(tester);
+  final places = [
+    _banner,
+    _button,
+    find.text(NightCopy.you).first,
+    if (_held.evaluate().isNotEmpty) _held,
+  ];
+  final rects = [for (final place in places) tester.getRect(place)];
+  void look() {
+    final now = _says(tester);
+    if (now != then) {
+      expect((now.title, now.seconds), (before.title, before.seconds));
+      expect(now.button, isNot(then.button));
+    }
+    expect([for (final place in places) tester.getRect(place)], rects);
+  }
+
+  for (var i = 0; i < 60 && _says(tester) != then; i++) {
+    await tester.pump(_ms * 5);
+    look();
+  }
+  for (var i = 0; i < 30; i++) {
+    expect(_says(tester), then);
+    await tester.pump(fingerFrame);
+    look();
+  }
+}
 
 /// The Robber's swap pressed, its answer held.
 Future<(ShellSetup, HeldReplies)> _chose(
@@ -123,11 +176,17 @@ Future<void> _untilButton(WidgetTester tester, Words words) async {
 
 /// The Doppelganger's own turn taken and the night's second turn open, her
 /// two cards still up.
-Future<ShellSetup> _asleepAgain(WidgetTester tester) async {
+Future<ShellSetup> _asleepAgain(
+  WidgetTester tester, {
+  double textScale = 1,
+  bool timed = true,
+}) async {
   final s = await ShellSetup.pump(
     tester,
     recordedMe('me_choose_doppelganger_followup'),
     learned: Cue.values.toSet(),
+    clock: _herClock,
+    textScale: textScale,
   );
   await s.settle(tester);
   s
@@ -140,10 +199,22 @@ Future<ShellSetup> _asleepAgain(WidgetTester tester) async {
   await pressLikeAFinger(tester, _button);
   final asleep = herWindowTwo(RoleId.seer, HerTurn.acted);
   s.answerMe(asleep);
-  s.ws
-    ..addServerEvent(ContractSamples.map('ws/game/night_window_2_doppelganger'))
-    ..addServerEvent(GameEvents.ownView(asleep));
-  await _untilButton(tester, NightCopy.backToSleep);
+  s.ws.addServerEvent(
+    ContractSamples.map('ws/game/night_window_2_doppelganger'),
+  );
+  if (timed) {
+    s.ws.addServerEvent(GameEvents.ownView(asleep));
+  } else {
+    asleep.addAll({'deadline': null, 'stage_started_at': null});
+    s.http.answer(
+      'GET',
+      '/onuw/games/${s.gameId}/me/',
+      asleep,
+      offContract: true, // the server times every night turn today
+    );
+  }
+  await _turnsAtOnce(tester, _asleepSays(seconds: timed ? 25 : null));
+  expect(_held, findsOneWidget);
   return s;
 }
 
@@ -178,7 +249,7 @@ void main() {
     _talkOpens(s);
     await _untilButton(tester, NightCopy.joinTheTalk);
     expect(_shown(tester).phase, ButtonPhase.ready);
-    expect(_seconds(tester), isNull);
+    expect(_seconds(tester), 270);
     expect(_held, findsOneWidget);
     await s.close(tester);
   });
@@ -202,14 +273,16 @@ void main() {
   testWidgets('the Doppelganger is sent back to sleep, then, still reading, '
       'to the talk', (tester) async {
     final s = await _asleepAgain(tester);
-    expect(_seconds(tester), isNull);
-
     final talk = herTalk(RoleId.seer, HerTurn.acted);
+    talk.addAll({
+      'deadline': '2024-03-07T21:29:35Z',
+      'stage_started_at': '2024-03-07T21:24:35Z',
+    });
     s.answerMe(talk);
     s.ws
       ..addServerEvent(GameEvents.ownView(talk))
       ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
-    await _untilButton(tester, NightCopy.joinTheTalk);
+    await _turnsAtOnce(tester, _talkSays);
     expect(_held, findsOneWidget);
     await s.close(tester);
   });
@@ -321,39 +394,145 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('touched, the board leaves with its words and asks for nothing '
+      'more', (tester) async {
+    final s = await _reading(tester);
+    _talkOpens(s);
+    await _untilButton(tester, NightCopy.joinTheTalk);
+    await tester.pump(Motion.footWakes);
+    final place = tester.getRect(_button);
+    await pressLikeAFinger(tester, _button);
+    var leaving = 0;
+    for (; _button.evaluate().isNotEmpty; leaving++) {
+      expect(isAction(_shown(tester)), isFalse);
+      expect(_shown(tester).label, NightCopy.joinTheTalk);
+      expect(tester.getRect(_button).size, place.size);
+      await tester.pump(fingerFrame);
+    }
+    expect(leaving, greaterThan(5), reason: 'the change was seen');
+    await s.close(tester);
+  });
+
   for (final size in const [Size(360, 640), Size(412, 915)]) {
     for (final scale in [1.0, 1.6]) {
-      testWidgets('nothing shifts as the button comes: '
-          '${size.width.round()} wide, text $scale', (tester) async {
+      final at = '${size.width.round()} wide, text $scale';
+      void sized(WidgetTester tester) {
         tester.view
           ..physicalSize = size
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final s = await _reading(tester, textScale: scale);
-        final card = tester.getRect(_held);
-        final button = tester.getRect(_button);
-        final you = tester.getRect(find.text(NightCopy.you).first);
+      }
+
+      testWidgets('the talk\'s title, its number and the button come in one '
+          'frame, and nothing shifts: $at', (tester) async {
+        sized(tester);
+        final s = await _reading(tester, textScale: scale, clock: _talkClock);
+        expect(_says(tester).title, NightCopy.robberTitle);
+        expect(_seconds(tester), 22);
         _talkOpens(s);
-        await _untilButton(tester, NightCopy.joinTheTalk);
-        for (var i = 0; i < 30; i++) {
-          expect(tester.getRect(_held), card);
-          expect(tester.getRect(_button), button);
-          expect(tester.getRect(find.text(NightCopy.you).first), you);
-          await tester.pump(fingerFrame);
-        }
+        await _turnsAtOnce(tester, _talkSays);
+        await s.close(tester);
+      });
+
+      testWidgets('so do the second turn\'s, no 0 before them: $at', (
+        tester,
+      ) async {
+        sized(tester);
+        final s = await _asleepAgain(tester, textScale: scale);
         await s.close(tester);
       });
     }
   }
 
+  testWidgets('an untimed second turn, an untimed talk: no number', (
+    tester,
+  ) async {
+    final s = await _asleepAgain(tester, timed: false);
+    final talk = herTalk(RoleId.seer, HerTurn.acted)
+      ..addAll({'deadline': null, 'stage_started_at': null});
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await _turnsAtOnce(tester, (
+      title: TalkCopy.headline,
+      seconds: null,
+      button: NightCopy.joinTheTalk,
+    ));
+    await s.close(tester);
+  });
+
+  testWidgets('one second turn, one number: a phone still reading, one that '
+      'chooses, one with nothing to do; the first says no more than its own '
+      'board does', (tester) async {
+    final reading = await _asleepAgain(tester);
+    final says = _says(tester);
+    await reading.close(tester);
+    for (final (phone, me, sleeps) in [
+      ('her own board', herWindowTwo(RoleId.seer, HerTurn.acted), true),
+      ('the Drunk', recordedMe('me_choose_prompt_drunk'), false),
+      ('a Mason', recordedMe('me_choose_prompt_mason'), true),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      final s = await ShellSetup.pump(
+        tester,
+        me,
+        learned: Cue.values.toSet(),
+        clock: _herClock,
+      );
+      await s.settle(tester);
+      expect(_seconds(tester), says.seconds, reason: phone);
+      expect(_says(tester).title == says.title, sleeps, reason: phone);
+      await s.close(tester);
+    }
+  });
+
+  testWidgets('the talk\'s clock counts down over the card, and at 0 the card '
+      'still waits', (tester) async {
+    final s = await _reading(tester, clock: _talkClock);
+    _talkOpens(s);
+    await _turnsAtOnce(tester, _talkSays);
+    Future<void> serverAt(Duration later) async {
+      s.answerMe(
+        recordedMe('me_discussion_choose_robber'),
+        serverDate: _talkClock.add(later),
+      );
+      s.resume();
+      await s.settle(tester);
+    }
+
+    await serverAt(const Duration(seconds: 10));
+    expect(_seconds(tester), 282);
+    await serverAt(const Duration(seconds: 292));
+    expect(_says(tester), (
+      title: TalkCopy.headline,
+      seconds: 0,
+      button: NightCopy.joinTheTalk,
+    ));
+    expect(_held, findsOneWidget);
+    await s.close(tester);
+  });
+
   testWidgets('a screen reader hears one way on, and it works', (tester) async {
     final semantics = tester.ensureSemantics();
-    final s = await _reading(tester);
+    final s = await _reading(tester, clock: _talkClock);
     expect(_spoken(tester, RoleSheetCopy.close), 1);
+    int titles(String title) => find.semantics.byLabel(title).evaluate().length;
     _talkOpens(s);
     await _untilButton(tester, NightCopy.joinTheTalk);
     expect(_spoken(tester, RoleSheetCopy.close), 0);
     expect(_spoken(tester, NightCopy.joinTheTalk), 1);
+    expect(titles(NightCopy.robberTitle), 0);
+    expect(titles(TalkCopy.headline), 1);
+    final title = find.semantics.byLabel(TalkCopy.headline).evaluate().single;
+    s.slept = const Duration(seconds: 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.semantics.byLabel('4:51'), findsOne);
+    expect(
+      find.semantics.byLabel(TalkCopy.headline).evaluate().single.id,
+      title.id,
+      reason: 'a second going by leaves the title alone',
+    );
     tester.semantics.tap(find.semantics.byLabel(NightCopy.joinTheTalk));
     await _untilTalk(tester);
     expect(_held, findsNothing);

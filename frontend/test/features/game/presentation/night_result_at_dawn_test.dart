@@ -242,6 +242,12 @@ void _windowTwoOpens(ShellSetup s, Map<String, dynamic> me) {
     ..addServerEvent(GameEvents.ownView(me));
 }
 
+/// The kept board counts the stage that is running now.
+void _expectClockOf(String view) => expect(
+  _board.countdown?.deadline,
+  DateTime.parse(recordedMe(view)['deadline'] as String),
+);
+
 /// Nothing is open, and the phone shows where the table is.
 void _expectAt(_Close close, String reason) {
   expect(_held, findsNothing, reason: reason);
@@ -339,7 +345,7 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await s.settle(tester);
         expect(_held, findsOneWidget, reason: 'it waits for a touch');
-        expect(_board.countdown, isNull, reason: 'its clock is gone');
+        _expectClockOf(role.talk);
         await _touchToTalk(tester, s);
         await s.close(tester);
       });
@@ -356,7 +362,7 @@ void main() {
         _dawn(s, recordedMe(role.talk));
         await s.settle(tester);
         expect(_held, findsOneWidget);
-        expect(_board.countdown, isNull);
+        _expectClockOf(role.talk);
         expect(find.byType(NightBoard), findsOneWidget);
         await _touchToTalk(tester, s);
         await s.close(tester);
@@ -402,7 +408,7 @@ void main() {
         await s.settle(tester);
         expect(_held, findsOneWidget, reason: 'her look stays until a touch');
         expect(_board.prompt.window, 1);
-        expect(_board.countdown, isNull);
+        _expectClockOf(_followUp.talk);
         final finger = await tester.startGesture(const Offset(10, 300));
         await tester.pump(const Duration(milliseconds: 500));
         await s.settle(tester);
