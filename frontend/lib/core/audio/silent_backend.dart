@@ -53,6 +53,16 @@ class SilentBackend implements AudioBackend {
   void fire(Clip clip) {}
 
   @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) => Shot(clip);
+
+  @override
+  void cut(Shot shot, double seconds) {}
+
+  @override
   Voice loop(
     Clip clip,
     ThemeVariant variant, {

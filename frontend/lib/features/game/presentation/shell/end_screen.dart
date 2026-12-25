@@ -63,8 +63,10 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
 ///   the phone goes to 02. That tap sends no mark (there is none to set any
-///   more); it only reads where the phone sits. A deal first takes the phone
-///   into the new game, as on any board.
+///   more); it only reads where the phone sits. A guest whose last tap there
+///   was "Play again" does not stay: they go to 02 with the host. One who
+///   took it back, or tapped Leave since, stays, also when that request was
+///   lost. A deal first takes the phone into the new game, as on any board.
 /// - Until the results arrive: the board's own picture over it and the
 ///   wait hung below it, its lantern out while their fetch is failing
 ///   ([EndWaiting]); the board stands up there when they come.
@@ -87,10 +89,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   /// The guest's last mark got no answer: the mark it asked for.
   bool? _markLost;
 
-  /// The steps as they were at the guest's last tap on "Play again": What
-  /// happened opened since then is the later wish, and that tap's refusal
-  /// does not close it.
-  StepRecord? _markedAt;
+  /// The guest's last tap on "Play again": the mark it asked for, and the
+  /// steps as they were. What happened opened since then is the later wish,
+  /// and that tap does not close it.
+  ({bool on, StepRecord steps})? _asked;
 
   /// Whether this board plays its reveal: asked of the latch once, the first
   /// time the results are here.
@@ -177,19 +179,39 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   Future<void> _mark(bool again) async {
     setState(() => _markLost = null);
     if (_newGame) return _toTable();
-    _markedAt = ref.read(localStepsProvider);
+    _asked = (on: again, steps: ref.read(localStepsProvider));
     try {
       final stands = await ref
           .read(liveGameProvider(widget.gameId).notifier)
           .setAgain(again);
-      if (stands || !mounted) return;
-      if (identical(_markedAt, ref.read(localStepsProvider)) &&
-          !_pending.busy) {
-        _story(open: false);
-      }
+      if (!stands) _endStory();
     } catch (_) {
       if (mounted) setState(() => _markLost = again);
     }
+  }
+
+  /// Ends What happened for a guest whose last tap was "Play again": not
+  /// when it was opened since that tap, nor while a Leave is out, on its way
+  /// or lost (it still goes by itself; a refused one does not).
+  void _endStory() {
+    final leaveLost =
+        _act == EndAct.leave && (_pending.failure?.canRetry ?? false);
+    if (!mounted || _pending.busy || leaveLost) return;
+    if (!identical(_asked?.steps, ref.read(localStepsProvider))) return;
+    _story(open: false);
+  }
+
+  static bool _marked(AsyncValue<LiveGame> game) => switch (game.value) {
+    final game? => game.marksFor(game.me.playerId).marked(game.me.playerId),
+    null => false,
+  };
+
+  /// The table waits again and this phone's mark is on, whichever came last:
+  /// on to the table with the host. Not when the mark is on only because
+  /// taking it back was lost.
+  void _goWithHost() {
+    if (!_newGame || _asked?.on != true) return;
+    if (_marked(ref.read(liveGameProvider(widget.gameId)))) _endStory();
   }
 
   void _playAgain() => _newGame ? _toTable() : _run(EndAct.playAgain);
@@ -219,6 +241,14 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       ref.listen(lobbyProvider(game.me.lobbyCode), (_, _) {});
     }
     ref.listen<TableSending?>(tableSendingsProvider, _goesAgain);
+    ref.listen(
+      myTableProvider.select((t) => t.value?.waitsAfter(widget.gameId)),
+      (_, _) => _goWithHost(),
+    );
+    ref.listen(
+      liveGameProvider(widget.gameId).select(_marked),
+      (_, _) => _goWithHost(),
+    );
     final outcome = game?.outcome;
     if (game == null || outcome == null) {
       return EndWaiting(failing: game?.outcomeFailing ?? false);

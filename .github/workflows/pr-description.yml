@@ -1,10 +1,10 @@
-# PR Description: the one check that reads a pull request's description.
+# PR Description: the one check that reads a pull request's title and description.
 #
 # Owner, 10 Dec 2026: a changed description is no reason to rerun tests.
 # So the heavy workflows (backend-tests.yml, flutter-tests.yml) do not run on `edited` and do
 # not read the description. Everything that does lives here, light (seconds, no database, no
 # Flutter), and runs again on every edit, which is how a missing line goes green:
-#   just description-check   (guard-edits: a guard test edited needs its line; words added:
+#   just description-check   (the title: it becomes the commit on main; guard-edits: a guard test edited needs its line; words added:
 #                 a copy class with more words needs its line. Each says what to add.)
 #
 # Required check: "PR description" (docs/dev/main-ruleset.json; the others are listed in
@@ -50,4 +50,5 @@ jobs:
       - name: The description says what it must
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: just description-check

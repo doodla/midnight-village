@@ -642,7 +642,7 @@
       "own_views": 0
     },
     "socket opens (game) [look]": {
-      "queries": 37,
+      "queries": 36,
       "lock_span": 16,
       "sends": 1,
       "redis_trips": 2,
@@ -650,7 +650,7 @@
       "own_views": 0
     },
     "socket opens (game) [look] (Doppelganger hand)": {
-      "queries": 36,
+      "queries": 35,
       "lock_span": 14,
       "sends": 1,
       "redis_trips": 2,
@@ -658,7 +658,7 @@
       "own_views": 0
     },
     "socket opens (game) [look] (one gone)": {
-      "queries": 35,
+      "queries": 34,
       "lock_span": 14,
       "sends": 1,
       "redis_trips": 2,
