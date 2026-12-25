@@ -361,8 +361,8 @@ final endBoardMarkedSweep = SweepPlan(
   whenOpened: endBoardSweep.whenOpened,
 );
 
-/// The foot's pieces: its cards, its scraps, Play again (a guest's, marked,
-/// is a stamp), and a guest's slip that the host deals next.
+/// The foot's pieces: its cards, its scraps, Play again, and a guest's slip
+/// that the host deals next.
 final _footPieces = find.descendant(
   of: _foot,
   matching: find.byWidgetPredicate(
