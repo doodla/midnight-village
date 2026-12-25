@@ -119,7 +119,7 @@ class EndNight extends ChangeNotifier {
 
   /// The board as it was last planned (its window's room): what the foot
   /// reads to know whether the step's middle cards are lifted onto the
-  /// board or stay in the foot ([nightInFoot]).
+  /// board or stay in the foot (`nightLayOf`).
   final laidOut = ValueNotifier<EndBoardPlan?>(null);
 
   /// The night plays on a board that scrolls: its window has the room of the

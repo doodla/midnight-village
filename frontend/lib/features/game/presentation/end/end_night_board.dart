@@ -12,6 +12,8 @@ import '../../../../design_system/skin/paper_parts.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
+import '../../domain/end_night_lift.dart';
+import '../../domain/end_night_view.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import 'end_cards.dart';
@@ -54,7 +56,7 @@ class NightBoard extends StatelessWidget {
       origin.dx,
       origin.dy,
       plan.boardWidth,
-      plan.boardHeight,
+      plan.boardHeight + nightRoomNow(context, plan),
     );
     final players = nightPlayersOf(plan, night);
     // Lifted or kept in the foot, as the foot was told (end_night_foot.dart).
@@ -195,8 +197,9 @@ class NightBoard extends StatelessWidget {
   }
 
   /// A middle card lifted onto the board for the step, at [rect]: as the
-  /// players' cards are (the actor's portrait and strip), with no name,
-  /// turning to its new face as the step moves it.
+  /// players' cards are (the actor's strip, and portrait or a smaller one
+  /// where only that has a clear place), with no name, turning to its new face
+  /// as the step moves it.
   Widget _middle(EndNight night, int i, Rect rect) {
     final before = night.before.centre[i], after = night.after.centre[i];
     final actor = plan.card(night.current!.actors.first);
@@ -205,7 +208,7 @@ class NightBoard extends StatelessWidget {
       strip: f.strip.displayName,
       paper: paperAtNight(f),
       size: rect.size,
-      portraitWidth: actor.portraitWidth,
+      portraitWidth: nightLiftedPortrait(rect.size, actor.portraitWidth),
       rect: rect,
       stripHeight: actor.stripHeight,
       semantics: f.strip.displayName,
@@ -236,6 +239,15 @@ class NightBoard extends StatelessWidget {
       EndCopy.cardRole.fill({'role': f.strip.displayName}),
     ].join(' '),
   );
+}
+
+/// How much further down the board runs while the night plays
+/// ([nightRoomOf]); nothing by day.
+double nightRoomNow(BuildContext context, EndBoardPlan plan) {
+  final night = EndNightScope.maybeOf(context);
+  return night == null || !night.on
+      ? 0
+      : nightRoomOf(plan, gap: nightGapOf(plan, night.story));
 }
 
 /// A card's paper at night: the Werewolf team's red, the night's otherwise.

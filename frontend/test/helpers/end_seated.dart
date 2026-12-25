@@ -10,6 +10,9 @@ import 'outcome_samples.dart';
 /// One seat: a name, the card dealt, whom they vote for (null: no one).
 typedef Seated = ({String name, String role, String? votes});
 
+/// The lone Werewolf who looked at a center card, and its place (0 to 2).
+typedef Peeked = ({String by, int center});
+
 /// Whoever took a card in the night, and whose.
 typedef Took = ({String robber, String from});
 
@@ -17,13 +20,15 @@ typedef Took = ({String robber, String from});
 /// change places, each a player's name or a center card's place (0 to 2).
 typedef Swap = ({String role, String by, Object a, Object b});
 
-/// The results of a table of [seats] at which each of [hanged] hangs; [took]
-/// is the night's first swap, then [moves] in order. A Werewolf's death is the
-/// village's win, no death of one the Werewolves'; with no Werewolf among the
-/// players the village wins when nobody hangs, and else nobody does.
+/// The results of a table of [seats] at which each of [hanged] hangs; [peeked]
+/// comes first in the night; [took] is its first swap, then [moves] in order.
+/// A Werewolf's death is the village's win, no death of one the Werewolves';
+/// with no Werewolf among the players the village wins when nobody hangs, and
+/// else nobody does.
 Map<String, dynamic> seatedEnd(
   List<Seated> seats, {
   required List<String> hanged,
+  Peeked? peeked,
   Took? took,
   List<Swap> moves = const [],
   List<String> center = const ['Werewolf', 'Drunk', 'Troublemaker'],
@@ -49,6 +54,24 @@ Map<String, dynamic> seatedEnd(
     };
     final atDeal = laid();
     final steps = [
+      if (peeked case (:final by, :final center))
+        {
+          'step': 1,
+          'window': 2,
+          'order_group': 2,
+          'role': 'Werewolf',
+          'actors': [idOf(by)],
+          'doppelganger_actors': <int>[],
+          'action': 'peek_center',
+          'made_by_server': false,
+          'looked_at': [
+            {'center_index': center, 'card_id': 'k${seats.length + center}'},
+          ],
+          'team': <int>[],
+          'copied_role': null,
+          'moves': <Object?>[],
+          'positions_after': atDeal,
+        },
       for (final (i, swap) in [
         if (took case (:final robber, :final from))
           (role: 'Robber', by: robber, a: robber as Object, b: from as Object),
@@ -60,7 +83,7 @@ Map<String, dynamic> seatedEnd(
           at[placeOf(a)] = cardB;
           at[placeOf(b)] = cardA;
           return {
-            'step': i + 1,
+            'step': i + (peeked == null ? 1 : 2),
             'window': i + 2,
             'order_group': i + 3,
             'role': role,
@@ -218,6 +241,21 @@ Map<String, dynamic> endFiveNoOne() => seatedEnd(
     (role: 'Drunk', by: 'Eve', a: 'Eve', b: 2),
   ],
   center: ['Werewolf', 'Werewolf', 'Villager'],
+);
+
+/// Four: Bea, the lone Werewolf, looks at the middle center card, and Cal the
+/// Robber takes her card; the vote hangs Cal.
+Map<String, dynamic> endFourPeeked() => seatedEnd(
+  [
+    (name: 'Ada', role: 'Seer', votes: 'Cal'),
+    (name: 'Bea', role: 'Werewolf', votes: 'Cal'),
+    (name: 'Cal', role: 'Robber', votes: 'Bea'),
+    (name: 'Dan', role: 'Villager', votes: 'Cal'),
+  ],
+  hanged: ['Cal'],
+  peeked: (by: 'Bea', center: 1),
+  took: (robber: 'Cal', from: 'Bea'),
+  center: ['Werewolf', 'Villager', 'Drunk'],
 );
 
 /// The ends a table of [n] is held to: by what hangs, as [votedEnd] seats it.
