@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/audio_backend.dart';
 import 'package:midnight_village/core/audio/sound_engine.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 
 import 'engine_fixture.dart';
 import 'fake_audio_backend.dart';
@@ -499,11 +500,11 @@ void main() {
 
       void at(FakeAudioBackend backend, double time, {required double opened}) {
         backend
-          ..timeOfDay = time
+          ..wallClock = time
           ..clock = time - opened;
       }
 
-      const noon = 43200.0;
+      const noon = 1798170800.0;
       final (host, hosts) = phone();
       at(host, noon + 7, opened: noon);
       hosts.theme(ThemeVariant.table);
@@ -524,6 +525,35 @@ void main() {
       async.flushMicrotasks();
       final there = second.offset + 370 + lead - second.at;
       expect(late.loops.single.offset, closeTo(there % 100, 1e-6));
+    });
+  });
+
+  test('at today\'s clock the game\'s own file starts inside its loop, and a '
+      'switch stays in phase; a heart opens on the first beat', () {
+    fakeAsync((async) {
+      final file = Sounds.catalogue.theme[ThemeVariant.table]!;
+      final path = file.paths.first;
+      final loop = file.loop!;
+      final span = loop.end - loop.start;
+      final backend = FakeAudioBackend(lengths: {path: loop.end + 0.1})
+        ..wallClock = 1798170862.69;
+      final (engine, _) = started(backend, sounds: Sounds.catalogue);
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final table = backend.loops.single;
+      expect(table.offset, inInclusiveRange(loop.start, loop.end));
+      backend.clock = 50;
+      engine.theme(ThemeVariant.night);
+      final night = backend.loops.last;
+      expect(
+        (night.offset - table.offset) % span,
+        closeTo(night.at - table.at, 1e-5),
+      );
+      engine
+        ..theme(null)
+        ..theme(ThemeVariant.heart);
+      expect(backend.loops.last.offset, loop.start);
     });
   });
 

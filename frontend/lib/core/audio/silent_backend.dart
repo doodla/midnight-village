@@ -25,7 +25,7 @@ class SilentBackend implements AudioBackend {
   double get now => 0;
 
   @override
-  double get timeOfDay => 0;
+  double get wallClock => 0;
 
   @override
   double get baseLatency => 0;

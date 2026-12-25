@@ -100,7 +100,9 @@ class WebAudioBackend implements AudioBackend {
   double get now => _context?.currentTime ?? 0;
 
   @override
-  double get timeOfDay => DateTime.now().millisecondsSinceEpoch / 1000;
+  double get wallClock =>
+      // The proof's own context measures from the tune's first bar.
+      _create == null ? DateTime.now().millisecondsSinceEpoch / 1000 : 0;
 
   @override
   double get baseLatency {
