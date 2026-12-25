@@ -15,19 +15,20 @@ class PaperSheet {
   static const points = across * down;
 
   static const _gravity = 3000.0;
-  static const _bend = .10; // how stiff the paper is, 0..1 per pass
+  static const _bend = .23; // how stiff the paper is, 0..1 per pass
   static const _held =
-      .35; // the same, once it is off the table and in the hand
+      .66; // the same, once it is off the table and in the hand
   static const _air = 5.0; // drag flat-on, 1/s
   static const _slip = .10; // how much of a slide the table takes per step
   static const _still =
       .45; // slower than this per step (px) the table holds it
-  static const _pinch = .35; // how firmly the finger rolls an edge over
+  static const _pinch = .66; // how firmly the finger rolls an edge over
+  static const _draw = .82; // and how firmly it draws it along, both per pass
   static const _curl = .42; // how wide it curls at the fold, in card widths
   static const _carry = 420.0; // how firmly a hand holds it up to be read
   static const _home = 70.0; // how firmly a hand squares it back to its place
   static const _wait = .18; // s it lies before that
-  static const _passes = 5;
+  static const _passes = 2;
 
   /// Seconds a hand takes to turn it over.
   static const turn = .24;
@@ -430,8 +431,9 @@ class PaperFinger {
         p[k + 2] += (math.max(cz - o * s, 0) - p[k + 2]) * pinch;
       }
     }
-    final x = (this.x + _dx - cx) * .5, y = (this.y + _dy - cy) * .5;
-    final z = (_z - cz) * .5;
+    const pull = PaperSheet._draw;
+    final x = (this.x + _dx - cx) * pull, y = (this.y + _dy - cy) * pull;
+    final z = (_z - cz) * pull;
     for (var i = 0; i < _under.length; i++) {
       final k = _under[i], g = _weight[i];
       p[k] += x * g;

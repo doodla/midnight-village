@@ -188,6 +188,12 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
           onPointerCancel: (_) => hand.close(),
           child: Stack(
             children: [
+              // under everything, so that the words cost nothing at the first
+              // lift and what is counted there is the card's alone
+              const Text(
+                'seen closed',
+                style: TextStyle(fontFamily: 'Gloock', color: _bone),
+              ),
               const Positioned.fill(
                 child: RepaintBoundary(
                   child: DecoratedBox(
