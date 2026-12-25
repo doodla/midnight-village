@@ -3,26 +3,30 @@ import '../models/role.dart';
 /// The roles on the example cards of [holder]'s drawing, in its order: roles
 /// in tonight's set [inGame], never [holder], no role twice, so no drawing
 /// reads as "this role is in play" of one that is not. A null among them is a
-/// card face down: the set has no other role left. With no set known, the
-/// drawing as first made ([_drawn]), which a set keeps wherever it can.
+/// card face down: the set has no role left that may stand there
+/// ([_plainestFirst]). A player's card is filled before the center's. With no
+/// set known, the drawing as first made ([_drawn]), which a set keeps wherever
+/// it can.
 ///
 /// The same set gives the same cards on every phone. The set is what every
 /// player sees, so the drawing tells nothing about who was dealt what.
 List<RoleId?> examplesFor(RoleId holder, Set<RoleId>? inGame) {
   final drawn = _drawn[holder] ?? const <RoleId>[];
   if (inGame == null) return drawn;
-  final spare = [
+  final left = [
     for (final role in _plainestFirst)
-      if (role != holder && inGame.contains(role) && !drawn.contains(role))
-        role,
-  ].iterator;
-  return [
-    for (final role in drawn)
-      if (inGame.contains(role))
-        role
-      else
-        spare.moveNext() ? spare.current : null,
+      if (role != holder && inGame.contains(role)) role,
   ];
+  RoleId? standIn() =>
+      left.where((role) => !drawn.contains(role)).firstOrNull ??
+      left.firstOrNull;
+  final shown = <RoleId?>[];
+  for (final role in drawn) {
+    final card = left.contains(role) ? role : standIn();
+    left.remove(card);
+    shown.add(card);
+  }
+  return shown;
 }
 
 /// The Seer's: a player's card, then two in the center.
@@ -33,8 +37,8 @@ const _drawn = {
   RoleId.doppelganger: [RoleId.seer],
 };
 
-/// What stands in for a role that is not in the set: the village first, since
-/// a Werewolf, a Minion or a Tanner in a drawing reads as a hint.
+/// Every role that may be an example. Never a Werewolf, a Minion or a Tanner:
+/// on a "Player" card it reads as a hint that a player is one.
 const _plainestFirst = [
   RoleId.villager,
   RoleId.hunter,
@@ -45,7 +49,4 @@ const _plainestFirst = [
   RoleId.insomniac,
   RoleId.mason,
   RoleId.doppelganger,
-  RoleId.minion,
-  RoleId.tanner,
-  RoleId.werewolf,
 ];

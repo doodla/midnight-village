@@ -48,32 +48,36 @@ void main() {
     expect(examplesFor(RoleId.doppelganger, null), [RoleId.seer]);
   });
 
-  test('in every set: a role in it, never the holder\'s own, each once; the '
-      'drawing first made where its role is there; a card back only when no '
-      'other role is left', () {
+  test('in every set: a role in it, never the holder\'s own, each once, and '
+      'never a Werewolf, a Minion or a Tanner; a card back only when no other '
+      'role is left, a player\'s card filled before the center\'s', () {
     for (final set in _everySet) {
       for (final MapEntry(key: holder, value: count) in _withExamples.entries) {
         final reason = '${holder.name} in ${set.map((r) => r.name)}';
         final shown = examplesFor(holder, set);
         final faces = shown.nonNulls.toList();
-        final others = set.difference({holder});
+        final may = set.difference({holder, ..._telling});
         expect(shown, hasLength(count), reason: reason);
-        expect(others.containsAll(faces), isTrue, reason: reason);
+        expect(may.containsAll(faces), isTrue, reason: reason);
         expect(faces.toSet(), hasLength(faces.length), reason: reason);
         expect(
           faces.length,
-          others.length < count ? others.length : count,
+          may.length < count ? may.length : count,
           reason: reason,
         );
+        expect(shown.take(faces.length), faces, reason: '$reason: backs last');
+      }
+    }
+  });
+
+  test('a set keeps the drawing first made where its role is there, unless a '
+      'player\'s card needs it', () {
+    for (final set in _everySet) {
+      for (final holder in _withExamples.keys) {
+        final shown = examplesFor(holder, set);
         for (final (i, first) in examplesFor(holder, null).indexed) {
-          if (set.contains(first)) expect(shown[i], first, reason: reason);
-        }
-        if (faces.any(_telling.contains)) {
-          expect(
-            faces.toSet().containsAll(others.difference(_telling)),
-            isTrue,
-            reason: '$reason: a village role was left',
-          );
+          if (!set.contains(first) || shown.take(i).contains(first)) continue;
+          expect(shown[i], first, reason: '${holder.name} in $set');
         }
       }
     }
@@ -91,22 +95,23 @@ void main() {
   });
 
   test('tiny sets: a card back for each role that is missing', () {
-    const wolf = RoleId.werewolf;
     const villager = RoleId.villager;
     for (final (holder, others, shown) in const [
-      (RoleId.seer, {villager}, [null, villager, null]),
-      (RoleId.seer, <RoleId>{}, [null, null, null]),
-      (RoleId.seer, {villager, wolf}, [wolf, villager, null]),
+      (RoleId.seer, {villager}, [villager, null, null]),
+      (RoleId.seer, {villager, ..._telling}, [villager, null, null]),
+      (RoleId.seer, {villager, RoleId.mason}, [villager, RoleId.mason, null]),
+      (RoleId.seer, {villager, RoleId.hunter}, [RoleId.hunter, villager, null]),
       (
         RoleId.seer,
-        {RoleId.robber, villager, wolf},
-        [RoleId.robber, villager, wolf],
+        {RoleId.robber, villager, ..._telling},
+        [RoleId.robber, villager, null],
       ),
-      (RoleId.robber, {villager, wolf}, [villager]),
-      (RoleId.robber, <RoleId>{}, [null]),
-      (RoleId.insomniac, <RoleId>{}, [null]),
-      (RoleId.doppelganger, {villager, wolf}, [villager]),
-      (RoleId.doppelganger, <RoleId>{}, [null]),
+      (RoleId.seer, _telling, [null, null, null]),
+      (RoleId.robber, {villager, ..._telling}, [villager]),
+      (RoleId.robber, _telling, [null]),
+      (RoleId.insomniac, _telling, [null]),
+      (RoleId.doppelganger, {villager, ..._telling}, [villager]),
+      (RoleId.doppelganger, _telling, [null]),
     ]) {
       expect(
         examplesFor(holder, {holder, ...others}),

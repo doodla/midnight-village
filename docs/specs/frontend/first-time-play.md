@@ -179,7 +179,9 @@ sees, dealt and center, never who was dealt what. Each line says in itself which
 at the table and from the deck page goes by the deck as it is chosen at that moment, with the role held added when it is not in
 it. The Werewolf team's name always stays.
 **Only roles in the game are drawn** too: an example card (the Seer's three, the Robber's, the Insomniac's, the Doppelganger's)
-is another role in the deck, a village role while there is one, the same on every phone; a card back where none is left.
+is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a "Player" card that reads
+as a hint. A card back where none is left; the Seer's player is filled before the center. A picture that is the rule itself
+("You win if", the Werewolves' and the Minion's partners) keeps its Werewolf.
 The win row shows the act's own example (`examplesFor`).
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
