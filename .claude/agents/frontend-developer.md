@@ -14,5 +14,5 @@ You build one frontend piece for Midnight Village.
 2. Work in your own worktree. Build from the primitives. Keep the README beside the code you change true.
 3. Run `just piece-check` while you work; `just look <state>` shows one state at a phone's size.
 4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push, then
-   hand over with `just handover <file>`; the draft opens after the review (`--draft <words>`). Look at its contact sheets, not single pictures.
-   Reply in the shape your brief ends with.
+   open the draft pull request (`gh api repos/{owner}/{repo}/pulls`, `draft=true`). `just handover <file>` draws the contact sheets: look at those, not single pictures.
+   Reply in the shape your brief ends with: the reading and the play run beside GitHub's checks.

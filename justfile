@@ -139,7 +139,7 @@ revert-release *args:
 piece-check *args:
     @tool/piece_check.py {{args}}
 
-# LAST, and the only way to hand a piece over. It refuses work
+# The pictures and facts a reviewer starts from; no gate once GitHub is green. It refuses work
 # that is not committed and pushed, then runs what piece-check has not passed on these files:
 # the fast checks now (stopping at the first failure), the slow steps once per commit in the
 # background, with the screens beside main on contact sheets. The hand-over file fills in and
