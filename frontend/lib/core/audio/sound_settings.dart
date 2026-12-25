@@ -2,11 +2,16 @@ import 'package:flutter/foundation.dart';
 
 import '../storage/device_preferences.dart';
 
-/// Muted, the volume and where this phone plays, as this device last left
-/// them.
+/// Muted, the volume, where this phone plays and which table it opened, as
+/// this device last left them.
 @immutable
 final class SoundLevel {
-  const SoundLevel({this.muted = false, this.volume = 1, this.playsAt});
+  const SoundLevel({
+    this.muted = false,
+    this.volume = 1,
+    this.playsAt,
+    this.opened,
+  });
 
   /// Soft: the phone that plays may lie in somebody's hand.
   static const standard = SoundLevel(volume: 0.6);
@@ -21,25 +26,35 @@ final class SoundLevel {
   /// unless somebody asks for another.
   final String? playsAt;
 
+  /// The last table (its code) this phone opened: turned off there, it is
+  /// still the one that plays.
+  final String? opened;
+
   /// Whether this phone sounds at [table].
   bool soundsAt(String? table) => !muted && table != null && playsAt == table;
 
-  SoundLevel _with({bool? muted, double? volume, String? playsAt}) =>
-      SoundLevel(
-        muted: muted ?? this.muted,
-        volume: volume ?? this.volume,
-        playsAt: playsAt ?? this.playsAt,
-      );
+  SoundLevel _with({
+    bool? muted,
+    double? volume,
+    String? playsAt,
+    String? opened,
+  }) => SoundLevel(
+    muted: muted ?? this.muted,
+    volume: volume ?? this.volume,
+    playsAt: playsAt ?? this.playsAt,
+    opened: opened ?? this.opened,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is SoundLevel &&
       other.muted == muted &&
       other.volume == volume &&
-      other.playsAt == playsAt;
+      other.playsAt == playsAt &&
+      other.opened == opened;
 
   @override
-  int get hashCode => Object.hash(muted, volume, playsAt);
+  int get hashCode => Object.hash(muted, volume, playsAt, opened);
 }
 
 /// The sound settings, remembered on the device (`DevicePreferences`) and
@@ -55,6 +70,10 @@ class SoundSettings extends ValueNotifier<SoundLevel> {
   static const mutedKey = 'sound.muted';
   static const volumeKey = 'sound.volume';
   static const playsAtKey = 'sound.playsAt';
+  static const openedKey = 'sound.opened';
+
+  /// For [setPlaysAt]: no table.
+  static const nowhere = '';
 
   /// The keys set this visit: each is newer than what the device held.
   final _set = <String>{};
@@ -66,9 +85,11 @@ class SoundSettings extends ValueNotifier<SoundLevel> {
       await _preferences.readString(volumeKey) ?? '',
     );
     final playsAt = await _preferences.readString(playsAtKey);
+    final opened = await _preferences.readString(openedKey);
     value = SoundLevel(
       muted: _set.contains(mutedKey) ? value.muted : muted == '1',
       playsAt: _set.contains(playsAtKey) ? value.playsAt : playsAt,
+      opened: _set.contains(openedKey) ? value.opened : opened,
       volume: _set.contains(volumeKey) || volume == null || volume.isNaN
           ? value.volume
           : volume.clamp(0, 1).toDouble(),
@@ -89,6 +110,11 @@ class SoundSettings extends ValueNotifier<SoundLevel> {
   Future<void> setPlaysAt(String table) async {
     _change(playsAtKey, value._with(playsAt: table));
     await _preferences.writeString(playsAtKey, table);
+  }
+
+  Future<void> setOpened(String table) async {
+    _change(openedKey, value._with(opened: table));
+    await _preferences.writeString(openedKey, table);
   }
 
   void _change(String key, SoundLevel level) {

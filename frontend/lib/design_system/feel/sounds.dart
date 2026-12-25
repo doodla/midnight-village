@@ -224,13 +224,22 @@ abstract final class Sounds {
 
   /// This phone opened [table]: it is the one that plays there (unless it was
   /// turned off on this phone before: that is remembered).
-  static void opened(String table) => unawaited(settings.setPlaysAt(table));
+  static void opened(String table) {
+    unawaited(settings.setOpened(table));
+    unawaited(settings.setPlaysAt(table));
+  }
 
   /// The switch: on, this phone plays at the table it is at, whoever opened
-  /// it; off, it is silent, here and at the next table, until turned on.
+  /// it; off, it is silent, here and at the next table, until turned on. A
+  /// phone that did not open the table gives the tune up with it: its horn
+  /// turned on later ([turnHeard]) does not bring it back.
   static void turn({required bool on}) {
     final table = _table;
+    final level = settings.value;
     if (on && table != null) unawaited(settings.setPlaysAt(table));
+    if (!on && level.soundsAt(table) && level.opened != table) {
+      unawaited(settings.setPlaysAt(SoundSettings.nowhere));
+    }
     unawaited(settings.setMuted(!on));
   }
 
