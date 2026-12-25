@@ -186,7 +186,15 @@ do not hold for them (operator, 24 December 2026), and for nothing else.
 **Only roles in the game are named** (operator, 24 December 2026). In a game (04, the held `NightCopy.you`, 03b from the
 talk's deck) a card names the Tanner or the Insomniac only when that role is in `roles_in_game`: the whole deck everybody
 sees, dealt and center, never who was dealt what. Each line says in itself which part needs which role (`RoleLine`). 03b
-from the deck page, where the host is still choosing, says the whole text. The Werewolf team's name always stays.
+at the table and from the deck page goes by the deck as it is chosen at that moment, with the role held added when it is not in
+it. The Werewolf team's name always stays, but in the Robber's and the Drunk's "It may be ...", which
+names only what the deck holds.
+**Only roles in the game are drawn** too: an example card (the Seer's three, the Robber's, the Insomniac's, the Doppelganger's)
+is another role in the deck, the same on every phone, but never a Werewolf, a Minion or a Tanner: on a `RoleCopy.player` card that reads
+as a hint. A card back where none is left; the Seer's player is filled before the center. A copied
+card never shows the Doppelganger: its holder is the only one. A picture that is the rule itself
+(`RoleCopy.winsIf`, the Werewolves' and the Minion's partners) keeps its Werewolf.
+The win row shows the act's own example (`examplesFor`).
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the

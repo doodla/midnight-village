@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../copy/copy.dart';
 import '../copy/role_text.dart';
 import '../models/role.dart';
+import 'role_examples.dart';
 
 /// One piece of the picture beside the portrait on a role's card.
 @immutable
@@ -100,15 +101,16 @@ class RoleSteps {
 
   /// [role] as it was dealt, in a game with the roles [inGame] ([RoleText.of]);
   /// [live]: on the night board ([actOf]).
-  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame, bool live = false}) =>
-      RoleSteps(
-        RoleText.of(role, inGame: inGame),
-        act: actOf(role, live: live),
-      );
+  factory RoleSteps.of(RoleId role, {Set<RoleId>? inGame, bool live = false}) {
+    final text = RoleText.of(role, inGame: inGame);
+    return RoleSteps(text, act: actOf(text, live: live));
+  }
 
   /// The same where no night is being played (03b).
-  factory RoleSteps.sheet(RoleId role, {Set<RoleId>? inGame}) =>
-      RoleSteps(RoleText.sheet(role, inGame: inGame), act: actOf(role));
+  factory RoleSteps.sheet(RoleId role, {Set<RoleId>? inGame}) {
+    final text = RoleText.sheet(role, inGame: inGame);
+    return RoleSteps(text, act: actOf(text));
+  }
 
   final RoleText text;
 
@@ -132,26 +134,25 @@ class RoleSteps {
     told: told,
   );
 
-  /// What [role] does at night. The cards shown are ordinary roles: an
-  /// example never hints at a Werewolf. [live]: while the night is played,
-  /// where a face on the Insomniac's own card would read as what she saw: it
-  /// lies face down.
-  static List<StepPiece> actOf(RoleId role, {bool live = false}) =>
-      switch (role) {
+  /// What [text]'s role does at night; the cards shown as an example are
+  /// [examplesFor] its set. [live]: while the night is played, where a face on
+  /// the Insomniac's own card would read as what she saw: it lies face down.
+  static List<StepPiece> actOf(RoleText text, {bool live = false}) =>
+      switch (text.role) {
         RoleId.werewolf || RoleId.minion => const [LookPiece(), _werewolf],
         RoleId.mason => const [
           LookPiece(),
           CardPiece(RoleId.mason, label: RoleCopy.player),
         ],
-        RoleId.seer => const [
-          LookPiece(),
-          CardPiece(RoleId.robber, label: RoleCopy.player),
-          WordPiece(NightCopy.seerOr),
-          CenterPiece(RoleId.villager, RoleId.mason),
+        RoleId.seer => [
+          const LookPiece(),
+          CardPiece(_examples(text)[0], label: RoleCopy.player),
+          const WordPiece(NightCopy.seerOr),
+          CenterPiece(_examples(text)[1], _examples(text)[2]),
         ],
-        RoleId.robber => const [
-          SwapPiece(),
-          CardPiece(RoleId.troublemaker, label: RoleCopy.player),
+        RoleId.robber => [
+          const SwapPiece(),
+          CardPiece(_examples(text).single, label: RoleCopy.player),
         ],
         RoleId.troublemaker => const [
           CardPiece(null, label: RoleCopy.player),
@@ -161,16 +162,19 @@ class RoleSteps {
         RoleId.drunk => const [SwapPiece(), CenterPiece()],
         RoleId.insomniac => [
           const LookPiece(),
-          CardPiece(live ? null : RoleId.villager, label: NightCopy.you),
+          CardPiece(live ? null : _examples(text).single, label: NightCopy.you),
         ],
-        RoleId.doppelganger => const [
-          LookPiece(),
-          CardPiece(RoleId.seer, label: RoleCopy.player),
+        RoleId.doppelganger => [
+          const LookPiece(),
+          CardPiece(_examples(text).single, label: RoleCopy.player),
         ],
         RoleId.hunter ||
         RoleId.villager ||
         RoleId.tanner => const [MoonPiece()],
       };
+
+  static List<RoleId?> _examples(RoleText text) =>
+      examplesFor(text.role, text.inGame, became: text.became);
 
   static const _werewolf = CardPiece(RoleId.werewolf, label: RoleCopy.player);
 
@@ -186,9 +190,11 @@ class RoleSteps {
       label: NightCopy.you,
       dead: true,
     ),
-    RoleId.robber => const CardPiece(RoleId.troublemaker, label: NightCopy.you),
     RoleId.drunk => const CardPiece(null, label: NightCopy.you),
-    RoleId.doppelganger => const CardPiece(RoleId.seer, label: NightCopy.you),
+    RoleId.robber || RoleId.doppelganger => CardPiece(
+      _examples(text).single,
+      label: NightCopy.you,
+    ),
     _ => const CardPiece(RoleId.werewolf, label: RoleCopy.player, dead: true),
   };
 
@@ -210,6 +216,7 @@ class RoleSteps {
       other.over == over &&
       other.told == told &&
       listEquals(other.act, act) &&
+      other.winCard == winCard &&
       listEquals(other.text.lines, text.lines);
 
   @override
@@ -218,6 +225,7 @@ class RoleSteps {
     over,
     told,
     Object.hashAll(act),
+    winCard,
     Object.hashAll(text.lines),
   );
 }
