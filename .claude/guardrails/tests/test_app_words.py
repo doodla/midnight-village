@@ -100,6 +100,12 @@ class Words(Fixture):
         self.assertFalse(re.search(whole, "Who dies today? Pick"))
         self.assertEqual(self.copy.whole("DeckCopy.done"), "^Done$")
 
+    def test_a_panels_first_line_is_not_a_button_that_begins_with_the_same_word(self):
+        first = self.copy.first_line("DeckCopy.done")
+        self.assertTrue(re.search(first, "Done\nClassic, 5 cards"))
+        for label in ("Done", "Done with your name", "Done with it\nAnn", "Go\nDone\n"):
+            self.assertIsNone(re.search(first, label), label)
+
 
 class Missing(Fixture):
     def said(self, *args, **values):

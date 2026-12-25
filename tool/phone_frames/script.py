@@ -36,7 +36,7 @@ import asyncio
 import re
 from types import SimpleNamespace
 
-from app_words import keys_only, ready_shows, say, starts, whole
+from app_words import first_line, keys_only, ready_shows, say, starts, whole
 from tables import (  # noqa: F401
     GUEST,
     HOST_BOT,
@@ -195,7 +195,7 @@ async def host_leg(run, t, table, games):
     # The deck panel is one button; its "Edit" is at the top right.
     await run.tap(
         "Edit -> 03 set-up",
-        starts("TableCopy.editDeck") + "\\s",
+        first_line("TableCopy.editDeck"),
         [say("DeckCopy.chips[1]")],
         at=(0.92, 0.15),
         screen=True,
