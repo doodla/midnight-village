@@ -327,7 +327,13 @@ class _HostTitleState extends State<_HostTitle> {
     return Padding(
       padding: EdgeInsets.only(bottom: widget.gap),
       child: widget.host == null
-          ? Visibility.maintain(visible: false, child: title)
+          ? Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: title,
+            )
           : ScreenHead(child: title),
     );
   }

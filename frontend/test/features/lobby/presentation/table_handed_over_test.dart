@@ -88,17 +88,17 @@ void main() {
       _page(tester).jumpTo(_page(tester).maxScrollExtent / 2);
       await s.settle(tester);
       final before = _places(tester);
-      expect(find.bySemanticsLabel(line), findsOneWidget);
+      expect(find.semantics.byLabel(line), findsOne);
 
       await _hosts(tester, s, 'Ben');
       expect(find.text(TableCopy.editDeck), findsOneWidget);
       expect(_places(tester), before);
-      expect(find.bySemanticsLabel(line), findsNothing);
+      expect(find.semantics.byLabel(line), findsNothing);
 
       await _hosts(tester, s, 'Ana');
       expect(find.text(TableCopy.editDeck), findsNothing);
       expect(_places(tester), before);
-      expect(find.bySemanticsLabel(line), findsOneWidget);
+      expect(find.semantics.byLabel(line), findsOne);
       semantics.dispose();
       await s.close(tester);
     });
