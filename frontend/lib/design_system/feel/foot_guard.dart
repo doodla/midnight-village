@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer;
 import 'dart:ui'
     show
         FramePhase,
@@ -61,6 +61,7 @@ class FootGuard with WidgetsBindingObserver {
 
   void dispose() {
     _arrivals++;
+    _asks?.cancel();
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -86,8 +87,17 @@ class FootGuard with WidgetsBindingObserver {
   @visibleForTesting
   static var drawsBehind = kIsWeb;
 
-  /// Longer than this no browser is waited for.
-  static const _noWord = Duration(seconds: 5);
+  /// Longer than this no browser is waited for, though it told of others.
+  static const _noWord = Duration(seconds: 2);
+
+  /// The word of a browser that keeps up is here by then: it tells of its
+  /// pictures ten times a second.
+  static const _soon = Duration(milliseconds: 200);
+
+  /// Whether this browser has told of any picture: one that never does is not
+  /// waited for.
+  @visibleForTesting
+  static var tells = false;
   var _arrivals = 0;
   static int? _dropped;
 
@@ -140,6 +150,7 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
+    _asks?.cancel();
     _seen = null;
     _frame = null;
     _glass = null;
@@ -164,31 +175,33 @@ class FootGuard with WidgetsBindingObserver {
     if (arrival != _arrivals) return;
     _seen = _start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
-    if (drawsBehind) unawaited(_askForWord(arrival));
+    if (drawsBehind) _askForWord();
   }
 
   /// The browser tells of its pictures in batches, and a batch goes out only
   /// with a later one.
-  Future<void> _askForWord(int arrival) async {
-    while (true) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      if (arrival != _arrivals || _glass != null) return;
-      if (_seen!.elapsed > _noWord) return;
-      SchedulerBinding.instance.scheduleFrame();
-    }
-  }
+  Timer? _asks;
+
+  void _askForWord() => _asks = Timer.periodic(
+    const Duration(milliseconds: 50),
+    (asks) => _glass != null || _seen!.elapsed > _noWord
+        ? asks.cancel()
+        : SchedulerBinding.instance.scheduleFrame(),
+  );
 
   void _drawn(List<FrameTiming> frames) {
+    tells = true;
     final wanted = _frame;
     final seen = _seen;
     if (wanted == null || seen == null || _glass != null) return;
     for (final frame in frames) {
       if (frame.frameNumber < wanted) continue;
       // A browser that is behind leaves pictures out, and never tells of them:
-      // the next one it draws is the first to show the screen.
-      _glass = frame.frameNumber == wanted
-          ? frame.toGlass
-          : seen.elapsed - frames.last.after(frame);
+      // the next one it draws is the first to show the screen. Nor does it
+      // tell how long one waited for its turn: only when it was there.
+      _glass = drawsBehind
+          ? seen.elapsed - frames.last.after(frame)
+          : frame.toGlass;
       return;
     }
   }
@@ -201,7 +214,10 @@ class FootGuard with WidgetsBindingObserver {
     // What counts is when the finger landed on a picture that was there.
     final landed = seen.elapsed - _Fingers.late;
     final glass = _glass;
-    if (glass == null && drawsBehind) return landed < _noWord;
+    if (glass == null && drawsBehind && tells && landed < _noWord) {
+      // After the player's own tap a browser that keeps up is not waited for.
+      return landed < sleeps || landed >= _soon || sleeps == Motion.footWakes;
+    }
     return landed - (glass ?? Duration.zero) < sleeps;
   }
 
