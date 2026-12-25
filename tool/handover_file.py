@@ -170,10 +170,10 @@ def first_line(state: dict) -> str:
             if bad.get("part") == "slow"
             else ""
         )
-        if bad.get("by") == GITHUB:
+        if bad.get("github"):
             again = (
-                " Fix it and push; or once GitHub has run it again on this commit (the"
-                " description edited), `just handover --again <file>` asks again."
+                " `just handover <file>` asks again (once the description is edited, say);"
+                " what the code did wrong wants a new commit."
             )
         left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
         if left and not state.get("run", {}).get("stopped"):

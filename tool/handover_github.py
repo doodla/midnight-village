@@ -4,16 +4,18 @@ this commit. The last step of every hand-over (`WALL`) waits for them; it never 
 - **The pull request** is opened by the hand-over as a DRAFT, once the fast steps passed,
   from the title and description its author wrote (`--draft <file>`): GitHub runs every
   check on a draft, and a draft stands in nobody's way to main.
-- **What GitHub runs is not run here too** (`CHECKS`), but for a change to what decides
-  which checks run, how, or what is released (live_proof's `PROTECTED`, all of tool/ and
-  .claude/ in it): that runs whole here as well, since no change vouches for itself.
+- **What GitHub runs is not run here too** (`CHECKS`), but for a change to GitHub's own
+  jobs (.github/): a job emptied there is green, so that runs whole here as well. Which
+  checks are required is read from the branch it goes into, never from the piece.
 - **A pass is one thing only**: each required check completed with success, in this
   repository's own pull_request run, on exactly the tip's commit, read through
   tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
   another commit's: not a pass.
-- **A red one fails the hand-over at once**, with its name and the address of its log.
+- **A red one fails the hand-over at once**, with its name and the address of its log. It
+  is asked for again as long as steps run, and at every `just handover` on the commit, a
+  pass too: an edited description is judged again.
 - **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`,
-  fails it and says why; `just handover --again` asks again.
+  fails it and says why; `just handover <file>` asks again.
 """
 
 import json
@@ -24,8 +26,8 @@ from pathlib import Path
 
 import by_path
 import promote_live
-from handover_file import FAILED, GITHUB, PASSED, WAITING, WALL
-from live_proof import PROTECTED, Doubt, Proof
+from handover_file import FAILED, PASSED, WAITING, WALL
+from live_proof import Doubt, Proof
 from release import REPO
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +38,7 @@ CHECKS = {
     ("just", "test-fast"): ("Backend Checks",),
     ("just", "test-privacy-wide"): ("Backend Checks",),
     ("just", "test-migrations"): ("Backend Checks",),
+    ("just", "test-guardrails"): ("Backend Checks",),
     ("just", "gen-check"): ("Analyze and Format",),
     ("just", "test-harness"): ("End-to-end Harness",),
     ("flutter", "test"): ("Widget Tests", "Golden Tests"),
@@ -50,6 +53,11 @@ EVENT = "pull_request"
 EVERY = 30  # seconds between two askings (about three requests each)
 SILENT = 180  # GitHub lists a run within seconds of the push
 LONG = 40 * 60  # the usual is 11 to 13 minutes, more when GitHub's machines are busy
+# A pull request that can prove nothing any more: a new commit alone does not cure it.
+ANEW = (
+    ", so its checks prove nothing. Fix: close it, `git switch -c <new branch>`, commit"
+    " what is left to do, push, and hand that over with `--draft <words>`"
+)
 clock: Callable[[], float] = time.monotonic
 
 
@@ -76,7 +84,17 @@ def api(path: str, send: dict | None = None) -> object:
             return json.loads(done.stdout)
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         raise Doubt(f"GitHub did not answer ({type(error).__name__})") from error
-    raise Doubt(f"GitHub refused {path.split('?')[0]}")
+    raise Doubt(f"GitHub refused {path.split('?')[0]}: {refusal(done)}")
+
+
+def refusal(done: subprocess.CompletedProcess) -> str:
+    """GitHub's own words: gh prints its answer on stdout and the status on stderr."""
+    try:
+        said = json.loads(done.stdout)
+        more = [e.get("message") or e.get("code") for e in said.get("errors", [])]
+        return "; ".join(str(m) for m in [said["message"], *more] if m)
+    except ValueError, KeyError, TypeError, AttributeError:
+        return done.stderr.strip()[:200] or "no reason given"
 
 
 def in_words(error: Exception) -> str:
@@ -85,8 +103,16 @@ def in_words(error: Exception) -> str:
     return f"its answer could not be read ({error!r})"
 
 
-def proof() -> Proof:
-    return Proof(promote_live.git, api, REPO, promote_live.required_checks())
+def required(onto: str) -> list[str]:
+    """The checks required to go into `onto`, as that branch has them now."""
+    held = promote_live.git("show", f"{onto}:{promote_live.RULESET}", check=False)
+    if held.returncode:
+        raise Doubt(f"{onto} has no {promote_live.RULESET}")
+    return promote_live.required_checks(held.stdout)
+
+
+def proof(onto: str) -> Proof:
+    return Proof(promote_live.git, api, REPO, required(onto))
 
 
 def pull_request(branch: str, base: str, head: str, get=api) -> int:
@@ -101,15 +127,18 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     if not pulls:
         raise NoPull("this branch has no open pull request")
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
-        raise Doubt(f"this branch's pull request is not one, into {base}")
+        raise Doubt(
+            f"this branch has {len(pulls)} open pull requests, or its one is not into"
+            f" {base}. Fix: close all but one into {base}"
+        )
     number = pulls[0]["number"]
     if any(p["head"]["sha"] == head and p["number"] != number for p in every):
-        raise Doubt(f"another pull request than #{number} had this commit too")
+        raise Doubt(f"another pull request than #{number} had this commit too{ANEW}")
     events = get(f"issues/{number}/events?per_page=100")
     if not isinstance(events, list) or len(events) >= 100:
         raise Doubt(f"GitHub did not list what happened to #{number}")
     if any(e["event"].startswith(("base_ref", "automatic_base")) for e in events):
-        raise Doubt(f"#{number} once had another base")
+        raise Doubt(f"#{number} once had another base{ANEW}")
     return number
 
 
@@ -148,7 +177,7 @@ def open_draft(state: dict, title: str, body: str, ask=api) -> int:
 
 def here(steps: list, changed: list[str]) -> list:
     """The steps [(what, folder, command)] this machine runs, then the wall."""
-    itself = any(PROTECTED.match(c) for c in changed)
+    itself = any(c.startswith(".github/") for c in changed)
     mine = [s for s in steps if itself or not checks_for(s[2])]
     return [*mine, (WALL, ".", ["GitHub"])]
 
@@ -157,13 +186,14 @@ def mark(state: dict) -> None:
     """The wall is asked of GitHub, whatever the state says of it: it has no command."""
     for step in state["steps"]:
         if step["what"] == WALL:
-            step["github"] = promote_live.required_checks()
+            step.pop("kept", None)
+            step.update(github=required(state["onto"]), status=WAITING)
 
 
-def read(proved: Proof, commit: str, branch: str, names: set[str]) -> dict:
+def read(proved: Proof, commit: str, branch: str, names: set[str], runs: list) -> dict:
     """{check: (what it says, more)} on exactly `commit`: "passed"; "red" with its job and
     log; "waiting" (more: whether GitHub has a run at all); "no" with why it never will."""
-    runs, said = proved.runs_on(commit, EVENT), {}
+    said = {}
     homes = proved.workflows(commit)
     for name in names - {n for held in homes.values() for n in held}:
         said[name] = ("no", f"{name} is not a required check")
@@ -217,13 +247,17 @@ class Asking:
         self.asked, why = now, ""
         said: dict = {}
         try:
-            self.proved = self.proved or proof()
+            self.proved = self.proved or proof(state["onto"])
             names = {n for s in mine for n in s["github"]}
-            heard = read(self.proved, state["head"], state["branch"], names)
-            if any(what == "passed" for what, _ in heard.values()):
+            runs = self.proved.runs_on(state["head"], EVENT)
+            heard = read(self.proved, state["head"], state["branch"], names, runs)
+            if all(what == "passed" for what, _ in heard.values()):
                 # what was one pull request into this base may not be any more
                 base = state["onto"].split("/", 1)[1]
                 pull_request(state["branch"], base, state["head"], self.proved.api)
+                # GitHub tests the piece joined with main as main was when the runs began
+                state["tested"] = min(r["created_at"] for r in runs)
+                self.proved.git("fetch", "-q", "--no-tags", "origin", base, check=False)
             said = heard
         except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)
             why = in_words(doubt)
@@ -236,22 +270,29 @@ class Asking:
         answers = [said.get(n, ("waiting", False)) for n in step["github"]]
         took = round(now - self.began)
         red = next((more for what, more in answers if what == "red"), None)
+        if red and step.get("first_failure") == red:
+            return False
         if red:
-            step.update(status=FAILED, by=GITHUB, seconds=took, first_failure=red)
+            step.update(status=FAILED, seconds=took, first_failure=red)
             step["log"] = red.rsplit(" ", 1)[1]
         elif all(what == "passed" for what, _ in answers):
-            step.update(status=PASSED, by=GITHUB, seconds=took)
+            step.update(status=PASSED, seconds=took)
         else:
             no = next((more for what, more in answers if what == "no"), None)
             if not no and now - self.heard >= SILENT:
                 no = why or f"GitHub has no run on this commit after {SILENT} s"
             if not no and now - self.began >= LONG:
                 no = f"GitHub was not done after {LONG // 60} minutes"
-            if not no:
+            if step.get("first_failure") == (no or None):
                 return False
-            step.update(status=FAILED, by=GITHUB, seconds=took, first_failure=no)
+            for key in ("log", "first_failure"):
+                step.pop(key, None)
+            step["status"] = WAITING
+            if no:
+                step.update(status=FAILED, seconds=took, first_failure=no)
         return True
 
 
 def waits(step: dict) -> bool:
-    return step["status"] == WAITING and bool(step.get("github"))
+    """Whether GitHub is asked for it: also once it failed there, never once it passed."""
+    return step["status"] in (WAITING, FAILED) and bool(step.get("github"))

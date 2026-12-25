@@ -5,6 +5,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import copy
+import json
 import re
 import signal
 import subprocess
@@ -53,6 +54,7 @@ def run(number, path, **other):
         "head_branch": "piece",
         "status": "completed",
         "conclusion": "success",
+        "created_at": "2026-01-02T03:04:05Z",
         "repository": {"full_name": github.REPO},
         "head_repository": {"full_name": github.REPO},
     }
@@ -143,14 +145,15 @@ class Asked(unittest.TestCase):
     def fails(self, step, why):
         self.assertEqual(step["status"], handover_file.FAILED)
         self.assertIn(why, step["first_failure"])
-        self.assertFalse(self.later(), "settled: not asked for again")
+        self.assertFalse(self.later(), "the same answer is no news")
 
 
 class OnlyAGreenPasses(Asked):
     def test_a_completed_success_on_this_commit_passes(self):
         step = self.step()
         self.assertTrue(self.ask(self.state))
-        self.assertEqual((step["status"], step["by"]), (handover_file.PASSED, "GitHub"))
+        self.assertEqual(step["status"], handover_file.PASSED)
+        self.assertEqual(self.state["tested"], "2026-01-02T03:04:05Z")
 
     def test_every_other_ending_of_the_check_is_no_pass(self):
         for ended in ("skipped", "cancelled", "neutral", "stale", "action_required"):
@@ -209,7 +212,7 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertTrue(self.later(github.SILENT))
-        self.fails(step, "is not one")
+        self.fails(step, "2 open pull requests")
 
     def test_a_step_with_two_checks_needs_both(self):
         self.hub.runs[1].update(status="in_progress", conclusion=None)
@@ -250,6 +253,20 @@ class ARedOneFails(Asked):
         self.ask(self.state)
         self.fails(step, "Backend Checks ended failure")
 
+    def test_a_description_edited_since_is_judged_again(self):
+        self.hub.of(2, "Golden Tests")["conclusion"] = "failure"
+        step = self.step(WIDGETS)
+        self.ask(self.state)
+        self.assertEqual(step["status"], handover_file.FAILED)
+        self.hub.runs[1].update(status="in_progress", conclusion=None)
+        self.hub.of(2, "Golden Tests").update(status="queued", conclusion=None)
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.WAITING)
+        self.assertNotIn("first_failure", step)
+        self.hub.of(2, "Golden Tests").update(status="completed", conclusion="success")
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
+
 
 class TheWaitEnds(Asked):
     def test_no_run_yet_is_waited_for_a_while_then_fails(self):
@@ -281,7 +298,7 @@ class TheWaitEnds(Asked):
                 with unittest.mock.patch.object(github, "read", side_effect=error):
                     self.assertFalse(self.ask(self.state))
                     self.assertTrue(self.later(github.SILENT))
-                self.fails(step, str(error))
+                    self.fails(step, str(error))
 
     def test_a_check_still_running_long_past_the_usual_fails(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
@@ -395,6 +412,15 @@ class ThePullRequest(unittest.TestCase):
             with self.subTest(why), self.assertRaisesRegex(Doubt, why):
                 self.words(text, code)
 
+    def test_githubs_own_words_are_kept_when_it_refuses(self):
+        said = {"message": "Validation Failed", "errors": [{"message": "No commits"}]}
+        done = SimpleNamespace(returncode=1, stdout=json.dumps(said), stderr="gh: 422")
+        with (
+            unittest.mock.patch.object(github.subprocess, "run", return_value=done),
+            self.assertRaisesRegex(Doubt, "pulls: Validation Failed; No commits"),
+        ):
+            github.api("pulls", {"title": "x"})
+
 
 class WhichSteps(unittest.TestCase):
     STEPS = [
@@ -410,26 +436,31 @@ class WhichSteps(unittest.TestCase):
             [s[0] for s in steps], ["lint", "tap and hold", handover_file.WALL]
         )
 
-    def test_a_change_to_the_checks_does_not_vouch_for_itself(self):
-        for path in (
-            "tool/handover_github.py",
-            ".github/workflows/flutter-tests.yml",
-            ".claude/guardrails/tests/test_handover.py",
-            "frontend/justfile",
-            "backend/tests/conftest.py",
-            "frontend/pubspec.yaml",
-        ):
-            with self.subTest(path):
-                steps = github.here(self.STEPS, [path, "a.txt"])
-                self.assertEqual(steps[:-1], self.STEPS)
-                self.assertEqual(steps[-1][0], handover_file.WALL)
+    def test_a_change_to_githubs_jobs_does_not_vouch_for_itself(self):
+        steps = github.here(self.STEPS, [".github/workflows/x.yml", "a.txt"])
+        self.assertEqual(steps[:-1], self.STEPS)
+        self.assertEqual(steps[-1][0], handover_file.WALL)
 
-    def test_the_wall_is_every_required_check_and_is_only_ever_asked_for(self):
+    def test_the_wall_is_every_required_check_and_an_older_answer_never_stands(self):
         for status in (handover_file.WAITING, handover_file.PASSED):
             step = {"what": handover_file.WALL, "status": status}
-            github.mark({"steps": [step]})
-            self.assertEqual(step["github"], promote_live.required_checks())
+            github.mark({"steps": [step], "onto": "HEAD"})
+            self.assertEqual(step["status"], handover_file.WAITING)
             self.assertIn("PR description", step["github"])
+
+    def test_what_is_required_is_read_where_the_piece_goes_not_from_the_piece(self):
+        rule = {"parameters": {"required_status_checks": [{"context": "Its own"}]}}
+        theirs = json.dumps({"rules": [{"type": "required_status_checks"} | rule]})
+        for code in (0, 1):
+            said = SimpleNamespace(returncode=code, stdout=theirs)
+            with unittest.mock.patch.object(
+                promote_live, "git", return_value=said
+            ) as g:
+                if code:
+                    self.assertRaises(Doubt, github.required, "origin/main")
+                else:
+                    self.assertEqual(github.required("origin/main"), ["Its own"])
+            self.assertTrue(g.call_args.args[1].startswith("origin/main:"))
 
     def test_each_named_check_is_required_and_runs_what_the_step_runs(self):
         text = {
@@ -460,7 +491,7 @@ class WhichSteps(unittest.TestCase):
             "tool/x.py",
             "frontend/lib/main.dart",
         ]
-        here = {"just test-guardrails", "just tap-hold"}
+        here = {"just tap-hold"}
         for what, _, command in piece_check.plan(changed):
             if not piece_check.is_fast(command):
                 with self.subTest(what):
@@ -516,7 +547,6 @@ class InTheRun(Tip):
             return self.settle(
                 state,
                 status=handover_file.FAILED,
-                by="GitHub",
                 seconds=1,
                 first_failure="GitHub: Widget Tests is red: https://x/log",
                 log="https://x/log",
@@ -540,9 +570,7 @@ class InTheRun(Tip):
             calls.append(1)
             if state["steps"][0]["status"] != handover_file.PASSED or len(calls) < 9:
                 return False
-            return self.settle(
-                state, status=handover_file.PASSED, by="GitHub", seconds=1
-            )
+            return self.settle(state, status=handover_file.PASSED, seconds=1)
 
         self.play(steps, answer)
         text = self.target.read_text()
@@ -562,7 +590,7 @@ class InTheRun(Tip):
                 return False
             seen.append(self.target.read_text().splitlines()[0])
             return len(seen) > 1 and self.settle(
-                state, status=handover_file.PASSED, by="GitHub", seconds=1
+                state, status=handover_file.PASSED, seconds=1
             )
 
         self.play(steps, answer)

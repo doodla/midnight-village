@@ -23,8 +23,8 @@ from facts, not from a summary.
 
 1. Refuses unless everything is committed, the branch is pushed, and it merges with main
    without a conflict (it says the command that fixes each).
-2. Plans what of `just piece-check` GitHub does not run too (a change to the checks
-   themselves: all of it), and the reached screen states drawn beside main at 412x915 and
+2. Plans what of `just piece-check` GitHub does not run too (a change to GitHub's own
+   jobs: all of it), and the reached screen states drawn beside main at 412x915 and
    360x640 on contact sheets (tool/handover_pictures.py: none when the change touched
    nothing they are drawn from, both sides kept on this machine by what they are drawn
    from, several drawn at once). A step piece-check passed while everything it can see was
@@ -197,13 +197,11 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     states, why_all = shots_of.reached_states(changed, screens, base)
     steps = every_step(changed, piece, states, base, head)
     path = handover_run.state_path(head)
-    before = handover_run.load(path)
     state = {
         "root": str(ROOT),
         "branch": git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip(),
         "head": head,
         "onto": onto,
-        "main": (before or {}).get("main") or git("rev-parse", onto).stdout.strip(),
         "behind": int(git("rev-list", "--count", f"HEAD..{onto}").stdout or 0),
         "changed": changed,
         "left_out": app_tests.left_out(ROOT, changed),
@@ -214,12 +212,11 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
         "foreground": [],
         "pictures": None,
     }
-    again = "--again" in argv
+    before, again = handover_run.load(path), "--again" in argv
     kept = piece_kept.Kept(ROOT)
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
     handover_github.mark(state)
-    state["moved"] = handover_run.moved_since(state)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
     return state, path
@@ -310,9 +307,8 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
         try:
             state["pull"] = handover_github.open_draft(state, *draft)
         except handover_github.Doubt as doubt:
-            print(
-                f"\nhandover: the pull request was not opened: {doubt}. Run it again."
-            )
+            why = f"the pull request was not opened: {doubt}; `--draft <words>` again"
+            state["run"] = {"stopped": why}
             return handover_run.publish(state, path)
         print(f"\nhandover: opened pull request #{state['pull']}, a draft.")
         handover_run.publish(state, path)
@@ -372,12 +368,17 @@ def main(argv: list[str]) -> int:
         opens = pull_words(state, draft)
     except handover_github.Doubt as doubt:
         print(f"handover: not yet. Nothing was run.\n\n {doubt}.", file=sys.stderr)
+        handover_file.take_back(Path(names[0]), f"{doubt}.")
         return 1
+    if draft and not opens:
+        print(f"handover: #{state['pull']} is open already: {draft} was not used.")
     target = Path(names[0]).resolve()
     handover_run.add_target(path, target)
     running = handover_run.holder()
     if not running:
         handover_run.catch_up(state, path, "--again" in argv)
+        if not opens:
+            handover_github.Asking()(state)
     if running and running.get("head") == state["head"]:
         print(
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
