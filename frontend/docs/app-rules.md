@@ -77,6 +77,8 @@ touch the thing its rule is about.
   installed app) never looks. A new place that shows a screen or starts a request must not break
   the rule: a screen is an `AppScreen` or one of `HomeGate`'s names, a write goes through
   `playerRequest`.
+- **A screen reader switched on after a field has opened starts the page once more per tab** (`frontend/lib/core/web/reader_start.dart`): Flutter
+  picks the field it hears once, so in Safari the typing was lost. Never during a game or with a request on its way.
 - **A file removed or renamed in `frontend/assets` needs a retired copy or a dated reason**: it fails `asset_release_test.dart` (compared with the
   bundle at the main branch (origin/main), else `frontend/tool/release_assets.json`) until it is an `ArtSet.retired` copy or
   a dated `removedOnPurpose` line in `frontend/tool/release_assets.json`; `just record-assets` refuses
