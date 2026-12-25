@@ -34,6 +34,7 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/same_for_every_role.dart';
 import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
@@ -84,9 +85,9 @@ TalkView? _talkAt(Element? at) => at?.widget as TalkView?;
 
 Element? get _talk => find.byType(TalkView).evaluate().firstOrNull;
 
-/// 08 before a hold, under each recorded night against another seat at its
+/// 08 before a hold or a tap on My night, under each recorded night against another seat at its
 /// table (one that slept, when the table has one): the same in every frame,
-/// and after a short tap or a hold on any part (owner, 29 November 2026:
+/// and after a short tap or a hold on any other part (owner, 29 November 2026:
 /// "Hide it until I hold").
 final _sealed = SameForEveryRole(
   what: '08 before a hold',
@@ -132,6 +133,11 @@ final _sealed = SameForEveryRole(
     HoldToReveal:
         'holding My night is the reveal: what it shows is the night itself '
         '(held by the tests above)',
+  },
+  noTap: const {
+    HoldToReveal:
+        'a tap on My night is the reveal too, for a moment (the owner\'s rule '
+        'on secrets; held by the tests above)',
   },
 );
 
@@ -263,7 +269,40 @@ void _everyRoleSealed() {
       _expectSealed('let go');
       await s.settle(tester);
       expect(s.posts('/night-results/seen/'), 1, reason: 'the first hold');
+
+      await pressLikeAFinger(tester, find.byType(SealedNote));
+      await tester.pump();
+      expect(find.byType(NightStoryView), findsOneWidget, reason: 'tapped');
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      _expectSealed('it covers by itself');
       await s.close(tester);
+    });
+
+    testWidgets('$name: the first tap on My night shows it, taught or not', (
+      tester,
+    ) async {
+      for (final learned in [Cue.values.toSet(), <Cue>{}]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe(name),
+          learned: learned,
+          before: _answerAck,
+        );
+        await s.settle(tester);
+        await pressLikeAFinger(tester, find.byType(SealedNote));
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.byType(NightStoryView),
+          findsOneWidget,
+          reason: learned.isEmpty ? 'not taught' : 'taught',
+        );
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump();
+        _expectSealed('it covers by itself');
+        await s.close(tester);
+      }
     });
   }
 }

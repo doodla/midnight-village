@@ -28,8 +28,8 @@ import 'harness/ui_harness.dart';
 /// builds a deck of their own for eight), the others arrive one by one
 /// through the API while 02 counts them ("3 of 8", "Start the game" locked, the
 /// cards needed never moving), only seven come, the host taps "Play with 7"
-/// (the automatic deck follows; the own deck, one over, opens 03 with its
-/// count and the host takes one card out), and deals. And the owner's leave: the host alone
+/// (the automatic deck follows; of the own deck, one over, a card lifts and one
+/// more tap takes it out), and deals. And the owner's leave: the host alone
 /// leaves and is at 01, never "Not sent.". Filmstrips:
 /// `integration_test/screenshots/setup-*/`.
 void main() {
@@ -122,42 +122,35 @@ void main() {
           'the table set for seven',
         );
         if (own) {
-          // The own deck was built for eight: "Play with 7" opens 03 with
-          // its count showing ("11 of 10 · Remove 1 card"), never throwing the deck away.
+          // The own deck was built for eight: the card too many lifts, still in
+          // the deck, and one tap takes it out.
+          final offer = ((await run.lobby())['deal'] as Map)['offer'] as Map;
+          expect(offer['in'], isEmpty);
+          final out = (offer['out'] as Map).keys.single as String;
+          final take = find.text(
+            DeckCopy.takeOut.fill({
+              'cards': (out == 'Insomniac' ? DeckCopy.anOf : DeckCopy.aOf).fill(
+                {'card': out},
+              ),
+            }),
+          );
           await ui.pumpUntil(
-            () =>
-                run.shows<DeckView>() &&
-                run.text(
-                  DeckCopy.countFix.fill({
-                    'picked': 11,
-                    'need': 10,
-                    'fix': DeckCopy.removeCard,
-                  }),
-                ),
-            reason: '03, the own deck one over',
+            () => take.evaluate().isNotEmpty,
+            reason: '02, the card too many lifted',
           );
           await run.shoot('lowered-own-deck');
           expect(
-            (((await run.lobby())['settings'] as Map)['deck']),
-            'custom',
-            reason: 'the own deck kept',
+            (await run.lobby())['deal'],
+            containsPair('have', 11),
+            reason: 'nothing out before the tap',
           );
-          await run.tap(
-            find.descendant(
-              of: run.card(run.lit().last),
-              matching: find.byIcon(Icons.remove),
-            ),
-          );
+          await run.tap(take);
           await run.until(
-            (lobby) => (lobby['deal'] as Map)['ok'] == true,
-            'ten cards for seven',
+            (lobby) =>
+                (lobby['deal'] as Map)['ok'] == true &&
+                (lobby['settings'] as Map)['deck'] == 'custom',
+            'ten cards for seven, the deck still their own',
           );
-          await ui.pumpUntil(
-            () => run.text(DeckCopy.count.fill({'picked': 10, 'need': 10})),
-            reason: '03: fits',
-          );
-          await run.tap(find.text(DeckCopy.done));
-          await ui.pumpUntil(run.shows<AtTableScreen>, reason: '02');
         }
         final deal = find.widgetWithText(PrimaryButton, TableCopy.start);
         await ui.pumpUntil(

@@ -113,6 +113,22 @@ class LobbyService {
     }
   }
 
+  /// The caller's own name, changed at a waiting table: POST
+  /// /lobbies/<code>/rename/ with `{"display_name"}`. Answers the whole lobby;
+  /// safe to send twice.
+  Future<LobbyState> rename(Door door, String code, String name) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/rename/',
+        data: {'display_name': name},
+      );
+      return _parseLobbyResponse(response);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   /// Uses the cards the server offered (host, waiting table):
   /// POST /lobbies/<code>/use-offer/ with the offer as it was shown. All of
   /// it or nothing: 409 `offer_moved` when the table has moved since. Answers

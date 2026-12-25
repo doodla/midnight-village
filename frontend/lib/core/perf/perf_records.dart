@@ -315,6 +315,7 @@ const apiWords = {
   'health',
   'internal',
   'join',
+  'knock',
   'leave',
   'lobbies',
   'logout',
