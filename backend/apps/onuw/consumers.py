@@ -1,7 +1,6 @@
 """ONUW game WebSocket consumer."""
 
 import asyncio
-import contextlib
 import logging
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -334,9 +333,15 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # Not thread-sensitive: a pool thread does the beat and releases its
         # database connection, so nothing stays open between beats and the beats
         # never queue behind (or close the connection of) other consumers' work.
-        came_back = await database_sync_to_async(
-            self._beat_work, thread_sensitive=False
-        )()
+        from . import game_presence
+
+        try:
+            came_back = await database_sync_to_async(
+                self._beat_work, thread_sensitive=False
+            )()
+        except game_presence.NoSeatError:
+            await self._tell_itself_they_left(await self._lobby_code())
+            return
         if came_back:
             await database_sync_to_async(_host_presence)(
                 self.game_id, self.user_id, True
@@ -346,7 +351,8 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         """The presence first (it drives grace periods and host handover), then
         the repair, which may fail or wait on a lock without touching it; one
         connection, closed at the end whatever happened. True when the row was
-        gone and the socket came back."""
+        gone and the socket came back. Raises NoSeatError for one who left the table
+        during this game."""
         from apps.core import timers
 
         from . import beat, game_presence, repair
@@ -359,11 +365,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 presence.ensure_check_timer("game", self.game_id, self.user_id)
                 token = found.token
             else:
-                # One who left the table is not back: the leave closes this line.
-                with contextlib.suppress(game_presence.NoSeatError):
-                    came_back = game_presence.register_connection(
-                        self.game_id, self.user_id, self.channel_name
-                    )
+                came_back = game_presence.register_connection(
+                    self.game_id, self.user_id, self.channel_name
+                )
                 token = beat.token(self.game_id)
             if token is not None:
                 self._beat_token = token
@@ -373,6 +377,15 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             return came_back
         finally:
             timers.release_connections()
+
+    @database_sync_to_async
+    def _lobby_code(self) -> str:
+        from .models import Game
+
+        code: str = Game.objects.values_list("lobby__code", flat=True).get(
+            id=self.game_id
+        )
+        return code
 
     @database_sync_to_async
     def _refusal(self, game_id: Any, user_id: int) -> int | None:

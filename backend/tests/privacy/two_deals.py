@@ -52,7 +52,7 @@ from apps.onuw.engine.choose import pick_shapes
 from apps.onuw.engine.roles import ROLE_REGISTRY, ActionType, Team
 from apps.onuw.models import Game, PlayerRole
 from tests.contract.recorder import Recording, Table, recording
-from tests.privacy.sockets import ViewerSocket, come_back
+from tests.privacy.sockets import ViewerSocket, come_back, open_again
 
 ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
@@ -388,6 +388,7 @@ class ViewerTable(Table):
                         raise _UndoError
                 except _UndoError:
                     pass
+                open_again(self)
         if self.game_id:  # and is refused, which must not depend on anyone's card
             for path, body in REFUSED:
                 self.request("POST", self.viewer, path, body)

@@ -31,7 +31,7 @@ from typing import Any
 
 import pytest
 
-from apps.core.consumers import LobbyConsumer
+from apps.core.consumers import LobbyConsumer, TolerantJsonWebsocketConsumer
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.roles import ROLE_REGISTRY
 from apps.onuw.engine.validation import MAX_SEATS, MIN_SEATS
@@ -247,6 +247,9 @@ NO_CARD = {
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
+    # a seat changes hands only at a waiting table (apps.core.take_over)
+    "lobby.seat_lost": "closes the old account's line, before any deal or after the end",
+    "game.seat_lost": "closes the old account's line, before any deal or after the end",
 }
 # Answered or sent only at the reveal or after, when every card is public: the games
 # stop before the vote's last lock.
@@ -262,18 +265,28 @@ AFTER_THE_END = {
     "game.play_again": "the table's next game",
     "game.again_mark": "a mark on the end board",
     "game.player_left": "a leave from the end board",
+    "lobby.player_taken_off": "closes the line of one the host took off: never in a game",
+    "game.player_taken_off": "closes the line of one the host took off: never in a game",
 }
 CONSUMERS = {"lobby": LobbyConsumer, "game": GameConsumer}
-NOT_FRAMES = {"connect", "disconnect", "receive_json", "dispatch", "websocket_connect"}
+NOT_FRAMES = {
+    "connect",
+    "disconnect",
+    "receive",
+    "receive_json",
+    "dispatch",
+    "websocket_connect",
+}
 
 
 def _frames() -> set[str]:
     """Every channel message a viewer's consumer has a handler for (its public
-    coroutines: the layer calls one by the message's type)."""
+    coroutines, its own and those both consumers share: the layer calls one by the
+    message's type)."""
     return {
         f"{kind}.{name}"
         for kind, cls in CONSUMERS.items()
-        for name, fn in vars(cls).items()
+        for name, fn in {**vars(TolerantJsonWebsocketConsumer), **vars(cls)}.items()
         if inspect.iscoroutinefunction(fn)
         and not name.startswith("_")
         and name not in NOT_FRAMES

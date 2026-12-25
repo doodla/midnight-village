@@ -29,6 +29,7 @@ from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
 from tests.onuw.seating import Seated, seat_game
 from tests.onuw.test_a_stage_without_a_clock import BEAT, STALE, STEP, Slow, reach
+from tests.onuw.test_leave_a_game import leaves
 from tests.onuw.test_lock_order import _against, _Sent
 from tests.onuw.test_never_opened import (
     CENTER,
@@ -205,6 +206,36 @@ class TestTheFirstOneBack:
         assert t.gone() == [t.dov]
         t.passes(GRACE + STEP)
         assert t.stage() == STAGES[stage][1]
+
+    @pytest.mark.parametrize("how", HOW)
+    @pytest.mark.parametrize("stage", STAGES)
+    def test_one_who_left_the_table_gets_no_more_time(
+        self, table: Any, stage: str, how: str
+    ) -> None:
+        t = slept(table, stage, *HERE, reads=("ana",) if how == "read" else ())
+        leaves(t, "cleo")
+        cleo, before = t.people["cleo"].id, t.row("cleo")
+        t.recorder.events.clear()
+        t.fired.clear()
+
+        back(t, "ana", how)
+
+        assert t.stage() == STAGES[stage][0]
+        assert t.gone() == [cleo]
+        now = t.row("cleo")
+        assert (now.disconnected_at, now.asked) == (
+            before.disconnected_at,
+            before.asked,
+        )
+        timed = {int(key.rsplit(":", 1)[1]) for key in t.armed}
+        assert cleo not in timed
+        assert timed >= {t.people["ben"].id, t.dov}
+        t.passes(GRACE + STEP)
+        assert t.stage() == STAGES[stage][1]
+        assert not [key for key in t.fired if key.endswith(f":{cleo}")]
+        assert all(cleo in e["gone"] for e in t.told())
+        about = [e for _, e in t.recorder.events if e.get("player_id") == cleo]
+        assert about == []
 
 
 class TestTheOthersFollow:

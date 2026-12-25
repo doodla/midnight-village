@@ -54,7 +54,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     _tidying: asyncio.Future[None] | None = None
     _heartbeat_task: asyncio.Future[None] | None = None
-    # The host took this player off the table: the end of this line is no drop.
+    # This player was taken off the table or left it: the end of this line is no drop.
     _taken_off = False
 
     def tidy_steps(self) -> list[TidyStep]:
@@ -150,6 +150,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             return
         self._taken_off = True
         await self._end(code)
+
+    async def _tell_itself_they_left(self, lobby_code: str) -> None:
+        """A beat found that this line's player left the running game: the message that
+        closes it was lost, so it sends itself another. The beat does not close the line
+        from where it runs: closing waits for the beat to end (``heartbeat_loop``)."""
+        event = {
+            "type": "player.left_table",
+            "player_id": self.scope["user"].id,
+            "lobby_code": lobby_code,
+        }
+        await self.channel_layer.send(self.channel_name, event)
 
     @database_sync_to_async
     def _is_seated(self, code: str, user_id: int) -> bool:
@@ -350,12 +361,17 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         """One heartbeat's database work, beside its frame. Not thread-sensitive:
         a pool thread does it and releases its connection (nothing stays open
         between beats)."""
-        await database_sync_to_async(self._beat_work, thread_sensitive=False)()
+        has_left = await database_sync_to_async(
+            self._beat_work, thread_sensitive=False
+        )()
+        if has_left:
+            await self._tell_itself_they_left(self.lobby_code)
 
-    def _beat_work(self) -> None:
+    def _beat_work(self) -> bool:
         """This socket's row refreshed and the lobby's ``rev`` read, in one
         statement (``presence.lobby_beat``); a row that is gone is registered
-        again. Never fatal; the connection is closed at the end."""
+        again. True when it is gone because its player left the running game.
+        Never fatal; the connection is closed at the end."""
         import logging
 
         from apps.core import host, presence, timers
@@ -370,14 +386,15 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                table = Lobby.objects.filter(code=self.lobby_code)
-                self._rev = table.values_list("rev", flat=True).first()
+                self._rev, status, is_seated = self._read_table()
+                return status == Lobby.Status.IN_GAME and not is_seated
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code
             )
         finally:
             timers.release_connections()
+        return False
 
     def _read_table(self) -> tuple[int | None, str | None, bool]:
         """The table's ``rev`` and status, and whether this user sits there."""

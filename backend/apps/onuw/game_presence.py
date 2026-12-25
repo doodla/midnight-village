@@ -407,15 +407,6 @@ def _game_went_offline(game: Game, pr: PlayerRole, user_id: int) -> None:
     silent death noticed by the presence check. Caller holds the locks."""
     pr.disconnected_at = timezone.now()
     pr.save(update_fields=["disconnected_at"])
-    basics._send_after_commit(
-        [
-            (
-                f"game_{game.id}",
-                {"type": "player.presence", "player_id": user_id, "connected": False},
-            )
-        ]
-    )
-    pr.save(update_fields=["disconnected_at"])
     _tell_gone(game, user_id)
     _time_the_grace(game, user_id)
 

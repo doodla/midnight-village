@@ -12,6 +12,7 @@ two requests at once are real threads on real connections.
 
 from __future__ import annotations
 
+import asyncio
 import threading
 from collections.abc import Callable, Generator
 from typing import Any
@@ -24,7 +25,10 @@ from django.urls import reverse
 import pytest
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
+from channels.layers import get_channel_layer
 
+from apps.core import leaving
+from apps.core.effects import send_after_commit
 from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.onuw import game_presence
 from apps.onuw.consumers import GameConsumer
@@ -157,9 +161,10 @@ class TestTheGameGoesOnWithoutThem:
     ) -> None:
         dropped = waiting(stages, stage)
         dropped.open("dov")
+        dropped.recorder.events.clear()
         dropped.drop("dov")
-        gone = kinds(dropped)[-1]
-        assert gone == ("game", "player.presence")
+        gone = ("game", "player.presence")
+        assert kinds(dropped) == [gone]
         dropped.later(GRACE)
         dropped.recorder.events.clear()
         dropped.fire(f":grace:{dropped.dov}")
@@ -709,6 +714,39 @@ class TestTheirLines:
 
         assert await in_thread(what_is_left)() == (True, False, 0)
 
+    @pytest.mark.parametrize("kind", ["lobby", "game"])
+    async def test_when_the_close_is_lost_the_next_beat_closes_the_line(
+        self, settings: Any, kind: str
+    ) -> None:
+        settings.ONUW_PRESENCE_HEARTBEAT_SECONDS = 0.05
+        table, game_id, users = await _a_running_game()
+        place = table.code if kind == "lobby" else game_id
+        line = await _line(kind, place, users[NEXT])
+        other = await _line(kind, place, users[OTHER])
+        lost = []
+
+        def all_but_the_close(messages: list[tuple[str, dict[str, Any]]]) -> None:
+            kept = [m for m in messages if m[1]["type"] != "player.left_table"]
+            lost.extend(m for m in messages if m not in kept)
+            send_after_commit(kept)
+
+        with patch.object(leaving, "send_after_commit", all_but_the_close):
+            assert await in_thread(tap)(table, NEXT, LEAVE) == DONE
+        assert lost
+
+        async with asyncio.timeout(10):
+            while (said := await line.receive_output(timeout=10))[
+                "type"
+            ] == "websocket.send":
+                pass
+        assert said["code"] == LEFT
+        news = {"type": "player.left", "player_id": users[3].pk}
+        await get_channel_layer().group_send(f"{kind}_{place}", news)
+        await line.wait(timeout=10)
+        assert line.output_queue.empty(), line.output_queue.get_nowait()
+        assert await _still_open(other)
+        await other.disconnect()
+
 
 def aside(work: Callable[[], Any]) -> Any:
     """``work`` on a thread and a connection of its own, to its end."""
@@ -801,6 +839,8 @@ class TestALeaveAtTheSameMoment:
 
     @BOTH
     def test_as_their_own_last_vote(self, table: Table, leave_first: bool) -> None:
+        """A vote already past the door when the leave commits still counts: they tapped
+        before they left. So the leave going first may answer it 200."""
         game_id = the_vote(table)
         for seat in (OWNER, OTHER, 3, 4):
             votes(table, game_id, seat)

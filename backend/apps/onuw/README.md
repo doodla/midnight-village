@@ -20,7 +20,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `night_flow.py` | the night's loop: when a window opens and when it closes |
 | `voting.py` | the talk and the vote, "ready", revealing the votes |
 | `game_presence.py` | phones coming and going during a game, the grace period |
-| `seats_in_play.py` | a player's seat at the table while the game runs: left, and taken again (what `apps.core` asks) |
+| `seats_in_play.py` | a player's seat while the game runs: left, taken again |
 | `services.py` | the top: the timer jobs (registered from it by name), the game's presence check and the lobby's current game |
 | `knock.py` | a knock on the phone of the only one the talk or the vote still waits for |
 | `night_results.py` | what a player is shown of the night afterwards |
@@ -76,9 +76,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
   reads after its choice. So a tool whose players open no socket sets the grace period to 0 (with
   `host_moves_on` that means the default length, not never). The
-  lobby's socket is asked at the deal only: every phone closes it when the game starts. One who leaves the
-  table during the game is gone at once, whatever the grace period: `PlayerRole.asked["no_seat"]` (`seats_in_play.py`),
-  cleared when they join again. Ask `PlayerRole.at_the_table()` who may read or play the game.
+  lobby's socket is asked at the deal only: every phone closes it when the game starts. One who leaves
+  the table is gone at once (`PlayerRole.at_the_table`).
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build

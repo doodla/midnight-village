@@ -14,6 +14,7 @@ from unittest.mock import patch
 from django.db import transaction
 
 from asgiref.sync import async_to_sync
+from channels.exceptions import StopConsumer
 
 # The sockets a phone holds at a table, each a real consumer: every frame of each is
 # kept, and each must be heard beating in every game (test_two_deals.py).
@@ -57,6 +58,7 @@ class ViewerSocket:
     ) -> None:
         self.table, self.kind = table, kind
         self.joined: set[str] = set()
+        self.closed = False  # by the server
         self.since = len(table.layer.sent)  # what the layer carried before it opened
         consumer = cls()
         consumer.scope = {
@@ -72,6 +74,8 @@ class ViewerSocket:
         self._run(self._open)
 
     async def _sent(self, message: dict[str, Any]) -> None:
+        assert not self.closed, f"sent after the {self.kind} line closed: {message}"
+        self.closed = message["type"] == "websocket.close"
         frame = json.loads(message["text"]) if "text" in message else message
         self.table.told.append(["ws", self.kind, frame])
 
@@ -92,13 +96,19 @@ class ViewerSocket:
 
     def deliver(self, index: int, group: str, message: dict[str, Any]) -> bool:
         """The layer's message, through the consumer's own handler, if it reaches this
-        socket (sent since it opened, to a group it joined): whether it did."""
-        if index >= self.since and group in self.joined:
+        socket (sent since it opened, to a group it joined): whether it did. One it
+        answers by closing is the last: the close is told with its code, and the line
+        must be out of every group."""
+        if index < self.since or group not in self.joined:
+            return False
+        with contextlib.suppress(StopConsumer):
             self._run(self.consumer.dispatch, message)
-            return True
-        return False
+        assert not (self.closed and self.joined), f"closed, still in {self.joined}"
+        return True
 
     def beat(self) -> None:
+        if self.closed:
+            return
         with self.table._capture_on_commit(execute=True):
             self.consumer._beat_work()
         self._run(self.consumer._send_beat)
@@ -106,6 +116,17 @@ class ViewerSocket:
 
 class _UndoError(Exception):
     pass
+
+
+def open_again(table: Any) -> None:
+    """Each of the viewer's lines the server closed, opened anew in its place: the write
+    that closed it was undone, so the viewer has its seat."""
+    for n, socket in enumerate(table.sockets):
+        if socket.closed:
+            where = socket.consumer.scope["url_route"]["kwargs"]
+            cls = type(socket.consumer)
+            table.sockets[n] = ViewerSocket(table, socket.kind, cls, **where)
+    table.drain()
 
 
 def come_back(table: Any) -> None:

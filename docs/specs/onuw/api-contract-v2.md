@@ -21,8 +21,8 @@ commit.
   lobby or its last game at the deal: 40 s longer, as for one that drops silently; one whose socket
   has never opened: 40 to 55 s longer, from its last read, Ready or vote; a `choose` does not count, as only some cards
   send one, nor in window 1 does a read before the last one's time is up), is `progress.gone` (player ids in seat order, the same on
-  every phone): leaving is seen by the whole table. Those of them with no seat any more (they left the table during the
-  game, section 2) are also `progress.left`, absent when there are none. The night has no `progress`.
+  every phone): leaving is seen by the whole table. Those who left the
+  table are also in `progress.left`, absent when empty. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
   phone with nothing to choose (prompt `kind` `none`) sends none and is not waited for to choose. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the
@@ -53,13 +53,9 @@ commit.
   deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
-- **Leaving during a game.** A guest may (`POST /lobbies/<code>/leave/`; the host gets `409`). The game goes on as when a
-  grace period ends, but at once, whatever its length and with a line open: their card, a tapped choice and a given
-  vote stay. The table hears `lobby_update` and `player_left`, the game `player_presence` false; then every socket they
-  have open at this table closes with **4012** (one caught just opening, or opened later, with `4004`). To that game
-  they are a stranger from then on (`403`), its results too. **The way back:** while that game runs, a join by the
-  same account answers the lobby body with `game` as in `GET /me/table/`: the same seat, card and sign in the game, a
-  new `joined_at`, and the stages wait for them again. After it a join is a join; anybody else gets `400 lobby_closed`.
+- **Leaving during a game** (`backend/apps/core/leaving.py`). A guest may; the host gets `409`. They count as gone at once; a
+  tap already being taken in still counts. Their sockets here close with **4012**, and that game answers them `403`.
+  While it runs, a join gives them their seat back, with `game` (`contract_samples/http/lobby/join_back_in_game.json`).
 - **A browser that keeps nothing** is a new guest after every reload. It says `"keeps_nothing": true` in `POST
   /lobbies/` and `POST /lobbies/<code>/join/`; left out, or anything else, means it keeps things, and is never refused.
   At a waiting table a guest who joins with the word gets the earliest seat that said it too, of a guest of the same
@@ -201,8 +197,8 @@ knocked.
 
 ## 7. Results and history
 
-`GET .../results/` answers only in the results phase (`403` before, and for someone who did not play, or left the
-table during the game): everything there is public once the game has ended. `night_timeline` replays the night over the dealt cards
+`GET .../results/` answers only in the results phase (`403` before, and for someone who did not play): everything
+there is public once the game has ended. `night_timeline` replays the night over the dealt cards
 (`backend/apps/onuw/engine/timeline.py`); it is null and logged whenever it cannot be built, and the rest still
 shows. History (`recent-games`, `current-game`) is the caller's own.
 
@@ -258,8 +254,8 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
-**A socket the server closes** says why by its code: `4001` not signed in `4004` no seat at this table (lobby; game: they
-left it during that game), `4003` not a player of this game (game), `4010` the host took this player off the table
+**A socket the server closes** says why by its code: `4001` not signed in, `4004` no seat at this table (both),
+`4003` not a player of this game (game), `4010` the host took this player off the table
 and `4012` they left it during a game (both; section 2). `4010` and `4012` spare a player who is seated there again by then.
 
 ## 9. Sending a request twice
