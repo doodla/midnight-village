@@ -93,6 +93,8 @@ view one `just contact-sheet`.
 ## The two critics
 
 When they run: their descriptions. Their top issues are fixed or answered in one line each.
+A moment new to players, before any yes: `eyes` gets its picture alone and "what is this, and why is it
+there?". It cannot say: no yes.
 
 ## Outside this repository
 

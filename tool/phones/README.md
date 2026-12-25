@@ -33,6 +33,8 @@ just phones new B; just phones open B /join/CODE
 | `log A` | errors and refused requests since the last look |
 
 Send several commands in one call: a stage's clock runs while you think.
+Practice players: hold the word "Players" on the host's table. `deal` takes the numbers `who` gives; with
+others the game does not start.
 
 ## How to play
 
