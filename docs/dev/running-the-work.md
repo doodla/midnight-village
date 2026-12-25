@@ -74,8 +74,8 @@ start together and none waits for another; all three on the last commit, and it 
 says GitHub's queue is full, only pieces in its next two groups push; the others collect commits.
 
 **Never wait for another piece to land.** Two on the same page: build the second on the first one's branch at once and
-say "stands on #N" in its pull request; both go in one group or one right behind the other. Never a third on a second.
-If the first is red for more than one round, the second goes back onto main.
+say "stands on #N" in its pull request; the second lands in the group right after the first, with one join if it clashes.
+Never a third on a second. If the first is red for more than one round, the second goes back onto main.
 
 **The queue.** Every heavy recipe waits for a slot of `tool/heavy.py` (its docstring).
 
