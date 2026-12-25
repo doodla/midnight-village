@@ -415,8 +415,7 @@ Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(
 Future<void> pumpTalkReadyThreeLeft(WidgetTester tester) => _shell(
   tester,
   sheet.pendingOnly(sheet.recordedMe('me_talk_ready'), {
-    sheet.ben.name,
-    sheet.cleo.name,
+    sheet.dev.name,
     sheet.esme.name,
   }),
 );

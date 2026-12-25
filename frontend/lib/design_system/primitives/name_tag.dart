@@ -151,10 +151,12 @@ class NameTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final paper = context.dress.isPaper;
-    final gone = state == TagState.gone;
+    final dark = _spike.startsWith('dark') && name == 'Esme';
+    final word = _spike == 'darkword' && dark;
+    final gone = state == TagState.gone && (!dark || word) && _spike != 'back';
     final ink = !paper
         ? context.ground.text
-        : gone
+        : gone || dark
         ? skin.night.text
         : PaperPiece.inkOf(context, PaperPart.scrap);
     final duration = Motion.within(context, Motion.settle);
@@ -199,13 +201,17 @@ class NameTag extends StatelessWidget {
                 part: PaperPart.scrap,
                 id: name,
                 level: true,
-                torn: gone,
-                fill: switch (state) {
-                  TagState.gone => skin.parts.gonePaper,
-                  TagState.done => skin.parts.donePaper,
-                  TagState.plain || TagState.pending => null,
-                },
-                flat: state == TagState.done || gone,
+                torn: gone && !dark,
+                fill: dark
+                    ? skin.parts.gonePaper
+                    : switch (_spike == 'back' && state == TagState.gone
+                          ? TagState.pending
+                          : state) {
+                        TagState.gone => skin.parts.gonePaper,
+                        TagState.done => skin.parts.donePaper,
+                        TagState.plain || TagState.pending => null,
+                      },
+                flat: state == TagState.done || gone || dark,
                 lifted: state == TagState.pending,
                 duration: duration,
                 child: content,
@@ -217,9 +223,16 @@ class NameTag extends StatelessWidget {
   /// The tag's end: the hourglass, fading as its player finishes, or "Left".
   Widget _endOf(Skin skin, Color ink, Duration duration) => Align(
     alignment: Alignment.centerRight,
-    child: state == TagState.gone
+    child: _spike == 'dark' && name == 'Esme'
+        ? CustomPaint(
+            size: Size(size * 1.35, size * 1.35),
+            painter: _FaceDown(ink),
+          )
+        : state == TagState.gone && _spike != 'back'
         ? Text(
-            CommonCopy.left,
+            _spike == 'darkword' && name == 'Esme'
+                ? 'Phone off'
+                : CommonCopy.left,
             maxLines: 1,
             softWrap: false,
             style: _at(
@@ -228,7 +241,11 @@ class NameTag extends StatelessWidget {
             ).copyWith(color: ink),
           )
         : AnimatedOpacity(
-            opacity: state == TagState.pending ? 1 : 0,
+            opacity:
+                state == TagState.pending ||
+                    (_spike == 'back' && state == TagState.gone)
+                ? 1
+                : 0,
             duration: duration,
             curve: Motion.curve,
             child: WaitingMark(size: size * _sign),
@@ -267,4 +284,37 @@ class NameTag extends StatelessWidget {
       ),
     );
   }
+}
+
+const _spike = String.fromEnvironment('SPIKE');
+
+class _FaceDown extends CustomPainter {
+  _FaceDown(this.ink);
+  final Color ink;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    canvas.translate(s / 2, s / 2);
+    final body = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: s * .68, height: s * 1.24),
+      Radius.circular(s * .15),
+    );
+    canvas.drawRRect(body, Paint()..color = ink);
+    final hole = Paint()..color = const Color(0xFF14162B);
+    if (const String.fromEnvironment('SIGN') == 'camera') {
+      canvas.drawCircle(Offset(-s * .13, -s * .41), s * .125, hole);
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(-s * .25, -s * .45, s * .25, s * .40),
+          Radius.circular(s * .04),
+        ),
+        hole,
+      );
+      canvas.drawCircle(Offset(0, s * .505), s * .05, hole);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FaceDown old) => false;
 }
