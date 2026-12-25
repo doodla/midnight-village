@@ -55,7 +55,7 @@ class NightCardLink {
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
 /// It stays where the board had it, with no cut, while the day comes up round
-/// it; one still to come opens as the day begins to, over the middle of the
+/// it (a taller one draws in to end above the talk's button, [foot]); one still to come opens as the day begins to, over the middle of the
 /// board (24 December 2026: who chose last took the sunrise for having missed
 /// it). Once
 /// the talk stands and it has been up for its reading time
@@ -72,7 +72,7 @@ class NightCardLink {
 /// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
 /// motion: gone in one frame. It hides at once, as any face does, when
 /// another route covers it, the screen leaves or the app goes to the
-/// background.
+/// background; only one that waits is back when the app is.
 class NightCardOver extends StatefulWidget {
   const NightCardOver({
     super.key,
@@ -292,7 +292,8 @@ class _NightCardOverState extends State<NightCardOver>
   }
 
   void _downBeside(PointerDownEvent event) {
-    if (_answers && (_card?.waits ?? false)) _besides.add(event.pointer);
+    if (!_answers || _away || _card?.waits != true) return;
+    _besides.add(event.pointer);
   }
 
   /// A finger lifted beside a card that waits: the touch does its own thing

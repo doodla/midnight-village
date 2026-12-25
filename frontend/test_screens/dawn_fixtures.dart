@@ -52,12 +52,17 @@ Future<void> pumpTalkCardDoppelgangerSeer(WidgetTester tester) =>
 
 /// A Minion who tapped "Who's with you?" as the night ended: the card goes on
 /// from where it lay, the lowest one.
-Future<void> pumpTalkCardMinion(WidgetTester tester) => _cardAtDawn(tester, (
-  night: 'me_choose_prompt_minion',
-  talk: 'me_discussion_choose_minion',
-  answer: 'game/choose_submitted_villager',
-  pick: null,
-), looks: true);
+Future<void> pumpTalkCardMinion(WidgetTester tester) =>
+    pumpTalkCardLooked(tester, 'minion');
+
+/// The same for any [role] with nothing to choose, by its sample's name.
+Future<void> pumpTalkCardLooked(WidgetTester tester, String role) =>
+    _cardAtDawn(tester, (
+      night: 'me_choose_prompt_$role',
+      talk: 'me_discussion_choose_$role',
+      answer: 'game/choose_submitted_villager',
+      pick: null,
+    ), looks: true);
 
 typedef _Turn = ({String night, String talk, String answer, String? pick});
 

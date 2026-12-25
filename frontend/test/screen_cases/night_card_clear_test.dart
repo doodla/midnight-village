@@ -31,11 +31,7 @@ void main() {
             '${size.width.round()}x${size.height.round()}, text $text', (
           tester,
         ) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-          tester.platformDispatcher.textScaleFactorTestValue = text;
-          addTearDown(tester.view.reset);
-          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          _phone(tester, size, text);
           await pump(tester);
           final card = tester.getRect(find.byType(HeldFace));
           final clock = tester.getRect(find.byType(ClockBanner));
@@ -46,4 +42,30 @@ void main() {
       }
     }
   }
+
+  // Whoever sees the phone from the side cannot tell a Werewolf by the size or
+  // the place of the card.
+  for (final size in const [Size(320, 568), Size(360, 640), Size(411, 844)]) {
+    testWidgets('it is as large, and lies as high, for a Werewolf as for a '
+        'Mason and a Minion at ${size.width.round()}x${size.height.round()}', (
+      tester,
+    ) async {
+      _phone(tester, size, 1);
+      final cards = <String, Rect>{};
+      for (final role in ['werewolf_pack', 'mason', 'minion']) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpTalkCardLooked(tester, role);
+        cards[role] = tester.getRect(find.byType(HeldFace));
+      }
+      expect(cards.values.toSet(), hasLength(1), reason: '$cards');
+    });
+  }
+}
+
+void _phone(WidgetTester tester, Size size, double text) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = text;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
