@@ -70,6 +70,7 @@ def table_wide(source: str, me: dict[str, Any]) -> dict[str, Any]:
                 "stage_started_at",
                 "deadline",
                 "night_extra_seconds",
+                "host_moves_on",
             )
         ],
     }

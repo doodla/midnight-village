@@ -98,6 +98,12 @@ class GameHooks:
         """How long a member who lost their last socket still shows as connected."""
         return 0
 
+    def handover_seconds(self, lobby, seconds: int) -> int:
+        """How long the host may be away before the role passes on (0: for good), from
+        the ``seconds`` the table set. A game whose stages wait for the host asks for
+        1 at least."""
+        return seconds
+
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         """The lobby's newest game as ``{"game_id", "phase"}`` if this user plays in it.
 

@@ -97,15 +97,16 @@ def _open_window(game: Game, window: int) -> None:
 
 def _close_or_defer(game: Game, prs: list[PlayerRole]) -> None:
     """Close the current window now, or at its minimum length if that is later, or
-    while a question is open (``night_asks``) at the clock's visible zero.
+    while a question is open (``night_asks``) at the clock's visible zero, if that ends
+    anything.
 
     Called with the Game row locked once every actor in the window is done.
     Rescheduling replaces the window's maximum timer under the same key; the
-    callback is idempotent per window. A fixed-length window (window 1) never
-    closes because its actors are done: only its own timer closes it.
+    callback is idempotent per window. The Doppelganger's window never closes
+    because its actors are done (``night_window.closes_when_done``).
     """
     window = game.current_wave
-    if night_window._fixed_window_seconds(game, window) > 0:
+    if not night_window.closes_when_done(game, window):
         return
     delay = night_asks.early_close_delay(game, prs)
     if delay is None:
@@ -128,8 +129,8 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
     for its visible zero (every choice it waited for was made). Anything may have
     happened since: a player treated as gone may have reconnected, a question may
     have opened. So it re-checks, under the lock, that the window may still close;
-    if not, the timer it now needs is put back instead. An end that has been reached
-    (``basics.stage_ends_at``) always closes.
+    if not, the timer it now needs (if any) is put back instead. An end that has been
+    reached (``basics.stage_ends_at``) always closes.
     In the ordinary case (still ready) this closes at exactly the same moment.
     """
     if game.current_wave != wave_number:
@@ -139,7 +140,8 @@ def _auto_advance_wave(game: Game, wave_number: int, deferred: bool = False) -> 
         end_reached = ends_at is not None and timezone.now() >= ends_at
         if not end_reached:
             prs = readiness._player_roles(game)
-            if not readiness._night_ready_to_close(game, prs):
+            may_close = night_window.closes_when_done(game, wave_number)
+            if not may_close or not readiness._night_ready_to_close(game, prs):
                 night_window._restore_deadline_timer(game)
                 return
             if night_asks.asking(game, prs):

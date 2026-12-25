@@ -14,7 +14,8 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
   duplicate and stale deliveries are no-ops.
 - `GET /me/` reads the Game unlocked, then `ensure_timers` schedules from that snapshot: two steps.
 - `v` drops, its grace runs out (`Tick`) and it comes back; the clock is abstracted: window 2's timer may
-  fire at any time, so the table's extra night time (a later firing) adds no step.
+  fire at any time, so the table's extra night time (a later firing) adds no step, and a table whose host moves
+  the game on (`host_moves_on`: no stage's timer fires) only takes steps away. `NobodyWaitsForGood` never counts on one.
 - `v` may be dealt in without opening the game (`STARTS`), and may read it with no socket (`Read`).
 - The server may stop once between a commit and its timers (`Lose`), and another phone's read or beat plans the
   grace timer of a stage that should have ended (`Repair`).

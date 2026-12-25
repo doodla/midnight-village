@@ -59,7 +59,8 @@ SETTING_KEY = "host_handover_seconds"
 
 
 def handover_seconds(lobby: Lobby) -> int:
-    """The lobby's host_handover_seconds (a bad stored value falls back to the default)."""
+    """The lobby's host_handover_seconds (a bad stored value falls back to the default),
+    as its game uses it (``GameHooks.handover_seconds``)."""
     stored = (
         lobby.settings.get(SETTING_KEY, DEFAULT_HOST_HANDOVER_SECONDS)
         if isinstance(lobby.settings, dict)
@@ -70,7 +71,7 @@ def handover_seconds(lobby: Lobby) -> int:
         and not isinstance(stored, bool)
         and 0 <= stored <= MAX_HOST_HANDOVER_SECONDS
     ):
-        return stored
+        return games.hooks_for(lobby).handover_seconds(lobby, stored)
     return DEFAULT_HOST_HANDOVER_SECONDS
 
 

@@ -31,6 +31,8 @@ durable timers: the parts any game uses. What each request and event carries:
   Lobby. Host code takes Lobby then LobbyMember, never a Game or PlayerRole lock while holding
   them, and runs after the game's presence transaction commits. Only a table that
   closes locks its games after the Lobby: they are all over.
+- **How long an absent host keeps the role** is the table's length as its game plays it
+  (`host.handover_seconds`, `GameHooks.handover_seconds`).
 - **Every host-only check calls `Lobby.is_host(user_id)`** (the effective host: `acting_host`,
   else the owner `host`, who never changes).
 - **Telling is the bump**: a lobby body told to anyone because of a change is built by

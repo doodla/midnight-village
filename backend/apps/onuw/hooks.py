@@ -11,7 +11,7 @@ from apps.core.games import EndBoard, GameHooks
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
-from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
+from .engine.validation import SETTING_KEYS, as_played, seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
 
 # What a lobby made with ``defaults: "v2"`` (the app's name for its starting set)
@@ -94,15 +94,19 @@ class OnuwHooks(GameHooks):
         return seats_of(lobby.settings)
 
     def presence_grace_seconds(self, lobby) -> int:
-        """The table's ``disconnect_grace_seconds`` (the game's own grace)."""
+        """The table's ``disconnect_grace_seconds`` (the game's own grace), as it is
+        played (``as_played``)."""
         stored = (
             lobby.settings.get("disconnect_grace_seconds")
             if isinstance(lobby.settings, dict)
             else None
         )
         if isinstance(stored, int) and not isinstance(stored, bool) and stored >= 0:
-            return stored
+            return as_played(lobby.settings, "disconnect_grace_seconds", stored)
         return DEFAULT_DISCONNECT_GRACE_SECONDS
+
+    def handover_seconds(self, lobby, seconds: int) -> int:
+        return as_played(lobby.settings, "host_handover_seconds", seconds)
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
         game = _newest_game(lobby)

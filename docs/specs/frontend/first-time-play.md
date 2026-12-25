@@ -118,6 +118,10 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   (`NightCopy.momentNone`, `NightCopy.momentMore`; nothing after a whole pick), the same for every role; every other
   phone stays as it is. The phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
   no line shows and the window closes at the deadline. A server without this length has no row on 03.
+- **The host moves the game on** (`host_moves_on`, the table's switch, off unless set; in every `/me/`). On, the clock
+  still runs to 0 and stays there, and 0 ends nothing: the look, window 2, the talk and the vote go on until everyone
+  present is done or the host moves on; window 1 always until the host does. Taps after 0 count, there is no extra
+  time (`night_extra_seconds` is 0), and "Who's with you?" is waited for past 0.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
@@ -395,7 +399,7 @@ the Doppelganger; no sound or vibration at night.
 - **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
 
 **Pace.** Each stage ends the moment everyone present is done; the timers (window 2's plus the extra night time)
-are backstops. No animation blocks input.
+are backstops, or with `host_moves_on` only shown: the host is the backstop. No animation blocks input.
 
 **Accepted tells** (the card game has them too): an actor may take a little longer than a sleeper; a neighbour who
 reads your button sees how many cards you pick; the Doppelganger taps twice; who taps at night (only a phone with a

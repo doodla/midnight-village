@@ -1,0 +1,127 @@
+{
+  "game_id": "00000000-0000-4000-a000-000000000018",
+  "lobby_code": "D3GL6S",
+  "phase": "night",
+  "current_wave": 0,
+  "deadline": "2024-03-07T22:35:38Z",
+  "night_extra_seconds": 0,
+  "host_moves_on": true,
+  "your_role": {
+    "original_role": "Troublemaker"
+  },
+  "is_host": true,
+  "host_id": 83,
+  "players": [
+    {
+      "player_id": 83,
+      "display_name": "Tia",
+      "token": "antler",
+      "seat": 0
+    },
+    {
+      "player_id": 84,
+      "display_name": "Ugo",
+      "token": "scythe",
+      "seat": 1
+    },
+    {
+      "player_id": 85,
+      "display_name": "Vic",
+      "token": "thorn",
+      "seat": 2
+    },
+    {
+      "player_id": 86,
+      "display_name": "Wes",
+      "token": "hare",
+      "seat": 3
+    },
+    {
+      "player_id": 87,
+      "display_name": "Xan",
+      "token": "spindle",
+      "seat": 4
+    },
+    {
+      "player_id": 88,
+      "display_name": "Yan",
+      "token": "lantern",
+      "seat": 5
+    },
+    {
+      "player_id": 89,
+      "display_name": "Zoe",
+      "token": "bell",
+      "seat": 6
+    },
+    {
+      "player_id": 90,
+      "display_name": "Abe",
+      "token": "key",
+      "seat": 7
+    }
+  ],
+  "action_prompt": null,
+  "roles_in_game": [
+    {
+      "role": "Seer",
+      "count": 1
+    },
+    {
+      "role": "Drunk",
+      "count": 1
+    },
+    {
+      "role": "Mason",
+      "count": 2
+    },
+    {
+      "role": "Minion",
+      "count": 1
+    },
+    {
+      "role": "Robber",
+      "count": 1
+    },
+    {
+      "role": "Villager",
+      "count": 1
+    },
+    {
+      "role": "Werewolf",
+      "count": 2
+    },
+    {
+      "role": "Insomniac",
+      "count": 1
+    },
+    {
+      "role": "Troublemaker",
+      "count": 1
+    }
+  ],
+  "night_results": [],
+  "night_results_seen": 0,
+  "player_id": 83,
+  "my_vote": null,
+  "ready": false,
+  "progress": {
+    "stage": "look",
+    "done": 0,
+    "needed": 8,
+    "pending": [
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90
+    ],
+    "gone": []
+  },
+  "stage": "look.000000000018",
+  "stage_started_at": "2024-03-07T22:35:18Z",
+  "vote_targets": null
+}

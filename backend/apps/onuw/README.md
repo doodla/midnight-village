@@ -53,6 +53,11 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   is done, or at its deadline. The early end of window 2 also waits for an open "Who's with you?"
   (`night_asks.asking`), but only to the shown deadline. The real end is `basics.stage_ends_at`, and only that (a lost
   timer, once mended, gives phones 15 s to return).
+- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages`: not with
+  the table's switch `host_moves_on`. `clock_zero` and `stage_ends_at` are then None, as for a stage
+  with no clock, so nothing sets or rebuilds a timer; the stage jobs ask too (`services._end_stage`),
+  for a timer another build set. Window 1 then waits for the host (`night_window.closes_when_done`).
+  Lengths are read as played (`validation.as_played`). Never test the setting itself anywhere else.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
   has not opened the game is gone like a dropped phone: after

@@ -156,6 +156,8 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 - Window 2 ends early once every choice is made and nobody with a team (a Mason, the Minion, a werewolf who is not
   alone, a Doppelganger who became one) is still at "Who's with you?" on their phone. That question never holds the
   night past the clock's zero (API: `api-contract-v2.md`, section 5)
+- A table may let its host move the game on (`host_moves_on`): then the timer is only shown and closes no window, and
+  the Doppelganger's window always waits for the host (API: `api-contract-v2.md`, section 2)
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn

@@ -890,6 +890,14 @@
       "description": "/me/ in the talk: the werewolf_pack's night results, canonical names."
     },
     {
+      "name": "http/game/me_look_host_moves_on",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ at a table whose host moves the game on (`host_moves_on`): the deadline is only shown, and `night_extra_seconds` is 0."
+    },
+    {
       "name": "http/game/me_look_practice",
       "kind": "http",
       "method": "GET",
@@ -2328,6 +2336,14 @@
       "path": "/lobbies/{code}/",
       "status": 400,
       "description": "A deck chip the server does not have."
+    },
+    {
+      "name": "http/lobby/settings_host_moves_on",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "The host switches on `host_moves_on`: the clock reaching zero ends nothing. `lengths` says what is played (no extra night time)."
     },
     {
       "name": "http/lobby/settings_in_game",

@@ -2549,8 +2549,27 @@ def _seats_table(run: Recording) -> None:
         about="The host sets every length on the set-up page (each its own "
         "value): stored in `settings`, reported in `lengths`.",
     )
+    t.record(
+        "lobby/settings_host_moves_on",
+        "PATCH",
+        "Tia",
+        LOBBY,
+        {"settings": {"host_moves_on": True}},
+        status=200,
+        about="The host switches on `host_moves_on`: the clock reaching zero ends "
+        "nothing. `lengths` says what is played (no extra night time).",
+    )
     t.clock.advance(60)
     t.start_random(13)
+    t.record(
+        "game/me_look_host_moves_on",
+        "GET",
+        "Tia",
+        ME,
+        status=200,
+        about="/me/ at a table whose host moves the game on (`host_moves_on`): the "
+        "deadline is only shown, and `night_extra_seconds` is 0.",
+    )
 
 
 def _record_seats(t: Table, name: str, about: str) -> None:

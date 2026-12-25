@@ -32,6 +32,7 @@ commit.
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
   deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
+  With the table's switch `host_moves_on` no deadline ends anything (below).
   A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
   group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
@@ -60,6 +61,14 @@ commit.
   requests a phone sends. An app that knows nothing of them shows ordinary players.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
+- **The host moves the game on** (`host_moves_on` in the settings, true or false; absent is false). While true, in the
+  look, both windows, the talk and the vote:
+  - The clock runs and is shown, and at `deadline` nothing ends, nothing is sent and no new time is given; taps after
+    it count. A stage ends when everyone present is done, as ever (window 2 not before its minimum), or when the
+    host moves on (`advance-wave`, `end-discussion`, `reveal-votes`), which does all a deadline does.
+  - Window 1 always waits for the host, also with the Doppelganger done, gone or in the center; nobody is told which.
+  - `lengths` and `/me/` show what is played: `night_extra_seconds` 0, `disconnect_grace_seconds` and
+    `host_handover_seconds` at least 1, so a lost phone never holds the table for good. What the table stored stays.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -73,7 +82,7 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
 alone: the dealt role (the final role and the night's data only at the results), its own prompt (`picks`: its own
 tapped, unconfirmed cards, a key every phone has), its own night results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
-a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
+a prompt. `night_extra_seconds` is the table's, the same for all in every stage; so is `host_moves_on` (section 2). `404` for an unknown game, `403`
 for someone who does not play in it.
 
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
@@ -107,7 +116,7 @@ life, no earlier close.
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
 its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
-host may close any window.
+host may close any window. With `host_moves_on` no deadline closes one (section 2).
 
 **"Who's with you?" holds the early end.** `POST .../asks/` with `{"open": true}` says the phone's question is open,
 `{"open": false}`, once, that it is answered. Every phone says both, whatever its card; the answer is always
@@ -115,7 +124,7 @@ host may close any window.
 is `"asks": true` in `POST .../ready/`; a phone whose look ended by its timer sends `open: true` as window 2 opens.
 Every choice made, window 2 still waits for an open question of a player with a team: a Mason, the Minion, a werewolf
 who is not alone, a Doppelganger who became one. It waits until the answer, the end of that phone's grace, or
-`deadline`, never into the extra night time; with no timer, until the answer. A phone that said nothing is not waited
+`deadline`, never into the extra night time; with no timer, or with `host_moves_on`, until the answer. A phone that said nothing is not waited
 for. An answer is final for the
 night, one given in window 1 too: an `open: true` after it is the same 200, so a phone answers only for its player. `open: true` is taken in the look stage and the
 night, `open: false` in the night (window 1 too); anywhere else `409 wrong_stage`. Not a bool: `400`.

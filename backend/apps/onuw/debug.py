@@ -294,8 +294,8 @@ def fire_timer(game: Game, key_suffix: str) -> tuple[bool, str]:
     by an open "Who's with you?" is timed again instead (``night_asks``).
     ``current`` resolves to the single phase / window timer under the game's
     prefix (grace timers are ignored) and is rejected if there are zero or more
-    than one. A window with no timer
-    (its timer setting is 0) has nothing to fire: use the host's advance-wave.
+    than one. A window with no timer (its timer setting is 0, or the table's host
+    moves the game on) has nothing to fire: use the host's advance-wave.
 
     Timers live in the ``ScheduledTimer`` table. We claim the row (ignoring its
     due time, so a late-arriving thread or queue message for it becomes a
