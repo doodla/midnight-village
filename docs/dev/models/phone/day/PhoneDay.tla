@@ -43,7 +43,8 @@ VARIABLES
   sv, sReady, sVote, sLocked, sLast, badOrder, table,   \* server
   reqs, reps,                                          \* lane requests and answers in flight
   snap, cur, que, conts,                               \* phone: /me/ of game 1, outbox, awaits
-  fq, fv, again,                                       \* /me/ fetch loop of game 1
+  fq, fv, again,  \* /me/ fetch loop of game 1; again: one more read after the one that is out,
+                  \* 0 no, 1 or 2 if that one is older than this stage (a beat's), 3 whatever it says
   tq, tv, tab,                                         \* /me/table/: in flight, read value, held value
   oq, outcome,                                         \* GET results/
   ev, tev, taps, faults,
@@ -80,7 +81,7 @@ Truth ==
   ELSE IF table.game = 2 THEN "06 night (game 2)"
   ELSE CASE sv = 0 -> "08 talk" [] sv = 1 -> "09 vote" [] OTHER -> "10 count"
 
-Refresh == IF fq # "none" THEN again' = TRUE /\ UNCHANGED fq ELSE fq' = "sent" /\ again' = FALSE
+Refresh == IF fq # "none" THEN again' = 3 /\ UNCHANGED fq ELSE fq' = "sent" /\ again' = 0
 \* ref.invalidate(myTableProvider): a new fetch; an older one's answer is ignored
 InvalidateTable == tq' = "sent"
 
@@ -132,11 +133,11 @@ FetchApply ==
           /\ old' = [l \in Lanes |-> old[l] /\ cur'[l].req # NoReq]
           /\ que' = [l \in Lanes |-> IF que[l] # NoReq /\ que[l].st # fv.st THEN NoReq ELSE que[l]]
           /\ oq' = IF fv.st = 2 /\ outcome = "none" /\ oq = "none" THEN "sent" ELSE oq
-  /\ IF again THEN fq' = "sent" /\ again' = FALSE ELSE fq' = "none" /\ UNCHANGED again
+  /\ again' = 0 /\ fq' = IF again > snap'.st THEN "sent" ELSE "none"
   /\ UNCHANGED <<srvVars, reqs, reps, conts, fv, tq, tv, tab, outcome, ev, tev, taps, faults>>
 FetchFail ==
   /\ fq # "none" /\ faults < MaxFaults /\ faults' = faults + 1
-  /\ IF again THEN fq' = "sent" /\ again' = FALSE ELSE fq' = "none" /\ UNCHANGED again
+  /\ again' = 0 /\ fq' = IF again = 3 THEN "sent" ELSE "none"
   /\ UNCHANGED <<srvVars, reqs, reps, snap, cur, que, old, conts, fv, tq, tv, tab, oq, outcome, ev, tev, taps>>
 \* _armHealing: after the stage's deadline (talk and vote have one; the results none)
 Heal ==
@@ -288,11 +289,12 @@ Lose == /\ LOSE /\ sock = "up" /\ faults < MaxFaults /\ faults' = faults + 1
         /\ UNCHANGED <<srvVars, reqs, reps, phoneVars, taps, evView, sock>>
 \* FIX_TOKEN: a beat on a live socket, once the events before it are delivered or lost (its
 \* token is read beside the beat, so it is never ahead of them). Behind the game's stage:
-\* /me/ (no read out); at the results without them: the results; a table that moved on
-\* from the one held: /me/table/.
+\* /me/, or, a read being out, once more after it if it lands older; at the results without
+\* them: the results; a table that moved on from the one held: /me/table/.
 TokenBeat ==
   /\ FIX_TOKEN /\ sock = "up" /\ ~ev /\ ~tev
-  /\ \/ /\ table.game = 1 /\ sv > snap.st /\ fq = "none" /\ Refresh
+  /\ \/ /\ table.game = 1 /\ sv > snap.st
+        /\ IF fq = "none" THEN Refresh ELSE again < sv /\ again' = sv /\ UNCHANGED fq
         /\ UNCHANGED <<tq, oq>>
      \/ /\ snap.st = 2 /\ sv = 2 /\ outcome = "none" /\ oq = "none" /\ oq' = "sent"
         /\ UNCHANGED <<fq, again, tq>>
@@ -330,7 +332,7 @@ Init ==
   /\ table = [status |-> "game", game |-> 1, phase |-> 0]
   /\ reqs = {} /\ reps = {}
   /\ snap = MeView /\ cur = [l \in Lanes |-> [req |-> NoReq, leg |-> "none"]] /\ que = [l \in Lanes |-> NoReq]
-  /\ conts = {} /\ fq = "none" /\ fv = MeView /\ again = FALSE
+  /\ conts = {} /\ fq = "none" /\ fv = MeView /\ again = 0
   /\ tq = "none" /\ tv = NoTab /\ tab = table
   /\ oq = "none" /\ outcome = "none" /\ ev = FALSE /\ tev = FALSE /\ taps = 0 /\ faults = 0
   /\ evView = MeView /\ sock = "up"
