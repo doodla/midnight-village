@@ -8,7 +8,8 @@ and holds the newcomer's User row and the Lobby row. The old account's row is on
 
 The seat stays the same row: its place in the order, its token and, if it had it, the
 host role. The old account is then simply not at the table, as after a Leave; its lines
-there are closed (``seat.lost``). Nobody is told that it was a take-over: the table hears
+there are closed (``seat.lost``); its presence check is left to fire and finds no member
+(a late cancel could take the check of one who is back). Nobody is told that it was a take-over: the table hears
 a join.
 
 **Gone** is no open line within the cutoff (``apps.core.presence``), on the lobby or the
@@ -28,8 +29,8 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from . import again, games, host, keeps_nothing, presence, timers
-from .effects import after_commit, send_after_commit
+from . import again, games, host, keeps_nothing, presence
+from .effects import send_after_commit
 from .lobbies import touch
 from .models import Lobby, LobbyMember, LobbySocket, User
 
@@ -83,8 +84,6 @@ def take_seat(lobby: Lobby, newcomer: User) -> int | None:
         later = min(later, (seats[place + 1].joined_at - seat.joined_at) / 2)
 
     LobbySocket.objects.filter(lobby=lobby, user_id=old).delete()
-    check = presence.check_key("lobby", lobby.pk, old)
-    after_commit(lambda: timers.cancel(check))
     seat.user = newcomer
     seat.joined_at += later
     seat.disconnected_at = None

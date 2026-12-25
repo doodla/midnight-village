@@ -46,7 +46,7 @@ from django.db import transaction
 from django.db.models.functions import Now
 from django.utils import timezone
 
-from apps.core import games, lobbies, practice, presence, timers
+from apps.core import games, keeps_nothing, lobbies, practice, presence, timers
 from apps.core.effects import after_commit, schedule_after_commit, send_after_commit
 from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.core.wire import public_name
@@ -94,6 +94,7 @@ class _Presence:
     (``apps.core.practice``) never host, so no handover or transfer can pick one."""
 
     def __init__(self, lobby: Lobby) -> None:
+        self._lobby = lobby
         self.members = list(
             LobbyMember.objects.filter(lobby=lobby)
             .exclude(user__username__startswith=practice.USERNAME_PREFIX)
@@ -110,8 +111,9 @@ class _Presence:
 
     def away_seconds(self, user_id: int, now: Any) -> float | None:
         """Seconds with no open socket at all; None if connected or never seen
-        disconnected (nothing to time). A user who is no longer a member counts
-        as away forever."""
+        disconnected (nothing to time), but a phone that keeps nothing counts from when
+        it sat down: it may take the host's seat over and never open a line. A user who
+        is no longer a member counts as away forever."""
         if self.connected(user_id):
             return None
         member = next((m for m in self.members if m.user_id == user_id), None)
@@ -119,6 +121,8 @@ class _Presence:
             return float("inf")
         stamps = [member.disconnected_at, self.game_stamps.get(user_id)]
         known = [t for t in stamps if t is not None]
+        if not known and (since := keeps_nothing.noted_since(self._lobby, member)):
+            known = [since]
         if not known:
             return None
         return (now - max(known)).total_seconds()
@@ -525,6 +529,7 @@ def seat_changed_hands(lobby: Lobby, old: int, new: User) -> None:
     lobby.save(update_fields=["host", "acting_host", "updated_at"])
     if was_host:
         _announce(lobby, "transferred" if owned else "handover")
+    _arm_timer(lobby, _Presence(lobby))
 
 
 def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:

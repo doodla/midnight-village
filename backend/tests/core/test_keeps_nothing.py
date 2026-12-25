@@ -32,7 +32,7 @@ from rest_framework.test import APIClient
 
 from apps.core import host, presence
 from apps.core.consumers import LobbyConsumer
-from apps.core.models import Lobby, LobbyMember, LobbySocket, User
+from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer, User
 from apps.onuw.models import Game, PlayerRole, SocketPresence
 from tests.lock_order import circles, recorded
 from tests.onuw.test_leave_at_once import (
@@ -80,6 +80,13 @@ def seeded_deals(settings: Any) -> None:
 def an_hour_ago() -> Generator[None]:
     now = clock.now
     with patch("django.utils.timezone.now", lambda: now() - timedelta(hours=1)):
+        yield
+
+
+@contextmanager
+def ten_minutes_later() -> Generator[None]:
+    now = clock.now
+    with patch("django.utils.timezone.now", lambda: now() + timedelta(minutes=10)):
         yield
 
 
@@ -492,6 +499,27 @@ class TestTheHostRole:
         newcomer = comes_back(table)
 
         assert self.roles(table) == (table.ids[OWNER], table.ids[newcomer])
+
+    @pytest.mark.uses_timers
+    @pytest.mark.parametrize("seat", [OWNER, NEXT])
+    def test_it_passes_on_when_the_new_phone_never_opens_a_line(
+        self, seat: int
+    ) -> None:
+        table = Friends(saying=(seat,))
+        gone(table, OWNER)
+        gone(table, seat)
+        if seat == NEXT:
+            act_as_host(table, NEXT)
+        newcomer = comes_back(table, NAMES[seat])
+        lobby = table.lobby()
+        assert lobby.effective_host_id == table.ids[newcomer]
+        assert ScheduledTimer.objects.filter(key=host.timer_key(lobby)).exists()
+
+        with ten_minutes_later():
+            host.register_lobby_connection(table.code, table.ids[OTHER], "here")
+            host._handover_due(lobby.pk)
+
+            assert table.lobby().effective_host_id == table.ids[OTHER]
 
     def test_no_other_seat_brings_it(self) -> None:
         table = Friends()

@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from django.core.exceptions import SuspiciousOperation
 from django.utils import timezone
 
 from rest_framework.exceptions import APIException
@@ -30,7 +31,7 @@ def said(request: Any) -> bool:
     cannot be read included, is no: it never makes a request fail."""
     try:
         body = request.data
-    except APIException:
+    except APIException, SuspiciousOperation:
         return False
     return isinstance(body, dict) and body.get(KEY) is True
 

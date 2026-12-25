@@ -54,7 +54,7 @@ commit.
 - **A browser that keeps nothing** is a new guest after every reload. It says `"keeps_nothing": true` in `POST
   /lobbies/` and `POST /lobbies/<code>/join/`; left out, or anything else, means it keeps things, and is never refused.
   At a waiting table a guest who joins with the word gets the earliest seat that said it too, of a guest of the same
-  name (whatever its case and spaces), whose phone is gone: its line closed, or silent for 40 s. Same place in the order,
+  name (whatever its case and spaces), whose phone is gone: its line closed, or silent or never opened for 40 s. Same place in the order,
   same token, the host role if it was that seat's; its "Play again" mark is cleared. It needs no free seat. Otherwise
   the join is an ordinary one, as is the second of two at once. The answer and what the table hears are an ordinary
   join's (`host_changed` too if the host's seat moved, `player_left` on an end board still open). The old account is
