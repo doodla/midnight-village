@@ -8,7 +8,7 @@ the hand-over) and the commit gate's guardrail block run this same thing.
 
 The files are what `unittest discover` finds in .claude/guardrails/tests, plus the hook
 tests .claude/hooks/test_*.sh, read from disk: a file deleted is not run, a new one is.
-They run a few at a time, the largest first, without Flutter or Dart on PATH (as GitHub's
+They run a few at a time, the slowest first, without Flutter or Dart on PATH (as GitHub's
 backend job has none), so a test that fails only beside another fails everywhere.
 
 Each test file gets a temporary folder and a heavy queue (`HEAVY_DIR`) of its own inside
@@ -18,15 +18,18 @@ process a test started is killed, also one that left its session, and the folder
 removed: nothing is left behind, and nothing of another's is killed.
 
 With --within SECONDS (the commit gate), a run still going then stops and says it is too
-slow and which files, before the gate's own limit kills it with nothing said.
+slow and which files, before the gate's own limit kills it with nothing said. The next
+commit runs only what had not passed yet (`Memory`): nothing else ever leaves a file out.
 
 usage: tool/guardrail_run.py [--within SECONDS] [--list]
   --list    print the test files, run nothing
 """
 
 import fnmatch
+import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -40,6 +43,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy  # noqa: E402
+import piece_kept  # noqa: E402
+from change_base import MAIN, SPECS  # noqa: E402
 from path_without import path_without  # noqa: E402
 
 PY_TESTS = ".claude/guardrails/tests"
@@ -77,6 +82,66 @@ def command(test: str) -> list[str]:
         "-p",
         Path(test).name,
     ]
+
+
+BRIEF = re.compile(r"\bbrief\b")
+
+
+class Memory:
+    """Which test files passed on exactly this, and how long each took: this worktree's own,
+    in its git folder. "This" is all a test here may read beside its own temporary folder:
+    every file of the tree, git's index, its HEAD and branch, main and the spec branches (a
+    trace of git over all the tests: they read no others, but for those that run the brief,
+    which reads every branch: never kept, `BRIEF`), this Python and, for what goes by the
+    clock, the hour. Only a pass is kept, none when anything of it moved while the
+    tests ran, and only the commit gate leaves a file out for it: GitHub, `just
+    test-guardrails` and the hand-over run every file."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        name = "guardrails-passed.json"
+        ask = ("rev-parse", "--path-format=absolute", "--git-path", name)
+        self.path = piece_kept.git(root, *ask)
+        self.key, held = self.now(), {}
+        try:
+            held = json.loads(Path(self.path).read_text()) if self.path else {}
+        except OSError, ValueError:
+            pass
+        self.took: dict[str, float] = held.get("took", {})
+        same = bool(self.key) and held.get("key") == self.key
+        self.passed: set[str] = set(held["passed"]) if same else set()
+
+    def now(self) -> str:
+        tree = piece_kept.tree(self.root) if self.path else ""
+        if not tree:
+            return ""
+        asked = (
+            ("ls-files", "--stage"),
+            ("rev-parse", "HEAD"),
+            ("rev-parse", "--symbolic-full-name", "HEAD"),
+            (
+                "for-each-ref",
+                "--format=%(objectname) %(refname)",
+                f"refs/remotes/{MAIN}",
+                SPECS,
+            ),
+        )
+        read = [piece_kept.git(self.root, *a) for a in asked]
+        seen = [tree, *read, sys.version, time.strftime("%Y-%m-%d %H")]
+        return hashlib.sha256("\0".join(seen).encode()).hexdigest()
+
+    def keep(self, took: dict[str, float], failed: list[str]) -> None:
+        if not self.path:
+            return
+        self.took.update(took)
+        passed = (self.passed | took.keys()) - set(failed)
+        if not self.key or self.now() != self.key:
+            passed = set()
+        passed = {t for t in passed if not BRIEF.search((self.root / t).read_text())}
+        held = {"key": self.key, "passed": sorted(passed), "took": self.took}
+        whole = Path(f"{self.path}.{os.getpid()}")
+        whole.write_text(json.dumps(held))
+        whole.replace(self.path)
 
 
 class Stopped(Exception):
@@ -205,7 +270,7 @@ class Run:
 def run(
     root: Path, tests: list[str], within: float | None, workers: int = WORKERS
 ) -> int:
-    """Runs the test files `workers` at a time, the largest first. 0 when every one
+    """Runs the test files `workers` at a time, the slowest first. 0 when every one
     passed; 3 when too slow; 128 + the signal when stopped."""
     scratch = Path(tempfile.mkdtemp(prefix="guardrail-run-"))
     each = Run(root, scratch)
@@ -220,12 +285,16 @@ def run(
 
 
 def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> int:
-    waiting = sorted(tests, key=lambda t: -(each.root / t).stat().st_size)
+    memory = Memory(each.root)
+    known = memory.passed & set(tests) if within is not None else set()
+    size = {t: (each.root / t).stat().st_size for t in tests if t not in known}
+    # one never timed goes first: it may be the slowest
+    waiting = sorted(size, key=lambda t: (-memory.took.get(t, float("inf")), -size[t]))
     began = time.monotonic()
     took: dict[str, float] = {}
     failed: list[str] = []
     ended: set[str] = set()
-    while len(ended) < len(tests):
+    while len(ended) < len(size):
         live = [t for t in each.running if t not in ended]
         while waiting and len(live) < workers:
             test = waiting.pop(0)
@@ -239,9 +308,11 @@ def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> i
                 if process.returncode != 0:
                     failed.append(test)
         if within is not None and time.monotonic() - began > within:
+            memory.keep(took, failed)
             late = {t: each.running[t][1] for t in each.running if t not in ended}
             return too_slow(late, waiting, took, within)
         time.sleep(0.05)
+    memory.keep(took, failed)
     for test in failed:
         print(f"FAILED {test}:\n" + each.log(test).read_text(errors="replace"))
     slowest = sorted(took.items(), key=lambda item: -item[1])[:3]
@@ -250,6 +321,7 @@ def run_in(each: Run, tests: list[str], within: float | None, workers: int) -> i
         f" in {time.monotonic() - began:.0f} s, {workers} at a time (slowest: "
         + ", ".join(f"{Path(t).name} {s:.0f} s" for t, s in slowest)
         + ")"
+        + (f"; {len(known)} passed on exactly this before, not run" if known else "")
         + ("; FAILED " + ", ".join(Path(t).name for t in failed) if failed else "")
     )
     return 1 if failed else 0
@@ -271,8 +343,8 @@ def too_slow(late: dict[str, float], waiting, took, within: float) -> int:
             if slowest
             else ""
         )
-        + ". Fix: if `just heavy --status` shows the machine busy, commit again when it"
-        " is not; else make the slow file fast (a real sleep or wait is the usual cause)."
+        + ". Fix: commit again, unchanged: what passed is not run again, so only the rest"
+        " needs the time. Too slow alone on a quiet machine: make the slow file fast (a real sleep or wait is the usual cause)."
     )
     return 3
 

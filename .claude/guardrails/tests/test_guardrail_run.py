@@ -233,6 +233,129 @@ class Running(Tree):
 
 
 @unittest.skipUnless(Path("/proc").is_dir(), "reads /proc")
+class Remembered(Tree):
+    """The commit gate (a run with a limit) leaves out only what passed on exactly this."""
+
+    LIMIT, FRESH = BOUND, None  # the commit gate; GitHub and everyone else
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q")
+        self.put(".gitignore", "__pycache__/\n")
+        self.log = Path(self.tmp.name) / "ran.log"
+        for name in ("test_a.py", "test_b.py"):
+            self.put(f"{TESTS}/{name}", self.logging(name))
+        self.git("add", "-A")
+
+    def git(self, *args: str) -> None:
+        who = ("-c", "user.name=a", "-c", "user.email=a@b")
+        subprocess.run(["git", *who, *args], cwd=self.root, check=True)
+
+    def logging(self, name: str, then: str = "pass") -> str:
+        return (
+            "import time, unittest\nfrom pathlib import Path\n"
+            "class T(unittest.TestCase):\n    def test_x(self):\n"
+            f"        open({str(self.log)!r}, 'a').write({name[5]!r})\n        {then}\n"
+        )
+
+    def ran(self, within: float | None) -> str:
+        """Which files a run started, in order."""
+        self.log.write_text("")
+        self.code, self.said, _ = self.run_them(within)
+        return self.log.read_text()
+
+    def test_what_passed_on_exactly_this_is_not_run_again_by_the_commit_gate(self):
+        self.assertEqual(sorted(self.ran(self.LIMIT)), ["a", "b"])
+        self.assertEqual((self.ran(self.LIMIT), self.code), ("", 0))
+        self.assertIn("2 of 2 test files passed", self.said)
+        self.assertIn("2 passed on exactly this before", self.said)
+
+    def test_a_run_without_a_limit_as_on_github_runs_every_file_each_time(self):
+        for _ in range(2):
+            self.assertEqual(sorted(self.ran(self.FRESH)), ["a", "b"])
+            self.assertNotIn("before", self.said)
+
+    def test_anything_a_test_may_read_that_changed_runs_every_file(self):
+        def an_hour_later():
+            later = time.strftime("%Y-%m-%d %H", time.gmtime(time.time() + 9000))
+            patched = mock.patch.object(
+                guardrail_run.time, "strftime", lambda *_: later
+            )
+            patched.start()
+            self.addCleanup(patched.stop)
+
+        commit = ("commit", "-q", "--allow-empty", "-m")
+        for what, change in (
+            ("a file git does not know", lambda: self.put("tool/new.txt", "x")),
+            ("the index", lambda: self.git("add", "-A")),
+            ("a commit", lambda: self.git(*commit, "x")),
+            (
+                "main",
+                lambda: self.git("update-ref", "refs/remotes/origin/main", "HEAD"),
+            ),
+            (
+                "a spec branch",
+                lambda: self.git("update-ref", "refs/remotes/origin/spec/x", "HEAD"),
+            ),
+            ("the branch it is on", lambda: self.git("switch", "-q", "-c", "other")),
+            ("the hour", an_hour_later),
+        ):
+            with self.subTest(what):
+                self.ran(self.LIMIT)
+                self.assertEqual(self.ran(self.LIMIT), "")
+                change()
+                self.assertEqual(sorted(self.ran(self.LIMIT)), ["a", "b"])
+
+    def test_another_builders_branch_changes_nothing_but_for_a_test_of_the_brief(self):
+        self.put(f"{TESTS}/test_b.py", self.logging("test_b.py") + "# runs the brief\n")
+        self.git("commit", "-q", "--allow-empty", "-m", "x")
+        self.ran(self.LIMIT)
+        self.git("update-ref", "refs/remotes/origin/claude/theirs", "HEAD")
+        self.assertEqual(self.ran(self.LIMIT), "b")
+
+    def test_a_red_one_is_run_again_and_one_red_since_is_forgotten(self):
+        self.ran(self.LIMIT)
+        flag = Path(self.tmp.name) / "red"
+        red = f"self.assertFalse(Path({str(flag)!r}).exists())"
+        self.put(f"{TESTS}/test_b.py", self.logging("test_b.py", red))
+        self.assertEqual((sorted(self.ran(self.LIMIT)), self.code), (["a", "b"], 0))
+        flag.touch()
+        self.assertEqual((sorted(self.ran(self.FRESH)), self.code), (["a", "b"], 1))
+        for _ in range(2):
+            self.assertEqual((self.ran(self.LIMIT), self.code), ("b", 1))
+
+    def test_nothing_is_kept_when_the_files_moved_while_the_tests_ran(self):
+        moved = self.root / "moved.txt"
+        moves = f"Path({str(moved)!r}).touch()"
+        self.put(f"{TESTS}/test_b.py", self.logging("test_b.py", moves))
+        for _ in range(2):
+            self.assertEqual(sorted(self.ran(self.LIMIT)), ["a", "b"])
+            moved.unlink()  # back to what the run began with, which it did not test
+
+    def test_after_too_slow_the_next_commit_runs_only_the_rest(self):
+        slow = "time.sleep(60)"
+        self.put(f"{TESTS}/test_b.py", self.logging("test_b.py", slow))
+        self.assertEqual(sorted(self.ran(4)), ["a", "b"])
+        self.assertEqual(self.code, 3)
+        self.assertEqual(self.ran(4), "b")
+
+    def test_the_slowest_file_starts_first_and_one_never_timed_before_it(self):
+        self.put(f"{TESTS}/test_a.py", self.logging("test_a.py", "time.sleep(1.5)"))
+        self.put(f"{TESTS}/test_b.py", self.logging("test_b.py") + "# larger\n" * 50)
+        self.ran(self.FRESH)
+        started = []
+        start = guardrail_run.Run.start
+
+        def noted(run, test):
+            started.append(Path(test).name)
+            start(run, test)
+
+        self.put(f"{TESTS}/test_c.py", self.logging("test_c.py"))
+        with mock.patch.object(guardrail_run.Run, "start", noted):
+            self.ran(self.FRESH)
+        self.assertEqual(started, ["test_c.py", "test_a.py", "test_b.py"])
+
+
 class NothingLeftBehind(Tree):
     """A test that starts a process in a session of its own and keeps a temp file."""
 
