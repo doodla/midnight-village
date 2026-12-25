@@ -458,7 +458,7 @@ void main() {
       final board = BoardHarness.of(Viewer.villager);
       expect(board.prompt.sleeps, isTrue);
       await board.pump(tester);
-      expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
+      expect(button(tester), (TalkCopy.myNight, ButtonPhase.ready));
 
       await tapCard(tester, ben.name);
       // The card lifts and settles: a fidget, never a pick.
