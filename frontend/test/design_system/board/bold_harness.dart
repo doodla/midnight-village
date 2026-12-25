@@ -226,6 +226,9 @@ class HeardBundle extends CachingAssetBundle {
       if (path.contains('/board/')) path.split('/').last,
   };
 
+  /// The app's file that is read for [key].
+  String file(String key) => key;
+
   @override
   Future<ByteData> load(String key) async {
     paths.add(key);
@@ -236,7 +239,7 @@ class HeardBundle extends CachingAssetBundle {
       waiting++;
       await _come.future;
     }
-    return rootBundle.load(key);
+    return rootBundle.load(file(key));
   }
 }
 

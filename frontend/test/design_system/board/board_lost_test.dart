@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
+import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_sign.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';

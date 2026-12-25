@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
+import 'package:midnight_village/design_system/board/board_light.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';

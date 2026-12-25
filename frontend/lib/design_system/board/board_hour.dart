@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../skin/art_set.dart';
 import 'board_places.dart';
 
@@ -12,10 +14,19 @@ enum BoardHour {
   night(moon: 0.54, glow: 0.45),
 
   /// Not painted yet: the board keeps the light it has ([painted]).
-  day(moon: 1.1, glow: 0),
-  sunset(moon: 1.1, glow: 1);
+  day(moon: 1.1, glow: 0, lightFrom: 0.55),
 
-  const BoardHour({required this.moon, required this.glow});
+  /// Its light is there at once, with the rope; [slowly] is the other way.
+  sunset(moon: 1.1, glow: 1, light: Duration.zero);
+
+  const BoardHour({
+    required this.moon,
+    required this.glow,
+    this.light = slowly,
+    this.lightFrom = 1,
+  });
+
+  static const slowly = Duration(milliseconds: 700);
 
   /// How far the moon is along its way over the roofs, 0 where it comes up
   /// and 1 where it sets; outside that it is behind them.
@@ -24,7 +35,23 @@ enum BoardHour {
   /// How strongly the lantern lights the cloth.
   final double glow;
 
-  bool get painted => this == dusk || this == night;
+  /// How long this hour's light takes to come.
+  final Duration light;
+
+  /// How much of the moon's way is behind it when this hour's light begins:
+  /// by day, as the moon goes under.
+  final double lightFrom;
+
+  bool get painted => allPainted || this == dusk || this == night;
+
+  @visibleForTesting
+  static var allPainted = false;
+
+  bool get _moonUp => moon > 0 && moon < 1;
+
+  /// Whether the moon is seen to move from here to [to]: not where it stays,
+  /// nor between two places behind the roofs.
+  bool moonGoesTo(BoardHour to) => moon != to.moon && (_moonUp || to._moonUp);
 
   /// The hour that comes after this one.
   BoardHour get next => values[(index + 1) % values.length];
