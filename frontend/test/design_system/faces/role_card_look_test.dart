@@ -326,8 +326,17 @@ void main() {
       final shell = await ShellSetup.pump(tester, recordedMe('me_look_stage'));
       await shell.settle(tester);
       final (measured, _) = await _held(tester, find.byType(FaceDownCard), 0.5);
-      // The team's chip, one word; and the button the look has just unlocked.
-      expect(_wordsOf(measured), unorderedEquals([CardCopy.ready, 'Village']));
+      // The team's chip, one word; and the button the look has just unlocked,
+      // with the room its check and its count keep.
+      expect(
+        _wordsOf(measured),
+        unorderedEquals([
+          CardCopy.ready,
+          CardCopy.ready,
+          CommonCopy.progress.fill({'d': 0, 'n': 5}),
+          'Village',
+        ]),
+      );
       await shell.close(tester);
     });
 
@@ -339,6 +348,8 @@ void main() {
       final places = <Rect>{};
       // The team's chip alone is set out as it is drawn: once a team.
       final chips = <Object>[];
+      var buttonSet = false;
+      const sleepers = ['me_choose_prompt_villager'];
       final teams = {for (final role in RoleId.values) RoleText.of(role).tag};
       for (final sample in const [
         'me_choose_prompt_villager',
@@ -353,12 +364,26 @@ void main() {
         await shell.settle(tester);
         for (final at in const [0.2, 0.5, 0.9]) {
           final (measured, face) = await _held(tester, _you, at);
+          // A sleeper's button says "Nothing to do" from their first look on:
+          // set out then, beside the card, and never again.
+          final words = _wordsOf(measured);
+          final button = words.where((one) => one == NightCopy.nothingToDo);
+          final looks = at == 0.2 && sleepers.contains(sample);
           expect(
-            _wordsOf(measured),
+            button,
+            looks && !buttonSet ? isNotEmpty : isEmpty,
+            reason: '$sample at $at',
+          );
+          buttonSet = buttonSet || looks;
+          final ofCard = [
+            ...words.where((one) => one != NightCopy.nothingToDo),
+          ];
+          expect(
+            ofCard,
             anyOf(isEmpty, [isIn(teams)]),
             reason: '$sample at $at',
           );
-          chips.addAll(_wordsOf(measured));
+          chips.addAll(ofCard);
           places.add(face);
         }
         await shell.close(tester);
