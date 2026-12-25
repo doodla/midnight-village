@@ -143,6 +143,31 @@ final _you = <String, (NightPrompt, List<Object>)>{
   },
 };
 
+/// The card a player knows (`knownCard`), wherever it says more than its
+/// face: a role's own, and a Doppelganger's under whom she copied.
+final _knownCard = <String, List<Object>>{
+  'Drunk': [SawCopy.were, NightStoryCopy.drunk],
+  'copied, nothing told': [NightCopy.copied],
+  'copied Robber': [NightCopy.copiedCard, SawCopy.robbed],
+  'copied Drunk': [NightCopy.copiedCard, NightStoryCopy.drunk],
+  'copied Insomniac': [NightCopy.copiedCard, SawCopy.newCard],
+  'copied Insomniac, still hers': [
+    NightStoryCopy.copiedStill,
+    NightStoryCopy.oneVowel,
+  ],
+  for (final MapEntry(:key, :value) in _saw.entries)
+    if (!const {
+      'Drunk',
+      'Troublemaker',
+      'Slept',
+      'Chose, nothing happened',
+    }.contains(key)) ...{
+      key: value,
+      if (!const {'Robber', 'Insomniac'}.contains(key))
+        'copied, then $key': [NightCopy.copied, ...value],
+    },
+};
+
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
 /// carries the plain fallback words no board shows).
@@ -498,6 +523,13 @@ final screens = <String, Screen>{
             button(label),
             ..._face(face),
           ],
+    },
+  ),
+  // The painted board's (#583): `knownCard`'s words, on no screen yet.
+  'My card, on the painted board': (
+    states: {
+      for (final MapEntry(:key, :value) in _knownCard.entries)
+        key: [for (final line in value) face(line)],
     },
   ),
   '08 Talk': (

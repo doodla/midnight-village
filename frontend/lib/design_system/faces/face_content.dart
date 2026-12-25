@@ -166,7 +166,7 @@ sealed class NightResult {
   FacePortrait get portrait;
 
   /// What it says on My night, in the past: a fact of the night.
-  List<String> get lines;
+  List<Words> get lines;
 
   /// The team a role is told when it wakes, shown while it is still night
   /// as cards; null for every other result.
@@ -186,7 +186,7 @@ final class SeerPlayerResult extends NightResult {
   FacePortrait get portrait => RoleFacePortrait(role);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.seerPlayer.fill({'name': name, 'role': role.displayName}),
   ];
 }
@@ -202,7 +202,7 @@ final class SeerCenterResult extends NightResult {
   FacePortrait get portrait => RoleFacePortrait(cards.first.$2);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.seerCenter.fill({
       'pos1': centerName(cards.first.$1),
       'role1': cards.first.$2.displayName,
@@ -220,7 +220,7 @@ final class DidNothingResult extends NightResult {
   FacePortrait get portrait => const MoonFacePortrait();
 
   @override
-  List<String> get lines => const [SawCopy.didNothing];
+  List<Words> get lines => const [SawCopy.didNothing];
 }
 
 /// The Robber took a player's card and looked at it.
@@ -234,7 +234,7 @@ final class RobbedResult extends NightResult {
   FacePortrait get portrait => RoleFacePortrait(role);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.robbed.fill({'name': name, 'role': role.displayName}),
   ];
 }
@@ -249,7 +249,7 @@ final class NewCardResult extends NightResult {
   FacePortrait get portrait => RoleFacePortrait(role);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.newCard.fill({'role': role.displayName}),
   ];
 }
@@ -265,7 +265,7 @@ final class SwappedResult extends NightResult {
   FacePortrait get portrait => const MoonFacePortrait();
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.swapped.fill({'a': a, 'b': b}),
   ];
 }
@@ -280,7 +280,7 @@ final class DrunkResult extends NightResult {
   FacePortrait get portrait => const MoonFacePortrait();
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.drunk.fill({'pos': centerName(center)}),
   ];
 }
@@ -295,7 +295,7 @@ final class WerewolvesResult extends NightResult {
   FacePortrait get portrait => const RoleFacePortrait(RoleId.werewolf);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.werewolves.fill({'names': nameList(names)}),
   ];
 
@@ -313,7 +313,7 @@ final class LoneWerewolfResult extends NightResult {
   FacePortrait get portrait => const RoleFacePortrait(RoleId.werewolf);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     SawCopy.onlyYou,
     if (look case (final index, final role))
       SawCopy.centerLook.fill({
@@ -333,7 +333,7 @@ final class MinionResult extends NightResult {
   FacePortrait get portrait => const RoleFacePortrait(RoleId.minion);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     names.isEmpty
         ? SawCopy.noWerewolves
         : SawCopy.werewolves.fill({'names': nameList(names)}),
@@ -354,7 +354,7 @@ final class MasonsResult extends NightResult {
   FacePortrait get portrait => const RoleFacePortrait(RoleId.mason);
 
   @override
-  List<String> get lines => [
+  List<Words> get lines => [
     names.isEmpty
         ? SawCopy.onlyYou
         : SawCopy.masons.fill({'names': nameList(names)}),
@@ -375,7 +375,7 @@ final class SleptResult extends NightResult {
   FacePortrait get portrait => const MoonFacePortrait();
 
   @override
-  List<String> get lines => const [NightCopy.slept];
+  List<Words> get lines => const [NightCopy.slept];
 }
 
 /// What a phone learned in window 1: the Doppelganger's copy (and her

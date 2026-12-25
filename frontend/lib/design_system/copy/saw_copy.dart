@@ -25,6 +25,10 @@ abstract final class SawCopy {
   /// Three words at most: a copied Drunk's window-1 page on 08 carries
   /// "You copied {name}." too, and the talk's budget is 15.
   static const drunk = Template('You took {pos}, unseen.');
+
+  /// Over [NightStoryCopy.drunk] on the back that lies where the Drunk's own
+  /// card was (`knownCard`).
+  static const were = Template('You were the {role}.');
   static const werewolves = Template('Werewolves were: {names}.');
   static const onlyYou = Words._('Only you.');
   static const centerLook = Template('{pos} was: {role}.');
