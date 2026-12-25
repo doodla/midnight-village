@@ -1,0 +1,104 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/asked_again.dart';
+import 'package:midnight_village/design_system/primitives/layered_art.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
+import 'package:midnight_village/design_system/skin/card_back.dart';
+
+import '../../helpers/pump_skinned.dart';
+import '../../helpers/real_wait.dart';
+
+/// The app's files, on a line that loses the first [losses] requests for each.
+class _BadLine extends CachingAssetBundle {
+  _BadLine(this.losses);
+
+  final int losses;
+  final asked = <String, int>{};
+
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
+
+  @override
+  Future<ui.ImmutableBuffer> loadBuffer(String key) async {
+    final times = asked[key] = (asked[key] ?? 0) + 1;
+    if (times <= losses) throw FlutterError('lost: $key');
+    return rootBundle.loadBuffer(key);
+  }
+}
+
+void main() {
+  final skin = skinsUnderTest.values.first;
+  late void Function(String, Object)? strict;
+  setUp(() {
+    strict = AskedAgain.debugOnError;
+    AskedAgain.debugOnError = null;
+    imageCache.clear();
+  });
+  tearDown(() => AskedAgain.debugOnError = strict);
+
+  bool whole(WidgetTester tester) {
+    final drawn = tester.widgetList<RawImage>(find.byType(RawImage));
+    return drawn.isNotEmpty && drawn.every((raw) => raw.image != null);
+  }
+
+  for (final (name, picture) in [
+    ('a picture', ArtPicture(skin.art.cardBack(CardBack.values.first))),
+    ('every layer of a scene', const LayeredArt(LayeredSceneId.nightVillage)),
+  ]) {
+    testWidgets('$name lost twice comes by itself, on the same screen', (
+      tester,
+    ) async {
+      final line = _BadLine(2);
+      await pumpSkinned(
+        tester,
+        DefaultAssetBundle(
+          bundle: line,
+          child: SizedBox(width: 200, height: 280, child: picture),
+        ),
+      );
+      for (final (asked, wait) in const [(1, 1), (2, 2)]) {
+        await untilReal(
+          tester,
+          () =>
+              line.asked.values.every((times) => times == asked) &&
+              find.byType(RawImage).evaluate().isEmpty,
+          what: 'request $asked to be lost',
+        );
+        await tester.pump(Duration(seconds: wait));
+      }
+      await untilReal(tester, () => whole(tester), what: 'the picture');
+      expect(line.asked.values, everyElement(3));
+
+      // In: nothing asks any more.
+      await tester.pump(const Duration(minutes: 1));
+      expect(line.asked.values, everyElement(3));
+    });
+  }
+
+  testWidgets('a screen that goes stops asking', (tester) async {
+    final line = _BadLine(1000);
+    await pumpSkinned(
+      tester,
+      DefaultAssetBundle(
+        bundle: line,
+        child: SizedBox(
+          width: 200,
+          height: 280,
+          child: ArtPicture(skin.art.cardBack(CardBack.values.first)),
+        ),
+      ),
+    );
+    await untilReal(
+      tester,
+      () => find.byType(RawImage).evaluate().isEmpty,
+      what: 'the request to be lost',
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+    expect(line.asked.values, [1]);
+  });
+}

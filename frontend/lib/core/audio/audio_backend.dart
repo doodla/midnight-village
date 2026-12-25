@@ -146,7 +146,8 @@ abstract interface class AudioBackend {
   void cut(Shot shot, double seconds);
 
   /// Starts [clip] looping at audio time [at], [offset] seconds into it,
-  /// through a new gain at zero, ramped to one over [fadeIn] seconds.
+  /// through [tone] and a new gain at zero, ramped to the tone's level over
+  /// [fadeIn] seconds.
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
@@ -154,12 +155,12 @@ abstract interface class AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
   });
 
   /// Ramps [voice] to silence over [seconds] from audio time [at] (now when
   /// null), then stops and releases it, and calls [ended] once it has
-  /// stopped. A crossfade gives both ramps the same [at], so the two gains
-  /// always sum to one. A later call on the same voice replaces an earlier
+  /// stopped. A crossfade gives both ramps the same [at]. A later call on the same voice replaces an earlier
   /// one (the last `stop()` wins, as in Web Audio).
   void fadeOut(
     Voice voice,
