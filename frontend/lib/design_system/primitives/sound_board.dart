@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
+import '../feel/leaving.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
 import '../feel/sounds.dart';
@@ -99,6 +100,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
   }
 
   void _open() {
+    if (LeavingScope.now(context)) return;
     _measure();
     Sounds.openBoard();
     _scene?.cancel();

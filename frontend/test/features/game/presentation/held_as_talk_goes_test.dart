@@ -1,15 +1,18 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/hold_press.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
+import '../../../core/audio/fake_audio_backend.dart';
 import '../../../helpers/shell_setup.dart';
 
 const _ms = Duration(milliseconds: 1);
@@ -116,6 +119,37 @@ void main() {
         () => expect(find.byType(RoleSheetBody), findsNothing),
       );
       await s.close(tester);
+    });
+
+    testWidgets('the horn pressed: its strip does not open over the vote', (
+      tester,
+    ) async {
+      Sounds.reset();
+      addTearDown(Sounds.reset);
+      await Sounds.startWith(
+        Sounds.catalogue,
+        () => FakeAudioBackend()..resumeNeedsGesture = false,
+        watchLifecycle: false,
+      );
+      final s = await _atTalk(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(SoundHorn)),
+      );
+      await tester.pump(_ms * 60);
+      s
+        ..answerMe(recordedMe('me_voting_unpicked'))
+        ..resume();
+      for (var i = 0; i < 40 && !tester.any(find.byType(VoteScreen)); i++) {
+        await tester.pump(_ms * 5);
+      }
+      expect(find.byType(TalkScreen), findsOneWidget, reason: 'going');
+      await finger.up();
+      for (var ms = 0; ms < 2400; ms += 16) {
+        await tester.pump(_ms * 16);
+        expect(find.byType(SoundKey), findsNothing);
+      }
+      await s.close(tester);
+      await tester.pump(const Duration(seconds: 5));
     });
   });
 }
