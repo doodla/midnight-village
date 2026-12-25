@@ -64,6 +64,42 @@ List<String> _hidden(WidgetTester tester) {
   ];
 }
 
+/// The fades drawn over the foot of a scroll outside the slip.
+List<Rect> _fadesOutside(WidgetTester tester) {
+  final slip = tester.getRect(find.byType(StorySlip)).inflate(0.5);
+  return [
+    for (final fade
+        in find
+            .descendant(
+              of: find.descendant(
+                of: find.byType(ScreenFrame),
+                matching: find.byType(IgnorePointer),
+              ),
+              matching: find.byWidgetPredicate(
+                (w) => switch (w) {
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(a: 0), Color(a: 1)],
+                      ),
+                    ),
+                  ) =>
+                    true,
+                  _ => false,
+                },
+              ),
+            )
+            .evaluate())
+      if (fade.renderObject! as RenderBox case final box)
+        if (box.localToGlobal(Offset.zero) & box.size case final rect
+            when !slip.contains(rect.topLeft) ||
+                !slip.contains(rect.bottomRight))
+          rect,
+  ];
+}
+
 void main() {
   for (final MapEntry(key: night, value: me) in _nights.entries) {
     testWidgets('$night: at 360x640 nothing of the slip slides', (
@@ -91,6 +127,7 @@ void main() {
           fades.single.fadeTo,
           PaperPiece.fillOf(context, PaperPart.scrap),
         );
+        expect(_fadesOutside(tester), isEmpty);
       }
       expect(tester.takeException(), isNull);
     });

@@ -169,6 +169,8 @@ class StorySlip extends StatelessWidget {
     return PaperPiece(
       part: PaperPart.scrap,
       id: ('story', story.line.text),
+      // As wide as its room: a tilt would put its corners outside.
+      level: true,
       child: Padding(
         padding: tight ? _tightPadding : padding,
         child: whole

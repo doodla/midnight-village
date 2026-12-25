@@ -83,11 +83,13 @@ class _ScrollBodyState extends State<_ScrollBody> {
     super.dispose();
   }
 
-  bool _measure(ScrollMetricsNotification note) {
+  bool _measure(ScrollMetrics metrics, int depth) {
+    // Its own scroll alone: one inside the body has its own fade.
+    if (depth != 0) return false;
     // Only the last of it changes the fade: no rebuild per scrolled pixel.
     final below = FadingScroll.fadeOver(
-      note.metrics.extentAfter,
-      note.metrics.viewportDimension,
+      metrics.extentAfter,
+      metrics.viewportDimension,
     );
     if (below != _below) setState(() => _below = below);
     return false;
@@ -97,11 +99,9 @@ class _ScrollBodyState extends State<_ScrollBody> {
   Widget build(BuildContext context) => Stack(
     children: [
       NotificationListener<ScrollMetricsNotification>(
-        onNotification: _measure,
+        onNotification: (note) => _measure(note.metrics, note.depth),
         child: NotificationListener<ScrollUpdateNotification>(
-          onNotification: (note) => _measure(
-            ScrollMetricsNotification(metrics: note.metrics, context: context),
-          ),
+          onNotification: (note) => _measure(note.metrics, note.depth),
           child: SingleChildScrollView(
             controller: widget.controller ?? _scroll,
             padding: EdgeInsets.only(bottom: widget.bottom),
