@@ -9,6 +9,8 @@ import 'package:midnight_village/design_system/night/board_layout.dart';
 import 'package:midnight_village/design_system/night/counting_sheep.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/night/sheep_on_band.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
@@ -151,18 +153,21 @@ void main() {
     }
   });
 
-  for (final (table, count, size, least) in const [
+  for (final (table, count, size, own) in const [
     ('with air over it', 5, Size(411, 915), Size(48, 48)),
-    // A name ends 32 over the paper, and its first tap is the name's.
+    // A name ends 32 over the paper, and the own paper is the card's.
     ('under ten names', 10, _small, Size(48, 32)),
   ]) {
-    testWidgets('at rest it takes a finger ${least.width.toInt()} by '
-        '${least.height.toInt()} $table', (tester) async {
+    testWidgets('at rest $table it takes a finger ${own.width.toInt()} by '
+        '${own.height.toInt()} on the own paper, 48 by 48 on the center\'s', (
+      tester,
+    ) async {
       for (final scale in const [1.0, 1.3, 1.6]) {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pumpTable(tester, tableAt(Viewer.robber.nightMe, count), size);
         for (var i = 0; i < 2; i++) {
+          final least = sheepsEnd(tester) == 0 ? own : const Size(48, 48);
           final detector = find.descendant(
             of: find.byType(CountingSheep),
             matching: find.byType(GestureDetector),
@@ -304,6 +309,28 @@ void main() {
     await _tapSheep(tester);
     await tester.pump(_over);
     expect(calls, isEmpty);
+  });
+
+  testWidgets('a hold on the own paper right under the resting sheep shows the '
+      'card, and the sheep stays', (tester) async {
+    for (final scale in const [1.0, 1.6, 2.0]) {
+      await _ten(tester, scale: scale);
+      final place = sheepPlaces(tester)[0];
+      for (final down in const [1.0, 6.0, 12.0, 20.0]) {
+        for (final aside in const [-20.0, 0.0, 20.0]) {
+          final finger = await tester.startGesture(
+            Offset(place.center.dx + aside, place.bottom + down),
+          );
+          await tester.pump(HoldToReveal.holdDelay);
+          await tester.pump(HoldToReveal.flip);
+          expect(find.byType(HeldFace), findsOneWidget);
+          await finger.up();
+          await tester.pump(_over);
+          expect(find.byType(HeldFace), findsNothing);
+          expect(sheepsEnd(tester), 0);
+        }
+      }
+    }
   });
 
   testWidgets('its own card open just after a jump, no touch is the sheep\'s', (

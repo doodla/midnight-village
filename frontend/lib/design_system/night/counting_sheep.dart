@@ -52,15 +52,16 @@ class CountingSheep extends StatefulWidget {
     height: BoardLayout.minTap,
   );
 
-  /// What takes a tap with its feet at [feet]: [nearAt], and the air over it
-  /// up to the top of its box, for where the ground itself takes the tap.
+  /// What takes a tap with its feet at [feet]: up to the top of its box, and
+  /// down onto the paper by what a name close over it takes from a finger's
+  /// room. Whatever takes a tap itself, a card or its paper, still has it.
   static Rect touchAt(Offset feet, double height) {
     final near = nearAt(feet, height);
     return Rect.fromLTRB(
       near.left,
       math.min(near.top, 0),
       near.right,
-      near.bottom,
+      math.max(near.bottom, feet.dy + BoardLayout.minTap / 3),
     );
   }
 
