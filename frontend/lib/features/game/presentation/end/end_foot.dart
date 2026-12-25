@@ -141,7 +141,8 @@ class EndFootBand extends StatelessWidget {
           right: 0,
           top: -EndMetrics.lip,
           bottom: 0,
-          child: BoardFoot(height: double.infinity),
+          // No touch is theirs: it goes to the page under them.
+          child: IgnorePointer(child: BoardFoot(height: double.infinity)),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(Space.sm, top, Space.sm, bottom),
@@ -175,14 +176,6 @@ class EndFootBand extends StatelessWidget {
             ],
           ),
         ),
-        // The first time the night plays, the cue that it goes on: on the
-        // board's lower edge, over the lip.
-        const Positioned(
-          left: 0,
-          right: 0,
-          top: -EndMetrics.lip / 2,
-          child: Center(child: NightCue()),
-        ),
       ],
     );
   }
@@ -192,7 +185,9 @@ class EndFootBand extends StatelessWidget {
   /// slip, beside it on a low phone ([EndMetrics.lowPhone]); then the buttons.
   Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
-    final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
+    final fitted = IgnorePointer(
+      child: FittedBox(fit: BoxFit.scaleDown, child: cards),
+    );
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
