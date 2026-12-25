@@ -165,8 +165,11 @@ size, its name the held card's size. The cards in the center are always drawn as
 do not hold for them (operator, 24 December 2026), and for nothing else.
 **Only roles in the game are named** (operator, 24 December 2026). In a game (04, the held `NightCopy.you`, 03b from the
 talk's deck) a card names the Tanner or the Insomniac only when that role is in `roles_in_game`: the whole deck everybody
-sees, dealt and center, never who was dealt what. Each line says in itself which part needs which role (`RoleLine`). 03b
-from the deck page, where the host is still choosing, says the whole text. The Werewolf team's name always stays.
+sees, dealt and center, never who was dealt what. Each line says in itself which part needs which role (`RoleLine`). By the same set:
+- a card no other card in it can swap (`RoleText.maySwap`) says `RoleCopy.nobodySwaps`, and never that someone may;
+- the Robber and the Drunk speak of ending a Werewolf only with a Werewolf or a Minion in it (else `RoleCopy.robberWinsNoWerewolf`, `RoleCopy.drunkWinsNoWerewolf`).
+
+03b from the deck page, where the host is still choosing, says the whole text. The Werewolf team's name always stays.
 **Tag** (owner, 24 November 2026: a double label was seen): a team's tag never repeats the role's name.
 
 **Where the team shows** (#341): the other Werewolves, the Minion's Werewolves and the other Mason are told when the
@@ -181,7 +184,8 @@ On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands 
 card now held wins. A later swap may still move that card, so the small line over the name says what happened, never who the
 player is: `SawCopy.youTook`, `SawCopy.cardNow`, and at the talk `SawCopy.youCopied`. A Drunk does not know his card: it lies face
 down, and `NightStoryCopy.drunk` stands where a name and a team would. A copied Drunk and a copied Insomniac have a morning of their own
-(`RoleCopy.copiedDrunkMorning`, `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
+(`RoleCopy.copiedDrunkMorning`, or `RoleCopy.copiedDrunkMorningUnswapped` where nobody can swap it, and
+`RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
 The Minion is never among her Werewolves.
 Whether someone may still swap the card goes by what the player did (`RoleText.maySwapAfter`), on the card and in My night alike.
 

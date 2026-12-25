@@ -204,10 +204,17 @@ class _TalkViewState extends ConsumerState<TalkView> {
                 child: ChangePart(
                   name: ScreenPart.board,
                   child: BoardFrame(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    // The note lies over its room, not in it: slim, it takes
+                    // the finger a little higher than it is drawn.
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Expanded(
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom:
+                                _besideOf(context, low: low, slim: slim) -
+                                BoardFrame.ends.vertical,
+                          ),
                           child: _boardAndRail(
                             context,
                             me,
@@ -215,16 +222,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
                             layout,
                           ),
                         ),
-                        SizedBox(height: _overNote(slim: slim)),
-                        Center(
-                          child: _note(
-                            me,
-                            pressed: _held,
-                            low: low,
-                            slim: slim,
-                          ),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            _note(me, pressed: _held, low: low, slim: slim),
+                            SizedBox(height: _underNote(low, slim: slim)),
+                          ],
                         ),
-                        SizedBox(height: _underNote(low, slim: slim)),
                       ],
                     ),
                   ),
@@ -448,13 +452,21 @@ class _TalkViewState extends ConsumerState<TalkView> {
           if (!_learned) setState(() => _stirs++);
         },
         child: ExcludeSemantics(
-          child: SealedNote(
-            label: TalkCopy.myNight,
-            token: mine?.token,
-            pressed: pressed,
-            stir: _stirs,
-            low: low || slim,
-            slim: slim,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Sizes.finger),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SealedNote(
+                label: TalkCopy.myNight,
+                token: mine?.token,
+                pressed: pressed,
+                stir: _stirs,
+                low: low || slim,
+                slim: slim,
+              ),
+            ),
           ),
         ),
       ),

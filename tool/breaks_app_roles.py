@@ -22,19 +22,14 @@ NAME_TAG = "frontend/lib/design_system/primitives/name_tag.dart"
 HELD_FIELD = (
     "  /// The note is held (or shown to a screen reader).\n  var _held = false;\n"
 )
-NOTE_GAP = "                        SizedBox(height: _underNote(low, slim: slim)),\n"
+NOTE_GAP = (
+    "                            SizedBox(height: _underNote(low, slim: slim)),\n"
+)
 
 
 NOTE = "frontend/lib/design_system/primitives/sealed_note.dart"
 NOTE_AT = (
-    "                        Center(\n"
-    "                          child: _note(\n"
-    "                            me,\n"
-    "                            pressed: _held,\n"
-    "                            low: low,\n"
-    "                            slim: slim,\n"
-    "                          ),\n"
-    "                        ),\n"
+    "                            _note(me, pressed: _held, low: low, slim: slim),\n"
 )
 
 
