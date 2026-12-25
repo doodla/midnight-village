@@ -41,11 +41,12 @@ something that happens on every phone at the same instant. Never at night, and n
 neighbour who acted or what role someone holds.
 
 - Three strengths only: `tick` (a vote pick moving, taking back Ready), `light` (Ready to vote, giving a vote,
-  nobody hanged), `thud` (each HANGED stamp; the one medium). No `heavyImpact`, no long vibrate.
+  nobody hanged), `thud` (each HANGED stamp, and a knock; the one medium). No `heavyImpact`, no long vibrate.
 - Nothing vibrates when a card is held, turned or revealed. The owner, 23 November 2026: the vibration
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a
-  player coming or going; for anything only one phone gets.
+  player coming or going; for anything only one phone gets, but for a knock: the table asks its last player
+  openly, in the talk and the vote.
 - A vibration goes with a visible change on its frame, never alone, and only through `Haptics`
   (`haptics_only_here_test.dart`). With no motor the screen is complete without it; the system's setting rules.
 

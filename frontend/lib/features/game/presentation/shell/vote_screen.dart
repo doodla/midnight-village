@@ -253,6 +253,8 @@ class _VoteViewState extends State<VoteView> {
       waiting,
       _planner,
       SquareFoot.widthOf(context),
+      // One alone is there to be tapped: as large as in the talk.
+      most: last ? context.skin.typography.name.fontSize! : ReadingFloor.act,
     );
     return _tags = plan.rows.length <= _lines ? plan : null;
   }

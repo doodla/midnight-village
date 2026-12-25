@@ -48,8 +48,12 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words. When the server does not say who is pending, the tags are plain and the count says it alone.
    - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
-     moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
+     moves, idles or vibrates, but for a knock. Places depend on the names and the room, never on who is done. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
+   - **A knock (08, 09):** once one player alone is waited for, a tap on their tag knocks for them (09: the tag stands
+     over the plaque as soon as you have voted). Every phone sees their hourglass turn over; theirs buzzes once and its
+     button nods, never under a finger. Nobody hears who knocked; nothing says a tag can be tapped. Never at the look
+     or in the night. A tag is no button otherwise.
    - Done on the button is one line, a check and the count, never the navy plate, which only means "not yet": bare on
      04 and 09, on bone paper on 08, where a tap still takes it back.
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
