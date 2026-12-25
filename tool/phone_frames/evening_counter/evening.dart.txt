@@ -1,0 +1,241 @@
+// Counts what is built and painted again though it shows the same. Throwaway.
+import 'dart:convert';
+import 'dart:js_interop';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+const _ours = {'Ambient','App','ArtPicture','AskedAgain','AtTableScreen','AtTableView','BackHandler','BackMute','BackPolicy','BalancedText','BannerSlice','BoardCard','BoardCardBack','BoardFoot','BoardFrame','BoardLight','BoardRoof','BoardTags','BodyRoom','BusyGlow','ButtonWords','CardBackPaper','CardBackScope','CardFlight','CardFlightAbove','CardFlightFrom','CardFlightPicture','CardFlightTo','CardFrame','CardStamp','CardWait','ChangePart','ChangeScope','ClockBanner','ClockCandle','ClockFigure','ClockTick','ClockZero','CoiledRope','CountBadge','CueWave','CutTitle','DealtCard','DeathRibbon','DebugToolbarScreen','DeckCount','DeckPile','DeckScreen','DeckView','DeckleClip','DeckledPicture','DoorScreen','DoorView','DoublePressOnce','Drawn','DressScope','EndBoardView','EndBoardWindow','EndCardView','EndDawnSky','EndFootBand','EndLantern','EndLight','EndMarksScope','EndNightScope','EndOwnLine','EndRevealScope','EndScreen','EndSky','EndTagsView','EndWaiting','FaceDownCard','FadingScroll','Fanned','FitLine','FitWords','FootGuardScope','FrameMark','FriendHouse','FurledScroll','GameWait','Glide','GlideGround','GlyphButton','GroundScope','HangingLantern','HeldFace','HoldCue','HoldPress','HoldToReveal','HomeGate','HunterTwine','IconAction','InkStamp','JoinScreen','JoinView','LabelledStepper','LanternEdge','LanternPool','LayeredArt','LitAt','LostFingers','LostSign','Mood','MyNightPanel','NameTag','NightBoard','NightCue','NightFootLinks','NightFrame','NightHides','NightLinks','NightMoon','NightRail','NightScrap','NightScreen','NightSky','NightStoryView','NightWaitScreen','NotesLine','Notice','Nudge','OneLightScope','OpenDay','OpeningWait','OutlinePanel','OwnNightCard','PaperBanner','PaperCard','PaperFlip','PaperLantern','PaperLight','PaperMark','PaperMarkCorner','PaperMoon','PaperPiece','PaperPin','PaperScrap','PaperSeal','PaperSlip','PaperStateOverride','PartMark','PartedScreen','PeekBox','PlayerNameSize','PlayerRow','PlayerToken','PracticeTag','PresetChip','PressDecoration','PressFade','PressHandedOver','PressLayer','PressScope','PressSettle','PressSink','Pressable','PrimaryButton','QrPicture','RailFace','RevealDim','RevealHanged','RevealPaint','RevealStamp','RevealTurn','RoleCard','RoleSheetBody','RoleStepsCard','Rule','ScanGlyph','ScanView','SceneLead','SceneSwitcher','ScrapLabel','ScreenFrame','ScreenLantern','SealedNote','SeatDot','SeatsLine','SecondaryButton','SheetClose','SheetScaffold','ShutteredWindow','SideRule','SkinField','SkyHomeScope','SkyStage','SlicedArt','SlotMark','SoundBoard','SoundHorn','SoundKey','SoundSwitch','SquareBoard','SquareFoot','StepCard','StepPicture','StepThread','StoryCardFace','StrandTwines','TableShell','TableSound','TableSoundSwitch','TagChip','TagsToGo','TalkScreen','TalkView','TalkWait','TeachOnce','TeachingHold','TextAction','TextBacking','TiltedPaper','TurningVillage','Twine','UntilTouched','Upright','UprightSign','ValueStepper','Viewfinder','VillageScope','VoteRows','VoteScreen','VoteSlip','VoteTag','VoteView','VoteWait','Waiting','WaitingMark','WaitingTags','WerewolfPortraitScope','YouSeal','YouTag','YourCardScreen','_Arrives','_AtFoot','_AtTableScreenState','_BackPolicyScope','_Candle','_Chips','_ClockFace','_ClockRoom','_ClockScope','_ClockScopeElement','_Content','_Cut','_CutLetters','_DebugToolbarScreenState','_DeckScreenState','_DeckStrip','_DoorScreenState','_Drift','_EndScreenState','_FadingTag','_FanPaint','_FarStreet','_FillArt','_Flame','_Flying','_Frame','_GiveWay','_GlideScope','_Glyph','_Grid','_GroundBox','_GroundMarker','_Hide','_JoinCard','_JoinFoot','_Layer','_Lead','_Lengths','_Look','_MarkedAgain','_Measure','_MiddleCards','_Minus','_NightBanner','_NightBoardState','_NightRoom','_Numbers','_OfflineBanner','_OpensAt','_OutOfReach','_OutlineTag','_PageRow','_PeekCard','_Pin','_Players','_Portrait','_PortraitOverWords','_PressBox','_PressDecorationState','_ReplayScope','_Ring','_Row','_Rows','_ScrollBody','_SetupPanel','_SkyScope','_Slip','_SlotThenRest','_SoundBoardState','_SpotScope','_Strip','_Swing','_TableShellState','_TableSoundState','_TalkScreenState','_TalkViewState','_TeachOnceState','_TeachingHoldState','_TopArt','_VoteScreenState','_Waiting','_Within','_Words','_YourCardScreenState'};
+const _ticking = {'GroundPaint','HoldArcPainter','HoldRingPainter','_Dusk','_DuskTint','_Glow','_LinksPainter','_Sky','_Smoke','_TurningShadow','_WarmWall'};
+
+@JS('__evening')
+external set _evening(JSFunction f);
+@JS('performance.now')
+external double _now();
+
+class _Rec {
+  int times = 0, useless = 0, parts = 0, uselessParts = 0;
+  final by = <String, int>{};
+  Map<String, Object> toJson() => {
+    'times': times, 'useless': useless, 'parts': parts, 'uselessParts': uselessParts, 'by': by};
+}
+
+final _built = Expando<Widget>();
+final _own = Expando<int>();
+final _frameOf = Expando<int>();
+final _painted = Expando<List<Object?>>();
+var _frame = 0;
+var _busy = false;
+final _roots = <(Element, String, Map<Element, List<(RenderObject, List<Object?>)>>)>[];
+final _rebuilt = <Element>[];
+final _paints = <RenderObject>[];
+final unknown = <String, int>{};
+/// second -> kind|name -> record
+final _log = <int, Map<String, _Rec>>{};
+final _frames = <int, int>{};
+
+String _t(Object w) => w.runtimeType.toString().split('<').first;
+
+String _place(Element e) {
+  final names = <String>[];
+  if (_ours.contains(_t(e.widget))) names.add(_t(e.widget));
+  e.visitAncestorElements((a) {
+    final n = _t(a.widget);
+    if (_ours.contains(n) && (names.isEmpty || names.last != n)) names.add(n);
+    return names.length < 3;
+  });
+  return names.join(' < ');
+}
+
+String _placeOf(RenderObject o) => switch (o.debugCreator) {
+  DebugCreator(:final element) => _place(element),
+  _ => '?',
+};
+
+/// What [o] draws by itself, as values to compare.
+List<Object?> _shown(RenderObject o) {
+  final at = switch (o.parentData) { BoxParentData(:final offset) => offset, _ => null };
+  final base = <Object?>[at, if (o is RenderBox && o.hasSize) o.size];
+  switch (o) {
+    case RenderParagraph(): base.addAll([o.text, o.textScaler, o.textAlign, o.maxLines]);
+    case RenderEditable(): base.addAll([o.text, o.selection, o.cursorColor, o.showCursor.value]);
+    case RenderCustomPaint(): base.addAll([o.painter, o.foregroundPainter]);
+    case RenderImage(): base.addAll([o.image?.width, o.image == null, o.color, o.opacity?.value, o.fit, o.alignment]);
+    case RenderDecoratedBox(): base.addAll([o.decoration, o.position]);
+    case RenderOpacity(): base.add(o.opacity);
+    case RenderAnimatedOpacity(): base.add(o.opacity.value);
+    case RenderPhysicalModel(): base.addAll([o.color, o.elevation]);
+    case RenderPhysicalShape(): base.addAll([o.color, o.elevation, o.clipper]);
+    case RenderClipPath(): base.add(o.clipper);
+    case RenderClipRRect(): base.addAll([o.clipper, o.borderRadius]);
+    case RenderTransform(): base.add(_matrix(o));
+    case RenderFractionalTranslation(): base.add(o.translation);
+    case RenderOffstage(): base.add(o.offstage);
+    default:
+      final n = _t(o);
+      if (!n.startsWith('Render')) unknown[n] = (unknown[n] ?? 0) + 1;
+  }
+  return base;
+}
+
+Matrix4? _matrix(RenderTransform o) {
+  if (o.child == null || !o.hasSize) return null;
+  final m = Matrix4.identity();
+  o.applyPaintTransform(o.child!, m);
+  return m;
+}
+
+bool _same(List<Object?> a, List<Object?> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i], y = b[i];
+    if (x == y) continue;
+    if (x is CustomPainter && y is CustomPainter && _t(x) == _t(y)) {
+      try { if (!y.shouldRepaint(x)) continue; } catch (_) {}
+    }
+    return false;
+  }
+  return true;
+}
+
+_Rec _rec(String kind, String name) => (_log[_now() ~/ 250] ??= {})
+    .putIfAbsent('$kind|$name', _Rec.new);
+
+void _onBuild(Element e, bool _) {
+  if (_busy) return;
+  final last = _built[e];
+  _built[e] = e.widget;
+  if (last == null) return;
+  // The same widget built again: it asked by itself (state, a provider, an
+  // inherited value); a new one was handed down by its parent.
+  if (identical(last, e.widget)) _own[e] = _frame;
+  _rebuilt.add(e);
+  if (_frameOf[e] == _frame) return;
+  // The top of a rebuild: what is under it, as it was.
+  _busy = true;
+  final before = <Element, List<(RenderObject, List<Object?>)>>{};
+  void walk(Element x, List<List<(RenderObject, List<Object?>)>> into) {
+    _frameOf[x] = _frame;
+    if (x is RenderObjectElement) {
+      final o = x.renderObject;
+      final s = (o, _shown(o));
+      for (final l in into) { l.add(s); }
+    }
+    final mine = x is ComponentElement ? [...into, before[x] = []] : into;
+    x.visitChildren((c) => walk(c, mine));
+  }
+  walk(e, const []);
+  _roots.add((e, _place(e), before));
+  _busy = false;
+}
+
+void _onPaint(RenderObject o) { if (!_busy) _paints.add(o); }
+
+void _afterFrame(Duration _) {
+  _busy = true;
+  final sec = _now() ~/ 250;
+  _frames[sec] = (_frames[sec] ?? 0) + 1;
+  try {
+    // Unmounted parts say nothing.
+    final all = <Element, List<(RenderObject, List<Object?>)>>{for (final r in _roots) ...r.$3};
+    final idle = <Element, bool>{};
+    bool same(Element e) => idle[e] ??= () {
+      final was = all[e];
+      if (was == null || !e.mounted) return false;
+      final now = <RenderObject>[];
+      void walk(Element x) {
+        if (x is RenderObjectElement) now.add(x.renderObject);
+        x.visitChildren(walk);
+      }
+      walk(e);
+      if (now.length != was.length) return false;
+      for (var i = 0; i < now.length; i++) {
+        if (!identical(now[i], was[i].$1) || !_same(was[i].$2, _shown(now[i]))) return false;
+      }
+      return true;
+    }();
+    final under = <Element, List<Element>>{};
+    for (final x in _rebuilt) {
+      if (!x.mounted) continue;
+      Element top = x;
+      if (_own[x] != _frame) {
+        x.visitAncestorElements((p) { top = p; return _own[p] != _frame; });
+        if (_own[top] != _frame) top = x;
+      }
+      (under[top] ??= []).add(x);
+    }
+    under.forEach((e, mine) {
+      final r = _rec('root', '${_t(e.widget)} @ ${_place(e)}');
+      final idleOnes = mine.where(same).length;
+      r.times++;
+      if (idleOnes == mine.length) r.useless++;
+      r.parts += mine.length;
+      r.uselessParts += idleOnes;
+      for (final x in mine) {
+        final n = _t(x.widget);
+        if (_ours.contains(n) && same(x)) r.by[n] = (r.by[n] ?? 0) + 1;
+      }
+    });
+    // Paints, by the layer they are in.
+    final layers = <RenderObject, List<RenderObject>>{};
+    final seen = <RenderObject>{};
+    for (final o in _paints) {
+      if (!o.attached || !seen.add(o)) continue;
+      RenderObject? b = o;
+      while (b != null && !b.isRepaintBoundary) { b = b.parent; }
+      if (b != null) (layers[b] ??= []).add(o);
+    }
+    layers.forEach((b, list) {
+      final changed = <String>{};
+      final wasted = <String, int>{};
+      var draws = 0;
+      for (final o in list) {
+        final s = _shown(o);
+        final was = _painted[o];
+        if (o is! RenderParagraph && o is! RenderCustomPaint && o is! RenderImage &&
+            o is! RenderDecoratedBox && o is! RenderPhysicalShape) {
+          if (was != null && !_same(was, s)) changed.add('${_t(o)} in ${_placeOf(o)}');
+          _painted[o] = s;
+          continue;
+        }
+        draws++;
+        final m = Matrix4.identity();
+        if (!identical(o, b)) { try { m.setFrom(o.getTransformTo(b)); } catch (_) {} }
+        final all = [...s, m];
+        _painted[o] = all;
+        if (was == null) { changed.add('new ${_t(o)} in ${_placeOf(o)}'); continue; }
+        final ticks = o is RenderCustomPaint && [o.painter, o.foregroundPainter]
+            .any((p) => p != null && _ticking.contains(_t(p)));
+        if (ticks || !_same(was, all)) { changed.add('${o is RenderCustomPaint ? _t(o.painter ?? o.foregroundPainter ?? o) : _t(o)} in ${_placeOf(o)}'); continue; }
+        final n = '${o is RenderCustomPaint ? _t(o.painter ?? o.foregroundPainter ?? o) : _t(o)} in ${_placeOf(o).split(' < ').first}';
+        wasted[n] = (wasted[n] ?? 0) + 1;
+      }
+      if (draws == 0) return;
+      final waste = wasted.values.fold(0, (a, x) => a + x);
+      final r = _rec('paint', _placeOf(b));
+      r.times++;
+      r.parts += draws;
+      r.uselessParts += waste;
+      if (waste == draws) r.useless++;
+      wasted.forEach((k, v) => r.by[k] = (r.by[k] ?? 0) + v);
+      if (waste > 0) for (final c in changed.isEmpty ? {'nothing seen'} : changed) {
+        r.by['BECAUSE $c'] = (r.by['BECAUSE $c'] ?? 0) + waste;
+      }
+    });
+  } finally {
+    _roots.clear(); _rebuilt.clear(); _paints.clear();
+    _frame++;
+    _busy = false;
+  }
+}
+
+void countEvening() {
+  debugOnRebuildDirtyWidget = _onBuild;
+  debugOnProfilePaint = _onPaint;
+  WidgetsBinding.instance.addPersistentFrameCallback(_afterFrame);
+  _evening = (() => jsonEncode({
+    'origin': 0,
+    'frames': {for (final e in _frames.entries) '${e.key}': e.value},
+    'unknown': unknown,
+    'log': {for (final e in _log.entries) '${e.key}': {for (final r in e.value.entries) r.key: r.value.toJson()}},
+  }).toJS).toJS;
+}

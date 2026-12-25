@@ -1,0 +1,26 @@
+import json,sys,collections
+d=json.load(open(sys.argv[1])); ev=d['evening']; top=int(sys.argv[2]) if len(sys.argv)>2 else 15
+ms=sorted((m['t0'],m['name']) for r in d['runs'] for m in r['moments'] if m.get('t0'))
+def at(b):
+    t=b*250; n='before the first moment'
+    for t0,name in ms:
+        if t0<=t+249: n=name
+    return n
+agg={'root':{}, 'paint':{}}; tot=collections.Counter(); per=collections.defaultdict(collections.Counter)
+for b,recs in ev['log'].items():
+    w=at(int(b))
+    for key,r in recs.items():
+        kind,name=key.split('|',1)
+        a=agg[kind].setdefault(name,{'times':0,'useless':0,'parts':0,'uselessParts':0,'by':collections.Counter(),'when':collections.Counter()})
+        for k in('times','useless','parts','uselessParts'): a[k]+=r[k]; tot[kind+k]+=r[k]
+        a['by'].update(r['by']); a['when'][w]+=r['uselessParts']; per[w][kind]+=r['uselessParts']; per[w][kind+'all']+=r['parts']
+print('frames',sum(ev['frames'].values()),dict(tot)); print('unknown',ev['unknown'])
+for kind,word in(('root','REBUILDS: top of a rebuild'),('paint','REPAINTS: layer')):
+    print('\n##',word)
+    for name,a in sorted(agg[kind].items(),key=lambda x:-x[1]['uselessParts'])[:top]:
+        print(f"{a['uselessParts']:7d} of {a['parts']:7d} parts same | {a['times']:5d} times, {a['useless']:5d} wholly for nothing | {name}")
+        print('          when:',', '.join(f'{k} {v}' for k,v in a['when'].most_common(4)))
+        print('          what:',', '.join(f'{k} {v}' for k,v in a['by'].most_common(12) if not k.startswith('BECAUSE'))[:300])
+        for k,v in [x for x in a['by'].most_common(60) if x[0].startswith('BECAUSE')][:4]: print('          ',k,v)
+print('\n## per moment (same of all): rebuilt, repainted')
+for w,c in sorted(per.items(),key=lambda x:-(x[1]['root']+x[1]['paint']))[:25]: print(f"{c['root']:7d}/{c['rootall']:<7d} {c['paint']:7d}/{c['paintall']:<7d} {w}")

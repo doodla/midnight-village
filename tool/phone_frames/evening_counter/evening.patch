@@ -1,0 +1,53 @@
+diff --git a/frontend/lib/main.dart b/frontend/lib/main.dart
+index 4da67bdf..37e5a244 100644
+--- a/frontend/lib/main.dart
++++ b/frontend/lib/main.dart
+@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_web_plugins/url_strategy.dart';
+ 
+ import 'app.dart';
++import 'evening.dart';
+ import 'core/perf/vercel_insights.dart';
+ import 'core/web/start_done_stub.dart'
+     if (dart.library.js_interop) 'core/web/start_done_web.dart';
+@@ -24,6 +25,7 @@ import 'features/lobby/presentation/last_seat.dart';
+ 
+ Future<void> main() async {
+   WidgetsFlutterBinding.ensureInitialized();
++  countEvening();
+   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
+   // other platforms). The web host serves the app for it (`vercel.json`).
+   usePathUrlStrategy();
+diff --git a/tool/phone_frames/hill_game.py b/tool/phone_frames/hill_game.py
+index 4dc57753..4e4ec7f9 100644
+--- a/tool/phone_frames/hill_game.py
++++ b/tool/phone_frames/hill_game.py
+@@ -98,6 +98,7 @@ async def play(args, measuring, boxes):
+                 await script.host_leg(run, table, at, 1)
+             finally:
+                 if measuring:
++                    notes["evening"] = await P.page.evaluate("() => JSON.parse(window.__evening())")
+                     notes.update(await P.page.evaluate(READ))
+                     notes["uploads"] = await uploads(P.page) if patched else None
+ 
+@@ -119,6 +120,7 @@ async def play(args, measuring, boxes):
+                 "moments": run.moments,
+             }
+         ],
++        "evening": notes.get("evening"),
+         "drawn": notes.get("drawn"),
+         "uploads": notes.get("uploads"),
+         "cpu": args.cpu,
+diff --git a/tool/phone_frames/run.sh b/tool/phone_frames/run.sh
+index b338e4c4..b730cfef 100755
+--- a/tool/phone_frames/run.sh
++++ b/tool/phone_frames/run.sh
+@@ -111,7 +111,7 @@ stamp="$tree-$edits-$packer-$api_port-$link-$kind"
+ if [ "${PHONE_FRAMES_REBUILD:-}" = 1 ] || [ "$(cat "$web/.phone_frames" 2>/dev/null)" != "$stamp" ]; then
+   echo "[phone-frames] building the web app (release, the $build build) for it"
+   rm -rf "$web"
+-  (cd "$front" && flutter build web "${flags[@]}" --release --dart-define=ENV=prod \
++  (cd "$front" && flutter build web "${flags[@]}" --debug --dart-define=ENV=prod \
+     --dart-define=API_ORIGIN="http://127.0.0.1:$api_port" --dart-define=BUILD_COMMIT= \
+     --dart-define=PUBLIC_ORIGIN="$link" \
+     ${defines[@]+"${defines[@]}"} \
