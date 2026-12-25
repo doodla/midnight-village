@@ -225,7 +225,7 @@ local server on every pull request.
 **The way back is forward:** `just revert-release <PR number or commit> [<another> ...]`
 (`tool/revert_release.py`) makes one branch from `main` that undoes them (a group: all its numbers) and says which side
 redeploys and what its migrations need; it pushes only with `--push`. Nobody moves a live branch
-back (GitHub and the Bash guard refuse it).
+back (our own guard refuses it).
 
 - **Migrations stay.** Undoing their schema is a new, deploy-safe migration.
 - **Faster, by the owner only: Vercel's Instant Rollback** (to the immediately previous

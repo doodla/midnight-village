@@ -390,8 +390,8 @@ Product owner: do not over-index on secrecy; the game must hang together and be 
 overrides anything above that costs a player time, taps or a wasted turn to hide something. The test: would a table
 of friends notice the protection, or only the friction?
 
-**Kept (free for players):** secrets (your card, what you may do, what you saw, your team) show on a tap or a hold, then
-cover again;
+**Kept (free for players):** secrets (your card, what you may do, what you saw, your team) cover
+themselves again: today by hold, on the painted board by tap or hold;
 every player has a card to tap at night; progress names who is pending, never what they chose, and the night names
 no one; a request names its stage; one look for
 the Doppelganger; no sound or vibration at night.

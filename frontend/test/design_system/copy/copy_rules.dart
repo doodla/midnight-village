@@ -123,6 +123,8 @@ const banned = [
   'dealt',
   'dealing',
   'dealer',
+  'dealers',
+  'redeal',
 ];
 
 /// Lines that use a banned word and stay, each by a decision in the spec:
