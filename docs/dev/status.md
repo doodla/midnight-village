@@ -12,7 +12,6 @@ Close the issue when all of it is on main, or answered, and run `just status` in
 ## Decided, not on main yet
 
 - **Rerun the cold-read playtest on the real screens** (#12).
-- **Rename yourself while at a table** (#34). The server's half is on main (#561); the app's is not.
 - **A card tapped at night but not confirmed counts when the time ends** (#578). As a tapped name does in the vote. The server's half is on main (#635); a tap is still lost until the app sends it.
 - **The host can move the game on by hand** (#579). A table setting, off by default. When on, a clock at zero ends nothing; when everyone is done the game still goes on by itself.
 - **Play again seats a friend who waited at the door** (#580).
@@ -35,14 +34,15 @@ Close the issue when all of it is on main, or answered, and run `just status` in
   a tap makes it jump over the gap to the center cards, another tap brings it back.
   The same for everybody. A tap in doubt always goes to the card or the name.
   No crows. In the talk anyone taps a sound, only that phone plays (on main, #606).
-  Part of #33.
+  The server's half of the knock is on main (#662);
+  the app's button is still to come. Part of #33.
 - **"Who's with you?" is every sleeper's button at night** (#586).
   The same whoever sleeps. It answers with their partners or "No one." On main (#622);
   still to come: the night waits for that one tap, inside the table's own time.
 - **An evening diary, kept 30 days for an AI to read** (#587).
   What happened in an evening. People are letters;
   never cards, night actions or votes. The name page says that notes are kept, with a slip (on main, #614);
-  the notes themselves are not written yet.
+  writing the notes is on main too, switched off (#677).
   Each table gets a switch before strangers play.
 - **A new card for each of the twelve roles** (#588). More picture, more to understand. No "how to play" page.
 - **The vote slips fall at the reveal** (#589).
@@ -54,6 +54,7 @@ Close the issue when all of it is on main, or answered, and run `just status` in
   What a player expects to see, such as the result of their own night action, may open by itself.
   The partners never stand on the night board without a tap or a hold.
 - **A phone may remember its own evenings** (#609). On that phone only, and one tap forgets them. Not the diary (#587).
+- **Show the horn on the vote screen once a player has voted** (#674).
 
 ## Waits for the owner
 

@@ -95,7 +95,8 @@ def opening_view(game_id: Any, user: Any, at: str = "none") -> dict[str, Any] | 
     consumer.game_id, consumer.user_id = game_id, user.id
     consumer.scope = {"user": user, "query_string": f"at={at}".encode()}
     consumer._beat_token = beat.token(game_id)
-    return consumer._view_at_opening()
+    read = consumer._view_at_opening()
+    return None if read is None else read.body
 
 
 class Trips:
