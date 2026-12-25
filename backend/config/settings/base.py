@@ -149,8 +149,9 @@ REST_FRAMEWORK: dict[str, Any] = {
 # JWT Configuration
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    # Rotated, so the week slides with use; NOT blacklisted after rotation: a
+    # How long a phone may lie unused and still be known: friends meet every few weeks.
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=90),
+    # Rotated, so the 90 days slide with use; NOT blacklisted after rotation: a
     # renewal whose answer was lost (a slow server, two tabs) is sent again with
     # the same token, and a refusal then would sign the player out of their seat.
     # The blacklist app stays installed: an explicit logout still blacklists.
