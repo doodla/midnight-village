@@ -60,7 +60,8 @@ More: `just --list`. Setup: `docs/dev/environment.md`.
 - `type(scope): verb what`, at most 65 characters, completing "This change will ...": add, fix, remove, show, reject.
   Types feat, fix, perf, test, refactor, docs, ci, chore. A pull request's title too: it becomes the commit.
   Usual software names (request, tab, cache, timeout, lobby); no metaphor, no story, no "never ... again", no second
-  clause after a comma. One title, one change. Issue titles and headings read the same way.
+  clause after a comma. One title, one change; shorter, never vaguer: a second half opens the body.
+  Issue titles and headings read the same way.
   - "a sign-in is one player's in each tab, and renewed before it ends": `fix(auth): isolate sign-ins between browser tabs`
   - "an odd request gets a clear no, never a server error": `fix(core): reject malformed requests instead of crashing`
   - "a new commit draws only the pictures it can have changed": `perf(tools): cache screenshots between commits`
