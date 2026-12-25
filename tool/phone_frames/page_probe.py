@@ -22,6 +22,7 @@
 
 import asyncio
 import base64
+import contextlib
 import io
 import time
 
@@ -320,6 +321,18 @@ class Page:
             "m => { const R = window.__pf; R.base = R.sem(); R.want = m; R.seen = {}; }",
             list(markers),
         )
+
+    async def reader_on(self, markers):
+        """The touch that switches semantics on. 01's name already open: the page
+        starts once more for the reader (`ReaderStart`), and is asked again."""
+        await self.page.evaluate("window.__pf.first_page = true")
+        await self.touch(self.width / 2, HEIGHT / 2)
+        end = time.monotonic() + 3
+        while time.monotonic() < end:
+            await asyncio.sleep(0.05)
+            with contextlib.suppress(Exception):  # asked between the two pages
+                if await self.page.evaluate("!!window.__pf && !window.__pf.first_page"):
+                    return await self.want(markers)
 
     async def seen(self, timeout=30.0):
         """The page time the first wanted word showed, or None."""
