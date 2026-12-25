@@ -147,12 +147,13 @@ It is logged in the night actions log (`peek_player`, `"made_by_server": true`) 
 
 In the physical game, the narrator counts to approximately 10 after each role call. In the digital app:
 
-- Each wave has a configurable timer (default: ~7–10 seconds per role)
+- Each window has a length the table sets (default 30 s, the Doppelganger's 20 s)
 - Players without actions during a wave see a "waiting" screen
 - When the window closes, tapped cards count unconfirmed; a player with no complete choice tapped is **skipped** (logged as `"skip"`, no
   state change), except the Drunk, whose swap the server makes (see Action Optionality)
 - The server moves on when all expected actions are received or the timer expires; the app's window 2 then stays open
-  for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never
+  for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never:
+  it holds both her choices and always lasts its whole length
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn

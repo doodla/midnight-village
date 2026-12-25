@@ -1,3 +1,4 @@
+import 'signed_in.dart';
 import 'text_scale.dart';
 import 'dart:async';
 
@@ -204,7 +205,7 @@ class ShellSetup {
       overrides: [
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),
-        authProvider.overrideWithValue(
+        accountOf(
           AuthState.authenticated(User(id: userId, displayName: 'P$userId')),
         ),
         authenticatedClientProvider.overrideWithValue(client),
