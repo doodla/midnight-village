@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'load_once_bundle.dart';
 import 'primitives/art_precache.dart';
+import 'skin/art_set.dart';
 import 'skin/werewolf_portrait.dart';
 import 'skin/card_back.dart';
 import 'skin/skin.dart';
@@ -36,15 +39,34 @@ class SkinLoader {
   /// ratio. The secrets' art is asked for once the opening picture is in (or
   /// failed: it costs that picture, and 01 asks again): one picture, long
   /// before any card is dealt.
+  ///
+  /// [soon]: small pictures the screen after the opening draws (a table's
+  /// emblems), asked for ahead of the secrets', which nobody needs before a
+  /// deal: a line that carries a few files at a time brings the first asked
+  /// for first. With the opening picture when [soonNow]. Not waited for.
   Future<void> prepare(
     Skin skin, {
     CardBack back = CardBack.fallback,
     WerewolfPortrait wolf = WerewolfPortrait.fallback,
+    List<(ArtImage, Size)> soon = const [],
+    bool soonNow = false,
   }) async {
-    await Future.wait([
+    void ahead() => unawaited(
+      precacheArt(
+        soon,
+        devicePixelRatio: _ratio(),
+        bundle: _bundle,
+        paced: true,
+        together: true,
+      ),
+    );
+    final opening = Future.wait([
       for (final image in openingArt(skin))
         _bundle.load(image.path).then((_) {}, onError: (Object _) {}),
     ]);
+    if (soonNow) ahead();
+    await opening;
+    if (!soonNow) ahead();
     await precacheArt(
       secretArt(skin, back: back, wolf: wolf),
       devicePixelRatio: _ratio(),

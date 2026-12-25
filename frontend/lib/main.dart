@@ -13,15 +13,12 @@ import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
-import 'design_system/skin/card_back.dart';
 import 'design_system/skin/ground.dart';
 import 'design_system/skin/skin_id.dart';
 import 'design_system/skin/system_bars.dart';
-import 'design_system/skin/werewolf_portrait.dart';
-import 'design_system/skin_loader.dart';
 import 'design_system/teach/learned_store.dart';
+import 'features/game/presentation/shell/start_art.dart';
 import 'features/game/presentation/table_screen.dart';
-import 'features/lobby/presentation/last_seat.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,18 +42,10 @@ Future<void> main() async {
   // Whether this phone had gone on from the count, so a restart lands there.
   await restoreLocalSteps();
   runApp(const ProviderScope(child: App()));
-  // 01's picture first, then the art secrets show, decoded long before the
-  // first card is dealt. The card back of the game this device was last in
-  // is decoded with them, so a restart in a game has it before the table is
-  // even named. Then, on the web, the page may install what serves the next
+  // Once the art is in, on the web, the page may install what serves the next
   // visits from the cache.
   unawaited(
-    SkinLoader()
-        .prepare(
-          SkinId.fallback.skin,
-          back: CardBack.forGame(LastSeat.openingGame),
-          wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
-        )
+    startArt()
         .whenComplete(webStartDone)
         // Vercel's Speed Insights and Web Analytics, after the start (the live
         // app only).

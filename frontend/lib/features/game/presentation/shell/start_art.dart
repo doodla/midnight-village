@@ -1,0 +1,23 @@
+import '../../../../design_system/skin/card_back.dart';
+import '../../../../design_system/skin/skin_id.dart';
+import '../../../../design_system/skin/werewolf_portrait.dart';
+import '../../../../design_system/skin_loader.dart';
+import '../../../lobby/presentation/last_seat.dart';
+import 'art_ahead.dart';
+
+/// The pictures the app gets ready as it opens (`main`, and the tests of a
+/// slow line): 01's, the emblems of the table this phone may soon sit at
+/// ([ArtAhead.table]), then what secrets show. A phone that was at a waiting
+/// table asks for the emblems at once: its table may be the next screen. The
+/// card back of the game this device was last in is decoded with them, so a
+/// restart in a game has it before the table is even named.
+Future<void> startArt({SkinLoader? loader}) {
+  final skin = SkinId.fallback.skin;
+  return (loader ?? SkinLoader()).prepare(
+    skin,
+    back: CardBack.forGame(LastSeat.openingGame),
+    wolf: WerewolfPortrait.forGame(LastSeat.openingGame),
+    soon: ArtAhead.table(skin, practice: false),
+    soonNow: LastSeat.openedAtTable,
+  );
+}

@@ -39,6 +39,9 @@ abstract final class LastSeat {
     return seat == null || split < 0 ? null : seat.substring(split + 1);
   }
 
+  /// Whether the seat read at start was at a waiting table, for any account.
+  static bool get openedAtTable => _opening != null && openingGame == null;
+
   /// `/me/table/` named another seat: the opening's head start is over.
   static void letGo() => _opening = null;
 
