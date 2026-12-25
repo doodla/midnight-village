@@ -6,8 +6,7 @@ mixin _NightBoardButton
     on ConsumerState<NightBoard>, _NightBoardPieces, SentTap<NightBoard> {
   // What this part uses of the rest, defined in [_NightBoardState].
   CueReplay get _replay;
-  bool get _chosen;
-  bool get _onItsWay;
+  bool get _counts;
   bool get _showing;
   void _peek();
   Future<void> _send();
@@ -48,14 +47,20 @@ mixin _NightBoardButton
 
   /// The title once the clock stands at 0, on a phone that still owes a
   /// choice; null: the turn's own stays. A choose on its way is a choice
-  /// made; one the player was told is lost is owed until it lands, as its
+  /// made; a whole pick the server has counts as it lies, and is told so;
+  /// one the player was told is lost is owed until it lands, as its
   /// button says "Try again"; a board kept past its turn ([Countdown.over])
   /// owes nothing any more.
   String? get _titleAtZero {
     if (widget.extraSeconds == 0 || !widget.prompt.mayFinishLate) return null;
     if (_chosen || widget.countdown == Countdown.over) return null;
     if (_onItsWay && !_sentTap.again) return null;
-    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
+    if (widget.prompt.rule.fits(_picks)) {
+      final counted =
+          _counts && widget.held && listEquals(widget.prompt.picks, _picks);
+      if (!counted) return NightCopy.momentLeft;
+      return _picks.length == 1 ? NightCopy.cardCounts : NightCopy.cardsCount;
+    }
     return [
       NightCopy.momentLeft,
       _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,

@@ -107,6 +107,9 @@ class PickLine extends Interceptor {
     _asked = asked;
   }
 
+  /// A copy of [body] the network kept reaches the server after all.
+  void arrivesLate(Map<String, dynamic> body) => _take(body);
+
   bool holds(List<Object?> cards) => listEquals(
     [for (final pick in picks) '$pick'],
     [for (final pick in cards) '$pick'],

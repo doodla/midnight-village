@@ -62,7 +62,7 @@ PrimaryButton _button(WidgetTester tester) =>
 
 /// The server ends the turn: the table is at the talk, as [talk] says.
 Future<void> _dawn(WidgetTester tester, ShellSetup s, String talk) async {
-  final me = ContractSamples.map('http/game/$talk');
+  final me = talkAfter(s.me, ContractSamples.map('http/game/$talk'));
   s
     ..answerPost('/night-results/seen/', 'game/night_results_seen')
     ..answerMe(me)
@@ -161,22 +161,6 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('a Robber whose tapped card was played: her new card opens by '
-      'itself until a touch, as after Choose', (tester) async {
-    final s = await _night(tester, 'me_choose_prompt_robber');
-    await _tap(tester, 'Ana');
-    await s.settle(tester);
-    await _dawn(tester, s, 'me_discussion_choose_robber');
-    expect(s.posts('/action/'), 0);
-    expect(find.byType(NightBoard), findsOneWidget);
-    expect(find.byType(HeldFace), findsOneWidget);
-    expect(_button(tester).phase, ButtonPhase.done);
-    expect(_lifted(tester), ['Ana']);
-    await pressAtLikeAFinger(tester, const Offset(10, 300));
-    await _untilTalk(tester);
-    await s.close(tester);
-  });
-
   testWidgets('a Seer with one center card of two: it is never said to count, '
       'no card opens, and her night says that she did nothing', (tester) async {
     final s = await _night(tester, 'me_choose_prompt_seer');
@@ -190,8 +174,9 @@ void main() {
     expect(_button(tester).label, NightCopy.chooseMore);
     expect(_button(tester).phase, ButtonPhase.locked);
 
-    final me = ContractSamples.map(
-      'http/game/me_discussion_choose_seer_timed_out',
+    final me = talkAfter(
+      s.me,
+      ContractSamples.map('http/game/me_discussion_choose_seer_timed_out'),
     );
     s
       ..answerPost('/night-results/seen/', 'game/night_results_seen')

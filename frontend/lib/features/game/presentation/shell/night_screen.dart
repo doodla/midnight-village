@@ -15,7 +15,8 @@ import '../stage_seconds.dart';
 /// seats, this phone's prompt, the face of "You", the seconds left by the
 /// server's deadline) and its Choose sent through the game's outbox
 /// ([LiveGameNotifier.choose], answered as the board reads it,
-/// [TapOutcome.forBoard]). What the board shows of that choose is
+/// [TapOutcome.forBoard]). Each tapped card goes there too, unconfirmed
+/// ([LiveGameNotifier.pick]). What the board shows of that choose is
 /// [LiveGame.tapOf], handed down as one value ([NightBoard.choose]).
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
@@ -76,6 +77,8 @@ class NightScreen extends ConsumerWidget {
       // is over, however it ended: 0.
       countdown: clock == null || kept == null ? clock : Countdown.over,
       extraSeconds: me.nightExtraSeconds,
+      onPick: notifier.pick,
+      held: game?.pickHeld ?? false,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {

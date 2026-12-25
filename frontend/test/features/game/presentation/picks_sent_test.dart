@@ -373,6 +373,43 @@ void main() {
     expect(line.holds(json(const [CenterPick(0)])), isTrue);
   });
 
+  for (final (what, last) in [
+    ('changed', const [cleo]),
+    ('taken back', const <NightPick>[]),
+  ]) {
+    test('the line drops just after the tap, the card is $what, and the page '
+        'is opened again: the last tap stands on the server and on the board, '
+        'and the first one coming late undoes nothing', () async {
+      final (setup, line) = await phone(me: robber, straight: false);
+      pick(setup, const [ana]);
+      await setup.settle();
+      final first = line.out.single;
+      first.lose();
+      pick(setup, last);
+      await setup.settle();
+      expect(setup.game.me.prompt!.picks, last);
+      line.straight = true;
+      setup.networkBack();
+      await setup.wait(testHealTiming.maxRetry * 3);
+      expect(line.picksSent.last['picks'], json(last));
+      expect(line.holds(json(last)), isTrue);
+      line.arrivesLate(line.picksSent.first);
+      expect(line.holds(json(last)), isTrue);
+      expect(setup.game.pickHeld, isTrue);
+
+      final (again, after) = await phone(me: robber, held: last);
+      expect(again.game.me.prompt!.picks, last);
+      after.heldFromElsewhere(
+        json(last),
+        asked: line.picksSent.last['asked'] as int,
+      );
+      pick(again, const [PlayerPick(31)]);
+      await again.wait(testHealTiming.maxRetry * 3);
+      expect(after.holds(json(const [PlayerPick(31)])), isTrue);
+      expect(again.game.pickHeld, isTrue);
+    });
+  }
+
   for (var seed = 0; seed < 40; seed++) {
     test('a line that drops, reorders and answers late, with reads between: '
         'at rest the server holds what the player sees (seed $seed)', () async {

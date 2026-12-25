@@ -8,6 +8,8 @@ part of 'night_board.dart';
 mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
+  bool get _chosen;
+  bool get _onItsWay;
   bool get _opened;
   bool get _peeked;
   bool get _asksToLook;
@@ -251,14 +253,18 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         : Container(padding: padding, decoration: plain, child: child),
   );
 
+  /// The picks are still the player's to change.
+  bool get _picking => !widget.prompt.sleeps && !_chosen && !_onItsWay;
+
   /// A card that cannot join the pick being made sits dimmed (a sleeper's
   /// board has no pick to make: nothing dims).
   bool _dims(NightPick pick) =>
       !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks);
 
   /// A dimmed card says to a screen reader that a tap still switches the
-  /// pick: dimmed here is not switched off.
-  String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
+  /// pick: dimmed here is not switched off. After Choose it does not.
+  String? _hint(NightPick pick) =>
+      _picking && _dims(pick) ? NightCopy.switchesPick : null;
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
@@ -361,4 +367,50 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     return ChangePart(name: _bandPart(layout), child: hold);
   }
+
+  /// A table of three has two cards a row as wide as the phone allows, and on a
+  /// tall phone air to spare: the village strip takes some of it (it is only a
+  /// picture; nothing a neighbour could read moves).
+  double _stripExtra(BuildContext context) {
+    if (widget.seats.length != NightBoard.smallTable) return 0;
+    final height = MediaQuery.sizeOf(context).height;
+    return ((height - NightBoard.tallPhone) * NightBoard.stripShare).clamp(
+      0.0,
+      NightBoard.stripMost,
+    );
+  }
+}
+
+/// What a [BoardLayout] is worked out from.
+@immutable
+class _LayoutKey {
+  const _LayoutKey({
+    required this.names,
+    required this.room,
+    required this.scale,
+    required this.type,
+    required this.tilt,
+    required this.plate,
+  });
+
+  final List<String> names;
+  final Size room;
+  final double scale;
+  final SkinType type;
+  final double tilt;
+  final double plate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LayoutKey &&
+      other.plate == plate &&
+      listEquals(other.names, names) &&
+      other.room == room &&
+      other.scale == scale &&
+      identical(other.type, type) &&
+      other.tilt == tilt;
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(names), room, scale, tilt, plate);
 }

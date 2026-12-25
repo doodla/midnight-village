@@ -9,6 +9,7 @@ import 'mock_http_client.dart';
 import 'pick_line.dart';
 
 const troublemaker = 'me_choose_prompt_troublemaker';
+const robber = 'me_choose_prompt_robber';
 const ana = PlayerPick(27);
 const ben = PlayerPick(28);
 const cleo = PlayerPick(29);
