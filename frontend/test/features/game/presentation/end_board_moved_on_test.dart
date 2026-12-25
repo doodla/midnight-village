@@ -114,12 +114,9 @@ void _hostIs(ShellSetup s, String name) {
   final viewer = players.firstWhere(
     (p) => p['player_id'] == s.me['player_id'],
   )['display_name'];
+  final results = recordedResults('results');
   s.answerMe(
-    resultsMeFor(
-      recordedResults('results'),
-      viewer: viewer as String,
-      host: name,
-    ),
+    resultsMeFor(results, viewer: viewer as String, host: name),
     table: false,
   );
   s.ws.addServerEvent(
@@ -170,6 +167,11 @@ void _serverDealt(ShellSetup s) {
       gameId: next['game_id'] as String,
     ),
   );
+}
+
+Future<void> _toldLost(WidgetTester tester, {int seconds = 11}) async {
+  await tester.pump(Duration(seconds: seconds));
+  expect(said(BannerCopy.notSent), findsOneWidget);
 }
 
 void _saysNothing() {
@@ -449,27 +451,29 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('a mark told lost, then the news: Try again is the table, and '
-      'nothing is sent, then or when the line is back', (tester) async {
-    final s = await _atEnd(tester);
-    await _openStory(tester, s);
-    final held = s.http.hold(method: 'POST', path: _again(s));
-    await _tap(tester);
-    held.lose();
-    await s.settle(tester);
-    expect(said(BannerCopy.notSent), findsOneWidget);
-    await _movesOnInStory(tester, s);
-    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
-    await s.settle(tester);
-    expect(s.screenOn(tester), AppScreen.table);
-    s.networkBack();
-    s.resume();
-    await s.settle(tester);
-    expect(s.screenOn(tester), AppScreen.table);
-    expect(_posts(s, _again(s)), 1);
-    _saysNothing();
-    await s.close(tester);
-  });
+  for (final fails in [true, false]) {
+    testWidgets('a mark that ${fails ? 'fails' : 'never answers'}, then the '
+        'news: Try again goes by itself, and nothing is sent', (tester) async {
+      final s = await _atEnd(tester);
+      await _openStory(tester, s);
+      final held = s.http.hold(method: 'POST', path: _again(s));
+      await _tap(tester);
+      if (fails) held.lose();
+      await _toldLost(tester, seconds: fails ? 1 : 11);
+      await _movesOnInStory(tester, s);
+      _saysNothing();
+      await _tap(tester);
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      s.networkBack();
+      s.resume();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      expect(_posts(s, _again(s)), 1);
+      _saysNothing();
+      await s.close(tester);
+    });
+  }
 
   testWidgets('the host role came to this phone after the news: its Play '
       'again is the table, and nothing is sent', (tester) async {
@@ -489,22 +493,20 @@ void main() {
   });
 
   testWidgets('a host\'s Play again told lost, then another host\'s: Try '
-      'again is the table, and the lost one never goes', (tester) async {
+      'again goes by itself, and the lost one never goes', (tester) async {
     final s = await _atEnd(tester, viewer: 'Ana');
     s.http.hold(method: 'POST', path: _playAgain(s));
     await _tap(tester);
-    for (var i = 0; i < 11; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(said(BannerCopy.notSent), findsOneWidget);
+    await _toldLost(tester);
     await _openStory(tester, s);
     _hostIs(s, 'Ben');
     _serverMovedOn(s);
     _news(s);
     await s.settle(tester);
     expect(s.screenOn(tester), AppScreen.end);
+    _saysNothing();
     final sent = _posts(s, _playAgain(s));
-    await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
+    await _tap(tester);
     await s.settle(tester);
     expect(s.screenOn(tester), AppScreen.table);
     s.networkBack();
@@ -537,11 +539,9 @@ void main() {
       ..hold(method: 'POST', path: _leave(s))
       ..hold(method: 'POST', path: _leave(s));
     await pressLikeAFinger(tester, find.text(EndCopy.leave));
-    for (var i = 0; i < 11; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(said(BannerCopy.notSent), findsOneWidget);
+    await _toldLost(tester);
     await _movesOnInStory(tester, s);
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget, reason: 'a Leave');
     final sent = _posts(s, _leave(s));
     await _tap(tester);
     await s.settle(tester);

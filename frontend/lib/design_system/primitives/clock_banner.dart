@@ -38,8 +38,9 @@ export 'countdown.dart' show Countdown, StageShare;
 /// a stub never move the title, the number or the banner.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
-/// an untimed stage, a wait) there is no number and no candle; with no share
-/// of the stage there is no candle.
+/// an untimed stage, a wait), or while the server's time is not known
+/// ([Countdown.until]), there is no number and no candle; with no share of
+/// the stage there is no candle.
 class ClockBanner extends StatelessWidget {
   const ClockBanner({
     super.key,
