@@ -27,6 +27,8 @@ class TeachingHold extends ConsumerStatefulWidget {
     this.clearOf,
     this.faceKey,
     this.sheet,
+    this.asked = false,
+    this.onSlowTap,
   });
 
   final Widget Function(bool teaching) cover;
@@ -59,6 +61,10 @@ class TeachingHold extends ConsumerStatefulWidget {
   /// Its height, the same whatever it is ([HoldToReveal.sheet]).
   final double? sheet;
 
+  /// [HoldToReveal.asked], [HoldToReveal.onSlowTap].
+  final bool asked;
+  final bool Function()? onSlowTap;
+
   @override
   ConsumerState<TeachingHold> createState() => _TeachingHoldState();
 }
@@ -78,6 +84,8 @@ class _TeachingHoldState extends ConsumerState<TeachingHold> {
       clearOf: widget.clearOf,
       faceKey: widget.faceKey,
       sheet: widget.sheet,
+      asked: widget.asked,
+      onSlowTap: widget.onSlowTap,
       onRevealed: () {
         ref.read(learnedCuesProvider.notifier).learn(Cue.hold);
         widget.onRevealed?.call();

@@ -487,7 +487,8 @@ class FaceContent {
       FacePage(
         portrait: RoleFacePortrait(dealt),
         name: dealt.displayName,
-        lines: [prompt.instruction],
+        // Nothing was asked of a sleeper the night still told something.
+        lines: [if (prompt != NightPrompt.noChoice) prompt.instruction],
       ),
     ]);
   }

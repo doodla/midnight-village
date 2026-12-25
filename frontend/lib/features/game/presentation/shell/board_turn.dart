@@ -35,7 +35,7 @@ class BoardTurn {
   String? get gameId => _board?.gameId;
 
   void keep(BoardKeep keeps, DateTime now) {
-    if (keeps == BoardKeep.open) _openedAt = now;
+    if (keeps.shows && !this.keeps.shows) _openedAt = now;
     this.keeps = keeps;
   }
 
@@ -54,7 +54,10 @@ class BoardTurn {
   GameMe? kept(AppScreen named, GameMe? me) {
     final board = _board;
     final turn = board?.prompt;
-    if (keeps == BoardKeep.nothing || turn == null || !_isOf(board, me)) {
+    if (keeps == BoardKeep.nothing ||
+        keeps == BoardKeep.looks ||
+        turn == null ||
+        !_isOf(board, me)) {
       return null;
     }
     // Her follow-up is a new turn of the same window: the live board's own.
@@ -96,7 +99,7 @@ class BoardTurn {
     if (missed) return;
     final report = board!.withNightOf(me).report;
     final news = report.opensAfter((_keptBoard ?? board).report, turn);
-    final open = keeps == BoardKeep.open;
+    final open = keeps.shows;
     if (!news && !open) return;
     // The next game's board has its own.
     final taken = link;
@@ -107,6 +110,7 @@ class BoardTurn {
         face: report.you(turn),
         place: news ? null : taken.place,
         opened: news ? null : _openedAt,
+        fills: keeps != BoardKeep.open,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(

@@ -180,8 +180,26 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (MediaQuery.accessibleNavigationOf(context)) return;
     _covers = Timer(
       widget.me.report.myNight.readingTime(MediaQuery.textScalerOf(context)),
-      _cover,
+      () {
+        _cover();
+        _late(true);
+        _lets = Timer(lateTouch, () => _late(false));
+      },
     );
+  }
+
+  /// It has just covered itself: a touch on the board now was meant for it
+  /// ([lateTouch]).
+  var _justCovered = false;
+  Timer? _lets;
+
+  void _late(bool late) {
+    if (mounted) setState(() => _justCovered = late);
+  }
+
+  bool _slowTap() {
+    if (!_out) _tap();
+    return _tapped;
   }
 
   void _cover() {
@@ -192,6 +210,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   @override
   void dispose() {
     _covers?.cancel();
+    _lets?.cancel();
     super.dispose();
   }
 
@@ -260,25 +279,28 @@ class _TalkViewState extends ConsumerState<TalkView> {
               Expanded(
                 child: ChangePart(
                   name: ScreenPart.board,
-                  child: BoardFrame(
-                    key: _boardKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _boardAndRail(
-                            context,
-                            me,
-                            box.maxHeight,
-                            layout,
+                  child: AbsorbPointer(
+                    absorbing: _justCovered,
+                    child: BoardFrame(
+                      key: _boardKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _boardAndRail(
+                              context,
+                              me,
+                              box.maxHeight,
+                              layout,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: Space.sm),
-                        Center(
-                          child: _note(me, pressed: _held, low: low),
-                        ),
-                        SizedBox(height: _underNote(low)),
-                      ],
+                          const SizedBox(height: Space.sm),
+                          Center(
+                            child: _note(me, pressed: _held, low: low),
+                          ),
+                          SizedBox(height: _underNote(low)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -489,6 +511,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     final note = HoldToReveal(
       away: true,
       open: _tapped,
+      onSlowTap: _slowTap,
       target: TalkCopy.myNight,
       face: me.report.myNight,
       onRevealChanged: _shown,

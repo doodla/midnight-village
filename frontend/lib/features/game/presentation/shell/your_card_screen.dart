@@ -178,6 +178,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
     );
   }
 
+  bool _slowTap(GameMe me) {
+    if (_open) return false;
+    _tapped(me);
+    return _open;
+  }
+
   @override
   void dispose() {
     _covers?.cancel();
@@ -273,6 +279,7 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
             inPlace: true,
             reach: reach,
             open: _open,
+            onSlowTap: () => _slowTap(me),
             onRevealChanged: _shows,
             onRevealed: () => _looked(me),
             cover: (teaching) => FaceDownCard(

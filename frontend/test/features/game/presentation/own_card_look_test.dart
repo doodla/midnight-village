@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -42,7 +43,6 @@ Future<void> _tapLook(WidgetTester tester) async {
 }
 
 void main() {
-  final heights = <double>{};
   for (final MapEntry(key: role, value: partner) in _sleepers.entries) {
     testWidgets('$role: asked to look; the look shows, covers by itself and '
         'asks no more', (tester) async {
@@ -58,8 +58,12 @@ void main() {
           findsOneWidget,
         );
       }
-      heights.add(tester.getSize(_face).height);
-      expect(heights, hasLength(1), reason: 'one height, whoever looks');
+      final size = tester.getSize(_face);
+      expect(
+        size.height,
+        moreOrLessEquals(size.width * NightBoard.sheet, epsilon: 0.5),
+        reason: 'one height, whoever looks',
+      );
       expect(_look, findsNothing);
       expect(_nothing, findsNothing, reason: 'the foot waits');
       await tester.pump(const Duration(seconds: 2));

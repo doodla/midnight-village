@@ -53,7 +53,8 @@ part 'night_board_pieces.dart';
 ///   holding it shows [face] (the role, what this phone may do, what the night
 ///   changed), and letting go hides it. The hold ring is on it only on a
 ///   device that has never held a face, as on 04. Nothing waits on the hold;
-///   a tap on "You" picks it at once.
+///   a tap on "You" picks it at once, or shows it to a phone that has nothing
+///   (more) to choose.
 /// - A tap selects a card the prompt's rule can take (lift plus the
 ///   selection's outline) and unselects a chosen one; a card it cannot take
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
@@ -105,10 +106,10 @@ class NightBoard extends ConsumerStatefulWidget {
 
   /// The dress the live screen has (`dress` null): the one source the test
   /// pages and their sweeps read, never a second constant.
-  /// A sleeper's own card, open: as tall whatever it is.
-  static const sheet = 0.8;
-
   static const defaultDress = Dress.paper;
+
+  /// A sleeper's own card, open: as tall, for its width, whoever looks.
+  static const sheet = 0.8;
 
   final List<NightSeat> seats;
 
@@ -225,7 +226,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// (a sleeper's button does it too):
   /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
   /// finger resting on it keeps it. It keeps no board up, and nobody waits
-  /// for it.
+  /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
   Timer? _covers;
@@ -250,6 +251,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
             SchedulerPhase.persistentCallbacks
         ? SchedulerBinding.instance.addPostFrameCallback((_) => show())
         : show();
+  }
+
+  @override
+  bool _slowTap() {
+    if (widget.prompt.sleeps || _chosen) _peek();
+    return _peeked;
   }
 
   @override
@@ -319,6 +326,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
       }
     }
     if (widget.became && !old.became) {
+      _covers?.cancel();
+      _peeked = false;
       _opened = true;
       _awaiting = false;
     }
@@ -336,13 +345,17 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _tellKeep() {
+    final coming =
+        _awaiting &&
+        widget.choose != ChooseState.lost &&
+        (_chosen || _onItsWay);
     final keep = _opened
         ? BoardKeep.open
         : _lifting
         ? BoardKeep.lifting
-        : _awaiting &&
-              widget.choose != ChooseState.lost &&
-              (_chosen || _onItsWay)
+        : _peeked
+        ? (coming ? BoardKeep.looksComing : BoardKeep.looks)
+        : coming
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -384,6 +397,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _tap(NightPick pick) {
+    if (_late?.isActive ?? false) return;
     if (widget.prompt.sleeps) {
       if (pick is SelfPick) return _peek();
       setState(() => _fidgets[pick] = ++_taps);
@@ -534,6 +548,16 @@ enum BoardKeep {
 
   /// The finger that put the card away is still down.
   lifting,
+
+  /// The player looks at their own card after a tap: the board does not wait
+  /// for it, the talk takes it over.
+  looks,
+
+  /// The same, and [coming].
+  looksComing;
+
+  /// A card is up, for the talk to take over.
+  bool get shows => this == open || this == looks || this == looksComing;
 }
 
 /// What a [BoardLayout] is worked out from.

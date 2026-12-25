@@ -13,6 +13,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   bool get _asksToLook;
   int get _lifts;
   void _looks();
+  bool _slowTap();
   void _shows(bool shown);
   GlobalKey get _clock;
   void _putAway();
@@ -315,9 +316,14 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
           ? _clock
           : null,
       open: _opened || _peeked,
+      asked: _peeked,
+      onSlowTap: _slowTap,
       onRevealed: _looks,
       faceKey: widget.link?.face,
-      sheet: widget.prompt.sleeps && !_opened ? NightBoard.sheet : null,
+      // One height for every sleeper; what she has become needs its own.
+      sheet: widget.prompt.sleeps && !_opened && !widget.became
+          ? NightBoard.sheet
+          : null,
       onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
       cover: (teaching) => Pressable(

@@ -271,7 +271,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
   a tap shows it for its reading time, then it covers.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
-  the night has open stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
+  the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
   its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
   keeps it. News the night's end brings (the Insomniac's look, the last one to choose) opens as the day begins
   to come, the sunrise behind it, and goes the same way. While the card goes, its place takes late taps. Ready answers
@@ -379,8 +379,9 @@ the Doppelganger; no sound or vibration at night.
 - **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.whoIsWithYou`
   (December 2026: Werewolves met their partner only in the morning). It names the news, never the card, which they have
   read; `NightCopy.noChoice` answers it where nobody is. The card lifts its lower
-  edge once, once more if nobody looks, then never. A tap on the card or the button shows it: one height for every
-  sleeper, covered at a tap or after its reading time, kept by a resting finger, open again at will. The foot is empty
+  edge once, once more if nobody looks, then never. A tap on the card or the button shows it (a press under 0.3 s
+  is a tap, though the face showed): one height for every sleeper (what a Doppelganger became has its own), covered at a tap or after its reading time, kept by
+  a resting finger, open again at will. The foot is empty
   meanwhile, then `NightCopy.nothingToDo`. While the Doppelganger looks (window 1) nobody has been told who is with
   them, so nobody is asked: the title is
   `NightCopy.nightFalls`, the hourglass stands in the button's place (no words, no paper), and a look then does not count. Nothing is sent and nobody waits for it: a window waits only for phones
