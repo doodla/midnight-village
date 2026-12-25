@@ -4,8 +4,8 @@
 // is drawn exactly where its width costs no pile the portrait the board's
 // whole width draws and pushes no pile the whole width shows out of view
 // (under the board's fade), and where it is whole over the players' tags (they
-// stand pinned under the deck and outrank it too); held, it is drawn, where
-// it stands at rest.
+// stand pinned under the deck and outrank it too); held, My night has the
+// whole board.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,7 +109,7 @@ Future<bool> _railAtRest(
 void main() {
   for (final MapEntry(key: name, value: json) in _talks.entries) {
     testWidgets('$name: the rail at rest only where it costs no portrait '
-        'and hides no pile; held, always, in its place', (tester) async {
+        'and hides no pile; held, never', (tester) async {
       final me = GameMe.fromJson(json);
       for (final size in sweepSizes) {
         for (final scale in sweepScales) {
@@ -117,7 +117,10 @@ void main() {
           final railed = await _railAtRest(tester, me, size, scale);
           final rails = find.byType(NightRail);
           final board = tester.getRect(find.byType(SquareBoard));
-          final restRail = railed ? tester.getRect(rails) : null;
+          final wide = NightRail.widthOf(
+            tester.element(find.byType(SquareBoard)),
+            me.deck,
+          );
           final view = _viewOf(tester);
           final square = tester.element(find.byType(SquareBoard));
           final scaler = MediaQuery.textScalerOf(square);
@@ -128,28 +131,12 @@ void main() {
           );
           await tester.pump(HoldToReveal.holdDelay);
           await tester.pump(HoldToReveal.flip);
-          expect(rails, findsOneWidget, reason: '$at, held: no rail');
-          final heldRail = tester.getRect(rails);
+          expect(rails, findsNothing, reason: '$at, held: a rail');
           await finger.up();
           await tester.pumpAndSettle();
-          if (NightRail.rolesIn(me.deck).isEmpty) {
-            expect(heldRail.width, 0, reason: '$at: no role wakes');
-            continue;
-          }
-          expect(
-            heldRail,
-            restRail ?? heldRail,
-            reason: '$at: held, the rail moved',
-          );
-          expect(
-            heldRail.right,
-            closeTo(board.right + (railed ? heldRail.width : 0), 0.01),
-            reason: "$at: held, the rail is not at the board's right edge",
-          );
+          if (NightRail.rolesIn(me.deck).isEmpty) continue;
 
-          final other = railed
-              ? board.width + heldRail.width
-              : board.width - heldRail.width;
+          final other = railed ? board.width + wide : board.width - wide;
           await pumpSkinned(
             tester,
             Builder(

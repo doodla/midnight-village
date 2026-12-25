@@ -141,7 +141,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   MyNightPanel? _panel;
 
   Widget _panelOf(GameMe me) {
-    final story = NightStory.of(me.report);
+    final story = NightStory.of(me.report, deck: me.deck);
     if (_panel?.story != story) _panel = MyNightPanel(story: story);
     return _panel!;
   }
@@ -300,18 +300,19 @@ class _TalkViewState extends ConsumerState<TalkView> {
       )
       .height;
 
-  /// The least room held My night takes: its slip whole, at the width it
-  /// has beside the night order, so scrolled to its end the slip is all in
-  /// view.
+  /// The least room held My night takes: its sentence whole.
   static double _storyLeastOf(BuildContext context, GameMe me) {
-    final width = _boardWidthOf(context) - NightRail.widthOf(context, me.deck);
-    return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
+    final width = _boardWidthOf(context);
+    return StoryPlan.slipOf(
+          context,
+          NightStory.of(me.report, deck: me.deck),
+          width,
+        ).height +
         2 * Space.sm;
   }
 
   /// The deck, the night order beside it where it fits, and the tags under
-  /// both; held, My night takes the place of the deck and the tags, the order
-  /// beside it. [body] is the body's height, to check [_besideOf] by.
+  /// both; held, My night takes the place of all three. [body] is the body's height, to check [_besideOf] by.
   Widget _boardAndRail(
     BuildContext context,
     GameMe me,
@@ -339,13 +340,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       );
       final rail = _railAtRest(context, me, deck);
       if (_held) {
-        // Drawn at rest, the order stays where it stood; else it has the
-        // whole height.
-        return _besideRail(
-          _panelOf(me),
-          NightRail(deck: me.deck, you: me.dealt),
-          height: rail ? deck.height : box.maxHeight,
-        );
+        return _panelOf(me);
       }
       final square = SquareBoard(deck: me.deck);
       return Column(
