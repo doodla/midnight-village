@@ -17,10 +17,13 @@ import 'outcome_view.dart';
 
 /// What the banner says, and on which paper.
 class EndBanner {
-  const EndBanner({required this.forms, required this.red});
+  const EndBanner({required this.forms, required this.red, this.reasons = 0});
 
   /// The whole sentence first, each next one shorter; never empty.
   final List<String> forms;
+
+  /// How many of the first [forms] say that a tie hangs them.
+  final int reasons;
 
   /// Red paper: the Werewolf team won, or the Tanner did (and the village did
   /// not). Never because this player lost.
@@ -28,6 +31,20 @@ class EndBanner {
 
   /// The sentence a screen reader says.
   String get spoken => forms.first;
+
+  /// [forms] for the banner's paper: the tie only where it takes no line more
+  /// ([linesOf]) than the sentence without it. A line more lowers the board,
+  /// and a vote in view counts for more than the reason.
+  List<String> drawn(int Function(List<String> forms) linesOf) {
+    if (reasons == 0) return forms;
+    final plain = forms.sublist(reasons);
+    final most = linesOf(plain);
+    return [
+      for (final form in forms.take(reasons))
+        if (linesOf([form]) <= most) form,
+      ...plain,
+    ];
+  }
 }
 
 /// The banner for the viewer [viewerId] of [outcome].
@@ -57,7 +74,11 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
     final form = '$a $b';
     if (!forms.contains(form)) forms.add(form);
   }
-  return EndBanner(forms: forms, red: _isRed(teams));
+  return EndBanner(
+    forms: forms,
+    red: _isRed(teams),
+    reasons: first == plain ? 0 : forms.indexOf('$plain $second'),
+  );
 }
 
 /// Red for the Werewolf team, and for the Tanner when the village did not

@@ -145,6 +145,20 @@ void main() {
       ]);
     });
 
+    test('drawn: the tie only where it takes no line more', () {
+      final banner = _voted([3, 3, 3, 2, 2, 2], hanged: {2, 3});
+      // Fifty letters to a line.
+      int lines(List<String> forms) => (forms.first.length / 50).ceil();
+      expect(banner.drawn((_) => 2), banner.forms);
+      expect(banner.drawn(lines).first, 'A tie hangs Cleo and Dev. You lose.');
+      expect(
+        banner.drawn((f) => f.first.startsWith('A tie') ? 3 : 2),
+        banner.forms.skip(2),
+      );
+      final plain = _voted([3, 3, 3, 0], hanged: {3});
+      expect(plain.drawn(lines), plain.forms);
+    });
+
     test('the Hunter took someone: the ordinary sentence', () {
       expect(
         _voted([_no, 3, 3, 4, 3, _no, _no], hanged: {3}, took: 4).spoken,
