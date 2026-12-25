@@ -1,0 +1,31 @@
+// The opener's phone through 01 -> 02 with recorded answers: when the output opens, the tune is asked for and starts, against every touch.
+const {chromium,devices}=require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const web=process.argv[2], step=process.argv[3]||'all', S='SCRATCH/wt/contract_samples/http/'; const J=f=>JSON.parse(fs.readFileSync(S+f+'.json'));
+const T={js:'text/javascript',mjs:'text/javascript',wasm:'application/wasm',html:'text/html',json:'application/json',ogg:'audio/ogg',m4a:'audio/mp4'};
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]); if(p.endsWith('/'))p+='index.html'; let f=path.join(web,p); if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(web,'index.html'); r.writeHead(200,{'Content-Type':T[f.split('.').pop()]||'application/octet-stream','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'credentialless'});r.end(fs.readFileSync(f))});
+const init=()=>{const R=AudioContext;window.__e=[];const t=()=>Math.round(performance.now());
+ window.AudioContext=class extends R{constructor(...a){super(...a);window.__ctx=this;{const d=this.createMediaStreamDestination(),c=AudioNode.prototype.connect,me=this;AudioNode.prototype.connect=function(t,...a){if(t===me.destination)c.call(this,d);return c.call(this,t,...a)};const m=new MediaRecorder(d.stream,{audioBitsPerSecond:160000});window.__chunks=[];m.ondataavailable=e=>__chunks.push(e.data);m.onstart=()=>window.__recAt=Date.now();window.__rec=m;m.start()}__e.push([t(),'open',this.state,this.sampleRate]);this.addEventListener('statechange',()=>__e.push([t(),'state',this.state]))}};
+ const d=BaseAudioContext.prototype.decodeAudioData;BaseAudioContext.prototype.decodeAudioData=function(...a){__e.push([t(),'decode']);const p=d.apply(this,a);p.then(()=>__e.push([t(),'decoded']));return p};
+ const s=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){__e.push([t(),'start',this.buffer.duration,this.buffer.numberOfChannels,this.buffer.sampleRate]);return s.apply(this,a)};
+ const f=window.fetch;window.fetch=function(u,o){if(/sounds/.test(''+(u.url||u)))__e.push([t(),'fetch',''+(u.url||u).split('/').pop(),o&&o.priority]);return f.apply(this,arguments)};
+ for(const k of['pointerdown','pointerup'])window.addEventListener(k,()=>__e.push([t(),k]),true);
+ new PerformanceObserver(l=>l.getEntries().forEach(x=>__e.push([Math.round(x.startTime),'LONG',Math.round(x.duration)]))).observe({type:'longtask',buffered:true})};
+(async()=>{await new Promise(r=>srv.listen(0,r));const u=`http://127.0.0.1:${srv.address().port}/`;
+ const b=await chromium.launch({args:['--autoplay-policy=document-user-activation-required']});const c=await b.newContext({...devices['Pixel 7'],serviceWorkers:'block',recordVideo:{dir:'talk',size:{width:824,height:1678}}});const p=await c.newPage();const t0=Date.now();const errs=[];
+ p.on('console',m=>{if(/sound/i.test(m.text()))errs.push(m.text().slice(0,200))});p.on('pageerror',e=>errs.push('PAGE '+e));
+ let seated=false;const lobby=J('lobby/created_with_defaults'),me=J('lobby/my_table_discussion'),G=J('game/me_talk_ten'),acc=J('auth/guest_created');acc.user=lobby.host;const asked=[];const D=Date.parse(G.deadline)-Date.parse(G.stage_started_at);const now=Date.now();G.stage_started_at=new Date(now-60000).toISOString();G.deadline=new Date(now-60000+D).toISOString();const gid=G.game_id;me.table.game.game_id=gid;me.table.lobby_code=G.lobby_code;me.table.is_host=true;G.players[0]&&0;acc.user.id=G.player_id;
+ await c.route(x=>!x.href.startsWith(u)&&/^https?:/.test(x.protocol),async r=>{const q=r.request(),x=new URL(q.url()).pathname;asked.push(q.method()+' '+x);const H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*','Access-Control-Expose-Headers':'*'};
+  const ck=x.match(/flutter-canvaskit\/[0-9a-f]+\/(.+)/);if(ck)return r.fulfill({status:200,headers:{...H,'Cross-Origin-Resource-Policy':'cross-origin'},contentType:ck[1].endsWith('wasm')?'application/wasm':'text/javascript',body:fs.readFileSync(path.join(web,'canvaskit',ck[1]))});const go=(o,s=200)=>r.fulfill({status:s,headers:H,contentType:'application/json',body:JSON.stringify(o)});
+  if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:H});
+  if(/\/me\/$/.test(x)&&/games/.test(x))return go(G);if(/auth\/guest/.test(x))return go(acc,201);if(/me\/table/.test(x))return go(seated?me:J('lobby/my_table_none'));if(/lobbies\/$/.test(x)){seated=true;return go(lobby,201)}if(/lobbies\//.test(x))return go(lobby);if(/online/.test(x))return go(J('core/online_stats'));return go({},404)});
+ await p.addInitScript(init);await p.goto(u);await p.waitForTimeout(9000);await p.screenshot({path:'flow-1.png'});
+ if(step==='look'){await b.close();srv.close();return}
+ const [nx,ny,sx,sy,mx,my]=process.argv.slice(4).map(Number);const tap=async(x,y,w)=>{await p.touchscreen.tap(x,y);await p.waitForTimeout(w)};
+ await tap(nx,ny,500);await p.keyboard.type('Ana');await p.waitForTimeout(300);await tap(sx,sy,6000);await p.screenshot({path:'flow-2.png'});
+ const at=[];const mark=n=>at.push([n,Date.now()-t0]);await p.waitForTimeout(5000);await p.screenshot({path:'talk-1.png'});
+ if(step==='talk'){console.log(errs,[...new Set(asked)]);await b.close();srv.close();return}
+ mark('horn');await tap(mx,my,900);await p.screenshot({path:'talk-2.png'});
+ const keys=JSON.parse(process.argv[10]);for(const [n,x,y,w] of keys){mark(n);await tap(x,y,w)}
+ await p.screenshot({path:'talk-3.png'});mark('end');await p.waitForTimeout(800);
+ const [b64,rec,ev]=await p.evaluate(async()=>{await new Promise(r=>{__rec.onstop=r;__rec.stop()});const a=new Uint8Array(await new Blob(__chunks).arrayBuffer());let o='';for(let i=0;i<a.length;i+=8192)o+=String.fromCharCode(...a.subarray(i,i+8192));return[btoa(o),__recAt,__e]});fs.writeFileSync('talk.webm',Buffer.from(b64,'base64'));const vid=await p.video().path();await c.close();fs.writeFileSync('talk.json',JSON.stringify({vid,rec:rec-t0,at}));console.log(vid,rec-t0,JSON.stringify(at),JSON.stringify(ev.filter(e=>!/pointer|LONG/.test(e[1]))));
+ console.log(errs,[...new Set(asked)]);await b.close();srv.close()})();

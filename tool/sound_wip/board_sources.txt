@@ -1,0 +1,28 @@
+Wolf howls with rev -> SSE_Library_ANIMALS/DOG WILD/ANMLWdog_Wolf howls with reverb_CS_USC.flac -> ANMLWdog-Wolf-howls-with-reverb-CS-USC.flac
+G12-13-Dog Howl -> GOLD_TAPE_12_Animals/G12-13-Dog Howling.flac -> G12-13-Dog-Howling.flac
+R01-12-Hound -> Red_Library_Animals_Dogs/R01-12-Hound Dog Baying and Howling.flac -> R01-12-Hound-Dog-Baying-and-Howling.flac
+R01-27-Great -> Red_Library_Animals_Birds/R01-27-Great Horned Owl Hoot.flac -> R01-27-Great-Horned-Owl-Hoot.flac
+R01-26-Crickets -> Red_Library_Animals_Misc/R01-26-Crickets Chirping at Night.flac -> R01-26-Crickets-Chirping-at-Night.flac
+R01-48- -> Red_Library_Animals_Misc/R01-48-Steady Cricket Chirps.flac -> R01-48-Steady-Cricket-Chirps.flac
+R01-49- -> Red_Library_Animals_Misc/R01-49-Crisp Crickets.flac -> R01-49-Crisp-Crickets.flac
+R09-15-Creaky -> Red_Library_Creaks/R09-15-Creaky Door.flac -> R09-15-Creaky-Door.flac
+R09-16-Long -> Red_Library_Creaks/R09-16-Long Door Squeak.flac -> R09-16-Long-Door-Squeak.flac
+R26-05-Very -> Red_Library_Creaks/R26-05-Very Large Door Creaks.flac -> R26-05-Very-Large-Door-Creaks.flac
+R16-11-Snare -> Red_Library_Music/R16-11-Snare Drum Roll.flac -> R16-11-Snare-Drum-Roll.flac
+R19-54- -> Red_Library_Music/R19-54-Mystery Violin Music.flac -> R19-54-Mystery-Violin-Music.flac
+G19-15- -> GOLD_TAPE_19_20_Bells_Buzzers/G19-15-Single Clock Tower Hits.flac -> G19-15-Single-Clock-Tower-Hits.flac
+G20-07- -> GOLD_TAPE_19_20_Bells_Buzzers/G20-07-Church Bell.flac -> G20-07-Church-Bell.flac
+G19-13- -> GOLD_TAPE_19_20_Bells_Buzzers/G19-13-Large Clock Tower Bell.flac -> G19-13-Large-Clock-Tower-Bell.flac
+G29-58- -> GOLD_TAPE_28_29_30_Crowds/G29-58-Woman Gasps in Surprise.flac -> G29-58-Woman-Gasps-in-Surprise.flac
+R27-20- -> Red_Library_Crowds_Indoor_2/R27-20-Small Crowd Gasps.flac -> R27-20-Small-Crowd-Gasps.flac
+R25-05- -> Red_Library_Crowds_Indoor_2/R25-05-Crowd Murmurs and Gasps in Courtroom.flac -> R25-05-Crowd-Murmurs-and-Gasps-in-Courtroom.flac
+Horrified crowd -> SSE_Library_CROWDS/REACTION/CRWDReac_Horrified crowd reaction; exterior_CS_USC.flac -> CRWDReac-Horrified-crowd-reaction-exterior-CS-USC.flac
+R08-34- -> Red_Library_Crowds_Men/R08-34-Men Booing.flac -> R08-34-Men-Booing.flac
+R07-20- -> Red_Library_Crowds_Indoor_2/R07-20-Chorus of Boos.flac -> R07-20-Chorus-of-Boos.flac
+R07-17- -> Red_Library_Crowds_Indoor_2/R07-17-Up Close Boos.flac -> R07-17-Up-Close-Boos.flac
+G28-35- -> GOLD_TAPE_28_29_30_Crowds/G28-35-Crowd Booing.flac -> G28-35-Crowd-Booing.flac
+R21-51- -> Red_Library_Bells_Horns_Whistles/R21-51-Slide Whistle.flac -> R21-51-Slide-Whistle.flac
+oohs; ahh -> SSE_Library_CROWDS/REACTION/CRWDReac_Crowd reactions; oohs; ahh; cheering; laughing;_CS_USC.flac -> CRWDReac-Crowd-reactions-oohs-ahh-cheering-laughing-CS-USC.flac
+R05-02- -> Red_Library_Music/R05-02-Gong Hit.flac -> R05-02-Gong-Hit.flac
+R17-07- -> Red_Library_Music/R17-07-Snare Drum.flac -> R17-07-Snare-Drum.flac
+G12-24- -> GOLD_TAPE_12_Animals/G12-24-Rooster Crow.flac -> G12-24-Rooster-Crow.flac
