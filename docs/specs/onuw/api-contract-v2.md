@@ -107,8 +107,8 @@ nothing stored), equal a new choose, higher `400`.
 **A tapped card counts.** `{"action_type": "pick", "picks", "chosen", "stage", "asked"}` (`asked` required) tells the
 server what is tapped, before the `choose`: `200 {"status": "picked", "picks"}`; `[]` takes it back. The newest by
 `asked` is kept, unread, and the close reads it as the choose it would have been (a phone gone too; in window 1 a
-tapped look is copied and its follow-up is the default). Incomplete, it is a timeout. A `choose` replaces it, whatever
-its `asked` (its second copy, section 9: only one not newer); a pick after it is `409 already_chosen`. Until the
+tapped look is copied and its follow-up is the default). Incomplete, it is a timeout. A `choose` replaces it
+(one that carries `asked`: only a card not newer, section 9); a pick after it is `409 already_chosen`. Until the
 close it is no choose: no event, no count, no sign of life, no earlier close.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
@@ -203,25 +203,27 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
-made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
-same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
+**A late request (`asked`).** A settings `PATCH`, `practice`, `vote`, `ready` and a night `choose` may, and a night
+`pick` must, carry `asked`: when the tap was made, by that phone's own clock, always rising. The server compares it
+only with the highest `asked` it judged for the same thing (in a game: and stage; a `pick` or `choose`: and `chosen`,
+a `choose` only with the picks) from the same player, also one that changed nothing (not one refused for another
 reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
-gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
-send it again above `newest` (the app does, once), as a player's second phone with a clock behind must.
+gets the same answer. One that is no whole number from 0 to 2^53 - 1 is `400 bad_request`. The app sends it with every
+`vote` and `ready`. A phone whose NEWEST tap is answered stale may send it again above `newest` (the app does, once),
+as a player's second phone with a clock behind must.
 
 **A second copy, as a plain request.** A browser may hang every request on a dead line, so three routes, `vote`,
 `ready` and the night `action`, also take the same tap as a "simple" cross-origin POST, which gets a line of its own:
 `Content-Type: text/plain`, no `Authorization` header, body `{"key": "<access key>", "body": {<the tap's own body>}}`,
 1024 bytes at most. The key is judged as the header is, with the same `401`s; a cookie counts for nothing. The answer
-is the tap's own: a copy of a tap already taken is a resend (above). `asked` is required, for a `choose` too
-(`400` without), and is the first copy's own number. An older copy never wins: `409 stale_request`, a `choose` older
-than the newest `pick` for its prompt included. `413`: too large, not read. With an `Authorization` header it is no
-second copy, and gets what `text/plain` gets everywhere (`415`). The answer carries
-`Access-Control-Allow-Credentials: true` for an origin in `CORS_ALLOWED_ORIGINS`, but an unhandled `500` does not, nor
-does a server open to every origin (development, the harness). The server setting `SECOND_COPY` is off by default: no
-key is read then, `401`. Code: `backend/apps/core/second_copy.py`; tests: `backend/tests/onuw/test_second_copy_*.py`.
+is the tap's own: a copy of a tap already taken is a resend (above). `asked` is required, for a `choose` too (`400`
+without), and is the first copy's own number: whichever copy comes last, an older tap never wins. `413`: too large,
+not read. With an `Authorization` header it is no second copy, and gets what `text/plain` gets everywhere (`415`). The
+answer carries `Access-Control-Allow-Credentials: true` for an origin in `CORS_ALLOWED_ORIGINS`, but an unhandled
+`500` does not, nor does a server open to every origin (development, the harness). The server setting `SECOND_COPY` is
+off by default: no key is read then, `401`. Code: `backend/apps/core/second_copy.py`; tests:
+`backend/tests/onuw/test_second_copy_*.py`.
 
 **A request every phone has given up on.** The app waits 20 s in a browser, 10 s on Android; the server's number
 follows the longest: 18.5 s since the request arrived (`backend/tests/core/test_too_late.py` ties them). Only

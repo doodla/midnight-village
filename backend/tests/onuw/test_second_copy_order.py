@@ -252,17 +252,17 @@ def test_every_order_of_two_tapped_cards_leaves_the_newer(open_night, order) -> 
     assert night.role_of("robber").current_role == "Werewolf"
 
 
-def test_an_old_choices_copy_does_not_replace_a_card_tapped_after_it(
-    open_night,
+@pytest.mark.parametrize("road", ROADS)
+def test_an_old_choice_does_not_replace_a_card_tapped_after_it(
+    open_night, road
 ) -> None:
-    """A choose replaces a tapped card whatever its ``asked``, by the usual road. Its
-    copy may come much later, so here a card tapped after it stands."""
+    """Its first copy too, crawling out of the dead line last."""
     night = open_night()
     older = {**choose_body(night, "robber", [player(night, "seer")]), "asked": 1000}
     pick(night, "robber", [player(night, "wolf")], 2000)
     before = snapshot(night)
 
-    late = copy_of(night, "robber", ACTION, older)
+    late = road(night, "robber", ACTION, older)
 
     assert late.status_code == 409
     assert late.json() == stale(2000)
@@ -271,15 +271,56 @@ def test_an_old_choices_copy_does_not_replace_a_card_tapped_after_it(
     assert night.role_of("robber").current_role == "Werewolf"
 
 
+def test_a_choice_without_asked_replaces_any_tapped_card(open_night) -> None:
+    night = open_night()
+    pick(night, "robber", [player(night, "wolf")], 2**53 - 1)
+    choice = choose_body(night, "robber", [player(night, "seer")])
+    assert "asked" not in choice
+
+    assert told(first_of(night, "robber", ACTION, choice)) == (200, None)
+
+    close(night, "host")
+    assert night.role_of("robber").current_role == "Seer"
+
+
+@pytest.mark.parametrize("road", ROADS)
+def test_a_phone_whose_clock_is_behind_chooses_above_newest(open_night, road) -> None:
+    """A player's second phone: its newest tap is older than the first phone's card."""
+    night = open_night()
+    pick(night, "robber", [player(night, "wolf")], 5000)
+    choice = choose_body(night, "robber", [player(night, "seer")])
+    lost = road(night, "robber", ACTION, {**choice, "asked": 1000})
+    assert lost.status_code == 409
+
+    again = {**choice, "asked": lost.json()["newest"] + 1}
+
+    assert told(road(night, "robber", ACTION, again)) == (200, None)
+    close(night, "host")
+    assert night.role_of("robber").current_role == "Seer"
+
+
+@pytest.mark.parametrize("road", ROADS)
+@pytest.mark.parametrize("bad", [None, True, -1, "7", 1.5, 2**53])
+def test_a_choice_whose_asked_cannot_be_read_is_refused(open_night, road, bad) -> None:
+    night = open_night()
+    choice = choose_body(night, "robber", [player(night, "seer")])
+
+    refused = road(night, "robber", ACTION, {**choice, "asked": bad})
+
+    assert told(refused) == (400, "bad_request")
+    assert night.role_of("robber").has_acted is False
+
+
+@pytest.mark.parametrize("road", ROADS)
 @pytest.mark.parametrize("asked", [2000, 2001])
-def test_a_choices_copy_not_older_than_the_tapped_card_is_taken(
-    open_night, asked
+def test_a_choice_not_older_than_the_tapped_card_is_taken(
+    open_night, asked, road
 ) -> None:
     night = open_night()
     pick(night, "robber", [player(night, "wolf")], 2000)
     choice = choose_body(night, "robber", [player(night, "seer")])
 
-    taken = copy_of(night, "robber", ACTION, {**choice, "asked": asked})
+    taken = road(night, "robber", ACTION, {**choice, "asked": asked})
 
     assert told(taken) == (200, None)
     after = pick(night, "robber", [player(night, "wolf")], 3000, chosen=0)

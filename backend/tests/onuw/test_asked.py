@@ -510,15 +510,20 @@ class TestAGivenVoteRepeated:
         assert night.refresh().phase == Phase.VOTING
 
 
-def test_choose_and_the_results_ack_ignore_asked(make_table) -> None:
-    """Only the vote and ready lanes read ``asked``: a choose or a night-results
-    ack carrying one is answered as without, and stores no entry."""
+def test_a_choose_and_the_results_ack_store_no_asked(make_table) -> None:
+    """A choose's ``asked`` is judged against the tapped cards alone (refused when it
+    cannot be read), a night-results ack's not at all; neither stores an entry."""
     night = make_table()
     night.start()
     game = Game.objects.get(id=night.game.id)
-    body = staged(
-        night,
-        {"action_type": "choose", "picks": [], "chosen": 0, "asked": "ignored"},
-    )
-    assert send(night, "seer", "onuw:night-action", body).status_code == 200
+    body = staged(night, {"action_type": "choose", "picks": [], "chosen": 0})
+
+    unread = send(night, "seer", "onuw:night-action", {**body, "asked": "unread"})
+    assert (unread.status_code, unread.json()["code"]) == (400, "bad_request")
+    assert night.role_of("seer").has_acted is False
+    taken = send(night, "seer", "onuw:night-action", {**body, "asked": 1})
+    assert taken.status_code == 200
+    seen = {"seen": 0, "asked": "ignored"}
+    assert send(night, "seer", "onuw:night-results-seen", seen).status_code == 200
+
     assert game.player_roles.filter(asked={}).count() == len(NAMES)

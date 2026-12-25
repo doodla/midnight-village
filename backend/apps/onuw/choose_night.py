@@ -117,9 +117,9 @@ def submit_choose(
     nothing stored; it gets the answer the first one did. Equal = a new choose.
     Higher = 400.
 
-    ``asked`` is given only for a second copy (``apps.core.second_copy``): a card tapped
-    after it (a ``pick`` with a greater ``asked`` for the same prompt) stands, and the
-    copy raises ``StaleRequestError``. Without it a choose replaces any pick.
+    ``asked`` (when the phone was tapped, if it said): a card tapped after it (a ``pick``
+    with a greater ``asked`` for the same prompt) stands, and the choose raises
+    ``StaleRequestError``. Without it a choose replaces any pick.
 
     The choose is ONE transaction (``_take_choose``), Game lock then the player's
     row. The answer is read AFTER it commits, outside the lock (other phones are not

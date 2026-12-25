@@ -61,15 +61,18 @@ class NightActionView(TakesSecondCopy):
         than the stored count): the caller's own results as ``GET /me/`` lists them
         now (a result already settled at the choose among them) and what the
         prompt still expects. The only refusals are ``wrong_stage`` (409),
-        ``already_chosen`` (409) and ``bad_request`` (400), none of them depending
-        on the caller's role. What the picks MEAN is the server's business
-        (``choose_night``).
+        ``already_chosen`` (409), ``stale_request`` (409, below) and ``bad_request``
+        (400), none of them depending on the caller's role. What the picks MEAN is the
+        server's business (``choose_night``).
 
         ``"action_type": "pick"`` with the same keys and a required ``asked`` tells
         the server which cards are tapped and not confirmed: they count if the window
         closes on them. The answer is ``{"status": "picked", "picks": [...]}``; a tap
         older than the newest one judged gets 409 ``stale_request``, and once the
-        prompt has had its choose 409 ``already_chosen``. Nobody else is told."""
+        prompt has had its choose 409 ``already_chosen``. Nobody else is told.
+
+        A choose may carry ``asked``: older than the newest tapped card of its prompt,
+        it gets the same 409 ``stale_request``. Without it, it replaces any card."""
         try:
             game = Game.objects.get(id=game_id)
         except Game.DoesNotExist, ValueError, ValidationError:
@@ -86,10 +89,7 @@ class NightActionView(TakesSecondCopy):
         # can always be told from a new choose.
         if type(answered) is not int or answered < 0:
             return _bad_request("chosen is required (the prompt's chosen).")
-        # A choose is ordered by ``chosen`` and its ``asked`` is not read, but for a
-        # second copy's, which may come after a card tapped later.
-        judged = action == "pick" or self.door is not None
-        asked, refusal = ask.read(body) if judged else (None, None)
+        asked, refusal = ask.read(body)
         if refusal is not None:
             return refusal
         if action == "pick" and asked is None:

@@ -60,7 +60,10 @@ def phone(night: Night, who: str, body: dict[str, Any]) -> Callable[[], Any]:
 
 
 def confirm_body(night: Night, who: str, picks: list) -> dict[str, Any]:
-    return {**pick_body(night, who, picks), "action_type": "choose"}
+    """As the app sends it: with no ``asked``."""
+    body = {**pick_body(night, who, picks), "action_type": "choose"}
+    del body["asked"]
+    return body
 
 
 @pytest.mark.parametrize("_round", ROUNDS)
@@ -78,6 +81,27 @@ def test_a_confirm_stands_beside_a_pick(open_night, _round) -> None:
     assert "pick_2" not in night.role_of("robber").night_action_data
     close(night, "host")
     assert night.role_of("robber").current_role == "Seer"
+
+
+@pytest.mark.parametrize("_round", ROUNDS)
+def test_an_older_confirm_that_says_when_it_was_tapped_beside_a_pick(
+    open_night, _round
+) -> None:
+    """The first to arrive decides: the confirm is final, or the newer card stands."""
+    night = open_night()
+    tapped = pick_body(night, "robber", [player(night, "wolf")], 9000)
+    confirm = confirm_body(night, "robber", [player(night, "seer")])
+
+    picked, confirmed = together(
+        phone(night, "robber", tapped),
+        phone(night, "robber", {**confirm, "asked": 1000}),
+    )
+
+    close(night, "host")
+    assert (picked, confirmed, night.role_of("robber").current_role) in (
+        ((409, "already_chosen"), (200, None), "Seer"),
+        ((200, None), (409, "stale_request"), "Werewolf"),
+    )
 
 
 @pytest.mark.parametrize("_round", ROUNDS)

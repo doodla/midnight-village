@@ -11,7 +11,8 @@ thing (a lane), kept as an entry ``[scope, asked]``:
 - a lobby settings key or practice: ``Lobby.asked[key] = [user_id, asked]``;
 - a game lane (``vote``, ``ready``): ``PlayerRole.asked[lane] = [stage, asked]``;
 - a night card tapped and not confirmed: ``PlayerRole.asked["pick"] = [[stage, chosen],
-  asked]``, a lane per prompt.
+  asked]``, a lane per prompt. A choose that carries ``asked`` is compared with it and
+  not noted: once taken, it is final for its prompt.
 
 ``PlayerRole.asked["gone"]`` is no lane of taps: the drop the table was told of
 (``apps/onuw/readiness.GONE_TOLD``); nor is ``["read"]``: the stamp of a phone heard
