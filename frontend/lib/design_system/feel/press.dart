@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 import 'control_taps.dart';
+import 'foot_guard.dart';
 import 'press_layer.dart';
 import 'press_paint.dart';
 
@@ -65,6 +66,7 @@ class Pressable extends StatefulWidget {
     this.enabled = true,
     this.holds = false,
     this.held = false,
+    this.always = false,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -86,6 +88,10 @@ class Pressable extends StatefulWidget {
   /// Down without a finger, until this ends.
   final bool held;
 
+  /// No press of it is a mistake as the screen changes ([FootGuard]): it is
+  /// in the same place on every screen, or shows a secret while it is held.
+  final bool always;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -101,6 +107,7 @@ class _PressableState extends State<Pressable>
   /// The finger that pressed (the first one down; others are ignored), and
   /// where on the screen it landed.
   int? _pointer;
+  late final FootGuard? _guard = FootGuardScope.of(context);
   Offset _from = Offset.zero;
 
   /// Reduce motion: which down the next frame draws, and whether the lift
@@ -151,6 +158,7 @@ class _PressableState extends State<Pressable>
     if (_pointer != null || widget.held) return;
     _pointer = event.pointer;
     _from = event.position;
+    if (!widget.holds && !widget.always) _guard?.pressing.add(event.pointer);
     if (_reduced) {
       _press.value = 1;
       _drawn = false;
@@ -190,7 +198,7 @@ class _PressableState extends State<Pressable>
   }
 
   void _release() {
-    _pointer = null;
+    _letGo();
     if (!mounted) return;
     if (_reduced) {
       // Down and up before a frame: the frame still draws it down.
@@ -225,8 +233,13 @@ class _PressableState extends State<Pressable>
     }
   }
 
-  void _stayDown() {
+  void _letGo() {
+    _guard?.pressing.remove(_pointer);
     _pointer = null;
+  }
+
+  void _stayDown() {
+    _letGo();
     _liftKept = false;
     if (_reduced || _press.value == 1) {
       _press.value = 1; // Down already: nothing left to run.
@@ -237,6 +250,7 @@ class _PressableState extends State<Pressable>
 
   @override
   void dispose() {
+    _guard?.pressing.remove(_pointer);
     _press.dispose();
     super.dispose();
   }
@@ -244,12 +258,16 @@ class _PressableState extends State<Pressable>
   @override
   Widget build(BuildContext context) => PressLayer(
     press: _press,
-    child: Listener(
-      onPointerDown: _down,
-      onPointerMove: _move,
-      onPointerUp: _end,
-      onPointerCancel: _end,
-      child: widget.builder(context, _press.view, widget.child),
+    child: ButtonMark(
+      guard: _guard,
+      takes: widget.enabled && !widget.holds && !widget.always,
+      child: Listener(
+        onPointerDown: _down,
+        onPointerMove: _move,
+        onPointerUp: _end,
+        onPointerCancel: _end,
+        child: widget.builder(context, _press.view, widget.child),
+      ),
     ),
   );
 }

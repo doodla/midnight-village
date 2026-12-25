@@ -1,17 +1,17 @@
 import 'package:flutter/rendering.dart';
-import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
-import 'package:midnight_village/design_system/primitives/sky_stage.dart';
-import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
+import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
@@ -97,13 +97,15 @@ bool _reaches(WidgetTester tester, Finder found, Offset at) {
   return hit.path.any((entry) => entry.target == box);
 }
 
+/// A sleeper: whom the night told something has their night card over the talk
+/// from its first frame (its own touches: night_result_at_dawn_test.dart).
 Future<ShellSetup> _atNight(WidgetTester tester, {bool still = false}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final s = await ShellSetup.pump(
     tester,
-    recordedMe('me_choose_prompt_seer'),
+    recordedMe('me_choose_prompt_villager'),
     learned: const {Cue.hold, Cue.myNight},
     disableAnimations: still,
     before: (s) => s.answerNightResultsSeen(),
@@ -126,7 +128,7 @@ Future<int> _dawn(
       : null;
   s
     ..answerPost('/ready/', 'game/ready_talk')
-    ..answerMe(recordedMe('me_discussion_choose_seer'))
+    ..answerMe(recordedMe('me_discussion_choose_villager'))
     ..resume();
   final first = held == null ? find.byType(TalkScreen) : find.byType(TalkWait);
   for (var i = 0; i < 40 && first.evaluate().isEmpty; i++) {

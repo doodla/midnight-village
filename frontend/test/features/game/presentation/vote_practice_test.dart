@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
@@ -10,9 +10,9 @@ import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/sheet_data.dart' show recordedMe;
-import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart' show voteRow;
 
 // 09 at a table with practice players (`http/game/me_voting_practice`,

@@ -1,15 +1,13 @@
 import 'dart:math' as math;
 
-import '../../../helpers/finger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
-import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
@@ -23,15 +21,17 @@ import 'package:midnight_village/features/game/presentation/shell/night_screen.d
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/sample_sets.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/said.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
-import '../../../helpers/said.dart';
 
 PrimaryButton _plaque(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton).last);

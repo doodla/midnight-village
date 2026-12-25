@@ -17,21 +17,21 @@
 // card on another or on the slip, the story inside its room (scrolling where
 // it must, its end coming into view whole), never on the note.
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
-import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -40,8 +40,8 @@ import 'package:midnight_village/features/game/presentation/shell/talk_square.da
 import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/fit_checks.dart';
 import '../../../helpers/pump_skinned.dart';
-import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/sheet/night_record.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/sheet/story_samples.dart';
 import '../../../helpers/truncated_text.dart';
 

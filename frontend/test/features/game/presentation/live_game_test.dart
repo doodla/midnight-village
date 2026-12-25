@@ -9,16 +9,16 @@ import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/live_game.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
+import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/sample_sets.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/game_events.dart';
-import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/live_game_setup.dart';
-import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
-import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
+import '../../../helpers/mock_http_client.dart';
 
 /// What `/me/table/` answers while [me]'s game runs.
 TableView tableDuring(GameMe me) => TableView.fromMyTable(

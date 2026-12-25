@@ -3,13 +3,13 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
@@ -307,7 +307,7 @@ void main() {
       (
         'asleep in the first turn',
         'me_choose_prompt_window1_sleeper',
-        CommonCopy.nightTitle,
+        NightCopy.nightFalls,
       ),
     ]) {
       testWidgets('at 0 for a phone $who', (tester) async {
@@ -354,9 +354,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('on a board kept for its result once the table has moved on', (
-      tester,
-    ) async {
+    testWidgets('once the table has moved on', (tester) async {
       final s = await _night(tester, 'me_choose_prompt_robber');
       await _pick(tester, 'Ana');
       expect(_title(_alone), findsOneWidget);
@@ -372,8 +370,11 @@ void main() {
         ..ws.addServerEvent(GameEvents.ownView(talk))
         ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
       await s.settle(tester);
-      expect(find.byType(HeldFace), findsOneWidget);
-      expect(find.byType(NightBoard), findsOneWidget);
+      _noLine();
+      await tester.pump(const Duration(seconds: 3));
+      await s.settle(tester);
+      expect(find.byType(NightBoard), findsNothing);
+      expect(find.byType(TalkScreen), findsOneWidget);
       _noLine();
       await s.close(tester);
     });

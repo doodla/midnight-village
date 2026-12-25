@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import '../../../helpers/finger.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +22,7 @@ import 'package:midnight_village/features/lobby/presentation/deck_screen.dart'
     show minSeats;
 
 import '../../../helpers/component_sheet.dart' show holdDown;
+import '../../../helpers/finger.dart';
 import '../../../helpers/screen_sweep.dart' show sweepScales, sweepSizes;
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';

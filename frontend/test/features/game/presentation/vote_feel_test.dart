@@ -1,14 +1,13 @@
-import '../../../helpers/finger.dart';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/haptics.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/paper_seal.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
@@ -25,10 +24,11 @@ import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/finger.dart';
 import '../../../helpers/painted_text.dart' show contrast;
 import '../../../helpers/pump_skinned.dart';
-import '../../../helpers/shell_setup.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
+import '../../../helpers/shell_setup.dart';
 import '../../../helpers/truncated_text.dart';
 
 // 09 choosing and giving (feel.md, "The micro-interactions"): a finger on a slip sinks it

@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
@@ -17,8 +17,8 @@ import 'package:midnight_village/features/game/presentation/end/end_board_view.d
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
 import '../../../helpers/end_board_pump.dart';
-import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/outcome_samples.dart';
 
 // What happened, on the board (docs/specs/frontend/end-board.md, section 8):
 // the scrap starts the night and becomes the way back; every card turns to

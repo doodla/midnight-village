@@ -1,18 +1,17 @@
-import '../../../helpers/finger.dart';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/clock_banner.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/busy_glow.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
+import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/waiting_sign.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
-import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
@@ -21,10 +20,11 @@ import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
-import '../../../helpers/shell_setup.dart';
 import '../../../helpers/said.dart';
+import '../../../helpers/shell_setup.dart';
 
 // What the phone shows while something is on its way (issue 10): a tapped
 // control answers in its own frame and is not live again until the screen it

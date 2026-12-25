@@ -9,9 +9,9 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_rows.dart';
 
-import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/component_sheet.dart' show holdAndLetGo;
 import '../../../helpers/finger.dart';
+import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
 
 const _upright = Size(390, 844);

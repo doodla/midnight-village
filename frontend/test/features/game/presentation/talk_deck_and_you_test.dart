@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
 import 'package:midnight_village/design_system/primitives/you_tag.dart';
@@ -11,10 +11,10 @@ import 'package:midnight_village/features/game/domain/game_me.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/component_sheet.dart' show learnedOverrides;
+import '../../../helpers/finger.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/table_setup.dart';
-import '../../../helpers/finger.dart';
 
 // Two findings of the cold read on the real screens: the talk's deck was a
 // row of tiny unnamed cards nobody read as the deck, and nothing on 02 said

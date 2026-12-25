@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -19,12 +19,12 @@ import 'package:midnight_village/features/game/presentation/shell/waits.dart'
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/outcome_samples.dart';
-import '../../../helpers/shell_setup.dart';
-import '../../../helpers/finger.dart';
 import '../../../helpers/said.dart';
+import '../../../helpers/shell_setup.dart';
 
 // The results phase through the real shell: the end board in place of 10 and
 // 11. A phone that opens at the results gets the settled board; one that was

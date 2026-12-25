@@ -5,9 +5,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/feel/knock.dart';
+import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
@@ -160,6 +163,29 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  testWidgets('08: knocked for with their card open in the hand: the button '
+      'nods, nothing buzzes, the card stays', (tester) async {
+    final felt = _buzzes(tester);
+    final shell = await ShellSetup.pump(
+      tester,
+      _waitsFor([_ana], vote: false, mineGiven: false),
+      learned: Cue.values.toSet(),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    shell.answerNightResultsSeen();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(HoldToReveal).first),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(NightStoryView), findsOneWidget);
+    shell.ws.addServerEvent(_heard(_ana));
+    expect(await _movedSoon(tester, find.byType(KnockNod)), isTrue);
+    expect(felt, isEmpty);
+    expect(find.byType(NightStoryView), findsOneWidget);
+    await finger.up();
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   for (final (sample, status) in [
     ('game/knock_not_sent', 200),

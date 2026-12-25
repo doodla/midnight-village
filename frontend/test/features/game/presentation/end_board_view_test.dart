@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
-import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
+import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
@@ -21,10 +21,10 @@ import 'package:midnight_village/features/game/presentation/end/end_foot.dart';
 import 'package:midnight_village/features/game/presentation/end/end_own_line.dart';
 
 import '../../../helpers/end_board_plans.dart';
-import '../../../helpers/outcome_samples.dart';
-import '../../../helpers/truncated_text.dart';
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/outcome_samples.dart';
+import '../../../helpers/truncated_text.dart';
 
 // The static end board on the real fonts (the sweep of every sample, phone and
 // text size is the screen sweep (`end_board_pages.dart`)): the banner in at most three

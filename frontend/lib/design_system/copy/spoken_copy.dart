@@ -23,6 +23,9 @@ abstract final class SpokenCopy {
   /// What a tap on that name does, once it is the last one (08, 09).
   static const knock = Words._('knock');
 
+  /// The hourglass in the button's place on 06, while the Doppelganger looks.
+  static const wait = Words._('Wait');
+
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
 

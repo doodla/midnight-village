@@ -111,9 +111,17 @@ class KnockTurn extends StatelessWidget {
 /// twice, the second time less; never under their finger. A knock is the
 /// day's, whatever the sky over it ([OpenDay]).
 class KnockNod extends StatelessWidget {
-  const KnockNod({super.key, required this.knocks, required this.child});
+  const KnockNod({
+    super.key,
+    required this.knocks,
+    this.cardOpen = false,
+    required this.child,
+  });
 
   final int knocks;
+
+  /// Their card is open in their hand: the button nods alone.
+  final bool cardOpen;
   final Widget child;
 
   static const _deep = Space.sm;
@@ -122,6 +130,7 @@ class KnockNod extends StatelessWidget {
   Widget build(BuildContext context) => OpenDay(
     child: _Buzz(
       knocks: knocks,
+      silent: cardOpen,
       child: _OnceAKnock(
         knocks: knocks,
         over: Motion.scene,
@@ -139,9 +148,14 @@ class KnockNod extends StatelessWidget {
 }
 
 class _Buzz extends StatefulWidget {
-  const _Buzz({required this.knocks, required this.child});
+  const _Buzz({
+    required this.knocks,
+    required this.silent,
+    required this.child,
+  });
 
   final int knocks;
+  final bool silent;
   final Widget child;
 
   @override
@@ -152,7 +166,7 @@ class _BuzzState extends State<_Buzz> {
   @override
   void didUpdateWidget(_Buzz old) {
     super.didUpdateWidget(old);
-    if (widget.knocks > old.knocks) Haptics.thud(context);
+    if (widget.knocks > old.knocks && !widget.silent) Haptics.thud(context);
   }
 
   @override

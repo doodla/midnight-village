@@ -16,9 +16,9 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/end_board_plans.dart' show endScreens;
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/end_links.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/truncated_text.dart';
-import '../../../helpers/finger.dart';
 
 // What happened, swept (docs/specs/frontend/end-board.md, section 8): at
 // every step of every recorded night, on three phones at three text sizes,

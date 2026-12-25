@@ -1,15 +1,15 @@
 import 'package:flutter/rendering.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/end_lantern.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
-import 'package:midnight_village/design_system/feel/sounds.dart';
 import 'package:midnight_village/features/game/domain/end_reveal.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -19,8 +19,8 @@ import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
 import '../../../../test_screens/end_board_pages.dart' show endTen;
 import '../../../../test_screens/reading_floor.dart';
 import '../../../helpers/end_board_pump.dart';
-import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/outcome_samples.dart';
 
 // The end board's reveal on a fake clock (docs/specs/frontend/end-board.md,
 // section 8; the timeline itself is end_reveal_test.dart in domain/): each

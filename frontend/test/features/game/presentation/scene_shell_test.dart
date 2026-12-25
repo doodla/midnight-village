@@ -1,22 +1,21 @@
-import '../../../helpers/finger.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/sealed_note.dart';
-import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/part_mark.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
-import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
-import 'package:midnight_village/design_system/primitives/sky_stage.dart';
-import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
+import 'package:midnight_village/design_system/primitives/sky_stage.dart';
+import 'package:midnight_village/design_system/primitives/sound_board.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -24,10 +23,11 @@ import 'package:midnight_village/features/game/presentation/shell/night_screen.d
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/audio/fake_audio_backend.dart';
 import '../../../helpers/act_time.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/frame_pixels.dart';
 import '../../../helpers/mock_http_client.dart' show HeldReplies;
 import '../../../helpers/shell_setup.dart';

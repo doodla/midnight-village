@@ -5,11 +5,11 @@
 // `/me/` that tells the same night. A new text size or phone does lay it out
 // again.
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/night/story_plan.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/game_me.dart';

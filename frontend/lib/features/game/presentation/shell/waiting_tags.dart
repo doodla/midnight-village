@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/feel/press_paint.dart';
 import '../../../../design_system/layout/space.dart';
@@ -172,7 +173,7 @@ class TagPlanner {
 /// The [tag] of [seat]: once the table waits for them alone, a tap on it
 /// knocks ([Knock.askable]). It goes down under the finger at once; the
 /// hourglass turns when the table hears the knock. It looks no different.
-class KnockableTag extends StatelessWidget {
+class KnockableTag extends StatefulWidget {
   const KnockableTag({
     super.key,
     required this.me,
@@ -189,17 +190,32 @@ class KnockableTag extends StatelessWidget {
   final NameTag Function(VoidCallback? knock) tag;
 
   @override
+  State<KnockableTag> createState() => _KnockableTagState();
+}
+
+class _KnockableTagState extends State<KnockableTag> {
+  /// The table waits for them alone, or did until they were done too: a knock
+  /// may be on its way as the next stage comes.
+  var _last = false;
+
+  @override
   Widget build(BuildContext context) {
-    final knocks = onKnock != null && Knock.askable(me) == seat;
-    return Pressable(
-      enabled: knocks,
-      builder: (context, press, child) =>
-          PressSettle(press: press, child: child!),
-      child: GestureDetector(
-        behavior: knocks ? HitTestBehavior.opaque : null,
-        excludeFromSemantics: true,
-        onTap: knocks ? onKnock : null,
-        child: tag(knocks ? onKnock : null),
+    final onKnock = widget.onKnock;
+    final knocks = onKnock != null && Knock.askable(widget.me) == widget.seat;
+    final pending = widget.me.progress?.pending;
+    if (pending == null || pending.isNotEmpty) _last = knocks;
+    return TappedLast(
+      on: _last,
+      child: Pressable(
+        enabled: knocks,
+        builder: (context, press, child) =>
+            PressSettle(press: press, child: child!),
+        child: GestureDetector(
+          behavior: knocks ? HitTestBehavior.opaque : null,
+          excludeFromSemantics: true,
+          onTap: knocks ? onKnock : null,
+          child: widget.tag(knocks ? onKnock : null),
+        ),
       ),
     );
   }

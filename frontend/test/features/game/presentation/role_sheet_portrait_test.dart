@@ -1,17 +1,17 @@
-import '../../../helpers/finger.dart';
-import '../../../helpers/component_sheet.dart' show holdDown;
-import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
 import 'package:midnight_village/design_system/primitives/role_sheet_body.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 
+import '../../../helpers/component_sheet.dart' show holdDown;
+import '../../../helpers/finger.dart';
 import '../../../helpers/shell_setup.dart';
 
 // A sheet is a route above the table shell. In a game whose Werewolf is not
