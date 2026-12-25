@@ -169,6 +169,14 @@ final _you = <String, (NightPrompt, List<Object>)>{
   },
 };
 
+/// What a board of [prompt] asks for with nothing picked: its button, and the
+/// line at 0 (the app reads it from the prompt's shapes).
+(Words, Words) _asked(NightPrompt prompt) => switch (prompt.kind) {
+  'troublemaker' => (NightCopy.chooseTwo, NightCopy.momentTwo),
+  'seer' => (NightCopy.chooseCards, NightCopy.momentCards),
+  _ => (NightCopy.chooseNone, NightCopy.momentNone),
+};
+
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's asks them
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
@@ -177,7 +185,7 @@ List<Object> _buttons(NightPrompt prompt) => [
     NightCopy.whoIsWithYou,
     NightCopy.nothingToDo,
   ] else ...[
-    NightCopy.chooseNone,
+    _asked(prompt).$1,
     NightCopy.chooseMore,
     NightCopy.chosen,
   ],
@@ -564,7 +572,7 @@ final screens = <String, Screen>{
       for (final prompt in NightPrompt.values)
         if (prompt.instruction != NightCopy.noChoice)
           for (final (title, missing, label) in [
-            (NightCopy.momentLeft, NightCopy.momentNone, NightCopy.chooseNone),
+            (NightCopy.momentLeft, _asked(prompt).$2, _asked(prompt).$1),
             (NightCopy.momentLeft, NightCopy.momentMore, NightCopy.chooseMore),
             (NightCopy.momentLeft, null, prompt.go),
             (NightCopy.cardCounts, null, prompt.go),
