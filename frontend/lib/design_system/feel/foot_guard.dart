@@ -29,7 +29,7 @@ import '../layout/space.dart';
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
-class FootGuard {
+class FootGuard with WidgetsBindingObserver {
   /// How soon a change follows the tap that made it, at the most: the tap's
   /// own way to the server and back.
   static const _answers = Duration(seconds: 2);
@@ -40,15 +40,19 @@ class FootGuard {
   FootGuard() {
     _Fingers.listen();
     SchedulerBinding.instance.addTimingsCallback(_drawn);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   void dispose() {
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
-    _wakeUp.dispose();
+    WidgetsBinding.instance.removeObserver(this);
   }
 
   /// A phone that slept may come back with its clocks apart.
-  final _wakeUp = AppLifecycleListener(onResume: _Fingers.forget);
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _Fingers.forget();
+  }
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
