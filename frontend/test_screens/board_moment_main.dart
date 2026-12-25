@@ -19,7 +19,8 @@
 // comes ([_opensAt]), takes that finger's place: the run ends after it lifts.
 //
 // `window.mvLightTakes` is how many milliseconds the painted board's light moves
-// for from `light:start` on: moon, light and lantern. After it all stands still
+// for from `light:start` on: the moon, then the light, in which the lantern
+// begins to swing. After it all stands still
 // until a finger comes, and the hour after the night is taken in.
 //
 // `window.mvMoment` is 'loading', then 'ready' (every picture unpacked, the
@@ -99,7 +100,6 @@ Future<void> main() async {
   _moment = 'loading';
   _lightTakes =
       (BoardGround.moonGoes * BoardHour.night.lightFrom +
-              BoardHour.night.light +
               BoardGround.lanternSwings)
           .inMilliseconds;
   final asked = Uri.base.queryParameters;

@@ -17,12 +17,13 @@ import 'frame_shown.dart';
 /// painted cloth and the lamp on it. One widget that stays, whatever the
 /// hour.
 ///
-/// A new [hour] comes in three movements, one after the other: the moon goes
-/// to its place, the light changes, the lamp swings once and hangs still.
-/// Then nothing here runs. An hour says for itself how long its light takes
-/// ([BoardHour.light]) and when it begins, and a moon nobody sees move takes no
-/// time. With reduced motion it is one step; so is an hour that is not the next
-/// one, on a phone that comes late: it finds that hour standing there.
+/// A new [hour] comes in two movements, one after the other: the moon goes to
+/// its place, then the light changes, and with it the lamp swings once and
+/// hangs still. Then nothing here runs. An hour says for itself how long its
+/// light takes ([BoardHour.light]) and when it begins, and a moon nobody sees
+/// move takes no time. With reduced motion it is one step; so is an hour that
+/// is not the next one, on a phone that comes late: it finds that hour standing
+/// there.
 ///
 /// A picture that is lost is asked for again until it comes ([PictureReader]).
 /// The board comes up without one that is lost or never answers, and an hour
@@ -373,7 +374,10 @@ class _BoardGroundState extends State<BoardGround>
           if (turn != _turn) return;
           if (hour.lightFrom < 1) unawaited(_moon.forward());
         }
-        if (lights) await _light.forward().orCancel;
+        if (lights) {
+          unawaited(_swing.forward(from: 0));
+          await _light.forward().orCancel;
+        }
       } on TickerCanceled {
         return;
       }
@@ -391,7 +395,7 @@ class _BoardGroundState extends State<BoardGround>
     final free = letGoWhenGone(() => gone?.dispose());
     if (!still) {
       try {
-        await _swing.forward(from: 0).orCancel;
+        await _swing.forward(from: lights ? null : 0).orCancel;
       } on TickerCanceled {
         return;
       }

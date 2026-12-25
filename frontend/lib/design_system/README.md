@@ -38,7 +38,7 @@ its line out.
   with it for themselves: `just tap-hold` (a hold on the board is a part there too) and `frontend/tool/board_moment.py`.
 - One board for the evening: `BoardHost`, in `HomeGate` around its change of screens. It owns the ground, the hour and every picture. How a
   screen is laid on it:
-  1. The screen is one `BoardStage(hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
+  1. The screen is one `BoardStage(game:, hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
   2. `hour` is the hour it wants; null keeps the one there is, but for another `game`, which begins at dusk on the same board
      (`board_evening_test.dart`). While two stages change over, the arriving one decides.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
@@ -51,17 +51,33 @@ its line out.
      `HealTiming.firstRetry` without the slow ones.
      A stage is handed all the server tells: it keeps the widgets of a part and makes them anew only when what that part shows is another
      (`Kept`), and what a finger opens is a value only its own part listens to. `bold_rebuilds_test.dart` counts.
-  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
+  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces`, which every
+     part shares: `title` (`BoardTitlePlace`), the friends' cards and names, the center cards and their paper (`BoardTrio`), `hand` for
+     the open card, and `bands`.
   6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
   7. The lamp is part of the hour's light (`BoardHour.pictures`), whatever the line does. A lost line shows one thing: the paper "Try again"
      left of it, `LampWords` in `child`, which says a wait or a loss aloud too. Give it what hangs there (`taken`): it covers no card and
-     no name. Never a second lantern. The lamp's place, its ring and the paper's room are in `BoardShape`.
+     no name. Never a second lantern. The lamp's place is in `BoardBands`. Its words are written
+     as the names are (`TryAgain`), and its finger's place is larger than its paper.
   8. `onStill` comes when the light has changed and nothing moves: a movement of the stage's own begins then.
   9. In `TableShell` its stage is `onBoard`, so the change to it is `TableChanges.ontoBoard`.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
   a paper that is not here is plain. The board comes up without what is lost or hangs, and an hour waits for its own pictures.
-- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
+- The ground is one painting laid in bands (`BoardBands`): a short phone gives up cobbles first, then roof, for the cards; nothing in
+  it is squeezed.
+- `BoardPlaces` tries three places for "You" (beside the last friends, tucked up between them, on a row alone) and takes the one with
+  the largest cards. A center card is as large as a friend's, "You" hangs under the middle one, and "Center" hangs under the row or, where
+  it has no room, stays away. All three center cards are seen whole on every phone (`board_places_test.dart`).
+- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`). One name over 12 letters with a space
+  puts each such name on two lines, and the sign grows up over its card. The longest word sets the size: 14 at least, and only where no
+  card would have a place, or for one long word, down to 12. The viewer's own is blue, its round sign dark on bone (`BoardPaper`).
+- The open card stands high, over roofs and lamp, and leaves the center cards and "You" free at every size, the first names as well where
+  it can be read above them. On a low phone (320x568, 360x640) it cannot, and covers part of the first two rows' names. Its words follow the
+  reader's text size as far as its paper holds them whole; the portrait gives up height for them first.
+- An hour comes in two movements: the moon goes to its place, then the light changes and the lamp swings with it.
+- What stands still is not painted again (`board_paints_test.dart` counts): each picture that fades or moves has a layer of its own, and so
+  has what lies in a `LayoutBuilder`, which paints anew whenever anything in it is built.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
   What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
