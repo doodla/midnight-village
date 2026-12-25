@@ -483,6 +483,45 @@ void main() {
       expect(table.presses, ['next']);
     });
 
+    for (final after in [0, 100, 180, 220]) {
+      testWidgets('a tap answered soon, no picture of the change there yet: a '
+          'press $after ms after the new foot is built is let go', (
+        tester,
+      ) async {
+        final table = await _changed(
+          tester,
+          change: TableChanges.playAgain,
+          byHand: true,
+        );
+        await tester.pump(Motion.homeFoot + Motion.homeFootFor);
+        await tester.pump(_ms * after);
+        await _finger(
+          tester,
+          tester.getCenter(table.button),
+          landed: await _now(tester),
+        );
+        expect(table.presses, isEmpty);
+      });
+    }
+
+    testWidgets('a tap answered soon, a picture of the change there: the new '
+        'foot answers as it stands', (tester) async {
+      final table = await _changed(
+        tester,
+        change: TableChanges.playAgain,
+        byHand: true,
+      );
+      tells(tester, tester.binding.platformDispatcher.frameData.frameNumber);
+      await tester.pump(Motion.homeFoot + Motion.homeFootFor);
+      await tester.pump(_ms * 20);
+      await _finger(
+        tester,
+        tester.getCenter(table.button),
+        landed: await _now(tester),
+      );
+      expect(table.presses, ['next']);
+    });
+
     testWidgets('a tap answered soon but seen late: the half second starts '
         'at the picture', (tester) async {
       final table = await _changed(tester, byHand: true);

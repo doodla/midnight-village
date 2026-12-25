@@ -75,6 +75,11 @@ class FootGuard with WidgetsBindingObserver {
   /// arriving foot.
   Stopwatch? _began;
   Stopwatch? _seen;
+
+  /// The change's first frame, and whether the browser has told of any
+  /// picture of the change.
+  int? _beganFrame;
+  var _told = false;
   Duration? _sleeps;
 
   /// The change is the player's own tap, soon answered: it sleeps out the
@@ -162,6 +167,8 @@ class FootGuard with WidgetsBindingObserver {
     _frame = null;
     _glass = null;
     _began = null;
+    _beganFrame = null;
+    _told = false;
     _own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (_own) {
       false => Motion.footWakes,
@@ -175,7 +182,10 @@ class FootGuard with WidgetsBindingObserver {
     final binding = SchedulerBinding.instance;
     void drawn(Duration _) {
       if (arrival != _arrivals) return;
-      _began ??= _start();
+      if (_began == null) {
+        _began = _start();
+        _beganFrame = PlatformDispatcher.instance.frameData.frameNumber;
+      }
       footStands() ? _shown() : binding.addPostFrameCallback(drawn);
     }
 
@@ -205,6 +215,8 @@ class FootGuard with WidgetsBindingObserver {
 
   void _drawn(List<FrameTiming> frames) {
     tells = true;
+    final began = _beganFrame;
+    if (began != null && frames.last.frameNumber >= began) _told = true;
     final wanted = _frame;
     final seen = _seen;
     if (wanted == null || seen == null || _glass != null) return;
@@ -236,7 +248,9 @@ class FootGuard with WidgetsBindingObserver {
         return landed < glass + again;
       }
       // A browser that keeps up is not waited for.
-      return drawsBehind && tells && landed >= _soon && landed < _noWord;
+      final behind =
+          landed >= _soon || !_told && _began!.elapsed - _Fingers.late >= _soon;
+      return drawsBehind && tells && behind && landed < _noWord;
     }
     if (glass == null && drawsBehind && tells) return landed < _noWord;
     return landed - (glass ?? Duration.zero) < sleeps;
