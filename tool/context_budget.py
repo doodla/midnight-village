@@ -58,8 +58,7 @@ BRIEF_LIMIT = 10_000
 ROLE_LIMIT = 15_000
 SURFACE_LIMIT = 100_000
 # A skill is read whole, on top of a role's path, by the agent that calls it, and so are
-# its folder's other files (the sorter's rules). Each stays a small part of what
-# a cheap helper holds: pstack's originals are 600 to 850 tokens, ours under 750.
+# its folder's other files. Each stays a small part of what a cheap helper holds.
 SKILL_LIMIT = 1_000
 
 # Failures printed before "and N more" (one document on every path fails every role).

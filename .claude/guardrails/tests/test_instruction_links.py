@@ -83,7 +83,6 @@ class WhereTheDocumentSays(unittest.TestCase):
             "docs/design/feel.md",
             "frontend/dart_test.yaml",
             ".claude/skills/correct/SKILL.md",
-            ".claude/skills/no-comments/sorter.md",
         ):
             self.assertIn(must, files)
 
