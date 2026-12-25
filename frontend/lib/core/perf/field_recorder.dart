@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'breakage.dart';
 import 'perf.dart';
 import 'perf_records.dart';
 
@@ -69,6 +70,8 @@ class FieldRecorder implements PerfRecorder {
   final screens = <ScreenRecord>[];
   final frames = <String, FrameStats>{};
   final lostTaps = LostTaps();
+
+  final errors = Broken();
 
   /// The frames drawn while a change of screen moved, per declared change
   /// (`PhaseChange.name`): kept here, not sent (the server's summary has no
@@ -135,6 +138,7 @@ class FieldRecorder implements PerfRecorder {
     screens.clear();
     frames.clear();
     lostTaps.clear();
+    errors.byScreen.clear();
     moves.clear();
     _moving.clear();
     _down.clear();
@@ -305,6 +309,10 @@ class FieldRecorder implements PerfRecorder {
 
   @override
   void tapLanded(PlayerTap kind) => lostTaps.add(lostTaps.landed, kind);
+
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) =>
+      errors.add(_screen, where, what);
 
   void _answered(HttpRecord record) {
     _activity(record.doneAt!);

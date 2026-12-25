@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/breakage.dart';
 import 'package:midnight_village/core/perf/perf.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -21,6 +22,8 @@ final class _Throwing implements PerfRecorder {
   void tapLost(PlayerTap kind) => throw StateError('lost');
   @override
   void tapLanded(PlayerTap kind) => throw StateError('landed');
+  @override
+  void broke(BrokeWhere where, BrokeWhat what) => throw StateError('broke');
   @override
   void socketMessage(String url, Object? message) => throw StateError('m');
   @override

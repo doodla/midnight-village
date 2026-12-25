@@ -21,6 +21,11 @@ final _pages01 = <ScreenEntry>[
     frames: 1,
     sweep: SweepPlan.noMainAction(_opening),
   ),
+  // Any screen that broke.
+  ..._rebuilt('01-broken', null, {
+    '': const _NoMain(_broken, pumpBroken),
+    '-x2': const _NoMain(_broken, pumpBroken, scale: 2),
+  }),
   // What 01's taps look like while they are on their way and when they fail.
   ..._rebuilt('01-join', null, {
     '-starting': const _NoMain(_onItsWay, pumpJoinStarting),
@@ -66,6 +71,7 @@ final _pages01 = <ScreenEntry>[
   }),
 ];
 
+const _broken = 'a lost sign: its "Try again" is a scrap, not a plaque';
 const _atTheDoor = 'waiting for the next game: nothing to do';
 
 Future<void> _pumpDoorLongName(WidgetTester tester) =>

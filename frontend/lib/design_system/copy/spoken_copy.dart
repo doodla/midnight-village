@@ -9,6 +9,9 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// A screen that broke, beside its "Try again".
+  static const broke = Words._('Something broke');
+
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
   static const tryAgain = Template('Try again, {action}');

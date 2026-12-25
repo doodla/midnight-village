@@ -15,8 +15,8 @@ import 'perf.dart';
 /// taps "Play again", never a loop of empty timers while it animates. Leaving
 /// the end board first leaves it for the next send. It goes by
 /// `navigator.sendBeacon`, which the browser sends on its own, also as the
-/// tab goes. Nothing is sent when nothing was tapped or asked for, and
-/// nothing it does can throw into the app (`quietly`).
+/// tab goes. Nothing is sent when nothing was tapped or asked for and nothing
+/// broke, and nothing it does can throw into the app (`quietly`).
 class FieldBeacon {
   FieldBeacon({
     required this.recorder,
@@ -70,12 +70,13 @@ class FieldBeacon {
 
   /// The tab is being hidden (switched away, locked, closed). A phone locked
   /// and opened again while nothing but polls went out sends nothing: they
-  /// go with the next summary (phones lock often in a game). A failure or a
-  /// lost tap is worth sending by itself.
+  /// go with the next summary (phones lock often in a game). A failure, a
+  /// lost tap or an error is worth sending by itself.
   void hidden() => quietly(() {
     final something =
         recorder.taps.any((t) => t.done) ||
         recorder.lostTaps.lost.isNotEmpty ||
+        recorder.errors.byScreen.isNotEmpty ||
         recorder.requests.any(
           (q) =>
               q.doneAt != null && (!q.isPoll || q.unanswered || q.serverFailed),
@@ -87,7 +88,11 @@ class FieldBeacon {
   /// whether anything was sent.
   bool flush(String end) =>
       quietly(() {
-        if (recorder.taps.isEmpty && recorder.requests.isEmpty) return false;
+        if (recorder.taps.isEmpty &&
+            recorder.requests.isEmpty &&
+            recorder.errors.byScreen.isEmpty) {
+          return false;
+        }
         _environment ??= environment?.call();
         final summary = fieldSummaryJson(
           recorder,

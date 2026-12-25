@@ -2,6 +2,7 @@
 // own clock (ms since it opened), kinds and paths. Never a name, a role, a
 // card, a vote or anything a server answer says.
 
+import 'breakage.dart';
 import 'perf.dart';
 
 /// One touch on something that takes a tap, from the finger to the screen
@@ -189,6 +190,19 @@ class LostTaps {
     lost.clear();
     landed.clear();
   }
+}
+
+/// How often the app broke, by screen, then by where and what
+/// (`breakage.dart`): an error in every frame only counts up.
+class Broken {
+  final byScreen = <String, Map<String, int>>{};
+
+  void add(String screen, BrokeWhere where, BrokeWhat what) =>
+      (byScreen[screen] ??= {}).update(
+        '${where.name} ${what.name}',
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
 }
 
 /// A socket message (its kind only) or a change of the socket's state.

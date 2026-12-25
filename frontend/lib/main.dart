@@ -7,12 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
+import 'core/perf/breakage.dart';
 import 'core/perf/vercel_insights.dart';
 import 'core/storage/refused_storage.dart';
+import 'core/update/page_stub.dart'
+    if (dart.library.js_interop) 'core/update/page_web.dart';
 import 'core/web/start_done_stub.dart'
     if (dart.library.js_interop) 'core/web/start_done_web.dart';
 import 'design_system/feel/sounds.dart';
 import 'design_system/perf/field_start.dart';
+import 'design_system/primitives/broken_part.dart';
 import 'design_system/skin/card_back.dart';
 import 'design_system/skin/ground.dart';
 import 'design_system/skin/skin_id.dart';
@@ -23,7 +27,9 @@ import 'design_system/teach/learned_store.dart';
 import 'features/game/presentation/table_screen.dart';
 import 'features/lobby/presentation/last_seat.dart';
 
-Future<void> main() async {
+Future<void> main() async => hearBreakage(_start);
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   // A table's link is `<origin>/join/<code>`, with no `#` (nothing changes on
   // other platforms). The web host serves the app for it (`vercel.json`).
@@ -37,6 +43,7 @@ Future<void> main() async {
   );
   registerFontLicences();
   mindRefusedStorage();
+  drawBrokenParts(_startOver);
   // The field recorder: quiet on the live app (a summary per game to the
   // server); off in a local run and the tests.
   startPerfField();
@@ -64,6 +71,12 @@ Future<void> main() async {
         .whenComplete(Sounds.start),
   );
 }
+
+/// The app from its beginning, at the player's seat (`/me/table/`): the page
+/// again on the web, elsewhere everything it held let go of.
+void _startOver() => kIsWeb
+    ? unawaited(reloadPage())
+    : runApp(ProviderScope(key: UniqueKey(), child: const App()));
 
 /// The bundled fonts and their OFL licence texts (assets/fonts/).
 const _fontLicences = [
