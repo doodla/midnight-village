@@ -388,6 +388,14 @@ class _Grid extends StatelessWidget {
 
   static const _gap = Space.md;
 
+  /// The deck at the moment of a hold: a card is drawn again only when its own
+  /// count changes, so the deck it was drawn with may be an old one.
+  static Map<RoleId, int> _deckNow(BuildContext context) => context
+      .getInheritedWidgetOfExactType<_PageScope>()!
+      .state
+      .lobby
+      .tableCards;
+
   /// The widest role name as the grid sets it.
   static double _widestName(BuildContext context) => SetWords.widestOf(
     context,
@@ -418,7 +426,9 @@ class _Grid extends StatelessWidget {
                 onTap: () => onAdd(role),
                 // From this widget's own context: under the page's frame, so
                 // the sheet is lit and dressed as the page is.
-                onLongPress: () => unawaited(showRoleSheet(context, role)),
+                onLongPress: () => unawaited(
+                  showRoleSheet(context, role, deck: _deckNow(context)),
+                ),
                 onRemove: () => onRemove(role),
                 removeLabel: SpokenCopy.takeOut.fill({
                   'role': role.displayName,
@@ -432,19 +442,24 @@ class _Grid extends StatelessWidget {
 }
 
 /// 03b: the role text over the screen it was held on, and "Close" (never
-/// beside an action that changes the deck).
-Future<void> showRoleSheet(BuildContext context, RoleId role) =>
-    showSkinSheet<void>(
-      context,
-      builder: (sheet) => SheetScaffold.sized(
-        actions: [
-          const Spacer(),
-          // Quiet: the screen under the sheet keeps the one amber.
-          SheetClose(
-            label: RoleSheetCopy.close,
-            onPressed: () => Navigator.of(sheet).pop(),
-          ),
-        ],
-        builder: (room) => RoleSheetBody(role, room: room),
+/// beside an action that changes the deck). It says what the card will say in
+/// a game with [deck]; a role not in it yet is read as if it were added.
+Future<void> showRoleSheet(
+  BuildContext context,
+  RoleId role, {
+  required Map<RoleId, int> deck,
+}) => showSkinSheet<void>(
+  context,
+  builder: (sheet) => SheetScaffold.sized(
+    actions: [
+      const Spacer(),
+      // Quiet: the screen under the sheet keeps the one amber.
+      SheetClose(
+        label: RoleSheetCopy.close,
+        onPressed: () => Navigator.of(sheet).pop(),
       ),
-    );
+    ],
+    builder: (room) =>
+        RoleSheetBody(role, inGame: {...deck.keys, role}, room: room),
+  ),
+);

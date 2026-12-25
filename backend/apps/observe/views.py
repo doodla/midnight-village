@@ -37,7 +37,7 @@ from rest_framework.views import APIView
 
 from apps.core.throttles import ClientAddressThrottle
 
-from . import counts, report
+from . import counts, diary, report
 from .models import FieldSummary
 from .summary import RENDERERS, clean
 
@@ -47,6 +47,7 @@ KEEP_ROWS = 2_000
 DEFAULT_ROWS = 30
 MOST_ROWS = 60
 MOST_GROUPS = 12
+MOST_EVENINGS = 20
 KEY_HEADER = "HTTP_X_FIELD_REPORT_KEY"
 COMMIT_PREFIX = re.compile(r"^[0-9a-f]{1,40}$")
 
@@ -142,3 +143,22 @@ class ReportView(APIView):
         # (``counts.py``: a closed word and a number, no ids).
         built = report.build(rows[:last], groups)
         return Response({**built, "filter": only, "server": counts.totals()})
+
+
+class DiaryView(APIView):
+    """``GET /api/observe/diary/?last=N``: the newest N evenings (``diary.py``), behind
+    the same key as the report."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [FieldReportThrottle]
+
+    def get(self, request: Request) -> Response:
+        if not owner_asks(request):
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            last = int(request.query_params.get("last", 1))
+        except ValueError:
+            return Response({"code": "bad_request"}, status=status.HTTP_400_BAD_REQUEST)
+        kept = diary.evenings(max(1, min(last, MOST_EVENINGS)))
+        return Response({"evenings": kept})
