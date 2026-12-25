@@ -55,7 +55,9 @@ key is dealt as shown.
 
 Bounds: 2 taps in `lobby` (3 in `lobby3`, 1 in `try` and `converge`), 1 second-writer event, 1
 deal tap, 2 faults. Left out: the notifier going away, a deal that reached the server though its
-answer was lost (`TableSendings` sends it again), the host role coming back, the deck rules, how practice asks fold.
+answer was lost (`TableSendings` sends it again), the host role coming back, the deck rules, how practice asks fold,
+and a join that raises `seats` at a table full by its number: the model still calls `seats` a key only the host writes
+(`HostOnly`), so no rule here speaks for that join.
 
 ## Files
 

@@ -53,13 +53,19 @@ commit.
   `disconnect_grace_seconds`; a phone that opens no line in that time after sitting down turns false.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
+- **The table's number** (`settings.seats`; null or absent: an open table) is a target, not a lock. A person who joins
+  when that many are seated takes a practice player's seat; when there is none, they sit down all the same and `seats`
+  becomes the number now here. The answer and its one `lobby_update` carry it, with `deal.seats`, `seats_range` and
+  the automatic deck for one more; hand-chosen cards stay as they are and `deal` says how many are missing. `400
+  lobby_full` to a person means `max_players` are seated. Practice players never raise the number: past it they are
+  refused, `lobby_full`. Nobody's leaving lowers it. The host sets it by hand, never below the people here.
 - **A browser that keeps nothing** is a new guest after every reload. It says `"keeps_nothing": true` in `POST
   /lobbies/` and `POST /lobbies/<code>/join/`; left out, or anything else, means it keeps things, and is never refused.
   At a waiting table a guest who joins with the word gets the earliest seat that said it too, of a guest of the same
   name (whatever its case and spaces), whose phone is gone: its line closed, or silent or never opened for 40 s. Same place in the order,
-  same token, the host role if it was that seat's; its "Play again" mark is cleared. It needs no free seat. Otherwise
-  the join is an ordinary one, as is the second of two at once. The answer and what the table hears are an ordinary
-  join's (`host_changed` too if the host's seat moved, `player_left` on an end board still open). The old account is
+  same token, the host role if it was that seat's; its "Play again" mark is cleared. It needs no free seat and leaves
+  the table's number. Otherwise the join is an ordinary one, as is the second of two at once. The answer and what the
+  table hears are an ordinary join's (`host_changed` too if the host's seat moved, `player_left` on an end board still open). The old account is
   treated as one that left: its lines at this table (the lobby's, the newest game's) close with **4004**, and the code
   gives it a seat of its own. A phone that never said the word keeps its seat and role however long it sleeps.
 - **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby

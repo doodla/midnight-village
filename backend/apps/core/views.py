@@ -30,6 +30,7 @@ from .lobbies import (
     add_member,
     announce_lobby,
     line_awaited,
+    one_more_seat,
     other_active_table,
     told_body,
 )
@@ -310,8 +311,8 @@ class LobbyJoinView(APIView):
         try:
             return add_member(lobby, user_id)
         except LobbyFullError:
-            # A person takes a practice player's seat at a full table.
-            if not practice.make_room(lobby):
+            # At a full table a person takes a practice player's seat, or a new one.
+            if not practice.make_room(lobby) and not one_more_seat(lobby):
                 raise
             return add_member(lobby, user_id)
 

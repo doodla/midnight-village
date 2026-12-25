@@ -268,7 +268,8 @@ class TestTheirOwnSeatAgain:
         assert user_id not in seated(table)
 
     def test_at_a_full_table_too(self) -> None:
-        table = Friends(seats=len(NAMES))
+        table = Friends()
+        Lobby.objects.filter(code=table.code).update(max_players=len(NAMES))
         gone(table, NEXT)
         assert tap(table, table.arrives("Fin"), JOIN, WORD) == FULL
 
@@ -276,6 +277,15 @@ class TestTheirOwnSeatAgain:
 
         assert table.ids[newcomer] in seated(table)
         assert len(seated(table)) == len(NAMES)
+
+    def test_the_tables_number_stays(self) -> None:
+        table = Friends(seats=len(NAMES))
+        gone(table, NEXT)
+
+        comes_back(table)
+
+        assert len(seated(table)) == len(NAMES)
+        assert table.lobby().settings["seats"] == len(NAMES)
 
     def test_before_a_practice_player_makes_room(self) -> None:
         table = Friends(seats=len(NAMES) + 1)
@@ -1002,7 +1012,9 @@ def race(first: Work, second: Work) -> list[Any]:
 class TestAtTheSameMoment:
     @pytest.mark.parametrize("full", [False, True])
     def test_two_newcomers_of_one_name(self, full: bool) -> None:
-        table = Friends(seats=len(NAMES)) if full else Friends()
+        table = Friends(seats=len(NAMES))
+        if full:
+            Lobby.objects.filter(code=table.code).update(max_players=len(NAMES))
         gone(table, NEXT)
         before = in_order(table)
         one, two = table.arrives(NAME), table.arrives(NAME)
@@ -1018,6 +1030,7 @@ class TestAtTheSameMoment:
         assert [who for _sign, who in now[len(NAMES) :]] == (
             [] if full else [table.ids[two]]
         )
+        assert table.lobby().settings["seats"] == len(now)
 
     @pytest.mark.parametrize("deal_first", [True, False])
     def test_as_the_deal(self, deal_first: bool) -> None:

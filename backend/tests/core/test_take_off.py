@@ -742,9 +742,7 @@ async def test_a_gone_guest_gives_a_full_tables_seat_to_a_newcomer() -> None:
 
     def a_full_table() -> tuple[Table, User]:
         table = Table()
-        url = reverse("core:lobby-detail", kwargs={"code": table.code})
-        full = {"settings": {"seats": len(table.ids)}}
-        assert table.host.patch(url, full, format="json").status_code == 200
+        Lobby.objects.filter(code=table.code).update(max_players=len(table.ids))
         late = APIClient()
         made = late.post(reverse("core:guest-create"), {}, format="json").json()
         late.credentials(HTTP_AUTHORIZATION=f"Bearer {made['access']}")
