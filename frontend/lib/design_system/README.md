@@ -60,6 +60,7 @@ its line out.
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).
 - A screen marks its parts (`ChangePart`); the rest is the ground, faded in its own paint (`ScreenPart.ground`).
+  While none of them moves, a tick of the change looks none of them up (`phase_change_test.dart`).
 - The dawn's sky takes the dawn's time and the paper stays quick: the sky's stretches are fractions of `Motion.dawn`.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
   roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that

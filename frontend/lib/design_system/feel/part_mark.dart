@@ -7,6 +7,18 @@ import 'foot_guard.dart';
 class PartRoll {
   final _marks = <RenderPartMark>{};
 
+  /// Rises when a part comes, goes or takes another name.
+  int get changes => _changes;
+  var _changes = 0;
+
+  void _add(RenderPartMark mark) {
+    if (_marks.add(mark)) _changes++;
+  }
+
+  void _remove(RenderPartMark mark) {
+    if (_marks.remove(mark)) _changes++;
+  }
+
   /// The marks laid out on the screen now.
   Iterable<RenderPartMark> get marks => _marks;
 
@@ -47,9 +59,16 @@ class PartMark extends SingleChildRenderObjectWidget {
 /// The render side of [PartMark]. While its screen's change moves it, it
 /// is apart ([PartRoll.apart]): drawn by the screen, not where it stands.
 class RenderPartMark extends RenderProxyBox {
-  RenderPartMark(this.name, this._roll, this._guard);
+  RenderPartMark(this._name, this._roll, this._guard);
 
-  Object name;
+  Object _name;
+  Object get name => _name;
+  set name(Object name) {
+    if (name == _name) return;
+    _name = name;
+    _roll?._changes++;
+  }
+
   PartRoll? _roll;
 
   /// Its screen's, for as long as it is in it ([PartMark.guard]).
@@ -57,21 +76,21 @@ class RenderPartMark extends RenderProxyBox {
 
   set roll(PartRoll? roll) {
     if (roll == _roll) return;
-    if (attached) _roll?._marks.remove(this);
+    if (attached) _roll?._remove(this);
     _roll = roll;
-    if (attached) _roll?._marks.add(this);
+    if (attached) _roll?._add(this);
   }
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _roll?._marks.add(this);
+    _roll?._add(this);
     _guard?.feet++;
   }
 
   @override
   void detach() {
-    _roll?._marks.remove(this);
+    _roll?._remove(this);
     _guard?.feet--;
     super.detach();
   }

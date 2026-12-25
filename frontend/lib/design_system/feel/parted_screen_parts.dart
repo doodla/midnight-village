@@ -82,13 +82,58 @@ class _Part {
 
   /// Where it goes as it folds (its twin's place) and how far it is there.
   final (Rect, double)? twin;
+
+  /// Stands where it rests, as drawn in the screen: every part so, the
+  /// screen is painted as it is.
+  bool get rests => look.height == 1 && look.alpha == 1 && (twin?.$2 ?? 0) == 0;
+
+  /// On its way: by its look, or between its twin's outline and its own.
+  bool get moves => look.moving || (twin != null && twin!.$2 % 1 != 0);
 }
 
 class _Parts {
-  const _Parts(this.parts, this.ground);
+  const _Parts(
+    this.parts,
+    this.ground,
+    this.since,
+    this.next, {
+    required this.all,
+  });
 
   final List<_Part> parts;
   final PartLook ground;
+
+  /// When this was, and when the next of them begins to move, on the
+  /// change's clock.
+  final double since;
+  final double next;
+
+  /// Every mark on the screen was found: moved on its own, or left on the
+  /// paper it is on ([PhaseChange.onPaper]).
+  final bool all;
+
+  bool looksAs(_Parts? other) {
+    if (other == null || parts.length != other.parts.length) return false;
+    for (var i = 0; i < parts.length; i++) {
+      final (x, y) = (parts[i], other.parts[i]);
+      if (x.mark != y.mark ||
+          x.rect != y.rect ||
+          x.alpha != y.alpha ||
+          x.twin != y.twin ||
+          x.look.height != y.look.height ||
+          x.look.alpha != y.look.alpha) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Nothing of it has moved on by [t].
+  bool stillAt(double t) =>
+      t >= since &&
+      t < next &&
+      !ground.moving &&
+      !parts.any((part) => part.moves);
 }
 
 /// One part's face, moved to where it is (toward its twin's place) and

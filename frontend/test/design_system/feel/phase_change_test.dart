@@ -22,7 +22,8 @@ const _parts = <Object>['header', 'board', 'foot'];
 
 Duration _ms(int ms) => Duration(milliseconds: ms);
 
-/// A screen of three parts, each a button that says which it is.
+/// A screen of three parts, each a button that says which it is; the foot's
+/// words are a part on it, as a real button's are.
 class _Toy extends StatelessWidget {
   const _Toy(this.name, this.taps);
 
@@ -42,7 +43,12 @@ class _Toy extends StatelessWidget {
                 child: TextButton(
                   key: Key('$name-$part'),
                   onPressed: () => taps.add('$name-$part'),
-                  child: Text('$name $part'),
+                  child: part == 'foot'
+                      ? ChangePart(
+                          name: ScreenPart.words,
+                          child: Text('$name $part'),
+                        )
+                      : Text('$name $part'),
                 ),
               ),
             ),
@@ -237,6 +243,40 @@ void main() {
     expect(_there('from'), isFalse);
     expect([for (final p in _parts) _shown(tester, 'to', p)], [1, 1, 1]);
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('between two beats no part is looked up again: a long change '
+      'costs only while something moves', (tester) async {
+    const gap = PhaseChange(
+      'gap',
+      beats: [
+        Beat.leave(length: Duration(milliseconds: 100), parts: _parts),
+        Beat.land(
+          at: Duration(milliseconds: 1000),
+          length: Duration(milliseconds: 100),
+          parts: _parts,
+        ),
+      ],
+    );
+    await _change(tester, gap);
+    RenderPartedScreen.debugPlaced = 0;
+    await tester.pump(_ms(50));
+    expect(RenderPartedScreen.debugPlaced, isPositive, reason: 'it leaves');
+    await tester.pump(_ms(100));
+    RenderPartedScreen.debugPlaced = 0;
+    for (var at = 150; at < 950; at += 50) {
+      await tester.pump(_ms(50));
+    }
+    expect(RenderPartedScreen.debugPlaced, 0);
+    expect([for (final p in _parts) _shown(tester, 'from', p)], [0, 0, 0]);
+    expect([for (final p in _parts) _shown(tester, 'to', p)], [0, 0, 0]);
+    await tester.pump(_ms(100));
+    for (final p in _parts) {
+      expect(_shown(tester, 'to', p), inExclusiveRange(0, 1), reason: '$p');
+    }
+    await tester.pump(_ms(51));
+    await tester.pump();
+    expect([for (final p in _parts) _shown(tester, 'to', p)], [1, 1, 1]);
   });
 
   testWidgets('a part stands up on its bottom edge, its own face the whole '

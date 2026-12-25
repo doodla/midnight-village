@@ -189,6 +189,62 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a part that lands while nothing moves, beside a button whose '
+      'words were drawn before, waits for its beat too', (tester) async {
+    final landed = ValueNotifier(false);
+    addTearDown(landed.dispose);
+    var drawn = 0;
+    Widget app(String stage) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600)),
+        child: SceneSwitcher<String>(
+          stage: stage,
+          changeBetween: (_, _) => _folds,
+          child: stage == 'end'
+              ? const SizedBox.expand()
+              : Column(
+                  children: [
+                    const ChangePart(
+                      name: 'stays',
+                      child: ChangePart(
+                        name: ScreenPart.words,
+                        child: SizedBox(width: 300, height: 50),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 300,
+                      height: 300,
+                      child: ValueListenableBuilder(
+                        valueListenable: landed,
+                        builder: (context, here, _) => here
+                            ? ChangePart(
+                                name: ScreenPart.header,
+                                child: CustomPaint(
+                                  size: Size.infinite,
+                                  painter: _Ink(() => drawn++),
+                                ),
+                              )
+                            : const SizedBox.expand(),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app('end'));
+    await tester.pumpWidget(app('table'));
+    await tester.pump(_ms * 120);
+    await tester.pump(_ms * 20);
+    landed.value = true;
+    await tester.pump(_ms * 20);
+    expect(drawn, 0);
+    await tester.pump(_ms * 90);
+    expect(drawn, isPositive);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a part the change stays on is there on the frame it lands', (
     tester,
   ) async {
