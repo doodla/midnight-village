@@ -15,6 +15,8 @@ import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 
+part 'turn_guard.dart';
+
 /// Keeps a press meant for the last screen's button off the next screen's.
 /// Every screen has its button in the same place, so a finger on its way to
 /// one as the screen changes would press the other: a night's confirm marked
@@ -37,13 +39,11 @@ import '../layout/space.dart';
 /// its lift, wherever on that screen it was ([gone]). Only a press: a hold
 /// that has the finger keeps it, and so does a sheet over both screens.
 ///
-/// A turn that opens ([turned]) is no new screen, or not only one: a card it
-/// would tick takes no tap that lands within [Motion.turnWakes] of the first
-/// frame that shows the turn, nor one from before it ([ButtonMark.turn]).
-///
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
+///
+/// A turn that opens on a board is the [turn]'s to guard.
 class FootGuard with WidgetsBindingObserver {
   /// How soon a change must follow the tap that made it to be its answer.
   /// After a longer wait the player may be pressing again: it starts where the
@@ -53,6 +53,8 @@ class FootGuard with WidgetsBindingObserver {
   /// The feet on the screen now.
   final feet = <RenderBox>{};
 
+  final turn = TurnGuard();
+
   FootGuard() {
     _Fingers.listen();
     SchedulerBinding.instance.addTimingsCallback(_drawn);
@@ -61,9 +63,8 @@ class FootGuard with WidgetsBindingObserver {
 
   void dispose() {
     _arrivals++;
-    _turns++;
-    _screen.forget();
-    _turn.forget();
+    _asks?.cancel();
+    turn._dispose();
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -76,16 +77,39 @@ class FootGuard with WidgetsBindingObserver {
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
+
+  /// Since the first frame of the change, and since the first that shows the
+  /// arriving foot.
+  Stopwatch? _began;
+  Stopwatch? _seen;
+
+  /// The change's first frame, and whether the browser has told of any
+  /// picture of the change.
+  int? _beganFrame;
+  var _told = false;
   Duration? _sleeps;
 
-  /// The arriving screen's first picture, and that of the turn that opened.
-  final _screen = _Picture();
-  final _turn = _Picture();
+  /// The change is the player's own tap, soon answered: it sleeps out the
+  /// double tap from the change on, however late the foot stands.
+  var _own = false;
+
+  /// The first frame that shows the arriving screen, and how long after it was
+  /// built the phone had it on the glass; null, it was not told of it yet.
+  int? _frame;
+  Duration? _glass;
 
   /// A browser draws behind the app, seconds behind on a slow phone, and says
   /// of each picture when it is there: until it does, nobody has seen it.
   @visibleForTesting
   static var drawsBehind = kIsWeb;
+
+  /// Longer than this no browser is waited for, though it told of others. (A
+  /// slow one has taken 2.2 s.)
+  static const _noWord = Duration(seconds: 4);
+
+  /// The word of a browser that keeps up is here by then: it tells of its
+  /// pictures ten times a second.
+  static const _soon = Duration(milliseconds: 200);
 
   /// Whether this browser has told of any picture: one that never does is not
   /// waited for.
@@ -123,7 +147,10 @@ class FootGuard with WidgetsBindingObserver {
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
   /// a stage, however soon after their own tap); null: their last tap may have.
-  void arrive({required bool? byHand}) {
+  /// [footStands]: whether its foot is up yet, asked after each frame. A slow
+  /// phone may show the old one half a second into a change that swaps them.
+  void arrive({required bool? byHand, required ValueGetter<bool> footStands}) {
+    turn._arrives();
     // No button here to press by mistake; a half second still running is not
     // cut short by the screen between two that have one.
     if (feet.isEmpty) {
@@ -143,10 +170,15 @@ class FootGuard with WidgetsBindingObserver {
     final acted = _acted?.elapsed;
     final lifted = _lifted?.elapsed;
     _acted = null;
-    _screen.forget();
-    _turn.forget();
-    final own = byHand ?? (acted != null && acted < _answers);
-    _sleeps = switch (own) {
+    _asks?.cancel();
+    _seen = null;
+    _frame = null;
+    _glass = null;
+    _began = null;
+    _beganFrame = null;
+    _told = false;
+    _own = byHand ?? (acted != null && acted < _answers);
+    _sleeps = switch (_own) {
       false => Motion.footWakes,
       true when lifted != null && lifted < kDoubleTapTimeout =>
         kDoubleTapTimeout - lifted,
@@ -156,45 +188,81 @@ class FootGuard with WidgetsBindingObserver {
     // However long its first frames take to draw, its time starts after them.
     // In motion the first still shows the last screen alone.
     final binding = SchedulerBinding.instance;
-    binding.addPostFrameCallback((_) {
-      if (!binding.hasScheduledFrame) return _shown(arrival);
-      binding.addPostFrameCallback((_) => _shown(arrival));
+    void drawn(Duration _) {
+      if (arrival != _arrivals) return;
+      if (_began == null) {
+        _began = _start();
+        _beganFrame = PlatformDispatcher.instance.frameData.frameNumber;
+      }
+      footStands() ? _shown() : binding.addPostFrameCallback(drawn);
+    }
+
+    binding.addPostFrameCallback((now) {
+      binding.hasScheduledFrame
+          ? binding.addPostFrameCallback(drawn)
+          : drawn(now);
     });
   }
 
-  void _shown(int arrival) {
-    if (arrival != _arrivals) return;
-    _screen.shown();
-    _turn.shown();
+  void _shown() {
+    _seen = _start();
+    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    if (drawsBehind) _askForWord();
   }
 
-  /// The turns opened here.
-  var _turns = 0;
+  /// The browser tells of its pictures in batches, and a batch goes out only
+  /// with a later one.
+  Timer? _asks;
 
-  /// The board shows another turn from the frame being built.
-  void turned() {
-    final turn = ++_turns;
-    _turn.forget();
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      // With a screen on its way in, it is seen when that is ([_shown]).
-      if (turn != _turns || (_sleeps != null && !_screen.isShown)) return;
-      _turn.shown();
-    });
-  }
-
-  /// Whether a finger landing now was on its way before the turn was there.
-  bool get turning => _turns > 0 && _turn.early(Motion.turnWakes);
+  void _askForWord() => _asks = Timer.periodic(
+    const Duration(milliseconds: 50),
+    (asks) => _glass != null || _seen!.elapsed > _noWord
+        ? asks.cancel()
+        : SchedulerBinding.instance.scheduleFrame(),
+  );
 
   void _drawn(List<FrameTiming> frames) {
     tells = true;
-    _screen.told(frames);
-    _turn.told(frames);
+    turn._drawn(frames);
+    final began = _beganFrame;
+    if (began != null && frames.last.frameNumber >= began) _told = true;
+    final wanted = _frame;
+    final seen = _seen;
+    if (wanted == null || seen == null || _glass != null) return;
+    for (final frame in frames) {
+      if (frame.frameNumber < wanted) continue;
+      // A browser that is behind leaves pictures out, and never tells of them:
+      // the next one it draws is the first to show the screen. Nor does it
+      // tell how long one waited for its turn: only when it was there.
+      _glass = drawsBehind
+          ? seen.elapsed - frames.last.after(frame)
+          : frame.toGlass;
+      return;
+    }
   }
 
   bool get asleep {
     final sleeps = _sleeps;
     if (sleeps == null) return false;
-    return _screen.early(sleeps, answers: sleeps != Motion.footWakes);
+    final seen = _seen;
+    if (seen == null) return true;
+    // What counts is when the finger landed on a picture that was there.
+    final landed = seen.elapsed - _Fingers.late;
+    final glass = _glass;
+    if (_own) {
+      if (_began!.elapsed - _Fingers.late < sleeps) return true;
+      if (glass != null) {
+        // Answered soon and seen late is a long wait to the player too.
+        final again = glass > _answers ? Motion.footWakes : Duration.zero;
+        return landed < glass + again;
+      }
+      // A browser that keeps up is not waited for.
+      final behind =
+          landed >= _soon || !_told && _began!.elapsed - _Fingers.late >= _soon;
+      return drawsBehind && tells && behind && landed < _noWord;
+    }
+    if (glass == null && drawsBehind && tells) return landed < _noWord;
+    return landed - (glass ?? Duration.zero) < sleeps;
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
@@ -202,85 +270,6 @@ class FootGuard with WidgetsBindingObserver {
   /// Whether a foot let [event]'s press go: whoever hears every touch on the
   /// screen asks this first (the foot hears it before they do).
   static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
-}
-
-/// The first picture of something new, and when it was on the glass.
-class _Picture {
-  /// Longer than this no browser is waited for, though it told of others.
-  static const _noWord = Duration(seconds: 2);
-
-  /// The word of a browser that keeps up is here by then: it tells of its
-  /// pictures ten times a second.
-  static const _soon = Duration(milliseconds: 200);
-
-  Stopwatch? _seen;
-
-  /// The first frame that shows it, and how long after it was built the phone
-  /// had it on the glass; null, it was not told of it yet.
-  int? _frame;
-  Duration? _glass;
-
-  /// The browser tells of its pictures in batches, and a batch goes out only
-  /// with a later one.
-  Timer? _asks;
-
-  bool get isShown => _seen != null;
-
-  /// Another is being built.
-  void forget() {
-    _asks?.cancel();
-    _seen = null;
-    _frame = null;
-    _glass = null;
-  }
-
-  /// The frame that shows it has been built.
-  void shown() {
-    forget();
-    final seen = _seen = FootGuard._start();
-    _frame = PlatformDispatcher.instance.frameData.frameNumber;
-    if (!FootGuard.drawsBehind) return;
-    _asks = Timer.periodic(
-      const Duration(milliseconds: 50),
-      (asks) => _glass != null || seen.elapsed > _noWord
-          ? asks.cancel()
-          : SchedulerBinding.instance.scheduleFrame(),
-    );
-  }
-
-  void told(List<FrameTiming> frames) {
-    final wanted = _frame;
-    final seen = _seen;
-    if (wanted == null || seen == null || _glass != null) return;
-    for (final frame in frames) {
-      if (frame.frameNumber < wanted) continue;
-      // A browser that is behind leaves pictures out, and never tells of them:
-      // the next one it draws is the first to show it. Nor does it tell how
-      // long one waited for its turn: only when it was there.
-      _glass = FootGuard.drawsBehind
-          ? seen.elapsed - frames.last.after(frame)
-          : frame.toGlass;
-      return;
-    }
-  }
-
-  /// Whether a finger landing now does so within [wakes] of it. [answers]: it
-  /// is there by the player's own tap.
-  bool early(Duration wakes, {bool answers = false}) {
-    final seen = _seen;
-    if (seen == null) return true;
-    // What counts is when the finger landed on a picture that was there.
-    final landed = seen.elapsed - _Fingers.late;
-    final glass = _glass;
-    if (glass == null &&
-        FootGuard.drawsBehind &&
-        FootGuard.tells &&
-        landed < _noWord) {
-      // After the player's own tap a browser that keeps up is not waited for.
-      return landed < wakes || landed >= _soon || !answers;
-    }
-    return landed - (glass ?? Duration.zero) < wakes;
-  }
 }
 
 extension on FrameTiming {
@@ -374,27 +363,22 @@ class LetGo extends BoxHitTestEntry {
 /// to the last screen's foot ([FootGuard.lastFoot]) presses nothing in
 /// [child]. Only its tap is taken from it: what lies round the button (a hold,
 /// a scroll) has the finger as ever.
-///
-/// [turn]: round a card, for the other reason a tap is let go ([FootGuard.turned]).
-/// A finger already down as the turn opens loses its tap as it lifts.
 class ButtonMark extends SingleChildRenderObjectWidget {
   const ButtonMark({
     super.key,
     required this.guard,
     required this.takes,
-    this.turn = false,
     super.child,
   });
 
   final FootGuard? guard;
-  final bool turn;
 
   /// It is a button a tap presses now.
   final bool takes;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderButtonMark(guard, turn: turn)..takes = takes;
+      _RenderButtonMark(guard)..takes = takes;
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -402,26 +386,21 @@ class ButtonMark extends SingleChildRenderObjectWidget {
 }
 
 class _RenderButtonMark extends RenderProxyBox {
-  _RenderButtonMark(this._guard, {required this.turn});
+  _RenderButtonMark(this._guard);
 
   final FootGuard? _guard;
-  final bool turn;
   var takes = false;
 
   /// Takes the tap, so that nothing round the button hears one either.
-  late final _nothing = _Nothing(debugOwner: this)..onTap = () {};
-
-  /// The fingers down here, each with the turn it landed in.
-  final _landed = <int, int>{};
+  late final _nothing = TapGestureRecognizer(debugOwner: this)..onTap = () {};
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final guard = _guard;
     if (!takes ||
         guard == null ||
-        !(turn
-            ? guard.turning
-            : guard.asleep && guard.lastFoot(localToGlobal(position)))) {
+        !guard.asleep ||
+        !guard.lastFoot(localToGlobal(position))) {
       return super.hitTest(result, position: position);
     }
     if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
@@ -431,18 +410,7 @@ class _RenderButtonMark extends RenderProxyBox {
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    final guard = _guard;
-    if (event is PointerDownEvent &&
-        (entry is LetGo || turn && guard != null)) {
-      _nothing.addPointer(event);
-      if (entry is! LetGo) _landed[event.pointer] = guard!._turns;
-    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      final landed = _landed.remove(event.pointer);
-      // The lift is heard here before any tap: this one's is taken.
-      if (takes && landed != null && landed != guard!._turns) {
-        _nothing.take(event.pointer);
-      }
-    }
+    if (entry is LetGo && event is PointerDownEvent) _nothing.addPointer(event);
   }
 
   @override
@@ -450,13 +418,4 @@ class _RenderButtonMark extends RenderProxyBox {
     _nothing.dispose();
     super.dispose();
   }
-}
-
-/// A tap that does nothing, and can take the finger's from who would have it.
-class _Nothing extends TapGestureRecognizer {
-  _Nothing({super.debugOwner});
-
-  /// Only [pointer]'s: another finger here may be holding or scrolling.
-  void take(int pointer) =>
-      resolvePointer(pointer, GestureDisposition.accepted);
 }

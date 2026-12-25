@@ -263,7 +263,7 @@ void main() {
 
       for (final (how, told, waits) in const [
         ('never told of a picture has the 0.3 s only', false, 300),
-        ('told before, then is silent is waited for two seconds', true, 2000),
+        ('told before, then is silent is waited for four seconds', true, 4000),
       ]) {
         testWidgets('a browser that $how', (tester) async {
           final s = await _on(tester, from);
@@ -366,7 +366,7 @@ void main() {
   });
 
   testWidgets('each turn asks the browser for its own picture, until it is '
-      'told or two seconds are over', (tester) async {
+      'told or four seconds are over', (tester) async {
     _browser(told: true);
     final guard = FootGuard();
     addTearDown(guard.dispose);
@@ -379,7 +379,7 @@ void main() {
     }
 
     Future<void> opens() async {
-      guard.turned();
+      guard.turn.opens();
       tester.binding.scheduleFrame();
       await tester.pump();
     }
@@ -391,11 +391,11 @@ void main() {
     expect(await asks(), isFalse, reason: 'told');
     await opens();
     expect(await asks(), isTrue, reason: 'the second turn');
-    for (var waited = 0; waited < 2000; waited += 50) {
+    for (var waited = 0; waited < 4000; waited += 50) {
       await asks();
     }
-    expect(await asks(), isFalse, reason: 'two seconds are over');
-    expect(guard.turning, isFalse);
+    expect(await asks(), isFalse, reason: 'four seconds are over');
+    expect(guard.turn.early, isFalse);
   });
 
   for (final (what, moves) in [
@@ -413,10 +413,9 @@ void main() {
           child: GestureDetector(
             onLongPress: moves ? null : () => heard.add('hold'),
             onVerticalDragStart: moves ? (_) => heard.add('scroll') : null,
-            child: ButtonMark(
+            child: CardMark(
               guard: guard,
               takes: true,
-              turn: true,
               child: GestureDetector(
                 onTap: () => heard.add('tick'),
                 behavior: HitTestBehavior.opaque,
@@ -427,7 +426,7 @@ void main() {
       );
       final stays = await tester.startGesture(const Offset(200, 200));
       final lifts = await tester.startGesture(const Offset(300, 200));
-      guard.turned();
+      guard.turn.opens();
       tester.binding.scheduleFrame();
       await tester.pump(fingerFrame);
       await lifts.up();

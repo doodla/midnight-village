@@ -16,7 +16,7 @@ mixin _NightBoardButton
   @override
   void initState() {
     super.initState();
-    _guard?.turned();
+    _guard?.turn.opens();
   }
 
   /// A Doppelganger's next turn of the same stage is none that opens: it
@@ -24,14 +24,14 @@ mixin _NightBoardButton
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
-    if (old.prompt.stage != widget.prompt.stage) _guard?.turned();
+    if (old.prompt.stage != widget.prompt.stage) _guard?.turn.opens();
   }
 
   /// A tap ticks [card], but for one that was on its way before the turn
-  /// opened ([FootGuard.turned]).
+  /// opened ([TurnGuard]).
   @override
   Widget _ticks(Widget card) =>
-      ButtonMark(guard: _guard, takes: _picking, turn: true, child: card);
+      CardMark(guard: _guard, takes: _picking, child: card);
 
   /// The player looked at their card since the night told who is with them
   /// (window 2's opening): it asks no more.
