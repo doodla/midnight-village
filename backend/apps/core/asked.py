@@ -14,7 +14,10 @@ thing (a lane), kept as an entry ``[scope, asked]``:
 ``PlayerRole.asked["gone"]`` is no lane of taps: the drop the table was told of
 (``apps/onuw/readiness.GONE_TOLD``); nor is ``["read"]``: the stamp of a phone heard
 without a socket (``ONLY_READ`` there), and ``["left"]``: when a phone waited for again
-had left (``LEFT``). ``noted`` keeps them like any other entry.
+had left (``LEFT``). Nor is ``Lobby.asked["keeps_nothing"]``: the seats whose browser
+keeps nothing (``apps.core.keeps_nothing``), ``{"<seat id>": <when they sat down, ms>}``;
+no setting has that name, and nobody is told of it. ``noted`` keeps them like any other
+entry.
 
 A request is STALE when the stored entry has the same scope (the same user; the
 same stage) and a GREATER ``asked``: it was tapped before a tap already judged,

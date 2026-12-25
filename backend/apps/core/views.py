@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import after_game, again, practice, too_late
+from . import after_game, again, keeps_nothing, practice, take_over, too_late
 from . import asked as ask
 from .effects import send_after_commit
 from .games import hooks_for, hooks_for_type, known_only
@@ -55,7 +55,9 @@ class LobbyCreateView(CreateAPIView):
         cleared = practice.clear_elsewhere(user_id)
         made = {} if seed is None else {"code": seeded_code(seed)}
         lobby = serializer.save(host=self.request.user, **made)
-        add_member(lobby, user_id)
+        seat = add_member(lobby, user_id)
+        if keeps_nothing.said(self.request):
+            keeps_nothing.note(lobby, seat)
         for other in cleared:
             announce_lobby(other)
 
@@ -209,7 +211,8 @@ class LobbyDetailView(RetrieveAPIView):
 
 
 class LobbyJoinView(APIView):
-    """Join an existing lobby."""
+    """Join an existing lobby. A guest whose browser keeps nothing may get the seat they
+    had back (``apps.core.take_over``)."""
 
     permission_classes = [IsAuthenticated]
 
@@ -220,10 +223,13 @@ class LobbyJoinView(APIView):
         # seat or the same token. (Lock order: User, then Lobby.) ``no_key``: who
         # holds the Lobby row may write a row that points at this user, which a
         # plain FOR UPDATE stops; each would then wait for the other (a deadlock).
+        keeps = keeps_nothing.said(request)
         with transaction.atomic():
-            User.objects.select_for_update(no_key=True).filter(
-                pk=request.user.pk
-            ).first()
+            me = (
+                User.objects.select_for_update(no_key=True)
+                .filter(pk=request.user.pk)
+                .first()
+            )
             try:
                 lobby = Lobby.objects.select_for_update().get(code=code)
             except Lobby.DoesNotExist:
@@ -267,27 +273,37 @@ class LobbyJoinView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
-            try:
+            old = take_over.take_seat(lobby, me) if keeps and me else None
+            if old is None:
                 try:
-                    add_member(lobby, request.user.id)
+                    seat = self._new_seat(lobby, request.user.id)
                 except LobbyFullError:
-                    # A person takes a practice player's seat at a full table.
-                    if not practice.make_room(lobby):
-                        raise
-                    add_member(lobby, request.user.id)
-            except LobbyFullError:
-                return Response(
-                    {"detail": "Lobby is full.", "code": "lobby_full"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                    return Response(
+                        {"detail": "Lobby is full.", "code": "lobby_full"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if keeps:
+                    keeps_nothing.note(lobby, seat)
 
             data = announce_lobby(lobby)  # one bump: the answer and lobby_update
             # `username` stays in this internal message: a server instance of the
             # build before this one reads it. No phone is sent it.
             joined = {"type": "player.joined", "username": request.user.username}
             send_after_commit([(f"lobby_{lobby.code}", joined)])
+            if old is not None:
+                take_over.tell(lobby, old)
 
         return Response(data, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _new_seat(lobby: Lobby, user_id: int) -> LobbyMember:
+        try:
+            return add_member(lobby, user_id)
+        except LobbyFullError:
+            # A person takes a practice player's seat at a full table.
+            if not practice.make_room(lobby):
+                raise
+            return add_member(lobby, user_id)
 
 
 class LobbyLeaveView(APIView):
@@ -329,6 +345,7 @@ class LobbyLeaveView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
+            seat_id = member.pk
             # The owner leaving: never while a game is in progress. Otherwise the
             # table survives if anyone else is still in it (ownership moves for good
             # to the next member), and is deleted only when the owner was the last.
@@ -348,6 +365,7 @@ class LobbyLeaveView(APIView):
                 member.delete()
                 touch(lobby.pk)
                 member_leaving(lobby, request.user.id)
+            keeps_nothing.forget(lobby, seat_id)
             self._tell_left(lobby, request.user)
 
         return Response({"detail": "Left lobby."}, status=status.HTTP_200_OK)

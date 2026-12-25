@@ -48,7 +48,7 @@ from django.utils import timezone
 
 from apps.core import games, lobbies, practice, presence, timers
 from apps.core.effects import after_commit, schedule_after_commit, send_after_commit
-from apps.core.models import Lobby, LobbyMember, LobbySocket
+from apps.core.models import Lobby, LobbyMember, LobbySocket, User
 from apps.core.wire import public_name
 
 logger = logging.getLogger(__name__)
@@ -510,6 +510,23 @@ def member_leaving(lobby: Lobby, user_id: int) -> None:
     _arm_timer(lobby, _Presence(lobby))
 
 
+def seat_changed_hands(lobby: Lobby, old: int, new: User) -> None:
+    """The seat of ``old`` is ``new``'s now (``apps.core.take_over``; the caller holds
+    the Lobby lock): the role goes with it if it was that seat's. Told as any other
+    change of host, and only if it changes who the host is now."""
+    was_host = lobby.effective_host_id == old
+    owned = lobby.host_id == old
+    if not owned and lobby.acting_host_id != old:
+        return
+    if owned:
+        lobby.host = new
+    else:
+        lobby.acting_host = new
+    lobby.save(update_fields=["host", "acting_host", "updated_at"])
+    if was_host:
+        _announce(lobby, "transferred" if owned else "handover")
+
+
 def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     """The OWNER is leaving. If anyone else is in the lobby, ownership moves for
     good to the next member in join order (a connected one preferred), the
@@ -520,8 +537,6 @@ def transfer_ownership(lobby: Lobby, leaver_id: int) -> int | None:
     players (the caller closes the table). The caller holds the Lobby row lock
     inside an atomic block.
     """
-    from apps.core.models import User
-
     presence = _Presence(lobby)
     # People only (``_Presence``): with nobody else but practice players the
     # caller closes the table (``practice.close_table``).
