@@ -202,6 +202,19 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     if (done) setState(_settle);
   }
 
+  /// Whether the arriving screen's foot is drawn whole now: one that takes
+  /// the last one's outline is from the start.
+  bool _footStands() {
+    final run = _run;
+    if (run == null || run.back) return true;
+    final foot = run.change.runs(const [
+      ScreenPart.foot,
+    ], leaving: false).single;
+    return foot == null ||
+        foot.beat.reshape ||
+        run.controller.value >= foot.end;
+  }
+
   void _touched() {
     if (_run != null) setState(_settle);
   }
@@ -213,7 +226,10 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     // A waiting frame has nothing a hand was on its way to: what lands on it
     // is still the change that brought the frame.
     if (old.stage != widget.stage && !old.held) {
-      _foot.arrive(byHand: widget.byHand?.call(old.stage, widget.stage));
+      _foot.arrive(
+        byHand: widget.byHand?.call(old.stage, widget.stage),
+        footStands: _footStands,
+      );
     }
     final run = _run;
     if (old.held && !widget.held && _lands(old)) return;
