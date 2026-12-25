@@ -71,9 +71,8 @@ imported or read off a tool loaded by its path (`tool/tool_imports.py`).
 
 **Python tools are Astral's.** uv runs every Python command, ruff lints and formats, ty checks types, at
 `backend/uv.lock`'s versions; one root `ruff.toml` and `ty.toml`, no baseline: fix every finding at its cause.
-A file loaded by its path goes through `tool/by_path.py`. The one exemption: the five art stages in
-`frontend/tool/layers` that `exec` the stage before them. A script outside the backend carries PEP 723
-metadata and a `uv run` shebang, and is executable. `tool/astral_only.py` fails a replaced tool named in a changed file.
+A file loaded by its path goes through `tool/by_path.py`. A script outside the backend carries PEP 723 metadata
+and a `uv run` shebang, and is executable. `tool/astral_only.py` fails a replaced tool named in a changed file.
 
 **Recorded breaks.** `just prove-guards` puts deliberate mistakes in a throwaway copy of the tree, one at a
 time; the test named for each must fail. They are kept for what a silent test would cost most: who learns which
