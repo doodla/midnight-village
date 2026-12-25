@@ -5,7 +5,7 @@
 // (flutter/flutter#156910). web_worker/fill.cjs writes it into each build with that build's files.
 // Changed from Flutter's: the install (what it downloads, `needed`; `no-cache` for `reload`; TEMP
 // emptied first; the plain file for a compressed one that fails), `keep`, `heldSmall`, `refused`,
-// and that a fetch's `cache.put` is waited for.
+// `browsersOwn`, and that a fetch's `cache.put` is waited for.
 'use strict';
 const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
@@ -53,7 +53,9 @@ self.addEventListener("install", (event) => {
   return event.waitUntil(
     // Emptied first: an earlier install that never activated may have left code this one leaves
     // out, and `activate` keeps whatever is here as this build's.
-    Promise.all([caches.delete(TEMP).then(() => caches.open(TEMP)), needed()]).then(([cache, files]) => {
+    Promise.all([caches.delete(TEMP).then(() => caches.open(TEMP)), needed()]).then(async ([cache, needs]) => {
+      const had = await Promise.all(needs.map((file) => takeOwn(cache, file)));
+      const files = needs.filter((_, i) => !had[i]);
       // no-cache: the server is always asked, and a file the browser already holds
       // unchanged (a first visit has just loaded the app) is not sent again.
       const from = (file) => new Request(file, {'cache': 'no-cache'});
@@ -66,6 +68,17 @@ self.addEventListener("install", (event) => {
     })
   );
 });
+// Asked of the server again, even an unchanged file gets a new time in the browser's cache, and
+// Chrome drops the compiled code it saved with the old one (`browsersOwn`).
+async function takeOwn(cache, file) {
+  try {
+    const own = await browsersOwn(new Request(file), file);
+    if (own) await cache.put(file, own);
+    return Boolean(own);
+  } catch (e) {
+    return false;
+  }
+}
 // During activate, the cache is populated with the temp files downloaded in
 // install. If this service worker is upgrading from one with a saved
 // MANIFEST, then use this to retain unchanged resource files.
@@ -156,6 +169,11 @@ self.addEventListener("fetch", (event) => {
         refused.add(key + '.br');
         await cache.delete(key + '.br');
       }
+      const own = await browsersOwn(event.request, key);
+      if (own) {
+        event.waitUntil(keep([key]).catch(() => {}));
+        return own;
+      }
       return cache.match(event.request).then((response) => response || heldSmall(cache, event.request, key)).then((response) => {
         // Either respond with the cached resource, or perform a fetch and
         // lazily populate the cache only if the resource was successfully fetched.
@@ -171,6 +189,22 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+// Chrome saves WebAssembly's compiled code whole only beside the copy in its own cache; beside one
+// in Cache Storage, just the first part. That copy may be of another build, so only one whose ETag
+// is this build's MD5 (see `keep`) is used.
+async function browsersOwn(request, key) {
+  if (!/\.wasm(\.br)?$/.test(key) || request.cache !== 'default' || refused.has(key)) return;
+  try {
+    // Behind a download of the same file that is stuck, Chrome lets this wait 20 s.
+    const limit = new AbortController();
+    const late = setTimeout(() => limit.abort(), 1000);
+    const own = await fetch(request, {cache: 'only-if-cached', mode: 'same-origin', signal: limit.signal})
+      .finally(() => clearTimeout(late));
+    const tag = (own.headers.get('ETag') || '').replace(/^W\//, '');
+    if (own.ok && tag === `"${RESOURCES[key]}"`) return own;
+    if (own.body) own.body.cancel().catch(() => {});
+  } catch (e) {}
+}
 // A page of another build than this worker's (a release undone while the new worker is slow to
 // come) may ask for a WebAssembly file by its plain name when this phone holds it compressed: it
 // gets that one, which goes with the main.dart.mjs held here.

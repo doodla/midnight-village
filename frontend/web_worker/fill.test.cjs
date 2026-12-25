@@ -91,7 +91,7 @@ async function install(text, { ran, broken = false, unreadable = false, left = [
     },
   };
   const self = { addEventListener: (name, run) => { handlers[name] = run; }, skipWaiting() {} };
-  class Request { constructor(url, init) { this.url = url; this.cache = init.cache; } }
+  class Request { constructor(url, init = {}) { this.url = url; this.cache = init.cache; } }
   vm.runInNewContext(text, { self, caches, Request, console });
   let done;
   handlers.install({ waitUntil: (work) => { done = work; } });
@@ -160,8 +160,10 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
 // The worker on a phone: its caches, and the browser's own copies of what a first visit loaded
 // (`held`: name to text). A copy's ETag is its MD5, as on our host.
 const ORIGIN = 'https://x.test';
-function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
+const notHeld = () => { throw new TypeError('Failed to fetch'); };
+function phone({ held = {}, untagged = [], strong = [], cut = [], unheld = notHeld, server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
   const asked = [];
+  const signals = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
   const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
@@ -169,10 +171,16 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
     put: async (key, response) => {
       await writing;
       if (full.includes(new URL(at(key)).pathname.slice(1))) throw new Error('QuotaExceededError');
+      if (response.cut) throw new TypeError('network error');
       kept.set(at(key), response);
     },
     delete: async (key) => kept.delete(at(key)),
     keys: async () => [...kept.keys()].map((url) => ({ url })),
+    async add(request) { return this.addAll([request]); },
+    async addAll(requests) {
+      const answers = await Promise.all(requests.map((request) => fetch(request)));
+      await Promise.all(requests.map((request, i) => this.put(request, answers[i])));
+    },
   });
   const caches = {
     open: async (name) => {
@@ -181,13 +189,16 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
       return cacheOf(stores.get(name));
     },
     delete: async (name) => stores.delete(name),
+    match: async (key, { cacheName }) => stores.get(cacheName)?.get(at(key)),
   };
   const fetch = async (key, init = {}) => {
     const name = at(key).slice(ORIGIN.length + 1) || '/';
     if (init.cache === 'only-if-cached') {
       assert.equal(init.mode, 'same-origin', 'the browser refuses it in any other mode');
-      if (!(name in held)) throw new TypeError('Failed to fetch');
-      return untagged.includes(name) ? answer(held[name], null) : answer(held[name]);
+      signals.push(init.signal);
+      if (!(name in held)) return unheld(init);
+      const tag = untagged.includes(name) ? null : `${strong.includes(name) ? '' : 'W/'}"${md5(held[name])}"`;
+      return { ...answer(held[name], tag), cut: cut.includes(name) };
     }
     asked.push(name);
     if (!(name in server)) throw new TypeError('Failed to fetch');
@@ -197,13 +208,15 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
     const handlers = {};
     const self = { addEventListener: (name, does) => { handlers[name] = does; }, skipWaiting() {}, location: { origin: ORIGIN }, clients: { claim() {} } };
     class Response { constructor(body) { return answer(body); } }
-    vm.runInNewContext(text, { self, caches, fetch, Response, console: { error() {} } });
+    class Request { constructor(url, init = {}) { this.url = url; this.cache = init.cache ?? 'default'; } }
+    vm.runInNewContext(text, { self, caches, fetch, Request, Response, AbortController, clearTimeout, setTimeout: (run, ms) => setTimeout(run, ms / 100), console: { error() {} } });
     const fire = async (name, event) => {
       let work;
       handlers[name]({ ...event, waitUntil: (w) => { work = w; }, respondWith: (w) => { work = w; } });
       return work;
     };
     return {
+      install: () => fire('install', {}),
       activate: () => fire('activate', {}),
       say: (data) => fire('message', { data }),
       open: (name, cache = 'default') => fire('fetch', { request: { method: 'GET', url: at(name), cache } }),
@@ -221,7 +234,7 @@ function phone({ held = {}, untagged = [], server = {}, stores = new Map(), full
     };
   };
   const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
-  return { run, kept, asked, stores };
+  return { run, kept, asked, stores, signals };
 }
 
 const ART = { 'assets/a.webp': 'a', 'assets/b.webp': 'b', 'assets/c.webp': 'c' };
@@ -396,4 +409,134 @@ test('a phone with no room left still gets the file, the page too', async () => 
     await assert.doesNotReject(Promise.all(answer.held));
     assert.deepEqual(p.kept(), {});
   }
+});
+
+// WebAssembly out of the browser's own copy. `stored`: what Cache Storage holds, told apart by its text.
+const SHELL = { '/': '<html>', 'index.html': '<html>', 'main.dart.js': 'main', 'flutter_bootstrap.js': 'boot', 'assets/FontManifest.json': '[]' };
+const STORED = { 'main.dart.wasm.br': 'stored', 'main.dart.mjs': 'stored' };
+const settled = () => new Promise((done) => setImmediate(done));
+async function opened(phoneHas, stored = STORED) {
+  const p = phone(phoneHas);
+  const w = p.run(built(PACKED));
+  await w.activate();
+  p.stores.set('flutter-app-cache', new Map(Object.entries(stored).map(([name, text]) => [`${ORIGIN}/${name}`, { text }])));
+  return { p, w };
+}
+
+test("WebAssembly is answered with the browser's own copy, its ETag weak or strong, with no network", async () => {
+  for (const strong of [[], ['main.dart.wasm.br']]) {
+    const { p, w } = await opened({ held: PACKED, strong });
+    assert.equal((await w.open('main.dart.wasm.br')).text, 'small');
+    assert.equal((await w.open('main.dart.mjs')).text, 'stored', 'no other file');
+    assert.deepEqual(p.asked, []);
+  }
+});
+
+test("no copy of the browser's, or not surely this build's: Cache Storage answers, with no network", async () => {
+  const unsure = {
+    'an error': {},
+    'a 504': { unheld: () => ({ ok: false, headers: { get: () => `"${md5('small')}"` } }) },
+    'another build': { held: { 'main.dart.wasm.br': 'older' } },
+    'no ETag': { held: PACKED, untagged: ['main.dart.wasm.br'] },
+  };
+  for (const [name, has] of Object.entries(unsure)) {
+    const { p, w } = await opened(has);
+    assert.equal((await w.open('main.dart.wasm.br')).text, 'stored', name);
+    assert.deepEqual(p.asked, [], name);
+  }
+});
+
+test("the browser's cache stuck behind another request for the file: today's way in a moment, install too", async () => {
+  const unheld = ({ signal }) => new Promise((_, no) => signal?.addEventListener('abort', () => no(signal.reason)));
+  const { p, w } = await opened({ unheld });
+  assert.equal((await w.open('main.dart.wasm.br')).text, 'stored');
+  assert.deepEqual(p.asked, []);
+  assert.deepEqual((await installed({ unheld, server: SERVER })).kept(), WHOLE);
+});
+
+test("the time limit ends with the browser's answer: it never cuts the file off", async () => {
+  const { p, w } = await opened({ held: PACKED });
+  assert.equal((await w.open('main.dart.wasm.br')).text, 'small');
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal(p.signals[0].aborted, false);
+});
+
+test('held nowhere: WebAssembly is asked of the server and kept, and with no network it fails as any file', async () => {
+  const { p, w } = await opened({ server: PACKED }, {});
+  assert.equal((await w.open('main.dart.wasm.br')).text, 'small');
+  await settled();
+  assert.deepEqual(p.kept(), { 'main.dart.wasm.br': 'small' });
+  const offline = await opened({}, {});
+  await assert.rejects(offline.w.open('main.dart.wasm.br'), /Failed to fetch/);
+});
+
+test("answered with the browser's copy, a file Cache Storage has not got is kept there too, for when that copy goes", async () => {
+  const { p, w } = await opened({ held: PACKED }, {});
+  assert.equal((await w.open('main.dart.wasm.br')).text, 'small');
+  await settled();
+  assert.deepEqual(p.kept(), { 'main.dart.wasm.br': 'small' });
+  assert.deepEqual(p.asked, []);
+});
+
+test("a page that asks past us goes past the browser's copy too, and a refused file is not answered with it", async () => {
+  const { p, w } = await opened({ held: PACKED, server: { ...PACKED, 'main.dart.wasm.br': 'sent again' } });
+  assert.equal((await w.open('main.dart.wasm', 'no-cache')).text, 'plain');
+  assert.deepEqual(p.asked, ['main.dart.wasm']);
+  assert.equal((await w.open('main.dart.wasm.br')).text, 'sent again');
+  await settled();
+  assert.deepEqual(p.kept(), { 'main.dart.mjs': 'stored', 'main.dart.wasm': 'plain' });
+});
+
+const installed = async (has) => {
+  const p = phone(has);
+  const w = p.run(built(PACKED));
+  await w.install();
+  await w.activate();
+  return { ...p, w };
+};
+const WHOLE = { 'main.dart.js': 'main', 'main.dart.wasm.br': 'small', 'main.dart.mjs': 'm', 'index.html': '<html>', 'flutter_bootstrap.js': 'boot', 'assets/FontManifest.json': '[]' };
+const SERVER = { ...SHELL, ...PACKED };
+
+test("the install fills Cache Storage, and asks for WebAssembly only when the browser's copy is not this build's", async () => {
+  const has = await installed({ held: PACKED, server: SERVER });
+  assert.deepEqual(has.kept(), WHOLE);
+  assert.deepEqual(has.asked.filter((name) => name.includes('.wasm')), []);
+  assert.ok(has.asked.includes('main.dart.mjs'), 'every other file is asked for');
+  for (const held of [{}, { 'main.dart.wasm.br': 'older' }]) {
+    const not = await installed({ held, server: SERVER });
+    assert.deepEqual(not.kept(), WHOLE);
+    assert.deepEqual(not.asked.filter((name) => name.includes('.wasm')), ['main.dart.wasm.br']);
+  }
+});
+
+test("a browser's copy that breaks off while the install writes it is asked of the server", async () => {
+  const p = await installed({ held: PACKED, cut: ['main.dart.wasm.br'], server: SERVER });
+  assert.deepEqual(p.kept(), WHOLE);
+  assert.deepEqual(p.asked.filter((name) => name.includes('.wasm')), ['main.dart.wasm.br']);
+});
+
+test("every copy of the browser's refused, the install still ends whole", async () => {
+  const all = Object.keys(PACKED);
+  for (const has of [{ untagged: all }, { cut: all }, { unheld: () => ({ ok: false, headers: { get: () => null } }), held: {} }]) {
+    const p = await installed({ held: PACKED, server: SERVER, ...has });
+    assert.deepEqual(p.kept(), WHOLE);
+  }
+});
+
+test("a release while the browser holds the old build's copy: the new worker never installs or answers it", async () => {
+  const held = { ...PACKED };
+  const server = { ...SERVER };
+  const p = phone({ held, server });
+  const old = p.run(built(PACKED));
+  await old.install();
+  await old.activate();
+  Object.assign(server, { 'main.dart.wasm': 'plain 2', 'main.dart.wasm.br': 'small 2', 'main.dart.mjs': 'm 2' });
+  const next = p.run(built({ 'main.dart.wasm': 'plain 2', 'main.dart.wasm.br': 'small 2', 'main.dart.mjs': 'm 2' }));
+  await next.install();
+  await next.activate();
+  for (const name of Object.keys(server)) delete server[name];
+  assert.equal((await next.open('main.dart.wasm.br')).text, 'small 2');
+  assert.equal((await next.open('main.dart.mjs')).text, 'm 2');
+  held['main.dart.wasm.br'] = 'small 2';
+  assert.equal((await old.open('main.dart.wasm.br')).text, 'small 2', "the old worker's page: Cache Storage, as before");
 });
