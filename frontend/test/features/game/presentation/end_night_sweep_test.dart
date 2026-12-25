@@ -177,7 +177,6 @@ void main() {
             }
             // Its links keep the links' rules (test/helpers/end_links.dart).
             expect(nightLinkFaults(tester), isEmpty, reason: why);
-            // The board reaches the foot: no sky between them.
             expect(
               tester.getRect(find.byType(BoardFrame)).bottom,
               greaterThanOrEqualTo(
@@ -187,7 +186,6 @@ void main() {
               ),
               reason: why,
             );
-            // Nor does a middle card lifted onto the board lie on anyone's.
             expect(nightLiftFaults(tester), isEmpty, reason: why);
             expect(tester.takeException(), isNull, reason: why);
             expect(truncatedText(tester), isEmpty, reason: why);

@@ -202,7 +202,6 @@ _Lift? _liftOf(
         ),
         rooms: rooms,
       );
-      // Side by side.
       final apart = <Rect>[];
       for (final _ in middles) {
         final at = place(size, apart);
