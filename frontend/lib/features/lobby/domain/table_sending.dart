@@ -30,3 +30,10 @@ class TableSending {
 class TableChanged extends NoLongerWanted {
   const TableChanged();
 }
+
+/// A Leave that knew of no game, refused when it was too old to be taken for
+/// the one just finished: the player is told it was not sent, no copy of it
+/// goes any more, and their next tap to stay takes the line down.
+class LeaveTooOld implements Exception {
+  const LeaveTooOld();
+}

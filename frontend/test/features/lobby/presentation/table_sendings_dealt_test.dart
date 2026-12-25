@@ -5,6 +5,7 @@ import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
+import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -82,12 +83,23 @@ void main() {
       });
     });
 
-    /// The tap is told as not sent, and nothing goes by itself; one more
-    /// tap leaves, for the game just read.
+    /// The tap is told as not sent, and no copy of it goes any more, whatever
+    /// comes back and however long it waits; one more tap leaves, for the
+    /// game just read.
     void notSentThenLeaves(SendingsPhone phone, String game) {
-      expect(phone.ended, 'NetworkException');
+      const lost = TableSending(TableTap.leave, sendingsCode, lost: true);
+      expect(phone.ended, 'LeaveTooOld');
       final sent = [...phone.meant];
-      nothingMore(phone, sent);
+      for (final minutes in [2, 90]) {
+        phone.pass(minutes * 60);
+        expect(phone.now, lost);
+        phone.network.add(null);
+        phone.pass(5);
+        phone.resumes.add(minutes);
+        phone.pass(5);
+        expect(phone.now, lost);
+        expect(phone.meant, sent);
+      }
       phone
         ..line = (() async {})
         ..leave();
@@ -127,6 +139,21 @@ void main() {
         phone.clock.flushMicrotasks();
         expect(phone.meant, [none0]);
         notSentThenLeaves(phone, 'g2');
+      });
+    });
+
+    test('told as too old, then the player taps to stay: it is over', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        final answer = Completer<void>();
+        phone
+          ..line = (() => answer.future)
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        answer.completeError(_dealt);
+        phone.clock.flushMicrotasks();
+        phone.sendings.stays();
+        nothingMore(phone, [none0]);
       });
     });
 

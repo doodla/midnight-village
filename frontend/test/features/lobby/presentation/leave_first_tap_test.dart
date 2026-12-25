@@ -12,6 +12,7 @@ import 'package:midnight_village/features/lobby/presentation/where_am_i_provider
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
+import '../../../helpers/live_controls.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/sheet/sheet_data.dart';
 import '../../../helpers/said.dart';
@@ -101,12 +102,28 @@ class _Server {
     http.answer('GET', '/lobbies/$_code/', now);
   }
 
+  /// The host has gone, and Ben hosts.
+  void hostedByBen() {
+    _host = true;
+    final now = v2Lobby('detail_auto_deck_5');
+    final ben = (now['players'] as List)
+        .cast<Map<String, dynamic>>()
+        .map((p) => (p['user'] as Map).cast<String, dynamic>())
+        .firstWhere((user) => user['id'] == _ben);
+    now['host'] = {...(now['host'] as Map).cast<String, dynamic>(), ...ben};
+    http.answer('GET', '/lobbies/$_code/', now);
+    _tells();
+  }
+
+  bool _host = false;
+
   void _tells() => http.answer(
     'GET',
     '/me/table/',
     seated
         ? serverMyTable(
             code: _code,
+            isHost: _host,
             status: playing ? 'in_game' : 'waiting',
             gameId: game,
             phase: playing ? 'night' : 'results',
@@ -173,6 +190,30 @@ Future<void> _press(WidgetTester tester, TableSetup s, Finder what) async {
 
 Future<void> _tapLeave(WidgetTester tester, TableSetup s) =>
     _press(tester, s, find.text(CommonCopy.leave).last);
+
+/// At 02 after joining again, a Leave over a minute old refused as the line
+/// comes back: "Not sent.".
+Future<_Phone> _toldTooOld(WidgetTester tester) async {
+  final phone = await _byCodeAfterAReload(tester);
+  final (:s, :server) = phone;
+  final line = s.http.hold(method: 'POST', path: _leave);
+  await _tapLeave(tester, s);
+  for (var i = 0; i < 70; i++) {
+    await tester.pump(const Duration(seconds: 1));
+    while (line.length > 0) {
+      line.lose();
+    }
+  }
+  expect(said(BannerCopy.notSent), findsOneWidget);
+  s.http.stopHolding(method: 'POST', path: _leave);
+  final sent = server.left.length;
+  s.networkBack();
+  await s.settle(tester);
+  expect(server.left, hasLength(sent + 1));
+  expect(said(BannerCopy.notSent), findsOneWidget);
+  expect(server.seated, isTrue);
+  return phone;
+}
 
 Future<void> _joinByCode(WidgetTester tester, TableSetup s) async {
   await _press(tester, s, find.text(JoinCopy.joinTable));
@@ -302,25 +343,12 @@ void main() {
         '${dealt ? 'the next game takes it away' : 'Try again leaves'}', (
       tester,
     ) async {
-      final (:s, :server) = await _byCodeAfterAReload(tester);
-      final line = s.http.hold(method: 'POST', path: _leave);
-      await _tapLeave(tester, s);
-      for (var i = 0; i < 70; i++) {
-        await tester.pump(const Duration(seconds: 1));
-        while (line.length > 0) {
-          line.lose();
-        }
-      }
-      expect(said(BannerCopy.notSent), findsOneWidget);
-      s.http.stopHolding(method: 'POST', path: _leave);
-      final before = server.left.length;
-      s.networkBack();
-      await s.settle(tester);
-      expect(server.left.length, before + 1);
+      final (:s, :server) = await _toldTooOld(tester);
+      final sent = server.left.length;
       s.networkBack();
       await tester.pump(const Duration(minutes: 1));
       await s.settle(tester);
-      expect(server.left.length, before + 1);
+      expect(server.left.length, sent);
       expect(server.seated, isTrue);
       expect(find.byType(AtTableScreen), findsOneWidget);
       expect(said(BannerCopy.notSent), findsOneWidget);
@@ -329,15 +357,98 @@ void main() {
         s.container(tester).invalidate(myTableProvider);
         await s.settle(tester);
         expect(find.byType(TableShell), findsOneWidget);
-        expect(server.left.length, before + 1);
+        expect(server.left.length, sent);
       } else {
         await _press(tester, s, find.text(BannerCopy.tryAgain));
         expect(find.byType(JoinView), findsOneWidget);
-        expect(server.left, hasLength(before + 2));
+        expect(server.left, hasLength(sent + 1));
         expect(server.left.last, {'after_game': _finished, 'joined_at': _stay});
         await _joinByCode(tester, s);
         expect(find.byType(AtTableScreen), findsOneWidget);
       }
+      _noWords();
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('a Leave told as too old, then Share: the line is gone, and '
+      'nothing is sent after it', (tester) async {
+    final (:s, :server) = await _toldTooOld(tester);
+    final sent = server.left.length;
+    await pressControl(tester, (words: TableCopy.share, nth: 0));
+    await s.settle(tester);
+    _noWords();
+    s.networkBack();
+    await tester.pump(const Duration(minutes: 2));
+    await s.settle(tester);
+    _noWords();
+    expect(find.byType(AtTableScreen), findsOneWidget);
+    expect(server.seated, isTrue);
+    expect(server.left, hasLength(sent));
+    await s.close(tester);
+  });
+
+  testWidgets('a Leave told as too old, then this friend hosts and their '
+      'Start is lost: Try again starts, and leaves nobody', (tester) async {
+    final (:s, :server) = await _toldTooOld(tester);
+    final sent = server.left.length;
+    server.hostedByBen();
+    await s.dropLobbySocket();
+    await tester.pump(const Duration(seconds: 3));
+    await s.settle(tester);
+    final start = '/onuw/lobbies/$_code/start/';
+    s.http.answer('POST', start, 'Server Error', status: 503);
+    await _press(tester, s, find.text(TableCopy.start));
+    await s.settle(tester);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final starts = s.count('POST', start);
+    expect(starts, greaterThan(0));
+    await _press(tester, s, find.text(BannerCopy.tryAgain));
+    expect(s.count('POST', start), starts + 1);
+    expect(server.left, hasLength(sent));
+    expect(server.seated, isTrue);
+    await s.close(tester);
+  });
+
+  for (final (what, answer, status) in [
+    ('they are not at the table (400)', 'leave_not_member', 400),
+    ('the table is gone (404)', 'leave_not_found', 404),
+  ]) {
+    testWidgets('a Leave that landed, its answer lost, and the next copy '
+        'told that $what: that one tap leaves', (tester) async {
+      final (:s, server: _) = await _byFirstRead(tester);
+      s.http.answerEach(method: 'POST', path: _leave, answer: (_) {});
+      s.http.answer(
+        'POST',
+        _leave,
+        ContractSamples.map('http/lobby/$answer'),
+        status: status,
+      );
+      final line = s.http.hold(method: 'POST', path: _leave);
+      final table = s.http.hold(method: 'GET', path: '/me/table/');
+      await pressLikeAFinger(tester, find.text(CommonCopy.leave).last);
+      await tester.pump();
+      s.http
+        ..stopHolding(method: 'POST', path: _leave)
+        ..answer('GET', '/me/table/', serverMyTable())
+        ..answer(
+          'GET',
+          '/lobbies/$_code/',
+          ContractSamples.map('http/lobby/leave_not_found'),
+          status: 404,
+          offContract: true,
+        );
+      line.lose();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        _noWords();
+      }
+      expect(s.count('POST', _leave), greaterThan(1));
+      s.http.stopHolding(method: 'GET', path: '/me/table/');
+      table.releaseAll();
+      await s.settle(tester);
+      expect(find.byType(JoinView), findsOneWidget);
+      expect(find.byType(AtTableScreen), findsNothing);
       _noWords();
       await s.close(tester);
     });

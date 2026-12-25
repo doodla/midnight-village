@@ -70,7 +70,7 @@ class TapCopy {
 ///   copy carries it: the server refuses one the table has dealt since, and
 ///   the phone goes where it sits, with no words. A Leave that said "in no
 ///   game" at a table whose game is over goes once more, for that game
-///   ([_learnsGame]).
+///   ([_learnsGame]); one too old for that is only told ([LeaveTooOld]).
 /// - A Leave nobody has answered for [HealTiming.doorStopsAfter] stops going
 ///   by itself; a sign that the line is back still sends one copy.
 /// - A Leave the player has seen lost ends at their next tap on anything but
@@ -129,7 +129,10 @@ class TableSendings extends Notifier<TableSending?> {
         if (_stayIsOver(e, sent)) return _leftSince(code, sent, e);
         // The last to leave: an earlier copy closed the table.
         if (e is NotFoundException && !copy.alone) return true;
-        if (serverAnswered(e) || e is NetworkException || e is NoLongerWanted) {
+        if (serverAnswered(e) ||
+            e is NetworkException ||
+            e is NoLongerWanted ||
+            e is LeaveTooOld) {
           rethrow;
         }
         final MyTable? where;
@@ -149,7 +152,8 @@ class TableSendings extends Notifier<TableSending?> {
   /// whether it goes once more, for the game `/me/table/` names. Not while
   /// that one is played: it was dealt since the tap. A tap older than
   /// [HealTiming.repeatFor] may be from before that game (the phone slept,
-  /// say): it is told as not sent, and the next one names the game.
+  /// say): it is told as not sent ([LeaveTooOld]), and the next one names the
+  /// game.
   Future<bool> _learnsGame(TapCopy copy, MeantFor sent) async {
     if (!sent.inNoGame) return false;
     final leave = copy._record;
@@ -160,7 +164,7 @@ class TableSendings extends Notifier<TableSending?> {
     }
     if (_olderThan(leave, ref.read(healTimingProvider).repeatFor)) {
       _seatRead(copy, now);
-      throw const TableChanged();
+      throw const LeaveTooOld();
     }
     leave.learns(game);
     return true;
@@ -407,6 +411,10 @@ class TableSendings extends Notifier<TableSending?> {
     Future<Object?> Function(TapCopy copy) post,
   ) async {
     if (_player != player) return const TapReply.of(null);
+    // Lost for good, and still told: the line coming back sends no copy.
+    if (record.lastError case final LeaveTooOld old) {
+      return TapReply.failed(old);
+    }
     final repeat = record.sent > 1;
     try {
       if (_tooOld(record)) throw const TableChanged();
