@@ -180,16 +180,13 @@ def _timeout_action_type(role_acting_as: str) -> str:
 
 
 def _restore_deadline_timer(game: Game) -> None:
-    """Re-arm the open night window's own deadline timer (after a deferred
-    close turned out to be premature). No deadline means no timer: the host or
-    the players moving it are all that is left, as before."""
-    if game.phase_deadline is None:
-        return
+    """Re-arm the open night window's own timer (after a deferred
+    close turned out to be premature), for ``basics.stage_ends_at``. No end means no
+    timer: the host or the players moving it are all that is left."""
     window = game.current_wave
-    delay = max(0.0, (game.phase_deadline - timezone.now()).total_seconds())
-    basics._schedule_after_commit(
+    basics._schedule_end_after_commit(
+        game,
         basics._window_timer_key(game, window),
-        delay,
         "night_window",
         basics._window_job_params(game, window),
     )
@@ -222,9 +219,10 @@ def send_wave_prompts(game: Game, wave: int) -> None:
     Open the timing of a night window and tell the table.
 
     ``wave`` is the window number. Records when the window opened (the minimum
-    length is measured from here) and its deadline, then, once the transaction
-    commits: schedules the window's one timer (night_wave_seconds, or exactly
-    night_doppelganger_window_seconds for window 1) and sends the ONE group event
+    length is measured from here) and the deadline phones are shown
+    (night_wave_seconds, or exactly night_doppelganger_window_seconds for window 1),
+    then, once the transaction commits: schedules the window's one timer
+    (``basics.stage_ends_at``) and sends the ONE group event
     ``night.window`` (``announce_window``), each phone's own view with its prompt
     just before it. A timer of 0 seconds means no timer and no deadline.
     """
@@ -238,13 +236,13 @@ def send_wave_prompts(game: Game, wave: int) -> None:
     )
     game.save(update_fields=["phase_deadline", "night_window_opened_at", "updated_at"])
 
-    if seconds > 0:
-        basics._schedule_after_commit(
-            basics._window_timer_key(game, wave),
-            seconds,
-            "night_window",
-            basics._window_job_params(game, wave),
-        )
+    basics._schedule_end_after_commit(
+        game,
+        basics._window_timer_key(game, wave),
+        "night_window",
+        basics._window_job_params(game, wave),
+        now=opened_at,
+    )
     announce_window(game, wave)
 
 
@@ -538,13 +536,13 @@ def transition_to_discussion(game: Game) -> None:
         # Reset has_acted for voting phase later, and "ready to vote" for the talk.
         game.player_roles.update(has_acted=False, phase_ready=False)
 
-    if discussion_seconds > 0:
-        basics._schedule_after_commit(
-            f"{game.id}:discussion",
-            discussion_seconds,
-            "discussion_deadline",
-            {"game_id": str(game.id)},
-        )
+    basics._schedule_end_after_commit(
+        game,
+        f"{game.id}:discussion",
+        "discussion_deadline",
+        {"game_id": str(game.id)},
+        now=opened_at,
+    )
 
     # Broadcast phase change to all players, each player's own view first
     basics._send_stage_after_commit(

@@ -308,10 +308,12 @@ def quick_talk_without(who: str, opened: bool = True) -> Any:
                 break
             wait(1)
         s._rest_choose(t, others)
-        for _ in range(60):
+        for _ in range(200):  # the night's clock and the table's extra time after it
             wait(1)
             if t.request("GET", others[0], s.ME)[1]["phase"] == "discussion":
                 break
+        else:
+            raise AssertionError("the night did not end")
         wait(3)
         ready(t, *others)
 

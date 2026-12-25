@@ -9,6 +9,13 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// A button that says "Try again": what it tries, in its own words ("Try
+  /// again, vote for Cleo").
+  static const tryAgain = Template('Try again, {action}');
+  static Words again(Words label) => tryAgain.fill({
+    'action': label.replaceRange(0, 1, label[0].toLowerCase()),
+  });
+
   /// After the name of a player the table still waits on (04, 08, 09): the
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
@@ -21,6 +28,17 @@ abstract final class SpokenCopy {
 
   /// The sound switch (02), read out with on or off.
   static const sound = Words._('Sound');
+
+  /// The horn that opens the soundboard (08), and its pictures.
+  static const sounds = Words._('Sounds');
+  static const gasp = Words._('Gasp');
+  static const boo = Words._('Boo');
+  static const crickets = Words._('Crickets');
+  static const drum = Words._('Drum roll');
+  static const cat = Words._('Cat');
+  static const clock = Words._('Clock tower');
+  static const door = Words._('Creaking door');
+  static const howl = Words._('Howl');
 
   /// 03's steppers' glyphs and the grid card's minus.
   static const lower = Words._('Lower');

@@ -43,6 +43,7 @@ SCREENS = frozenset(
         # HomeGate's own places, and the recorder's first
         "opening",
         "elsewhere",
+        "door",
     }
 )
 CONTROLS = frozenset(
@@ -62,6 +63,16 @@ CONTROLS = frozenset(
         "hold",
         "text_field",
         "sound",
+        "horn",
+        # The soundboard's pictures: what nobody taps goes.
+        "sound_gasp",
+        "sound_boo",
+        "sound_crickets",
+        "sound_drum",
+        "sound_cat",
+        "sound_clock",
+        "sound_door",
+        "sound_howl",
         "other",
     }
 )

@@ -57,6 +57,13 @@ final _pages06 = <ScreenEntry>[
     '': pumpNightBoard,
     '-sleeper': const _NoMain(_asleep, pumpNightSleeper),
     '-picked': pumpNightPicked,
+    '-sending': _NoMain(
+      _onItsWay,
+      (tester) => pumpNightTapped(tester, Sent.onItsWay),
+    ),
+    '-not-sent': (tester) => pumpNightTapped(tester, Sent.lost),
+    '-center-not-sent': (tester) =>
+        pumpNightTapped(tester, Sent.lost, center: true),
     '-seer-center': pumpNightSeerCenter,
     '-robber': (tester) => pumpNightAs(tester, 'me_choose_prompt_robber'),
     '-troublemaker': (tester) =>
@@ -168,5 +175,11 @@ final _pages06 = <ScreenEntry>[
     '-10-long': pumpNightTenLong,
     '-10-long-x1.6': const _AtText(1.6, pumpNightTenLong),
     '-x1.3': const _AtText(1.3, pumpNightBoard),
+    // The second turn at 0, a choice still owed.
+    '-moment-left': pumpMomentLeft,
+    '-moment-left-one-of-two': pumpMomentLeftOneOfTwo,
+    '-moment-left-picked': pumpMomentLeftPicked,
+    '-moment-left-10-long': pumpMomentLeftTenLong,
+    '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
   }),
 ];
