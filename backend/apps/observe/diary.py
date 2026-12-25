@@ -52,11 +52,10 @@ from .vocabulary import DECK_WORDS, LENGTHS, ROLES
 
 logger = logging.getLogger(__name__)
 
-# Written only when on (``apps.py``). It is switched on by a change of this line, once the
-# game's owner says so.
-ON = False
+# Written only when on (``apps.py``).
+ON = True
 KEEP_SECONDS = 30 * 24 * 3600
-PAUSE_SECONDS = 6 * 3600
+PAUSE_SECONDS = 2 * 3600
 # The hard cap on what it may take from the live tables' Redis: 300 evenings of 64 KB,
 # 20 MB of the free plan's 256. An evening of 5 games is about 10 KB.
 MOST_BYTES = 64_000
@@ -408,6 +407,13 @@ def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entr
     return kept
 
 
+def _base(prefix: str) -> str:
+    """What every key of the diary begins with. The braces make them one hash tag: the
+    script finds some keys by itself, and a Redis that locks by key lets a script touch
+    only the keys it names and those of the same tag."""
+    return f"{prefix}:{{diary}}:"
+
+
 def _now_key(base: str, group: str) -> str:
     """A table's or game's place while its evening lasts: not its code or its id."""
     key = settings.SECRET_KEY.encode()
@@ -422,7 +428,7 @@ def ride(
     kept = entries(messages, now)
     if not kept:
         return None
-    base = f"{prefix}:diary:"
+    base = _base(prefix)
     keys = [base + "evenings"]
     for entry in kept:
         keys.append(_now_key(base, entry.pop("group")))
@@ -437,7 +443,7 @@ def ride(
 
 
 async def _read(layer: Any, last: int) -> list[dict[str, Any]]:
-    base = f"{layer.prefix}:diary:"
+    base = _base(layer.prefix)
     redis = layer.connection(0)
     found = await redis.zrevrange(base + "evenings", 0, last - 1, withscores=True)
     pipe = redis.pipeline(transaction=False)

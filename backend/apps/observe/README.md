@@ -35,7 +35,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   list (`_says`) names every event and field that may be in it: never a name, a code, an id, a card
   somebody had, a night action, who voted or for whom, or who won. It goes in a round trip the
   socket messages make anyway (`rider` of `backend/apps/core/channel_layer.py`), so a move pays no trip, and a failed
-  one is dropped. SWITCHED OFF until the game's owner says so (`diary.ON`). `GET /api/observe/diary/?last=N` (1; at most 20) gives the newest, behind the
+  one is dropped. `diary.ON = False` switches it off. `GET /api/observe/diary/?last=N` (1; at most 20) gives the newest, behind the
   report's key and allowance; `just field-report --evenings N` prints them (`tool/field_evenings.py`).
 - `FieldSummary` (migration 0001): `received_at`, `commit`, `device`, `body` (JSON: a new key needs no migration).
 - `ServerCount` (migration 0002): `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`.

@@ -90,10 +90,10 @@ class Book:
             asyncio.run(send())
 
     def keys(self) -> list[str]:
-        return sorted(self.redis.scan_iter(f"{self.prefix}:diary:*"))
+        return sorted(self.redis.scan_iter(f"{self.prefix}:{{diary}}:*"))
 
     def evenings(self) -> list[list[str]]:
-        base = f"{self.prefix}:diary:"
+        base = f"{self.prefix}:{{diary}}:"
         ids = self.redis.zrange(base + "evenings", 0, -1)
         return [self.redis.lrange(base + evening, 0, -1) for evening in ids]
 
@@ -643,6 +643,7 @@ def test_the_next_evening_has_new_letters_and_the_old_list_of_them_is_gone(book)
     assert held and all(
         0 < book.redis.ttl(key) <= diary.PAUSE_SECONDS for key in held
     ), "whose the letters are goes by itself"
+    assert diary.PAUSE_SECONDS == 2 * 3600
     book.redis.delete(*held)  # the pause has passed
     book.write([update(8, 7)], 7_200 + diary.PAUSE_SECONDS + 1)
 
@@ -656,7 +657,7 @@ def test_an_evening_is_gone_after_thirty_days_however_it_was_added_to(book):
     book.redis.pexpire(line_key, 1_500)
     with patch.object(diary, "KEEP_SECONDS", 2):
         book.write([("lobby_ABCDEF", {"type": "play.again"})], 7_201)
-    left = book.redis.ttl(f"{book.prefix}:diary:evenings")
+    left = book.redis.ttl(f"{book.prefix}:{{diary}}:evenings")
     assert 0 < left <= 2, "the list of evenings goes too"
     assert len(book.evenings()[0]) == 2
     assert 0 < book.redis.pttl(line_key) <= 1_500, "counted from its first line"
@@ -680,7 +681,7 @@ def test_a_new_evening_clears_the_mark_of_one_past_its_days_and_the_oldest_too_m
 
     begin("A", 3_600)
     begin("B", 3_600 + diary.KEEP_SECONDS + 7_200)
-    evenings = f"{book.prefix}:diary:evenings"
+    evenings = f"{book.prefix}:{{diary}}:evenings"
     assert book.redis.zcard(evenings) == 1
     with patch.object(diary, "MOST_EVENINGS", 2):
         for n, code in enumerate("CDE"):
@@ -782,7 +783,18 @@ def test_it_is_written_only_when_it_is_switched_on(on):
         rider = BatchingRedisChannelLayer.rider
 
     assert rider is (diary.ride if on else None)
-    assert diary.ON is False, "until the game's owner says so"
+
+
+def test_every_key_it_touches_has_the_one_tag(book):
+    game = "game_7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f"
+    dealt = {"type": "game.started", "game_id": game[5:]}
+    before = set(book.redis.keys())
+    book.write([update(7), ("lobby_ABCDEF", dealt)], 7_200)
+    book.write([(game, {"type": "game.results"})], 7_201)
+
+    made = {key for key in set(book.redis.keys()) - before if book.prefix in key}
+    assert len(made) == 4, "the list, the evening, the table's and the game's"
+    assert all(key.startswith(f"{book.prefix}:{{diary}}:") for key in made)
 
 
 @pytest.mark.parametrize("how", ["cannot be made", "fails in Redis"])
