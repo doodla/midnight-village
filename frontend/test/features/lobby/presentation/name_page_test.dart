@@ -119,4 +119,20 @@ void main() {
       await setup.close(tester);
     });
   }
+
+  testWidgets('no answer before there is an account: the name stands in 01, '
+      'which leaves the keyboard down', (tester) async {
+    final page = _Page();
+    final setup = await _open(tester, page);
+    setup.http.answer('POST', '/auth/guest/', 'down', status: 503);
+    page.typed.complete('Ben');
+    await _frames(tester);
+
+    expect(page.closed, 1);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.controller.text, 'Ben');
+    expect(field.focusNode.hasFocus, isFalse);
+    await setup.close(tester);
+  });
 }

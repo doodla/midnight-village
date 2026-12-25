@@ -165,6 +165,16 @@ class _JoinViewState extends State<JoinView> {
     });
   }
 
+  /// A name typed over this 01 (the web page's own field) stands in it.
+  @override
+  void didUpdateWidget(JoinView old) {
+    super.didUpdateWidget(old);
+    final typed = widget.draft?.name ?? '';
+    if (_name.text.isNotEmpty || typed.isEmpty) return;
+    _typed = (typed, _code.text);
+    _name.text = typed;
+  }
+
   /// What was typed when [_changed] last ran: a controller tells of a moved
   /// cursor or selection too (a field gaining focus selects), which is no
   /// edit and must not clear the banner of a refusal.

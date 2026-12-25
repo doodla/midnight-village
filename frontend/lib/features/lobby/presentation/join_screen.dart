@@ -120,7 +120,9 @@ class JoinScreen extends ConsumerWidget {
       onBack: goThere,
       child: JoinView(
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
-        takesFocus: !covered,
+        // After that page the keyboard may still be going: the app would keep
+        // the low height for as long as its own field had the cursor.
+        takesFocus: ref.watch(namePageProvider) == null,
         code: link,
         seated: elsewhere,
         online: online?.players,

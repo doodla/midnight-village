@@ -173,6 +173,12 @@
       page.addEventListener('close', function () {
         if (window.mvNamePage) { page.showModal(); field.focus(); }
       });
+      // The app starting under it listens to every key on the window, and keeps some (Tab).
+      ['keydown', 'keyup'].forEach(function (kind) {
+        window.addEventListener(kind, function (event) {
+          if (window.mvNamePage) event.stopImmediatePropagation();
+        }, true);
+      });
       page.showModal();
       field.focus();
     })();
