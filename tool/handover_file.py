@@ -149,6 +149,12 @@ def reviewable(state: dict) -> bool:
     return all(s["status"] == PASSED for s in here) and len(here) < len(state["steps"])
 
 
+def to_run(state: dict) -> list[dict]:
+    """The steps without a result that somebody works on: GitHub's only once it was asked."""
+    left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+    return [s for s in left if s["what"] != WALL or state.get("pull")]
+
+
 def stopped_why(state: dict) -> str:
     return state.get("tree") or state.get("run", {}).get("stopped") or "it was stopped"
 
@@ -184,7 +190,7 @@ def first_line(state: dict) -> str:
                 " `just handover <file>` asks again (once the description is edited, say);"
                 " what the code did wrong wants a new commit."
             )
-        left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        left = to_run(state)
         if left and not state.get("run", {}).get("stopped"):
             again += f" {len(left)} more steps still run; this file is rewritten as each ends."
         return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}{again}"
@@ -202,7 +208,7 @@ def first_line(state: dict) -> str:
             " state is drawn; no pull request yet. Once a reviewer has read it:"
             " `just handover <file> --draft <words>` opens the draft and GitHub begins."
         )
-    left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+    left = to_run(state)
     now = next((s for s in left if s["status"] == RUNNING), None)
     if all(s.get("github") for s in left):
         return (

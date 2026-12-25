@@ -309,7 +309,7 @@ class TheWaitEnds(Asked):
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.LONG - 1))
         self.assertTrue(self.later())
-        self.fails(step, "not done after 40 minutes")
+        self.fails(step, "not done after 90 minutes")
 
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
@@ -330,12 +330,13 @@ class ThePullRequest(unittest.TestCase):
         self.assertEqual(self.found(hub), 7)
 
     def test_none_is_told_from_one_that_proves_nothing(self):
-        for pulls in ([], [pull(7, state="closed")]):
+        for pulls in ([], [pull(7, state="closed", head="0" * 40)]):
             with self.subTest(pulls):
                 hub = FakeGitHub()
                 hub.pulls = pulls
                 self.assertRaises(github.NoPull, self.found, hub)
         for pulls in (
+            [pull(7, state="closed")],
             [pull(7, base="spec/x")],
             [pull(7), pull(8)],
             [pull(7), pull(6, state="closed", base="spec/x")],
@@ -600,7 +601,7 @@ class InTheRun(Tip):
         for change, first in (
             (None, "**READY"),
             (red, "PR description is red"),
-            (closed, "no open pull request"),
+            (closed, "#7 had this commit and is closed. Fix: reopen it"),
             (pushed_over, "is at 000000000"),
         ):
             with self.subTest(getattr(change, "__name__", "nothing changed")):
@@ -658,6 +659,16 @@ class InTheRun(Tip):
             self.play(steps, answer, pull=None)
         first = self.target.read_text().splitlines()[0]
         self.assertRegex(first, r"REVIEW NOW: .*no pull request yet")
+
+    def test_a_red_step_without_a_pull_request_leaves_nothing_said_to_be_running(self):
+        steps = [
+            ("pictures", ".", [PY, "-c", "raise SystemExit(1)"]),
+            (handover_file.WALL, ".", ["GitHub"]),
+        ]
+        self.play(steps, lambda state: False, pull=None)
+        first = self.target.read_text().splitlines()[0]
+        self.assertIn("`pictures` FAILED", first)
+        self.assertNotIn("still run", first)
 
     def test_the_file_says_so_once_only_github_still_runs(self):
         steps = [

@@ -51,7 +51,7 @@ RED = ("failure", "timed_out")
 EVENT = "pull_request"
 EVERY = 30  # seconds between two askings (about three requests each)
 SILENT = 180  # GitHub lists a run within seconds of the push
-LONG = 40 * 60  # the usual is 11 to 13 minutes, more when GitHub's machines are busy
+LONG = 90 * 60  # the usual is 11 to 13 minutes, 35 when GitHub's machines are full
 # A pull request that can prove nothing any more: a new commit alone does not cure it.
 ANEW = (
     ", so its checks prove nothing. Fix: close it, `git switch -c <new branch>`, commit"
@@ -123,6 +123,9 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     if not isinstance(every, list) or len(every) >= 100:
         raise Doubt("GitHub answered something this does not understand")
     pulls = [p for p in every if p["state"] == "open"]
+    ended = [p["number"] for p in every if p["head"]["sha"] == head]
+    if not pulls and ended:
+        raise Doubt(f"#{ended[0]} had this commit and is closed. Fix: reopen it")
     if not pulls:
         raise NoPull("this branch has no open pull request")
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:

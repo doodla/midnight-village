@@ -95,12 +95,13 @@ class GitHubJudges(Piece):
         with self.opening() as opened:
             code, _ = self.main(pull=self.none)
             self.assertEqual(
-                (code, opened.call_count, self.start.call_count), (3, 0, 0)
+                (code, opened.call_count, self.start.call_count), (4, 0, 0)
             )
             self.assertRegex(
                 self.first(), r"NOT READY\*\*: REVIEW NOW: .*--draft <words>"
             )
-            self.assertEqual(self.main(pull=self.none)[0], 3, "asked again: the same")
+            for more in ([], ["--wait"], ["--again"]):
+                self.assertEqual(self.main(*more, pull=self.none)[0], 4, more)
             code, said = self.draft()
         self.assertEqual((code, opened.call_count), (3, 1), said)
         self.assertIn("opened pull request #9, a draft", said)
@@ -108,12 +109,20 @@ class GitHubJudges(Piece):
         self.assertIn("- Pull request #9.", self.file.read_text())
         self.assertRegex(self.first(), r"NOT READY\*\*: ON GITHUB")
 
-    def test_no_draft_while_a_step_here_still_has_to_pass(self):
-        self.steps = [("a check", ".", ["true"]), ("a slow one", ".", ["sleep", "0"])]
-        with self.opening() as opened:
-            code, said = self.draft()
-        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 0, 1))
-        self.assertIn("no draft yet", said)
+    def test_a_draft_asked_for_before_review_now_was_said_opens_nothing(self):
+        fast, slow = ("a check", ".", ["true"]), ("a slow one", ".", ["sleep", "0"])
+        for steps, code, started in (([fast], 4, 0), ([fast, slow], 3, 1), ([], 4, 0)):
+            with self.subTest(steps), self.opening() as opened:
+                self.start.reset_mock()
+                (self.root / "b.txt").write_text(f"{len(steps)} steps\n")
+                self.commit(self.root, "another commit")
+                self.push()
+                self.steps = steps
+                said = self.draft()
+                self.assertEqual((said[0], opened.call_count), (code, 0), said[1])
+                self.assertEqual(self.start.call_count, started)
+                self.assertIn("no draft yet", said[1])
+                self.assertNotIn("GitHub's required checks", said[1].split("wrote")[1])
 
     def test_no_draft_on_a_red_step(self):
         self.steps = [("a check", ".", ["false"])]
@@ -166,12 +175,13 @@ class GitHubJudges(Piece):
 
     def test_ready_is_taken_back_when_the_pull_request_proves_nothing_now(self):
         self.green()
-        self.assertEqual(self.main(pull=self.none)[0], 3)
+        self.assertEqual(self.main(pull=self.none)[0], 4)
         self.assertRegex(self.first(), "NOT READY.*no pull request yet")
 
     def test_a_draft_github_refuses_stops_and_says_so(self):
         no = self.github.Doubt("GitHub refused pulls: No commits")
         with self.opening(side_effect=no):
+            self.main(pull=self.none)
             code, _ = self.draft()
         self.assertEqual((code, self.start.call_count), (1, 0))
         self.assertRegex(self.first(), "STOPPED.*No commits.*--draft <words>")

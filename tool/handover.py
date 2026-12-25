@@ -45,8 +45,8 @@ from facts, not from a summary.
 6. The file also gives the "Guards changed" and "Words added" lines the pull request
    needs, the words that changed, and whether a spec file was touched.
 
-Exit 0 only when READY, 1 when FAILED or STOPPED, 3 at REVIEW NOW and while the slow steps
-still run in the background (hand back; a reviewer starts from the file once it says REVIEW
+Exit 0 only when READY, 1 when FAILED or STOPPED, 4 at REVIEW NOW with no pull request, 3
+while the slow steps still run in the background (hand back on 3 and 4; a reviewer starts from the file once it says REVIEW
 NOW, or from `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
 """
 
@@ -69,7 +69,7 @@ import handover_run  # noqa: E402
 import handover_target  # noqa: E402
 import piece_kept  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
-from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
+from handover_file import FAILED, PASSED, SKIPPED, WAITING  # noqa: E402
 
 
 def tool(name: str):
@@ -216,6 +216,8 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     }
     before, again = handover_run.load(path), "--again" in argv
     kept = piece_kept.Kept(ROOT)
+    # a draft opens only when an earlier command had said REVIEW NOW on this commit
+    state["offered"] = bool(before) and handover_file.reviewable(before)
     state["steps"] = handover_run.steps_state(steps, piece.is_fast, before, again, kept)
     handover_run.drawn(state, path)
     handover_github.mark(state)
@@ -226,7 +228,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
 
 def report(state: dict, path: Path, target: Path, said: str) -> int:
     """What the builder reads: the verdict, what still runs and where the answer lands.
-    Exit 0 READY, 1 FAILED or STOPPED, 3 still running in the background."""
+    Exit 0 READY, 1 FAILED or STOPPED, 3 still running in the background, 4 REVIEW NOW."""
     print(f"\nhandover: wrote {target}")
     for sheet in (state.get("pictures") or {}).get("sheets") or []:
         print(f"handover: look at {sheet}")
@@ -240,21 +242,25 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
         )
         return 1
     if said == "RUNNING":
-        left = [s["what"] for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        left = [s["what"] for s in handover_file.to_run(state)]
+        ends = (
+            f"READY only when all have passed on {state['head'][:9]}"
+            if state.get("pull")
+            else "REVIEW NOW when all have passed: then it is a reviewer's"
+        )
         print(
             f"handover: NOT READY yet, {len(left)} steps still to run in the background:"
         )
         print("\n".join(f"  - {what}" for what in left))
         print(
-            f"handover: {target} fills in as each ends and says READY only when all have"
-            f" passed on {state['head'][:9]}. The run's log: {path.parent / 'background.log'}."
+            f"handover: {target} fills in as each ends and says {ends}. The run's log: {path.parent / 'background.log'}."
             f" To block: `just handover --wait {target}` (answers within"
             f" {foreground.FOREGROUND_SECONDS} s, so give the Bash tool timeout 300000;"
             " exit 3 means still running: run it again)."
         )
         return 3
     print(f"handover: {handover_file.first_line(state).split('**: ', 1)[-1]}")
-    return {"READY": 0, "REVIEW": 3}.get(said, 1)
+    return {"READY": 0, "REVIEW": 4}.get(said, 1)
 
 
 def fast_failure(state: dict) -> None:
@@ -302,10 +308,10 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
         fast_failure(state)
     if said not in ("RUNNING", "REVIEW") or (said == "REVIEW" and not draft):
         return said
-    if draft and said == "RUNNING":
-        print(
-            "\nhandover: no draft yet: `--draft` again once the file says REVIEW NOW."
-        )
+    if draft and not state["offered"]:
+        print("\nhandover: no draft yet: `--draft` again once a reviewer has read it.")
+        if said == "REVIEW":
+            return said
     elif draft:
         try:
             state["pull"] = handover_github.open_draft(state, *draft)
@@ -313,7 +319,10 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
             why = f"the pull request was not opened: {doubt}; `--draft <words>` again"
             state["run"] = {"stopped": why}
             return handover_run.publish(state, path)
-        print(f"\nhandover: opened pull request #{state['pull']}, a draft.")
+        print(
+            f"\nhandover: opened pull request #{state['pull']}, a draft. A session that"
+            " subscribes to it (subscribe_pr_activity) is woken by GitHub's answer."
+        )
         handover_run.publish(state, path)
     handover_run.start(path)
     return None
