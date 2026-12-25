@@ -50,17 +50,18 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   bool get _spent => request is PickRequest && sent >= mostPicks;
 
-  /// A tapped card the player would have been told is lost goes again only
-  /// when the line is back ([lineIsBack]), never by a timer of its own or for
-  /// every answer to a read: a phone left alone comes to rest.
-  bool get _rests => request is PickRequest && wasLost || _spent;
+  /// A tapped card the player would have been told is lost has no timer of its
+  /// own any more: it rests while nothing is answered, and each sign of the
+  /// server ([heard], [lineIsBack]) brings one more copy, [mostPicks] in all.
+  @override
+  bool get onlyWhenHeard => request is PickRequest && wasLost;
 
   @override
-  bool goesAgain(StageReply reply) => !_rests;
+  bool goesAgain(StageReply reply) => !onlyWhenHeard && !_spent;
 
   @override
   void heard() {
-    if (!_rests) super.heard();
+    if (!_spent) super.heard();
   }
 
   @override

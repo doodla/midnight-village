@@ -31,7 +31,8 @@ const replayTiming = HealTiming(
 /// [asked] counts every request the phone made, by moment: `open`, each stage
 /// change (`look -> night`, `night -> talk`, `talk -> vote`, `vote -> end`,
 /// `play again`, from the view or the event that brings it) and each tap
-/// (`tap ...`: its own request and whatever it led the phone to ask).
+/// (`tap ...`: its own request and whatever it led the phone to ask; a night
+/// card tapped before its Choose is `tap card`).
 class SeatReplay {
   SeatReplay(this.seat, this.items, {this.lose, this.browserAsksFirst = false});
 
@@ -67,6 +68,7 @@ class SeatReplay {
   late final LiveGameSetup setup;
   String _moment = 'open';
   int _counted = 0;
+  int _countedPicks = 0;
 
   Map<String, dynamic> get _firstMe =>
       items
@@ -138,6 +140,9 @@ class SeatReplay {
         await _settle();
       } else if (item['request'] case final Map<String, dynamic> request) {
         if (request['method'] == 'GET') continue; // the game's own first read
+        if ((request['path'] as String).endsWith('/action/')) {
+          await _tapCards(request);
+        }
         _count();
         _moment = 'tap ${_tapName(request)}';
         final path = real(request['path'] as String);
@@ -168,15 +173,54 @@ class SeatReplay {
     setup.dispose();
   }
 
-  /// Every request made since the last count goes to the moment it was in.
+  /// The cards of a [choose] are tapped one by one before it, as on the board:
+  /// the recording holds the confirmed choice alone. The server takes each.
+  Future<void> _tapCards(Map<String, dynamic> choose) async {
+    final sent = (choose['sent'] as Map).cast<String, dynamic>();
+    final picks = _picksOf(sent);
+    for (var tapped = 1; tapped <= picks.length; tapped++) {
+      _count();
+      _moment = 'tap card';
+      final now = picks.sublist(0, tapped);
+      setup.http.answer(
+        'POST',
+        '/onuw/games/${setup.gameId}/action/${MockHttpClient.pickOnly}',
+        {
+          'status': 'picked',
+          'picks': [for (final pick in now) pick.toJson()],
+        },
+        offContract: true, // only a Seer's tapped card is recorded
+      );
+      setup.notifier.pick(sent['stage'] as String, now);
+      await _settle();
+    }
+  }
+
+  static List<NightPick> _picksOf(Map<String, dynamic> sent) => [
+    for (final pick in (sent['picks'] as List).cast<Map<String, dynamic>>())
+      if (pick['player_id'] case final int id)
+        PlayerPick(id)
+      else
+        CenterPick(pick['center_index'] as int),
+  ];
+
+  /// Every request made since the last count goes to the moment it was in. A
+  /// tapped card is a `POST pick`, apart from the choose at the same address.
   void _count() {
-    final requests = setup.http.requests;
-    for (final r in requests.skip(_counted)) {
-      final name = '${r.method} ${_short(r.path)}';
+    void add(String name) {
       final at = asked.putIfAbsent(_moment, () => {});
       at[name] = (at[name] ?? 0) + 1;
     }
+
+    final MockHttpClient(:requests, :picks) = setup.http;
+    for (final r in requests.skip(_counted)) {
+      add('${r.method} ${_short(r.path)}');
+    }
+    for (final r in picks.skip(_countedPicks)) {
+      add('${r.method} pick');
+    }
     _counted = requests.length;
+    _countedPicks = picks.length;
   }
 
   static String _short(String path) {
@@ -231,14 +275,7 @@ class SeatReplay {
     if (path.endsWith('/ready/')) {
       await notifier.setReady(sent['ready'] as bool);
     } else if (path.endsWith('/action/')) {
-      final picks = [
-        for (final pick in (sent['picks'] as List).cast<Map<String, dynamic>>())
-          if (pick['player_id'] case final int id)
-            PlayerPick(id)
-          else
-            CenterPick(pick['center_index'] as int),
-      ];
-      await notifier.choose(sent['stage'] as String, picks);
+      await notifier.choose(sent['stage'] as String, _picksOf(sent));
     } else if (path.endsWith('/seen/')) {
       await notifier.acknowledgeNightResults();
     } else if (path.endsWith('/vote/')) {

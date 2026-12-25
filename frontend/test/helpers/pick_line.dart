@@ -25,6 +25,10 @@ class PickLine extends Interceptor {
   /// Each request arrives and is answered at once.
   bool straight;
 
+  /// The `/me/` this line carries too, with what the server holds as it
+  /// arrives; null: the setup's own mock answers it.
+  Map<String, dynamic>? reads;
+
   final out = <Sent>[];
 
   /// Everything the phone sent, in the order it left.
@@ -50,12 +54,17 @@ class PickLine extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (options.method != 'POST' || !options.path.endsWith('/action/')) {
-      return handler.next(options);
-    }
+    final read =
+        reads != null &&
+        options.method == 'GET' &&
+        options.path.endsWith('${setup.gameId}/me/');
+    final tap = options.method == 'POST' && options.path.endsWith('/action/');
+    if (!read && !tap) return handler.next(options);
     requestLeft();
-    final body = (options.data as Map).cast<String, dynamic>();
-    sent.add(body);
+    final body = read
+        ? const {'action_type': 'read'}
+        : (options.data as Map).cast<String, dynamic>();
+    if (tap) sent.add(body);
     final message = Sent._(this, options, handler, body);
     out.add(message);
     if (straight) message.answer();
@@ -66,6 +75,9 @@ class PickLine extends Interceptor {
       status: status,
       body: {'detail': code, 'code': code, 'newest': ?newest},
     );
+    if (body['action_type'] == 'read') {
+      return (status: 200, body: withPicks(reads!, [...picks]));
+    }
     final pick = body['action_type'] == 'pick';
     if (pick && old) return no(400, 'bad_request');
     if (body['stage'] != setup.game.server.stage) return no(409, 'wrong_stage');
@@ -133,6 +145,12 @@ class Sent {
       ),
       true,
     );
+  }
+
+  /// The server answers [status] and has done nothing with it.
+  void refuse(int status) {
+    _reply = (status: status, body: {'detail': 'no', 'code': 'no'});
+    answer();
   }
 
   /// It, or its answer, is lost.

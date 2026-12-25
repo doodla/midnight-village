@@ -27,9 +27,9 @@ enum Leg {
   /// comes back, so an older `/me/` cannot undo the tap.
   confirming,
 
-  /// Answered, and not stored ([ChooseAnswer.stale]): not sent again, and
-  /// still the tap shown until a `/me/` fetched after the answer says what
-  /// the server has.
+  /// Answered, and not stored ([ChooseAnswer.stale]; a tapped card refused, or
+  /// dropped by a Choose): not sent again, and still the tap shown until a
+  /// `/me/` fetched after the answer says what the server has.
   notStored;
 
   /// The server has answered it.

@@ -47,10 +47,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// The turn whose cards the server does not take, or takes no more.
   String? _picksEnded;
 
-  /// Nothing of the tapped cards is sent or waited for any more.
+  /// Nothing of the tapped cards is sent or waited for any more. What the
+  /// server holds of them is not known until a `/me/` read from now on says
+  /// it ([LiveGame.pickHeld]).
   void _dropPicks() {
     _sendings.remove(OutboxLane.pick)?.drop(DeclineReason.replaced);
-    _setOutbox(_game.outbox.without(OutboxLane.pick));
+    final last = _game.outbox.shown(OutboxLane.pick);
+    final box = _game.outbox.without(OutboxLane.pick);
+    final told = _game.server.prompt?.picks != null;
+    _setOutbox(last != null && told ? box.withCurrent(_notStored(last)) : box);
   }
 
   /// Sends [request] for [lane] now, or queues it as the latest behind the
@@ -179,11 +184,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
         _setOutbox(box.withCurrent(_confirming(item)));
         unawaited(refresh());
       case ChooseAnswer.stale:
-        _setOutbox(
-          box.withCurrent(
-            item.copyWith(leg: Leg.notStored, confirmAfter: _sentFetches + 1),
-          ),
-        );
+        _setOutbox(box.withCurrent(_notStored(item)));
         _settleHeard(item.lane);
         unawaited(refresh());
       case ChooseAnswer.refused:
@@ -202,7 +203,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     if (reply.answer == ChooseAnswer.taken) {
       _setOutbox(_game.outbox.withCurrent(_confirming(item)));
     } else if (reply.newest != null) {
-      _setOutbox(_game.outbox.withoutCurrent(item.lane));
+      _setOutbox(_game.outbox.withCurrent(_notStored(item)));
     } else {
       _picksEnded = item.key;
       _dropPicks();
@@ -263,6 +264,9 @@ mixin _LiveGameSending on _$LiveGameNotifier {
 
   OutboxItem _confirming(OutboxItem item) =>
       item.copyWith(leg: Leg.confirming, confirmAfter: _sentFetches + 1);
+
+  OutboxItem _notStored(OutboxItem item) =>
+      item.copyWith(leg: Leg.notStored, confirmAfter: _sentFetches + 1);
 
   /// The queued tap of [lane] goes out once the one before it is answered or
   /// stuck; one asking for what was just confirmed is not sent again.

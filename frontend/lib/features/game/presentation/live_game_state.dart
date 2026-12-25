@@ -76,7 +76,8 @@ class LiveGame {
       outbox.unsent.difference(const {OutboxLane.ack, OutboxLane.pick});
 
   /// The server holds this turn's cards as [me] shows them, so far as this
-  /// phone knows: they count when the turn's time runs out.
+  /// phone knows: they count when the turn's time runs out. Not once they were
+  /// refused or dropped, until a `/me/` read after that says what it holds.
   bool get pickHeld =>
       me.prompt?.picks != null &&
       switch (tapOf(OutboxLane.pick)) {

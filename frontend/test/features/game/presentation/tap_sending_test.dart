@@ -306,6 +306,57 @@ void main() {
       expect(tap.sentAt.length, lessThan(5));
     }, request: pick);
 
+    tapped('errors of the server end the backoff; the next time it is heard '
+        'one more copy goes, and lands', (tap, time) {
+      for (var i = 0; i < 3; i++) {
+        tap.answer(i, _serverError);
+        time.elapse(_timing.retryAfter(i));
+      }
+      time.elapse(const Duration(minutes: 1));
+      expect(tap.sentAt, hasLength(3), reason: 'no timer sends it');
+      tap.sending.heard();
+      time.flushMicrotasks();
+      expect(tap.sentAt, hasLength(4));
+      tap.answer(3, _taken);
+      expect(tap.answers, [_taken]);
+    }, request: pick);
+
+    tapped('no answer for a while, then the server heard: one more copy goes, '
+        'and lands', (tap, time) {
+      while (!tap.sending.wasLost) {
+        if (!tap.out.last.isCompleted) {
+          tap.answer(tap.out.length - 1, _noAnswer);
+        }
+        time.elapse(const Duration(milliseconds: 500));
+      }
+      // The retry already set when it was lost is the last by a timer.
+      time.elapse(const Duration(minutes: 1));
+      if (!tap.out.last.isCompleted) {
+        tap.answer(tap.out.length - 1, _noAnswer);
+      }
+      final sent = tap.sentAt.length;
+      time.elapse(const Duration(minutes: 1));
+      expect(tap.sentAt, hasLength(sent), reason: 'no timer sends it');
+      tap.sending.heard();
+      time.flushMicrotasks();
+      expect(tap.sentAt, hasLength(sent + 1));
+      tap.answer(sent, _taken);
+      expect(tap.answers, [_taken]);
+    }, request: pick);
+
+    tapped('a server heard every 5 s that fails every copy: a bounded number, '
+        'then none', (tap, time) {
+      for (var i = 0; i < hours.inSeconds ~/ 5; i++) {
+        if (!tap.out.last.isCompleted) {
+          tap.answer(tap.out.length - 1, _serverError);
+        }
+        time.elapse(const Duration(seconds: 5));
+        tap.sending.heard();
+        time.flushMicrotasks();
+      }
+      expect(tap.sentAt, hasLength(TapSending.mostPicks));
+    }, request: pick);
+
     tapped('the line coming and going all night: a bounded number of copies, '
         'then none', (tap, time) {
       for (var i = 0; i < hours.inMinutes; i++) {

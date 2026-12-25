@@ -85,6 +85,11 @@ abstract class Resending<R, O> {
   @protected
   bool goesAgain(R reply) => true;
 
+  /// It has no backoff left ([goesAgain] is false), so the server being heard
+  /// brings a copy even after an error of the server's ([heard]).
+  @protected
+  bool get onlyWhenHeard => false;
+
   /// The phone itself says it is on no network: the player is told sooner. It
   /// goes again all the same.
   @protected
@@ -164,9 +169,10 @@ abstract class Resending<R, O> {
   /// The server was heard (an event, or a read that left after the newest
   /// sending). A weaker sign, and a frequent one: it brings one more copy of
   /// a sending that hangs, never one while the server itself answers with
-  /// errors.
+  /// errors, unless nothing else would bring it ([onlyWhenHeard]).
   void heard() {
-    if (_ended || _last || (_newestOut ? _onSign : _reached)) return;
+    final enough = _newestOut ? _onSign : _reached && !onlyWhenHeard;
+    if (_ended || _last || enough) return;
     if (_young) {
       _owed = true;
     } else {

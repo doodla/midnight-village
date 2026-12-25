@@ -48,12 +48,14 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   void pick(String stage, List<NightPick> picks) {
     final server = _game.server;
     final prompt = server.prompt;
-    if (prompt == null || prompt.stage != stage || prompt.used) return;
+    if (prompt == null || prompt.stage != stage) return;
+    if (prompt.sleeps || prompt.used) return;
     final box = _game.outbox;
     final key = laneKey(OutboxLane.pick, server)!;
     if (key == _picksEnded || box.shown(OutboxLane.choose)?.key == key) return;
     final request = PickRequest.of(prompt, picks);
-    if (box.shown(OutboxLane.pick)?.request == request) return;
+    final last = box.shown(OutboxLane.pick);
+    if (last?.request == request && last?.leg != Leg.notStored) return;
     unawaited(_submit(OutboxLane.pick, key, request));
   }
 
