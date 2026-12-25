@@ -49,7 +49,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart'
-    show httpDate, sampleClockStart, stopwatchOf, tableOf, testHealTiming;
+    show sampleClockStart, stampedWith, stopwatchOf, tableOf, testHealTiming;
 
 export 'live_game_setup.dart' show recordedMe, sampleClockStart, testHealTiming;
 
@@ -89,7 +89,7 @@ class ShellSetup {
   /// Pumps the shell for the phone of [me] (signed in as its `player_id`).
   /// [learned] is what this device was taught before ([Cue.values] for a
   /// player past their first game); [clock] is the phone's clock (the
-  /// countdown reads it when no `Date` is readable); [textScale] the
+  /// countdown reads it when no answer says the server's time); [textScale] the
   /// system's text size. [hold] holds the first `/me/` until released
   /// ([meReplies]). [sameDevice] keeps what this device stored in an
   /// earlier pump of the test (a restart). [entry] opens the game's link
@@ -289,10 +289,11 @@ class ShellSetup {
   }
 
   /// What the next `GET /me/` (and `/me/table/`) answer: the server is now
-  /// at [me].
+  /// at [me]. [serverDate] and [now] are the answer's stamps ([stampedWith]).
   void answerMe(
     Map<String, dynamic> me, {
     DateTime? serverDate,
+    String? now,
     bool table = true,
   }) {
     http
@@ -302,9 +303,7 @@ class ShellSetup {
             requestOptions: RequestOptions(path: '$_base/me/'),
             statusCode: 200,
             data: me,
-            headers: Headers.fromMap({
-              if (serverDate != null) 'date': [httpDate(serverDate)],
-            }),
+            headers: stampedWith(date: serverDate, now: now),
           ),
         );
     // A guest's end board holds the table's lobby (`EndScreen`).
