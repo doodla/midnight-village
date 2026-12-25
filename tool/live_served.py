@@ -37,9 +37,7 @@ def main(argv: list[str]) -> int:
             api, app, server, WAIT, look, promote_live.clock, app_commit=page
         )
     except promote_live.Overtaken as newer:
-        return promote_live.step_aside(
-            str(newer), "the live game is not tried here, a try is still due"
-        )
+        return promote_live.step_aside(str(newer), "the live game is not tried here")
     except deployed_check.Failed as late:
         print(late)
     return 0

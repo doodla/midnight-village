@@ -15,6 +15,8 @@ Run by .github/workflows/main-red.yml after each of main's own runs:
   check, the run and the merge it ran on (that merge, or one since the last green
   run: a newer merge replaces an older one's run);
 - a run failed and the issue is open: add a line to it;
+- the newest "Deployed Check" was cancelled: told in the same issue, for older ones may have
+  stepped aside for it, and what they carried may not be live;
 - a run passed and the issue is open: when the newest run of every watched
   workflow on main has passed, close it.
 
@@ -69,6 +71,12 @@ def opening(weekly: bool) -> str:
     )
 
 
+def newest_release(url: str) -> bool:
+    """Whether no later release carries what the one at `url` did."""
+    asks = ("--branch", "main", "--workflow", LIVE, "--limit", "1", "--json", "url")
+    return [r["url"] for r in json.loads(gh("run", "list", *asks))] == [url]
+
+
 def gh(*args: str) -> str:
     return subprocess.run(
         ["gh", *args], capture_output=True, text=True, check=True
@@ -109,26 +117,18 @@ def newest_passed(workflow: str) -> bool:
             "--limit",
             "20",
             "--json",
-            "conclusion,status,event,attempt",
+            "conclusion,status,event",
         )
     )
-    # the next try of the live game may be ten changes away: one that failed by hand counts,
-    # run again and cut off too (tool/live_proof.py `tries`), and one that still waits: the
-    # run it overtook ends green without a try
+    # the next try of the live game may be ten changes away, so one by hand that did not pass
+    # counts, and so does one that waits or was cancelled: the run it overtook ends green
+    # without a try
     own = next(
         (
             r
             for r in runs
             if r["event"] in started
-            or (
-                workflow == LIVE
-                and r["conclusion"] != "success"
-                and (
-                    r["status"] != "completed"
-                    or r["conclusion"] in ("failure", "timed_out")
-                    or r["attempt"] > 1
-                )
-            )
+            or (workflow == LIVE and r["conclusion"] != "success")
         ),
         None,
     )
@@ -144,16 +144,25 @@ def main() -> int:
     )
     merge = f"{sha} ({title[0]})" if title else sha
     number = open_issue()
+    cut_off = workflow == LIVE and conclusion == "cancelled" and newest_release(url)
     action = decide(
         conclusion,
         number is not None,
         number is not None
         and conclusion == "success"
         and all(newest_passed(w) for w in WATCHED),
-        weekly=workflow == WEEKLY,
+        weekly=workflow == WEEKLY or cut_off,
     )
     line = f"**{workflow}** failed on main at {merge}: {url}"
-    if workflow == LIVE:  # the live game is tried once in ten changes or more
+    why = opening(weekly=workflow == WEEKLY)
+    if cut_off:
+        line = f"**{workflow}** was cancelled at {merge}: {url}"
+        why = (
+            "What it carries, with the releases that stepped aside for it, may not be live."
+            " Run it again, or the next merge takes it along. This issue closes itself when"
+            " a release has passed."
+        )
+    elif workflow == LIVE:  # the live game is tried once in ten changes or more
         line += " (the run's summary lists every change since the last try that passed)"
     if action == "open":
         gh(
@@ -162,7 +171,7 @@ def main() -> int:
             "--title",
             f"{TITLE}: {workflow}",
             "--body",
-            f"{line}\n\n{opening(weekly=workflow == WEEKLY)}",
+            f"{line}\n\n{why}",
         )
         print(f"main is red: opened an issue for {workflow} at {merge}")
     elif action == "add":

@@ -117,6 +117,7 @@ class GitHub:
             self.runs.remove(other)
         path = ".github/workflows/deployed-check.yml"
         run.update(path=path, name="deployed-check.yml", conclusion=conclusion)
+        run["run_number"] = run["id"]
         self.jobs[run["id"]] = [
             {"name": "Put main live", "conclusion": "success"},
             {"name": "Live game works after the merge", "conclusion": tried},

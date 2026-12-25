@@ -17,7 +17,8 @@ branch to the merged commit only when the files that side ships changed (everyth
 `docs/dev/main-ruleset.json` requires has passed on that commit's exact tree ("Without waiting
 twice" below), the server before the app, forward only and never below the rollback floor (`FLOOR` in the script). Each refusal is a red
 run saying why. If the gate itself is broken, "Run workflow" on `main` with `skip_waits` skips
-the two waits.
+the two waits; it goes ahead of a newer run that still waits, never of one that has
+ended (that one may have undone a fault).
 
 ### Without waiting twice, and groups
 
@@ -194,7 +195,10 @@ Android browser only. It is not a required check; a failed build leaves the prev
 
 "Deployed Check" (`.github/workflows/deployed-check.yml`, `tool/deployed_check.py`; its
 docstring lists the steps) moves the live branches, one run at a time; a run that a newer one overtakes
-steps aside: skipped, or "OVERTAKEN", never a red cross. After it moved the branches it still stops waiting for builds,
+steps aside: skipped, or "OVERTAKEN", never a red cross;
+its summary names the newer one, the one to run again.
+The newest one cancelled is told in "main is red".
+After it moved the branches it still stops waiting for builds,
 so a mend waits at most for a release between its two branches (the server's build, up to 15 minutes) or for a live try under way (minutes). **Once ten changes went in since the last try, it also
 tries the live game** (`tool/live_due.py`; nobody plays yet, so not after every release): it waits for both
 builds to serve the merged commit, then plays a real Start, Join, deal and restart against the live addresses with no

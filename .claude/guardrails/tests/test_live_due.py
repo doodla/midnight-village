@@ -63,6 +63,21 @@ class Due(ReleaseRepo):
         self.github.live_check(self.changes(1), tried="skipped")
         self.assertTrue(self.ask()[0])
 
+    def test_a_failed_try_run_again_is_due_until_one_passes_however_it_ends(self):
+        run = self.github.live_check(self.changes(1), "failure", tried="failure")
+        for status, conclusion in (
+            ("queued", None),
+            ("in_progress", None),
+            ("completed", "cancelled"),
+            ("completed", "success"),  # it stepped aside for a newer release
+        ):
+            with self.subTest(status, ended=conclusion):
+                run.update(run_attempt=2, status=status, conclusion=conclusion)
+                self.github.jobs[run["id"]][1]["conclusion"] = "skipped"
+                self.assertTrue(self.ask()[0])
+        self.github.jobs[run["id"]][1]["conclusion"] = "success"
+        self.assertFalse(self.ask()[0])
+
     def test_by_hand_and_in_doubt_it_is_tried(self):
         self.assertTrue(self.ask(by_hand=True)[0])
         for run in list(self.github.runs):

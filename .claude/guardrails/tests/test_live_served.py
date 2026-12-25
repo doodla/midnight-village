@@ -63,7 +63,7 @@ class Served(unittest.TestCase):
         for since in (0, 100):
             with self.subTest(since=since):
                 self.now, self.newer_from, self.told = 0.0, since, {}
-                self.assertIn("still due", self.waits())
+                self.assertIn("OVERTAKEN: the live game is not tried", self.waits())
                 self.assertEqual(self.told, {"overtaken": "true"})
                 self.assertLessEqual(self.now, since + 10)
 

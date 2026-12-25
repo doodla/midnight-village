@@ -180,11 +180,20 @@ class Release(ReleaseRepo):
                 self.assertEqual(self.output.read_text(), "overtaken=true\n")
                 self.assertEqual(promote_live.remote_head("live-server"), self.first)
 
-    def test_a_release_by_hand_without_waits_is_never_passed_over(self):
+    def test_a_release_by_hand_without_waits_yields_only_to_a_newer_one_that_ended(
+        self,
+    ):
+        """The gate is broken then, so it waits for nobody; but one that ended may have
+        undone what this one carries."""
         merge = self.merged()
-        self.overtaken_by(merge)
+        newer = self.overtaken_by(merge)
+        newer.update(status="completed", conclusion="success")
         code, said = self.release("--skip-waits")
-        self.assertEqual(code, 0, said)
+        self.assertEqual((code, "OVERTAKEN" in said), (0, True), said)
+        self.assertEqual(promote_live.remote_head("live-server"), self.first)
+        newer.update(status="pending", conclusion=None)
+        code, said = self.release("--skip-waits")
+        self.assertEqual((code, "OVERTAKEN" in said), (0, False), said)
         self.assertEqual(promote_live.remote_head("live-server"), merge)
 
     def test_a_release_overtaken_while_it_waits_ends_within_one_look(self):
@@ -217,15 +226,23 @@ class Release(ReleaseRepo):
         self.assertEqual(promote_live.remote_head("live-app"), merge)
         self.assertNotIn("overtaken", self.output.read_text())
 
-    def test_any_newer_run_that_was_not_cancelled_overtakes(self):
+    def test_a_newer_run_overtakes_while_it_waits_and_once_it_could_have_moved(self):
         merge = self.merged()
         newer = self.overtaken_by(merge)
-        self.assertEqual(promote_live.overtaken(), newer["html_url"])
-        for ended in ("success", "failure"):  # GitHub does not promise their order
+        for status in ("pending", "queued", "in_progress", "waiting"):
+            with self.subTest(status), mock.patch.dict(newer, status=status):
+                said = promote_live.overtaken()
+                self.assertIn(newer["html_url"], said)
+                self.assertIn("not ended yet", said)
+        for ended in ("success", "failure", "timed_out"):  # the order is not promised
             with mock.patch.dict(newer, status="completed", conclusion=ended):
-                self.assertEqual(promote_live.overtaken(), newer["html_url"])
+                said = promote_live.overtaken()
+                self.assertIn(newer["html_url"], said)
+                self.assertIn(f"ended: {ended}", said)
+                self.assertIn("run that one again", said)
+        nothing = ("cancelled", "startup_failure", "action_required", "stale", None)
         for change in (
-            {"status": "completed", "conclusion": "cancelled"},
+            *({"status": "completed", "conclusion": ended} for ended in nothing),
             {"id": 0},
             {"head_branch": "somewhere-else"},
             {"path": ".github/workflows/main-red.yml"},
@@ -302,6 +319,46 @@ class Release(ReleaseRepo):
         self.assertEqual(code, 1, said)
         self.assertIn(f"server={left}\napp={self.first}\n", self.output.read_text())
 
+    def test_what_a_refused_newer_run_left_goes_live_with_the_next_release(self):
+        older = self.merged()
+        newer = self.overtaken_by(older)
+        self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        newer.update(status="completed", conclusion="failure")
+        self.checkout(older)
+        code, said = self.release(fresh=False)
+        self.assertEqual(code, 0, said)
+        self.assertIn("ended: failure", said)
+        last = self.squash(self.pull(3, {"backend/apps/c.py": "3\n"}))
+        os.environ["GITHUB_RUN_ID"] = "99999"
+        code, said = self.release("--skip-waits")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(promote_live.remote_head("live-server"), last)
+        for number in (1, 2, 3):
+            self.assertIn(f"(#{number})", said)
+
+    def test_an_overtaken_release_by_hand_says_to_start_it_again_by_hand(self):
+        """The newest inherits a try that was due, not one that a person asked for."""
+        self.overtaken_by(self.merged())
+        for event, told in (("workflow_dispatch", True), ("push", False)):
+            with mock.patch.dict(os.environ, GITHUB_EVENT_NAME=event):
+                _, said = self.release()
+            self.assertEqual("start it again by hand" in said, told, said)
+
+    def test_the_first_job_says_nothing_moved_only_when_that_is_so(self):
+        """With skip_waits the release goes on past a newer one that waits."""
+        newer = self.overtaken_by(self.merged())
+        for status, ended, aside in (
+            ("pending", None, "false"),
+            ("completed", "success", "true"),
+        ):
+            newer.update(status=status, conclusion=ended)
+            self.output.write_text("")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(release_turn.main(["--skip-waits"]), 0)
+            self.assertEqual(self.output.read_text(), f"overtaken={aside}\n")
+            self.assertEqual("OVERTAKEN" in out.getvalue(), aside == "true")
+
     def test_the_first_job_says_whether_this_release_is_passed_over(self):
         newer = self.overtaken_by(self.merged())
         for here, said in ((True, "true"), (False, "false")):
@@ -309,7 +366,7 @@ class Release(ReleaseRepo):
                 self.github.runs.remove(newer)
             self.output.write_text("")
             with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(release_turn.main(), 0)
+                self.assertEqual(release_turn.main([]), 0)
             self.assertEqual(self.output.read_text(), f"overtaken={said}\n")
 
     def test_the_newest_release_carries_what_the_overtaken_ones_left(self):

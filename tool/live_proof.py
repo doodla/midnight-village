@@ -45,6 +45,7 @@ WORKFLOWS = ".github/workflows"
 RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
 LIVE_JOB = "Live game works after the merge"  # the job of it that tries the live game
+COULD_HAVE_MOVED = ("success", "failure", "timed_out")  # how such a release ends
 MOVE_STEP = "Move the live branches"  # the step of its other job that puts main live
 DUE_AFTER = 10  # changes on main since the last try, and the next is due
 AT_MOST = 20  # changes without one; then a release waits for it
@@ -247,8 +248,8 @@ class Proof:
     def tries(self) -> Iterator[tuple[dict, bool]]:
         """The finished live checks that say something of the live game, newest first, and
         whether each passed. One whose try was not due only moved the branches. One cut off
-        says nothing, unless it was run again: a red run keeps its number then, and what it
-        had found must not be forgotten with it."""
+        or stepped aside says nothing, unless it was run again: a red run keeps its number
+        then, and what it had found must not be forgotten with it."""
         for run in sorted(
             self.on_main(LIVE_CHECK), key=lambda r: r["id"], reverse=True
         ):
@@ -265,19 +266,26 @@ class Proof:
                 ]
                 if ended == ["success"]:
                     yield run, True
+                elif ended == ["skipped"] and run.get("run_attempt") != 1:
+                    yield run, False
                 elif ended != ["skipped"]:
                     raise Doubt(f"{LIVE_JOB}: {ended or 'did not run'}")
 
-    def newer_release(self, run_id: str) -> str:
-        """The link of the newest run of the release after `run_id`, or ''. One that ended
-        counts too (GitHub does not promise the order): it may have undone what `run_id`
-        carries. One that was cancelled carried nothing."""
+    def newer_release(self, run_id: str, ended: bool) -> dict | None:
+        """The newest run of the release after `run_id`: one that waits or runs (not with
+        `ended`), or one that ended (GitHub does not promise the order) and could have moved
+        a branch: it may have undone what `run_id` carries."""
         newer = [
             r
             for r in self.on_main(LIVE_CHECK)
-            if r["id"] > int(run_id) and r.get("conclusion") != "cancelled"
+            if r["id"] > int(run_id)
+            and (
+                r.get("conclusion") in COULD_HAVE_MOVED
+                if r.get("status") == "completed"
+                else not ended
+            )
         ]
-        return _text(max(newer, key=lambda r: r["id"]), "html_url") if newer else ""
+        return max(newer, key=lambda r: r["id"], default=None)
 
     def since(self, older: str, newer: str) -> int:
         """How many changes main took after `older`, up to `newer`."""

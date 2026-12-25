@@ -1077,7 +1077,6 @@ class WorkflowAfterMerge(unittest.TestCase):
         """Which of the two later jobs start, from the conditions in the file."""
         told = {
             "github.ref": "refs/heads/main",
-            "inputs.skip_waits": False,
             "cancelled()": False,
             "needs.turn.outputs.overtaken": "false",
             "needs.promote.result": "success",
@@ -1109,8 +1108,15 @@ class WorkflowAfterMerge(unittest.TestCase):
         self.assertTrue(self.jobs_run()["promote"])
         self.assertFalse(self.jobs_run(**{over: "true"})["promote"])
         self.assertTrue(self.jobs_run(**{over: ""})["promote"])  # it failed
-        by_hand = self.jobs_run(**{over: "true"}, inputs__skip_waits=True)
-        self.assertTrue(by_hand["promote"])
+        # by hand with skip_waits: the first job knows, so what it says is what happens
+        self.assertIn("run: uv run tool/release_turn.py $SKIP_WAITS", turn)
+        self.assertIn("inputs.skip_waits && '--skip-waits'", turn)
+        # without the word GitHub starts neither once the first job failed
+        for job in ("promote", "live-game"):
+            (asks,) = re.findall(r"(?m)^    if: (.+)$", jobs_of(self.code)[job])
+            self.assertIn(" && !cancelled() && ", asks)
+        stopped = {"promote": False, "live-game": False}
+        self.assertEqual(self.jobs_run(**{"cancelled()": True}), stopped)
 
     def test_a_release_that_stepped_aside_reads_no_build_and_tries_no_game(self):
         """The newest does both. What it left unsaid must not start a try either."""
@@ -1416,8 +1422,8 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertTrue(self.tool.newest_passed("Flutter Tests"))
         runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
-        runs[0].update(attempt=1)  # cut off before it could say anything
-        self.assertTrue(self.tool.newest_passed("Deployed Check"))
+        runs[0].update(attempt=1)  # the green one may have stepped aside for it
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
         runs[0].update(status="pending", conclusion="")  # it overtook the green one
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
 
@@ -1433,6 +1439,29 @@ class WorkflowMainIsRed(unittest.TestCase):
         with mock.patch.dict(os.environ, told):
             self.tool.main()
         self.assertIn("every change since the last try that passed", said[-1][-1])
+
+    def test_the_newest_release_cancelled_by_hand_is_told_and_an_older_one_is_not(self):
+        """Others may have stepped aside for it and ended green."""
+        told = {
+            "RUN_CONCLUSION": "cancelled",
+            "RUN_WORKFLOW": "Deployed Check",
+            "RUN_SHA": "a" * 40,
+        }
+        for mine, opens in (("newest", True), ("older", False)):
+            said: list[tuple] = []
+
+            def gh(*a, said=said):
+                said.append(a)
+                return "[]" if a[0] == "issue" else json.dumps([{"url": "newest"}])
+
+            self.tool.gh = gh
+            with mock.patch.dict(os.environ, told, RUN_URL=mine):
+                self.tool.main()
+            made = [a for a in said if a[:2] == ("issue", "create")]
+            self.assertEqual(len(made), int(opens), said)
+            if opens:
+                self.assertIn("may not be live", made[0][-1])
+                self.assertNotIn("broke it", made[0][-1])
 
     def test_a_red_weekly_run_blames_no_one_merge(self):
         weekly, merge = self.tool.opening(weekly=True), self.tool.opening(weekly=False)

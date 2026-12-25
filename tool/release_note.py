@@ -41,9 +41,22 @@ def tell(**outputs: str) -> None:
                 handle.write(f"{name}={text}\n")
 
 
+def who_goes_on(newer: dict) -> str:
+    """The newer release, for somebody who asks why this one did nothing."""
+    name = f"{newer['html_url']} (number {newer['run_number']}"
+    if newer["status"] != "completed":
+        return f"{name}, not ended yet)."
+    return (
+        f"{name}, ended: {newer['conclusion']})."
+        " To release again, run that one again, not this one."
+    )
+
+
 def step_aside(newer: str, left: str = "nothing moved here") -> int:
     """An overtaken release ends without a word of its own on what is live."""
     said = f"OVERTAKEN: {left}. The newest release carries this one: {newer}"
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        said += " To have the live game tried, start it again by hand."
     print(said)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as handle:

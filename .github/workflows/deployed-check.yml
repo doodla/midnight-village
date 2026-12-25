@@ -9,7 +9,8 @@
 #    once the server serves it; only forward; never below the rollback floor. A refusal is
 #    a red run with the reason. This is the job's one write: a push to those two branches.
 #    If the gate itself is broken: "Run workflow" on main with skip_waits ticked (the
-#    two waits are skipped, loudly; forward-only and the floor still hold).
+#    two waits are skipped, loudly; forward-only and the floor still hold, and it yields to
+#    a newer run that has ended, which may have taken back what this one carries).
 # 2. tool/live_due.py says whether the live game is tried this time. When it is not due the
 #    second job shows as skipped, which nothing reads as passed.
 # 3. When it is due, tool/live_served.py waits until each live address serves the commit its
@@ -81,7 +82,8 @@ jobs:
         id: ask
         env:
           GH_TOKEN: ${{ github.token }}
-        run: uv run tool/release_turn.py
+          SKIP_WAITS: ${{ inputs.skip_waits && '--skip-waits' || '' }}
+        run: uv run tool/release_turn.py $SKIP_WAITS
 
   promote:
     name: Put main live
@@ -90,9 +92,8 @@ jobs:
     # main's checks (up to 45 minutes), the server's build (15), both builds' word (15),
     # both sides serving them (15)
     timeout-minutes: 95
-    # Only main is promoted. When the first job itself failed, the release goes on; one by
-    # hand with skip_waits is never passed over.
-    if: github.ref == 'refs/heads/main' && !cancelled() && (inputs.skip_waits || needs.turn.outputs.overtaken != 'true')
+    # Only main is promoted. When the first job itself failed, the release goes on.
+    if: github.ref == 'refs/heads/main' && !cancelled() && needs.turn.outputs.overtaken != 'true'
     # The release job's key (LIVE_DEPLOY_KEY) lives in this environment, which only main
     # may use: the one actor the live branches' rule lets through (docs/dev/rulesets/).
     environment: live

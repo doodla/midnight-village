@@ -375,7 +375,7 @@ class TheShortWay(ReleaseRepo):
         run.update(event="workflow_dispatch")
         self.doubt(merge, "broken game")
 
-    def test_a_red_live_check_run_again_and_cut_off_is_not_forgotten(self):
+    def test_a_red_live_check_run_again_without_a_try_is_not_forgotten(self):
         bad = self.broken()
         _, merge = self.one({"backend/apps/c.py": "new\n"})
         (run,) = [r for r in self.runs(bad) if r["conclusion"] == "failure"]
@@ -383,9 +383,11 @@ class TheShortWay(ReleaseRepo):
             ("queued", None),
             ("in_progress", None),
             ("completed", "cancelled"),
+            ("completed", "success"),  # it stepped aside for a newer release
         ):
             with self.subTest(status, ended=conclusion):
                 run.update(run_attempt=2, status=status, conclusion=conclusion)
+                self.github.jobs[run["id"]][1]["conclusion"] = "skipped"
                 self.doubt(merge, "broken game")
 
     def test_a_try_that_passed_off_mains_line_opens_nothing(self):

@@ -37,7 +37,7 @@ Overtaken by a newer release while it waits for main's checks, it steps aside (e
 it moves a branch it goes on to its end. Every refusal moves nothing further, says why and
 what fixes it, and exits 1: the gate fails closed. If the gate itself is broken, a person
 runs "Deployed Check" by hand with `skip_waits` (`--skip-waits`): 1 and 2 are skipped, loudly;
-3 and 4 never are.
+3 and 4 never are, and it yields only to a newer run that has ended.
 
 usage: tool/promote_live.py [--dry-run] [--api <server origin>] [--skip-waits] [--no-short-way]
                             [--checks-wait <s>] [--health-wait <s>]
@@ -60,7 +60,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import MAIN
 from live_proof import Doubt, NotYet, Proof
-from release_note import release_note, step_aside, tell
+from release_note import release_note, step_aside, tell, who_goes_on
 
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = {
@@ -347,10 +347,12 @@ def proof() -> Proof:
     return Proof(git, get, os.environ.get("GITHUB_REPOSITORY", ""), required_checks())
 
 
-def overtaken() -> str:
-    """The link of a newer release than this run; '' also when nobody can say."""
+def overtaken(ended: bool = False) -> str:
+    """The newer release than this run, in words; '' also when nobody can say. `ended`:
+    only one that has ended counts."""
     try:
-        return proof().newer_release(os.environ["GITHUB_RUN_ID"])
+        newer = proof().newer_release(os.environ["GITHUB_RUN_ID"], ended)
+        return who_goes_on(newer) if newer else ""
     except (Doubt, Refused, *UNKNOWN_SHAPE):
         return ""
 
@@ -532,6 +534,8 @@ def promote(
     if not moving:
         return result
     if skip_waits:
+        if newer := overtaken(ended=True):
+            raise Overtaken(newer)
         print(
             "WARNING: run by hand with skip_waits: NOT waiting for main's checks or the server."
         )
