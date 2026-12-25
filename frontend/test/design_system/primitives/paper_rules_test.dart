@@ -229,6 +229,19 @@ paperSheets = {
       await t.pump(const Duration(milliseconds: 600));
     },
   ),
+  'deck page: what is in the notes': (
+    file: 'features/lobby/presentation/notes_line.dart',
+    light: MoodKind.night,
+    open: (t) async {
+      await _screen(t, const DeckPage());
+      await _settle(t);
+      final line = find.text(NotesCopy.line);
+      await t.ensureVisible(line);
+      await _settle(t);
+      await pressLikeAFinger(t, line);
+      await t.pump(const Duration(milliseconds: 600));
+    },
+  ),
 };
 
 /// The openers of sheets and dialogs on screens that are plain today (the

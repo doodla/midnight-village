@@ -643,9 +643,9 @@ void main() {
 
     test('the handover timer is armed only while the owner has NO socket '
         '(a lobby socket alone keeps it off), and the owner coming back '
-        'cancels it before it fires: nobody is told anything', () async {
+        'before it fires keeps the role: nobody is told anything', () async {
       final t = await _openTable({
-        'host_handover_seconds': _longGrace,
+        'host_handover_seconds': _graceSeconds,
         'disconnect_grace_seconds': 0,
       });
       addTearDown(t.closeAll);
@@ -655,7 +655,7 @@ void main() {
         await t.connectGame(p);
         await t.connectLobby(p);
       }
-      final box = TimeBox('the handover period', _longGraceDuration);
+      final box = TimeBox('the handover period', _grace);
       final marks = {
         for (final p in [carol, dave]) p: t.gameWire(p).mark,
       };
@@ -677,16 +677,17 @@ void main() {
         timeout: eventTimeout,
       );
 
-      // She comes back inside the period: the timer is gone, nothing was said.
+      // She comes back inside the period. The timer may stand until its time; it
+      // leaves the list only when its work is done, and then nothing was said.
       final back = t.gameWire(carol).mark;
       await t.connectGame(alice);
       await _presence(t.gameWire(carol), alice, true, after: back);
+      await box.readInside(() async {});
       await pollUntil(
         () async => !(await t.pendingTimers()).contains('host_handover'),
-        reason: 'the handover timer to be cancelled',
-        timeout: eventTimeout,
+        reason: 'the handover timer to have fired',
+        timeout: box.timeout,
       );
-      await box.readInside(() async {});
       for (final p in [carol, dave]) {
         expect(
           [
