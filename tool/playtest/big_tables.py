@@ -32,17 +32,22 @@ async def end_board(t):
 
     for p in t.phones:  # one at a time, or a busy machine draws the drag late
         await one(p)
+    await t.host.tap("^Play again")
+    await asyncio.sleep(3)
+    await t.every(lambda p: p.shot("host went on"), t.phones[1:])
 
 
 ACTS |= {"end_board": end_board}
 EIGHT = [*FIVE, "Fay", "Gil", "Hal"]
+TEN = [*EIGHT, "Ivy", "Jon"]
 
 
 def table_of(n, none):
     """`n` at the table; `none` of them vote for no one, the rest hang the Robber."""
-    names = EIGHT[:n]
+    names = TEN[:n]
     roles, _, acts, votes = small(names, "Bea", "Cal")
-    roles |= {"Dan": "Hunter"} | ({"Gil": "Tanner"} if n == 8 else {})
+    roles |= {"Dan": "Hunter"} | ({"Gil": "Tanner"} if n >= 8 else {})
+    roles |= dict.fromkeys(names[8:], "Mason")
     votes |= dict.fromkeys(["Bea", "Fay", "Gil"][:none])
     centre = ["Werewolf", "Drunk", "Troublemaker"]
     return {
@@ -56,6 +61,7 @@ EVENINGS["six"] = table_of(6, 2)
 EVENINGS["seven"] = table_of(7, 3)  # 4 votes and 3: as the fun lane's first sight of it
 EVENINGS["seven_one"] = table_of(7, 0)
 EVENINGS["eight"] = table_of(8, 0)
+EVENINGS["ten"] = table_of(10, 3)
 # Everyone but Ada for no one: the fun lane saw the lower tags slide behind the foot.
 EVENINGS["seven_none"] = table_of(7, 0)
 EVENINGS["seven_none"]["games"][0]["votes"] |= dict.fromkeys(EIGHT[1:7])

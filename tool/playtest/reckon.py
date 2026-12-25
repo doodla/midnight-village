@@ -68,7 +68,7 @@ def own_line(name, dealt, cards, copied, acts):
     doer, a, b = mine[0]
     other = b if a == name else a
     if doer == name:
-        how = f"You swapped with {'a middle card' if isinstance(other, int) else other}"
+        how = f"You swapped with {'a center card' if isinstance(other, int) else other}"
     else:
         by = f"{called(dealt[doer])} {doer}"  # who, by the role they were dealt
         how = f"{by} swapped " + ("with you" if doer == other else f"you and {other}")

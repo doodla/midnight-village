@@ -88,7 +88,7 @@ class OwnCardLine(unittest.TestCase):
             (
                 "Dan",
                 {"Dan": 1},
-                "You swapped with a middle card: you are now the Mason.",
+                "You swapped with a center card: you are now the Mason.",
             ),
         ):
             with self.subTest(words):

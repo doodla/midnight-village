@@ -245,6 +245,13 @@ async def again_and_again(t, p, board, x, y):
             if changed(rest, await look(page)) >= PICKED:
                 shown = round(time.time() - down, 2)
             looks.append(time.time() - asked)
+        if shown is None:
+            if (await t.oracle())["phase"] != "night":  # over under the finger
+                t.verdicts.append(f"{p.name}: the night ended after {took} s, no word")
+                break
+            name = f"{p.folder}/{p.name}-g{p.round}-again-{len(took) + 1}"
+            rest.save(f"{name}-rest.png")
+            (await look(page)).save(f"{name}-held.png")
         await touch("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         took.append(shown)
         await asyncio.sleep(2)
@@ -294,7 +301,10 @@ async def touches(t, p, count, page, touch, point, name):
                 f"{shown:.3f} of the screen changed, {left:.3f} still after it, "
                 f"the phone stood still for {froze[-1]:.1f} s"
             )
-        rest = after if left < SHOWN else rest
+        if left >= SHOWN:  # one late card is one fault: the next touch starts from now
+            await asyncio.sleep(1)
+            after = await look(page)
+        rest = after
     t.verdicts.append(
         f"{p.name}'s card: {count - missed} of {count} touches did right; stood still "
         f"{froze[0]:.2f} s in the first, at most {max(froze[1:]):.2f} s later"

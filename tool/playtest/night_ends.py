@@ -9,7 +9,9 @@ import time
 from datetime import datetime
 
 from evenings import EVENINGS, FIVE, LENGTHS
+from holds import BUSY
 from own_taps import ACTS
+from seats import Fault
 
 
 async def to_the_night(t, roles, centre):
@@ -90,7 +92,7 @@ async def too_late(t):
     roles = dict(zip(names, kinds, strict=True))
     ada, bea, cal, dan, eve = names
     ends = await to_the_night(t, roles, ["Werewolf", "Villager", "Villager"])
-    picked = {ada: [bea], bea: [eve], cal: [ada, dan], dan: ["Middle"], eve: ["Left"]}
+    picked = {ada: [bea], bea: [eve], cal: [ada, dan], dan: ["Left"], eve: ["Left"]}
     before = {ada: 0.6, bea: 0.3, cal: 0.1, dan: 0.0, eve: 1.0}
 
     async def one(p):
@@ -125,6 +127,106 @@ async def too_late(t):
     await t.every(one)
 
 
-for word, act in (("at_dawn", at_dawn), ("too_late", too_late)):
+# When each picture the app drew was done, in the bench's own clock.
+FRAMES = """window.__frames = []; const ask = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = then => ask(at => {
+  then(at); window.__frames.push(Date.now() / 1000);
+});"""
+
+
+async def dawn_finger(t):
+    """`at_dawn` with a real finger: to the table's own tabs, which speak, a tap is a
+    screen reader's, and the app lets that through where it holds a finger back. So each
+    picks and presses in a second tab that never speaks. The times count from the word of
+    the morning on that tab's socket; its first picture comes a little after it."""
+    names = [p.name for p in t.phones]
+    ada, bea, cal, dan, eve = names
+    kinds = ["Seer", "Robber", "Troublemaker", "Villager", "Werewolf"]
+    roles = dict(zip(names, kinds, strict=True))
+    ends = await to_the_night(t, roles, ["Werewolf", "Villager", "Drunk"])
+    picked = {ada: [bea], bea: [eve], cal: [ada, dan], eve: ["Left"]}
+    late_by = dict(
+        zip(names, random.sample((0.1, 0.3, 0.45, 0.7, 1.2), 5), strict=True)
+    )
+    foot = {}
+
+    async def finger(p):
+        spots = []
+        for card in picked.get(p.name, []):
+            box = await p.wait(rf"^{card}(,|$)", on=True)
+            spots.append((box["x"] + box["w"] / 2, box["y"] + box["h"] / 2))
+            await p.pick(card)
+        if spots:
+            box = await p.wait(rf"^\w[\w ]* {', '.join(picked[p.name])}$", 10)
+            foot[p.name] = (box["x"] + box["w"] / 2, box["y"] + box["h"] / 2)
+        page = await p.ctx.new_page()
+        word, sent = [], []
+
+        def frame(f):
+            if '"phase": "discussion"' in str(f) and not word:
+                word.append(time.time())
+
+        page.on("websocket", lambda ws: ws.on("framereceived", frame))
+        page.on(
+            "request",
+            lambda r: (
+                "/ready/" in r.url and r.method == "POST" and sent.append(time.time())
+            ),
+        )
+        await page.add_init_script(BUSY + FRAMES)
+        await page.goto(p.app, wait_until="commit")
+        await asyncio.sleep(8)
+        touch = (await p.ctx.new_cdp_session(page)).send
+
+        async def press(x, y):
+            at = [{"x": x, "y": y, "radiusX": 6, "radiusY": 6, "force": 1}]
+            for kind, points in (("touchStart", at), ("touchEnd", [])):
+                await touch(
+                    "Input.dispatchTouchEvent", {"type": kind, "touchPoints": points}
+                )
+                await asyncio.sleep(0.06)
+
+        name = f"{p.folder}/{p.name}-g{p.round}-finger"
+        for x, y in spots:
+            await press(x, y)
+            await asyncio.sleep(1)
+        await page.screenshot(path=f"{name}-picked.png")
+        if time.time() > ends - 1:
+            raise Fault(f"BENCH: {p.name}'s second tab was not ready before the end")
+        while not word:
+            if time.time() > ends + 20:
+                raise Fault(f"BENCH: no word of the morning on {p.name}'s second tab")
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(max(0, word[0] + late_by[p.name] - time.time()))
+        x, y = foot.get(p.name) or foot[ada]
+        await press(x, y)
+        await asyncio.sleep(3)
+        await page.screenshot(path=f"{name}-morning.png")
+        downs = [
+            at for k, at, _ in await page.evaluate("__touches") if k == "pointerdown"
+        ]
+        drawn = [f for f in await page.evaluate("__frames") if f > word[0]][:4]
+        busy = [(a, b) for a, b in await page.evaluate("__busy") if b > word[0]][:3]
+        first = bool(sent)
+        if not first:  # and the same press, later, is heard?
+            await press(x, y)
+            await asyncio.sleep(2)
+        t.verdicts.append(
+            f"{p.name} ({roles[p.name]}), a real finger {downs[-1] - word[0]:.2f} s after "
+            f"the word: ready sent {first}; pictures drawn at "
+            f"{[round(f - word[0], 2) for f in drawn]}, busy "
+            f"{[(round(a - word[0], 2), round(b - word[0], 2)) for a, b in busy]}"
+            + ("" if first else f"; the same press 3 s later: ready sent {bool(sent)}")
+        )
+        await page.close()
+
+    await t.every(finger)
+
+
+for word, act in (
+    ("at_dawn", at_dawn),
+    ("too_late", too_late),
+    ("dawn_finger", dawn_finger),
+):
     ACTS[word] = act
     EVENINGS[word] = {"players": FIVE, "games": [], "tables": (word,)}
