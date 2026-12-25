@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
@@ -290,60 +289,37 @@ void main() {
     await setup.close(tester);
   });
 
-  testWidgets('03: the count comes with the first card of an open table: what '
-      'is under it glides down to make room, it does not jump', (tester) async {
+  testWidgets('03: the first card of an open table brings the seats and the '
+      'count, and nothing moves for them: a second tap at once lands on the '
+      'card meant', (tester) async {
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(390, 844);
+      ..physicalSize = const Size(360, 640);
     addTearDown(tester.view.reset);
     final setup = await open(tester, sample: 'detail_auto_deck_5');
     expect(find.byType(DeckCount), findsNothing);
-    final under = {
-      // The seats come above it, with the number the deck is now for.
+    final page = {
       'a deck chip': find.text(DeckCopy.chips.first),
-      'a card': _card(RoleId.seer),
+      'a card': _card(RoleId.hunter),
       'a length': find.text(DeckCopy.talk),
     };
-    double top(Finder finder) => drawnPlace(tester, finder).top;
-    final from = under.map((what, finder) => MapEntry(what, top(finder)));
+    Map<String, double> tops() =>
+        page.map((what, at) => MapEntry(what, drawnPlace(tester, at).top));
+    final before = tops();
+    final meant = tester.getCenter(_card(RoleId.tanner));
 
-    final finger = await tester.startGesture(
-      tester.getCenter(_card(RoleId.hunter)),
-    );
+    await pressLikeAFinger(tester, _card(RoleId.hunter));
+    expect(find.byType(DeckCount), findsOneWidget);
+    expect(tops(), before, reason: 'as it is tapped');
+    final finger = await tester.startGesture(meant);
     for (var i = 0; i < fingerFrames; i++) {
       await tester.pump(fingerFrame);
     }
     await finger.up();
-    await tester.pump();
-    expect(find.byType(DeckCount), findsOneWidget);
-    final to = under.map(
-      (what, finder) => MapEntry(what, tester.getRect(finder).top),
-    );
-    final last = {...from};
-    for (final MapEntry(key: what, value: finder) in under.entries) {
-      expect(to[what], greaterThan(from[what]! + 20), reason: 'room for it');
-      expect(
-        top(finder),
-        closeTo(from[what]!, 0.01),
-        reason: '$what: no jump in the first frame',
-      );
-    }
-    final onTheWay = <String>{};
-    const frame = Duration(milliseconds: 16);
-    for (var t = Duration.zero; t <= Motion.settle; t += frame) {
-      await tester.pump(frame);
-      for (final MapEntry(key: what, value: finder) in under.entries) {
-        final at = top(finder);
-        expect(at, inInclusiveRange(last[what]! - 0.01, to[what]! + 0.01));
-        if (at > from[what]! + 1 && at < to[what]! - 1) onTheWay.add(what);
-        last[what] = at;
-      }
-    }
-    expect(onTheWay, under.keys.toSet(), reason: 'seen between the two');
     await setup.settle(tester);
-    for (final MapEntry(key: what, value: finder) in under.entries) {
-      expect(top(finder), closeTo(to[what]!, 0.01));
-    }
+    expect(count(tester, RoleId.hunter), 1);
+    expect(count(tester, RoleId.tanner), 1);
+    expect(tops(), before, reason: 'and when the server has answered');
     await setup.close(tester);
   });
 

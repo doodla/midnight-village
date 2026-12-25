@@ -56,9 +56,8 @@ class DeckView extends StatefulWidget {
   State<DeckView> createState() => DeckViewState();
 }
 
-/// 03's state: the count's place and nudge, for the leave that shows it.
+/// 03's state: the count's nudge, for the leave that shows it.
 class DeckViewState extends State<DeckView> {
-  final _count = GlobalKey();
   final _nudge = GlobalKey<NudgeState>();
 
   /// The wrong count the host has been shown (by "Done" or Back): leaving
@@ -75,8 +74,8 @@ class DeckViewState extends State<DeckView> {
   DeckChanged get onDeck => widget.onDeck;
 
   /// "Done", and Back: with the right number of cards it leaves. With the
-  /// wrong number the first one stays, brings the count into view and nudges
-  /// it (the count says what to add or remove); the second leaves, so the
+  /// wrong number the first one stays and nudges the count over it
+  /// (the count says what to add or remove); the second leaves, so the
   /// host is never trapped (the table's code, to let friends in, is on 02,
   /// and 02's button is the way back here).
   void leave() {
@@ -86,17 +85,6 @@ class DeckViewState extends State<DeckView> {
       return;
     }
     _shownAt = off;
-    final at = _count.currentContext;
-    if (at != null) {
-      unawaited(
-        Scrollable.ensureVisible(
-          at,
-          alignment: 0.2,
-          duration: Motion.within(context, Motion.quick),
-          curve: Motion.curve,
-        ),
-      );
-    }
     _nudge.currentState?.nudge();
   }
 
@@ -143,7 +131,7 @@ class DeckViewState extends State<DeckView> {
     ),
     build: (context, shows) => ScreenFrame(
       ground: GroundKind.night,
-      // The count comes and goes with the first card changed: what is under it
+      // Practice players and a length's row come and go: what is under them
       // makes room, never jumps.
       body: GlideGround(
         child: Column(
@@ -181,24 +169,6 @@ class DeckViewState extends State<DeckView> {
                 ),
               ),
             ),
-            if (shows.counted)
-              Glide(
-                id: 'count',
-                child: Nudge(
-                  key: _nudge,
-                  child: _Part(
-                    read: (page) => (
-                      picked: page.lobby.pickedCards,
-                      need: page.lobby.cardsNeeded ?? 0,
-                    ),
-                    build: (context, count) => DeckCount(
-                      key: _count,
-                      picked: count.picked,
-                      need: count.need,
-                    ),
-                  ),
-                ),
-              ),
             Glide(
               id: 'cards',
               child: _Grid(
@@ -230,6 +200,20 @@ class DeckViewState extends State<DeckView> {
             message: BannerCopy.notSent,
             action: BannerCopy.tryAgain,
             onAction: () => widget.onRetry?.call(),
+          ),
+        // Over "Done", never above the cards: it comes with the first card
+        // changed, and a card that moved then is missed by the next tap.
+        if (shows.counted)
+          Nudge(
+            key: _nudge,
+            child: _Part(
+              read: (page) => (
+                picked: page.lobby.pickedCards,
+                need: page.lobby.cardsNeeded ?? 0,
+              ),
+              build: (context, count) =>
+                  DeckCount(picked: count.picked, need: count.need),
+            ),
           ),
         // An action, always "Done": a host who only changed a timer leaves
         // at once. With the wrong number of cards the first tap shows the

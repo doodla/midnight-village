@@ -26,27 +26,34 @@ class SeatsLine extends StatelessWidget {
   });
 
   final int present;
-  final int seats;
+
+  /// Null: an open table, for whoever is here.
+  final int? seats;
   final SeatDots dots;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
+    final seats = this.seats;
     return Row(
       spacing: Space.md,
       children: [
-        Text(
-          TableCopy.seated.fill({'d': present, 'n': seats}),
-          style: skin.typography.title.copyWith(color: ground.text),
-        ),
+        Text(switch (seats) {
+          final seats? => TableCopy.seated.fill({'d': present, 'n': seats}),
+          null => '$present',
+        }, style: skin.typography.title.copyWith(color: ground.text)),
         Expanded(
           child: ExcludeSemantics(
             child: Wrap(
               spacing: Space.xs,
               runSpacing: Space.xs,
               children: [
-                for (var i = dots == SeatDots.all ? 0 : present; i < seats; i++)
+                for (
+                  var i = dots == SeatDots.all ? 0 : present;
+                  i < (seats ?? present);
+                  i++
+                )
                   SeatDot(
                     taken: i < present,
                     side: Sizes.seat,

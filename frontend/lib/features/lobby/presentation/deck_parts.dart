@@ -18,7 +18,8 @@ typedef _PlayersRead = ({
 /// How many players the game is for: a stepper over the server's range
 /// ([range]: never below who is here, never above what the table holds);
 /// below 3, "Any" (an open table), while [open] (the deck is automatic) and
-/// no more than 3 are here; at a number, who is here of it. A hold on the
+/// no more than 3 are here; under it who is here, of the number once one is
+/// set (a line at both, so the cards under it never move). A hold on the
 /// name switches practice players on or off ([onPracticeSwitch]); while on
 /// ([practice]), a "Practice" stepper under it sets how many sit at the
 /// table, 0 to the most the server says may.
@@ -91,7 +92,7 @@ class _Players extends StatelessWidget {
               },
             ),
           ),
-          if (seats != null) SeatsLine(present: present, seats: seats),
+          SeatsLine(present: present, seats: seats),
           if (practice != null)
             LabelledStepper(
               label: DeckCopy.practice,
