@@ -17,7 +17,6 @@ import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.d
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/fake_code_scanner.dart';
 import '../test/helpers/mock_http_client.dart';
-import '../test/helpers/offer_used.dart';
 import '../test/helpers/table_setup.dart';
 
 // 01 Join, 02 Table, 03 Deck and 03b through the app's real routes and
@@ -551,18 +550,14 @@ Future<void> pumpTableSeatsSeven(WidgetTester tester) => TableSetup.pump(
   viewer: 'Tia',
 );
 
-/// "Play with 7" tapped: set for seven, the deck for eight now one over.
+/// "Play with 7" tapped: set for seven, the deck's one too many lifted.
 Future<void> pumpTableSeatsLowered(WidgetTester tester) async {
   final setup = await TableSetup.pump(
     tester,
     lobby: v2Lobby('detail_seats_8_seven_here'),
     viewer: 'Tia',
   );
-  setup.http.answer(
-    'POST',
-    '/lobbies/${setup.code}/use-offer/',
-    offerUsed(setup.lobby!),
-  );
+  setup.answerPatch(v2Lobby('settings_seats_lowered'));
   final play = find.text(TableCopy.playWith.fill({'n': 7}));
   await tester.ensureVisible(play);
   await tester.pumpAndSettle();
