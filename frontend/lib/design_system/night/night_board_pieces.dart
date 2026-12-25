@@ -86,7 +86,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     );
     // Below the board's own DressScope: `context` here is the dressed one (the
     // State's own context is above it and always reads the plain dress).
-    return Builder(
+    final cards = Builder(
       builder: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -118,11 +118,12 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: widget.prompt.kind.seats == null ? null : _rule(context),
           ),
           SizedBox(height: share / 2),
-          SheepOnBand(layout: layout, child: _band(context, me, layout, wave)),
+          _band(context, me, layout, wave),
           SizedBox(height: share),
         ],
       ),
     );
+    return SheepOnBand(layout: layout, under: share, child: cards);
   }
 
   /// A label on the board: a caption line in full ink, like the captions

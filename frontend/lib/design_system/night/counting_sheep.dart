@@ -8,8 +8,8 @@ import '../skin/elevation.dart';
 import '../skin/skin.dart';
 
 /// A small sheep cut from paper, for whoever lies awake: wool in the
-/// ground's paper, head and legs in that paper's shade, a dark ear, no outline
-/// and no face.
+/// ground's paper, head and legs in light slate, a dark ear, no outline and
+/// no face.
 ///
 /// It knows nothing of where it stands: it is handed the two [ends] of its
 /// ground, in the box it is given, and its [height], and stands on the first,
@@ -37,7 +37,7 @@ class CountingSheep extends StatelessWidget {
         height: height,
         wool: ground.paper,
         edge: ground.paperEdge,
-        skin: ground.paperEdge,
+        bare: context.skin.parts.donePaper,
         ear: context.skin.parts.gonePaper,
         shadow: ground.shadow,
         lean: PaperLight.of(context),
@@ -125,7 +125,7 @@ class _SheepPainter extends CustomPainter {
     required this.height,
     required this.wool,
     required this.edge,
-    required this.skin,
+    required this.bare,
     required this.ear,
     required this.shadow,
     required this.lean,
@@ -136,7 +136,7 @@ class _SheepPainter extends CustomPainter {
   final double height;
   final Color wool;
   final Color edge;
-  final Color skin;
+  final Color bare;
   final Color ear;
   final Color shadow;
   final double lean;
@@ -161,11 +161,11 @@ class _SheepPainter extends CustomPainter {
         canvas.drawPath(piece.shift(cast.offset), paint);
       }
     }
-    canvas.drawPath(_Cut.legs, Paint()..color = skin);
+    canvas.drawPath(_Cut.legs, Paint()..color = bare);
     _lay(canvas, _Cut.wool);
     canvas
       ..drawPath(_Cut.head.shift(_thick), Paint()..color = shadow)
-      ..drawPath(_Cut.head, Paint()..color = skin)
+      ..drawPath(_Cut.head, Paint()..color = bare)
       ..drawPath(_Cut.ear.shift(_thick), Paint()..color = shadow)
       ..drawPath(_Cut.ear, Paint()..color = ear);
     _lay(canvas, _Cut.tuft);
@@ -190,7 +190,7 @@ class _SheepPainter extends CustomPainter {
       old.height != height ||
       old.wool != wool ||
       old.edge != edge ||
-      old.skin != skin ||
+      old.bare != bare ||
       old.ear != ear ||
       old.shadow != shadow ||
       old.lean != lean;
