@@ -96,8 +96,10 @@ class BoardTurn {
   /// Insomniac's look) opens there. A phone that was away as the talk came
   /// ([missed]) finds it in My night: nothing plays.
   void named(AppScreen? screen, GameMe? me, {required bool missed}) {
-    link.stays.value = screen == AppScreen.talk;
-    if (screen != AppScreen.talk) {
+    final talk = screen == AppScreen.talk;
+    if (talk && !link.stays.value && !keeps.shows) link.finger.comesLate();
+    link.stays.value = talk;
+    if (!talk) {
       _card = null;
       return;
     }
@@ -112,10 +114,11 @@ class BoardTurn {
     final report = board!.withNightOf(me).report;
     final news = report.opensAfter((_keptBoard ?? board).report, turn);
     final held = link.finger.value != null;
-    // Let go of while the talk's `/me/` was still loading, it stays covered.
-    final open =
-        held && link.up || keeps.shows && (held || !link.finger.putAway);
-    if (!news && !open) return;
+    // Covered while the talk's `/me/` was still loading, it stays covered.
+    final open = link.up && (held || keeps.shows && !link.finger.putAway);
+    // Not a hold yet: the same finger gets the card once it is.
+    final onHold = !news && !open && link.finger.toHold != null;
+    if (!news && !open && !onHold) return;
     final asked = keeps == BoardKeep.coming || keeps == BoardKeep.looksComing;
     // The next game's board has its own.
     final taken = link..stays.value = false;
@@ -125,9 +128,10 @@ class BoardTurn {
       NightCard(
         face: report.you(turn),
         place: news ? null : taken.place,
-        opened: news ? null : _openedAt,
+        opened: news || !keeps.shows ? null : _openedAt,
         waits: news && !asked,
         finger: news ? null : taken.finger,
+        onHold: onHold,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(

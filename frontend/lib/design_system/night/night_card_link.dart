@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../feel/leaving.dart';
@@ -36,7 +39,7 @@ class NightCardLink {
 
 /// The own card on the board: open as the talk comes, it alone does not close
 /// as its screen goes ([LeavingScope]), so that it stays under the finger.
-/// Shut, it opens no more.
+/// Shut, it opens no more, but for a hold already begun ([NightFinger.toHold]).
 class OwnCardAtDawn extends StatelessWidget {
   const OwnCardAtDawn({super.key, required this.link, required this.child});
 
@@ -45,9 +48,12 @@ class OwnCardAtDawn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([link?.stays]),
+    listenable: Listenable.merge([link?.stays, link?.finger]),
     builder: (context, child) {
-      final stays = link != null && link!.stays.value && link!.up;
+      final stays =
+          link != null &&
+          link!.stays.value &&
+          (link!.up || link!.finger.toHold != null);
       return LeavingScope(
         leaving: LeavingScope.of(context) && !stays,
         child: child!,
@@ -61,6 +67,35 @@ class OwnCardAtDawn extends StatelessWidget {
 class NightFinger extends ValueNotifier<int?> {
   NightFinger() : super(null);
 
+  /// Where it came down, on the screen.
+  Offset get at => _at;
+  var _at = Offset.zero;
+
+  /// How long until its hold is reached, from its own landing (past it, less
+  /// than nothing); null when no hold is to come of it: it lifted or slid off,
+  /// or a card has opened under it.
+  Duration? get toHold => value == null || !_mayHold
+      ? null
+      : HoldToReveal.holdDelay - _sinceLanding.elapsed;
+  var _mayHold = false;
+
+  /// No hold comes of the finger that is down: the app is left, or another
+  /// opens My night.
+  void noHold() {
+    if (!_mayHold) return;
+    _mayHold = false;
+    notifyListeners();
+  }
+
+  /// The talk came before the night had shown the finger its card: what opens
+  /// under it goes as it lifts, however soon.
+  bool get late => _late;
+  var _late = false;
+
+  void comesLate() => _late = value != null;
+
+  late Stopwatch _sinceLanding;
+
   var _landed = Duration.zero;
   var _onOpen = false;
   var _told = false;
@@ -71,8 +106,9 @@ class NightFinger extends ValueNotifier<int?> {
   bool get putAway => _putAway;
   var _putAway = false;
 
-  /// A card opened by no finger (a key, a screen reader).
+  /// A card opened: under the finger, or by none (a key, a screen reader).
   void opened() {
+    _mayHold = false;
     if (value == null) _putAway = false;
   }
 
@@ -80,6 +116,7 @@ class NightFinger extends ValueNotifier<int?> {
   /// the card: that finger's lift leaves it to be read.
   void told() {
     _told = true;
+    _mayHold = false;
     _putAway = false;
   }
 
@@ -89,15 +126,61 @@ class NightFinger extends ValueNotifier<int?> {
     _onOpen = open;
     _told = false;
     _putAway = false;
+    _at = event.position;
+    _mayHold = !open;
+    _late = false;
+    _sinceLanding = GestureBinding.instance.samplingClock.stopwatch()..start();
+    GestureBinding.instance.pointerRouter.addRoute(event.pointer, _moves);
     value = event.pointer;
+  }
+
+  /// Slid as far as ends a press ([FingerTimedLongPress]).
+  void _moves(PointerEvent event) {
+    if ((event.position - _at).distance > kTouchSlop) noHold();
   }
 
   void up(PointerEvent event) {
     if (value != event.pointer) return;
+    GestureBinding.instance.pointerRouter.removeRoute(event.pointer, _moves);
     final lasted = fingerTime(_landed, event.timeStamp);
     _putAway =
         !_told &&
-        (_onOpen || lasted == Duration.zero || lasted >= HoldToReveal.slowTap);
+        (_late ||
+            _onOpen ||
+            lasted == Duration.zero ||
+            lasted >= HoldToReveal.slowTap);
     value = null;
+  }
+}
+
+/// The hold of a [finger] that came down on the own card just before its board
+/// went: [ends] says, once, whether it was reached.
+class HoldToCome {
+  HoldToCome(this.finger, this.ends) {
+    finger.addListener(_told);
+    _timer = Timer(finger.toHold ?? Duration.zero, () {
+      final left = finger.toHold;
+      left == null ? _end(false) : _lift.wait(late: -left);
+    });
+  }
+
+  final NightFinger finger;
+  final ValueChanged<bool> ends;
+  late final Timer _timer;
+  late final _lift = LiftFirst(() => _end(finger.toHold != null));
+
+  void _told() {
+    if (finger.toHold == null) _end(false);
+  }
+
+  void _end(bool reached) {
+    cancel();
+    ends(reached);
+  }
+
+  void cancel() {
+    finger.removeListener(_told);
+    _timer.cancel();
+    _lift.cancel();
   }
 }

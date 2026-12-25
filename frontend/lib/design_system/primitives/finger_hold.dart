@@ -37,13 +37,8 @@ Duration fingerTime(Duration down, Duration now) =>
 class FingerTimedLongPress extends LongPressGestureRecognizer {
   FingerTimedLongPress({required super.duration, super.debugOwner});
 
-  /// How long a page blocked across the deadline listens for a lift. No quick
-  /// tap opened a card with 16 ms, 40 ms or 80 ms (Chrome, 1x and 4x slowed).
-  static const quiet = Duration(milliseconds: 40);
-
-  /// How many times it listens at most, each blocked one about a frame long:
-  /// so a real hold there shows at most this many frames late.
-  static const liftFrames = 4;
+  static const quiet = LiftFirst.quiet;
+  static const liftFrames = LiftFirst.liftFrames;
 
   Duration? _landed;
   var _accepted = false;
@@ -52,11 +47,7 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
   /// test): when the timer runs, how late it ran.
   Stopwatch? _sinceLanding;
 
-  /// The frame callback that takes a hold whose timer has run.
-  int? _nextFrame;
-
-  /// Listening for a lift the browser kept back.
-  Timer? _listening;
+  late final _lift = LiftFirst(_holdIfStillDown);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -71,26 +62,10 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void didExceedDeadline() {
-    if (_accepted || _nextFrame != null || _listening != null) return;
+    if (_accepted || _lift.waiting) return;
     if (_inTheTimer) return _hold();
     final ran = _sinceLanding?.elapsed;
-    if (ran != null && ran - deadline! > _displayFrame()) {
-      _listen(liftFrames);
-    } else {
-      _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
-        _nextFrame = null;
-        _holdIfStillDown();
-      });
-    }
-  }
-
-  void _listen(int times) {
-    final since = GestureBinding.instance.samplingClock.stopwatch()..start();
-    _listening = Timer(quiet, () {
-      _listening = null;
-      final free = since.elapsed - quiet <= _displayFrame();
-      free || times <= 1 ? _holdIfStillDown() : _listen(times - 1);
-    });
+    _lift.wait(late: ran == null ? Duration.zero : ran - deadline!);
   }
 
   /// A lift handled since the timer made it a tap and stopped the tracking.
@@ -99,18 +74,9 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
   }
 
   void _hold() {
-    _stopWaiting();
+    _lift.cancel();
     _accepted = true;
     super.didExceedDeadline();
-  }
-
-  void _stopWaiting() {
-    if (_nextFrame case final id?) {
-      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
-    }
-    _nextFrame = null;
-    _listening?.cancel();
-    _listening = null;
   }
 
   @override
@@ -122,10 +88,9 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
         event.pointer == primaryPointer &&
         (event is PointerUpEvent || event is PointerMoveEvent)) {
       final held = fingerTime(landed, event.timeStamp);
-      final waiting = _nextFrame != null || _listening != null;
       // Past the hold by the finger's own times; or the timer has run and
       // the times cannot say (events with none), so it decides, as before.
-      if (held >= deadline! || (waiting && held == Duration.zero)) {
+      if (held >= deadline! || (_lift.waiting && held == Duration.zero)) {
         _hold();
       }
     }
@@ -134,7 +99,7 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void didStopTrackingLastPointer(int pointer) {
-    _stopWaiting();
+    _lift.cancel();
     _landed = null;
     _sinceLanding = null;
     _accepted = false;
@@ -143,8 +108,57 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
 
   @override
   void dispose() {
-    _stopWaiting();
+    _lift.cancel();
     super.dispose();
+  }
+}
+
+/// A hold whose timer has run, taken ([take]) once a lift the browser kept
+/// back has had its turn ([FingerTimedLongPress] says why): whoever is told of
+/// the lift first calls [cancel].
+class LiftFirst {
+  LiftFirst(this.take);
+
+  /// How long a page blocked across the deadline listens for a lift. No quick
+  /// tap opened a card with 16 ms, 40 ms or 80 ms (Chrome, 1x and 4x slowed).
+  static const quiet = Duration(milliseconds: 40);
+
+  /// How many times it listens at most, each blocked one about a frame long:
+  /// so a real hold there shows at most this many frames late.
+  static const liftFrames = 4;
+
+  final void Function() take;
+
+  int? _nextFrame;
+  Timer? _listening;
+
+  bool get waiting => _nextFrame != null || _listening != null;
+
+  /// [late]: how long after the hold was reached its timer ran.
+  void wait({required Duration late}) {
+    if (late > _displayFrame()) return _listen(liftFrames);
+    _nextFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _nextFrame = null;
+      take();
+    });
+  }
+
+  void _listen(int times) {
+    final since = GestureBinding.instance.samplingClock.stopwatch()..start();
+    _listening = Timer(quiet, () {
+      _listening = null;
+      final free = since.elapsed - quiet <= _displayFrame();
+      free || times <= 1 ? take() : _listen(times - 1);
+    });
+  }
+
+  void cancel() {
+    if (_nextFrame case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
+    _nextFrame = null;
+    _listening?.cancel();
+    _listening = null;
   }
 }
 

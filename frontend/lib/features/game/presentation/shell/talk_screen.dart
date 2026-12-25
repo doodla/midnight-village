@@ -154,7 +154,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// How many times the flap has stirred: once as the talk opens while My
   /// night was never opened. Never the night: a role that woke and one that
   /// slept open alike.
-  late final _stirs = _learned || widget.card != null ? 0 : 1;
+  late final _stirs = _learned || widget.card?.onHold == false ? 0 : 1;
 
   /// The night's card is out of the envelope.
   late var _out = widget.card?.place != null;
@@ -249,7 +249,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (shown == _held) return;
     setState(() => _held = shown);
     if (!shown) _cover();
-    if (shown) widget.onMyNightSeen?.call();
+    if (!shown) return;
+    widget.card?.finger?.noHold();
+    widget.onMyNightSeen?.call();
   }
 
   @override

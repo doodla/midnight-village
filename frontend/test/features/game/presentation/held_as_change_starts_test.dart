@@ -6,13 +6,16 @@ import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/shell_setup.dart';
 
 // A finger that landed at any moment round `HoldToReveal.holdDelay` before its
@@ -23,6 +26,7 @@ const _frame = Duration(milliseconds: 16);
 const _night = 'me_choose_prompt_werewolf_pack';
 const _talk = 'me_discussion_choose_werewolf_pack';
 
+Finder get _own => find.byType(OwnNightCard);
 Finder get _face => find.byType(HeldFace);
 
 Future<ShellSetup> _at(
@@ -44,6 +48,12 @@ Future<ShellSetup> _at(
 void _comes(ShellSetup s, String me) => s
   ..answerMe(recordedMe(me))
   ..resume();
+
+/// The talk's own `/me/`, held back until released.
+HeldReplies _loads(ShellSetup s) {
+  s.answerPost('/ready/', 'game/ready_talk');
+  return s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/');
+}
 
 /// One frame, on the phone's clock too.
 Future<void> _step(WidgetTester tester, ShellSetup s) async {
@@ -75,6 +85,25 @@ Future<void> _shows(
   }
 }
 
+/// A finger comes down on [what], 60 ms before what follows.
+Future<TestGesture> _lands(WidgetTester tester, Finder what) async {
+  final finger = await tester.startGesture(tester.getCenter(what));
+  await tester.pump(const Duration(milliseconds: 60));
+  return finger;
+}
+
+/// [frames] go by, never with two cards.
+Future<void> _run(
+  WidgetTester tester,
+  ShellSetup s, {
+  required int frames,
+}) async {
+  for (var i = 0; i < frames; i++) {
+    await _step(tester, s);
+    expect(tester.widgetList(_face).length, lessThan(2));
+  }
+}
+
 /// Let go of, it goes into My night, one card all the way, and is not back.
 Future<void> _goes(WidgetTester tester, ShellSetup s) async {
   for (var ran = Duration.zero; tester.any(_face); ran += _frame) {
@@ -84,6 +113,13 @@ Future<void> _goes(WidgetTester tester, ShellSetup s) async {
   }
   await _shows(tester, s, findsNothing, frames: 60);
 }
+
+/// What makes a finger just down no hold.
+final _noHold = <String, Future<void> Function(TestGesture)>{
+  'lifted': (finger) => finger.up(timeStamp: const Duration(milliseconds: 100)),
+  'slid off': (finger) => finger.moveBy(const Offset(0, -60)),
+  'cancelled': (finger) => finger.cancel(),
+};
 
 void main() {
   group('04 to 06, the card in the hand', () {
@@ -122,42 +158,114 @@ void main() {
 
   group('06 to the talk, You', () {
     for (final still in [false, true]) {
-      for (var ms = 80; ms <= 128; ms += 4) {
-        testWidgets(
-          'the finger down $ms ms before: open by the first frame, it '
-          'stays until the lift, else it never opens (reduce motion: $still)',
-          (tester) async {
+      for (var ms = 40; ms <= 128; ms += 4) {
+        testWidgets('the finger down $ms ms before and kept there: one card '
+            'from its hold until the lift (reduce motion: $still)', (
+          tester,
+        ) async {
+          final s = await _at(tester, _night, still: still);
+          final you = tester.getCenter(_own);
+          final finger = await tester.startGesture(you);
+          await tester.pump(Duration(milliseconds: ms));
+          _comes(s, _talk);
+          var held =
+              Duration(milliseconds: ms) + await _until(tester, s, TalkScreen);
+          for (; !tester.any(_face); held += _frame) {
+            expect(held, lessThan(HoldToReveal.holdDelay + _frame * 2));
+            await _step(tester, s);
+          }
+          expect(held, greaterThanOrEqualTo(HoldToReveal.holdDelay));
+          if (!still && ms < 120) {
+            expect(tester.getCenter(_face), you, reason: 'its start');
+          }
+          await _shows(tester, s, findsOneWidget, frames: 600);
+          expect(find.byType(NightScreen), findsNothing);
+          await finger.up();
+          await _goes(tester, s);
+          expect(tester.takeException(), isNull);
+          await s.close(tester);
+        });
+      }
+
+      for (final MapEntry(key: how, value: ends) in _noHold.entries) {
+        for (final loads in [false, true]) {
+          testWidgets('the finger down 60 ms before, $how at 100 ms: never a '
+              'card (reduce motion: $still, the talk loads: $loads)', (
+            tester,
+          ) async {
             final s = await _at(tester, _night, still: still);
-            final finger = await tester.startGesture(
-              tester.getCenter(find.byType(OwnNightCard)),
-            );
-            await tester.pump(Duration(milliseconds: ms));
+            final talk = loads ? _loads(s) : null;
+            final finger = await tester.startGesture(tester.getCenter(_own));
+            await tester.pump(const Duration(milliseconds: 60));
             _comes(s, _talk);
-            final held =
-                Duration(milliseconds: ms) +
-                await _until(tester, s, TalkScreen);
-            final open = held >= HoldToReveal.holdDelay;
-            await _shows(
-              tester,
-              s,
-              open ? findsOneWidget : findsNothing,
-              frames: 600,
-            );
-            expect(find.byType(NightScreen), findsNothing);
-            await finger.up();
-            await _goes(tester, s);
+            final took = await _until(tester, s, loads ? TalkWait : TalkScreen);
+            expect(took, lessThan(const Duration(milliseconds: 40)));
+            await _shows(tester, s, findsNothing, frames: 1);
+            await tester.pump(const Duration(milliseconds: 40) - took - _frame);
+            await ends(finger);
+            await _shows(tester, s, findsNothing, frames: 30);
+            talk?.releaseAll();
+            await _shows(tester, s, findsNothing, frames: 300);
+            expect(find.byType(TalkScreen), findsOneWidget);
+            if (how == 'slid off') await finger.up();
+            await _shows(tester, s, findsNothing, frames: 60);
             expect(tester.takeException(), isNull);
             await s.close(tester);
-          },
-        );
+          });
+        }
       }
+
+      testWidgets('the finger down 60 ms before, the talk still loading as its '
+          'hold is reached: one card, until the lift (reduce motion: $still)', (
+        tester,
+      ) async {
+        final s = await _at(tester, _night, still: still);
+        final talk = _loads(s);
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        await tester.pump(const Duration(milliseconds: 60));
+        _comes(s, _talk);
+        await _until(tester, s, TalkWait);
+        expect(_face, findsNothing);
+        await _run(tester, s, frames: 6);
+        // A cut takes the board at once: there the talk alone can show it.
+        await _shows(
+          tester,
+          s,
+          still ? findsNothing : findsOneWidget,
+          frames: 30,
+        );
+        talk.releaseAll();
+        await _until(tester, s, TalkScreen);
+        if (still) {
+          expect(_face, findsNothing);
+          await _run(tester, s, frames: 5);
+        }
+        await _shows(tester, s, findsOneWidget, frames: 300);
+        await finger.up();
+        await _goes(tester, s);
+        expect(tester.takeException(), isNull);
+        await s.close(tester);
+      });
+
+      testWidgets('a finger down 60 ms before on another card, kept there: '
+          'never a card (reduce motion: $still)', (tester) async {
+        final s = await _at(tester, _night, still: still);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(FaceDownCard).first),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        _comes(s, _talk);
+        await _until(tester, s, TalkScreen);
+        await _shows(tester, s, findsNothing, frames: 300);
+        await finger.up();
+        await _shows(tester, s, findsNothing, frames: 60);
+        await s.close(tester);
+      });
 
       testWidgets('let go of in mid-change, it goes there and then (reduce '
           'motion: $still)', (tester) async {
         final s = await _at(tester, _night, still: still);
-        final finger = await tester.startGesture(
-          tester.getCenter(find.byType(OwnNightCard)),
-        );
+        final finger = await tester.startGesture(tester.getCenter(_own));
         await tester.pump(const Duration(milliseconds: 400));
         _comes(s, _talk);
         await _until(tester, s, TalkScreen);
@@ -165,6 +273,143 @@ void main() {
         await finger.up(timeStamp: const Duration(milliseconds: 800));
         await _step(tester, s);
         await _shows(tester, s, findsNothing, frames: 200);
+        await s.close(tester);
+      });
+
+      testWidgets('a lift stamped before the hold, handled after its timer: '
+          'never a card (reduce motion: $still)', (tester) async {
+        final s = await _at(tester, _night, still: still);
+        final finger = await _lands(tester, _own);
+        _comes(s, _talk);
+        await _until(tester, s, TalkScreen);
+        await tester.binding.delayed(HoldToReveal.holdDelay);
+        await finger.up(timeStamp: const Duration(milliseconds: 112));
+        await _shows(tester, s, findsNothing, frames: 300);
+        await s.close(tester);
+      });
+
+      for (final (loads, handed) in [
+        (false, false),
+        (true, false),
+        (true, true),
+      ]) {
+        testWidgets('a late card goes as the finger lifts, 220 ms after it '
+            'landed (reduce motion: $still, the talk loads: $loads, '
+            '${handed ? 'is there' : 'is not'} as it lifts)', (tester) async {
+          final s = await _at(tester, _night, still: still);
+          final talk = loads ? _loads(s) : null;
+          final finger = await _lands(tester, _own);
+          _comes(s, _talk);
+          final took = await _until(tester, s, loads ? TalkWait : TalkScreen);
+          if (handed) talk!.releaseAll();
+          final left = const Duration(milliseconds: 160) - took;
+          await _run(tester, s, frames: left.inMilliseconds ~/ 16);
+          expect(_face, loads && still && !handed ? findsNothing : findsOne);
+          await finger.up(timeStamp: const Duration(milliseconds: 220));
+          await _goes(tester, s);
+          talk?.releaseAll();
+          await _shows(tester, s, findsNothing, frames: 300);
+          expect(find.byType(TalkScreen), findsOneWidget);
+          await s.close(tester);
+        });
+      }
+
+      for (var after = 0; after < 8; after++) {
+        testWidgets('the talk is read $after frames after it was named, about '
+            'as the hold is reached: one card (reduce motion: $still)', (
+          tester,
+        ) async {
+          final s = await _at(tester, _night, still: still);
+          final talk = _loads(s);
+          final finger = await _lands(tester, _own);
+          _comes(s, _talk);
+          await _until(tester, s, TalkWait);
+          await _run(tester, s, frames: after);
+          talk.releaseAll();
+          await _run(tester, s, frames: 10);
+          await _shows(tester, s, findsOneWidget, frames: 300);
+          await finger.up();
+          await _goes(tester, s);
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('the vote comes before the hold is reached: never a card '
+          '(reduce motion: $still)', (tester) async {
+        final s = await _at(tester, 'me_choose_prompt_villager', still: still);
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        _comes(s, 'me_discussion_choose_villager');
+        var held = await _until(tester, s, TalkScreen);
+        _comes(s, 'me_voting_unpicked');
+        held += await _until(tester, s, VoteScreen);
+        expect(held, lessThan(HoldToReveal.holdDelay));
+        await _shows(tester, s, findsNothing, frames: 300);
+        await finger.up();
+        await s.close(tester);
+      });
+
+      for (final loads in [false, true]) {
+        testWidgets('the app is left before the hold is reached, the lift '
+            'lost: never a card (reduce motion: $still, the talk loads: '
+            '$loads)', (tester) async {
+          final s = await _at(tester, _night, still: still);
+          final talk = loads ? _loads(s) : null;
+          final finger = await _lands(tester, _own);
+          _comes(s, _talk);
+          await _until(tester, s, loads ? TalkWait : TalkScreen);
+          tester.binding
+            ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+            ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          await _shows(tester, s, findsNothing, frames: 30);
+          talk?.releaseAll();
+          await _shows(tester, s, findsNothing, frames: 300);
+          expect(find.byType(TalkScreen), findsOneWidget);
+          await finger.up();
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('another finger opens My night before the hold is reached: '
+          'never a card (reduce motion: $still)', (tester) async {
+        final s = await _at(tester, _night, still: still);
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        _comes(s, _talk);
+        await _until(tester, s, TalkScreen);
+        final other = await tester.startGesture(
+          tester.getCenter(find.byType(SealedNote)),
+          pointer: 7,
+        );
+        await _step(tester, s);
+        await other.up(timeStamp: _frame);
+        await _step(tester, s);
+        await _step(tester, s);
+        expect(find.byType(MyNightPanel), findsOneWidget);
+        await _shows(tester, s, findsNothing, frames: 300);
+        await finger.up();
+        await s.close(tester);
+      });
+
+      if (still) continue;
+      testWidgets('opened by a tap, covered as the app is left while the talk '
+          'loads: it is not back with it', (tester) async {
+        final s = await _at(tester, _night);
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        await _step(tester, s);
+        await finger.up(timeStamp: _frame);
+        await _run(tester, s, frames: 3);
+        expect(_face, findsOneWidget);
+        final talk = _loads(s);
+        _comes(s, _talk);
+        await _until(tester, s, TalkWait);
+        expect(_face, findsOneWidget);
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await _step(tester, s);
+        await _shows(tester, s, findsNothing, frames: 10);
+        talk.releaseAll();
+        await _shows(tester, s, findsNothing, frames: 300);
+        expect(find.byType(TalkScreen), findsOneWidget);
         await s.close(tester);
       });
     }
@@ -175,15 +420,9 @@ void main() {
         tester,
       ) async {
         final s = await _at(tester, _night);
-        final finger = await tester.startGesture(
-          tester.getCenter(find.byType(OwnNightCard)),
-        );
+        final finger = await tester.startGesture(tester.getCenter(_own));
         await tester.pump(const Duration(milliseconds: 400));
-        final loads = s.http.hold(
-          method: 'GET',
-          path: '/onuw/games/${s.gameId}/me/',
-        );
-        s.answerPost('/ready/', 'game/ready_talk');
+        final loads = _loads(s);
         _comes(s, _talk);
         await _until(tester, s, TalkWait);
         await _shows(tester, s, findsOneWidget, frames: 40);
@@ -210,7 +449,7 @@ void main() {
     testWidgets('opened by a key in the very frame the talk comes: drawn once, '
         'gone with the board', (tester) async {
       final s = await _at(tester, _night);
-      Focus.of(tester.element(find.byType(OwnNightCard))).requestFocus();
+      Focus.of(tester.element(_own)).requestFocus();
       await _step(tester, s);
       _comes(s, _talk);
       await tester.idle();
@@ -227,21 +466,41 @@ void main() {
     });
   });
 
-  testWidgets('06 to the vote: You, held, closes with its screen', (
-    tester,
-  ) async {
-    final s = await _at(tester, 'me_choose_prompt_villager');
-    final finger = await tester.startGesture(
-      tester.getCenter(find.byType(OwnNightCard)),
-    );
-    await tester.pump(const Duration(milliseconds: 400));
+  for (final still in [false, true]) {
+    testWidgets('06 to the vote, the finger down 60 ms before and kept there: '
+        'never a card (reduce motion: $still)', (tester) async {
+      final s = await _at(tester, 'me_choose_prompt_villager', still: still);
+      final finger = await tester.startGesture(tester.getCenter(_own));
+      await tester.pump(const Duration(milliseconds: 60));
+      _comes(s, 'me_voting_unpicked');
+      await _until(tester, s, VoteScreen);
+      await _shows(tester, s, findsNothing, frames: 200);
+      await finger.up();
+      await _shows(tester, s, findsNothing, frames: 30);
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('its board gone under a held card and back, the card is not '
+      'taken for open as the talk comes', (tester) async {
+    final s = await _at(tester, _night, still: true);
+    final held = await tester.startGesture(tester.getCenter(_own));
+    await _run(tester, s, frames: 25);
     expect(_face, findsOneWidget);
-    _comes(s, 'me_voting_unpicked');
-    await _until(tester, s, VoteScreen);
-    expect(find.byType(NightScreen), findsOneWidget, reason: 'going');
-    await _shows(tester, s, findsNothing, frames: 200);
-    await finger.up();
-    await _shows(tester, s, findsNothing, frames: 30);
+    s
+      ..answerMe({...recordedMe(_night), 'action_prompt': null})
+      ..resume();
+    await _run(tester, s, frames: 20);
+    expect(_own, findsNothing);
+    await held.up();
+    _comes(s, _night);
+    await _run(tester, s, frames: 20);
+    final finger = await _lands(tester, _own);
+    _comes(s, _talk);
+    await _until(tester, s, TalkScreen);
+    expect(_face, findsNothing);
+    await finger.up(timeStamp: const Duration(milliseconds: 100));
+    await _shows(tester, s, findsNothing, frames: 300);
     await s.close(tester);
   });
 }

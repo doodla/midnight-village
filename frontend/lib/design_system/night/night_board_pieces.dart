@@ -350,7 +350,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       clearOf: _clock,
       open: _opened || _peeked,
       asked: _peeked,
-      onSlowTap: _slowTap,
+      onSlowTap: () => !(widget.link?.finger.late ?? false) && _slowTap(),
       onRevealed: _looks,
       faceKey: widget.link?.face,
       onRevealChanged: _shows,
