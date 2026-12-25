@@ -342,6 +342,10 @@ class ASkippedRoundIsNoPass(ARound):
         for run in (*rounds, aside):
             self.watch(issue, run, "Flutter Tests" if run in rounds else main_red.LIVE)
             self.assertEqual(issue, ["open"], run["name"])
+        last.update(status="completed", conclusion="success")
+        self.watch(issue, last, main_red.LIVE)
+        self.assertEqual(issue, ["open"], "the red round is the newest that ran")
+        last.update(status="in_progress", conclusion=None, run_attempt=2)
         full = self.github.check(newest, "push", "main")[1]
         self.watch(issue, full, "Flutter Tests")
         self.assertEqual(issue, ["open"], "the newest release has not ended")
@@ -349,7 +353,7 @@ class ASkippedRoundIsNoPass(ARound):
         self.watch(issue, last, main_red.LIVE)
         self.watch(issue, aside, main_red.LIVE)
         self.assertEqual(issue, ["open"], "nobody released what it carried")
-        last.update(conclusion="success", run_attempt=2)
+        last.update(conclusion="success", run_attempt=3)
         self.watch(issue, last, main_red.LIVE)
         self.assertEqual(issue, [])
 
