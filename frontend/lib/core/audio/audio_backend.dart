@@ -32,6 +32,10 @@ abstract final class SoundTiming {
   /// after one (a longer cue would be cut by [idle]).
   static const longestCue = Duration(seconds: 3);
 
+  /// How late a struck sound may still start (its file is on its way, or the
+  /// output is waking): later than this the tap is long forgotten.
+  static const lateStrike = Duration(milliseconds: 1500);
+
   /// How long the output runs with nothing that can sound (no theme wanted)
   /// before it is suspended, to spare the battery: the theme's fade out and
   /// the longest cue ([themeOut] + [longestCue]).
@@ -68,6 +72,13 @@ final class Voice {
 
   final Object native;
   final ThemeVariant variant;
+}
+
+/// One sound playing once, that can be cut short.
+final class Shot {
+  Shot(this.native);
+
+  final Object native;
 }
 
 /// The thin layer between [SoundEngine]'s logic and a platform's audio: on
@@ -126,6 +137,13 @@ abstract interface class AudioBackend {
 
   /// Starts [clip] now, once, through the master gain.
   void fire(Clip clip);
+
+  /// Starts [clip] now, once, at [gain] times the master; [ended] once it has
+  /// played out or was [cut].
+  Shot shoot(Clip clip, {required double gain, required void Function() ended});
+
+  /// Ramps [shot] to silence over [seconds] and stops it.
+  void cut(Shot shot, double seconds);
 
   /// Starts [clip] looping at audio time [at], [offset] seconds into it,
   /// through a new gain at zero, ramped to one over [fadeIn] seconds.
