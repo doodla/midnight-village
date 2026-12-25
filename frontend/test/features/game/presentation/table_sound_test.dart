@@ -39,6 +39,7 @@ const _tune = SoundSet(
 Future<FakeAudioBackend> _sound(
   WidgetTester tester, {
   SoundSet set = _tune,
+  bool reloaded = false,
 }) async {
   imageCache.clear();
   // Chrome: once the page has been touched, a stopped output runs when asked.
@@ -46,7 +47,7 @@ Future<FakeAudioBackend> _sound(
     ..activated = false
     ..resumeNeedsGesture = false;
   // ignore: invalid_use_of_visible_for_testing_member
-  SharedPreferences.setMockInitialValues({});
+  if (!reloaded) SharedPreferences.setMockInitialValues({});
   Sounds.reset();
   addTearDown(Sounds.reset);
   await Sounds.startWith(set, () => backend, watchLifecycle: false);
@@ -87,13 +88,19 @@ Future<_Stage> _pumpStage(
 
 const _file = 'assets/sounds/n.ogg';
 
-/// [_pumpStage] with the game's own tune, at a table this phone [opened].
+/// [_pumpStage] with the game's own tune, at a table this phone [opened]; the
+/// page [reloaded]: with what the phone remembered.
 Future<(FakeAudioBackend, _Stage)> _playing(
   WidgetTester tester, {
   bool opened = true,
   bool touched = true,
+  bool reloaded = false,
 }) async {
-  final backend = await _sound(tester, set: Sounds.catalogue);
+  final backend = await _sound(
+    tester,
+    set: Sounds.catalogue,
+    reloaded: reloaded,
+  );
   final stage = await _pumpStage(
     tester,
     opened: opened,
@@ -384,13 +391,14 @@ void main() {
   });
 
   testWidgets('no heart in a talk without a clock, on a phone that does not '
-      'play the tune, or where the tune would have to be fetched for it', (
+      'play the tune or is off, or where it would have to be fetched for it', (
     tester,
   ) async {
-    for (final (left, opened, held) in [
-      (null, true, true),
-      (Sounds.heart * 5, false, true),
-      (Sounds.heart * 5, true, false),
+    for (final (left, opened, held, off) in [
+      (null, true, true, false),
+      (Sounds.heart * 5, false, true, false),
+      (Sounds.heart * 5, true, false, false),
+      (Sounds.heart * 5, true, true, true),
     ]) {
       final talk = await _Talk.pump(
         tester,
@@ -398,11 +406,12 @@ void main() {
         opened: opened,
         held: held,
       );
+      if (off) Sounds.turn(on: false);
       final fetched = talk.backend.fetches.length;
       await tester.pump(Sounds.heart * 4.2);
       talk.backend.touch();
       await tester.pump(Sounds.heart);
-      expect(talk.hearts, isEmpty, reason: '$left $opened $held');
+      expect(talk.hearts, isEmpty, reason: '$left $opened $held $off');
       expect(talk.backend.fetches, hasLength(fetched));
       await tester.pumpWidget(const SizedBox());
       Sounds.reset();
@@ -516,6 +525,40 @@ void main() {
     }
     Sounds.leaveBoard();
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('the vote and the fall are heard only where the tune plays: not '
+      'with the sound off or on another phone, nor after a reload', (
+    tester,
+  ) async {
+    for (final (opened, off) in [(true, false), (true, true), (false, false)]) {
+      for (final reloaded in [false, true]) {
+        final (backend, stage) = await _playing(
+          tester,
+          opened: opened && !reloaded,
+          reloaded: reloaded,
+        );
+        if (off && !reloaded) {
+          Sounds.turn(on: false);
+          await tester.pump(const Duration(seconds: 1));
+        }
+        final before = backend.loops.length;
+        stage.at(AppScreen.vote);
+        await tester.pump();
+        await tester.pump(TableSound.quiet);
+        stage.at(AppScreen.end);
+        await tester.pump();
+        Sounds.verdict(hanged: true);
+        final plays = opened && !off;
+        final reason = 'opened $opened, off $off, reloaded $reloaded';
+        expect(backend.loops.length > before, plays, reason: reason);
+        expect(backend.loops.any((l) => l.fell), plays, reason: reason);
+        await tester.pump(Sounds.overEnd);
+        await tester.pumpWidget(const SizedBox());
+        Sounds.reset();
+        await tester.pump(const Duration(seconds: 5));
+      }
+    }
   });
 
   testWidgets('a deal heard before the page is touched: the touch starts the '
