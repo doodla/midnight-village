@@ -71,9 +71,6 @@ abstract final class EndCopy {
   static const backToResult = Words._('The result');
   static const backToResultTwoLines = Words._('The\nresult');
   static const playAgain = Words._('Play again');
-
-  /// A guest's Play again once pressed: what it did, not what to press next.
-  static const youreIn = Words._("You're in");
   static const leave = CommonCopy.leave;
   static const hostDealsNext = Template('{host} starts the next game.');
 

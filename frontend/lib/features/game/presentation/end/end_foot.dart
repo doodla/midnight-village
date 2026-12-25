@@ -290,11 +290,10 @@ class EndFootBand extends StatelessWidget {
       DoublePressOnce(
         child: marked
             ? PrimaryButton.on(
-                label: EndCopy.youreIn,
+                label: EndCopy.playAgain,
                 onPressed: mark,
                 size: ButtonSize.large,
                 roomForMark: true,
-                roomFor: EndCopy.playAgain,
                 tries: TalkCopy.takeBack,
               )
             : PrimaryButton(

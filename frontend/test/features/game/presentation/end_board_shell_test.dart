@@ -139,7 +139,7 @@ bool _tagged(WidgetTester tester, String word) => tester
 Finder _marked() => find.descendant(
   of: find.byType(EndFootBand),
   matching: find.byWidgetPredicate(
-    (w) => w is PrimaryButton && w.label == EndCopy.youreIn,
+    (w) => w is PrimaryButton && w.phase == ButtonPhase.on,
   ),
 );
 

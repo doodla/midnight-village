@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -185,6 +186,9 @@ void main() {
         }
       }
 
+      final pressed = find.byWidgetPredicate(
+        (w) => w is PrimaryButton && w.phase == ButtonPhase.on,
+      );
       await wait(3000);
       final at = tester.getCenter(find.text(EndCopy.playAgain).last);
       Future<void> tap() async {
@@ -196,17 +200,14 @@ void main() {
 
       await tap();
       await wait(gap - 60);
-      expect(find.text(EndCopy.youreIn), findsOneWidget);
+      expect(pressed, findsOneWidget);
       await tap();
       await wait(1500);
       expect([
         for (final r in s.http.requests)
           if (r.path == path) (r.data as Map)['again'],
       ], sent);
-      expect(
-        find.text(EndCopy.youreIn),
-        sent.last ? findsOneWidget : findsNothing,
-      );
+      expect(pressed, sent.last ? findsOneWidget : findsNothing);
       await s.close(tester);
     });
   }
