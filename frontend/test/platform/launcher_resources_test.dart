@@ -265,6 +265,8 @@ void main() {
       expect(own, contains('<h1>${JoinCopy.title}</h1>'));
       expect(own, contains('placeholder="${JoinCopy.nameHint}"'));
       expect(own, contains('<span>${JoinCopy.join}</span>'));
+      expect(own, contains("'${JoinCopy.join}' : '${BannerCopy.tryAgain}'"));
+      expect(own, contains("'${BannerCopy.offline}'"));
       expect(own, contains('background: $night'));
       expect(own, contains('.slice(0, ${JoinView.nameLength})'));
       // The two fonts are the app's own (the web build serves its assets under

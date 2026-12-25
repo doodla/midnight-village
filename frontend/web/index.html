@@ -96,6 +96,12 @@
       #mv-name button:active span, #mv-name .busy button span { transform: translateY(1px); }
       #mv-name .bare button span { opacity: .55; }
       #mv-name .busy button span { animation: mv-wait 1.6s ease-in-out infinite; }
+      #mv-name .said {
+        display: grid; place-items: center; min-height: 46px; margin-top: 12px; padding: 0 16px; background: #A3231F; color: #FFF3E2;
+        font: 700 1.0625rem/1.2 MvText, system-ui, sans-serif; text-align: center;
+        clip-path: polygon(0 5%, 30% 0, 62% 6%, 100% 2%, 99.5% 96%, 64% 100%, 28% 94%, .4% 98%);
+      }
+      #mv-name .said:empty { display: none; }
       #mv-name .shake { animation: mv-shake .3s; }
       @keyframes mv-wait { 50% { opacity: .6; } }
       @keyframes mv-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
@@ -106,6 +112,7 @@
       <form class="bare" novalidate>
         <h1>Midnight Village</h1>
         <div class="paper"><input aria-label="Your name" placeholder="Your name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus></div>
+        <p class="said" role="alert"></p>
         <button type="submit"><span>Join</span></button>
       </form>
     </dialog>
@@ -124,7 +131,7 @@
       document.body.appendChild(document.getElementById('name-page').content.cloneNode(true));
       var page = document.getElementById('mv-name');
       var form = page.querySelector('form'), field = page.querySelector('input'), art = page.querySelector('img');
-      var paper = field.parentNode;
+      var paper = field.parentNode, said = page.querySelector('.said'), button = page.querySelector('button span');
       art.onload = function () { art.className = 'in'; };
       // The names the server takes: letters, digits and single spaces, 20 at most.
       function clean(text) {
@@ -152,15 +159,37 @@
           paper.classList.add('shake');
           return;
         }
-        asked = true;
-        field.readOnly = true;
+        waits(true);
         field.blur();
-        form.classList.add('busy');
-        form.setAttribute('aria-busy', 'true');
         give(name);
+        // The app did not come while the name was typed.
+        if (window.mvAgain) window.mvAgain();
       });
+      // Join was tapped, and the app is on its way; or it did not come, and Join says so.
+      function waits(on) {
+        asked = on;
+        field.readOnly = on;
+        form.classList.toggle('busy', on);
+        form.setAttribute('aria-busy', String(on));
+        said.textContent = on ? '' : 'Not connected';
+        button.textContent = on ? 'Join' : 'Try again';
+      }
+      function named() { return new Promise(function (resolve) { give = resolve; }); }
       window.mvNamePage = {
-        name: new Promise(function (resolve) { give = resolve; }),
+        name: named(),
+        // The app did not come (flutter_bootstrap.js). Nothing is said to who is still typing.
+        // The name may be another by the next try: the app has not asked for it yet.
+        lost: function () {
+          if (!asked) return;
+          this.name = named();
+          waits(false);
+        },
+        // The phone is back on a line: what Join was tapped for goes on by itself.
+        again: function () {
+          if (!said.textContent || !clean(field.value).trim()) return false;
+          form.requestSubmit();
+          return true;
+        },
         close: function () {
           window.mvNamePage = undefined;
           page.close();
