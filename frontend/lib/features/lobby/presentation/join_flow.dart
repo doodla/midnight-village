@@ -355,13 +355,7 @@ class JoinFlow extends _$JoinFlow {
     // The answer is where the player sits now: /me/table/ takes it
     // without asking (with no answer naming it, it is asked). Held from
     // here: nothing else may be listening yet (01 shows while this runs).
-    final seat = lobby == null
-        ? null
-        : MyTable.seatedAt(
-            lobby,
-            viewerId: user,
-            gameKnown: !ref.read(seatSeedProvider).hasPlayedAt(lobby.code),
-          );
+    final seat = lobby == null ? null : MyTable.seatedAt(lobby, viewerId: user);
     final held = holdSeatFromAnswer(ref, user, seat);
     // The table's screen follows /me/table/; wait for it so the app does
     // not show 01 again in between. A read that is failing frees 01's

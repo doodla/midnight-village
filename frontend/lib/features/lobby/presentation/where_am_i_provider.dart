@@ -68,9 +68,6 @@ Future<MyTable?> myTable(Ref ref) async {
 
   final table = seeded ?? await readOnReturn(ref, fetch);
   landed = true;
-  if (table?.gameId != null) {
-    ref.read(seatSeedProvider)._playedAt.add(table!.lobbyCode);
-  }
   if (!current) return table;
   if (_userId(ref) case final user?) {
     LastSeat.keep(ref.read(devicePreferencesProvider), user, table);
@@ -144,13 +141,6 @@ class SeatSeed {
   }
 
   void clear() => _seed = null;
-
-  /// The tables whose newest game was one of this phone's, in this run.
-  final _playedAt = <String>{};
-
-  /// Whether a player seated at [code] by an answer that names no game may
-  /// be in its newest all the same ([MyTable.gameKnown]).
-  bool hasPlayedAt(String code) => _playedAt.contains(code);
 }
 
 @Riverpod(keepAlive: true)

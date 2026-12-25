@@ -5,8 +5,9 @@ import 'package:flutter/foundation.dart';
 /// nothing at a table that has dealt since (409 `game_dealt`), nor to a later
 /// stay at it (400 `not_in_lobby`).
 ///
-/// What the phone does not know is left out, which is not null: null says it
-/// knew the player was in no game there.
+/// null: in no game there, as far as this phone has heard (a join's answer
+/// names none, though the player may have played there before). A phone that
+/// has not read where it sits says nothing.
 @immutable
 class MeantFor {
   const MeantFor.after(this._gameId, {this.joinedAt}) : _knowsGame = true;
@@ -19,6 +20,11 @@ class MeantFor {
 
   /// When this player sat down there, in the server's own characters.
   final String? joinedAt;
+
+  bool get inNoGame => _knowsGame && _gameId == null;
+
+  /// The same stay, for game [gameId].
+  MeantFor forGame(String gameId) => MeantFor.after(gameId, joinedAt: joinedAt);
 
   Map<String, Object?> get playAgainBody => {
     if (_knowsGame) 'after_game': _gameId,

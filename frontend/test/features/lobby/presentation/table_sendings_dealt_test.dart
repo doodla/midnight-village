@@ -1,0 +1,136 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/api/api_exception.dart';
+import 'package:midnight_village/core/requests/player_request.dart';
+import 'package:midnight_village/features/lobby/domain/meant_for.dart';
+import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
+import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/sendings_phone.dart';
+
+// What becomes of a Leave the server refuses because the table has dealt since
+// the game it names (`TableSendings`).
+
+const _dealt = UnhandledHttpException(409, 'dealt', code: 'game_dealt');
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(Door.forTest());
+    registerFallbackValue(const MeantFor.unknownGame());
+  });
+
+  group('the table has dealt since (409)', () {
+    MyTable? at(String game, {bool playing = false}) => MyTable.parse(
+      serverMyTable(
+        code: sendingsCode,
+        status: playing ? 'in_game' : 'waiting',
+        gameId: game,
+        phase: playing ? 'night' : 'results',
+      ),
+    );
+
+    /// `/me/table/` as this phone holds it, then as the server has it.
+    void seated(SendingsPhone phone, {required MyTable? held, MyTable? now}) {
+      when(() => phone.service.fetchMyTable()).thenAnswer((_) async => held);
+      phone.container.listen(myTableProvider, (_, _) {});
+      phone.clock.flushMicrotasks();
+      when(() => phone.service.fetchMyTable()).thenAnswer((_) async => now);
+    }
+
+    final none = MyTable.parse(serverMyTable(code: sendingsCode));
+
+    /// Each Leave's answer in turn, the last one for all after.
+    void answers(SendingsPhone phone, List<Object?> inTurn) {
+      final left = [...inTurn];
+      phone.line = () async {
+        final next = left.length > 1 ? left.removeAt(0) : left.single;
+        if (next != null) throw next;
+      };
+    }
+
+    void nothingMore(SendingsPhone phone, List<MeantFor> sent) {
+      expect(phone.now, isNull);
+      phone.network.add(null);
+      phone.pass(120);
+      expect(phone.meant, sent);
+    }
+
+    const none0 = MeantFor.after(null);
+    const g1 = MeantFor.after('g1');
+
+    test('a game runs: it is not left, and nothing more is sent', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1', playing: true));
+        answers(phone, [_dealt]);
+        phone.leave();
+        expect(phone.ended, 'false');
+        nothingMore(phone, [none0]);
+      });
+    });
+
+    test('none runs and the tap knew of no game: it goes once more, for the '
+        'game just read', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        answers(phone, [_dealt, null]);
+        phone.leave();
+        expect(phone.ended, 'true');
+        nothingMore(phone, [none0, g1]);
+      });
+    });
+
+    test('dealt again before that one lands: dropped, with no third', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        answers(phone, [_dealt]);
+        phone.leave();
+        expect(phone.ended, 'false');
+        nothingMore(phone, [none0, g1]);
+      });
+    });
+
+    test(
+      'the tap was for a game, and a whole one was played since: dropped',
+      () {
+        onSendingsPhone((phone) {
+          seated(phone, held: at('g1'), now: at('g2'));
+          answers(phone, [_dealt]);
+          phone.leave();
+          expect(phone.ended, 'false');
+          nothingMore(phone, [g1]);
+        });
+      },
+    );
+
+    test('the second one gets no answer: every copy after it is for that '
+        'game, and one the table has dealt since ends it', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        answers(phone, [_dealt, noLine, noLine, _dealt]);
+        phone
+          ..leave()
+          ..pass(30);
+        expect(phone.ended, 'false');
+        nothingMore(phone, [none0, g1, g1, g1]);
+      });
+    });
+
+    test('where the phone sits cannot be read: the Leave is not dropped, and '
+        'goes again', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none);
+        when(() => phone.service.fetchMyTable()).thenThrow(noLine);
+        answers(phone, [_dealt, null]);
+        phone.leave();
+        expect(phone.ended, isNull);
+        when(
+          () => phone.service.fetchMyTable(),
+        ).thenAnswer((_) async => at('g1'));
+        phone.pass(5);
+        expect(phone.ended, 'true');
+        nothingMore(phone, [none0, none0]);
+      });
+    });
+  });
+}

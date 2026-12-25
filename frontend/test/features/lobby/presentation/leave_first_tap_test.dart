@@ -1,0 +1,297 @@
+import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/features/game/presentation/shell/table_shell.dart';
+import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/door_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/finger.dart';
+import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/sheet/sheet_data.dart';
+import '../../../helpers/said.dart';
+import '../../../helpers/table_setup.dart';
+
+// One tap on Leave leaves a table with no game running, however this phone
+// came to sit there, and takes nobody out of a running one. The server here
+// judges each Leave by what it says it was for (`after_game`, `joined_at`).
+
+const _finished = '0b8f7c1e-1111-4c2d-9a6f-1e0b3c4d5e6f';
+const _running = '4e9d2a70-2222-4c2d-9a6f-1e0b3c4d5e6f';
+const _stay = '2024-03-07T21:25:38Z';
+const _laterStay = '2024-03-07T21:40:02Z';
+
+final Map<String, dynamic> _table = v2Lobby('detail_auto_deck_5');
+final _code = _table['code'] as String;
+final int _ben = memberId(_table, 'Ben');
+final _leave = '/lobbies/$_code/leave/';
+final _join = '/lobbies/$_code/join/';
+
+/// The table's server: Ben has played [game] there.
+class _Server {
+  _Server(this.http, {this.seated = false}) {
+    http
+      ..answerEach(method: 'POST', path: _leave, answer: _leaves)
+      ..answerEach(
+        method: 'POST',
+        path: _join,
+        answer: (_) {
+          if (closed) return;
+          seated = true;
+          _tells();
+        },
+      )
+      ..answer('GET', '/lobbies/$_code/', _table);
+    opens();
+    _tells();
+  }
+
+  final MockHttpClient http;
+  bool seated;
+  bool closed = false;
+  String game = _finished;
+  bool playing = false;
+  String stay = _stay;
+
+  void opens() {
+    closed = false;
+    http.answer('POST', _join, serverJoined(_table));
+  }
+
+  void playsWithoutBen() {
+    closed = true;
+    http
+      ..answer(
+        'POST',
+        _join,
+        ContractSamples.map('http/lobby/join_closed'),
+        status: 400,
+      )
+      ..answer(
+        'GET',
+        '/lobbies/$_code/',
+        v2Lobby('detail_in_game')..['code'] = _code,
+      );
+  }
+
+  void plays(String id) {
+    game = id;
+    playing = true;
+    http.answer(
+      'GET',
+      '/onuw/games/$id/me/',
+      withValues(recordedMe('me_look_stage'), {'game_id': id}),
+    );
+    _tells();
+  }
+
+  /// Ben's seat was given up and taken again, and his phone has not heard.
+  void seatsAgain() {
+    stay = _laterStay;
+    final now = v2Lobby('detail_auto_deck_5');
+    for (final player
+        in (now['players'] as List).cast<Map<String, dynamic>>()) {
+      if ((player['user'] as Map)['id'] == _ben) player['joined_at'] = stay;
+    }
+    http.answer('GET', '/lobbies/$_code/', now);
+  }
+
+  void _tells() => http.answer(
+    'GET',
+    '/me/table/',
+    seated
+        ? serverMyTable(
+            code: _code,
+            status: playing ? 'in_game' : 'waiting',
+            gameId: game,
+            phase: playing ? 'night' : 'results',
+          )
+        : serverMyTable(),
+  );
+
+  void _leaves(RequestOptions request) {
+    final said = (request.data as Map).cast<String, Object?>();
+    if (!seated || (said['joined_at'] ?? stay) != stay) {
+      http.answer(
+        'POST',
+        _leave,
+        ContractSamples.map('http/lobby/leave_not_member'),
+        status: 400,
+      );
+    } else if (said.containsKey('after_game') && said['after_game'] != game) {
+      http.answer(
+        'POST',
+        _leave,
+        {'detail': 'The table has dealt since that tap.', 'code': 'game_dealt'},
+        status: 409,
+        offContract: true,
+      );
+    } else {
+      seated = false;
+      _tells();
+      http.answer('POST', _leave, ContractSamples.map('http/lobby/left'));
+    }
+  }
+
+  /// What each Leave said it was for.
+  List<Map<String, Object?>> get left => [
+    for (final r in http.requests)
+      if (r.method == 'POST' && r.path == _leave)
+        (r.data as Map).cast<String, Object?>(),
+  ];
+}
+
+typedef _Phone = ({TableSetup s, _Server server});
+
+Future<_Phone> _opened(
+  WidgetTester tester, {
+  String route = '/',
+  bool seated = false,
+}) async {
+  late final _Server server;
+  final s = await TableSetup.pump(
+    tester,
+    signedInAs: 'Ben',
+    userId: _ben,
+    route: route,
+    healTiming: const HealTiming(),
+    before: (s) => server = _Server(s.http, seated: seated),
+  );
+  return (s: s, server: server);
+}
+
+Future<void> _press(WidgetTester tester, TableSetup s, Finder what) async {
+  await pressLikeAFinger(tester, what);
+  await tester.pump();
+  await s.settle(tester);
+}
+
+Future<void> _tapLeave(WidgetTester tester, TableSetup s) =>
+    _press(tester, s, find.text(CommonCopy.leave).last);
+
+Future<void> _joinByCode(WidgetTester tester, TableSetup s) async {
+  await _press(tester, s, find.text(JoinCopy.joinTable));
+  await tester.enterText(find.byType(TextField).last, _code);
+  await tester.pump();
+  await _press(tester, s, find.text(JoinCopy.join));
+}
+
+Future<_Phone> _byFirstRead(WidgetTester tester) =>
+    _opened(tester, seated: true);
+
+Future<_Phone> _byJoiningAgain(WidgetTester tester) async {
+  final phone = await _opened(tester, seated: true);
+  await _tapLeave(tester, phone.s);
+  expect(find.byType(JoinView), findsOneWidget);
+  await _joinByCode(tester, phone.s);
+  phone.s.http.requests.clear();
+  return phone;
+}
+
+Future<_Phone> _byCodeAfterAReload(WidgetTester tester) async {
+  final phone = await _opened(tester);
+  await _joinByCode(tester, phone.s);
+  return phone;
+}
+
+Future<_Phone> _byLinkAfterAReload(WidgetTester tester) async {
+  final phone = await _opened(tester, route: '/join/$_code');
+  await _press(tester, phone.s, find.text(JoinCopy.join));
+  return phone;
+}
+
+Future<_Phone> _byKnocking(WidgetTester tester) async {
+  final phone = await _opened(tester, route: '/join/$_code');
+  phone.server.playsWithoutBen();
+  await _press(tester, phone.s, find.text(JoinCopy.join));
+  expect(find.byType(DoorScreen), findsOneWidget);
+  phone.server.opens();
+  phone.s.http.answer('GET', '/lobbies/$_code/', {
+    ..._table,
+    'status': 'waiting',
+  });
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  await phone.s.settle(tester);
+  return phone;
+}
+
+void _noWords() {
+  for (final words in [
+    BannerCopy.notSent,
+    BannerCopy.lobbyClosed,
+    BannerCopy.cannotLeave,
+  ]) {
+    expect(said(words), findsNothing, reason: words);
+  }
+  expect(find.text(BannerCopy.tryAgain), findsNothing);
+}
+
+void main() {
+  for (final (how, sits) in [
+    ('/me/table/ said so first', _byFirstRead),
+    ('they left and joined again', _byJoiningAgain),
+    ('the page was opened anew, then the code', _byCodeAfterAReload),
+    ('the page was opened anew by the link', _byLinkAfterAReload),
+    ('they waited at the door', _byKnocking),
+  ]) {
+    testWidgets('at a table whose last game they played, seated as $how: one '
+        'tap on Leave leaves, five minutes later too', (tester) async {
+      final (:s, :server) = await sits(tester);
+      expect(find.byType(AtTableScreen), findsOneWidget);
+      for (var i = 0; i < 60; i++) {
+        s.event({'type': 'beat', 'every': 5.0, 'rev': 1});
+        await tester.pump(const Duration(seconds: 5));
+      }
+      await _tapLeave(tester, s);
+      expect(find.byType(JoinView), findsOneWidget);
+      expect(server.seated, isFalse);
+      expect(server.left.last, {'after_game': _finished, 'joined_at': _stay});
+      expect(server.left.length, lessThanOrEqualTo(2));
+      _noWords();
+      await s.close(tester);
+    });
+
+    testWidgets('dealt meanwhile, seated as $how: Leave takes nobody out of '
+        'the running game, and the phone goes there', (tester) async {
+      final (:s, :server) = await sits(tester);
+      expect(find.byType(AtTableScreen), findsOneWidget);
+      server.plays(_running);
+      await _tapLeave(tester, s);
+      expect(server.seated, isTrue);
+      expect(server.left, hasLength(1));
+      expect(find.byType(TableShell), findsOneWidget);
+      expect(find.byType(AtTableScreen), findsNothing);
+      _noWords();
+      await s.close(tester);
+    });
+  }
+
+  for (final lobbyAnswers in [true, false]) {
+    testWidgets('a Leave for a stay that is over, while they sit there: '
+        '${lobbyAnswers ? 'the next tap names the new one' : 'with no lobby '
+                  'read, the next tap names none'}, and leaves', (
+      tester,
+    ) async {
+      final (:s, :server) = await _byFirstRead(tester);
+      server.seatsAgain();
+      if (!lobbyAnswers) s.http.hold(method: 'GET', path: '/lobbies/$_code/');
+      await _tapLeave(tester, s);
+      expect(find.byType(AtTableScreen), findsOneWidget);
+      expect(server.seated, isTrue);
+      _noWords();
+      await _tapLeave(tester, s);
+      expect(find.byType(JoinView), findsOneWidget);
+      expect(server.left, [
+        {'after_game': _finished, 'joined_at': _stay},
+        {'after_game': _finished, if (lobbyAnswers) 'joined_at': _laterStay},
+      ]);
+      await s.close(tester);
+    });
+  }
+}

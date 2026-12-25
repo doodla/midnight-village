@@ -42,8 +42,11 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   Leave stops when this phone sits down anywhere, and after an hour without an answer
   (`HealTiming.doorStopsAfter`): then only a sign that the line is back sends it.
 - **A Leave and a Play again say what they were tapped at** (`MeantFor`: the table's newest game and
-  this stay, read once in `TableSendings._begin` by `meantNow`; a game this phone does not know is left
-  out of the body). The server's 409 `game_dealt` drops the tap with no words: `late_leave_test.dart`.
+  this stay, read once in `TableSendings._begin` by `meantNow`; left out of the body while this phone has
+  not read where it sits). The server's 409 `game_dealt` drops the tap with no words: `late_leave_test.dart`.
+  A join's answer names no game, though the player may have finished one there: a Leave that said "none"
+  goes once more for the game `/me/table/` names, if that one is over. One refused for its stay
+  (`not_in_lobby`) while they still sit there reads the lobby again. Both: `leave_first_tap_test.dart`.
 - **A tap is asked whether it is still wanted right before every write** (`Door.wanted`): the phone may
   have slept since the copy began.
 - **A Leave once told lost ends at the next tap to stay**: any control but Leave and "What happened"

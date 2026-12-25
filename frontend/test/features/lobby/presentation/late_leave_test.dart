@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -228,70 +227,6 @@ void main() {
         s.networkBack();
         await s.settle(tester);
         expect(_bodies(s.http, leave), hasLength(1), reason: 'two taps, one');
-        await s.close(tester);
-      });
-    }
-
-    testWidgets('a 409 with the table as it was (this phone knew too little): '
-        'Leave is free, and the next tap leaves', (tester) async {
-      final s = await _at02(tester);
-      final leave = _leaveOf(s.code);
-      _dealtSince(s.http, leave);
-      _tableSays(s, game: _lastGame);
-      await _tapLeave(tester);
-      await s.settle(tester);
-      _noWords();
-      expect(find.byType(AtTableScreen), findsOneWidget);
-      s.http.answer('POST', leave, ContractSamples.map('http/lobby/left'));
-      s.offTheTableOnceLeft(s.code);
-      await _tapLeave(tester);
-      await s.settle(tester);
-      expect(
-        _asMap(_bodies(s.http, leave).last),
-        containsPair('after_game', _lastGame),
-      );
-      expect(find.byType(JoinView), findsOneWidget);
-      await s.close(tester);
-    });
-
-    for (final (what, game, body) in [
-      (
-        'never having played there: in no game',
-        null,
-        {'after_game': null, 'joined_at': _bensStay},
-      ),
-      (
-        'having played there before: which game is not known, and not said',
-        _lastGame,
-        {'joined_at': _bensStay},
-      ),
-    ]) {
-      testWidgets('a Leave straight after joining again, $what', (
-        tester,
-      ) async {
-        final s = await _at02(tester, game: game);
-        final code = s.code;
-        final leave = _leaveOf(code);
-        s.http.answer('POST', leave, ContractSamples.map('http/lobby/left'));
-        s.offTheTableOnceLeft(code);
-        await _tapLeave(tester);
-        await s.settle(tester);
-        s.http.answer(
-          'POST',
-          '/lobbies/$code/join/',
-          serverJoined(v2Lobby('detail_auto_deck_5')),
-        );
-        await pressLikeAFinger(tester, find.text(JoinCopy.joinTable));
-        await s.settle(tester);
-        await tester.enterText(find.byType(TextField).last, code);
-        await tester.pump();
-        s.http.hold(method: 'GET', path: '/me/table/');
-        await pressLikeAFinger(tester, find.text(JoinCopy.join));
-        await s.settle(tester);
-        expect(find.byType(AtTableScreen), findsOneWidget);
-        s.http.hold(method: 'POST', path: leave);
-        await _tapLeave(tester);
-        expect(_bodies(s.http, leave).last, body);
         await s.close(tester);
       });
     }

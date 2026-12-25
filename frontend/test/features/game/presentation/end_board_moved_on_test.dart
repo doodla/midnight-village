@@ -114,12 +114,9 @@ void _hostIs(ShellSetup s, String name) {
   final viewer = players.firstWhere(
     (p) => p['player_id'] == s.me['player_id'],
   )['display_name'];
+  final results = recordedResults('results');
   s.answerMe(
-    resultsMeFor(
-      recordedResults('results'),
-      viewer: viewer as String,
-      host: name,
-    ),
+    resultsMeFor(results, viewer: viewer as String, host: name),
     table: false,
   );
   s.ws.addServerEvent(
@@ -172,8 +169,8 @@ void _serverDealt(ShellSetup s) {
   );
 }
 
-Future<void> _toldLost(WidgetTester tester) async {
-  await tester.pump(const Duration(seconds: 11));
+Future<void> _toldLost(WidgetTester tester, {int seconds = 11}) async {
+  await tester.pump(Duration(seconds: seconds));
   expect(said(BannerCopy.notSent), findsOneWidget);
 }
 
@@ -454,26 +451,29 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('a mark told lost, then the news: Try again goes by itself, and '
-      'nothing is sent', (tester) async {
-    final s = await _atEnd(tester);
-    await _openStory(tester, s);
-    s.http.hold(method: 'POST', path: _again(s));
-    await _tap(tester);
-    await _toldLost(tester);
-    await _movesOnInStory(tester, s);
-    _saysNothing();
-    await _tap(tester);
-    await s.settle(tester);
-    expect(s.screenOn(tester), AppScreen.table);
-    s.networkBack();
-    s.resume();
-    await s.settle(tester);
-    expect(s.screenOn(tester), AppScreen.table);
-    expect(_posts(s, _again(s)), 1);
-    _saysNothing();
-    await s.close(tester);
-  });
+  for (final fails in [true, false]) {
+    testWidgets('a mark that ${fails ? 'fails' : 'never answers'}, then the '
+        'news: Try again goes by itself, and nothing is sent', (tester) async {
+      final s = await _atEnd(tester);
+      await _openStory(tester, s);
+      final held = s.http.hold(method: 'POST', path: _again(s));
+      await _tap(tester);
+      if (fails) held.lose();
+      await _toldLost(tester, seconds: fails ? 1 : 11);
+      await _movesOnInStory(tester, s);
+      _saysNothing();
+      await _tap(tester);
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      s.networkBack();
+      s.resume();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      expect(_posts(s, _again(s)), 1);
+      _saysNothing();
+      await s.close(tester);
+    });
+  }
 
   testWidgets('the host role came to this phone after the news: its Play '
       'again is the table, and nothing is sent', (tester) async {

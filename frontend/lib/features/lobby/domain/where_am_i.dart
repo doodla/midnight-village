@@ -34,7 +34,6 @@ class MyTable {
     required this.token,
     required this.gameId,
     required this.gamePhase,
-    this.gameKnown = true,
   });
 
   /// Two answers that say the same thing are equal: a poll that changes
@@ -48,8 +47,7 @@ class MyTable {
       other.isHost == isHost &&
       other.token == token &&
       other.gameId == gameId &&
-      other.gamePhase == gamePhase &&
-      other.gameKnown == gameKnown;
+      other.gamePhase == gamePhase;
 
   @override
   int get hashCode => Object.hash(
@@ -60,7 +58,6 @@ class MyTable {
     token,
     gameId,
     gamePhase,
-    gameKnown,
   );
 
   /// The whole body: null when the player is at no table.
@@ -94,7 +91,6 @@ class MyTable {
     LobbyState lobby, {
     required int viewerId,
     ({String id, GamePhase? phase})? game,
-    bool gameKnown = true,
   }) {
     final me = lobby.players.where((p) => p.id == viewerId).firstOrNull;
     if (me == null) return null;
@@ -108,7 +104,6 @@ class MyTable {
       token: me.token,
       gameId: game?.id,
       gamePhase: game?.phase,
-      gameKnown: gameKnown,
     );
   }
 
@@ -123,7 +118,6 @@ class MyTable {
     token: token,
     gameId: gameId,
     gamePhase: gameId == null ? null : GamePhase.results,
-    gameKnown: gameKnown,
   );
 
   /// This seat with its game at [phase], as `/me/` says it is now (a stage
@@ -151,11 +145,6 @@ class MyTable {
   /// The table's newest game, when this player plays in it (after play
   /// again, the finished one, until the next deal).
   final String? gameId;
-
-  /// Whether no [gameId] means no game. False for a player just back at a
-  /// table they have played at: the join's answer names no game, and the
-  /// table's newest may be one of theirs.
-  final bool gameKnown;
 
   /// Whether the table is in game [id], or past it (back from it, it still
   /// names it, at its results). One that names it and waits is neither.
