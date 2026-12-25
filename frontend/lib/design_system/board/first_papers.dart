@@ -97,9 +97,9 @@ class _NamePaper extends StatelessWidget {
           builder: (context, room) {
             final ink = context.skin.paper.text;
             final style = _whole(
-              context.skin.typography.name.copyWith(
+              context.skin.typography.name.sized(
+                places.nameSize,
                 color: ink,
-                fontSize: places.nameSize,
                 height: 1.1,
               ),
               board.name.text,
@@ -164,7 +164,7 @@ class _NamePaper extends StatelessWidget {
     painter.dispose();
     return wide <= most
         ? style
-        : style.copyWith(fontSize: style.fontSize! * most / wide * 0.98);
+        : style.sized(style.fontSize! * most / wide * 0.98);
   }
 }
 
@@ -181,9 +181,9 @@ class _CodePaper extends StatelessWidget {
     LobbyPaper.navy,
     child: Builder(
       builder: (context) {
-        final style = context.skin.typography.heroCode.copyWith(
+        final style = context.skin.typography.heroCode.sized(
+          places.big ? 36 : 30,
           color: context.ground.text,
-          fontSize: places.big ? 36 : 30,
           letterSpacing: 0,
           height: 1,
         );
@@ -346,9 +346,9 @@ class _Way extends StatelessWidget {
                   child: FitWords(
                     label,
                     textAlign: TextAlign.center,
-                    style: context.skin.typography.bodyStrong.copyWith(
+                    style: context.skin.typography.bodyStrong.sized(
+                      places.big ? 20 : 16.5,
                       color: context.ground.text,
-                      fontSize: places.big ? 20 : 16.5,
                       height: 1.12,
                     ),
                   ),

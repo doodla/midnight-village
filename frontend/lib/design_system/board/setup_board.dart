@@ -21,6 +21,7 @@ import '../skin/werewolf_portrait.dart';
 import 'board_said.dart';
 import 'board_stage.dart';
 
+import 'board_type.dart';
 import 'lobby_paper.dart';
 
 part 'setup_roles.dart';
@@ -314,9 +315,9 @@ class _Held extends StatelessWidget {
                   child: FitLine(
                     title,
                     alignment: AlignmentDirectional.centerStart,
-                    style: type.name.copyWith(
+                    style: type.name.sized(
+                      big ? 22 : 18,
                       color: ink,
-                      fontSize: big ? 22 : 18,
                       height: 1.05,
                     ),
                   ),
@@ -324,9 +325,9 @@ class _Held extends StatelessWidget {
                 FitLine(
                   line,
                   alignment: AlignmentDirectional.centerStart,
-                  style: type.bodyStrong.copyWith(
+                  style: type.bodyStrong.sized(
+                    big ? 15 : 14,
                     color: ink,
-                    fontSize: big ? 15 : 14,
                     height: 1.15,
                   ),
                 ),
@@ -361,10 +362,7 @@ class _Tab extends StatelessWidget {
     paper: open ? LobbyPaper.navy : LobbyPaper.dusk,
     runsOn: open ? 24 : 0,
     under: open ? 0 : (big ? 9 : 6),
-    style: context.skin.typography.name.copyWith(
-      fontSize: big ? 20 : 17.5,
-      height: 1,
-    ),
+    style: context.skin.typography.name.sized(big ? 20 : 17.5, height: 1),
   );
 }
 
@@ -408,8 +406,8 @@ class _Sets extends StatelessWidget {
               onTap: () => onTap?.call(i),
               paper: i == selected ? LobbyPaper.bone : LobbyPaper.dusk,
               inset: big ? 3 : 7,
-              style: context.skin.typography.bodyStrong.copyWith(
-                fontSize: big ? 17 : 15,
+              style: context.skin.typography.bodyStrong.sized(
+                big ? 17 : 15,
                 height: 1,
               ),
             ),

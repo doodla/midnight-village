@@ -13,6 +13,7 @@ import '../primitives/viewfinder.dart';
 import '../skin/skin.dart';
 import 'board_said.dart';
 import 'board_stage.dart';
+import 'board_type.dart';
 import 'first_places.dart';
 import 'lobby_paper.dart';
 
@@ -152,9 +153,9 @@ class FirstBoard extends StatelessWidget {
               child: MediaQuery.withNoTextScaling(
                 child: FitLine(
                   JoinCopy.title,
-                  style: context.skin.typography.heroTitle.copyWith(
+                  style: context.skin.typography.heroTitle.sized(
+                    places.big ? 46 : (places.low ? 33 : 36),
                     color: context.ground.text,
-                    fontSize: places.big ? 46 : (places.low ? 33 : 36),
                     height: 1,
                   ),
                 ),

@@ -22,8 +22,8 @@ class _Roles extends StatelessWidget {
 
   /// The names in one size: the largest at which the longest stands whole.
   TextStyle _nameStyle(BuildContext context, double room) {
-    final style = context.skin.typography.badge.copyWith(
-      fontSize: big ? 16 : 14,
+    final style = context.skin.typography.badge.sized(
+      big ? 16 : 14,
       height: 1.2,
       letterSpacing: -0.2,
     );
@@ -37,9 +37,7 @@ class _Roles extends StatelessWidget {
       widest = math.max(widest, painter.width);
       painter.dispose();
     }
-    return style.copyWith(
-      fontSize: style.fontSize! * math.min(1, room / (widest + 1)),
-    );
+    return style.sized(style.fontSize! * math.min(1, room / (widest + 1)));
   }
 
   @override

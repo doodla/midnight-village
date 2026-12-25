@@ -8,6 +8,7 @@ import '../primitives/art_picture.dart';
 import '../skin/skin.dart';
 import 'board_places.dart';
 import 'board_sign.dart';
+import 'board_type.dart';
 import 'lobby_friend.dart';
 import 'lobby_paper.dart';
 import 'lobby_places.dart';
@@ -65,8 +66,8 @@ class LobbyNames {
   static const around =
       BoardPlaces.signBefore + BoardPlaces.signGap + BoardPlaces.signAfter;
 
-  static TextStyle _style(Skin skin, double size) => skin.typography.nameSmall
-      .copyWith(color: BoardPaper.ink, fontSize: size, height: 1);
+  static TextStyle _style(Skin skin, double size) =>
+      skin.typography.nameSmall.sized(size, color: BoardPaper.ink, height: 1);
 
   static double _wide(String text, TextStyle style, int lines, [double? most]) {
     final painter = TextPainter(
@@ -95,8 +96,7 @@ class LobbyNames {
     var fitted = style;
     double word() =>
         name.split(' ').map((word) => _wide(word, fitted, 1)).reduce(math.max);
-    void smaller() =>
-        fitted = fitted.copyWith(fontSize: fitted.fontSize! - 0.5);
+    void smaller() => fitted = fitted.sized(fitted.fontSize! - 0.5);
     while (word() > most) {
       smaller();
     }
@@ -312,8 +312,8 @@ class LobbySign extends StatelessWidget {
                       name.text,
                       style: practice == null
                           ? name.style
-                          : name.style.copyWith(
-                              fontSize: math.min(
+                          : name.style.sized(
+                              math.min(
                                 name.style.fontSize!,
                                 paper.height - _tagLine - Space.xs,
                               ),

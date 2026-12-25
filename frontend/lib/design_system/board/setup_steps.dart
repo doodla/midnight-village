@@ -51,25 +51,23 @@ class _StepRow extends StatelessWidget {
   /// The most lines a name may take, and what is under it.
   final int lines;
 
-  static TextStyle _value(BuildContext context, {required bool big}) =>
-      context.skin.typography.bodyStrong.copyWith(
-        color: context.ground.text,
-        fontSize: big ? 19 : 16.5,
-        height: 1,
-      );
+  static TextStyle _value(BuildContext context, {required bool big}) => context
+      .skin
+      .typography
+      .bodyStrong
+      .sized(big ? 19 : 16.5, color: context.ground.text, height: 1);
 
-  static TextStyle _name(BuildContext context, {required bool big}) =>
-      context.skin.typography.name.copyWith(
-        color: context.ground.text,
-        fontSize: big ? 21 : 17,
-        height: 1.08,
-      );
+  static TextStyle _name(BuildContext context, {required bool big}) => context
+      .skin
+      .typography
+      .name
+      .sized(big ? 21 : 17, color: context.ground.text, height: 1.08);
 
   static TextStyle _caption(BuildContext context) => context
       .skin
       .typography
       .caption
-      .copyWith(color: context.ground.text, fontSize: 14, height: 1.15);
+      .sized(14, color: context.ground.text, height: 1.15);
 
   static ({double name, double caption}) fitting(
     BuildContext context,
@@ -108,7 +106,7 @@ class _StepRow extends StatelessWidget {
     Widget name = FitWords(
       step.label,
       maxLines: lines,
-      style: named.copyWith(fontSize: named.fontSize! * fit.name),
+      style: named.sized(named.fontSize! * fit.name),
     );
     if (step.onLabelLongPress case final hold?) {
       name = Semantics(
@@ -138,7 +136,7 @@ class _StepRow extends StatelessWidget {
                 FitWords(
                   caption,
                   maxLines: lines,
-                  style: _caption(context).copyWith(fontSize: 14 * fit.caption),
+                  style: _caption(context).sized(14 * fit.caption),
                 ),
             ],
           ),
