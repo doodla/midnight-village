@@ -26,7 +26,7 @@ class _Page implements NamePage {
   Future<String> get name => typed.future;
 
   @override
-  void close() {
+  Future<void> close() async {
     closed++;
     overFirstPage = asks?.call();
   }

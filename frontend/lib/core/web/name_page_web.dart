@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import '../perf/on_glass.dart';
 import 'name_page_stub.dart' show NamePage;
 
 export 'name_page_stub.dart' show NamePage;
@@ -29,5 +30,8 @@ class _WebNamePage implements NamePage {
   late final Future<String> name = _over.name.toDart.then((n) => n.toDart);
 
   @override
-  void close() => _over.close();
+  Future<void> close() async {
+    await onGlass();
+    _over.close();
+  }
 }
