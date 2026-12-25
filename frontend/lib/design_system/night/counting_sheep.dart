@@ -54,7 +54,7 @@ class CountingSheep extends StatefulWidget {
 
   /// What takes a tap with its feet at [feet]: up to the top of its box, and
   /// down onto the paper by what a name close over it takes from a finger's
-  /// room. Whatever takes a tap itself, a card or its paper, still has it.
+  /// room ([SheepReach.onPaper]).
   static Rect touchAt(Offset feet, double height) {
     final near = nearAt(feet, height);
     return Rect.fromLTRB(
@@ -69,8 +69,8 @@ class CountingSheep extends StatefulWidget {
   State<CountingSheep> createState() => _CountingSheepState();
 }
 
-/// The touches that are the sheep's before the cards'. At rest none: a tap in
-/// doubt is a card's. From a jump until [Motion.sheepNear] after it, the room
+/// The touches that are the sheep's before the cards'. At rest only those on
+/// the paper under it ([onPaper]): a tap in doubt is a card's. From a jump until [Motion.sheepNear] after it, the room
 /// round where it lands is ([near]), so a second tap on it picks nobody; and
 /// while it is in the air the place it left ([left]) takes a tap and does
 /// nothing. Both in the sheep's own box.
@@ -80,6 +80,13 @@ class SheepReach {
 
   /// The sheep is being asked before the cards.
   bool asked = false;
+
+  /// The touch is on the paper it stands on, over the card there: a tap is the
+  /// sheep's, and a hold still the paper's.
+  bool onPaper = false;
+
+  /// Told when a touch of the sheep's turned out to be no tap.
+  VoidCallback? lost;
 
   /// A finger rests on the board: the sheep takes no tap.
   final held = ValueNotifier(false);
@@ -163,6 +170,7 @@ class _CountingSheepState extends State<CountingSheep>
                     behavior: HitTestBehavior.opaque,
                     excludeFromSemantics: true,
                     onTap: held ? null : () => _tap(press),
+                    onTapCancel: held ? null : () => widget.reach?.lost?.call(),
                     child: child,
                   ),
                 ),

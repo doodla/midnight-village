@@ -29,6 +29,7 @@ its line out.
 - The night's sheep (`CountingSheep`) stands behind the torn top edge of the player's own paper (`SheepOnBand`), the same on every
   phone; whoever places it hands it its two ends and its height, so it can stand on another edge. One tap is one jump. A tap in
   doubt is a card's; for `Motion.sheepNear` after a jump the sheep has its own 48 (`SheepReach`), so a second tap picks nobody.
+  The empty strip of paper under its feet is shared: a tap there is the sheep's, a hold there still opens the player's card.
 
 ## The pieces of first-time play
 

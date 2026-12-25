@@ -1,7 +1,8 @@
-import 'package:flutter/gestures.dart' show HitTestTarget;
+import 'package:flutter/gestures.dart' show HitTestTarget, TapGestureRecognizer;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../feel/press_paint.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
 import 'board_layout.dart';
@@ -13,7 +14,8 @@ import 'counting_sheep.dart';
 /// feet stand in the papers' tears, in the air every board keeps over the
 /// band; that air, the papers and so the sheep are the same on every phone at
 /// the table ([BoardLayout]). A tap in doubt is a card's, but for a moment
-/// after a jump ([SheepReach]).
+/// after a jump ([SheepReach]). The empty strip of paper under its feet is
+/// shared: a tap there is the sheep's, a hold there opens the player's card.
 class SheepOnBand extends StatefulWidget {
   const SheepOnBand({
     super.key,
@@ -67,13 +69,19 @@ class _SheepOnBandState extends State<SheepOnBand> {
               height: height,
               child: _SheepBox(
                 reach: _reach,
-                child: CountingSheep(
-                  ends: (
-                    feet(own / 2),
-                    feet(center + CountingSheep.widthFor(parts.sheep) / 2),
+                // A hold that took the finger gives the sheep's press back.
+                child: ValueListenableBuilder(
+                  valueListenable: _reach.held,
+                  builder: (context, held, sheep) =>
+                      PressHandedOver(took: held, child: sheep!),
+                  child: CountingSheep(
+                    ends: (
+                      feet(own / 2),
+                      feet(center + CountingSheep.widthFor(parts.sheep) / 2),
+                    ),
+                    height: parts.sheep,
+                    reach: _reach,
                   ),
-                  height: parts.sheep,
-                  reach: _reach,
                 ),
               ),
             ),
@@ -88,8 +96,11 @@ class _SheepOnBandState extends State<SheepOnBand> {
 /// The sheep, then the board over it: a finger is asked the other way round.
 /// What takes a touch on the board has it; a piece of paper that takes none (a
 /// tag, the centre's paper) leaves it to the sheep. In its
-/// [SheepReach.near] the sheep is asked first. While a finger rests on the
-/// board (it may be holding the player's own card open) the sheep takes none.
+/// [SheepReach.near] the sheep is asked first. On the paper under its feet
+/// both are, the sheep first: of two that would take a tap the first has it,
+/// and a hold, being longer, takes the finger from both. While a finger rests
+/// on the board (it may be holding the player's own card open) the sheep takes
+/// none.
 class _CardsFirst extends Stack {
   const _CardsFirst({required this.reach, required super.children})
     : super(fit: StackFit.passthrough);
@@ -105,7 +116,9 @@ class _CardsFirst extends Stack {
 
 class _RenderCardsFirst extends RenderStack {
   _RenderCardsFirst({required this.reach, super.textDirection})
-    : super(fit: StackFit.passthrough);
+    : super(fit: StackFit.passthrough) {
+    reach.lost = _toBoard;
+  }
 
   final SheepReach reach;
 
@@ -126,6 +139,12 @@ class _RenderCardsFirst extends RenderStack {
       _down.remove(event.pointer);
       _onBoard.remove(event.pointer);
     }
+    reach.held.value = _onBoard.isNotEmpty;
+  }
+
+  /// The finger on the sheep is a hold, or wandered off: the board's now.
+  void _toBoard() {
+    _onBoard.addAll(_down);
     reach.held.value = _onBoard.isNotEmpty;
   }
 
@@ -151,7 +170,10 @@ class _RenderCardsFirst extends RenderStack {
     reach.asked = true;
     final near = _ask(sheep, result, position);
     reach.asked = false;
-    if (near) return _sheeps = true;
+    if (near) {
+      if (reach.onPaper) _ask(board, result, position);
+      return _sheeps = true;
+    }
     final before = result.path.length;
     final onBoard = _ask(board, result, position);
     if (result.path.skip(before).any((entry) => _takes(entry.target))) {
@@ -163,8 +185,9 @@ class _RenderCardsFirst extends RenderStack {
 }
 
 /// The sheep's box: only the sheep in it takes a touch, and, while it is in
-/// the air, the place it left. Asked before the cards ([SheepReach.asked]) it
-/// has no more than these.
+/// the air, the place it left, whose tap does nothing. Asked before the cards
+/// ([SheepReach.asked]) it has no more than its room just after a jump and the
+/// paper under it.
 class _SheepBox extends SingleChildRenderObjectWidget {
   const _SheepBox({required this.reach, required super.child});
 
@@ -179,14 +202,34 @@ class _RenderSheepBox extends RenderProxyBox {
 
   final SheepReach reach;
 
+  /// Takes the tap where it left, so that nothing under it does.
+  late final _none = TapGestureRecognizer(debugOwner: this)..onTap = () {};
+
   bool _left(Offset position) => reach.left?.contains(position) ?? false;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    final near = _left(position) || (reach.near?.contains(position) ?? false);
-    return (near || !reach.asked) && super.hitTest(result, position: position);
+    reach.onPaper = position.dy >= SheepOnBand.over;
+    final first =
+        reach.onPaper ||
+        _left(position) ||
+        (reach.near?.contains(position) ?? false);
+    return (first || !reach.asked) && super.hitTest(result, position: position);
   }
 
   @override
   bool hitTestSelf(Offset position) => _left(position);
+
+  @override
+  void handleEvent(PointerEvent event, HitTestEntry entry) {
+    if (event is PointerDownEvent && _left(event.localPosition)) {
+      _none.addPointer(event);
+    }
+  }
+
+  @override
+  void dispose() {
+    _none.dispose();
+    super.dispose();
+  }
 }
