@@ -114,8 +114,8 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Window 1** runs, at a fixed length, only with the Doppelganger card in the deck, dealt or in the center;
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
-- **Window 2** always runs; it closes when every present phone with a choice has chosen once and nobody with a team is
-  still at `NightCopy.whoIsWithYou` (never before the table's minimum; that question never holds it past the clock's zero), else when the table's extra night time
+- **Window 2** always runs; it closes when every present phone with a choice has chosen once and nobody with a team
+  has still to look who is with them (never before the table's minimum; such a look never holds it past the clock's zero), else when the table's extra night time
   after the deadline is over (the clock stays at zero).
   Cards
   tapped by then count unconfirmed; a Drunk who tapped none gets the seeded swap. Then every phone goes to 08.
@@ -129,7 +129,7 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **The host moves the game on** (`host_moves_on`, the table's switch, off unless set; in every `/me/`). On, the clock
   still runs to 0 and stays there, and 0 ends nothing: the look, window 2, the talk and the vote go on until everyone
   present is done or the host moves on; window 1 always until the host does. Taps after 0 count, there is no extra
-  time (`night_extra_seconds` is 0), and `NightCopy.whoIsWithYou` is waited for past 0.
+  time (`night_extra_seconds` is 0), and a look at who is with you is waited for past 0.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
   window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
