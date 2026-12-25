@@ -314,7 +314,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
     ),
   );
 
-  String get _titled => widget.prompt?.kind.title ?? CommonCopy.nightTitle;
+  String get _titled => widget.prompt?.title ?? CommonCopy.nightTitle;
 
   /// What reads or remembers something has a key: the cards come and grow in
   /// number before it, and without one it would begin anew.
@@ -355,7 +355,8 @@ class _BoldNightState extends ConsumerState<BoldNight>
           taken: _hangs ? _cards(places).taken : const [],
           onRetry: widget.onRetry,
         ),
-      if (widget.prompt?.sleeps ?? false) BoardRests(places: places),
+      if (widget.prompt case final prompt? when prompt.sleeps)
+        BoardRests(places: places, yet: prompt.notYet, opened: _open.faced),
     ],
   );
 

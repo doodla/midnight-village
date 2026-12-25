@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
@@ -8,6 +9,7 @@ import '../faces/face_content.dart';
 import '../layout/space.dart';
 import '../primitives/hanging_lantern.dart';
 import '../primitives/hold_press.dart';
+import '../primitives/paper_mark.dart';
 import '../primitives/paper_scrap.dart';
 import '../primitives/screen_lantern.dart';
 import '../skin/skin.dart';
@@ -174,11 +176,22 @@ mixin WaitCounted<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// At the board's foot for a player the night asks nothing of.
+/// At the board's foot for a player the night asks nothing of: the hourglass
+/// where it does not ask [yet]. Under the open card ([opened]) nothing is
+/// said: the card may say something to do.
 class BoardRests extends StatelessWidget {
-  const BoardRests({super.key, required this.places});
+  const BoardRests({
+    super.key,
+    required this.places,
+    required this.yet,
+    required this.opened,
+  });
 
   final BoardPlaces places;
+  final bool yet;
+  final ValueListenable<bool> opened;
+
+  static const _mark = 40.0;
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -186,13 +199,22 @@ class BoardRests extends StatelessWidget {
     right: 0,
     top: places.size.height - places.foot,
     height: places.foot,
-    child: Center(
-      child: Text(
-        NightCopy.nothingToDo,
-        textAlign: TextAlign.center,
-        style: context.skin.typography.bodyStrong.copyWith(
-          color: context.ground.text,
-        ),
+    child: ValueListenableBuilder(
+      valueListenable: opened,
+      builder: (_, open, said) => open ? const SizedBox.shrink() : said!,
+      child: Center(
+        child: yet
+            ? Semantics(
+                label: SpokenCopy.wait,
+                child: const WaitingMark(size: _mark),
+              )
+            : Text(
+                NightCopy.nothingToDo,
+                textAlign: TextAlign.center,
+                style: context.skin.typography.bodyStrong.copyWith(
+                  color: context.ground.text,
+                ),
+              ),
       ),
     ),
   );

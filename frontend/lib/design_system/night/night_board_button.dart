@@ -42,9 +42,7 @@ mixin _NightBoardButton
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
   }
 
-  String get _title => widget.prompt.sleeps && widget.prompt.window == 1
-      ? NightCopy.nightFalls
-      : widget.prompt.kind.title;
+  String get _title => widget.prompt.title;
 
   /// The title once the clock stands at 0, on a phone that still owes a
   /// choice; null: the turn's own stays. A choose on its way is a choice
@@ -81,7 +79,7 @@ mixin _NightBoardButton
       // Nothing is said under the open card: it may say something to do.
       return Visibility.maintain(
         visible: !_showing && !_peeked,
-        child: widget.prompt.window == 1
+        child: widget.prompt.notYet
             ? _NotYet(onTap: _lift)
             : const PrimaryButton.done(
                 label: NightCopy.nothingToDo,

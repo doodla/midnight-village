@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import 'pick_rule.dart';
 
@@ -87,6 +88,13 @@ class ChoosePrompt {
   /// who is not alone, everyone but the Doppelganger in window 1): the phone
   /// sends nothing, and the server never waits for it (spec section 8).
   bool get sleeps => kind == NightPrompt.noChoice;
+
+  /// Asleep while the Doppelganger looks: the night has told nobody yet who is
+  /// with them, and those who act act later.
+  bool get notYet => sleeps && window == 1;
+
+  /// What the board's title says of this turn.
+  String get title => notYet ? NightCopy.nightFalls : kind.title;
 
   /// This phone is asked for a choice in the second turn, the one whose 0 a
   /// table's extra time comes after. Whether it still owes one is the board's
