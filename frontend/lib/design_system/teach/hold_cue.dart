@@ -138,7 +138,7 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
           curve: Curves.easeInOut,
           cycles: HoldCue.breaths,
           cue: _again,
-          builder: (context, breath, child) => ScaleTransition(
+          builder: (context, breath, child) => AmbientScale(
             scale: Tween(begin: 1.0, end: HoldCue.breathScale).animate(breath),
             child: child,
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/feel/ambient.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
@@ -160,10 +161,10 @@ void main() {
     tester,
   ) async {
     double scale() => tester
-        .widget<ScaleTransition>(
+        .widget<AmbientScale>(
           find.descendant(
             of: find.byType(HoldCue),
-            matching: find.byType(ScaleTransition),
+            matching: find.byType(AmbientScale),
           ),
         )
         .scale
@@ -184,10 +185,10 @@ void main() {
     tester,
   ) async {
     double scale() => tester
-        .widget<ScaleTransition>(
+        .widget<AmbientScale>(
           find.descendant(
             of: find.byType(HoldCue),
-            matching: find.byType(ScaleTransition),
+            matching: find.byType(AmbientScale),
           ),
         )
         .scale

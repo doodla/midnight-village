@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
 
 /// Draws one loop's frame: hand [loop] to a paint-only layer (a
-/// `CustomPainter`'s `repaint:`, a `FadeTransition`), never to a rebuild of
-/// [child]. The builder runs when the part is built, not on every tick.
+/// `CustomPainter`'s `repaint:`, a `FadeTransition`, an [AmbientScale]), never
+/// to a rebuild of [child]. The builder runs when the part is built, not on every tick.
 typedef AmbientBuilder =
     Widget Function(
       BuildContext context,
@@ -367,6 +368,55 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
       widget.child,
     ),
   );
+}
+
+/// [child] grown about its middle by [scale], for an [AmbientBuilder]: a tick
+/// paints, and builds nothing. A `ScaleTransition` builds itself at each
+/// tick, and inside a `LayoutBuilder` that lays the builder out again and
+/// paints all that stands round it.
+class AmbientScale extends SingleChildRenderObjectWidget {
+  const AmbientScale({super.key, required this.scale, super.child});
+
+  final Animation<double> scale;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAmbientScale(scale);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderAmbientScale).loop = scale;
+}
+
+class _RenderAmbientScale extends RenderTransform {
+  _RenderAmbientScale(this._loop)
+    : super(transform: _at(_loop.value), alignment: Alignment.center);
+
+  static Matrix4 _at(double scale) => Matrix4.diagonal3Values(scale, scale, 1);
+
+  Animation<double> _loop;
+  set loop(Animation<double> loop) {
+    if (loop == _loop) return;
+    if (attached) _loop.removeListener(_tick);
+    _loop = loop;
+    if (attached) _loop.addListener(_tick);
+    _tick();
+  }
+
+  void _tick() => transform = _at(_loop.value);
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _loop.addListener(_tick);
+    _tick();
+  }
+
+  @override
+  void detach() {
+    _loop.removeListener(_tick);
+    super.detach();
+  }
 }
 
 /// Whether the app is in front: on screen, so `resumed`, and `inactive` too

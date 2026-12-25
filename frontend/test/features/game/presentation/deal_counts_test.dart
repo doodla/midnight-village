@@ -1,12 +1,15 @@
 // What the deal asks of the phone, held as counts, never as times: the tap on
 // "Start the game" to 04's card lying still is the app's heaviest moment.
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/screen_frame.dart';
+import 'package:midnight_village/design_system/teach/hold_cue.dart';
 import 'package:midnight_village/features/game/presentation/shell/your_card_screen.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
@@ -126,6 +129,43 @@ void main() {
     await tester.pump(HoldToReveal.flip);
     await tester.pump(HoldToReveal.flip);
     expect(face, findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('while the ring breathes on 04, a frame builds nothing and '
+      'paints nothing but the ring', (tester) async {
+    final s = await _aboutToDeal(tester);
+    await s.settle(tester);
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    for (var at = 0; at < 2800; at += 16) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(
+      find.byType(ScreenFrame),
+      findsOneWidget,
+      reason: 'the deal is over',
+    );
+    expect(find.byType(HoldCue), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, isPositive);
+
+    final painted = <String>[];
+    debugOnProfilePaint = (o) {
+      final at = (o.debugCreator as DebugCreator?)?.element;
+      if (o.isRepaintBoundary ||
+          at?.findAncestorWidgetOfExactType<HoldCue>() != null) {
+        return;
+      }
+      painted.add('${o.runtimeType}');
+    };
+    var built = 0;
+    debugOnRebuildDirtyWidget = (_, _) => built++;
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 17));
+    }
+    debugOnProfilePaint = null;
+    debugOnRebuildDirtyWidget = null;
+    expect(painted, isEmpty);
+    expect(built, 0);
     await s.close(tester);
   });
 }
