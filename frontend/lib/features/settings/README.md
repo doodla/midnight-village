@@ -32,6 +32,8 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 - **The sheet and the dimming stay under the screen's title and clock**: a screen's title stands in a `ScreenHead`
   (`frontend/lib/design_system/primitives/screen_head.dart`); one with none, or with a face over it
   (`OverHeads`), is dimmed from the top.
+- **One sheet at a time**: a screen's own sheet (02's name, a card on 03) lies over the cog and closes the settings if two fingers opened both;
+  the second tap of a double tap that closed it never opens the settings.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
 - **On 08 the soundboard's horn stands at the right as the cog does at the left** (`SquareFoot.beside`). Its strip closes as the sheet opens,

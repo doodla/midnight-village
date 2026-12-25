@@ -78,6 +78,12 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   Offset? _touch;
   Offset? _closedAt;
 
+  /// Whether no sheet of a screen's lies over this; runs while a tap may still
+  /// be the second of the two that closed one, and whether the last touch was.
+  var _onTop = true;
+  Timer? _uncovered;
+  var _second = false;
+
   late final _faces = FacesUpNow(() {
     if (mounted) setState(() {});
   });
@@ -126,6 +132,27 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     if (_open) _toggle();
   }
 
+  void _press() {
+    // A screen reader's press is no touch.
+    if (_touch == null || !_second) _toggle();
+  }
+
+  /// One sheet at a time: a screen's own, come over this one, closes it.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onTop = ModalRoute.isCurrentOf(context) ?? true;
+    if (onTop == _onTop) return;
+    _onTop = onTop;
+    _uncovered?.cancel();
+    if (onTop) {
+      _uncovered = Timer(kDoubleTapTimeout, () {});
+    } else if (_open) {
+      _open = false;
+      _rise.reverse();
+    }
+  }
+
   /// A screen reader goes on from the cog, where it was.
   void _readCogNext() => _cog.currentContext
       ?.findRenderObject()
@@ -134,6 +161,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   @override
   void dispose() {
     _closing?.cancel();
+    _uncovered?.cancel();
     _rise.dispose();
     super.dispose();
   }
@@ -274,7 +302,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
               child: SettingsOpener(
                 key: _cog,
                 open: _open,
-                onTap: cogInSight ? _toggle : null,
+                onTap: cogInSight ? _press : null,
               ),
             ),
           ),
@@ -293,7 +321,10 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
       ],
     );
     return Listener(
-      onPointerDown: (event) => _touch = event.localPosition,
+      onPointerDown: (event) {
+        _touch = event.localPosition;
+        _second = _uncovered?.isActive ?? false;
+      },
       // After the tap this touch was.
       onPointerUp: (_) => scheduleMicrotask(() => _touch = null),
       onPointerCancel: (_) => _touch = null,
