@@ -220,13 +220,25 @@ class Groups(ReleaseRepo):
         """Not once the branches moved: Vercel still builds, and a due try would be lost."""
         self.pull(1, {"backend/apps/a.py": "2\n"})
         run = self.running(3, "deployed-check.yml")
-        self.refuses("deployed-check.yml of", "1", step=release.finish)
-        for job in self.github.jobs[run["id"]][:1]:
-            job.update(status="completed", conclusion="success")  # the try still runs
+        done = {"name": "Move the live branches", "status": "completed"}
+        self.github.jobs[run["id"]][0]["steps"] = [done]
         self.refuses("deployed-check.yml of", "1", step=release.finish)
         run.update(status="completed", conclusion="success")
         release.finish(["1"], say=self.said.append)
         self.assertEqual(self.github.pulls[0]["state"], "closed")
+
+    def test_a_release_that_failed_or_hung_holds_nobody(self):
+        """A hung run is ended by GitHub, at the job's own limit (test_workflows.py)."""
+        for number, ended in enumerate(("failure", "timed_out", "cancelled"), 1):
+            with self.subTest(ended):
+                pull = self.pull(number, {f"docs/{number}.md": "1\n"})
+                run = self.running(3, "deployed-check.yml")
+                self.refuses("deployed-check.yml of", str(number), step=release.finish)
+                run.update(status="completed", conclusion=ended)
+                release.finish([str(number)], say=self.said.append)
+                self.assertEqual(pull["state"], "closed")
+                self.github.check(self.main(), "push", "main")
+                self.github.live_check(self.main())
 
     def test_a_run_that_has_just_begun_or_is_about_to_is_waited_for(self):
         self.pull(1, {"backend/apps/a.py": "2\n"})
