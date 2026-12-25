@@ -13,13 +13,14 @@ import pytest
 
 from apps.onuw.models import Phase
 from tests.onuw import referee_model as rules
+from tests.onuw.picking import pick
 from tests.onuw.stages import current_stage
 from tests.onuw.test_doppelganger_always_copies import ids_from
 
 pytestmark = pytest.mark.integration
 
 # Between them: every copied role, every way to win, a Minion with no Werewolf, ties, a shot, nobody dead, votes given
-# or only picked, choices the server made.
+# or only picked, choices the server made, cards confirmed, only tapped, or taken back.
 KEPT = (2, 3, 22, 32, 164, 196, 224, 259, 265, 352, 355, 428, 570, 599)
 FIRST = int(os.environ.get("REFEREE_SEED", "1"))
 GAMES = int(os.environ.get("REFEREE_GAMES", "1"))
@@ -126,6 +127,7 @@ class Table:
         self.seat_of = {self.night.display_name(n): i for i, n in enumerate(self.names)}
         self.told = {i: [] for i in range(self.size)}
         self.asked, self.night_is_over = [], False
+        self.taps, self.tapped = random.Random(f"taps {seed}"), {}  # noqa: S311
 
     def same(self, what, server, by_the_rules):
         assert server == by_the_rules, (
@@ -152,6 +154,9 @@ class Table:
             still = told if self.night_is_over else told[: len(before)]
             self.same(f"what seat {i} was told before, now", still, before)
             self.told[i] = told
+            if prompt := me["action_prompt"]:
+                own = self.tapped.get(i, [])
+                self.same(f"the tapped cards seat {i} sees", prompt["picks"], own)
             if me["phase"] != Phase.RESULTS:
                 card = {"original_role": self.dealt[i].capitalize()}
                 self.same(f"the card seat {i} is shown", me["your_role"], card)
@@ -166,19 +171,40 @@ class Table:
         self.asked += [asked] if asked else []
         return asked
 
-    def choose(self, seat, role):
-        picks = random_picks(self.rng, role, seat, self.size)
-        self.story.append(f"seat {seat} picks {picks} as {role}")
-        wire = [
+    def turn(self, seat, role):
+        """A player taps, taps again, confirms or does not: (the cards that count, were they confirmed)."""
+        acts = self.rng.random() < 0.88
+        picks = random_picks(self.rng, role, seat, self.size) if acts else []
+        confirms = acts and self.taps.random() < 0.65
+        board = [
+            random_picks(self.taps, role, seat, self.size)[: self.taps.randint(0, 2)]
+            for _ in range(self.taps.choice([0, 0, 1, 2]))
+        ]
+        board += [picks] if acts and not confirms else []
+        for cards in board:
+            self.story.append(f"seat {seat} taps {cards} as {role}")
+            self.tapped[seat] = self.wire(cards)
+            when = 1000 + len(self.story)
+            answer = pick(self.night, self.names[seat], self.tapped[seat], when)
+            self.same(f"seat {seat}'s tap is taken", answer.status_code, 200)
+            self.read_phones()
+        if not confirms:
+            return (board[-1] if board else []), False
+        self.story.append(f"seat {seat} confirms {picks} as {role}")
+        self.tapped.pop(seat, None)
+        answer = self.night.choose(self.names[seat], self.wire(picks))
+        self.same(f"seat {seat}'s choice is taken", answer.status_code, 200)
+        self.read_phones()
+        return picks, True
+
+    def wire(self, picks):
+        return [
             {"player_id": self.ids[i]} if where == "p" else {"center_index": i}
             for where, i in picks
         ]
-        answer = self.night.choose(self.names[seat], wire)
-        self.same(f"seat {seat}'s choice is taken", answer.status_code, 200)
-        self.read_phones()
-        return picks
 
     def close(self, window):
+        self.tapped = {}
         if self.window() == window:
             if self.rng.random() < 0.5:
                 self.night.host_close_window()
@@ -197,26 +223,28 @@ class Table:
             )
 
     def play_the_night(self):
-        rng, looks, picks = self.rng, [], {}
+        looks, picks, confirmed, still_to_confirm = [], {}, True, 0
         self.night.start()
         self.read_phones()
-        while (asked := self.who_is_asked(1)) and rng.random() < 0.88:
+        while confirmed and (asked := self.who_is_asked(1)):
             ((seat, role),) = asked.items()
-            looks.append(self.choose(seat, role))
+            cards, confirmed = self.turn(seat, role)
+            looks.append(cards)
         if rules.DO in self.dealt + self.center:
             self.same("her window lasts until its clock ends", self.window(), 1)
         self.close(1)
         asked = self.who_is_asked(2)
-        for seat, role in rng.sample(sorted(asked.items()), len(asked)):
-            if rng.random() < 0.88:
-                picks[seat] = self.choose(seat, role)
+        look_confirmed = confirmed or len(looks) > 1
+        for seat, role in self.rng.sample(sorted(asked.items()), len(asked)):
+            picks[seat], confirmed = self.turn(seat, role)
+            still_to_confirm += not confirmed
         still_open = self.window() == 2
-        self.same("the night waits for a choice", still_open, len(picks) < len(asked))
+        self.same("the night waits for a confirm", still_open, still_to_confirm > 0)
         self.close(2)
         self.read_phones()
-        return looks, picks
+        return looks, picks, look_confirmed
 
-    def judge_the_night(self, looks, picks):
+    def judge_the_night(self, looks, picks, look_confirmed):
         made = {}  # what the server chose for those who did not, from its own log
         for entry in self.night.refresh().night_actions_log:
             if entry.get("made_by_server"):
@@ -232,7 +260,14 @@ class Table:
             needed.add((kind, seat))
             return made.get((kind, seat), 0)
 
-        truth = rules.play_night(self.dealt, self.center, looks, picks, server)
+        truth = rules.play_night(
+            self.dealt,
+            self.center,
+            looks,
+            picks,
+            server,
+            look_confirmed=look_confirmed,
+        )
         self.same(
             "who was asked to choose, one round after another", self.asked, truth.asked
         )
