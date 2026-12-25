@@ -21,10 +21,12 @@ import '../../../../design_system/skin/card_back_scope.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/skin/werewolf_portrait.dart';
 import '../../../../design_system/village/village_scope.dart';
+import '../../../lobby/domain/lobby_state.dart';
 import '../../../lobby/presentation/at_table_screen.dart';
 import '../../../lobby/presentation/deal_heard.dart';
 import '../../../lobby/presentation/deck_screen.dart';
 import '../../../lobby/presentation/join_screen.dart';
+import '../../../lobby/presentation/lobby_notifier.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../../domain/game_me.dart' show GamePhase;
 import '../../domain/screen_table.dart';
@@ -191,17 +193,26 @@ class _TableShellState extends ConsumerState<TableShell>
   /// The screen whose [ArtAhead] is being decoded; a new one stops it.
   String? _aheadFor;
 
-  /// [ArtAhead] for the screen up now, once per screen of a game, from the
-  /// frame after it shows.
+  /// [ArtAhead] for the screen up now, once per screen of a game (again when
+  /// the table's practice players are switched on), from the frame after it
+  /// shows.
   void _warmAhead(TableScreen shown, LiveGame? game) {
     final me = game?.me;
     final gameId = shown.gameId;
-    if (me == null || gameId == null) return;
-    final key = '${shown.screen.name}|$gameId|${me.playerId}';
+    final practice = _practiceAt(shown.screen);
+    final key = '${shown.screen.name}|$gameId|${me?.playerId}|$practice';
     if (_aheadFor == key) return;
     _aheadFor = key;
-    final wolf = ref.read(gameWerewolfPortraitProvider(gameId));
-    final uses = ArtAhead.of(shown.screen, me, context.skin, wolf);
+    final wolf = gameId == null
+        ? WerewolfPortrait.fallback
+        : ref.read(gameWerewolfPortraitProvider(gameId));
+    final uses = ArtAhead.of(
+      shown.screen,
+      me,
+      context.skin,
+      wolf,
+      practice: practice,
+    );
     if (uses.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -211,10 +222,20 @@ class _TableShellState extends ConsumerState<TableShell>
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
           bundle: DefaultAssetBundle.of(context),
           paced: true,
+          together: ArtAhead.atTable(shown.screen),
           stop: () => !mounted || _aheadFor != key,
         ),
       );
     });
+  }
+
+  /// Whether practice players may sit at the table [screen] shows (02, 03);
+  /// null until the table is read, and off those screens.
+  bool? _practiceAt(AppScreen screen) {
+    if (!ArtAhead.atTable(screen)) return null;
+    final code = ref.watch(myTableProvider.select((t) => t.value?.lobbyCode));
+    if (code == null) return null;
+    return ref.watch(lobbyProvider(code).select((l) => l.value?.practiceOn));
   }
 
   @override

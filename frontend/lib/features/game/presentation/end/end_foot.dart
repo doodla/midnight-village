@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/main_place.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
@@ -334,17 +335,8 @@ class EndFootBand extends StatelessWidget {
   }
 }
 
-double _textWidth(BuildContext context, String text, TextStyle style) {
-  final p = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final w = p.width;
-  p.dispose();
-  return w;
-}
+double _textWidth(BuildContext context, String text, TextStyle style) =>
+    SetWords.of(context, text, style).width;
 
 /// The three cards nobody held, face up, side by side and level; past the
 /// width they have, they wrap to a second row, right-aligned.

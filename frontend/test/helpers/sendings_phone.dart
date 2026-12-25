@@ -29,6 +29,8 @@ class TurnedAccount extends AuthNotifier {
       AuthState.authenticated(User(id: id, displayName: 'P$id'));
 
   void become(int id) => state = _as(id);
+  void rename(String name) =>
+      state = AuthState.authenticated(User(id: 1, displayName: name));
   void signOut() => state = const AuthState.unauthenticated();
 }
 

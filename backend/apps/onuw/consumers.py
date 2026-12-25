@@ -3,7 +3,7 @@
 import asyncio
 import logging
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ValidationError
 
@@ -12,6 +12,9 @@ from channels.db import database_sync_to_async
 from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
 
 from . import groups, presence
+
+if TYPE_CHECKING:
+    from .me import MyRead
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +41,7 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     A phone may say in the address which stage it holds (``at``): when the table is
     at a later one, its own view is the first thing this socket sends it
-    (``_view_at_opening``).
+    (``_view_at_opening``), and at the end the results right after it.
 
     An event type with no handler here (one an older deployment still sends while
     a new one goes live) is dropped by ``TolerantJsonWebsocketConsumer``.
@@ -83,11 +86,13 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # accept, so the group already includes this client and it hears its
         # own "connected" event.
         self._presence_counted = True
-        view = await self._register_presence()
+        view, results = await self._register_presence()
         # Before the first beat: its token would send a phone that is behind to
         # read ``/me/`` over HTTP, which may hang on the line that just died.
         if view is not None:
             await self.own_view({"me": view})
+        if results is not None:
+            await self.game_results({"data": results})
         # The first beat at once: the phone learns the pace (and the table's
         # token) from the start, so the first interval is watched too.
         await self._send_beat()
@@ -171,6 +176,10 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             }
         )
 
+    async def knock(self, event):
+        """Broadcast: who is knocked on, the last one missing (``knock.py``)."""
+        await self.send_json({"type": "knock", "player_id": event["player_id"]})
+
     async def host_changed(self, event):
         """Broadcast: the host role passed on, or went back to the owner."""
         await self.send_json(
@@ -232,9 +241,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     # ── Helpers ─────────────────────────────────────────────────────────────
 
     @database_sync_to_async
-    def _register_presence(self) -> dict[str, Any] | None:
-        """Count this socket. Returns the player's own view when the phone is behind
-        the table (``_view_at_opening``)."""
+    def _register_presence(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """Count this socket. Returns what a phone behind the table is sent first: the
+        player's own view (``_view_at_opening``) and, at the end, the results."""
         from . import beat, game_presence
 
         # The token is read first: a read that fails leaves nothing counted.
@@ -243,9 +252,12 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             self.game_id, self.user_id, self.channel_name
         ):
             _host_presence(self.game_id, self.user_id, True)
-        return self._view_at_opening()
+        read = self._view_at_opening()
+        if read is None:
+            return None, None
+        return read.body, self._results_at_opening(read)
 
-    def _view_at_opening(self) -> dict[str, Any] | None:
+    def _view_at_opening(self) -> MyRead | None:
         """The body of ``GET /me/`` when the table is at a later stage than the one
         the phone says it holds (``at``), else None, with no query. Never fatal: the
         phone then reads, as one that says nothing does.
@@ -263,11 +275,26 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             # Inside the try: the row may hold a stage this build does not know.
             if not protocol.is_later(token["phase"], token["window"], than=self._at()):
                 return None
-            return own_view.as_http(me.read_me(self.game_id, self.scope["user"]))
+            read = me.read(self.game_id, self.scope["user"])
+            return read._replace(body=own_view.as_http(read.body))
         except me.NoSuchGameError, me.NotAPlayerError:
             return None
         except Exception:
             logger.exception("No own view as a socket of game %s opened", self.game_id)
+            return None
+
+    def _results_at_opening(self, read: MyRead) -> dict[str, Any] | None:
+        """``game_results``'s data when the view just read is of the results, from the
+        very rows it shows, if this player may read them over HTTP (``results.refusal``);
+        else None, with no query. Never fatal: the phone then reads them itself."""
+        from . import own_view, results
+
+        try:
+            if results.refusal(self.scope["user"], read.game, read.player_roles):
+                return None
+            return own_view.as_http(results.results_news(read.game, read.player_roles))
+        except Exception:
+            logger.exception("No results as a socket of game %s opened", self.game_id)
             return None
 
     @database_sync_to_async

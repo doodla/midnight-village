@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/layout/main_place.dart';
+import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/copy/copy.dart';
@@ -42,6 +43,7 @@ import 'deck_screen.dart'
 import 'seats_line.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
+import 'rename_sheet.dart';
 import 'table_sendings.dart';
 import 'table_sound_switch.dart';
 import 'where_am_i_provider.dart';
@@ -183,6 +185,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       onDeal: () => unawaited(_deal(notifier)),
       onLeave: () => _leaveTable(code),
       onGoHome: () => ref.invalidate(myTableProvider),
+      onRename: (context) => unawaited(showRenameSheet(context, code: code)),
     );
   }
 

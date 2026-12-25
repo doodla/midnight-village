@@ -112,6 +112,22 @@ class LobbyService {
     }
   }
 
+  /// The caller's own name, changed at a waiting table: POST
+  /// /lobbies/<code>/rename/ with `{"display_name"}`. Answers the whole lobby;
+  /// safe to send twice.
+  Future<LobbyState> rename(Door door, String code, String name) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        door,
+        '/lobbies/$code/rename/',
+        data: {'display_name': name},
+      );
+      return _parseLobbyResponse(response);
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+  }
+
   /// Where am I: GET /me/table/. Null when at no table.
   Future<MyTable?> fetchMyTable() async {
     try {

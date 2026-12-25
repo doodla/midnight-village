@@ -28,7 +28,7 @@ mixin _LobbyOffTable on _$LobbyNotifier {
     final me = _me;
     if (me == null) return;
     final rev = told.rev;
-    final table = LobbyNotifier._tableOf(told);
+    final table = told.tableId;
     if (rev == null) {
       if (read) return;
     } else {
@@ -51,7 +51,7 @@ mixin _LobbyOffTable on _$LobbyNotifier {
     _offTable = true;
     final current = _current;
     if (current == null) return;
-    final table = LobbyNotifier._tableOf(current);
+    final table = current.tableId;
     final shown = _lane.heldRev(table: table);
     if (shown == null) return;
     if (_seatRev case (

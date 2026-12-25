@@ -49,5 +49,9 @@ final _pages02 = <ScreenEntry>[
     '-leave-not-sent': const _NoMain(_guest, pumpTableLeaveNotSent),
     '-asleep': const _NoMain(_sleeps, pumpTableAsleep),
     '-asleep-guest': const _NoMain(_sleeps, pumpTableGuestAsleep),
+    '-name': pumpTableRename,
+    '-name-long': pumpTableRenameLong,
+    '-name-empty': pumpTableRenameEmpty,
+    '-name-not-sent': pumpTableRenameNotSent,
   }),
 ];

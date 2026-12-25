@@ -121,8 +121,9 @@ quote in this section that repeats a key's words. Words with no key (a pass line
 - **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
   get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
   and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
-  (`NightCopy.momentNone`, `NightCopy.momentMore`; nothing after a whole pick), the same for every role; every other
-  phone stays as it is. The phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
+  (`NightCopy.momentNone`, `NightCopy.momentTwo` where every pick is two cards, `NightCopy.momentCards` where picks
+  differ in size; then `NightCopy.momentMore`; nothing after a whole pick); every other phone stays as it is. The
+  phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
   no line shows and the window closes at the deadline. A server without this length has no row on 03.
 - **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
   names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
@@ -155,8 +156,8 @@ changes for those who still owe a choice (`DeckCopy.nightExtra`, above).
 board keeps the room for these words and leaves it empty (`BoardLayout.seatLabelRoom`), so no card sits elsewhere on
 any phone. Her two extra labels are an accepted tell (her title already told).
 
-**The board shows what can be picked** (issue 37). **The board is identical for every role until the first tap:
-nothing is dimmed.** After it, a card that cannot join the pick is dimmed (its name stays in full ink), read from the
+**The board shows what can be picked** (issue 37). **Until the first tap nothing is dimmed, for every role.**
+After it, a card that cannot join the pick is dimmed (its name stays in full ink), read from the
 prompt's `shapes` only, and a tap on it still switches the pick (`NightCopy.switchesPick`). `NightCopy.you` is never
 dimmed. An unknown prompt `kind` is the generic board and an unknown `shape` is left out, each logged: nothing the
 server adds later throws in a player's hand.
@@ -245,12 +246,15 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
+- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
+  says so, and a screen reader hears `SpokenCopy.changeName` with the name.
 - A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
 **03 Tonight's game** (host; the set-up page, until the deal)
 - Never locked, always `DeckCopy.done`. With the wrong number of cards the first Done shows and shakes the count
   line, the second leaves: the host is never trapped. A deck is always fixable in one tap.
+- A card stays where it is when a card is tapped: the count stands over `DeckCopy.done`.
 - The server stays the authority on the deck (players + 3); the phone only shows the distance. Every change is saved
   as made; a refused change is dropped and the page read again.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
@@ -439,7 +443,8 @@ the Doppelganger; no sound or vibration at night.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
-- **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
+- **The night board's LAYOUT and motion are the same for every role**; button text follows the
+  prompt and the player's own picks.
 
 **Pace.** Each stage ends the moment everyone present is done; the timers (window 2's plus the extra night time)
 are backstops. No animation blocks input.

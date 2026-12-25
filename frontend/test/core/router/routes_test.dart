@@ -22,6 +22,7 @@ import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/fake_wakelock_service.dart';
 import '../../helpers/mock_http_client.dart';
 import '../../helpers/mock_websocket.dart';
+import '../../helpers/signed_in.dart';
 
 /// Lets the router run and the screen it opens build. The game screen
 /// animates for as long as it is open, so this does not wait for it to settle.
@@ -78,7 +79,7 @@ void main() {
     }) async {
       final container = ProviderContainer(
         overrides: [
-          authProvider.overrideWithValue(authState),
+          accountOf(authState),
           authenticatedClientProvider.overrideWithValue(
             AuthenticatedClient.forTesting(dio: http.dio),
           ),

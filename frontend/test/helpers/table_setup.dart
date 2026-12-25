@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart' show stopwatchOf, testHealTiming;
+import 'signed_in.dart';
 import 'text_scale.dart';
 
 // 01 Join, 02 Table and 03 Deck through the app's real routes and providers
@@ -167,6 +169,9 @@ class TableSetup {
   /// Every camera 01's scan action has opened, the last one the live one.
   final scanners = <FakeCodeScanner>[];
 
+  /// How much of the screen the phone's keyboard takes.
+  final keyboard = ValueNotifier<double>(0);
+
   /// The device has no share sheet: Share copies the link.
   var shareCopies = false;
 
@@ -224,6 +229,9 @@ class TableSetup {
     /// inside [LostFingers], as `App` does).
     bool upright = false,
 
+    /// Where the pictures are read from (the test's own line, say).
+    AssetBundle? bundle,
+
     /// The web page's own name field lies over the app (a link's first open).
     NamePage? namePage,
     void Function(TableSetup setup)? before,
@@ -243,6 +251,7 @@ class TableSetup {
     );
     final http = setup.http..served = setup._numbered;
     setup.ws.served = setup._numbered;
+    setup.keyboard.value = keyboard;
     setup.answerTable();
     http
       ..answer('GET', '/stats/online/', serverOnlineStats(players: online))
@@ -339,7 +348,7 @@ class TableSetup {
             ),
             apiClientProvider.overrideWithValue(ApiClient(dio: http.dio)),
           ] else
-            authProvider.overrideWithValue(auth),
+            accountOf(auth),
           authenticatedClientProvider.overrideWith(
             (ref) => askAgainOnReturn(ref, client),
           ),
@@ -380,25 +389,32 @@ class TableSetup {
             wakelock ?? FakeWakelockService(),
           ),
         ],
-        child: Consumer(
-          builder: (context, ref, _) => MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: ref.watch(appThemeProvider),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: ambientTextScaler(context, textScale),
-                // The phone's keyboard, up (a field focused).
-                viewInsets: EdgeInsets.only(bottom: keyboard),
+        child: DefaultAssetBundle(
+          bundle: bundle ?? rootBundle,
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              theme: ref.watch(appThemeProvider),
+              builder: (context, child) => ValueListenableBuilder(
+                valueListenable: setup.keyboard,
+                builder: (context, up, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: ambientTextScaler(context, textScale),
+                    // The phone's keyboard, up (a field focused).
+                    viewInsets: EdgeInsets.only(bottom: up),
+                  ),
+                  child: child!,
+                ),
+                child: GroundScope(
+                  ground: GroundKind.night,
+                  child: upright
+                      ? LostFingers(child: Upright(child: child!))
+                      : child!,
+                ),
               ),
-              child: GroundScope(
-                ground: GroundKind.night,
-                child: upright
-                    ? LostFingers(child: Upright(child: child!))
-                    : child!,
-              ),
+              // As the app keeps it: one browser history entry.
+              routerConfig: oneHistoryEntry(router),
             ),
-            // As the app keeps it: one browser history entry.
-            routerConfig: oneHistoryEntry(router),
           ),
         ),
       ),

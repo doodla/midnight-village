@@ -68,7 +68,7 @@ void main() {
           file.path,
     ];
     expect(asks, [
-      'lib/features/lobby/presentation/join_view.dart',
+      'lib/features/lobby/presentation/name_field.dart',
       'web/index.html',
     ]);
   });

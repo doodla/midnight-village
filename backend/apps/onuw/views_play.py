@@ -2,8 +2,8 @@
 ONUW views: what a player sends during a game.
 
 A night choice, the ack of night results, the host's advance, ending the talk, a vote,
-"ready", and the forced reveal. Each checks who is asking and the stage they name, then
-calls the service.
+"ready", a knock on the last one missing, and the forced reveal. Each checks who is
+asking and the stage they name, then calls the service.
 """
 
 import logging
@@ -22,6 +22,7 @@ from apps.core import asked as ask
 
 from .basics import AlreadyActedError
 from .choose_night import CHOOSE_ERROR_CODES, submit_choose, submit_pick
+from .knock import NoSuchTargetError, NotDoneError, knock
 from .models import Game, PlayerRole
 from .night_flow import advance_wave
 from .night_results import acknowledge_night_results
@@ -399,6 +400,52 @@ class ReadyView(APIView):
         # The stored flag and the count the table was sent: the tapper's phone
         # shows both as the server holds them and reads nothing after its tap.
         return Response({"status": "ok", "ready": ready, **told})
+
+
+class KnockView(APIView):
+    """Knock on the phone of the only one still missing: ``{"player_id": <id>}``.
+
+    In the talk and the vote, from someone who is done. Answers
+    ``{"knocked": <whether it went out>}`` (``knock.knock`` says when it does not).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, game_id: str) -> Response:
+        try:
+            game = Game.objects.get(id=game_id)
+        except Game.DoesNotExist, ValueError, ValidationError:
+            return Response(
+                {"detail": "Game not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        body = request.data if isinstance(request.data, dict) else {}
+        player_id = body.get("player_id")
+        if type(player_id) is not int:
+            return _bad_request("player_id must be a whole number")
+
+        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+            return Response(
+                {"detail": "You are not a player in this game."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        stage, refusal = _stage_of(request)
+        if refusal is not None:
+            return refusal
+        try:
+            knocked = knock(game, request.user.id, player_id, stage)
+        except WrongStageError:
+            return _wrong_stage()
+        except NoSuchTargetError:
+            return _bad_request("Nobody to knock on.")
+        except NotDoneError:
+            return Response(
+                {"detail": "You are not done yet.", "code": "not_ready"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response({"knocked": knocked})
 
 
 class ForceRevealView(APIView):

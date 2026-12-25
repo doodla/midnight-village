@@ -60,10 +60,11 @@ part 'night_board_pieces.dart';
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
 ///   are always that, one of the rule's shapes or the start of one, so a
 ///   slip cannot waste the turn.
-/// - The button: "Choose a card" and "Choose 1 more" are locked (a tap
-///   replays the wave over the cards), then "Choose {cards}", or "Keep my
-///   card" for "You" alone; pressed, it stays down under those words, the
-///   picks lifted, and is "Chosen" once the server has them.
+/// - The button: "Choose a card" ("Choose 2 cards", "Choose cards") and
+///   "Choose 1 more" are locked (a tap replays the wave over the cards), then
+///   "Choose {cards}", or "Keep my card" for "You" alone; pressed, it stays
+///   down under those words, the picks lifted, and is "Chosen" once the
+///   server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.

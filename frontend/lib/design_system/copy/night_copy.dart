@@ -26,6 +26,8 @@ abstract final class NightCopy {
   // The button says what will happen, by the prompt's kind (spec section 8
   // and the "which, how many, where" test): the verb and the cards picked.
   static const chooseNone = Words._('Choose a card');
+  static const chooseTwo = Words._('Choose 2 cards');
+  static const chooseCards = Words._('Choose cards');
   static const chooseMore = Words._('Choose 1 more');
   static const see = Template('See {cards}');
   static const swapWith = Template('Swap with {cards}');
@@ -102,10 +104,12 @@ abstract final class NightCopy {
 
   /// The board's title once its clock stands at 0 in the night's second turn
   /// while this phone still owes a choice: [momentLeft], then what is
-  /// missing ([momentNone], [momentMore]; a whole pick misses nothing). One
-  /// line for every role.
+  /// missing: what the button asks for, as a sentence (a whole pick misses
+  /// nothing).
   static const momentLeft = Words._('A moment left.');
   static const momentNone = Words._('Choose a card.');
+  static const momentTwo = Words._('Choose 2 cards.');
+  static const momentCards = Words._('Choose cards.');
   static const momentMore = Words._('Choose 1 more.');
 
   /// The tag over the role a Doppelganger copied, on the card it is now.

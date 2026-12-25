@@ -310,7 +310,7 @@ final class AuthenticatedClientProvider
 }
 
 String _$authenticatedClientHash() =>
-    r'7ed5305f45263517ad647fd5a7f715db21de1dee';
+    r'faa4f01ca28df4b3c42c82e789973d8055088de5';
 
 /// Manages authentication state.
 ///
@@ -372,7 +372,7 @@ final class AuthNotifierProvider
   }
 }
 
-String _$authNotifierHash() => r'6727aeaf9ef58ecbf1cbce0d8391824598f3b6c3';
+String _$authNotifierHash() => r'4bc5edeebadb76babd0984d9a7152ea222c7b507';
 
 /// Manages authentication state.
 ///

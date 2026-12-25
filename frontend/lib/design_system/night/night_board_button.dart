@@ -31,12 +31,19 @@ mixin _NightBoardButton
 
   void _lift() => setState(() => _lifts++);
 
+  /// What the button and the line at 0 ask for with nothing picked.
+  ({Words button, Words line}) get _asked => switch (widget.prompt.rule.count) {
+    1 => (button: NightCopy.chooseNone, line: NightCopy.momentNone),
+    2 => (button: NightCopy.chooseTwo, line: NightCopy.momentTwo),
+    _ => (button: NightCopy.chooseCards, line: NightCopy.momentCards),
+  };
+
   /// What Choose says it does with the picks.
   Words get _asks {
     final kind = widget.prompt.kind;
     return _picks.isEmpty
         // A board built with its choose already on its way.
-        ? NightCopy.chooseNone
+        ? _asked.button
         : _picks.length == 1 && _picks.single is SelfPick
         ? kind.pass
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
@@ -58,7 +65,7 @@ mixin _NightBoardButton
     if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
     return [
       NightCopy.momentLeft,
-      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
+      _picks.isEmpty ? _asked.line : NightCopy.momentMore,
     ].join(' ');
   }
 
@@ -99,7 +106,7 @@ mixin _NightBoardButton
     final tap = _sentTap;
     if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
-        label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
+        label: _picks.isEmpty ? _asked.button : NightCopy.chooseMore,
         onLockedTap: _replay.replay,
         slot: true,
         againNames: true,

@@ -59,6 +59,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - The next screen's art is decoded while the screen before it is up, never waited for:
   each change of screen in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`)
   names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
+  02 and 03 decode every emblem a friend may come with (`ArtAhead.table`, `friend_emblem_test.dart`),
+  their files asked for at once so that a silent one holds up no other (`precacheArt`'s `together`);
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
 A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late

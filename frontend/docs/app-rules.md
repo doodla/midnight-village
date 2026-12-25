@@ -49,8 +49,8 @@ touch the thing its rule is about.
   the table's button reads "Add 1 card" / "Remove 2 cards" (opens 03), "Need 3 players" / "Need {n} more" (shares the table's link), else "Start the game".
 - The reasons come players first, then the deck, the server's current `need`.
 - A page that can be left into a state where the game cannot start is not left by accident:
-  03's "Done" is always "Done", but with the wrong number of cards the first "Done" or Back stays, scrolls the count ("14 of 12 · Remove 2 cards") into view and
-  nudges it, and the second leaves (never trapped: the table's code is on 02).
+  03's "Done" is always "Done", but with the wrong number of cards the first "Done" or Back stays and nudges the count
+  over it ("14 of 12 · Remove 2 cards"), and the second leaves (never trapped: the table's code is on 02).
   `main_button_rule_test.dart` scans `frontend/lib` for a bare disabled main button.
 - A new main button brings its state and its test.
 

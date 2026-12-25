@@ -26,6 +26,7 @@ class AtTableView extends StatelessWidget {
     this.onDeal,
     this.onLeave,
     this.onGoHome,
+    this.onRename,
     this.dress,
   });
 
@@ -58,7 +59,15 @@ class AtTableView extends StatelessWidget {
   final VoidCallback? onLeave;
   final VoidCallback? onGoHome;
 
+  /// A tap on the viewer's own name, with a context under the frame. Not
+  /// while a deal or a leave is on its way, nor at a table that is gone.
+  final ValueChanged<BuildContext>? onRename;
+
   bool get _host => lobby.hostId == viewerId;
+
+  /// Nothing is taking this phone off the waiting table.
+  bool get _staying =>
+      !leaving && !dealing && lobby.startedGameId == null && !lobby.tableClosed;
 
   @override
   Widget build(BuildContext context) => DressScope(
@@ -76,6 +85,7 @@ class AtTableView extends StatelessWidget {
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
+    final spacing = roomy ? Space.md : Space.sm;
     // Back at the table asks first, for host and guest alike, with the
     // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
     // is asked while a deal or a leave is on its way.
@@ -94,48 +104,50 @@ class AtTableView extends StatelessWidget {
           onBack: () {
             if (lobby.tableClosed) {
               onGoHome?.call();
-            } else if (!leaving &&
-                !dealing &&
-                lobby.startedGameId == null &&
-                onLeave != null) {
+            } else if (_staying && onLeave != null) {
               unawaited(_confirmLeave(context));
             }
           },
           child: Column(
+            // A host handover is another layout (the spec): laid out anew.
+            key: ValueKey(host),
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: roomy ? Space.md : Space.sm,
+            // Round the rows, less what they take of it themselves.
+            spacing: spacing - _Rows.reach,
             children: [
-              // A guest waits for the host: said by the screen's shape, no
-              // sentence (playtest: Leave read as the one thing to do). Who
-              // deals is the loudest line; Leave is a quiet word at the foot.
-              if (!host)
-                Semantics(
-                  header: true,
-                  child: FitWords(
-                    TableCopy.hostDeals.fill({'host': lobby.hostName}),
-                    style: skin.typography.headline,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: spacing,
+                children: [
+                  // A guest waits for the host: said by the screen's shape, no
+                  // sentence (playtest: Leave read as the one thing to do). Who
+                  // deals is the loudest line; Leave is a quiet word at the foot.
+                  if (!host)
+                    Semantics(
+                      header: true,
+                      child: FitWords(
+                        TableCopy.hostDeals.fill({'host': lobby.hostName}),
+                        style: skin.typography.headline,
+                      ),
+                    ),
+                  _JoinCard(
+                    code: lobby.code,
+                    link: link,
+                    onShare: onShare,
+                    headline: host,
+                    // Set for a number there is more to show (the places, the
+                    // deck): the QR code at its scannable least.
+                    compact: !roomy || seats != null,
                   ),
-                ),
-              _JoinCard(
-                code: lobby.code,
-                link: link,
-                onShare: onShare,
-                headline: host,
-                // Set for a number there is more to show (the places, the
-                // deck): the QR code at its scannable least.
-                compact: !roomy || seats != null,
+                  // At a number: who is here of it, an empty circle for each place
+                  // not taken (compact, so the deck and Leave stay in view).
+                  if (seats != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.sm),
+                      child: SeatsLine(present: present, seats: seats),
+                    ),
+                ],
               ),
-              // At a number: who is here of it, an empty circle for each place
-              // not taken (compact, so the deck and Leave stay in view).
-              if (seats != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.sm),
-                  child: SeatsLine(
-                    present: present,
-                    seats: seats,
-                    dots: SeatDots.empty,
-                  ),
-                ),
               _Rows(
                 names: [for (final p in lobby.players) p.displayName],
                 rows: [
@@ -147,34 +159,50 @@ class AtTableView extends StatelessWidget {
                       away:
                           player.id != viewerId &&
                           (!player.connected || away.contains(player.id)),
+                      onTap:
+                          player.id == viewerId && _staying && onRename != null
+                          ? () => onRename!(context)
+                          : null,
                     ),
                 ],
-                spacing: roomy ? Space.md : Space.sm,
+                own: switch (lobby.players.indexWhere(
+                  (p) => p.id == viewerId,
+                )) {
+                  -1 => null,
+                  final at => at,
+                },
+                spacing: spacing,
               ),
-              // Fewer came: one tap sets the number to who is here.
-              if (host &&
-                  seats != null &&
-                  present >= minSeats &&
-                  present < seats)
-                Align(
-                  child: SecondaryButton(
-                    label: TableCopy.playWith.fill({'n': present}),
-                    size: ButtonSize.compact,
-                    onPressed: () => onPlayWith?.call(present),
-                  ),
-                ),
-              // The game as set up, face up for everyone; the host's opens 03.
-              _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
-              // A guest has no main button: Leave is a quiet word right under
-              // what there is to see, not alone at the foot of an empty screen.
-              if (!host)
-                Center(
-                  child: TextAction(
-                    label: CommonCopy.leave,
-                    busy: leaving,
-                    onPressed: onLeave,
-                  ),
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: spacing,
+                children: [
+                  // Fewer came: one tap sets the number to who is here.
+                  if (host &&
+                      seats != null &&
+                      present >= minSeats &&
+                      present < seats)
+                    Align(
+                      child: SecondaryButton(
+                        label: TableCopy.playWith.fill({'n': present}),
+                        size: ButtonSize.compact,
+                        onPressed: () => onPlayWith?.call(present),
+                      ),
+                    ),
+                  // The game as set up, face up for everyone; the host's opens 03.
+                  _SetupPanel(lobby: lobby, host: host, onEdit: onEditDeck),
+                  // A guest has no main button: Leave is a quiet word right under
+                  // what there is to see, not alone at the foot of an empty screen.
+                  if (!host)
+                    Center(
+                      child: TextAction(
+                        label: CommonCopy.leave,
+                        busy: leaving,
+                        onPressed: onLeave,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -304,11 +332,24 @@ class AtTableView extends StatelessWidget {
 /// [Sizes.playerColumn] and every name ([names]) fits its half at the
 /// reading floor (names wrap between words or are set smaller, never cut,
 /// never under the floor).
+///
+/// The viewer's own row ([own], its place in [rows]) takes a finger [reach]
+/// above and below its paper, out of the gaps round it: no paper stands
+/// elsewhere for it, and no other row is touched.
 class _Rows extends StatelessWidget {
-  const _Rows({required this.names, required this.rows, required this.spacing});
+  const _Rows({
+    required this.names,
+    required this.rows,
+    required this.own,
+    required this.spacing,
+  });
+
+  /// What a row's paper lacks of a finger's 48, half of it on each side.
+  static final reach = (Sizes.finger - PlayerRowSize.lobby.height) / 2;
 
   final List<String> names;
   final List<Widget> rows;
+  final int? own;
   final double spacing;
 
   /// The least a name is set at in two-up rows: the reading floor, so the
@@ -320,20 +361,24 @@ class _Rows extends StatelessWidget {
     final style = PlayerRowSize.lobby
         .nameStyle(context.skin.typography)
         .copyWith(fontSize: size);
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final word in names.expand((n) => n.split(' '))) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
+    return SetWords.widestOf(context, names.expand((n) => n.split(' ')), style);
   }
+
+  /// [lines] under each other, [reach] kept above and below them all; line
+  /// [mine] has its own.
+  Widget _lines(List<Widget> lines, int? mine) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i <= lines.length; i++) ...[
+        SizedBox(
+          height:
+              (i == 0 || i == lines.length ? reach : spacing) -
+              (i == mine || i - 1 == mine ? reach : 0),
+        ),
+        if (i < lines.length) lines[i],
+      ],
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -344,39 +389,40 @@ class _Rows extends StatelessWidget {
           half - Space.sm - size.token.size - size.gap - size.endPadding;
       // The size every name is set at: the role's own, or smaller where the
       // longest word needs it (a word's width is in step with the size).
-      final own = size.nameStyle(context.skin.typography).fontSize!;
-      final widest = _widestWord(context, own);
-      final fitted = widest > nameRoom ? own * nameRoom / widest * 0.99 : own;
+      final full = size.nameStyle(context.skin.typography).fontSize!;
+      final widest = _widestWord(context, full);
+      final fitted = widest > nameRoom ? full * nameRoom / widest * 0.99 : full;
       if (rows.length < Sizes.twoUpPlayers ||
           half < Sizes.playerColumn ||
           fitted < _least) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacing,
-          children: rows,
-        );
+        return _lines(rows, own);
       }
+      // Where the viewer's own pair begins.
+      final mine = own;
+      final pair = mine == null ? null : mine - mine % 2;
       return PlayerNameSize(
         size: fitted,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacing,
-          children: [
-            for (var i = 0; i < rows.length; i += 2)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Space.xs,
-                children: [
-                  Expanded(child: rows[i]),
+        child: _lines([
+          for (var i = 0; i < rows.length; i += 2)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Space.xs,
+              children: [
+                for (final at in [i, i + 1])
                   Expanded(
-                    child: i + 1 < rows.length
-                        ? rows[i + 1]
-                        : const SizedBox.shrink(),
+                    child: Padding(
+                      // Level with the viewer's own beside it.
+                      padding: EdgeInsets.symmetric(
+                        vertical: at != own && i == pair ? reach : 0,
+                      ),
+                      child: at < rows.length
+                          ? rows[at]
+                          : const SizedBox.shrink(),
+                    ),
                   ),
-                ],
-              ),
-          ],
-        ),
+              ],
+            ),
+        ], pair == null ? null : pair ~/ 2),
       );
     },
   );
@@ -386,11 +432,17 @@ class _Rows extends StatelessWidget {
 /// with no words, so it reads at a glance; a practice player's tagged
 /// "Practice" (never dimmed: it has no phone to drop).
 class _Row extends StatelessWidget {
-  const _Row({required this.player, required this.own, required this.away});
+  const _Row({
+    required this.player,
+    required this.own,
+    required this.away,
+    this.onTap,
+  });
 
   final LobbyPlayer player;
   final bool own;
   final bool away;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -401,6 +453,10 @@ class _Row extends StatelessWidget {
       own: own,
       practice: player.practice,
       away: away,
+      around: EdgeInsets.symmetric(vertical: own ? _Rows.reach : 0),
+      action: SpokenCopy.changeName,
+      paperId: player.id,
+      onTap: onTap,
     );
     if (!away) return row;
     // A sixth of the way from present to the skin's switched-off (its token

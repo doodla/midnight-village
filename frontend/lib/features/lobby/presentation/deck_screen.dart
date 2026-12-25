@@ -10,11 +10,13 @@ import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/glide.dart';
 import '../../../design_system/layout/main_place.dart';
+import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
 import '../../../design_system/primitives/chips.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/notice.dart';
+import '../../../design_system/primitives/paper_scrap.dart';
 import '../../../design_system/primitives/nudge.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/primary_button.dart';
@@ -33,7 +35,6 @@ import '../domain/lobby_state.dart';
 import '../domain/role_config.dart';
 import 'lobby_notifier.dart';
 import 'notes_line.dart';
-import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
 
@@ -88,17 +89,16 @@ const minSeats = 3;
 ///
 /// - Players: how many the game is for, within the server's `seats_range`,
 ///   or "Any" (an open table, dealt to whoever is there; offered only with an
-///   automatic deck). At a number, who is here of it ("3 of 8").
+///   automatic deck); under it who is here ("5 here", "3 of 8").
 /// - The deck, face up, every role: the chips make it automatic (built by
 ///   the server for the number); a tap on a card puts one in (up to the
 ///   role's most; Masons in pairs), its minus takes one out, a hold reads
 ///   it (03b). The first card changed makes the deck the host's own, for the
-///   number (an open table takes the players here, at least 3). At a number,
-///   the cards picked over the cards needed, the slots drawn as the players
-///   and the centre.
+///   number (an open table takes the players here, at least 3). The cards
+///   picked of the cards needed stand over "Done".
 /// - Every length the server has, each its own value with its unit, moved by
-///   a stepper within the range the server takes now; the Doppelganger's only
-///   while the deck holds one.
+///   a stepper within the range the server takes now; the Doppelganger's from
+///   the first one in the deck on.
 /// - "Done" returns to 02, always live; so does Back. With a deck that does
 ///   not fit the first one stays and nudges the count, the second leaves (02's
 ///   one button then says what to add or remove).
