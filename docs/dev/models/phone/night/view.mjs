@@ -10,9 +10,9 @@ export const state = (v) => {
   if (st !== 1 && st !== 2) return base;
   const turn = v.bKey ? (Array.isArray(v.bKey) ? v.bKey[1] : v.bKey[2]) : 0;
   const what = turn === 1 ? "follow-up" : st === 1 ? "look" : "turn";
-  if (v.bFailed) return `${base}: ${what} "Not sent", Try again`;
+  if (v.bFailed) return `${base}: ${what} says Try again`;
   if (v.bSent === "none") return `${base}: ${what} armed`;
-  return `${base}: ${what} shows Chosen`;
+  return `${base}: ${what} tapped or Chosen`;
 };
 
 export const group = (v) => (!v.loaded ? "start" : v.snap.st === 3 ? "day" : "night");

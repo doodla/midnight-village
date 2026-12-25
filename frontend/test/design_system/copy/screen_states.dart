@@ -208,6 +208,9 @@ const _lengths = [
   DeckCopy.lookCaption,
   DeckCopy.night,
   DeckCopy.nightCaption,
+  // Under Night, from a server that has the length.
+  DeckCopy.nightExtra,
+  DeckCopy.nightExtraCaption,
   DeckCopy.nightMinimum,
   DeckCopy.nightMinimumCaption,
   DeckCopy.talk,
@@ -498,6 +501,31 @@ final screens = <String, Screen>{
             button(label),
             ..._face(face),
           ],
+      // The second turn at 0, a choice still owed: the title's first sentence
+      // is the headline, what is missing stands after it. A whole pick has
+      // the first alone, over the button as it was.
+      for (final prompt in NightPrompt.values)
+        if (prompt.instruction != NightCopy.noChoice)
+          for (final (missing, label) in [
+            (NightCopy.momentNone, NightCopy.chooseNone),
+            (NightCopy.momentMore, NightCopy.chooseMore),
+            (null, prompt.go),
+          ])
+            'a moment left, ${prompt.name}, $label': [
+              headline(NightCopy.momentLeft),
+              if (missing != null) text(missing),
+              text(CommonCopy.seconds),
+              text(NightCopy.you),
+              if (prompt.seats case final seats?) ...[
+                text(seats),
+                text(NightCopy.seerOr),
+                if (prompt.strip case final strip?) text(strip),
+              ] else
+                text(NightCopy.centerLabel),
+              for (final side in NightCopy.center) text(side),
+              cue(CommonCopy.hold),
+              button(label),
+            ],
     },
   ),
   '08 Talk': (
@@ -521,6 +549,15 @@ final screens = <String, Screen>{
             button(ready ?? CommonCopy.progress),
             ..._face(value),
           ],
+      // The button of a lost tap, over what it tries.
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+        'lost, $tries': [
+          headline(TalkCopy.headline),
+          text(TalkCopy.myNight),
+          text(TalkCopy.deckCount),
+          button(BannerCopy.tryAgain),
+          text(tries),
+        ],
       'a player left': [
         headline(TalkCopy.headline),
         text(TalkCopy.myNight),
@@ -770,6 +807,8 @@ final spoken = [
   SpokenCopy.stillToGo,
   // 09's given row, and its button's name when it is no one.
   SpokenCopy.yourVote,
+  // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
+  SpokenCopy.tryAgain,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

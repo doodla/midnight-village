@@ -93,7 +93,9 @@ touch the thing its rule is about.
 - **No waits but the table's settings (the extra night time is one): no added wait, minimum time or assumed timer
   length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
-- **Taps change what others can see at once, never on the response, through the one `Outbox`;
+- **A tap puts its button down at once; only what the server has says done:**
+  draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
+- **Every such tap goes through the one `Outbox`;
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
