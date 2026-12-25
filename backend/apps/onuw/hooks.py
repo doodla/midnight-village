@@ -8,13 +8,13 @@ from typing import Any
 from django.conf import settings as django_settings
 from django.db.models import Exists, OuterRef
 
-from apps.core.games import EndBoard, GameHooks
+from apps.core.games import EndBoard, GameHooks, SeatInPlay
 from apps.core.host import DEFAULT_HOST_HANDOVER_SECONDS
 
-from . import deal, groups, presence, readiness
+from . import deal, groups, presence, readiness, seats_in_play
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
 from .engine.validation import SETTING_KEYS, as_played, seats_of, validate_onuw_settings
-from .models import Game, Phase, PlayerRole, SocketPresence
+from .models import LEFT_THE_TABLE, Game, Phase, PlayerRole, SocketPresence
 
 # What a lobby made with ``defaults: "v2"`` (the app's name for its starting set)
 # starts with: a look at the cards and the automatic Simple deck. It writes no timer
@@ -121,7 +121,7 @@ class OnuwHooks(GameHooks):
         )
 
     def member_game(self, lobby, user_id: int) -> dict[str, Any] | None:
-        plays = PlayerRole.objects.filter(game=OuterRef("pk"), user_id=user_id)
+        plays = PlayerRole.at_the_table().filter(game=OuterRef("pk"), user_id=user_id)
         newest = lobby.games.annotate(plays=Exists(plays)).order_by(
             "-created_at", "-id"
         )
@@ -163,6 +163,15 @@ class OnuwHooks(GameHooks):
         taken = presence.locked(rows)
         rows.filter(pk__in=[row.pk for row in taken]).delete()
         return [groups.game_group(row.game_id) for row in taken]
+
+    def seat_in_play(self, lobby, user_id: int) -> SeatInPlay | None:
+        return seats_in_play.locked(lobby, user_id)
+
+    def may_come_back(self, lobby, user_id: int) -> bool:
+        left = PlayerRole.objects.filter(
+            game__lobby=lobby, user_id=user_id, asked__has_key=LEFT_THE_TABLE
+        )
+        return left.exclude(game__phase=Phase.RESULTS).exists()
 
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         return (

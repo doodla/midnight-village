@@ -51,9 +51,11 @@ LOBBY_CODES = (
     # The knock table's run.table() slot (never a lobby's code). The knock table
     # (knock_scenarios) takes its code from the create's answer.
     "Q4TC7E",
-    # The take-off table (takeoff_scenarios, last): its run.table() slot, and the code
-    # the generator gives it.
+    # The take-off table (takeoff_scenarios): its run.table() slot, and the code the
+    # generator gives it.
     "Q6TB4R",
+    # The same for the table a guest leaves in a game (leave_scenarios, last).
+    "R3VC7W",
 )
 # Stand-ins for the game ids, in the order the games are dealt.
 GAME_IDS = (

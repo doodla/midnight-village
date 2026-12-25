@@ -22,7 +22,7 @@ class NoSuchGameError(Exception):
 
 
 class NotAPlayerError(Exception):
-    """This user has no seat in the game."""
+    """This user has no seat in the game, or left the table during it."""
 
 
 class MyRead(NamedTuple):
@@ -51,7 +51,7 @@ def read(game_id: Any, user: Any) -> MyRead:
     except (Game.DoesNotExist, ValueError, ValidationError) as error:
         raise NoSuchGameError from error
     try:
-        player_role = PlayerRole.objects.get(game=game, user=user)
+        player_role = PlayerRole.at_the_table().get(game=game, user=user)
     except PlayerRole.DoesNotExist as error:
         raise NotAPlayerError from error
 

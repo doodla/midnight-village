@@ -99,7 +99,7 @@ class NightActionView(APIView):
         stage, refusal = _stage_of(request)
         if refusal is not None:
             return refusal
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -153,7 +153,7 @@ class NightAsksView(APIView):
         is_open = body.get("open")
         if type(is_open) is not bool:
             return _bad_request("open must be true or false")
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -335,7 +335,7 @@ class VoteView(APIView):
             return stage_refusal
 
         # Check player membership (403) before delegating to service
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -413,7 +413,7 @@ class ReadyView(APIView):
         if type(asks) is not bool:
             return _bad_request("asks must be true or false")
 
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -470,7 +470,7 @@ class KnockView(APIView):
         if type(player_id) is not int:
             return _bad_request("player_id must be a whole number")
 
-        if not PlayerRole.objects.filter(game=game, user=request.user).exists():
+        if not PlayerRole.at_the_table().filter(game=game, user=request.user).exists():
             return Response(
                 {"detail": "You are not a player in this game."},
                 status=status.HTTP_403_FORBIDDEN,

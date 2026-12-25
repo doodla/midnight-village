@@ -104,7 +104,8 @@ def _in_the_lobby(t: Table, names: list[str]) -> None:
 
 
 def _a_hand(t: Table, names: list[str], seed: int) -> None:
-    """A game to its end board. Every phone drops at the talk, one of them ready."""
+    """A game to its end board. Every phone drops at the talk, one of them ready; one
+    leaves the table there and joins again."""
     t.start_random(seed)
     for name in names:
         t.connect(name)
@@ -121,6 +122,9 @@ def _a_hand(t: Table, names: list[str], seed: int) -> None:
     t.clock.advance(600)
     for name in names:
         t.connect(name)
+    t.call("POST", names[1], LEAVE)
+    t.call("POST", names[1], "/lobbies/{code}/join/")
+    t.connect(names[1])
     t.call("POST", names[0], END_TALK)
     t.call("POST", names[0], REVEAL)
 

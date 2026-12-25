@@ -29,6 +29,7 @@ AT_LENGTH = 32
 
 NO_SEAT = 4004
 TAKEN_OFF = 4010
+LEFT_THE_TABLE = 4012
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -131,14 +132,24 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     async def player_taken_off(self, event):
         """The host took a player off the table (``apps.core.leaving``): their own lines
-        there close. One who has sat down again since keeps theirs."""
+        there close."""
+        await self._gone_from_the_table(event, TAKEN_OFF)
+
+    async def player_left_table(self, event):
+        """A player left the table while its game runs (``apps.core.leaving``): their own
+        lines there close, the other phones' of the same account too."""
+        await self._gone_from_the_table(event, LEFT_THE_TABLE)
+
+    async def _gone_from_the_table(self, event, code: int) -> None:
+        """Close this line, and count it as no drop, if it is of the player ``event``
+        names. One who has sat down again since keeps theirs."""
         user = self.scope["user"]
         if user.id != event["player_id"]:
             return
         if await self._is_seated(event["lobby_code"], user.id):
             return
         self._taken_off = True
-        await self._end(TAKEN_OFF)
+        await self._end(code)
 
     @database_sync_to_async
     def _is_seated(self, code: str, user_id: int) -> bool:

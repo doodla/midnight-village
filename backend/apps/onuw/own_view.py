@@ -81,7 +81,8 @@ def me_body(
 
 
 def views_for(game: Game, all_player_roles: list[PlayerRole]) -> list[dict[str, Any]]:
-    """Every person's own view (practice players have no phone), in seat order:
+    """Every person's own view (practice players have no phone, and who left the
+    table has no line), in seat order:
     the count and the engine state are built once for all of them."""
     shared = {
         "progress": stage_progress(game),
@@ -90,7 +91,7 @@ def views_for(game: Game, all_player_roles: list[PlayerRole]) -> list[dict[str, 
     return [
         me_body(game, pr, all_player_roles, shared)
         for pr in all_player_roles
-        if not is_practice(pr.user)
+        if not (is_practice(pr.user) or pr.has_left)
     ]
 
 

@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from . import (
     after_game,
     again,
+    coming_back,
     keeps_nothing,
     leaving,
     practice,
@@ -219,24 +220,36 @@ class LobbyDetailView(RetrieveAPIView):
 
 class LobbyJoinView(APIView):
     """Join an existing lobby. A guest whose browser keeps nothing may get the seat they
-    had back (``apps.core.take_over``)."""
+    had back (``apps.core.take_over``), and one who left during the game this table plays
+    is let back into it (``apps.core.coming_back``: the answer has ``game`` then)."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request, code):
+        answer = self._join(request, code)
+        if answer is None:
+            answer = self._come_back(request, code)
+        if answer is None:  # that game ended, or another copy of this tap came first
+            answer = self._join(request, code, way_back=False)
+        return answer
+
+    @staticmethod
+    def _me(request):
         # The joining user's row is locked first, so two joins by one user to
         # two tables cannot both pass the one-table check; then the Lobby row,
         # from the checks to the insert, so two joins cannot both take the last
         # seat or the same token. (Lock order: User, then Lobby.) ``no_key``: who
         # holds the Lobby row may write a row that points at this user, which a
         # plain FOR UPDATE stops; each would then wait for the other (a deadlock).
+        people = User.objects.select_for_update(no_key=True)
+        return people.filter(pk=request.user.pk).first()
+
+    def _join(self, request, code, *, way_back=True):
+        """The answer to an ordinary join; None (if ``way_back``) for one who left during
+        the game that runs: nothing is changed and the locks are let go."""
         keeps = keeps_nothing.said(request)
         with transaction.atomic():
-            me = (
-                User.objects.select_for_update(no_key=True)
-                .filter(pk=request.user.pk)
-                .first()
-            )
+            me = self._me(request)
             try:
                 lobby = Lobby.objects.select_for_update().get(code=code)
             except Lobby.DoesNotExist:
@@ -255,6 +268,9 @@ class LobbyJoinView(APIView):
                 )
 
             if lobby.status != Lobby.Status.WAITING:
+                playing = way_back and lobby.status == Lobby.Status.IN_GAME
+                if playing and hooks_for(lobby).may_come_back(lobby, request.user.id):
+                    return None
                 return Response(
                     {
                         "detail": "Lobby is not accepting players.",
@@ -263,32 +279,16 @@ class LobbyJoinView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # One table at a time (tables that opt in): a member of another table
-            # still waiting is pointed at it instead of getting a second seat.
-            other = (
-                other_active_table(request.user.id, lobby.pk)
-                if hooks_for(lobby).shows_table_extras(lobby)
-                else None
-            )
-            if other is not None:
-                return Response(
-                    {
-                        "detail": "You are already at another table.",
-                        "code": "already_at_table",
-                        "lobby_code": other.code,
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
+            elsewhere = self._at_another_table(request, lobby)
+            if elsewhere is not None:
+                return elsewhere
 
             old = take_over.take_seat(lobby, me) if keeps and me else None
             if old is None:
                 try:
                     seat = self._new_seat(lobby, request.user.id)
                 except LobbyFullError:
-                    return Response(
-                        {"detail": "Lobby is full.", "code": "lobby_full"},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
+                    return self._full()
                 if keeps:
                     keeps_nothing.note(lobby, seat)
 
@@ -301,6 +301,52 @@ class LobbyJoinView(APIView):
                 take_over.tell(lobby, old)
 
         return Response(data, status=status.HTTP_200_OK)
+
+    def _come_back(self, request, code):
+        with transaction.atomic():
+            me = self._me(request)
+            lobby = Lobby.objects.filter(code=code).first()
+            if me is None or lobby is None:
+                return None
+            elsewhere = self._at_another_table(request, lobby)
+            if elsewhere is not None:
+                return elsewhere
+            try:
+                back = coming_back.come_back(lobby, me)
+            except LobbyFullError:
+                return self._full()
+            if back is None:
+                return None
+            if keeps_nothing.said(request):
+                keeps_nothing.note(back.lobby, back.seat)
+        return Response(back.body, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _at_another_table(request, lobby):
+        """One table at a time (tables that opt in): a member of another table still
+        waiting is pointed at it instead of getting a second seat."""
+        other = (
+            other_active_table(request.user.id, lobby.pk)
+            if hooks_for(lobby).shows_table_extras(lobby)
+            else None
+        )
+        if other is None:
+            return None
+        return Response(
+            {
+                "detail": "You are already at another table.",
+                "code": "already_at_table",
+                "lobby_code": other.code,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    @staticmethod
+    def _full():
+        return Response(
+            {"detail": "Lobby is full.", "code": "lobby_full"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     @staticmethod
     def _new_seat(lobby: Lobby, user_id: int) -> LobbyMember:
@@ -319,6 +365,7 @@ class LobbyLeaveView(APIView):
     Of two copies of one tap the later finds what a late one finds, 400
     ``not_in_lobby`` or 404. One held up past a deal (``apps.core.after_game``) is 409
     ``game_dealt``; past a new stay, by the ``joined_at`` it may carry, ``not_in_lobby``.
+    Except for the owner it works while a game runs: the game goes on without them.
     """
 
     permission_classes = [IsAuthenticated]

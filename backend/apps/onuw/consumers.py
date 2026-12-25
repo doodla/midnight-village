@@ -1,6 +1,7 @@
 """ONUW game WebSocket consumer."""
 
 import asyncio
+import contextlib
 import logging
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -9,7 +10,7 @@ from django.core.exceptions import ValidationError
 
 from channels.db import database_sync_to_async
 
-from apps.core.consumers import TidyStep, TolerantJsonWebsocketConsumer
+from apps.core.consumers import NO_SEAT, TidyStep, TolerantJsonWebsocketConsumer
 
 from . import groups, presence
 
@@ -63,9 +64,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        is_player = await self._is_player(self.game_id, user.id)
-        if not is_player:
-            await self.close(code=4003)
+        refused = await self._refusal(self.game_id, user.id)
+        if refused is not None:
+            await self.close(code=refused)
             return
 
         self.user_id = user.id
@@ -86,7 +87,11 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
         # accept, so the group already includes this client and it hears its
         # own "connected" event.
         self._presence_counted = True
-        view, results = await self._register_presence()
+        opening = await self._register_presence()
+        if opening is None:
+            await self._end(NO_SEAT)
+            return
+        view, results = opening
         # Before the first beat: its token would send a phone that is behind to
         # read ``/me/`` over HTTP, which may hang on the line that just died.
         if view is not None:
@@ -145,14 +150,14 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
 
     async def progress(self, event):
         """Broadcast: how many players have locked in / are ready, and who is still
-        pending and who left (absent from an event a previous build sent)."""
+        pending, who is gone and who of them left the table (keys an event may lack)."""
         message = {
             "type": "progress",
             "stage": event["stage"],
             "done": event["done"],
             "needed": event["needed"],
         }
-        for key in ("pending", "gone"):
+        for key in ("pending", "gone", "left"):
             if key in event:
                 message[key] = event[key]
         await self.send_json(message)
@@ -241,16 +246,23 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     # ── Helpers ─────────────────────────────────────────────────────────────
 
     @database_sync_to_async
-    def _register_presence(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    def _register_presence(
+        self,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None] | None:
         """Count this socket. Returns what a phone behind the table is sent first: the
-        player's own view (``_view_at_opening``) and, at the end, the results."""
+        player's own view (``_view_at_opening``) and, at the end, the results; or None
+        when they left the table as this socket was opening."""
         from . import beat, game_presence
 
         # The token is read first: a read that fails leaves nothing counted.
         self._beat_token = beat.token(self.game_id)
-        if game_presence.register_connection(
-            self.game_id, self.user_id, self.channel_name
-        ):
+        try:
+            came_back = game_presence.register_connection(
+                self.game_id, self.user_id, self.channel_name
+            )
+        except game_presence.NoSeatError:
+            return None
+        if came_back:
             _host_presence(self.game_id, self.user_id, True)
         read = self._view_at_opening()
         if read is None:
@@ -347,9 +359,11 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
                 presence.ensure_check_timer("game", self.game_id, self.user_id)
                 token = found.token
             else:
-                came_back = game_presence.register_connection(
-                    self.game_id, self.user_id, self.channel_name
-                )
+                # One who left the table is not back: the leave closes this line.
+                with contextlib.suppress(game_presence.NoSeatError):
+                    came_back = game_presence.register_connection(
+                        self.game_id, self.user_id, self.channel_name
+                    )
                 token = beat.token(self.game_id)
             if token is not None:
                 self._beat_token = token
@@ -361,10 +375,15 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             timers.release_connections()
 
     @database_sync_to_async
-    def _is_player(self, game_id, user_id):
+    def _refusal(self, game_id: Any, user_id: int) -> int | None:
+        """The code that closes a line to somebody else's game, or to one this player
+        left the table of; None lets it in."""
         from .models import PlayerRole
 
         try:
-            return PlayerRole.objects.filter(game_id=game_id, user_id=user_id).exists()
+            player = PlayerRole.objects.filter(game_id=game_id, user_id=user_id).first()
         except ValidationError:  # no id a game can have: an unknown game
-            return False
+            player = None
+        if player is None:
+            return 4003
+        return NO_SEAT if player.has_left else None

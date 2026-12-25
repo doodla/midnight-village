@@ -305,6 +305,14 @@
       "publishes": 0,
       "own_views": 0
     },
+    "POST /lobbies/{code}/join/ [vote]": {
+      "queries": 40,
+      "lock_span": 5,
+      "sends": 3,
+      "redis_trips": 6,
+      "publishes": 1,
+      "own_views": 0
+    },
     "POST /lobbies/{code}/join/ [waiting]": {
       "queries": 19,
       "lock_span": 17,
@@ -314,18 +322,18 @@
       "own_views": 0
     },
     "POST /lobbies/{code}/leave/ [vote]": {
-      "queries": 19,
-      "lock_span": 17,
-      "sends": 2,
-      "redis_trips": 4,
+      "queries": 31,
+      "lock_span": 3,
+      "sends": 6,
+      "redis_trips": 10,
       "publishes": 0,
       "own_views": 0
     },
     "POST /lobbies/{code}/leave/ naming its game [vote]": {
-      "queries": 20,
-      "lock_span": 18,
-      "sends": 2,
-      "redis_trips": 4,
+      "queries": 34,
+      "lock_span": 4,
+      "sends": 6,
+      "redis_trips": 10,
       "publishes": 0,
       "own_views": 0
     },

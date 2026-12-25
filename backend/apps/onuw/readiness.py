@@ -140,10 +140,11 @@ def _progress(
     is_done: Callable[[PlayerRole], bool],
     prs: list[PlayerRole] | None = None,
 ) -> dict[str, Any]:
-    """``{"stage", "done", "needed", "pending", "gone"}``: ``needed`` is the players not
-    gone past the grace period, ``done`` how many of them ``is_done``, ``pending`` the
-    ids of the others in seat order, practice players left out, ``gone`` the ids of
-    those who left (past the grace) in seat order. Everyone looks, readies and votes,
+    """``{"stage", "done", "needed", "pending", "gone"}``, and ``"left"`` when somebody
+    did: ``needed`` is the players not gone, ``done`` how many of them ``is_done``,
+    ``pending`` the ids of the others in seat order, practice players left out, ``gone``
+    the ids of those no longer waited for in seat order, ``left`` those of them with no
+    seat at the table any more. Everyone looks, readies and votes,
     so who is pending tells nothing of a card or a vote, and leaving is seen by the
     whole table; the night has no progress at all. ``prs``: the game's rows as ``_player_roles`` read them (seat
     order, ``user`` loaded), when the caller has."""
@@ -153,6 +154,7 @@ def _progress(
     now = timezone.now()
     gone = {pr.user_id for pr in prs if _is_gone(game, pr, grace, now)}
     present = [pr for pr in prs if pr.user_id not in gone]
+    left = [pr.user_id for pr in prs if pr.has_left]
     return {
         "stage": stage,
         "done": sum(1 for pr in present if is_done(pr)),
@@ -161,6 +163,7 @@ def _progress(
             pr.user_id for pr in present if not is_done(pr) and not is_practice(pr.user)
         ],
         "gone": [pr.user_id for pr in prs if pr.user_id in gone],
+        **({"left": left} if left else {}),
     }
 
 
@@ -278,7 +281,10 @@ def _seconds_disconnected(game: Game, pr: PlayerRole, now: Any) -> float | None:
 
 
 def _is_gone(game: Game, pr: PlayerRole, grace: int, now: Any) -> bool:
-    """True once the player has been disconnected for at least the grace period."""
+    """True once the player has been disconnected for at least the grace period, and
+    for one who left the table at once, whatever the grace period is."""
+    if pr.has_left:
+        return True
     if grace <= 0:
         return False
     away = _seconds_disconnected(game, pr, now)

@@ -1,7 +1,7 @@
 """The host takes a friend off the table, a Leave of an older stay, and the refusals.
 
-One three-player table, recorded after every other table (``record_all`` calls it last),
-so no earlier sample's ids, codes or clocks move.
+One three-player table, recorded after the tables before it (``record_all``), so no
+earlier sample's ids, codes or clocks move.
 """
 
 from __future__ import annotations

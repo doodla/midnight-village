@@ -6,7 +6,8 @@ timers, and must not import any game app. A game app registers a ``GameHooks``
 for its ``game_type`` (from ``AppConfig.ready``); core asks the hooks for the few
 things only the game knows: whether its settings are valid, which socket group
 the lobby's newest game listens on, who is connected to that game, and whether
-that game is over, and which game (if any) a member plays in.
+that game is over, which game (if any) a member plays in, and their seat in it while it
+runs (``SeatInPlay``).
 """
 
 from __future__ import annotations
@@ -25,6 +26,28 @@ class EndBoard:
     game_id: str
     group: str
     players: frozenset[int]
+
+
+class SeatInPlay:
+    """One player's seat in the game a table plays now, its rows locked until the
+    caller's transaction ends (``GameHooks.seat_in_play``)."""
+
+    is_left: bool
+    """Whether they left the table during this game and are not back."""
+    token: str
+    """Their sign in this game ("" for a game dealt before signs)."""
+
+    def leave(self) -> None:
+        """They left the table: the game stops waiting for them, and tells it."""
+        raise NotImplementedError
+
+    def go_on(self) -> None:
+        """End the stage if it waits for nobody any more, or tell the new count."""
+        raise NotImplementedError
+
+    def take_again(self) -> None:
+        """They sit at the table again: the game waits for them again."""
+        raise NotImplementedError
 
 
 class GameHooks:
@@ -133,10 +156,22 @@ class GameHooks:
         return self.played_user_ids(lobby, username_prefix)
 
     def forget_sockets(self, lobby, user_id: int) -> list[str]:
-        """The user was taken off the table: forget their sockets on its games, quietly,
-        so that those closing next are no drop. Returns the groups of the games they had
-        one on. The caller holds the Lobby row and no game of the table is running."""
+        """The user went from the table and their lines are closed: forget their sockets
+        on its games, quietly, so that those closing next are no drop. Returns the groups
+        of the games they had one on. The caller holds the Lobby row, and before it the
+        game that runs, if one does (``seat_in_play``)."""
         return []
+
+    def seat_in_play(self, lobby, user_id: int) -> SeatInPlay | None:
+        """The user's seat in the game this table plays now, locked; None if no game runs
+        or they are not in it. Asked BEFORE the caller locks the Lobby row: whatever
+        happens in a game locks the game first."""
+        return None
+
+    def may_come_back(self, lobby, user_id: int) -> bool:
+        """Whether the user left this table during the game that still runs. Asked under
+        the Lobby lock, with no lock on the game."""
+        return False
 
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         """Whether the user was dealt into a game that still runs, at any table active
