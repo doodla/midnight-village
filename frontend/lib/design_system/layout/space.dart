@@ -329,10 +329,15 @@ abstract final class Motion {
   static const reshape = Duration(milliseconds: 100);
   static const wordsTurn = Duration(milliseconds: 40);
 
-  /// How long a new screen's foot takes no press (`FootGuard`): a hand on its
-  /// way to the last screen's button needs this long to see it has gone.
+  /// How long a new screen takes no press where the last had a button
+  /// (`FootGuard`): a hand on its way there needs this long to see it has gone.
   /// Nothing waits for it.
   static const footWakes = Duration(milliseconds: 500);
+
+  /// How long a turn that opens ticks no card for a tap (`FootGuard`): the
+  /// finger was on its way before there was a card to choose. Nothing waits
+  /// for it, and nothing looks shut.
+  static const turnWakes = Duration(milliseconds: 300);
 
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its

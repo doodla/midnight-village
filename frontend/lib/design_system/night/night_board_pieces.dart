@@ -8,6 +8,8 @@ part of 'night_board.dart';
 mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
   abstract List<NightPick> _picks;
+  bool get _chosen;
+  bool get _onItsWay;
   bool get _opened;
   bool get _peeked;
   bool get _asksToLook;
@@ -19,6 +21,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _putAway();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
+  Widget _ticks(Widget card);
 
   /// The own card's place on the board.
   final _mine = GlobalKey();
@@ -284,31 +287,37 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         : Container(padding: padding, decoration: plain, child: child),
   );
 
+  /// The picks are still the player's to change.
+  bool get _picking => !widget.prompt.sleeps && !_chosen && !_onItsWay;
+
   /// A card that cannot join the pick being made sits dimmed (a sleeper's
   /// board has no pick to make: nothing dims).
   bool _dims(NightPick pick) =>
       !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks);
 
   /// A dimmed card says to a screen reader that a tap still switches the
-  /// pick: dimmed here is not switched off.
-  String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
+  /// pick: dimmed here is not switched off. After Choose it does not.
+  String? _hint(NightPick pick) =>
+      _picking && _dims(pick) ? NightCopy.switchesPick : null;
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
     return _fidget(
       pick,
-      FaceDownCard(
-        size: FaceDownSize.board,
-        cardWidth: layout.cardWidth,
-        nameSize: layout.nameSize,
-        nameHeight: layout.nameHeight,
-        owner: seat.token,
-        ownerName: seat.name,
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
-        semanticLabel: seat.name,
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+      _ticks(
+        FaceDownCard(
+          size: FaceDownSize.board,
+          cardWidth: layout.cardWidth,
+          nameSize: layout.nameSize,
+          nameHeight: layout.nameHeight,
+          owner: seat.token,
+          ownerName: seat.name,
+          selected: _picks.contains(pick),
+          dimmed: _dims(pick),
+          semanticLabel: seat.name,
+          semanticHint: _hint(pick),
+          onTap: () => _tap(pick),
+        ),
       ),
     );
   }
@@ -317,17 +326,19 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     final pick = CenterPick(index);
     return _fidget(
       pick,
-      FaceDownCard(
-        size: FaceDownSize.board,
-        cardWidth: layout.bandCard,
-        caption: centerName(index),
-        tilt: Tilt.scatter(index),
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
-        tapExtra: BoardLayout.bandPadding,
-        semanticLabel: centerName(index),
-        semanticHint: _hint(pick),
-        onTap: () => _tap(pick),
+      _ticks(
+        FaceDownCard(
+          size: FaceDownSize.board,
+          cardWidth: layout.bandCard,
+          caption: centerName(index),
+          tilt: Tilt.scatter(index),
+          selected: _picks.contains(pick),
+          dimmed: _dims(pick),
+          tapExtra: BoardLayout.bandPadding,
+          semanticLabel: centerName(index),
+          semanticHint: _hint(pick),
+          onTap: () => _tap(pick),
+        ),
       ),
     );
   }
@@ -355,37 +366,39 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       faceKey: widget.link?.face,
       onRevealChanged: _shows,
       // The place presses under a finger on it; on the card, the card alone.
-      cover: (teaching) => Pressable(
-        builder: (context, press, child) => GestureDetector(
-          onTap: pick,
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          child: PaperCard(
-            // Level with the strip's cards, which sit under its label.
-            padding: padding.copyWith(
-              top: padding.top + layout.labelRoom,
-              bottom: 0,
+      cover: (teaching) => _ticks(
+        Pressable(
+          builder: (context, press, child) => GestureDetector(
+            onTap: pick,
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            child: PaperCard(
+              // Level with the strip's cards, which sit under its label.
+              padding: padding.copyWith(
+                top: padding.top + layout.labelRoom,
+                bottom: 0,
+              ),
+              press: press,
+              child: child!,
             ),
-            press: press,
-            child: child!,
           ),
-        ),
-        child: SizedBox(
-          width: layout.bandCell,
-          child: wave(
-            _fidget(
-              const SelfPick(),
-              OwnNightCard(
-                cardWidth: layout.bandCard,
-                nameSize: layout.nameSize,
-                nameHeight: layout.youNameHeight,
-                tapExtra: BoardLayout.bandPadding,
-                owner: seat.token,
-                selected: _picks.contains(const SelfPick()),
-                teaching: teaching,
-                asks: _asksToLook,
-                lifts: _lifts,
-                onTap: pick,
+          child: SizedBox(
+            width: layout.bandCell,
+            child: wave(
+              _fidget(
+                const SelfPick(),
+                OwnNightCard(
+                  cardWidth: layout.bandCard,
+                  nameSize: layout.nameSize,
+                  nameHeight: layout.youNameHeight,
+                  tapExtra: BoardLayout.bandPadding,
+                  owner: seat.token,
+                  selected: _picks.contains(const SelfPick()),
+                  teaching: teaching,
+                  asks: _asksToLook,
+                  lifts: _lifts,
+                  onTap: pick,
+                ),
               ),
             ),
           ),
@@ -395,6 +408,18 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     return ChangePart(
       name: _bandPart(layout),
       child: KeyedSubtree(key: _mine, child: hold),
+    );
+  }
+
+  /// A table of three has two cards a row as wide as the phone allows, and on a
+  /// tall phone air to spare: the village strip takes some of it (it is only a
+  /// picture; nothing a neighbour could read moves).
+  double _stripExtra(BuildContext context) {
+    if (widget.seats.length != NightBoard.smallTable) return 0;
+    final height = MediaQuery.sizeOf(context).height;
+    return ((height - NightBoard.tallPhone) * NightBoard.stripShare).clamp(
+      0.0,
+      NightBoard.stripMost,
     );
   }
 }

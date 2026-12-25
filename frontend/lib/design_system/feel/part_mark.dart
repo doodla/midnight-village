@@ -66,13 +66,13 @@ class RenderPartMark extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _roll?._marks.add(this);
-    _guard?.feet++;
+    _guard?.feet.add(this);
   }
 
   @override
   void detach() {
     _roll?._marks.remove(this);
-    _guard?.feet--;
+    _guard?.feet.remove(this);
     super.detach();
   }
 
@@ -82,22 +82,17 @@ class RenderPartMark extends RenderProxyBox {
       return super.hitTest(result, position: position);
     }
     if (!size.contains(position)) return false;
-    result.add(_LetGo(this, position));
+    result.add(LetGo(this, position));
     return true;
   }
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is _LetGo && event is PointerDownEvent) _guard?.drop(event);
+    if (entry is LetGo && event is PointerDownEvent) _guard?.drop(event);
   }
 
   @override
   void paint(PaintingContext context, Offset offset) {
     if (!(_roll?.apart?.call(this) ?? false)) super.paint(context, offset);
   }
-}
-
-/// A finger landing on a foot asleep.
-class _LetGo extends BoxHitTestEntry {
-  _LetGo(super.target, super.localPosition);
 }

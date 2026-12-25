@@ -102,6 +102,7 @@ touch the thing its rule is about.
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
+  A night card's tap (`PickRequest`) is the silent one: only the newest matters, it comes to rest, Choose never waits for it.
   **A Leave or a Play again says which game it was tapped at (`MeantFor`, taken once at the tap, carried by every copy),
   and one that lands after the next deal is dropped without a word (`game_dealt`).**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only

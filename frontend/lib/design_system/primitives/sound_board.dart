@@ -189,6 +189,7 @@ class SoundHorn extends StatelessWidget {
     excludeSemantics: true,
     onTap: onTap,
     child: Pressable(
+      always: true,
       builder: (context, press, _) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

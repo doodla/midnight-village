@@ -4,9 +4,13 @@ import 'dart:math';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
+import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/features/game/data/stage_requests.dart';
 import 'package:midnight_village/features/game/presentation/outbox.dart';
 import 'package:midnight_village/features/game/presentation/tap_sending.dart';
+
+import '../../../helpers/contract/contract_samples.dart';
 
 // One tap, sent until the server has it: when it goes again, and when it is
 // lost. No server and no clock of the machine's.
@@ -258,4 +262,122 @@ void main() {
       });
     });
   }
+
+  // A phone forgotten on the night board, for hours.
+  group('a tapped card nobody comes back to', () {
+    final pick = PickRequest.of(
+      ChoosePrompt.fromMe(
+        ContractSamples.map('http/game/me_choose_prompt_seer'),
+      ),
+      const [CenterPick(0)],
+    );
+    const hours = Duration(hours: 6);
+
+    tapped('no answer at all: it is sent no more once it would have been '
+        'called lost, and no timer is left', (tap, time) {
+      for (var copy = 0; time.elapsed < _timing.lostAfter; copy++) {
+        tap.answer(copy, _noAnswer);
+        time.elapse(_timing.retryAfter(copy));
+        if (tap.out.length <= copy + 1) break;
+      }
+      for (final copy in tap.out.where((copy) => !copy.isCompleted)) {
+        copy.complete(_noAnswer);
+      }
+      time.flushMicrotasks();
+      time.elapse(_timing.maxRetry);
+      for (final copy in tap.out.where((copy) => !copy.isCompleted)) {
+        copy.complete(_noAnswer);
+      }
+      time.flushMicrotasks();
+      final sent = tap.sentAt.length;
+      time.elapse(hours);
+      expect(tap.sentAt, hasLength(sent));
+      expect(sent, lessThan(8));
+      expect(time.pendingTimers, isEmpty);
+    }, request: pick);
+
+    tapped('the server heard every 5 s while the tap hangs: not one copy for '
+        'each', (tap, time) {
+      for (var i = 0; i < hours.inSeconds ~/ 5; i++) {
+        time.elapse(const Duration(seconds: 5));
+        tap.sending.heard();
+        time.flushMicrotasks();
+      }
+      expect(tap.sentAt.length, lessThan(5));
+    }, request: pick);
+
+    tapped('errors of the server end the backoff; the next time it is heard '
+        'one more copy goes, and lands', (tap, time) {
+      for (var i = 0; i < 3; i++) {
+        tap.answer(i, _serverError);
+        time.elapse(_timing.retryAfter(i));
+      }
+      time.elapse(const Duration(minutes: 1));
+      expect(tap.sentAt, hasLength(3), reason: 'no timer sends it');
+      tap.sending.heard();
+      time.flushMicrotasks();
+      expect(tap.sentAt, hasLength(4));
+      tap.answer(3, _taken);
+      expect(tap.answers, [_taken]);
+    }, request: pick);
+
+    tapped('no answer for a while, then the server heard: one more copy goes, '
+        'and lands', (tap, time) {
+      while (!tap.sending.wasLost) {
+        if (!tap.out.last.isCompleted) {
+          tap.answer(tap.out.length - 1, _noAnswer);
+        }
+        time.elapse(const Duration(milliseconds: 500));
+      }
+      // The retry already set when it was lost is the last by a timer.
+      time.elapse(const Duration(minutes: 1));
+      if (!tap.out.last.isCompleted) {
+        tap.answer(tap.out.length - 1, _noAnswer);
+      }
+      final sent = tap.sentAt.length;
+      time.elapse(const Duration(minutes: 1));
+      expect(tap.sentAt, hasLength(sent), reason: 'no timer sends it');
+      tap.sending.heard();
+      time.flushMicrotasks();
+      expect(tap.sentAt, hasLength(sent + 1));
+      tap.answer(sent, _taken);
+      expect(tap.answers, [_taken]);
+    }, request: pick);
+
+    tapped('a server heard every 5 s that fails every copy: a bounded number, '
+        'then none', (tap, time) {
+      for (var i = 0; i < hours.inSeconds ~/ 5; i++) {
+        if (!tap.out.last.isCompleted) {
+          tap.answer(tap.out.length - 1, _serverError);
+        }
+        time.elapse(const Duration(seconds: 5));
+        tap.sending.heard();
+        time.flushMicrotasks();
+      }
+      expect(tap.sentAt, hasLength(TapSending.mostPicks));
+    }, request: pick);
+
+    tapped('the line coming and going all night: a bounded number of copies, '
+        'then none', (tap, time) {
+      for (var i = 0; i < hours.inMinutes; i++) {
+        for (final copy in tap.out.where((copy) => !copy.isCompleted)) {
+          copy.complete(_noAnswer);
+        }
+        time.elapse(const Duration(minutes: 1));
+        tap.sending.lineIsBack(sure: true);
+        time.flushMicrotasks();
+      }
+      expect(tap.sentAt.length, TapSending.mostPicks);
+    }, request: pick);
+
+    tapped('the line back after a long silence: it goes again', (tap, time) {
+      time.elapse(const Duration(minutes: 2));
+      final sent = tap.sentAt.length;
+      tap.sending.lineIsBack(sure: true);
+      time.flushMicrotasks();
+      expect(tap.sentAt, hasLength(sent + 1));
+      tap.answer(sent, _taken);
+      expect(tap.answers, [_taken]);
+    }, request: pick);
+  });
 }

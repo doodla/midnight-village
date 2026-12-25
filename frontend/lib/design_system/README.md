@@ -84,8 +84,9 @@ its line out.
 
 - A change of screen is declared once, a `PhaseChange` (`frontend/lib/design_system/feel/phase_change.dart`); the shell plays it
   (`SceneSwitcher`, `CardFlight`); a screen never times its own arrival. The game's: `TableChanges`; any other is the crossfade.
-- Nothing in a change waits: the arriving screen takes every touch from its first frame (its foot: `FootGuard`); a touch
-  settles the change and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
+- Nothing in a change waits: the arriving screen takes every touch from its first frame (`FootGuard`: not its foot, nor a
+  tap that would tick a card as a night turn opens); a touch settles the change and is that control's press.
+  Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).

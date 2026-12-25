@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../faces/face_content.dart';
+import 'night_pick.dart';
 import 'pick_rule.dart';
 
 /// This phone's turn on the night board, read from `/me/` during a night
@@ -23,6 +24,7 @@ class ChoosePrompt {
     required this.choosesLeft,
     required this.maxChooses,
     required this.maxPicks,
+    this.picks,
   });
 
   /// `/me/` with an `action_prompt`. Strict: every key the server always
@@ -43,6 +45,13 @@ class ChoosePrompt {
       choosesLeft: prompt['chooses_left'] as int,
       maxChooses: prompt['max_chooses'] as int,
       maxPicks: prompt['max_picks'] as int,
+      picks: switch (prompt['picks']) {
+        final List<dynamic> picks => List.unmodifiable([
+          for (final pick in picks.cast<Map<String, dynamic>>())
+            NightPick.fromJson(pick),
+        ]),
+        _ => null,
+      },
     );
   }
 
@@ -73,6 +82,11 @@ class ChoosePrompt {
   /// The most picks one choose carries.
   final int maxPicks;
 
+  /// The cards tapped in this turn and not confirmed, in tap order: they
+  /// count when its time runs out. Empty: none; null: a server that does not
+  /// count them.
+  final List<NightPick>? picks;
+
   /// Which choose of the stage the board is on: the server's count while one
   /// is left to send ([chosen]), else the last one sent. It changes only when
   /// the server arms a new turn (the Doppelganger's follow-up), never when a
@@ -96,16 +110,47 @@ class ChoosePrompt {
   /// This prompt as it is once this phone has sent this turn's choose: what
   /// the app shows from the tap on, until a `/me/` fetched after the answer
   /// says what the server holds.
-  ChoosePrompt get afterChoose => used
-      ? this
-      : ChoosePrompt._(
-          stage: stage,
-          window: window,
-          kind: kind,
-          rule: rule,
-          chosen: chosen + 1,
-          choosesLeft: 0,
-          maxChooses: maxChooses,
-          maxPicks: maxPicks,
-        );
+  ChoosePrompt get afterChoose =>
+      used ? this : _with(chosen: chosen + 1, choosesLeft: 0);
+
+  ChoosePrompt withPicks(List<NightPick> picks) => _with(picks: picks);
+
+  ChoosePrompt _with({int? chosen, int? choosesLeft, List<NightPick>? picks}) =>
+      ChoosePrompt._(
+        stage: stage,
+        window: window,
+        kind: kind,
+        rule: rule,
+        chosen: chosen ?? this.chosen,
+        choosesLeft: choosesLeft ?? this.choosesLeft,
+        maxChooses: maxChooses,
+        maxPicks: maxPicks,
+        picks: picks ?? this.picks,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChoosePrompt &&
+      other.stage == stage &&
+      other.window == window &&
+      other.kind == kind &&
+      other.rule == rule &&
+      other.chosen == chosen &&
+      other.choosesLeft == choosesLeft &&
+      other.maxChooses == maxChooses &&
+      other.maxPicks == maxPicks &&
+      listEquals(other.picks, picks);
+
+  @override
+  int get hashCode => Object.hash(
+    stage,
+    window,
+    kind,
+    rule,
+    chosen,
+    choosesLeft,
+    maxChooses,
+    maxPicks,
+    picks == null ? null : Object.hashAll(picks!),
+  );
 }

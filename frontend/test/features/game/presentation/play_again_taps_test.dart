@@ -37,6 +37,7 @@ Future<(ShellSetup, Offset)> _atTheEnd(
     resultsMeFor(recordedResults('results'), viewer: viewer, host: 'Ana'),
     learned: Cue.values.toSet(),
     disableAnimations: still,
+    upright: true,
     before: (s) => s.answerResults(recordedResults('results')),
   );
   await s.settle(tester);
@@ -103,6 +104,36 @@ void main() {
       });
     }
 
+    for (final (answered, after) in [
+      for (final answered in [300, 400, 700]) ...[
+        (answered, 0),
+        (answered, 150),
+      ],
+    ]) {
+      testWidgets('Play again answered after $answered ms, a second press '
+          '$after ms after the lobby is there starts no game$how', (
+        tester,
+      ) async {
+        final (s, at) = await _atTheEnd(tester, viewer: 'Ana', still: still);
+        final answer = s.http.hold(
+          method: 'POST',
+          path: '/lobbies/${s.me['lobby_code']}/play-again/',
+        );
+        await pressAtLikeAFinger(tester, at);
+        await tester.pump(_ms * answered);
+        _backAtTheTable(s, host: true);
+        answer.releaseAll();
+        await _toTheLobby(tester);
+        await tester.pump(fingerFrame);
+        await tester.pump(_ms * after);
+        await pressAtLikeAFinger(tester, at);
+        await s.settle(tester);
+        expect(_playedAgain(s), 1);
+        expect(_starts(s), 0);
+        await s.close(tester);
+      });
+    }
+
     testWidgets('a moment on, the host\'s tap there is Start$how', (
       tester,
     ) async {
@@ -133,5 +164,24 @@ void main() {
         await s.close(tester);
       });
     }
+
+    testWidgets('a guest\'s finger down on Leave as the host plays again '
+        'does not leave on its lift$how', (tester) async {
+      final (s, _) = await _atTheEnd(tester, viewer: 'Ben', still: still);
+      final leave = find.descendant(
+        of: find.byType(EndBoardView),
+        matching: find.text(EndCopy.leave),
+      );
+      final finger = await tester.startGesture(tester.getCenter(leave.last));
+      await tester.pump(_ms * 100);
+      _backAtTheTable(s, host: false);
+      s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+      await _toTheLobby(tester);
+      await finger.up();
+      await s.settle(tester);
+      expect(s.http.requests.where((r) => r.path.endsWith('/leave/')), isEmpty);
+      expect(s.screenOn(tester), AppScreen.table);
+      await s.close(tester);
+    });
   }
 }

@@ -100,6 +100,8 @@ void main() {
   ) async {
     final (s, _) = await _voting(tester);
     await _voteEnds(tester, s);
+    // The first picture that shows any of it.
+    await tester.pump(fingerFrame);
     await tester.pump(_ms * 520);
     expect(_revealing(tester), isTrue);
     s.http.answer(

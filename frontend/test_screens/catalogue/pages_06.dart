@@ -194,9 +194,13 @@ final _pages06 = <ScreenEntry>[
     // The second turn at 0, a choice still owed.
     '-moment-left': pumpMomentLeft,
     '-moment-left-one-of-two': pumpMomentLeftOneOfTwo,
+    '-moment-left-seer-one-center': pumpMomentLeftSeerCenter,
     '-moment-left-picked': pumpMomentLeftPicked,
     '-moment-left-sleeper': pumpMomentLeftSleeper,
     '-moment-left-10-long': pumpMomentLeftTenLong,
     '-moment-left-10-long-x2': const _AtText(2, pumpMomentLeftTenLong),
+    '-card-counts': pumpCardCounts,
+    '-cards-count-10-long': pumpCardsCountTenLong,
+    '-cards-count-10-long-x2': const _AtText(2, pumpCardsCountTenLong),
   }),
 ];

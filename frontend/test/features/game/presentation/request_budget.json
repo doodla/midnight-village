@@ -343,6 +343,9 @@
         "tap ready (look)": {
           "POST ready": 1
         },
+        "tap card": {
+          "POST pick": 1
+        },
         "tap choose": {
           "POST action": 1
         },
@@ -366,6 +369,7 @@
         "GET /me/table/": 2,
         "GET me": 2,
         "POST ready": 2,
+        "POST pick": 1,
         "POST action": 1,
         "POST seen": 1,
         "POST vote": 2,
@@ -381,6 +385,9 @@
         "tap ready (look)": {
           "POST ready": 1
         },
+        "tap card": {
+          "POST pick": 1
+        },
         "tap choose": {
           "POST action": 1
         },
@@ -401,6 +408,7 @@
         "GET /me/table/": 2,
         "GET me": 2,
         "POST ready": 2,
+        "POST pick": 1,
         "POST action": 1,
         "POST seen": 1,
         "POST vote": 2
@@ -415,6 +423,9 @@
         "tap ready (look)": {
           "POST ready": 1
         },
+        "tap card": {
+          "POST pick": 2
+        },
         "tap choose": {
           "POST action": 1
         },
@@ -435,6 +446,7 @@
         "GET /me/table/": 2,
         "GET me": 2,
         "POST ready": 2,
+        "POST pick": 2,
         "POST action": 1,
         "POST seen": 1,
         "POST vote": 2

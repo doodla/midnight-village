@@ -360,6 +360,30 @@ void main() {
       handle.dispose();
     });
 
+    for (final (how, answer) in [
+      ('on its way', () => Completer<ChooseAnswer>().future),
+      ('taken', () async => ChooseAnswer.taken),
+    ]) {
+      testWidgets('after Choose ($how) no card says that a tap switches the '
+          'pick: it does not', (tester) async {
+        final handle = tester.ensureSemantics();
+        final board = BoardHarness.of(Viewer.seer, answer: answer);
+        await board.pump(tester);
+        await tapCard(tester, ben.name);
+        expect(
+          tester.getSemantics(card(cleo.name)).hint,
+          NightCopy.switchesPick,
+        );
+        await _choose(tester);
+        final still = dimmed(tester);
+        expect(still, contains(cleo.name));
+        for (final caption in still) {
+          expect(tester.getSemantics(card(caption)).hint, isEmpty);
+        }
+        handle.dispose();
+      });
+    }
+
     testWidgets('names and captions stay in full ink: only the card back '
         'and its token dim', (tester) async {
       final board = await open(tester, Viewer.robber);

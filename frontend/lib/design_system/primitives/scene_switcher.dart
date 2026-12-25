@@ -43,8 +43,8 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// - A touch during the change, or the next change, settles it at once; the
 ///   touch is the press of what it lands on, now drawn whole. The next change
 ///   plays from the settled screen.
-/// - The arriving screen's foot takes no press meant for the last one's
-///   ([FootGuard]).
+/// - The arriving screen takes no press meant for the last one's buttons
+///   ([FootGuard]), and a press still down as its screen goes is let go.
 /// - Reduce motion ([Motion.within]): a cut.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
@@ -202,6 +202,19 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
     if (done) setState(_settle);
   }
 
+  /// Whether the arriving screen's foot is drawn whole now: one that takes
+  /// the last one's outline is from the start.
+  bool _footStands() {
+    final run = _run;
+    if (run == null || run.back) return true;
+    final foot = run.change.runs(const [
+      ScreenPart.foot,
+    ], leaving: false).single;
+    return foot == null ||
+        foot.beat.reshape ||
+        run.controller.value >= foot.end;
+  }
+
   void _touched() {
     if (_run != null) setState(_settle);
   }
@@ -209,10 +222,15 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   @override
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
+    if (old.stage != widget.stage) _foot.gone();
     // A waiting frame has nothing a hand was on its way to: what lands on it
     // is still the change that brought the frame.
     if (old.stage != widget.stage && !old.held) {
-      _foot.arrive(byHand: widget.byHand?.call(old.stage, widget.stage));
+      _foot.turn.arrives();
+      _foot.arrive(
+        byHand: widget.byHand?.call(old.stage, widget.stage),
+        footStands: _footStands,
+      );
     }
     final run = _run;
     if (old.held && !widget.held && _lands(old)) return;

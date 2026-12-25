@@ -120,6 +120,40 @@ final class ChooseRequest extends StageRequest {
   };
 }
 
+/// The same address, a `pick`: the cards as they stand after a tap, whole or
+/// not, for the turn's end to take if nothing is confirmed. The one asked last
+/// stands (contract, section 9).
+final class PickRequest extends StageRequest {
+  PickRequest.of(ChoosePrompt prompt, List<NightPick> picks)
+    : stage = prompt.stage,
+      chosen = prompt.chosen,
+      picks = List.unmodifiable(picks);
+
+  @override
+  final String stage;
+
+  final int chosen;
+  final List<NightPick> picks;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'action_type': 'pick',
+    'picks': [for (final pick in picks) pick.toJson()],
+    'stage': stage,
+    'chosen': chosen,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is PickRequest &&
+      other.stage == stage &&
+      other.chosen == chosen &&
+      listEquals(other.picks, picks);
+
+  @override
+  int get hashCode => Object.hash(stage, chosen, Object.hashAll(picks));
+}
+
 /// `POST .../ready/`: "I've looked at my card" (the look, true only) or
 /// "ready to vote" (the talk, a toggle).
 final class ReadyRequest extends StageRequest {

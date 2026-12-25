@@ -7,8 +7,9 @@ import '../domain/game_me.dart';
 /// [Outbox]: at most one request of a kind in flight, in tap order.
 ///
 /// A pick and a lock share the vote lane, so a lock always goes out after
-/// the picks before it.
-enum OutboxLane { choose, vote, ready, ack }
+/// the picks before it. A tapped card ([pick]) and Choose do not: Choose waits
+/// for none, and takes the place of all of them.
+enum OutboxLane { choose, pick, vote, ready, ack }
 
 /// Where a request is.
 enum Leg {
@@ -26,9 +27,9 @@ enum Leg {
   /// comes back, so an older `/me/` cannot undo the tap.
   confirming,
 
-  /// Answered, and not stored ([ChooseAnswer.stale]): not sent again, and
-  /// still the tap shown until a `/me/` fetched after the answer says what
-  /// the server has.
+  /// Answered, and not stored ([ChooseAnswer.stale]; a tapped card refused, or
+  /// dropped by a Choose): not sent again, and still the tap shown until a
+  /// `/me/` fetched after the answer says what the server has.
   notStored;
 
   /// The server has answered it.
@@ -79,7 +80,7 @@ class OutboxItem {
   /// The request as first made: every copy is exactly this.
   final StageRequest request;
 
-  /// When it was tapped, for a ready or a vote ([GameService.send]).
+  /// When it was tapped, for a pick, a ready or a vote ([GameService.send]).
   final int? asked;
   final Leg leg;
 
@@ -124,11 +125,11 @@ class OutboxItem {
   int get hashCode => Object.hash(id, lane, key, leg, confirmAfter);
 }
 
-/// The key a [lane]'s taps belong to in [me]: the stage; for a choose, the
-/// stage and the prompt's turn (the Doppelganger's follow-up is a new turn
-/// of the same stage); for the results ack, the game.
+/// The key a [lane]'s taps belong to in [me]: the stage; for a choose or a
+/// pick, the stage and the prompt's turn (the Doppelganger's follow-up is a
+/// new turn of the same stage); for the results ack, the game.
 String? laneKey(OutboxLane lane, GameMe me) => switch (lane) {
-  OutboxLane.choose => switch (me.prompt) {
+  OutboxLane.choose || OutboxLane.pick => switch (me.prompt) {
     null => null,
     final prompt => '${prompt.stage}#${prompt.turn}',
   },
@@ -204,6 +205,12 @@ class Outbox {
     {..._beneath}..remove(lane),
   );
 
+  Outbox without(OutboxLane lane) => Outbox._(
+    {..._current}..remove(lane),
+    {..._queued}..remove(lane),
+    {..._beneath}..remove(lane),
+  );
+
   Outbox withoutQueued(OutboxLane lane) =>
       Outbox._(_current, {..._queued}..remove(lane), _beneath);
 
@@ -247,7 +254,7 @@ class Outbox {
         final item? when item.leg == Leg.confirming => item,
         _ => beneath(lane),
       },
-      OutboxLane.choose || OutboxLane.ack => shown(lane),
+      OutboxLane.choose || OutboxLane.pick || OutboxLane.ack => shown(lane),
     },
   );
 
@@ -261,6 +268,7 @@ class Outbox {
           null => me.withChosen(),
           final results => me.withChosen().withNightResults(results),
         },
+        PickRequest(:final picks) => me.withPicks(picks),
         ReadyRequest(:final ready) => me.withReady(ready),
         VoteRequest(:final targetId, :final lock) => me.withVote(
           MyVote.local(targetId, locked: lock),

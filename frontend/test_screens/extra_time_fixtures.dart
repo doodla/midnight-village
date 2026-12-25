@@ -6,6 +6,7 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import '../test/helpers/extra_time.dart';
 import '../test/helpers/finger.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
+import '../test/helpers/shell_picks.dart';
 import '../test/helpers/shell_setup.dart';
 import '../test/helpers/table_setup.dart';
 
@@ -17,13 +18,15 @@ Future<void> _atZero(
   WidgetTester tester,
   Map<String, dynamic> me, {
   List<String> picks = const [],
+  bool counts = false,
 }) async {
   final setup = await ShellSetup.pump(
     tester,
     me,
     learned: const {Cue.hold},
     clock: DateTime.parse(me['deadline'] as String),
-    before: (s) => answerExtraTime(s, withExtraTime(me)),
+    before: (s) =>
+        counts ? takesPicks(s, me) : answerExtraTime(s, withExtraTime(me)),
   );
   await setup.settle(tester);
   for (final name in picks) {
@@ -33,7 +36,31 @@ Future<void> _atZero(
     );
     await tester.pump();
   }
+  if (counts) await setup.settle(tester);
 }
+
+/// 06 at 0, one card tapped that the server has: "This card counts."
+Future<void> pumpCardCounts(WidgetTester tester) => _atZero(
+  tester,
+  sheet.recordedMe('me_choose_prompt_robber'),
+  picks: [sheet.ana.name],
+  counts: true,
+);
+
+/// 06 at 0 at ten with long names, both tapped: "These cards count."
+Future<void> pumpCardsCountTenLong(WidgetTester tester) => _atZero(
+  tester,
+  sheet.tableOf(
+    sheet.recordedMe('me_choose_prompt_troublemaker'),
+    add: 5,
+    rename: sheet.longNames,
+  ),
+  picks: [
+    for (final seat in [sheet.ana, sheet.ben])
+      sheet.longNames[seat.name] ?? seat.name,
+  ],
+  counts: true,
+);
 
 /// 06 at 0, nothing tapped: "Choose cards."
 Future<void> pumpMomentLeft(WidgetTester tester) =>
@@ -50,7 +77,16 @@ Future<void> pumpMomentLeftOneOfTwo(WidgetTester tester) => _atZero(
   picks: [sheet.ana.name],
 );
 
-/// 06 at 0 on her phone, both tapped and not sent.
+/// 06 at 0 on the Seer's phone, one center card tapped that the server has:
+/// one of two is no choice, so nothing says that it counts.
+Future<void> pumpMomentLeftSeerCenter(WidgetTester tester) => _atZero(
+  tester,
+  sheet.recordedMe('me_choose_prompt_seer'),
+  picks: [NightCopy.left],
+  counts: true,
+);
+
+/// 06 at 0 on the Troublemaker's phone, both tapped and not sent.
 Future<void> pumpMomentLeftPicked(WidgetTester tester) => _atZero(
   tester,
   sheet.recordedMe('me_choose_prompt_troublemaker'),
