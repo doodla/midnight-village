@@ -48,29 +48,32 @@ List<_Stand> _keepWordsWhole(
   List<BoldSeat> seats,
   BoldNames names,
 ) {
-  final size = board.nameSize;
-  _Laid? lay(
-    double name,
-    double arrow, {
-    required _Breaks breaks,
-    bool harmless = false,
-  }) {
-    final at = name == size ? board : board._withNames(name);
-    final laid = _layAll(
-      at,
+  _Table at(
+    (double, double) sizes,
+    _Breaks breaks, [
+    _Limit limit = _otherSizes,
+  ]) {
+    final (name, arrow) = sizes;
+    final its = name == board.nameSize ? board : board._withNames(name);
+    return _Table(
+      its,
       [
         for (var i = 0; i < seats.length; i++)
-          _Piece(at, seats, i, names: names, arrowText: arrow, breaks: breaks),
+          _Piece(its, seats, i, names: names, arrowText: arrow, breaks: breaks),
       ],
       names,
-      harmless: harmless,
+      limit,
     );
-    if (laid == null) return null;
-    return _Laid(at, laid.stands, fits: laid.fits);
   }
 
-  final asked = lay(size, BoldMetrics.arrowText(size), breaks: _Breaks.both)!;
-  if (asked.broken == 0) return asked.stands;
+  final size = board.nameSize;
+  final table = at(
+    (size, BoldMetrics.arrowText(size)),
+    _Breaks.both,
+    _askedSize,
+  );
+  final free = table.harmless();
+  if (free != null && free.broken == 0) return free.stands;
 
   final least = math.min(size, BoldMetrics.smallestName);
   final sizes = [
@@ -83,34 +86,43 @@ List<_Stand> _keepWordsWhole(
     )
       (least, a),
   ];
-  _Laid? layWhole(int at) => lay(
-    sizes[at].$1,
-    sizes[at].$2,
-    breaks: _Breaks.none,
-    harmless: asked.fits && asked.on == 0 && asked.words.$1 == 0,
-  );
-  var whole = layWhole(sizes.length - 1);
+  final asked = free ?? table.cheapest()!;
+  if (asked.broken == 0) return asked.stands;
+  // A table that costs more than this covers more than the one asked for.
+  final below = free == null && asked.fits
+      ? asked.words.$1 + (asked.on + .5) * _covered
+      : double.infinity;
+  _Laid? lay(
+    (double, double) sizes,
+    _Breaks breaks, [
+    _Limit limit = _otherSizes,
+  ]) {
+    final table = at(sizes, breaks, limit);
+    final laid = table.harmless();
+    return laid != null || free != null ? laid : table.cheapest(below: below);
+  }
+
+  var whole = lay(sizes.last, _Breaks.none);
   if (whole != null && whole.asGoodAs(asked)) {
     final most = math.max(whole.gaveUp, asked.gaveUp);
     // The search halves the sizes: each one tried lays the whole table.
     var low = 0, high = sizes.length - 2;
     while (low <= high) {
-      final at = (low + high) ~/ 2;
-      final laid = layWhole(at);
+      final middle = (low + high) ~/ 2;
+      final laid = lay(sizes[middle], _Breaks.none);
       if (laid != null && laid.asGoodAs(asked) && laid.gaveUp <= most) {
         whole = laid;
-        high = at - 1;
+        high = middle - 1;
       } else {
-        low = at + 1;
+        low = middle + 1;
       }
     }
     return whole!.stands;
   }
 
   var best = asked;
-  final (name, arrow) = sizes.last;
   for (final breaks in [_Breaks.names, _Breaks.arrows, _Breaks.both]) {
-    final laid = lay(name, arrow, breaks: breaks);
+    final laid = lay(sizes.last, breaks, _whereWordsBreak);
     if (laid != null && laid.asGoodAs(asked) && laid.broken < best.broken) {
       best = laid;
     }

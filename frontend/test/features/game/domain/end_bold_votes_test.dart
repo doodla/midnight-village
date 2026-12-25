@@ -28,8 +28,8 @@ const _corners = {
   '10 320 fourteen 16.9 bows': (0, 57),
   '10 320 fourteen 16.9 two bows each': (0, 53),
   '10 320 long 13.0 no bows': (2, 53),
-  '10 320 long 13.0 bows': (2, 53),
-  '10 320 long 13.0 two bows each': (2, 53),
+  '10 320 long 13.0 bows': (3, 75),
+  '10 320 long 13.0 two bows each': (2, 68),
 };
 
 // The same with one role word on two lines, a Doppelganger's.
@@ -41,12 +41,12 @@ const _twoLineCorners = {
   '9 320 mixed 17.5 bows': (0, 9),
   '9 320 fourteen 14.0 bows': (0, 50),
   '9 320 fourteen 16.9 bows': (1, 53),
-  '9 320 long 13.0 bows': (1, 71),
+  '9 320 long 13.0 bows': (2, 97),
   '10 320 short 17.5 bows': (0, 2),
   '10 320 mixed 17.5 bows': (0, 2),
   '10 320 fourteen 14.0 bows': (2, 54),
   '10 320 fourteen 16.9 bows': (1, 57),
-  '10 320 long 13.0 bows': (1, 82),
+  '10 320 long 13.0 bows': (3, 128),
   '10 360 fourteen 17.5 bows': (2, 53),
   '10 360 long 13.6 bows': (0, 54),
 };
@@ -122,6 +122,24 @@ const _evenings = <String, (List<int?>, Set<int>, Map<int, int>, List<int>)>{
     {},
     [0, 2],
   ),
+  'four votes for one, two for no one': (
+    [4, 4, 4, null, null, null],
+    {4},
+    {},
+    [0, 1, 2],
+  ),
+  'the one shot voted for the Hunter': (
+    [1, 0, 0, null, null, 2],
+    {0},
+    {0: 1},
+    [0, 1, 2],
+  ),
+  'two hanged at seven': (
+    [1, 0, 0, 1, null, null, 3],
+    {0, 1},
+    {},
+    [0, 1, 2, 3],
+  ),
   'all for no one': ([null, null, null, null, null], {}, {}, []),
 };
 
@@ -189,7 +207,7 @@ void main() {
           'what': String what,
           'seats': List<dynamic> seats,
         }
-        in (before as List).cast<Map<String, dynamic>>()) {
+        in (before as List<dynamic>).cast<Map<String, dynamic>>()) {
       expect(_tables[at].what, what);
       List<double> sides(Rect box) => [
         box.left,
@@ -214,7 +232,7 @@ void main() {
             ],
           ],
           [
-            for (final was in seats[i] as List)
+            for (final was in seats[i] as List<dynamic>)
               was is num ? closeTo(was, .006) : was,
           ],
           reason: '$what: $i',
@@ -245,27 +263,33 @@ void main() {
     ];
     for (final (i, t) in _tables.indexed) {
       if (i % 7 != 0) continue;
-      final again = _place(t.table, t.seats, (
-        hanged: {...t.deaths.hanged.toList().reversed},
-        shots: t.deaths.shots,
-      ));
-      expect(flat(again), flat(t.places), reason: t.what);
+      final names = BoldNames(measure);
+      for (final time in ['first', 'second']) {
+        final again = _place(t.table, t.seats, (
+          hanged: {...t.deaths.hanged.toList().reversed},
+          shots: t.deaths.shots,
+        ), names);
+        expect(flat(again), flat(t.places), reason: '${t.what}, $time');
+      }
     }
   });
 
-  test('no table takes more work to place than it did', () {
-    // The phone does this on its only thread as the votes arrive.
-    final laid = [for (final t in _tables) t.names.laid];
-    final looked = [for (final t in _tables) t.names.looked];
+  test('no table takes more work to place than the limit gives it', () {
+    // The phone does this on its only thread as the votes arrive. Only the
+    // limit keeps the most here: without it that is 3053 and 86650.
+    final tables = [..._tables, ..._twoLineTables];
+    final laid = [for (final t in tables) t.names.laid];
+    final looked = [for (final t in tables) t.names.looked];
     int sum(int a, int b) => a + b;
-    expect(laid.reduce(math.max), lessThanOrEqualTo(15420));
-    expect(looked.reduce(math.max), lessThanOrEqualTo(82899));
-    expect(laid.reduce(sum), lessThanOrEqualTo(4375916));
-    expect(looked.reduce(sum), lessThanOrEqualTo(6484410));
+    expect((laid.reduce(math.max), looked.reduce(math.max)), (2847, 28917));
+    expect(laid.reduce(sum), lessThanOrEqualTo(725226));
+    expect(looked.reduce(sum), lessThanOrEqualTo(2709323));
   });
 
   test('once the names are measured, the end measures nothing', () {
-    rehearseBoldVotes();
+    for (var step = 0; step < boldRehearsals; step++) {
+      rehearseBoldVotes(step);
+    }
     for (final (i, t) in _tables.indexed) {
       if (i % 7 != 0) continue;
       var ahead = true;
@@ -335,16 +359,16 @@ void main() {
   }
 
   for (final drawn
-      in (_fixture['drawn'] as List).cast<Map<String, dynamic>>()) {
+      in (_fixture['drawn'] as List<dynamic>).cast<Map<String, dynamic>>()) {
     test('${drawn['board']} stands as it was drawn', () {
       final [friends, width] = (drawn['board'] as String)
           .split('@')
           .map(int.parse)
           .toList();
-      final names = (drawn['names'] as List).cast<String>();
+      final names = (drawn['names'] as List<dynamic>).cast<String>();
       final longest = names.map((n) => n.length).reduce(math.max);
       final table = _table(width, friends, longest > 4 ? 11 : 4, 1);
-      final votes = (drawn['votes'] as List).cast<int>();
+      final votes = (drawn['votes'] as List<dynamic>).cast<int>();
       final places = _place(table, [
         for (final (i, vote) in votes.indexed)
           BoldSeat(
@@ -352,11 +376,12 @@ void main() {
             roleWord: _word('Seer', 12),
             vote: BoldVote.seat(vote),
           ),
-      ], _hanged({...(drawn['hanged'] as List).cast<int>()}));
+      ], _hanged({...(drawn['hanged'] as List<dynamic>).cast<int>()}));
       final far = <String>[];
       for (final (i, p) in places.indexed) {
         final arrow = p.arrow!.box;
-        final want = ((drawn['seats'] as List)[i] as List).cast<num>();
+        final want = ((drawn['seats'] as List<dynamic>)[i] as List<dynamic>)
+            .cast<num>();
         final got = [
           p.paper.left, p.paper.top, p.paper.width, p.paper.height, //
           arrow.left, arrow.top, arrow.width, arrow.height,
