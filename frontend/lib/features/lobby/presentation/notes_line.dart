@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/press.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../../design_system/primitives/text_action.dart';
 import '../../../design_system/skin/skin.dart';
@@ -47,11 +48,16 @@ class NotesLine extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: Space.md),
               child: FadeTransition(
                 opacity: press.drive(Tween(begin: 1, end: context.skin.dimmed)),
-                child: Text(
+                child: FitWords(
                   NotesCopy.line,
+                  // One line on the narrowest phone too, a little smaller, so
+                  // the title over it stays put; larger text takes two.
+                  maxLines: MediaQuery.textScalerOf(context).scale(1) > 1
+                      ? null
+                      : 1,
                   // The serif of every quiet action on paper: it can be tapped.
                   style: context.skin.typography.name.copyWith(
-                    fontSize: context.skin.typography.caption.fontSize,
+                    fontSize: context.skin.typography.body.fontSize,
                     color: context.ground.text,
                   ),
                 ),
