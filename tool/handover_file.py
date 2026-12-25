@@ -7,7 +7,7 @@ Its first line is one of four, and only one says READY:
 - **FAILED**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
 - **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
-  the run ended first), and why.
+  the run ended first), or its pull request is a draft, and why.
 """
 
 import sys
@@ -114,10 +114,25 @@ def facts(changed: list[str], base: str) -> dict:
     }
 
 
+def to_come(state: dict) -> list[dict]:
+    """The steps that run or will: on a draft not those GitHub answers for."""
+    return [
+        s
+        for s in state["steps"]
+        if s["status"] in (RUNNING, WAITING)
+        and not (state.get("draft") and s.get("github"))
+    ]
+
+
+def on_a_draft(state: dict) -> str:
+    """What a hand-over on a draft ends with, once no other step is left; else ""."""
+    return "" if state.get("tree") or to_come(state) else state.get("draft", "")
+
+
 def verdict(state: dict) -> str:
     """READY, FAILED, RUNNING or STOPPED: what the tip's steps add up to. READY needs the
     last look at the worktree to have found the tip's files (tool/handover_run.py's `look`)
-    and a passed pictures step to have its pictures."""
+    and a passed pictures step to have its pictures; on a draft nothing is READY."""
     shots = state.get("pictures")
     statuses = [
         WAITING
@@ -127,7 +142,7 @@ def verdict(state: dict) -> str:
     ]
     if FAILED in statuses or (shots or {}).get("missing"):
         return "FAILED"
-    if state.get("tree"):
+    if state.get("tree") or on_a_draft(state):
         return "STOPPED"
     if all(s == PASSED for s in statuses):
         return "READY"
@@ -170,17 +185,19 @@ def first_line(state: dict) -> str:
                 " Once GitHub has run it again on this commit, `just handover --again"
                 " <file>` asks again."
             )
-        left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        left = to_come(state)
         if left and not state.get("run", {}).get("stopped"):
             again += f" {len(left)} more steps still run; this file is rewritten as each ends."
         return f"**{word}**: `{bad['what']}` FAILED on {head}: {why}{again}"
+    if said == "STOPPED" and on_a_draft(state):
+        return f"**{word}**: STOPPED on {head}: {on_a_draft(state)}."
     if said == "STOPPED":
         return (
             f"**{word}**: STOPPED: not every step ran on {head}'s files ({stopped_why(state)})."
             + (" Commit or remove what differs, then" if state.get("tree") else " Run")
             + " `just handover <file>` again."
         )
-    left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+    left = to_come(state)
     now = next((s for s in left if s["status"] == RUNNING), None)
     return (
         f"**{word}**: STILL RUNNING at {time.strftime('%H:%M', time.gmtime())} UTC:"
@@ -214,7 +231,8 @@ def step_rows(state: dict) -> list[str]:
             note += f" (run here: {cell(s['here'])})"
         by = GITHUB if s.get("by") == GITHUB or s.get("github") else "here"
         if s.get("github") and s["status"] == WAITING:
-            shown = f"waiting for {', '.join(s['github'])}"
+            held = "not asked on a draft:" if state.get("draft") else "waiting for"
+            shown = f"{held} {', '.join(s['github'])}"
         where = " (background)" if s.get("part") == "slow" and by == "here" else ""
         out.append(f"| {shown} | {took} | {by} | {cell(s['what'])}{where}{note} |")
     if state.get("github"):

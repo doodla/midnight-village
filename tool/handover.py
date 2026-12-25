@@ -34,7 +34,9 @@ from facts, not from a summary.
    slow tests GitHub runs on exactly this commit are waited for, not run here too
    (tool/handover_github.py: only its success passes, its red fails the hand-over at
    once; no pull request, no answer, or a change to the checks themselves: they run here).
-   While it is a draft no slow step starts: this says so and stops.
+   While it is a draft those tests start nowhere: the other steps run, then this says to
+   read it and mark it ready. Called again after that, it keeps what passed and waits only
+   for GitHub.
 4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
@@ -43,9 +45,10 @@ from facts, not from a summary.
 5. The file also gives the "Guards changed" and "Words added" lines the pull request
    needs, the words that changed, and whether a spec file was touched.
 
-Exit 0 only when READY, 1 when FAILED or STOPPED, 3 while the slow steps still run in the
-background (hand back; a reviewer starts from the file once it says READY, or from
-`just handover --wait <file>`, which answers within the bound: run it again on exit 3).
+Exit 0 only when READY, 1 when FAILED or STOPPED (a draft ends so), 3 while the slow steps
+still run in the background (hand back; a reviewer starts from the file once it says READY,
+or from `just handover --wait <file>`, which answers within the bound: run it again on
+exit 3).
 """
 
 import contextlib
@@ -67,7 +70,7 @@ import handover_run  # noqa: E402
 import handover_target  # noqa: E402
 import piece_kept  # noqa: E402
 from change_base import base_ref, change_base, fetch  # noqa: E402
-from handover_file import FAILED, PASSED, RUNNING, SKIPPED, WAITING  # noqa: E402
+from handover_file import FAILED, PASSED, SKIPPED, WAITING  # noqa: E402
 
 
 def tool(name: str):
@@ -171,16 +174,15 @@ def plan_text(state: dict, piece) -> list[str]:
             f" (about {piece.minutes(took)})" if mine else ""
         )
 
-    later = "once it is ready" if state.get("draft") else "in the background"
     out = [
         f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
         f" files, {state['behind']} commits behind {state['onto']}.",
         f"handover: {cost('fast')} now, stopping at the first failure; then {cost('slow')}"
-        f" {later}; {len(asked)} on GitHub;"
+        f" in the background; {len(asked)} on GitHub;"
         f" {len(state['steps']) - len(todo) - len(asked)} passed already.",
     ]
     for number, step in enumerate(state["steps"], 1):
-        where = "now" if step["part"] == "fast" else later
+        where = "now" if step["part"] == "fast" else "in the background"
         took = piece.minutes(guess(step["what"], step["command"], piece))
         how = f"{where}, about {took}" if step in todo else "passed already"
         if step.get("github"):
@@ -241,7 +243,7 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
         )
         return 1
     if said == "RUNNING":
-        left = [s["what"] for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
+        left = [s["what"] for s in handover_file.to_come(state)]
         print(
             f"handover: NOT READY yet, {len(left)} steps still to run in the background:"
         )
@@ -285,9 +287,6 @@ def run(state: dict, path: Path, started: float) -> str | None:
     said = handover_run.publish(state, path)
     if fast == "failed":
         fast_failure(state)
-    if said == "RUNNING" and state.get("draft"):
-        state["run"] = {"stopped": state["draft"]}
-        said = handover_run.publish(state, path)
     if said != "RUNNING":
         return said
     handover_run.start(path)

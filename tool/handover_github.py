@@ -7,8 +7,9 @@ the steps only this machine can do run).
   tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
   another commit's, a draft's run (only the fast checks): not a pass, and the step runs
   here.
-- **While the pull request is a draft no slow step runs**, here or there: the hand-over says
-  so and stops, also when it was turned back into one during the wait (`Draft`).
+- **While the pull request is a draft these steps are held**, here and there: the others
+  run, then the hand-over ends saying what to do, never READY (`Draft`, kept in the state's
+  `draft`). Turned back into one during the wait: the same; marked ready: the wait begins.
 - **A red one fails the hand-over at once**, with its name and the address of its log.
 - **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`:
   the step runs here, and the file says why.
@@ -23,7 +24,6 @@ from collections.abc import Callable
 
 import promote_live
 from handover_file import FAILED, GITHUB, PASSED, WAITING
-from job_run import Stopped
 from live_proof import Doubt, Proof
 from protected import PROTECTED
 from release import REPO
@@ -95,8 +95,8 @@ def pull_requests(branch: str, get=api) -> tuple[list[dict], list[dict]]:
     pulls = [p for p in every if p["state"] == "open"]
     if len(pulls) == 1 and pulls[0]["draft"]:
         raise Draft(
-            f"#{pulls[0]['number']} is a draft: mark it ready first: GitHub then runs the"
-            " full round"
+            f"#{pulls[0]['number']} is a draft: read it, then mark it ready: GitHub then"
+            " runs the full round"
         )
     return every, pulls
 
@@ -126,18 +126,16 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
 
 def mark(state: dict, get=api) -> str:
     """Marks each slow step GitHub answers (`github`: the checks it waits for); what the
-    file says about it, "" when no step is one GitHub could answer. On a draft it marks
-    none and leaves `draft` in the state: why no slow step may start."""
+    file says about it, "" when no step is one GitHub could answer. On a draft it leaves
+    `draft` in the state: what the hand-over ends with, whatever its steps say."""
     slow = [s for s in state["steps"] if s["status"] == WAITING and s["part"] == "slow"]
-    if not slow:
-        return ""
-    number, why = 0, ""
+    asked, why = "once its pull request is ready", ""
     try:
         base = state["onto"].split("/", 1)[1]
         number = pull_request(state["branch"], base, state["head"], get)
+        asked = f"on pull request #{number}"
     except Draft as draft:
         state["draft"] = str(draft)
-        return state["draft"]
     except (Doubt, KeyError, TypeError, AttributeError) as doubt:
         why = f"GitHub was not asked: {in_words(doubt)}"
     mine = [s for s in slow if checks_for(s["command"])]
@@ -153,7 +151,7 @@ def mark(state: dict, get=api) -> str:
         return why
     for step in mine:
         step["github"] = list(checks_for(step["command"]))
-    return f"GitHub answers for {len(mine)} of the steps, on pull request #{number}"
+    return f"GitHub answers for {len(mine)} of the steps, {asked}"
 
 
 def read(proved: Proof, commit: str, branch: str, names: set[str]) -> dict:
@@ -200,8 +198,7 @@ def one(name: str, jobs: list[dict], over: bool) -> tuple[str, object]:
 
 class Asking:
     """Asks for a run's marked steps, at most every EVERY seconds: each call is quick when
-    there is nothing to ask. True when a step changed; `Stopped` when the pull request was
-    turned back into a draft."""
+    there is nothing to ask. True when a step changed, or whether it is a draft."""
 
     def __init__(self, proved: Proof | None = None):
         self.proved = proved
@@ -212,11 +209,12 @@ class Asking:
         now = clock()
         if not mine or (self.asked and now - self.asked < EVERY):
             return False
-        self.asked, why = now, ""
+        self.asked, why, was = now, "", state.get("draft", "")
         said: dict = {}
         try:
             self.proved = self.proved or proof()
             pull_requests(state["branch"], self.proved.api)
+            state["draft"] = ""
             names = {n for s in mine for n in s["github"]}
             heard = read(self.proved, state["head"], state["branch"], names)
             if any(what == "passed" for what, _ in heard.values()):
@@ -225,13 +223,16 @@ class Asking:
                 pull_request(state["branch"], base, state["head"], self.proved.api)
             said = heard
         except Draft as draft:
-            raise Stopped(str(draft)) from None
+            state["draft"] = str(draft)
         except Exception as doubt:  # noqa: BLE001 (an unread answer never ends the run)
             why = in_words(doubt)
+        if state.get("draft"):
+            self.began = self.heard = now
+            return state["draft"] != was
         if any(what != "waiting" or more for what, more in said.values()):
             self.heard = now
         settled = [self.settle(s, said, why, now) for s in mine]
-        return any(settled)
+        return any(settled) or bool(was)
 
     def settle(self, step: dict, said: dict, why: str, now: float) -> bool:
         answers = [said.get(n, ("waiting", False)) for n in step["github"]]
