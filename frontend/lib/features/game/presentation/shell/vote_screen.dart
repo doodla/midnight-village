@@ -129,8 +129,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// there is no pick (a tap nudges the slips), then "Vote for {name}" in amber,
 /// which beckons if it is left alone ([Beckon]), and again as this phone
 /// becomes the last to vote. In a phone's first two votes a line under the
-/// question and one on No one say who dies ([rule]); later a tap on the
-/// question shows them. Given, the row turns
+/// question and one on No one say who dies ([rule]). Given, the row turns
 /// dried-blood red with a seal stamped on its sigil (owner, 22 November 2026:
 /// "red row and seal") and the plaque rests as a check and how many have voted
 /// (the count is under the plaque's words in every other state). A player still
@@ -221,9 +220,6 @@ class _VoteViewState extends State<VoteView> {
   /// The row picked after the vote was given, not yet given; this screen's
   /// alone (nothing is sent until "Change to {name}").
   VoteChoice? _changing;
-
-  /// The question was tapped: who dies is said again, until the next tap.
-  var _asked = false;
 
   /// The most lines of tags the foot takes from the ballot.
   static const _lines = 2;
@@ -328,7 +324,6 @@ class _VoteViewState extends State<VoteView> {
     final me = widget.me;
     final others = VoteView.votable(me);
     final given = _given;
-    final rule = widget.rule || _asked;
     bool onBoard(VoteChoice? choice) =>
         choice != null &&
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
@@ -344,14 +339,10 @@ class _VoteViewState extends State<VoteView> {
         ground: GroundKind.night,
         dress: Dress.paper,
         bleed: true,
-        topSlot: GestureDetector(
-          excludeFromSemantics: true,
-          onTap: () => setState(() => _asked = !_asked),
-          child: ClockBanner(
-            title: VoteCopy.headline,
-            detail: rule ? VoteCopy.rule : null,
-            countdown: widget.clock,
-          ),
+        topSlot: ClockBanner(
+          title: VoteCopy.headline,
+          detail: widget.rule ? VoteCopy.rule : null,
+          countdown: widget.clock,
         ),
         fitsHeight: true,
         minBodyHeight: context.skin.parts.squareLeastBoard,
@@ -422,7 +413,9 @@ class _VoteViewState extends State<VoteView> {
                             sealed: given,
                             sent: widget.tap.held ? widget.pick : null,
                             nudge: teaching && given == null,
-                            noOneDetail: rule ? VoteCopy.noOneRule : null,
+                            noOneDetail: widget.rule
+                                ? VoteCopy.noOneRule
+                                : null,
                             onPick: _picked,
                             accepts: _accepts,
                             // A line that comes and goes is no reason.

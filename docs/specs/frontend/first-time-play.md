@@ -341,7 +341,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **A pick is not a vote**: no tick on it. Its slip slides a little out over amber, the button's paper; left alone,
   the button beckons twice (`Beckon`), and again as this phone becomes the last to vote.
 - **Who dies** (`VoteCopy.rule` under the question, `VoteCopy.noOneRule` on No one): a phone's first two votes,
-  the whole vote long; after that a tap on the question shows them. Never at a name's cost: where they do not fit whole they are left out, the
+  the whole vote long, then never. Never at a name's cost: where they do not fit whole they are left out, the
   question's first.
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).

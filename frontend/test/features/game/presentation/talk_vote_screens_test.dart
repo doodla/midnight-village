@@ -565,20 +565,6 @@ void main() {
         await s.settle(tester);
         _expectGivenTo(tester, sheet.cleo.name);
         expectLines();
-        if (!shown) {
-          final asked = [
-            find.textContaining(VoteCopy.rule.split('. ').last),
-            find.text(VoteCopy.noOneRule),
-          ];
-          for (final there in [true, false]) {
-            await pressLikeAFinger(tester, find.text(VoteCopy.headline));
-            await s.settle(tester);
-            for (final line in asked) {
-              expect(line, there ? findsOneWidget : findsNothing);
-            }
-          }
-          expect(s.posts('/vote/'), 2, reason: 'asking gives no vote');
-        }
         learned = {
           ...ProviderScope.containerOf(
             tester.element(find.byType(VoteScreen)),
