@@ -59,6 +59,19 @@ def add_member(lobby: Lobby, user_id: int, token: str | None = None) -> LobbyMem
     return member
 
 
+def one_more_seat(lobby: Lobby) -> bool:
+    """Raise the table's own number (``GameHooks.seat_limit``) by one for a person who
+    joins. False, with nothing stored, when the table holds no more people.
+
+    The caller holds the Lobby row lock and has been refused by ``add_member``.
+    """
+    present = lobby.players.count()
+    if present >= min(lobby.max_players, tokens.MAX_TABLE_SIZE):
+        return False
+    games.hooks_for(lobby).one_more_seat(lobby, present)
+    return True
+
+
 def current_table(user_id: int) -> dict[str, Any] | None:
     """The table the user is seated at now, for the app to resume (None = none).
 

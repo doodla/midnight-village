@@ -103,6 +103,18 @@ def _in_the_lobby(t: Table, names: list[str]) -> None:
             )
 
 
+def _a_friend_past_the_number(t: Table, names: list[str]) -> None:
+    """Sits down at a table full of people, whose number rises, and leaves again."""
+    practice = "/lobbies/{code}/practice/"
+    t.call("POST", names[0], practice, {"count": 0})
+    t.call("PATCH", names[0], TABLE, {"settings": {"seats": len(names)}})
+    t.guest("Eve")
+    body = t.call("POST", "Eve", "/lobbies/{code}/join/")
+    assert body["settings"]["seats"] == len(names) + 1
+    t.call("POST", "Eve", LEAVE)
+    t.call("POST", names[0], practice, {"count": 1})
+
+
 def _a_hand(t: Table, names: list[str], seed: int) -> None:
     """A game to its end board. Every phone drops at the talk, one of them ready."""
     t.start_random(seed)
@@ -176,6 +188,7 @@ def _a_tables_life(run: Recording, seed: int) -> None:
         _in_the_lobby(t, names)
         _a_hand(t, names, seed)
         t.call("POST", names[0], "/lobbies/{code}/play-again/")
+        _a_friend_past_the_number(t, names)
         _a_hand(t, names, seed + 1)
         _to_the_last_person(t, names)
     _on_to_a_new_table(run, seed)

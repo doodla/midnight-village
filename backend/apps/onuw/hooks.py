@@ -95,6 +95,11 @@ class OnuwHooks(GameHooks):
         """The number of players the table is set for (``seats``; None when open)."""
         return seats_of(lobby.settings)
 
+    def one_more_seat(self, lobby, present: int) -> None:
+        """``seats`` becomes ``present + 1``; the cards the host chose stay."""
+        lobby.settings = {**lobby.settings, "seats": present + 1}
+        lobby.save(update_fields=["settings"])
+
     def presence_grace_seconds(self, lobby) -> int:
         """The table's ``disconnect_grace_seconds`` (the game's own grace), as it is
         played (``as_played``)."""

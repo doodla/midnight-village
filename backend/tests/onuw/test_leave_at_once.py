@@ -34,6 +34,7 @@ PATIENCE = 20
 OWNER, NEXT, OTHER = range(3)
 LEAVE, START, AGAIN = "core:lobby-leave", "onuw:game-start", "core:lobby-play-again"
 JOIN, CREATE = "core:lobby-join", "core:lobby-list"
+SET = "core:lobby-detail"  # the host's PATCH
 THE_LOCK = ("FOR UPDATE", 'FROM "core_lobby"')
 THE_PERSON = ("UPDATE", 'FROM "core_user"')
 THE_SEAT = ('INSERT INTO "core_lobbymember"',)
@@ -92,6 +93,7 @@ class Sent(threading.Thread):
         created = name == CREATE
         self.url = reverse(name, kwargs=None if created else {"code": table.code})
         self.body = body[0] if body else {"game_type": "onuw"} if created else {}
+        self.send = self.client.patch if name == SET else self.client.post
         self.around = around(step, before, after)
         self.reply: Any = None
         self.start()
@@ -99,7 +101,7 @@ class Sent(threading.Thread):
     def run(self) -> None:
         try:
             with self.around:
-                self.reply = self.client.post(self.url, self.body, format="json")
+                self.reply = self.send(self.url, self.body, format="json")
         finally:
             connections.close_all()
 

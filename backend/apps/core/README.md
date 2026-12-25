@@ -10,7 +10,7 @@ durable timers: the parts any game uses. What each request and event carries:
 | Module | What it holds |
 |---|---|
 | `games.py` | how a game plugs in: `GameHooks` per `Lobby.game_type`, registered from `AppConfig.ready` (ONUW: `backend/apps/onuw/hooks.py`) |
-| `lobbies.py` | joins, play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
+| `lobbies.py` | joins (a person past the table's own number raises it, up to `max_players`: `one_more_seat`), play again, where am I (`current_table`), the lobby's number (`told_body`, `bump_rev`) |
 | `keeps_nothing.py`, `take_over.py` | the seats whose browser keeps nothing, noted in `Lobby.asked`; such a friend, back as a new guest of the same name, gets their own seat (their phone gone, the table waiting), and the old account's open lines there close (4004) |
 | `rename.py` | a player's own new name at a waiting table |
 | `leaving.py` | a member goes: their own Leave or the host's take-off, one shared body; a take-off then closes the friend's open sockets on the lobby and all its games (4010) |
