@@ -100,6 +100,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The server's clock: every stage clock counts with it ([untilServer]).
   // A clock still on screen after the provider is gone (a leaving crossfade)
   // reads the phone's clock, not a dead ref.
+  @override
   late final _serverClock = ServerClock(
     () => ref.mounted ? ref.read(clockProvider)() : DateTime.now(),
     () => _stopwatch(),
@@ -258,7 +259,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
 
   /// Read number [seq] as it lands. [answered]: a view of a later stage came
   /// while it was out, so its failing is no failure and nothing is tried
-  /// again for it, but for the clock ([_readForClock]).
+  /// again for it, but for the clock ([_readForClock]) or a stage later still
+  /// that a beat told ([_behindBeat]).
   Future<void> _land(
     int seq,
     Future<FetchedMe> read, {
@@ -268,6 +270,10 @@ class LiveGameNotifier extends _$LiveGameNotifier
       final fetched = await read;
       if (!ref.mounted) return;
       _accept(seq, fetched, crossed: answered());
+      if (_behindBeat) {
+        _beatAskedAt = _beatAhead;
+        _again = true;
+      }
       _lineHeard(read: seq);
     } on NotFoundException {
       if (ref.mounted) _tableGone();
@@ -275,7 +281,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       if (!ref.mounted) return;
       logger.w('LiveGame: fetch failed', error: e);
       if (e is ForbiddenException) _invalidateTable();
-      if (answered()) return _readForClock();
+      if (answered() && !_behindBeat) return _readForClock();
       final current = state.value;
       if (current == null) {
         // Failing once is news; failing again is not (no frame for it).
@@ -287,6 +293,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
       // Whatever asked for this fetch (a taken choose, an event, a "Try
       // again") still needs it: again, with backoff, until one succeeds.
       _scheduleRetry();
+    } finally {
+      _beatAhead = null;
     }
   }
 
@@ -308,7 +316,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       return;
     }
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current);
     final outbox = _afterRead(
       (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
       me,
@@ -442,6 +450,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// How long until [time] on the server's clock ([ServerClock]: the highest
   /// floor any answer or view gave it, never moved back by one that knows
   /// less).
+  @override
   Duration _untilServer(DateTime time) => _serverClock.until(time);
 
   /// How long until [time] on the server's clock, as the stage's countdown
