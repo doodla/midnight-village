@@ -88,6 +88,44 @@ void main() {
     });
   });
 
+  testWidgets('a picture is opened at its width at once, never first to ask '
+      'its size (the web decodes it whole for that), and is the picture '
+      'ResizeImage gives', (tester) async {
+    Future<(int, List<int>)> drawn(
+      ResizeImage image,
+      ImageDecoderCallback decode,
+    ) async {
+      final key = await image.obtainKey(ImageConfiguration.empty);
+      final got = Completer<ui.Image>();
+      image
+          .loadImage(key, decode)
+          .addListener(ImageStreamListener((i, _) => got.complete(i.image)));
+      final picture = await got.future;
+      final bytes = await picture.toByteData();
+      return (picture.width, bytes!.buffer.asUint8List());
+    }
+
+    final portrait = skin.art.role(RoleId.seer);
+    await tester.runAsync(() async {
+      for (final (box, width) in const [
+        (Size.infinite, 576),
+        (Size(200, 260), 288),
+        (Size(44, 58), 144),
+      ]) {
+        final ours = await drawn(
+          portrait.decodedFor(box, 1) as ResizeImage,
+          (_, {getTargetSize}) => throw StateError('asked for its size'),
+        );
+        final flutters = await drawn(
+          ResizeImage(AssetImage(portrait.path), width: width),
+          PaintingBinding.instance.instantiateImageCodecWithSize,
+        );
+        expect(ours.$1, width);
+        expect(ours.$2, flutters.$2);
+      }
+    });
+  });
+
   testWidgets('revealing a secret loads nothing: its art was decoded at '
       'start, at the size it is shown', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
