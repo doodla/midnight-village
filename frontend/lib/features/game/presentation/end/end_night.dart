@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_picture.dart';
@@ -152,6 +151,13 @@ class EndNight extends ChangeNotifier {
     _said = null;
     _play();
     notifyListeners();
+  }
+
+  /// A swipe to the left is the next step, one to the right the one before.
+  void swiped(DragEndDetails drag) {
+    final v = drag.primaryVelocity ?? 0;
+    if (v < 0) next();
+    if (v > 0) back();
   }
 
   /// The step before, shown done; before the deal, the result.
@@ -333,10 +339,8 @@ class EndBoardOverFoot extends StatelessWidget {
     children: [
       LayoutId(id: _Part.window, child: window),
       LayoutId(id: _Part.foot, child: foot),
-      LayoutId(
-        id: _Part.goOn,
-        child: const ChangePart(name: ScreenPart.foot, child: NightGoOn()),
-      ),
+      // No part of its own: a change of screen pairs one foot with one foot.
+      LayoutId(id: _Part.goOn, child: const NightGoOn()),
     ],
   );
 }
@@ -419,6 +423,7 @@ class _NightGoOnState extends State<NightGoOn> {
           builder: (context, press, _) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: night.next,
+            onHorizontalDragEnd: night.swiped,
             child: Padding(
               padding: const EdgeInsets.only(top: NightGoOn.reach),
               child: PaperPiece(
