@@ -96,8 +96,6 @@ class EndBoardView extends StatefulWidget {
     this.onTryAgain,
     this.scrollController,
     this.reveal = false,
-    this.stepTaught = false,
-    this.onStepTaught,
     this.newGame = false,
     this.onStory,
   });
@@ -130,11 +128,6 @@ class EndBoardView extends StatefulWidget {
   final ScrollController? scrollController;
   final bool reveal;
 
-  /// This device has stepped through What happened before: no cue that the
-  /// board goes on ([onStepTaught] is told the first time, to keep it).
-  final bool stepTaught;
-  final VoidCallback? onStepTaught;
-
   /// The host has played again: in What happened the banner says so
   /// ([StoryCopy.newGame]) until the next step. [onStory] is told as What
   /// happened opens and closes (the phone then goes where the table is).
@@ -151,9 +144,7 @@ class _EndBoardViewState extends State<EndBoardView>
   late final _driver = EndRevealDriver(_clock);
   late final _night = EndNight(vsync: this)
     ..story = endStoryOf(widget.outcome)
-    ..cue = !widget.stepTaught
-    ..turned = ((on) => widget.onStory?.call(on))
-    ..taught = () => widget.onStepTaught?.call();
+    ..turned = (on) => widget.onStory?.call(on);
 
   String? get _newGameLine => switch (widget.hostName) {
     final host? => StoryCopy.newGame.fillIn([host]),
@@ -446,49 +437,45 @@ class _EndBoardViewState extends State<EndBoardView>
           child: EndSky(width: screen.width, band: boardTop + EndMetrics.roof),
         ),
         Positioned.fill(
-          child: Column(
-            children: [
-              SizedBox(height: windowTop),
-              Expanded(
-                child: ChangePart(
-                  name: ScreenPart.board,
-                  child: LayoutBuilder(
-                    builder: (context, window) => _window(
-                      context,
-                      screen: screen,
-                      boardTop: boardTop,
-                      view:
-                          window.maxHeight -
-                          EndMetrics.roof -
-                          (_night.tallWindow ? nightMore : 0),
-                      nightMore: nightMore,
-                    ),
-                  ),
+          top: windowTop,
+          child: EndBoardOverFoot(
+            window: ChangePart(
+              name: ScreenPart.board,
+              child: LayoutBuilder(
+                builder: (context, window) => _window(
+                  context,
+                  screen: screen,
+                  boardTop: boardTop,
+                  view:
+                      window.maxHeight -
+                      EndMetrics.roof -
+                      (_night.tallWindow ? nightMore : 0),
+                  nightMore: nightMore,
                 ),
               ),
-              ChangePart(
-                name: ScreenPart.foot,
-                child: EndFootBand(
-                  foot: EndFoot(
-                    host: widget.isHost,
-                    whatHappened: outcome.timeline != null,
-                    hostName: widget.hostName,
-                  ),
-                  centre: outcome.result.centerCards,
-                  screenHeight: screen.height,
-                  own: own,
-                  busy: widget.busy,
-                  failure: widget.failure,
-                  onTryAgain: widget.onTryAgain,
-                  onWhatHappened: _whatHappened,
-                  onPlayAgain: widget.onPlayAgain,
-                  onLeave: widget.onLeave,
-                  marked: widget.marks.marked(widget.viewerId),
-                  onMark: widget.onMark,
-                  newGame: widget.newGame,
+            ),
+            foot: ChangePart(
+              name: ScreenPart.foot,
+              child: EndFootBand(
+                foot: EndFoot(
+                  host: widget.isHost,
+                  whatHappened: outcome.timeline != null,
+                  hostName: widget.hostName,
                 ),
+                centre: outcome.result.centerCards,
+                screenHeight: screen.height,
+                own: own,
+                busy: widget.busy,
+                failure: widget.failure,
+                onTryAgain: widget.onTryAgain,
+                onWhatHappened: _whatHappened,
+                onPlayAgain: widget.onPlayAgain,
+                onLeave: widget.onLeave,
+                marked: widget.marks.marked(widget.viewerId),
+                onMark: widget.onMark,
+                newGame: widget.newGame,
               ),
-            ],
+            ),
           ),
         ),
         Positioned(

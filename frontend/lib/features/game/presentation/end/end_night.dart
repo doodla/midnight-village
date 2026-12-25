@@ -1,16 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/art_picture.dart';
+import '../../../../design_system/primitives/button_keys.dart';
 import '../../../../design_system/primitives/paper_piece.dart';
 import '../../../../design_system/skin/dress_style.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
+import '../../domain/end_board_metrics.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import 'end_reveal.dart';
@@ -46,16 +50,9 @@ class EndNight extends ChangeNotifier {
   /// Every change is a cut (reduce motion, a screen reader).
   bool cut = false;
 
-  /// The first time only: the cue on the board's lower edge that the board
-  /// goes on, until the first tap ([taught] is then told, once).
-  bool cue = false;
-  VoidCallback? taught;
-
-  void _learned() {
-    if (!cue) return;
-    cue = false;
-    taught?.call();
-  }
+  /// "Go on" is on the board's lower edge: in every story, while a step is
+  /// left. Gone after a first lesson, it left players pressing where it was.
+  bool get goesOn => on && _step! < story!.steps.length;
 
   int? _step;
 
@@ -145,7 +142,6 @@ class EndNight extends ChangeNotifier {
 
   void next() {
     if (!on) return;
-    _learned();
     if (clock.isAnimating) {
       clock.value = 1;
       return;
@@ -157,10 +153,16 @@ class EndNight extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A swipe to the left is the next step, one to the right the one before.
+  void swiped(DragEndDetails drag) {
+    final v = drag.primaryVelocity ?? 0;
+    if (v < 0) next();
+    if (v > 0) back();
+  }
+
   /// The step before, shown done; before the deal, the result.
   void back() {
     if (!on) return;
-    _learned();
     if (_step == 0) return close();
     _step = _step! - 1;
     _said = null;
@@ -322,34 +324,144 @@ class NightMoon extends StatelessWidget {
   }
 }
 
-/// The first time only, while the night plays: "Go on" on a small scrap of
-/// bone paper on the board's lower edge (the foot's lip), until the first
-/// tap. Its middle is where it is put.
-class NightCue extends StatelessWidget {
-  const NightCue({super.key});
+/// The board's window over the foot, as a column lays them out, and
+/// [NightGoOn] over both: its paper hangs on the foot's lip, its words from
+/// there down, and a finger hits it on the board and on the foot alike.
+class EndBoardOverFoot extends StatelessWidget {
+  const EndBoardOverFoot({super.key, required this.window, required this.foot});
+
+  final Widget window;
+  final Widget foot;
+
+  @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+    delegate: _BoardOverFoot(),
+    children: [
+      LayoutId(id: _Part.page, child: const _NightPage()),
+      LayoutId(id: _Part.window, child: window),
+      LayoutId(id: _Part.foot, child: foot),
+      // No part of its own: a change of screen pairs one foot with one foot.
+      LayoutId(id: _Part.goOn, child: const NightGoOn()),
+    ],
+  );
+}
+
+/// The page under the board and the foot: at night a touch on it, where it
+/// meets no button, plays as one on the board does. It lies under the
+/// buttons, not round them, so one that is busy keeps its touch.
+class _NightPage extends StatelessWidget {
+  const _NightPage();
 
   @override
   Widget build(BuildContext context) {
     final night = EndNightScope.maybeOf(context);
-    if (night == null || !night.on || !night.cue) {
+    if (night == null || !night.on) return const SizedBox.expand();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: night.next,
+      onHorizontalDragEnd: night.swiped,
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+enum _Part { page, window, foot, goOn }
+
+class _BoardOverFoot extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    layoutChild(_Part.page, BoxConstraints.tight(size));
+    final wide = BoxConstraints(maxWidth: size.width);
+    final foot = layoutChild(_Part.foot, wide);
+    final top = size.height - foot.height;
+    layoutChild(
+      _Part.window,
+      wide.copyWith(minHeight: math.max(0, top), maxHeight: math.max(0, top)),
+    );
+    positionChild(_Part.window, Offset.zero);
+    positionChild(_Part.foot, Offset((size.width - foot.width) / 2, top));
+    final goOn = layoutChild(_Part.goOn, wide);
+    positionChild(
+      _Part.goOn,
+      Offset(
+        (size.width - goOn.width) / 2,
+        top - EndMetrics.lip - Space.xxs - NightGoOn.reach,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_BoardOverFoot old) => false;
+}
+
+/// "Go on", the button of the night: on a small scrap of bone paper on the
+/// board's lower edge, in every story until the last step. A tap on the board
+/// does the same, and so does its place once it is gone.
+class NightGoOn extends StatefulWidget {
+  const NightGoOn({super.key});
+
+  /// Its words grow this far: larger, they lie on the middle cards under it
+  /// on a short phone.
+  static const maxScale = 1.3;
+
+  /// How far above the paper a finger still hits it.
+  static const reach = Space.xl;
+
+  @override
+  State<NightGoOn> createState() => _NightGoOnState();
+}
+
+class _NightGoOnState extends State<NightGoOn> {
+  /// The paper's room round its words.
+  static const _across = Space.sm, _down = Space.xxs;
+
+  var _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final night = EndNightScope.maybeOf(context);
+    if (night == null || !night.on || !night.goesOn) {
       return const SizedBox.shrink();
     }
-    return IgnorePointer(
-      child: FractionalTranslation(
-        translation: const Offset(0, -0.5),
-        child: PaperPiece(
-          part: PaperPart.scrap,
-          id: StoryCopy.goOn,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.sm,
-              vertical: Space.xxs,
-            ),
-            child: Text(
-              StoryCopy.goOn,
-              maxLines: 1,
-              style: context.skin.typography.name.copyWith(
-                color: PaperPiece.inkOf(context, PaperPart.scrap),
+    final name = context.skin.typography.name;
+    final ink = PaperPiece.inkOf(context, PaperPart.scrap);
+    final words = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: NightGoOn.maxScale,
+      child: Text(
+        StoryCopy.goOn,
+        maxLines: 1,
+        style: name.copyWith(color: ink),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: StoryCopy.goOn,
+      excludeSemantics: true,
+      onTap: night.next,
+      child: ButtonKeys(
+        onTap: night.next,
+        held: false,
+        onFocus: (on) => setState(() => _focused = on),
+        child: Pressable(
+          builder: (context, press, _) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: night.next,
+            onHorizontalDragEnd: night.swiped,
+            child: Padding(
+              padding: const EdgeInsets.only(top: NightGoOn.reach),
+              child: PaperPiece(
+                part: PaperPart.scrap,
+                id: StoryCopy.goOn,
+                press: press,
+                lifted: _focused,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _across,
+                    vertical: _down,
+                  ),
+                  child: words,
+                ),
               ),
             ),
           ),
