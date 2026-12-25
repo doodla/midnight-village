@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +19,7 @@ import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import '../teach/learned_store.dart';
 import 'board_card.dart';
+import 'board_cards.dart';
 import 'board_host.dart';
 import 'board_hour.dart';
 import 'board_pictures.dart';
@@ -27,6 +27,8 @@ import 'board_places.dart';
 import 'board_sign.dart';
 import 'board_words.dart';
 import 'frame_shown.dart';
+import 'kept.dart';
+import 'own_card_open.dart';
 
 /// The night on the painted village board: every friend's card and name on the
 /// cloth, the three center cards between them and the viewer's own card below.
@@ -128,13 +130,10 @@ class BoldNight extends ConsumerStatefulWidget {
 
 class _BoldNightState extends ConsumerState<BoldNight>
     with SingleTickerProviderStateMixin {
-  late final _open = AnimationController(vsync: this, duration: HandCard.way)
-    ..addStatusListener((status) {
-      if (status.isDismissed && !_wanted) setState(() => _faced = false);
-    });
-
-  /// The own card's face is there: open, or on its way.
-  var _faced = false;
+  late final _open = OwnCardOpen(
+    vsync: this,
+    onKeep: (keep) => widget.onKeep?.call(keep),
+  );
 
   late BoardView _board;
 
@@ -159,16 +158,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
   /// The hour the board stands still in, as it said last.
   BoardHour? _still;
 
-  /// Why the own card is open: a finger or a key on it, a tap, a result.
-  var _held = false;
-  var _tappedOpen = false;
-  var _opened = false;
-  Timer? _reading;
-
-  /// The finger that is down put an open result away.
-  var _putAway = false;
-  var _keep = BoardKeep.nothing;
-
   bool get _waits => widget.prompt == null;
   bool get _lost => widget.failing || widget.offline;
   bool get _hangs => _board.up && _back != null && !_waits;
@@ -190,17 +179,13 @@ class _BoldNightState extends ConsumerState<BoldNight>
   @override
   void initState() {
     super.initState();
-    _away = AppLifecycleListener(
-      onInactive: () {
-        setState(_putBack);
-        _turnCard();
-      },
-    );
+    _away = AppLifecycleListener(onInactive: _open.leave);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _open.still = MediaQuery.disableAnimationsOf(context);
     _follow();
   }
 
@@ -210,95 +195,29 @@ class _BoldNightState extends ConsumerState<BoldNight>
     final friends = _inPlaces();
     if (!listEquals(friends, _friends)) _friends = friends;
     _follow();
-    if (_waits) return _holdNothing();
+    if (_waits) return _open.reset();
     if (old.prompt case final before?) {
-      if (before.stage != widget.prompt!.stage) _opened = false;
+      if (before.stage != widget.prompt!.stage) _open.tellNoMore();
       if ((widget.told && !old.told) || (widget.became && !old.became)) {
-        _opened = true;
+        _open.tell();
       }
     }
-    _turnCard();
+    _open.turn();
   }
 
   @override
   void dispose() {
     _away.dispose();
-    _reading?.cancel();
     _slow?.cancel();
     _open.dispose();
     super.dispose();
   }
 
-  void _holdNothing() {
-    _held = false;
-    _putBack();
-    _open.value = 0;
-    _faced = false;
-    _tellKeep();
-  }
-
-  bool get _wanted => _held || _tappedOpen || _opened;
-
-  void _turnCard() {
-    _tellKeep();
-    final to = _wanted ? 1.0 : 0.0;
-    if (_wanted && !_faced) setState(() => _faced = true);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _open.value = to;
-    } else if (_wanted) {
-      unawaited(_open.forward());
-    } else {
-      unawaited(_open.reverse());
-    }
-  }
-
-  void _tellKeep() {
-    final keep = _opened
-        ? BoardKeep.open
-        : _putAway
-        ? BoardKeep.lifting
-        : BoardKeep.nothing;
-    if (keep == _keep) return;
-    _keep = keep;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _keep == keep) widget.onKeep?.call(keep);
-    });
-  }
-
-  void _holds(bool held) {
-    setState(() {
-      _held = held;
-      if (held) _putBack();
-    });
-    _turnCard();
-  }
-
-  void _putBack() {
-    _reading?.cancel();
-    _tappedOpen = false;
-    _opened = false;
-  }
-
-  /// A tap on the own card: open to read, or away again.
+  /// A tap on the own card.
   void _look() {
-    if (_putAway) return;
     final face = widget.face;
     if (face == null) return;
-    final open = _wanted;
-    setState(() {
-      _putBack();
-      _tappedOpen = !open;
-    });
-    _turnCard();
-    if (open) return;
-    _reading = Timer(
-      HandCard.way + face.readingTime(MediaQuery.textScalerOf(context)),
-      () {
-        if (!mounted) return;
-        setState(() => _tappedOpen = false);
-        _turnCard();
-      },
-    );
+    _open.tap(face.readingTime(MediaQuery.textScalerOf(context)));
   }
 
   /// A tap on another card. Which cards a turn may take is `PickRule`'s.
@@ -386,32 +305,16 @@ class _BoldNightState extends ConsumerState<BoldNight>
     },
     child: Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) => _touched(),
-      onPointerUp: (_) => _lifted(),
-      onPointerCancel: (_) => _lifted(),
+      onPointerDown: (_) => _open.touched(),
+      onPointerUp: (_) => _open.lifted(),
+      onPointerCancel: (_) => _open.lifted(),
       child: LayoutBuilder(
         builder: (context, room) => _layer(context, _placed(room.biggest)),
       ),
     ),
   );
 
-  /// A finger anywhere puts a card that opened by itself away; the board keeps
-  /// until it lifts, so the dawn does not come under it.
-  void _touched() {
-    _putAway = _opened;
-    if (!_opened) return;
-    setState(_putBack);
-    _turnCard();
-  }
-
-  void _lifted() {
-    if (!_putAway) return;
-    // The tap this finger makes is decided first.
-    scheduleMicrotask(() {
-      _putAway = false;
-      if (mounted) _tellKeep();
-    });
-  }
+  String get _titled => widget.prompt?.kind.title ?? CommonCopy.nightTitle;
 
   /// What reads or remembers something has a key: the cards come and grow in
   /// number before it, and without one it would begin anew.
@@ -419,18 +322,29 @@ class _BoldNightState extends ConsumerState<BoldNight>
     clipBehavior: Clip.none,
     children: [
       if (widget.face case final face? when _hangs) ...[
-        ..._others(places),
-        ..._own(places, face),
+        ..._cloth((
+          places,
+          _back,
+        ), () => _cards(places).others(_tapped).toList()),
+        ..._yours((
+          places,
+          _back,
+          _portrait,
+          face,
+        ), () => _own(places, face).toList()),
       ],
       Positioned(
         key: const ValueKey('title'),
         left: 0,
         right: 0,
         top: MediaQuery.paddingOf(context).top,
-        child: BoardTitle(
-          places: places,
-          title: widget.prompt?.kind.title ?? CommonCopy.nightTitle,
-          countdown: widget.countdown,
+        child: _title(
+          (places, _titled, widget.countdown),
+          () => BoardTitle(
+            places: places,
+            title: _titled,
+            countdown: widget.countdown,
+          ),
         ),
       ),
       if (_waits || _lost)
@@ -438,135 +352,59 @@ class _BoldNightState extends ConsumerState<BoldNight>
           places: places,
           lost: _lost,
           waits: _waits,
-          taken: _hangs ? _taken(places) : const [],
+          taken: _hangs ? _cards(places).taken : const [],
           onRetry: widget.onRetry,
         ),
       if (widget.prompt?.sleeps ?? false) BoardRests(places: places),
     ],
   );
 
-  /// The other friends and the center: they hang still.
-  Iterable<Widget> _others(BoardPlaces places) sync* {
-    final last = _friends.length - 1;
-    Widget still(Rect at, double tilt, Widget child) => Positioned.fromRect(
-      rect: at,
-      child: Transform.rotate(
-        angle: tilt,
-        child: RepaintBoundary(child: child),
-      ),
-    );
-    for (var i = 0; i < 3; i++) {
-      yield still(places.centerAt(i), BoardPlaces.centerTilt(i), _cardBack);
-    }
-    for (var i = 0; i < last; i++) {
-      yield still(places.cardAt(i), BoardPlaces.tilt(i), _cardBack);
-    }
-    yield Positioned.fromRect(
-      rect: places.centerSign,
-      child: RepaintBoundary(
-        child: CenterSign(
-          places: places,
-          paper: _signPaper(places.centerSign.size),
-        ),
-      ),
-    );
-    for (var i = 0; i < last; i++) {
-      yield Positioned.fromRect(
-        rect: _signAt(places, i),
-        child: _sign(places, i),
-      );
-    }
-    for (var i = 0; i < 3; i++) {
-      yield _touch(places.touchCenter(i), centerName(i), CenterPick(i));
-    }
-    for (var i = 0; i < last; i++) {
-      final friend = _friends[i];
-      yield _touch(places.touchAt(i), friend.name, PlayerPick(friend.id));
-    }
-  }
+  // What the night is made of, each part made anew only for what it shows: the
+  // same widget is not built again, whatever else the night is told. Each
+  // picture on them comes by itself ([BoardPiece]).
+  final _title = Kept<Widget>();
+  final _cloth = Kept<List<Widget>>();
+  final _hand = Kept<({Widget back, Widget sign})>();
+  final _yours = Kept<List<Widget>>();
 
-  /// Where a card or a name hangs.
-  List<Rect> _taken(BoardPlaces places) => [
-    for (var i = 0; i < 3; i++) places.centerAt(i),
-    for (var i = 0; i < _friends.length; i++) ...[
-      places.cardAt(i),
-      _signAt(places, i),
-    ],
-  ];
-
-  Rect _signAt(BoardPlaces places, int friend) =>
-      places.signAt(friend, _names[friend].width);
-
-  PieceImage _piece(ArtImage art, PieceShape shape) =>
-      PieceImage.of(_board, art, shape: shape);
-
-  PieceImage get _cardBack => _piece(_back!, PieceShape.card);
-
-  PieceImage _signPaper(Size size) {
-    final shape = PieceShape.nearest(PieceShape.signs, size);
-    return _piece(BoardPictures.sign(context.skin.art, shape), shape);
-  }
-
-  Widget _sign(BoardPlaces places, int friend) {
-    final own = friend == _friends.length - 1;
-    return ExcludeSemantics(
-      child: RepaintBoundary(
-        child: BoardSign(
-          name: _names[friend],
-          paper: own
-              ? _piece(
-                  BoardPictures.own(context.skin.art),
-                  PieceShape.signs.first,
-                )
-              : _signPaper(_signAt(places, friend).size),
-          token: _board[_tokens[friend]],
-        ),
-      ),
-    );
-  }
-
-  Widget _touch(Rect at, String name, NightPick pick) => Positioned.fromRect(
-    rect: at,
-    child: Semantics(
-      container: true,
-      label: name,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () => _tapped(pick),
-      ),
-    ),
+  BoardCards _cards(BoardPlaces places) => BoardCards(
+    places: places,
+    friends: _friends,
+    names: _names,
+    tokens: _tokens,
+    art: context.skin.art,
+    back: _back!,
   );
 
   Iterable<Widget> _own(BoardPlaces places, FaceContent face) sync* {
     final front = BoardPictures.front(context.skin.art);
-    final own = _friends.length - 1;
+    final cards = _cards(places);
+    final own = cards.own;
+    final (:back, :sign) = _hand((
+      places,
+      _back,
+    ), () => (back: cards.cardBack, sign: cards.sign(own)));
     yield Positioned.fromRect(
       key: const ValueKey('taken in'),
       rect: Rect.fromCenter(center: places.friends[own], width: 1, height: 1),
-      child: TakenIn([_board[front], _board[_portrait]]),
+      child: TakenIn([front, _portrait]),
     );
     yield Positioned.fill(
       key: const ValueKey('hand'),
       child: IgnorePointer(
         child: ExcludeSemantics(
-          child: HandCard(
-            open: _open,
-            back: _cardBack,
-            face: _faced
-                ? CardFront(
-                    content: face,
-                    paper: _piece(front, PieceShape.card),
-                    shape: PieceShape.card,
-                    portrait: _board[_portrait],
-                    focus: _portrait!.focus,
-                  )
-                : null,
-            sign: _sign(places, own),
-            signAt: _signAt(places, own),
-            rest: places.cardAt(own),
-            hand: places.hand,
-            tilt: 0,
+          child: ValueListenableBuilder(
+            valueListenable: _open.faced,
+            builder: (context, faced, _) => HandCard(
+              open: _open.way,
+              back: back,
+              face: faced ? OwnFront(face, front, _portrait!) : null,
+              sign: sign,
+              signAt: cards.signAt(own),
+              rest: places.cardAt(own),
+              hand: places.hand,
+              tilt: 0,
+            ),
           ),
         ),
       ),
@@ -579,14 +417,17 @@ class _BoldNightState extends ConsumerState<BoldNight>
         away: true,
         target: NightCopy.you,
         face: face,
-        onRevealChanged: _holds,
+        onRevealChanged: _open.hold,
         onRevealed: () =>
             unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.hold)),
         cover: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTap: _look,
-          child: FaceAloud(shown: _held, content: face),
+          child: ValueListenableBuilder(
+            valueListenable: _open.held,
+            builder: (_, held, _) => FaceAloud(shown: held, content: face),
+          ),
         ),
       ),
     );
