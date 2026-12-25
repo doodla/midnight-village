@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../primitives/asked_again.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
-import 'board_host.dart' show BoardStage, BoardView;
+import 'board_host.dart' show BoardHost, BoardStage;
 
 /// The shapes the board's paper pieces are drawn in ahead, as files: each with
 /// its rim or torn edge, its grain and its shadow in the picture. A piece takes
@@ -59,7 +59,7 @@ enum PieceShape {
 
 /// The board's papers, by what they are for. A stage names what it needs of
 /// them ([BoardStage.pictures]) and asks the board for each where it draws it
-/// ([BoardView]). The app makes none itself: a picture made while it runs is
+/// ([BoardHost.picture]). The app makes none itself: a picture made while it runs is
 /// dear, most of all on an iPhone.
 abstract final class BoardPictures {
   /// Any card face down.

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../../core/healing/healing.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
@@ -23,9 +24,9 @@ import 'frame_shown.dart';
 /// time. With reduced motion it is one step; so is an hour that is not the next
 /// one, on a phone that comes late: it finds that hour standing there.
 ///
-/// A picture that is lost is asked for again until it comes ([PictureReader]):
-/// the board comes up without it, and an hour waits for its own in the light
-/// there is.
+/// A picture that is lost is asked for again until it comes ([PictureReader]).
+/// The board comes up without one that is lost or never answers, and an hour
+/// waits for its own in the light there is.
 class BoardGround extends StatefulWidget {
   const BoardGround({
     super.key,
@@ -38,7 +39,8 @@ class BoardGround extends StatefulWidget {
   final BoardPlaces places;
   final BoardHour hour;
 
-  /// Told once, when the first hour's pictures are unpacked, but for the lost.
+  /// Told once, when there is a village to be seen: the board painted in an
+  /// hour's light is in, or was lost.
   final VoidCallback? onReady;
 
   /// Told each time an hour has come, everything stands still and the next
@@ -106,6 +108,13 @@ class _BoardGroundState extends State<BoardGround>
   /// The first dusk is not shown while the hour a late phone came to is read.
   var _late = false;
 
+  /// How long it is not shown at most: as long as anything here waits for a
+  /// slow picture.
+  Timer? _hidden;
+
+  /// [BoardGround.onReady] was told.
+  var _ready = false;
+
   /// An hour was asked for and is still being read.
   var _asked = false;
 
@@ -130,8 +139,9 @@ class _BoardGroundState extends State<BoardGround>
   void _follow() {
     final made = widget.places.shape;
     if (_made != made) {
+      final first = _made == null;
       _made = made;
-      unawaited(_begin());
+      unawaited(first ? _comeUp() : _reshape());
     } else if (_turn == _beginning) {
       return;
     } else if (widget.hour != _shown) {
@@ -221,14 +231,42 @@ class _BoardGroundState extends State<BoardGround>
     tell();
   }
 
-  Future<void> _begin() async {
+  Future<PictureRead> _readMoon() => _read(
+    ArtImage(
+      '${context.skin.art.folder}/board/moon.webp',
+      pixels: const Size(250, 282),
+    ),
+  );
+
+  void _seen() {
+    if (_ready) return;
+    _ready = true;
+    widget.onReady?.call();
+  }
+
+  /// The board comes up: each picture of its first light is drawn as it comes.
+  Future<void> _comeUp() async {
+    final turn = ++_turn;
+    _lit = _shown;
+    _now = const LightPictures([null, null, null]);
+    final pictures = _shown.pictures(context.skin.art, widget.places.shape);
+    final first = [
+      for (final (i, art) in pictures.indexed)
+        _read(art).then((read) {
+          _putLight(i, read);
+          if (i == 0 && mounted) _seen();
+        }),
+      _readMoon().then(_putMoon),
+    ];
+    await Future.wait(first);
+    if (mounted && turn == _turn) await _ahead();
+  }
+
+  /// The board in another shape: in the one it has until all of that is in.
+  Future<void> _reshape() async {
     final turn = _beginning = ++_turn;
     _asked = false;
-    final folder = '${context.skin.art.folder}/board';
-    final (light, moon) = await (
-      _readLight(_shown),
-      _read(ArtImage('$folder/moon.webp', pixels: const Size(250, 282))),
-    ).wait;
+    final (light, moon) = await (_readLight(_shown), _readMoon()).wait;
     if (!mounted || turn != _turn) {
       for (final read in [...light, moon]) {
         read.image?.dispose();
@@ -236,7 +274,6 @@ class _BoardGroundState extends State<BoardGround>
       }
       return;
     }
-    final first = _now == null;
     _beginning = 0;
     _drop();
     setState(() {
@@ -244,43 +281,55 @@ class _BoardGroundState extends State<BoardGround>
       _moon.value = 1;
       _light.value = 1;
       _swing.value = 1;
-      _now = LightPictures([for (final read in light) read.image]);
+      _now = const LightPictures([null, null, null]);
       _lit = _shown;
-      _moonPicture = moon.image;
+      _moonPicture = null;
       _from = _shown;
     });
-    _heal(light, moon);
-    if (first) widget.onReady?.call();
+    for (final (i, read) in light.indexed) {
+      _putLight(i, read);
+    }
+    _putMoon(moon);
     await (widget.hour != _shown ? _go(widget.hour) : _ahead());
   }
 
-  /// What was lost as the board came up takes its place when it comes.
-  void _heal(List<PictureRead> light, PictureRead moon) {
+  /// Picture [i] of the light there is takes its place, now or when it comes.
+  void _putLight(int i, PictureRead read) {
     final (made, lit) = (_made, _lit);
-    for (final (i, read) in light.indexed) {
-      _put(
-        read,
-        () => _made == made && _lit == lit && _now?.all[i] == null,
-        (image) => _now = _now!.having(i, image),
-      );
-    }
-    _put(moon, () => _moonPicture == null, (image) => _moonPicture = image);
+    _put(
+      read,
+      () => _made == made && _lit == lit && _now?.all[i] == null,
+      (image) => _now = _now!.having(i, image),
+    );
   }
+
+  void _putMoon(PictureRead read) =>
+      _put(read, () => _moonPicture == null, (image) => _moonPicture = image);
 
   void _put(
     PictureRead read,
     bool Function() missing,
     ValueSetter<ui.Image> put,
-  ) => read.whenLate((image) {
-    if (!mounted || !missing()) return image.dispose();
-    setState(() => put(image));
-  });
+  ) {
+    void take(ui.Image image) {
+      if (!mounted || !missing()) return image.dispose();
+      setState(() => put(image));
+    }
+
+    if (read.image case final image?) take(image);
+    read.whenLate(take);
+  }
 
   /// The hour a late phone came to did not come at once: the board is seen in
   /// the light it has until it does.
   Future<void> _seenIfLost(int turn, Future<List<PictureRead>> tried) async {
     final lost = (await tried).any((read) => read.later != null);
-    if (lost && mounted && turn == _turn) setState(() => _late = false);
+    if (lost && mounted && turn == _turn) _unhide();
+  }
+
+  void _unhide() {
+    _hidden?.cancel();
+    if (_late) setState(() => _late = false);
   }
 
   Future<void> _go(BoardHour hour) async {
@@ -291,6 +340,8 @@ class _BoardGroundState extends State<BoardGround>
     // Asked for again while it is read: the board is seen or not, as it was.
     if (!_asked || _readingHour != hour) {
       _late = late && _shown == BoardHour.dusk;
+      _hidden?.cancel();
+      if (_late) _hidden = Timer(const HealTiming().firstRetry, _unhide);
     }
     _asked = true;
     final reading = _readFor(hour);
@@ -298,8 +349,10 @@ class _BoardGroundState extends State<BoardGround>
     final coming = await reading;
     if (!mounted || turn != _turn) return;
     _asked = false;
+    _seen();
     final still = late || MediaQuery.disableAnimationsOf(context);
-    final moves = !still && _shown.moonGoesTo(hour);
+    // A moon needs a village to come up over.
+    final moves = !still && _now!.plate != null && _shown.moonGoesTo(hour);
     final lights = !still && hour.light > Duration.zero;
     setState(() {
       _late = false;
@@ -361,6 +414,7 @@ class _BoardGroundState extends State<BoardGround>
   @override
   void dispose() {
     _turn++;
+    _hidden?.cancel();
     _reader.close();
     _moon.dispose();
     _light.dispose();

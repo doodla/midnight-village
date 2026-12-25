@@ -27,19 +27,19 @@ class BoardHost extends StatefulWidget {
 
   final Widget child;
 
-  /// The board as a stage sees it; [context] is built again when any of its
-  /// pictures changes. A part that draws one asks for that one ([picture]).
-  static BoardView of(BuildContext context) => _scope(context).view;
+  /// The picture [art], the board's own: nobody else lets it go. Null while it
+  /// is not here: [context] draws what it can without, and is built again when
+  /// this one comes, and for no other.
+  static ui.Image? picture(BuildContext context, ArtImage art) =>
+      _scope(context, art).view._held[art];
 
-  /// The picture [art] as it is now, for the part that draws it: [context] is
-  /// built again when this one changes, and for no other.
-  static ({ui.Image? image, bool lost}) picture(
-    BuildContext context,
-    ArtImage art,
-  ) => _scope(context, art).view._now(art);
+  /// Whether [art] is no longer on its way for the first time: it is here, or
+  /// lost and asked for again. [context] is built again when that changes.
+  static bool tried(BuildContext context, ArtImage art) =>
+      _scope(context, _Tried(art)).view._tried(art);
 
-  /// [aspect]: the one thing asked for, a picture or [_up]; null: all of it.
-  static _BoardScope _scope(BuildContext context, [Object? aspect]) {
+  /// [aspect]: the one thing asked for, a picture or whether it was [_Tried].
+  static _BoardScope _scope(BuildContext context, Object aspect) {
     final scope = InheritedModel.inheritFrom<_BoardScope>(
       context,
       aspect: aspect,
@@ -53,28 +53,27 @@ class BoardHost extends StatefulWidget {
 }
 
 /// What the board has for the stages on it.
-class BoardView {
-  const BoardView._(this.up, this._held, this._lost);
+class _BoardView {
+  const _BoardView(this._held, this._lost);
 
-  /// It is there to be seen: the ground, and the board's own papers.
-  final bool up;
   final Map<ArtImage, ui.Image> _held;
   final Set<ArtImage> _lost;
 
-  /// The picture [art], the board's own: nobody else lets it go. Null while it
-  /// is not here: the stage draws what it can without, and is built again when
-  /// it comes.
-  ui.Image? operator [](ArtImage? art) => _held[art];
+  bool _tried(ArtImage art) => _held.containsKey(art) || _lost.contains(art);
+}
 
-  ({ui.Image? image, bool lost}) _now(ArtImage art) =>
-      (image: _held[art], lost: lost(art));
+/// Asks not for the picture but whether its first try is over.
+@immutable
+class _Tried {
+  const _Tried(this.art);
 
-  /// [art] did not come and is asked for again: its place needs a stand-in.
-  bool lost(ArtImage art) => _lost.contains(art);
+  final ArtImage art;
 
-  /// Nothing of [pictures] is on its way for the first time any more.
-  bool has(Iterable<ArtImage> pictures) =>
-      pictures.every((art) => _held.containsKey(art) || lost(art));
+  @override
+  bool operator ==(Object other) => other is _Tried && other.art == art;
+
+  @override
+  int get hashCode => Object.hash(_Tried, art);
 }
 
 /// One screen's layer on the evening's board ([BoardHost]). It hands over the
@@ -85,6 +84,7 @@ class BoardStage extends StatefulWidget {
     super.key,
     this.hour,
     this.pictures = const [],
+    this.onReady,
     this.onStill,
     required this.child,
   });
@@ -97,11 +97,17 @@ class BoardStage extends StatefulWidget {
   /// as long as a stage names it.
   final List<ArtImage> pictures;
 
+  /// Told once the ground is there to be seen and nothing of [pictures] is on
+  /// its way for the first time; and again for other [pictures]. One that hangs
+  /// keeps it from being told: no stage may wait for this alone.
+  final VoidCallback? onReady;
+
   /// Told the hour each time the light has changed and everything on the ground
   /// stands still; and once as this stage comes, if it does already.
   final ValueChanged<BoardHour>? onStill;
 
-  /// The layer, as large as the screen. Not seen before the board is up.
+  /// The layer, as large as the screen: seen from its first frame, whatever of
+  /// the board is still on its way.
   final Widget child;
 
   @override
@@ -111,10 +117,13 @@ class BoardStage extends StatefulWidget {
 class _BoardStageState extends State<BoardStage> {
   _BoardHostState? _host;
 
+  /// [BoardStage.onReady] was told of these pictures.
+  var _ready = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final host = BoardHost._scope(context, _up).host;
+    final host = BoardHost._scope(context, _board).host;
     if (host == _host) return;
     _host?._left(this);
     _host = host.._came(this);
@@ -123,9 +132,9 @@ class _BoardStageState extends State<BoardStage> {
   @override
   void didUpdateWidget(BoardStage old) {
     super.didUpdateWidget(old);
-    if (old.hour != widget.hour || !listEquals(old.pictures, widget.pictures)) {
-      _host?._changed();
-    }
+    final others = !listEquals(old.pictures, widget.pictures);
+    if (others) _ready = false;
+    if (others || old.hour != widget.hour) _host?._changed();
   }
 
   @override
@@ -135,12 +144,9 @@ class _BoardStageState extends State<BoardStage> {
   }
 
   @override
-  Widget build(BuildContext context) => Offstage(
-    offstage: !BoardHost._scope(context, _up).view.up,
-    child: GroundScope(
-      ground: GroundKind.night,
-      child: DressScope(dress: Dress.paper, child: widget.child),
-    ),
+  Widget build(BuildContext context) => GroundScope(
+    ground: GroundKind.night,
+    child: DressScope(dress: Dress.paper, child: widget.child),
   );
 }
 
@@ -157,6 +163,8 @@ class _BoardHostState extends State<BoardHost> {
 
   /// The hour everything stands still in; null while it changes.
   BoardHour? _still;
+
+  /// The ground is there to be seen.
   var _grounded = false;
   var _laid = false;
 
@@ -166,7 +174,7 @@ class _BoardHostState extends State<BoardHost> {
   final _reading = <ArtImage>{};
   final _lost = <ArtImage>{};
   final _reader = PictureReader();
-  var _view = const BoardView._(false, {}, {});
+  var _view = const _BoardView({}, {});
 
   void _came(_BoardStageState stage) {
     _stages.add(stage);
@@ -205,7 +213,17 @@ class _BoardHostState extends State<BoardHost> {
     if (!laid) return;
     _wanted.forEach(_read);
     _sweep();
+    _tellReady();
     _tell();
+  }
+
+  void _tellReady() {
+    if (!_grounded) return;
+    for (final stage in [..._stages]) {
+      if (stage._ready || !stage.widget.pictures.every(_view._tried)) continue;
+      stage._ready = true;
+      stage.widget.onReady?.call();
+    }
   }
 
   void _tell() {
@@ -247,14 +265,10 @@ class _BoardHostState extends State<BoardHost> {
     _show();
   }
 
-  void _show() => setState(() {
-    final up =
-        _grounded &&
-        BoardPictures.stock(
-          context.skin.art,
-        ).every((art) => _held.containsKey(art) || _lost.contains(art));
-    _view = BoardView._(_view.up || up, {..._held}, {..._lost});
-  });
+  void _show() {
+    setState(() => _view = _BoardView({..._held}, {..._lost}));
+    _tellReady();
+  }
 
   /// Lets go of what no stage names any more.
   void _sweep() {
@@ -283,6 +297,9 @@ class _BoardHostState extends State<BoardHost> {
     super.dispose();
   }
 
+  /// What comes and goes round the screens never makes them begin anew.
+  static const _screens = ValueKey('screens');
+
   @override
   Widget build(BuildContext context) => _BoardScope(
     host: this,
@@ -296,14 +313,14 @@ class _BoardHostState extends State<BoardHost> {
             child: ColoredBox(
               color: const Color(0xFF14172F),
               child: Offstage(
-                offstage: !_view.up,
+                offstage: !_grounded,
                 child: LayoutBuilder(
                   builder: (context, room) => BoardGround(
                     places: _placed(context, room.biggest),
                     hour: hour,
                     onReady: () {
-                      _grounded = true;
-                      _show();
+                      setState(() => _grounded = true);
+                      _tellReady();
                     },
                     onStill: (hour) {
                       _still = hour;
@@ -317,8 +334,8 @@ class _BoardHostState extends State<BoardHost> {
           )
         else
           const SizedBox.shrink(),
-        widget.child,
-        if (_laid && !_view.up)
+        KeyedSubtree(key: _screens, child: widget.child),
+        if (_laid && !_grounded)
           GroundScope(
             ground: GroundKind.night,
             child: const IgnorePointer(child: LampAhead()),
@@ -348,8 +365,8 @@ class _BoardHostState extends State<BoardHost> {
   }
 }
 
-/// Whether the board is there to be seen, as one thing to listen for.
-const _up = #up;
+/// Asks for the board itself, whatever pictures it has.
+const _board = #host;
 
 class _BoardScope extends InheritedModel<Object> {
   const _BoardScope({
@@ -359,7 +376,7 @@ class _BoardScope extends InheritedModel<Object> {
   });
 
   final _BoardHostState host;
-  final BoardView view;
+  final _BoardView view;
 
   @override
   bool updateShouldNotify(_BoardScope old) =>
@@ -369,8 +386,10 @@ class _BoardScope extends InheritedModel<Object> {
   bool updateShouldNotifyDependent(_BoardScope old, Set<Object> asked) =>
       old.host != host ||
       asked.any(
-        (one) => one is ArtImage
-            ? old.view._now(one) != view._now(one)
-            : old.view.up != view.up,
+        (one) => switch (one) {
+          final ArtImage art => old.view._held[art] != view._held[art],
+          _Tried(:final art) => old.view._tried(art) != view._tried(art),
+          _ => false,
+        },
       );
 }

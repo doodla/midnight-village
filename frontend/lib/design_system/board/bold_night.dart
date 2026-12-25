@@ -134,8 +134,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
     onKeep: (keep) => widget.onKeep?.call(keep),
   );
 
-  late BoardView _board;
-
   /// The back every card here shows: the last one until another is in.
   ArtImage? _back;
 
@@ -151,7 +149,8 @@ class _BoldNightState extends ConsumerState<BoldNight>
   /// The cards have been drawn once, with every picture that came in time.
   var _warm = false;
 
-  /// Runs once the cards hang: the night waits for a slow picture this long.
+  /// Runs from the cards' first frame: the night waits for a slow picture this
+  /// long.
   Timer? _slow;
 
   /// The hour the board stands still in, as it said last.
@@ -159,7 +158,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
 
   bool get _waits => widget.prompt == null;
   bool get _lost => widget.failing || widget.offline;
-  bool get _hangs => _board.up && _back != null && !_waits;
 
   BoardHour? get _hour => widget.hour ?? (_warm ? BoardHour.night : null);
 
@@ -255,13 +253,12 @@ class _BoldNightState extends ConsumerState<BoldNight>
     return _places;
   }
 
-  /// What this night needs, and what the board has of it.
+  /// What this night needs of the board.
   void _follow() {
-    _board = BoardHost.of(context);
     if (widget.face case final face?) {
       final art = context.skin.art;
       final back = BoardPictures.back(art, CardBackScope.of(context));
-      if (_board.has([back])) _back = back;
+      if (_back == null || BoardHost.tried(context, back)) _back = back;
       _tokens = [
         for (final seat in _friends)
           if (seat.token case final token?) art.token(token) else null,
@@ -272,32 +269,30 @@ class _BoldNightState extends ConsumerState<BoldNight>
       };
       _needs = [back, ?_back, ..._tokens.nonNulls, ?_portrait];
     }
-    if (!_warm) unawaited(_warmed());
+    if (_waits || _warm) return;
+    _slow ??= Timer(const HealTiming().firstRetry, () => unawaited(_warmed()));
   }
 
   /// The night may begin once the cards have been on the page with all their
   /// pictures, but for a lost or a slow one.
   Future<void> _warmed() async {
-    if (!_hangs) return;
-    _slow ??= Timer(const HealTiming().firstRetry, () => unawaited(_warmed()));
-    if (_slow!.isActive && !_board.has(_needs)) return;
-    final board = _board;
+    if (_waits || _warm) return;
     await frameShown();
-    if (!mounted || _warm || !_hangs) return;
-    if (_slow!.isActive && board != _board) return;
-    _slow!.cancel();
+    if (!mounted || _waits || _warm) return;
+    _slow?.cancel();
     setState(() => _warm = true);
     _tellStill();
   }
 
   void _tellStill() {
-    if (_hangs && _warm && _still == _hour) widget.onStill?.call();
+    if (!_waits && _warm && _still == _hour) widget.onStill?.call();
   }
 
   @override
   Widget build(BuildContext context) => BoardStage(
     hour: _hour,
     pictures: _needs,
+    onReady: () => unawaited(_warmed()),
     onStill: (hour) {
       _still = hour;
       _tellStill();
@@ -320,7 +315,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
   Widget _layer(BuildContext context, BoardPlaces places) => Stack(
     clipBehavior: Clip.none,
     children: [
-      if (widget.face case final face? when _hangs) ...[
+      if (widget.face case final face? when !_waits) ...[
         ..._cloth((places, _back), () => _others(places).toList()),
         ..._yours((
           places,
@@ -348,7 +343,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
           places: places,
           lost: _lost,
           waits: _waits,
-          taken: _hangs ? _taken(places) : const [],
+          taken: !_waits ? _taken(places) : const [],
           onRetry: widget.onRetry,
         ),
       if (widget.prompt case final prompt? when prompt.sleeps)

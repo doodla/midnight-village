@@ -148,8 +148,8 @@ class BoldHarness {
     );
   }
 
-  /// The board up, every picture of it unpacked and drawn.
-  Future<void> pump(
+  /// The board's first frame, before any picture is in.
+  Future<void> first(
     WidgetTester tester, {
     Size size = const Size(411, 915),
     double ratio = 1,
@@ -161,6 +161,15 @@ class BoldHarness {
     // One an earlier test left behind never comes back from its zone.
     PictureReader.underway.clear();
     await tester.pumpWidget(build());
+  }
+
+  /// The board up, every picture of it unpacked and drawn.
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(411, 915),
+    double ratio = 1,
+  }) async {
+    await first(tester, size: size, ratio: ratio);
     await unpack(tester);
   }
 

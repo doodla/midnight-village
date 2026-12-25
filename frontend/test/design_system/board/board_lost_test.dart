@@ -35,12 +35,6 @@ void main() {
     for (final seat in NightSeat.seatsOf(me)) {
       if (seat.id != selfIn(me)) expect(find.text(seat.name), findsOneWidget);
     }
-    // A piece is its picture or plain paper, never nothing.
-    for (final piece in tester.widgetList<PieceImage>(
-      find.byType(PieceImage),
-    )) {
-      expect(piece.image != null || piece.lost, isTrue);
-    }
   }
 
   /// What is on the screen without its picture.
@@ -51,7 +45,7 @@ void main() {
           .length +
       tester
           .widgetList<PieceImage>(find.byType(PieceImage))
-          .where((piece) => piece.lost)
+          .where((piece) => piece.image == null)
           .length;
 
   for (final lost in const [

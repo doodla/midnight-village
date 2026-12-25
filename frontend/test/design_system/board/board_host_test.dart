@@ -103,6 +103,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the screens keep what they are in the middle of as the board '
+      'is laid under them and its lamp comes and goes', (tester) async {
+    _phone(tester, const Size(411, 915));
+    final page = ValueNotifier(false);
+    addTearDown(page.dispose);
+    var begun = 0;
+    await pumpSkinned(
+      tester,
+      BoardHost(
+        child: _Begins(
+          () => begun++,
+          child: ValueListenableBuilder(
+            valueListenable: page,
+            builder: (_, on, _) => on
+                ? const BoardStage(child: Text('board'))
+                : const Text('none'),
+          ),
+        ),
+      ),
+    );
+    for (final on in [true, false, true]) {
+      page.value = on;
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(find.text('board'), findsOneWidget);
+    expect(begun, 1);
+  });
+
   testWidgets('a screen with a ground of its own has no board under it, and '
       'the board is there when the next stage comes', (tester) async {
     _phone(tester, const Size(360, 640));
@@ -128,4 +158,25 @@ void main() {
     expect(evening.told.last, 'second night');
     expect(evening.asked.paths, hasLength(read));
   });
+}
+
+class _Begins extends StatefulWidget {
+  const _Begins(this.onBegin, {required this.child});
+
+  final VoidCallback onBegin;
+  final Widget child;
+
+  @override
+  State<_Begins> createState() => _BeginsState();
+}
+
+class _BeginsState extends State<_Begins> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onBegin();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

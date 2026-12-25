@@ -43,10 +43,11 @@ its line out.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
   4. A part that draws one asks for that one, where it draws it: `BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other
-     (both by `BoardHost.picture`), and only that part is built again when it comes. `BoardHost.of(context)` is for the stage's own
-     questions (`up`, `has`): it is built again at every picture. One not here yet leaves its place empty, and appears there. One slow or
-     lost picture never holds the others back. `up` says the board is there; the `child` is unseen till then. A movement begins once
-     `board.has(all)` and they have been on the page (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
+     (both by `BoardHost.picture`), and only that part is built again when it comes. One not here is drawn without: a paper is plain, any
+     other leaves its place empty. The `child` is seen from its first frame, whatever is on its way, and one slow, lost or hanging picture
+     never holds the others back (`board_hangs_test.dart`, `board_lost_test.dart`). `onReady` says the ground is there and nothing of
+     `pictures` is on its way for the first time: a movement begins once they have been on the page after that (`frameShown`), or after
+     `HealTiming.firstRetry` without the slow ones.
      A stage is handed all the server tells: it keeps the widgets of a part and makes them anew only when what that part shows is another
      (`Kept`), and what a finger opens is a value only its own part listens to. `bold_rebuilds_test.dart` counts.
   5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
@@ -58,7 +59,7 @@ its line out.
   9. In `TableShell` its stage is `onBoard`, so the change to it is `TableChanges.ontoBoard`.
   10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
 - A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
-  a lost paper is plain meanwhile. The board comes up without it, and an hour waits for its own pictures.
+  a paper that is not here is plain. The board comes up without what is lost or hangs, and an hour waits for its own pictures.
 - A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
 - The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
 - No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.

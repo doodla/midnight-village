@@ -47,8 +47,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     count.stop();
     const most = {
-      'the board came up, and the night': 166,
-      'one picture came': 27,
+      'the board came up, and the night': 148,
+      'one picture came': 12,
       'a message that changes nothing': 41,
       'the phone lost the server': 41,
       'the own card held': 15,

@@ -14,23 +14,17 @@ import 'board_sign.dart';
 import 'board_type.dart';
 
 /// A paper piece at its place: its picture stretched over the box this is
-/// given, its shadow round it. One that is [lost] is plain paper until it comes.
+/// given, its shadow round it. It is plain paper while that is not here.
 class PieceImage extends StatelessWidget {
-  const PieceImage(
-    this.image, {
-    super.key,
-    required this.shape,
-    this.lost = false,
-  });
+  const PieceImage(this.image, {super.key, required this.shape});
 
   final ui.Image? image;
   final PieceShape shape;
-  final bool lost;
 
   static const plain = Color(0xFFE8E2D0);
 
   @override
-  Widget build(BuildContext context) => lost
+  Widget build(BuildContext context) => image == null
       ? const ColoredBox(color: plain)
       : CustomSingleChildLayout(
           delegate: _Round(shape),
@@ -43,7 +37,7 @@ class PieceImage extends StatelessWidget {
 }
 
 /// The board's own piece [art] in its [shape], built again only when that
-/// picture comes or is lost.
+/// picture comes.
 class BoardPiece extends StatelessWidget {
   const BoardPiece(this.art, {super.key, required this.shape});
 
@@ -51,10 +45,8 @@ class BoardPiece extends StatelessWidget {
   final PieceShape shape;
 
   @override
-  Widget build(BuildContext context) {
-    final (:image, :lost) = BoardHost.picture(context, art);
-    return PieceImage(image, shape: shape, lost: lost);
-  }
+  Widget build(BuildContext context) =>
+      PieceImage(BoardHost.picture(context, art), shape: shape);
 }
 
 /// The board's picture [art] as it is, built again only when that one changes;
@@ -78,7 +70,7 @@ class BoardPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RawImage(
     image: switch (art) {
-      final art? => BoardHost.picture(context, art).image,
+      final art? => BoardHost.picture(context, art),
       null => null,
     },
     width: side,
@@ -98,16 +90,16 @@ class OwnFront extends StatelessWidget {
   final ArtImage portrait;
 
   @override
-  Widget build(BuildContext context) {
-    final (:image, :lost) = BoardHost.picture(context, front);
-    return CardFront(
-      content: content,
-      paper: PieceImage(image, shape: PieceShape.card, lost: lost),
+  Widget build(BuildContext context) => CardFront(
+    content: content,
+    paper: PieceImage(
+      BoardHost.picture(context, front),
       shape: PieceShape.card,
-      portrait: BoardHost.picture(context, portrait).image,
-      focus: portrait.focus,
-    );
-  }
+    ),
+    shape: PieceShape.card,
+    portrait: BoardHost.picture(context, portrait),
+    focus: portrait.focus,
+  );
 }
 
 /// Pictures the phone takes in now for a movement that comes later: drawn, but
@@ -179,8 +171,6 @@ class PieceAsset extends StatefulWidget {
 class _PieceAssetState extends State<PieceAsset> {
   final _reader = PictureReader();
   ui.Image? _image;
-
-  var _lost = false;
   PieceShape? _shape;
   String? _wanted;
 
@@ -214,7 +204,6 @@ class _PieceAssetState extends State<PieceAsset> {
     final old = _image;
     setState(() {
       _image = image;
-      _lost = image == null;
       _shape = shape;
     });
     old?.dispose();
@@ -229,7 +218,7 @@ class _PieceAssetState extends State<PieceAsset> {
 
   @override
   Widget build(BuildContext context) =>
-      PieceImage(_image, shape: _shape ?? widget.shape, lost: _lost);
+      PieceImage(_image, shape: _shape ?? widget.shape);
 }
 
 /// The front of the viewer's own card: the portrait, and under it on paper the
