@@ -22,7 +22,7 @@ const _tune = SoundSet(
   },
 );
 
-final _row = find.widgetWithText(SettingRow, SettingsCopy.sound);
+final _row = find.widgetWithText(SettingRow, SpokenCopy.sound);
 final _on02 = find.byType(SoundSwitch);
 
 /// The page opened (again): only what the phone kept is left of before.

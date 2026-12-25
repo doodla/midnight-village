@@ -20,6 +20,8 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
   (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
+- **What lies under the open sheet is out of reach** for a finger and a screen reader. The sweep's rules leave it out by `FootTaken`
+  (`inFront`, `frontend/test/helpers/in_front.dart`), and `underSettingsProblems` there holds that it really is.
 - **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does
   nothing. A tap elsewhere and any hold on the board count at once.
 - **What a screen draws over itself is under the sheet too** (a held face, a night result, the card flying to 06): the screens have an

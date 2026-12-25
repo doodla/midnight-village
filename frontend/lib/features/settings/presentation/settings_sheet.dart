@@ -29,7 +29,7 @@ List<Widget> settingRows(
       ValueListenableBuilder(
         valueListenable: Sounds.on,
         builder: (context, on, _) => SettingRow(
-          label: SettingsCopy.sound,
+          label: SpokenCopy.sound,
           on: on,
           onTap: () => Sounds.turn(on: !on),
           control: (press) => SoundSwitch.mark(on: on, press: press),
