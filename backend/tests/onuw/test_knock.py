@@ -25,6 +25,7 @@ from rest_framework.test import APIClient
 
 from apps.core.models import User
 from apps.core.practice import USERNAME_PREFIX
+from apps.onuw import game_presence
 from apps.onuw.consumers import GameConsumer
 from apps.onuw.engine.roles import ROLE_REGISTRY
 from apps.onuw.models import Game, Phase, PlayerRole
@@ -441,3 +442,25 @@ def test_a_knock_just_before_the_targets_last_tap_is_sent_once(table, stage) -> 
     assert tap.answer is None, tap.answer
     assert len(knocked(table)) == 1
     assert table.refresh().phase == NEXT[stage]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_note_written_beside_a_knock_is_not_lost(table) -> None:
+    """The presence notes on ``asked`` hold the player's row alone, not the Game's."""
+    all_but_dev(table)
+
+    def note() -> None:
+        with transaction.atomic():
+            PlayerRole.objects.filter(pk=table.role_of("dev").pk).update(
+                asked=game_presence._asked_with({"gone": "a"})
+            )
+
+    noted = _Sent(note, "UPDATE")
+    beside = _Sent(lambda: knock(table, "ana", "dev"))
+
+    _against(noted, beside)
+
+    assert (noted.answer, beside.answer.data) == (None, {"knocked": True})
+    asked = table.role_of("dev").asked
+    assert asked["gone"] == "a"
+    assert "knocked" in asked
