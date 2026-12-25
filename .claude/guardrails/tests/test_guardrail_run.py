@@ -319,6 +319,12 @@ class Remembered(Tree):
         self.git("update-ref", "refs/remotes/origin/claude/theirs", "HEAD")
         self.assertEqual(self.ran(self.LIMIT), "b")
 
+    def test_an_ignored_file_written_anew_with_the_same_words_changes_nothing(self):
+        self.ran(self.LIMIT)
+        self.put("own.txt", "mine")
+        os.utime(self.root / "own.txt", (1, 1))
+        self.assertEqual(self.ran(self.LIMIT), "")
+
     def test_a_file_with_a_skipped_test_is_not_kept(self):
         self.put(
             f"{TESTS}/test_b.py", self.logging("test_b.py", "self.skipTest('no x')")

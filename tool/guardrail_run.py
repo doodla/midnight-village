@@ -25,6 +25,7 @@ usage: tool/guardrail_run.py [--within SECONDS] [--list]
   --list    print the test files, run nothing
 """
 
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -89,7 +90,8 @@ BRIEF = re.compile(r"\bbrief\b")
 
 def ignored(root: Path) -> str:
     """The files git ignores, and those right in a folder it ignores (backend/.env,
-    .claude/lead/), by size and time; not what builds and caches write all the time."""
+    .claude/lead/): the small ones by content (`flutter analyze` writes one anew with the
+    same words), others by size and time. Not what builds and caches write all the time."""
     names = piece_kept.git(
         root, *("ls-files", "-o", "-i", "--exclude-standard", "--directory")
     )
@@ -97,13 +99,13 @@ def ignored(root: Path) -> str:
     for name in names.splitlines():
         path = root / name
         for each in sorted(path.iterdir()) if path.is_dir() else [path]:
-            if (
-                re.search(r"cache|/build(/|$)", f"{name}{each.name}")
-                or not each.exists()
-            ):
+            if re.search(r"cache|/build(/|$)", f"{name}{each.name}"):
                 continue
-            stat = each.stat()
-            out.append(f"{each} {stat.st_size} {stat.st_mtime_ns}")
+            with contextlib.suppress(OSError):  # gone since it was listed, or a folder
+                stat = each.stat()
+                small = stat.st_size < 100_000 and each.is_file()
+                kept = each.read_bytes() if small else stat.st_mtime_ns
+                out.append(f"{each} {stat.st_size} {kept!r}")
     return "\n".join(out)
 
 
