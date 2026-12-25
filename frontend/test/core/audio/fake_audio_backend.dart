@@ -13,6 +13,7 @@ class FakeLoop {
     this.fadeIn,
     this.points,
     this.tone,
+    this.into,
   );
 
   final String path;
@@ -22,6 +23,7 @@ class FakeLoop {
   final double fadeIn;
   final LoopPoints? points;
   final Tone tone;
+  final double into;
 
   /// The audio clock when `loop()` was called.
   double calledAt = 0;
@@ -30,6 +32,7 @@ class FakeLoop {
   /// wins, as in Web Audio.
   double? fadedAt;
   double? fadeLength;
+  bool fell = false;
   void Function()? ended;
   bool hasEnded = false;
 
@@ -373,6 +376,7 @@ class FakeAudioBackend implements AudioBackend {
     required double fadeIn,
     LoopPoints? points,
     Tone tone = Tone.open,
+    double into = 0,
   }) {
     _maybeThrow();
     final l = FakeLoop(
@@ -383,6 +387,7 @@ class FakeAudioBackend implements AudioBackend {
       fadeIn,
       points,
       tone,
+      into,
     );
     loops.add(l..calledAt = clock);
     return Voice(l, variant);
@@ -394,6 +399,7 @@ class FakeAudioBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) {
     _maybeThrow();
     clock += slowCalls;
@@ -402,6 +408,7 @@ class FakeAudioBackend implements AudioBackend {
     l
       ..fadedAt = from
       ..fadeLength = seconds
+      ..fell = falls
       ..ended = ended;
   }
 
