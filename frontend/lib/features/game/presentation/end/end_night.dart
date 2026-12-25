@@ -334,40 +334,44 @@ class EndBoardOverFoot extends StatelessWidget {
   final Widget foot;
 
   @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+    delegate: _BoardOverFoot(),
+    children: [
+      LayoutId(id: _Part.page, child: const _NightPage()),
+      LayoutId(id: _Part.window, child: window),
+      LayoutId(id: _Part.foot, child: foot),
+      // No part of its own: a change of screen pairs one foot with one foot.
+      LayoutId(id: _Part.goOn, child: const NightGoOn()),
+    ],
+  );
+}
+
+/// The page under the board and the foot: at night a touch on it, where it
+/// meets no button, plays as one on the board does. It lies under the
+/// buttons, not round them, so one that is busy keeps its touch.
+class _NightPage extends StatelessWidget {
+  const _NightPage();
+
+  @override
   Widget build(BuildContext context) {
-    final page = CustomMultiChildLayout(
-      delegate: _BoardOverFoot(),
-      children: [
-        LayoutId(id: _Part.window, child: window),
-        LayoutId(id: _Part.foot, child: foot),
-        // No part of its own: a change of screen pairs one foot with one foot.
-        LayoutId(id: _Part.goOn, child: const NightGoOn()),
-      ],
-    );
-    final night = EndNightScope.read(context);
-    if (night == null) return page;
-    // At night the page is one place to touch: a tap wherever no button lies
-    // is the next step (or finishes the one playing), a swipe to the left the
-    // next and to the right the one before. By day it takes neither.
-    return ListenableBuilder(
-      listenable: night,
-      builder: (context, child) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        excludeFromSemantics: true,
-        onTap: night.on ? night.next : null,
-        onHorizontalDragEnd: night.on ? night.swiped : null,
-        child: child,
-      ),
-      child: page,
+    final night = EndNightScope.maybeOf(context);
+    if (night == null || !night.on) return const SizedBox.expand();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: night.next,
+      onHorizontalDragEnd: night.swiped,
+      child: const SizedBox.expand(),
     );
   }
 }
 
-enum _Part { window, foot, goOn }
+enum _Part { page, window, foot, goOn }
 
 class _BoardOverFoot extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
+    layoutChild(_Part.page, BoxConstraints.tight(size));
     final wide = BoxConstraints(maxWidth: size.width);
     final foot = layoutChild(_Part.foot, wide);
     final top = size.height - foot.height;

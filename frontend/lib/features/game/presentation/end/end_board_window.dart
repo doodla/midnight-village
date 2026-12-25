@@ -205,7 +205,8 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         ],
       ),
     );
-    return ClipRect(
+    final night = EndNightScope.read(context);
+    final window = ClipRect(
       child: OneLightScope(
         light: OneLight(plan.light + origin),
         child: plan.scrolls
@@ -223,6 +224,21 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
               )
             : content,
       ),
+    );
+    if (night == null) return window;
+    // At night a tap is the next step (or finishes the one playing), a swipe
+    // to the left the next and to the right the one before. By day the board
+    // takes neither.
+    return ListenableBuilder(
+      listenable: night,
+      builder: (context, child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: night.on ? night.next : null,
+        onHorizontalDragEnd: night.on ? night.swiped : null,
+        child: child,
+      ),
+      child: window,
     );
   }
 
