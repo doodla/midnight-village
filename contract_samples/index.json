@@ -2431,7 +2431,7 @@
         "Esme",
         "Fin"
       ],
-      "description": "The game is over (Hunter chain)."
+      "description": "The game is over (Hunter chain). A socket opened behind the end (``at``) is sent the same right after its ``me``."
     },
     {
       "name": "ws/game/game_results_tanner",

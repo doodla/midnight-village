@@ -552,7 +552,8 @@ def classic_table(run: Recording) -> None:
         "Ana",
         "game",
         "game_results",
-        about="The game is over (Hunter chain).",
+        about="The game is over (Hunter chain). A socket opened behind the end "
+        "(``at``) is sent the same right after its ``me``.",
     )
 
     # -- results and after ------------------------------------------------
