@@ -5,17 +5,20 @@ One three-player table made the way the app makes it, recorded after every other
 table (``record_all`` calls it last), so no earlier sample's ids, codes or clocks
 move. Each refusal is a request carrying ``asked`` (the phone's tap time) older
 than a tap of the same phone the server already applied: the settings PATCH,
-ready in the talk, and a vote pick. Each answers ``409 stale_request``. Then a Leave
-and a Play again tapped before the deal: ``409 game_dealt``. None changes anything.
+a night pick, ready in the talk, and a vote pick. Each answers ``409 stale_request``.
+Then a Leave and a Play again tapped before the deal: ``409 game_dealt``. None changes
+anything. The night pick's other answers are recorded beside its own.
 """
 
 from __future__ import annotations
 
-from .recorder import Recording
+from .recorder import Recording, Table
 from .scenarios import (
+    ACTION,
     CREATE,
     GAME_READY,
     LOBBY,
+    ME,
     PLAY_AGAIN,
     UNKNOWN_GAME,
     VOTE,
@@ -58,7 +61,8 @@ def asked_table(run: Recording) -> None:
         ["Robber", "Troublemaker", "Villager"],
         again=False,
     )
-    _choose_night(t, THREE, {"Ana": [_player(t, "Ben")]})
+    _night_picks(t)
+    _choose_night(t, THREE, {"Ben": [{"center_index": 0}]})
     t.call("POST", "Ana", GAME_READY, {"ready": False, "asked": 2000})
     t.record(
         "game/ready_stale",
@@ -108,4 +112,58 @@ def asked_table(run: Recording) -> None:
         status=409,
         about="A Play again tapped after an earlier game that arrives once the next "
         "is dealt: nothing changes.",
+    )
+
+
+def _night_picks(t: Table) -> None:
+    """Ana the Seer taps cards, then confirms."""
+    pick = {"action_type": "pick", "picks": [_player(t, "Cleo")]}
+    t.record(
+        "game/pick",
+        "POST",
+        "Ana",
+        ACTION,
+        {**pick, "asked": 2000},
+        status=200,
+        about="A card tapped and not confirmed: it counts if the window closes on "
+        "it. Nobody else is told.",
+    )
+    t.record(
+        "game/me_pick",
+        "GET",
+        "Ana",
+        ME,
+        status=200,
+        about="/me/ after a pick: `action_prompt.picks` holds the caller's own "
+        "tapped cards; nothing else moved.",
+    )
+    t.record(
+        "game/pick_stale",
+        "POST",
+        "Ana",
+        ACTION,
+        {**pick, "picks": [], "asked": 1000},
+        status=409,
+        about="A pick tapped before a newer one already judged for this prompt: the "
+        "newer pick stays.",
+    )
+    t.record(
+        "game/pick_asked_missing",
+        "POST",
+        "Ana",
+        ACTION,
+        pick,
+        status=400,
+        about="A pick that does not say when it was tapped (`asked` is required).",
+    )
+    choose = {"action_type": "choose", "picks": [_player(t, "Ben")]}
+    t.call("POST", "Ana", ACTION, choose)
+    t.record(
+        "game/pick_already_chosen",
+        "POST",
+        "Ana",
+        ACTION,
+        {**pick, "asked": 3000},
+        status=409,
+        about="A pick after the confirm: the confirm stands.",
     )

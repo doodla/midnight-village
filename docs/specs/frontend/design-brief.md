@@ -55,7 +55,7 @@ one illustrator tidies the set so they look like one hand made them.
 ## 3. Rules every screen follows
 
 1. **A player sees only what their role allows.** The host sees nothing extra.
-2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) covers itself again: today by hold, on the bold board by tap or hold (#598).
+2. **Every phone looks the same until held.** Secret information (your card, what you saw, your teammates) shows on a tap or a hold, then covers itself again (#598).
 3. **Nobody stands out at night.** Every phone has the same board; only a phone with a choice sends a `choose`, and a
    sleeper is never waited for (`first-time-play.md`, section 8). No sound or vibration may play on only the acting
    player's phone.
@@ -66,7 +66,7 @@ one illustrator tidies the set so they look like one hand made them.
 ## 4. Decisions that shape the screens
 
 - **Voting.** Pick a player, then tap "Lock in". Votes are revealed when everyone has locked in. The timer is only a backstop.
-- **"My night" box.** One identical press-and-hold box for every player during the talk.
+- **"My night" box.** One identical box for every player during the talk, opened by a tap or a hold.
   It shows your dealt card, what you saw, and who your teammates were.
   A player who had no action sees "You slept." Progress is a count and the names still to go (`first-time-play.md`, copy rule 8).
 - **Play again.** The host taps it and everyone who has not left returns to the lobby with the same players and the same deck. Anyone else taps "Leave".
@@ -95,7 +95,7 @@ one illustrator tidies the set so they look like one hand made them.
 1. **Doppelganger window**, only if that card is in the deck.
    The Doppelganger looks at a player, copies the role, and if that role acts (Seer, Robber, Troublemaker, Drunk) does the action straight away.
    This window always lasts the same time, whatever she does and even if the card is in the center, so its length gives nothing away.
-   If she has not looked when it closes, the server makes her look (a seeded pick).
+   If she has tapped nobody when it closes, the server makes her look (a seeded pick).
 2. **Shared window.** Everyone with a choice chooses at once, from the same board (`first-time-play.md`).
    - When the window closes the server works through the choices in the official order: team views, Seer, Robber, Troublemaker, Drunk.
    - Each player is shown their result (Werewolves, Minion and Masons their team, a lone Werewolf the center card they
