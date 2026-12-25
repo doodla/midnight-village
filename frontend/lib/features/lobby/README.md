@@ -40,7 +40,16 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   scanner leaves; a test brings its own scanner (`frontend/test/helpers/fake_code_scanner.dart`).
 - **A Start, Play again or Leave with no answer goes again by itself** (`TableSendings`). A copy
   of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
-  Leave goes until answered, and stops when this phone sits down anywhere.
+  Leave stops when this phone sits down anywhere, and after an hour without an answer
+  (`HealTiming.doorStopsAfter`): then only a sign that the line is back sends it.
+- **A Leave and a Play again say what they were tapped at** (`MeantFor`: the table's newest game and
+  this stay, read once in `TableSendings._begin` by `meantNow`; left out of the body while this phone has
+  not read where it sits). The server's 409 `game_dealt` drops the tap with no words: `late_leave_test.dart`.
+  A join's answer names no game, though the player may have finished one there: a Leave that said "none"
+  goes once more for the game `/me/table/` names, if that one is over. Is the tap over a minute old by then
+  (`HealTiming.repeatFor`; the phone may have slept through that game), on 02 it stays "Not sent." until the
+  player taps again, and no copy of it goes any more (`LeaveTooOld`); on a game's own board it is dropped. One refused for its stay
+  (`not_in_lobby`) while they still sit there reads the lobby again. Both: `leave_first_tap_test.dart`.
 - **A new name goes until the server has it**, for as long as its sheet is open; a refusal closes the
   sheet with no words, but a name the server does not take (400) leaves it open and nudges the field.
 - **The player's own name is the table's**: `OwnName` gives the account the name in every lobby the

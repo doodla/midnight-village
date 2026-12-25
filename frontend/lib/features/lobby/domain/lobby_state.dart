@@ -20,7 +20,7 @@ abstract class LobbyPlayer with _$LobbyPlayer {
   const factory LobbyPlayer({
     required int id,
     required String displayName,
-    required DateTime joinedAt,
+    required String joinedAt,
 
     /// The seat token (public table identity); null for a token this app
     /// does not know, or the blank one a member past the tenth may have.
@@ -45,7 +45,7 @@ abstract class LobbyPlayer with _$LobbyPlayer {
     return LobbyPlayer(
       id: user['id'] as int,
       displayName: user['display_name'] as String,
-      joinedAt: DateTime.parse(json['joined_at'] as String),
+      joinedAt: json['joined_at'] as String,
       token: TokenId.fromServer(json['token'] as String),
       connected: json['connected'] as bool,
       practice: json['practice'] as bool? ?? false,
@@ -313,10 +313,14 @@ extension TableIdentity on LobbyState {
   Object get tableId => (code, createdAt);
 }
 
-extension MemberNames on LobbyState {
+extension Members on LobbyState {
+  LobbyPlayer? _member(int? id) => players.where((p) => p.id == id).firstOrNull;
+
   /// The name of member [id]; null when they are not at the table.
-  String? nameOf(int id) =>
-      players.where((p) => p.id == id).firstOrNull?.displayName;
+  String? nameOf(int? id) => _member(id)?.displayName;
+
+  /// When member [id] sat down at the table (`joined_at`); null: not a member.
+  String? joinedAt(int? id) => _member(id)?.joinedAt;
 }
 
 /// Practice players as this phone shows them (03's Practice row): the

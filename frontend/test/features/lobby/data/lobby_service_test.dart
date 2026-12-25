@@ -4,6 +4,7 @@ import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
+import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
@@ -81,17 +82,34 @@ void main() {
       );
     });
 
-    test('leaveLobby posts to the table\'s leave', () async {
-      http.answer(
-        'POST',
-        '/lobbies/ABC123/leave/',
-        ContractSamples.load('http/lobby/left'),
-      );
+    const stay = '2024-03-07T20:52:00.123456Z';
+    for (final (what, meant, body) in [
+      (
+        'after a game, in a stay it knows',
+        const MeantFor.after('g1', joinedAt: stay),
+        {'after_game': 'g1', 'joined_at': stay},
+      ),
+      ('in no game', const MeantFor.after(null), {'after_game': null}),
+      (
+        'with no game known: the field is out, not null',
+        const MeantFor.unknownGame(joinedAt: stay),
+        {'joined_at': stay},
+      ),
+      ('with nothing known', const MeantFor.unknownGame(), <String, Object?>{}),
+    ]) {
+      test('leaveLobby posts to the table\'s leave, $what', () async {
+        http.answer(
+          'POST',
+          '/lobbies/ABC123/leave/',
+          ContractSamples.load('http/lobby/left'),
+        );
 
-      await service.leaveLobby(Door.forTest(), 'ABC123');
+        await service.leaveLobby(Door.forTest(), 'ABC123', meant: meant);
 
-      expect(sent().$2, '/lobbies/ABC123/leave/');
-    });
+        expect(sent().$2, '/lobbies/ABC123/leave/');
+        expect(sent().$3, body);
+      });
+    }
 
     test('setCustomDeck sends the cards as the custom deck', () async {
       final roles = {'Werewolf': 2, 'Seer': 1};
@@ -150,8 +168,13 @@ void main() {
         ContractSamples.load('http/lobby/play_again'),
       );
 
-      final lobby = await service.playAgain(Door.forTest(), 'ABC123');
+      final lobby = await service.playAgain(
+        Door.forTest(),
+        'ABC123',
+        meant: const MeantFor.after('g1', joinedAt: '2024-03-07T20:52:00Z'),
+      );
 
+      expect(sent().$3, {'after_game': 'g1'}, reason: 'no stay: only Leave');
       expect(lobby.status, 'waiting');
     });
 
@@ -164,7 +187,11 @@ void main() {
       );
 
       await expectLater(
-        service.playAgain(Door.forTest(), 'ABC123'),
+        service.playAgain(
+          Door.forTest(),
+          'ABC123',
+          meant: const MeantFor.after('g1'),
+        ),
         throwsA(isA<ForbiddenException>()),
       );
     });
