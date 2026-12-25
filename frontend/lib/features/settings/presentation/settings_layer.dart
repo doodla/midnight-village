@@ -38,7 +38,8 @@ import 'settings_sheet.dart';
 ///
 /// The screens have an overlay of their own under all this: what they draw over
 /// themselves (a held face, a night result, a card in flight) is under it too.
-/// While a face is up the cog is out of sight ([FacesUp]).
+/// While a face is up the cog is out of sight ([FacesUp]). Under the page none
+/// is up ([PageOver]): the phone is held out to somebody else as it closes.
 class SettingsLayer extends ConsumerStatefulWidget {
   const SettingsLayer({
     super.key,
@@ -118,9 +119,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     } else {
       // What comes back under the page is the game, not the sheet.
       _rise.value = 0;
-      _pageIn
-        ..duration = Motion.within(context, Motion.quick)
-        ..reverse();
+      _pageIn.duration = Motion.within(context, Motion.quick);
+      unawaited(_pageIn.reverse());
     }
     _closedAt = _touch;
     _closing = Timer(kDoubleTapTimeout, () => setState(() {}));
@@ -150,9 +150,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   void _showPage(Widget page) {
     if (!_open || _page != null) return;
     setState(() => _page = page);
-    _pageIn
-      ..duration = Motion.within(context, Motion.quick)
-      ..forward();
+    _pageIn.duration = Motion.within(context, Motion.quick);
+    unawaited(_pageIn.forward());
   }
 
   @override
@@ -185,17 +184,20 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
           heads: _heads,
           child: FacesUp(
             faces: _faces,
-            child: FootTaken(
-              taken: _open,
-              child: BackMute(
-                muted: _open,
-                child: ExcludeFocus(
-                  excluding: _open,
-                  // Two boundaries: a face or a card moving in the overlay
-                  // paints neither the screen under it nor this layer again.
-                  child: RepaintBoundary(
-                    child: Overlay.wrap(
-                      child: RepaintBoundary(child: widget.child),
+            child: PageOver(
+              over: _page != null,
+              child: FootTaken(
+                taken: _open,
+                child: BackMute(
+                  muted: _open,
+                  child: ExcludeFocus(
+                    excluding: _open,
+                    // Two boundaries: a face or a card moving in the overlay
+                    // paints neither the screen under it nor this layer again.
+                    child: RepaintBoundary(
+                      child: Overlay.wrap(
+                        child: RepaintBoundary(child: widget.child),
+                      ),
                     ),
                   ),
                 ),

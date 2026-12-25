@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart'
@@ -10,6 +13,7 @@ import 'package:midnight_village/features/lobby/presentation/show_code_page.dart
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 import 'package:midnight_village/features/settings/presentation/settings_sheet.dart';
 
+import '../../helpers/component_sheet.dart' show holdDown;
 import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/contract/server_json.dart';
 import '../../helpers/finger.dart';
@@ -57,6 +61,69 @@ Map<String, dynamic> _villagerLooks() {
     for (final key in ['current_wave', 'stage', 'action_prompt', 'ready'])
       if (look.containsKey(key)) key: look[key],
   });
+}
+
+final _face = find.byType(HeldFace);
+
+/// The Seer's look at Cleo's card, its answer still on its way.
+Future<(ShellSetup, void Function())> _looking(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe('me_choose_prompt_seer'),
+    learned: {...Cue.values},
+    appRoutes: true,
+    before: (s) => s.answerNightResultsSeen(),
+  );
+  await s.settle(tester);
+  s.answerPost('/action/', 'game/choose_submitted_seer');
+  final post = s.http.hold(
+    method: 'POST',
+    path: '/onuw/games/${s.gameId}/action/',
+  );
+  await pressLikeAFinger(tester, find.text('Cleo').last);
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await _pass(tester, 100);
+  return (s, post.release);
+}
+
+/// The page closed, no face from its first frame out to its last; then the
+/// result is behind "You", at the first hold, and was not sent as seen.
+Future<void> _closesOnTheResultHidden(
+  WidgetTester tester,
+  ShellSetup s, {
+  void Function()? asItGoes,
+}) async {
+  await pressLikeAFinger(
+    tester,
+    find.descendant(of: _page, matching: find.byType(PrimaryButton)),
+  );
+  await tester.pump(const Duration(milliseconds: 10));
+  expect(_page, findsOneWidget);
+  asItGoes?.call();
+  for (var i = 0; i < 60; i++) {
+    expect(_face, findsNothing);
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  expect(_page, findsNothing);
+  final finger = await holdDown(
+    tester,
+    find.ancestor(
+      of: find.text(NightCopy.you),
+      matching: find.byType(FaceDownCard),
+    ),
+  );
+  expect(
+    find.descendant(of: _face, matching: find.textContaining('Cleo')),
+    findsWidgets,
+  );
+  expect(s.posts('/night-results/seen/'), 0);
+  await finger.up();
+  await _pass(tester, 300);
+  expect(_face, findsNothing);
 }
 
 void main() {
@@ -163,6 +230,68 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('a night result that comes under the page is not face up as the '
+      'page closes: it waits behind "You"', (tester) async {
+    final (s, answer) = await _looking(tester);
+    await _open(tester);
+    answer();
+    await _pass(tester, 600);
+    expect(_page, findsOneWidget);
+    expect(_face, findsNothing);
+    await _closesOnTheResultHidden(tester, s);
+    await s.close(tester);
+  });
+
+  testWidgets('nor is one that comes while the page goes out', (tester) async {
+    final (s, answer) = await _looking(tester);
+    await _open(tester);
+    await _closesOnTheResultHidden(tester, s, asItGoes: answer);
+    await s.close(tester);
+  });
+
+  testWidgets('a night result already up under the settings goes as the page '
+      'opens, and waits behind "You"', (tester) async {
+    final (s, answer) = await _looking(tester);
+    await pressLikeAFinger(tester, find.byType(SettingsOpener));
+    await _pass(tester, 600);
+    answer();
+    await _pass(tester, 600);
+    expect(_face, findsOneWidget);
+    await pressLikeAFinger(tester, _row);
+    await _pass(tester, 600);
+    expect(_page, findsOneWidget);
+    expect(_face, findsNothing);
+    await _closesOnTheResultHidden(tester, s);
+    await s.close(tester);
+  });
+
+  testWidgets('opened before the phone knows its place in the game: hearing it '
+      'is no move, the next stage is', (tester) async {
+    final me = recordedMe('me_look_stage');
+    final s = await ShellSetup.pump(
+      tester,
+      me,
+      learned: {...Cue.values},
+      appRoutes: true,
+      before: (s) => s.failMe(),
+    );
+    await _pass(tester, 600);
+    await _open(tester);
+    s
+      ..answerMe(me)
+      ..resume();
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.yourCard);
+    expect(_page, findsOneWidget);
+    expect(_slip, findsNothing);
+    s
+      ..answerMe(recordedMe('me_choose_prompt_seer'))
+      ..resume();
+    await s.settle(tester);
+    expect(_slip, findsOneWidget);
+    await s.close(tester);
+  });
+
   testWidgets('from the end board: the table goes back to 02, host and guest '
       'see it', (tester) async {
     final me = recordedMe('me_results');
@@ -242,8 +371,11 @@ void main() {
       await _open(tester);
       Future<void> without(String name) async {
         final gone = memberId(lobby, name);
-        (lobby['players'] as List).removeWhere(
-          (p) => ((p as Map)['user'] as Map)['id'] == gone,
+        (lobby['players'] as List<dynamic>).removeWhere(
+          (p) => switch (p) {
+            {'user': {'id': final Object id}} => id == gone,
+            _ => false,
+          },
         );
         s
           ..http.answer('GET', '/lobbies/${s.code}/', lobby)

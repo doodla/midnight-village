@@ -16,6 +16,21 @@ class FacesUp extends InheritedWidget {
   bool updateShouldNotify(FacesUp old) => faces != old.faces;
 }
 
+/// Round the screens: whether a page that is no route lies over all of them
+/// ([over]: "Show the code"). To a `HoldToReveal` it is what a route over its
+/// screen is: a face goes, none comes, and it does not come up again after.
+class PageOver extends InheritedWidget {
+  const PageOver({super.key, required this.over, required super.child});
+
+  final bool over;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PageOver>()?.over ?? false;
+
+  @override
+  bool updateShouldNotify(PageOver old) => over != old.over;
+}
+
 /// The faces up now; [changed] is never called while the tree is built.
 class FacesUpNow {
   FacesUpNow(this.changed);

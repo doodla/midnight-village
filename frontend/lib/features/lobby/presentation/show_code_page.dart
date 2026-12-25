@@ -63,6 +63,7 @@ class ShowCodePage extends StatelessWidget {
           ),
           if (movingOn)
             Positioned(
+              key: const ValueKey(#slip),
               left: Space.sm,
               right: Space.sm,
               bottom: closeTop + Space.sm,

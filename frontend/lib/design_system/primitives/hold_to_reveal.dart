@@ -55,8 +55,9 @@ enum _Shown { held, activated, opened }
 /// - Each new showing shows the face's next page.
 ///
 /// A face shown in any way still hides by itself when focus moves away from
-/// it, when another route covers its screen (a dialog's scrim never has the
-/// secret faintly behind it), and when the app leaves the foreground.
+/// it, when another route or a [PageOver] covers its screen (a dialog's scrim
+/// never has the secret faintly behind it), and when the app leaves the
+/// foreground.
 ///
 /// Nothing about the hidden state depends on the secret: the face is built
 /// only while shown (it is not in the tree, or read out, otherwise), and the
@@ -188,7 +189,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   }
 
   void _open() {
-    if (_covered || _shown == _Shown.opened) return;
+    if (_shown == _Shown.opened) return;
+    if (_covered) return widget.onRevealChanged?.call(false);
     _stay();
     final wasVisible = _visible;
     setState(() {
@@ -210,10 +212,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _faces = FacesUp.of(context);
-    // Another route over this one (a dialog, a sheet, the next screen).
-    if (ModalRoute.of(context)?.isCurrent == false && _visible) {
-      _hideQuietly();
-    }
+    if (_covered && _visible) _hideQuietly();
   }
 
   @override
@@ -229,7 +228,9 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (state != AppLifecycleState.resumed) _hide();
   }
 
-  bool get _covered => ModalRoute.of(context)?.isCurrent == false;
+  /// By another route (a dialog, a sheet, the next screen) or a page.
+  bool get _covered =>
+      ModalRoute.of(context)?.isCurrent == false || PageOver.of(context);
 
   void _show(_Shown how, Offset anchor) {
     if (_covered) return;

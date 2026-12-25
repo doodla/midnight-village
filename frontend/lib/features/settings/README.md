@@ -26,6 +26,9 @@ table its first row opens the table's code, for a friend who comes late.
   seen again. It goes by itself when the table is no longer this phone's.
 - **Its slip, "The game is moving on", follows `TableStage` alone**: the table's game and the server's place in it, the same on every
   phone. Never let it hear of a turn, a card or a tap: a slip on one phone and not the next would say whose turn it is.
+- **No face is up under it** (`PageOver`, beside `FacesUp`), for the phone is held out to somebody else as it closes: a night result
+  that comes meanwhile, or lay under the sheet when the page opened, waits behind "You", as after the background. Under the sheet
+  alone a result stays up.
 - **It asks for nothing and times nothing**: left open for hours it is as quiet as the screen under it.
 - **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does
   nothing. A tap elsewhere and any hold on the board count at once.

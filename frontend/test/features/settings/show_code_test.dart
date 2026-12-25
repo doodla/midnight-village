@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
@@ -25,6 +26,7 @@ import 'package:midnight_village/features/settings/presentation/settings_opener.
 import 'package:midnight_village/features/settings/presentation/settings_sheet.dart';
 
 import '../../helpers/finger.dart';
+import '../../helpers/game_events.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/shell_setup.dart';
 import '../../helpers/table_setup.dart';
@@ -206,14 +208,15 @@ void main() {
           await _pass(tester, 600);
           expect(tester.getRect(_onPage), was);
 
-          final side = tester.getSize(
+          // As it is drawn, not as it was laid out: the card may be shrunk.
+          final side = tester.getRect(
             find.descendant(of: _page, matching: find.byType(QrPicture)),
           );
           expect(
             side.width,
             moreOrLessEquals(math.min(300, size.width * 2 / 3)),
           );
-          expect(side.height, side.width);
+          expect(side.height, moreOrLessEquals(side.width));
 
           await _moves(tester, s, recordedMe('me_discussion_choose_seer'));
           final card = tester.getRect(
@@ -312,20 +315,47 @@ void main() {
       );
     }
 
-    testWidgets('by the first of two quick taps: the second does nothing to '
-        'the screen under it', (tester) async {
+    for (final (after, page) in [(50, 'still going'), (200, 'gone')]) {
+      testWidgets('by the first of two quick taps: the second, $after ms after '
+          'it, the page $page, does nothing to the screen under it', (
+        tester,
+      ) async {
+        _phone(tester, const Size(360, 640));
+        final s = await _game(tester, recordedMe('me_voting_picked'));
+        await _open(tester);
+        final at = tester.getCenter(_onPage);
+        final was = s.http.requests.where((r) => r.method != 'GET').length;
+        await pressAtLikeAFinger(tester, at);
+        await _pass(tester, after);
+        expect(_page, page == 'gone' ? findsNothing : findsOneWidget);
+        await pressAtLikeAFinger(tester, at);
+        await _pass(tester, 600);
+        expect(_page, findsNothing);
+        expect(_sheet, findsNothing);
+        expect(s.http.requests.where((r) => r.method != 'GET').length, was);
+        expect(s.screenOn(tester), AppScreen.vote);
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('by a finger already down on Close as the slip comes', (
+      tester,
+    ) async {
       _phone(tester, const Size(360, 640));
-      final s = await _game(tester, recordedMe('me_voting_picked'));
+      final s = await _game(tester, recordedMe('me_talk_ready'));
       await _open(tester);
-      final at = tester.getCenter(_onPage);
-      final was = s.http.requests.where((r) => r.method != 'GET').length;
-      await pressAtLikeAFinger(tester, at);
-      await _pass(tester, 50);
-      await pressAtLikeAFinger(tester, at);
+      final finger = await tester.startGesture(tester.getCenter(_onPage));
+      await tester.pump(const Duration(milliseconds: 40));
+      final next = recordedMe('me_voting_unpicked');
+      s
+        ..answerMe(next)
+        ..ws.addServerEvent(GameEvents.ownView(next));
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(_slip, findsOneWidget);
+      await finger.up();
       await _pass(tester, 600);
       expect(_page, findsNothing);
-      expect(_sheet, findsNothing);
-      expect(s.http.requests.where((r) => r.method != 'GET').length, was);
       expect(s.screenOn(tester), AppScreen.vote);
       await s.close(tester);
     });
@@ -457,25 +487,49 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('left open for hours it asks the server nothing of its own and '
-      'arms nothing', (tester) async {
-    Future<int> asked({required bool open}) async {
-      final s = await _game(tester, recordedMe('me_talk_untimed'));
-      if (open) {
-        await _open(tester);
-      } else {
-        await _pass(tester, 1296);
+  testWidgets('left open for hours it asks the server nothing of its own, and '
+      'no timer and no ticker of its own runs', (tester) async {
+    Future<({int asked, int timers, int tickers})> hours({
+      required bool open,
+    }) async {
+      final armed = <Timer>[];
+      Timer kept(Timer timer) {
+        armed.add(timer);
+        return timer;
       }
-      final was = s.http.requests.length;
-      await tester.pump(const Duration(hours: 3));
-      final more = s.http.requests.length - was;
-      expect(_slip.hitTestable(), findsNothing);
-      await s.close(tester);
-      return more;
+
+      return runZoned(
+        () async {
+          final s = await _game(tester, recordedMe('me_talk_untimed'));
+          if (open) {
+            await _open(tester);
+          } else {
+            await _pass(tester, 1296);
+          }
+          await _pass(tester, 1000);
+          final was = s.http.requests.length;
+          final timers = armed.where((t) => t.isActive).length;
+          final tickers = tester.binding.transientCallbackCount;
+          await tester.pump(const Duration(hours: 3));
+          final asked = s.http.requests.length - was;
+          expect(_slip.hitTestable(), findsNothing);
+          await s.close(tester);
+          return (asked: asked, timers: timers, tickers: tickers);
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, after, then) =>
+              kept(parent.createTimer(zone, after, then)),
+          createPeriodicTimer: (_, parent, zone, every, then) =>
+              kept(parent.createPeriodicTimer(zone, every, then)),
+        ),
+      );
     }
 
-    final alone = await asked(open: false);
-    expect(await asked(open: true), lessThanOrEqualTo(alone));
+    final alone = await hours(open: false);
+    final page = await hours(open: true);
+    expect(page.asked, lessThanOrEqualTo(alone.asked));
+    expect(page.timers, lessThanOrEqualTo(alone.timers));
+    expect(page.tickers, lessThanOrEqualTo(alone.tickers));
   });
 
   test('the picture\'s most is the drawing\'s', () {
