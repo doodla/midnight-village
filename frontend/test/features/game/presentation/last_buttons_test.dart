@@ -186,15 +186,14 @@ void main() {
         final s = await _on(tester, change, size, still: false);
         final buttons = [
           for (final e in find.byType(Pressable).hitTestable().evaluate())
-            if (e.widget case Pressable(holds: false, stays: false))
-              tester.getCenter(find.byWidget(e.widget)),
+            tester.getCenter(find.byWidget(e.widget)),
         ];
         expect(buttons, isNotEmpty);
         await _goesOn(tester, s, change, after: 200);
         final answers = [
           for (final at in buttons)
             for (final part in _under(tester, at))
-              if (!part.stays) '$at',
+              if (part.enabled && !part.holds && !part.always) '$at',
         ];
         expect(answers, isEmpty);
         await s.close(tester);

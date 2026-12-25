@@ -24,9 +24,9 @@ import '../layout/space.dart';
 /// hears of it. After the player's own tap it answers at once, but for the
 /// second half of a double tap. A press let go does nothing at all: it shows
 /// no press and does not settle the change.
-/// So does everything of the arriving screen that lies where the last one had
-/// a button, any button ([lastButtons]): a finger on its way to Ready ticked
-/// the centre card that came in its place.
+/// So does every button of the arriving screen that lies where the last one
+/// had any ([lastButtons]): a finger on its way to Ready ticked the centre
+/// card that came in its place. A hold and a scroll are nobody's mistake.
 /// The rest of the screen answers from the first frame, and so does all of it
 /// after a screen that had no foot, once a half second begun is over.
 ///
@@ -77,8 +77,7 @@ class FootGuard with WidgetsBindingObserver {
   static Stopwatch _start() =>
       GestureBinding.instance.samplingClock.stopwatch()..start();
 
-  /// The buttons there are now, each telling where it lies on the phone; null
-  /// for one that stands on both screens, or that a tap does not press.
+  /// All a finger can press or hold now, each telling where on the phone.
   final buttons = <Rect? Function()>{};
 
   /// Where the last screen's lay as it went.
@@ -238,8 +237,21 @@ class LetGo extends BoxHitTestEntry {
   LetGo(super.target, super.localPosition);
 }
 
-/// A screen, taking no finger that was on its way to a button of the last one
-/// ([FootGuard.lastButtons]).
+/// Lies under a button that can be pressed by mistake.
+class ButtonMark extends MetaData {
+  const ButtonMark({super.key, required bool takes, super.child})
+    : super(metaData: takes ? ButtonMark : null);
+
+  static bool _under(HitTestResult result) => result.path.any(
+    (entry) => switch (entry.target) {
+      RenderMetaData(:final metaData) => metaData == ButtonMark,
+      _ => false,
+    },
+  );
+}
+
+/// A screen whose buttons take no finger that was on its way to a button of
+/// the last one ([FootGuard.lastButtons]).
 class LetGoOverLast extends SingleChildRenderObjectWidget {
   const LetGoOverLast({super.key, required this.guard, super.child});
 
@@ -257,8 +269,12 @@ class _RenderLetGoOverLast extends RenderProxyBox {
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (!size.contains(position) ||
-        !_guard.lastButtons(localToGlobal(position))) {
+    if (!_guard.lastButtons(localToGlobal(position))) {
+      return super.hitTest(result, position: position);
+    }
+    final under = BoxHitTestResult();
+    super.hitTest(under, position: position);
+    if (!ButtonMark._under(under)) {
       return super.hitTest(result, position: position);
     }
     result.add(LetGo(this, position));

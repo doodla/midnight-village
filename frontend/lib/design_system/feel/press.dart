@@ -66,7 +66,7 @@ class Pressable extends StatefulWidget {
     this.enabled = true,
     this.holds = false,
     this.held = false,
-    this.stays = false,
+    this.always = false,
   });
 
   /// The part drawn with its press; [child] is passed through untouched.
@@ -88,9 +88,9 @@ class Pressable extends StatefulWidget {
   /// Down without a finger, until this ends.
   final bool held;
 
-  /// The same control in the same place on every screen: a finger on its way
-  /// to it still means it on the next one ([FootGuard]).
-  final bool stays;
+  /// No press of it is a mistake as the screen changes ([FootGuard]): it is
+  /// in the same place on every screen, or shows a secret while it is held.
+  final bool always;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -129,9 +129,7 @@ class _PressableState extends State<Pressable>
 
   Rect? _place() {
     final box = context.findRenderObject();
-    if (widget.holds || widget.stays || box is! RenderBox || !box.hasSize) {
-      return null;
-    }
+    if (box is! RenderBox || !box.hasSize) return null;
     return MatrixUtils.transformRect(
       box.getTransformTo(null),
       Offset.zero & box.size,
@@ -281,7 +279,10 @@ class _PressableState extends State<Pressable>
       onPointerMove: _move,
       onPointerUp: _end,
       onPointerCancel: _end,
-      child: widget.builder(context, _press.view, widget.child),
+      child: ButtonMark(
+        takes: widget.enabled && !widget.holds && !widget.always,
+        child: widget.builder(context, _press.view, widget.child),
+      ),
     ),
   );
 }

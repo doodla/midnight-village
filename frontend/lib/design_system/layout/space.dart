@@ -310,8 +310,8 @@ abstract final class Motion {
   static const reshape = Duration(milliseconds: 100);
   static const wordsTurn = Duration(milliseconds: 40);
 
-  /// How long a new screen's foot takes no press (`FootGuard`): a hand on its
-  /// way to the last screen's button needs this long to see it has gone.
+  /// How long a new screen takes no press where the last had a button
+  /// (`FootGuard`): a hand on its way there needs this long to see it has gone.
   /// Nothing waits for it.
   static const footWakes = Duration(milliseconds: 500);
 
