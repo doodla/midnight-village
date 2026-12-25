@@ -34,6 +34,8 @@ durable timers: the parts any game uses. What each request and event carries:
   them, and runs after the game's presence transaction commits. Only a table that
   closes locks its games after the Lobby, and a take-off deletes the friend's game socket rows
   under it: the games are all over.
+- **Who shows as here at a table** (`lobbies.connected_members`) is the picture only: a friend who has just sat down
+  shows as here before their line opens (`lobbies.line_awaited`). The host's role and a take-over ask for a line.
 - **Several socket rows of one user are locked by id first** (`presence.locked`),
   then changed: two that took them in opposite orders would each wait for the other.
 - **How long an absent host keeps the role** is the table's length as its game plays it

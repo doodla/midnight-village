@@ -329,13 +329,8 @@ def register_lobby_connection(
         # 0 to 1: whatever check was pending (the end of a grace period) is
         # replaced by a staleness check, so a silent death right after a blip is
         # noticed on time.
-        after_commit(
-            lambda: timers.schedule(
-                presence.check_key("lobby", lobby.pk, user_id),
-                presence.stale_seconds(),
-                "presence_check",
-                presence.check_params("lobby", lobby.pk, user_id),
-            )
+        schedule_after_commit(
+            *presence.check_plan("lobby", lobby.pk, user_id, presence.stale_seconds())
         )
         if member.disconnected_at is not None:
             member.disconnected_at = None
@@ -359,19 +354,15 @@ def _lobby_went_offline(lobby: Lobby, member: LobbyMember, user_id: int) -> None
     hooks = games.hooks_for(lobby)
     if not hooks.shows_table_extras(lobby):
         return
-    schedule_after_commit(
-        presence.check_key("lobby", lobby.pk, user_id),
-        max(float(hooks.presence_grace_seconds(lobby)), 0.0),
-        "presence_check",
-        presence.check_params("lobby", lobby.pk, user_id),
-    )
+    grace = max(float(hooks.presence_grace_seconds(lobby)), 0.0)
+    schedule_after_commit(*presence.check_plan("lobby", lobby.pk, user_id, grace))
 
 
 def _announce_if_dropped(lobby_id: Any, user_id: int) -> None:
-    """The presence check fired for a member with no socket row left: once their
-    grace period is over (and they have no game socket either) the table is
-    told (``lobby_update``, ``connected`` false); fired early, it re-arms for
-    the rest of the grace. Only at tables whose game shows presence."""
+    """The presence check fired for a member with no socket row: once their grace
+    period, from the drop or from sitting down, is over (and they have no game
+    socket either) the table is told (``lobby_update``, ``connected`` false); fired
+    early, it re-arms for the rest of the grace. Only at tables whose game shows presence."""
     with transaction.atomic():
         lobby = _lock(int(lobby_id))
         if lobby is None:
@@ -379,24 +370,22 @@ def _announce_if_dropped(lobby_id: Any, user_id: int) -> None:
         hooks = games.hooks_for(lobby)
         if not hooks.shows_table_extras(lobby):
             return
-        member = (
-            LobbyMember.objects.select_for_update()
-            .filter(lobby=lobby, user_id=user_id)
-            .first()
-        )
-        if member is None or member.disconnected_at is None:
-            return  # left the table, or back already
+        member = lobby.players.select_for_update().filter(user_id=user_id).first()
+        if member is None:
+            return  # left the table
+        rows = LobbySocket.objects.filter(lobby=lobby, user_id=user_id)
+        if member.disconnected_at is None and rows.exists():
+            return  # here already
         if user_id in hooks.connected_user_ids(lobby):
             return  # reachable on the game's socket
         grace = hooks.presence_grace_seconds(lobby)
-        # Instance clock, as disconnected_at is written (lobbies.connected_members).
-        away = (timezone.now() - member.disconnected_at).total_seconds()
+        # Instance clock, as both are written (lobbies.connected_members).
+        since = member.disconnected_at or keeps_nothing.sat_down(member)
+        away = (timezone.now() - since).total_seconds()
         if away < grace:
+            rest = grace - away
             schedule_after_commit(
-                presence.check_key("lobby", lobby.pk, user_id),
-                grace - away,
-                "presence_check",
-                presence.check_params("lobby", lobby.pk, user_id),
+                *presence.check_plan("lobby", lobby.pk, user_id, rest)
             )
             return
         lobbies.announce_lobby(lobby)

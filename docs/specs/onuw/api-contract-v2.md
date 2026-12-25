@@ -49,7 +49,8 @@ commit.
   server) is shown and leaves the newest as it is. The number belongs to one table (`code` with `created_at`).
 - **What the table shows everyone.** The deck it would deal (`deck_cards`) is face up for every viewer: which roles
   are in the game is public. `deal.ok` is exactly whether the deal would be accepted now, so the phone holds no
-  deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
+  deck-size rule. `players[].connected` is true from the join and stays true through
+  `disconnect_grace_seconds`; a phone that opens no line in that time after sitting down turns false.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
 - **A browser that keeps nothing** is a new guest after every reload. It says `"keeps_nothing": true` in `POST

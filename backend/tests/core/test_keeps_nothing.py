@@ -15,7 +15,7 @@ import json
 import logging
 import threading
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -30,7 +30,7 @@ from channels.layers import get_channel_layer
 from channels.testing import WebsocketCommunicator
 from rest_framework.test import APIClient
 
-from apps.core import host, presence
+from apps.core import host, lobbies, presence
 from apps.core.consumers import LobbyConsumer
 from apps.core.models import Lobby, LobbyMember, LobbySocket, ScheduledTimer, User
 from apps.onuw.models import Game, PlayerRole, SocketPresence
@@ -500,6 +500,20 @@ class TestTheHostRole:
         newcomer = comes_back(table)
 
         assert self.roles(table) == (table.ids[OWNER], table.ids[newcomer])
+
+    @pytest.mark.parametrize("passed", [False, True])
+    def test_the_new_phone_shows_as_here_until_the_grace_period_is_over(
+        self, passed: bool
+    ) -> None:
+        """The seat keeps its old place in the order; the friend sat down now."""
+        table = Friends()
+        gone(table, NEXT)
+
+        newcomer = comes_back(table)
+
+        with ten_minutes_later() if passed else nullcontext():
+            shown = lobbies.connected_members(table.lobby())
+        assert (table.ids[newcomer] in shown) is not passed
 
     @pytest.mark.uses_timers
     @pytest.mark.parametrize("seat", [OWNER, NEXT])

@@ -29,6 +29,7 @@ from .lobbies import (
     LobbyFullError,
     add_member,
     announce_lobby,
+    line_awaited,
     other_active_table,
     told_body,
 )
@@ -67,6 +68,7 @@ class LobbyCreateView(CreateAPIView):
             keeps_nothing.note(lobby, seat)
         for other in cleared:
             announce_lobby(other)
+        line_awaited(lobby, user_id)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -299,6 +301,7 @@ class LobbyJoinView(APIView):
             send_after_commit([(f"lobby_{lobby.code}", joined)])
             if old is not None:
                 take_over.tell(lobby, old)
+            line_awaited(lobby, request.user.id)  # last: the table hears first
 
         return Response(data, status=status.HTTP_200_OK)
 

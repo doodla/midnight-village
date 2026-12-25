@@ -79,9 +79,10 @@ class GameHooks:
 
         Such a table's lobby body has ``lobby_extras`` and per-member
         ``connected``; it hears a ``lobby_update`` when a member joins, leaves,
-        drops (after ``presence_grace_seconds``) or comes back after being shown
-        as gone; and a join of it is refused to someone seated at another waiting
-        table (``already_at_table``). Any other table is answered as before."""
+        drops or never opens the table (after ``presence_grace_seconds``) or comes
+        back after being shown as gone; and a join of it is refused to someone seated
+        at another waiting table (``already_at_table``). Any other table is answered
+        as before."""
         return False
 
     def lobby_extras(self, lobby) -> dict[str, Any]:
@@ -95,7 +96,8 @@ class GameHooks:
         return None
 
     def presence_grace_seconds(self, lobby) -> int:
-        """How long a member who lost their last socket still shows as connected."""
+        """How long a member who lost their last socket, or has just sat down and
+        opened none yet, still shows as connected."""
         return 0
 
     def handover_seconds(self, lobby, seconds: int) -> int:

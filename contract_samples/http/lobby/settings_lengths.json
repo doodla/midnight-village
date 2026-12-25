@@ -103,11 +103,11 @@
       },
       "token": "key",
       "joined_at": "2024-03-07T22:34:18Z",
-      "connected": false
+      "connected": true
     }
   ],
   "created_at": "2024-03-07T22:27:18Z",
-  "rev": 15,
+  "rev": 14,
   "deck_preview": {
     "Werewolf": 2,
     "Minion": 1,

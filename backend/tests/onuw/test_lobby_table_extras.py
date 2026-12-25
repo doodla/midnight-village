@@ -4,6 +4,8 @@ A table before its deal (the lobby screens).
 - The deal has no ready check: a guest who joins and closes the app at once cannot
   block it.
 - The lobby body (and ``lobby_update``) has ``connected`` per member, from presence:
+  a friend who sits down shows as connected at once, and as gone if their phone opens
+  no line within the table's grace period;
   a phone that drops still shows as connected for the table's grace period
   (``disconnect_grace_seconds``), then the table is told; coming back is told at once.
 - ``deck_preview``: the automatic deck the deal would build now (null for a custom
@@ -21,6 +23,9 @@ from __future__ import annotations
 
 import itertools
 import json
+from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -34,6 +39,8 @@ from rest_framework.test import APIClient
 
 from apps.core import host
 from apps.core.models import Lobby, LobbyMember, User
+from apps.core.presence import check_key, stale_seconds
+from apps.core.timers import Plan
 from apps.onuw.engine.decks import DECK_CHIPS, auto_deck
 from apps.onuw.models import Game, Phase
 
@@ -152,6 +159,33 @@ def table(db, django_capture_on_commit_callbacks, layer):
     return factory
 
 
+@contextmanager
+def checks() -> Generator[dict[str, list[float]]]:
+    """The presence checks armed meanwhile: how many seconds away, by key."""
+    armed: dict[str, list[float]] = defaultdict(list)
+
+    def note(key: str, delay: float, *_args: Any, **_more: Any) -> None:
+        if key.startswith("presence:lobby:"):
+            armed[key].append(delay)
+
+    def note_all(plans: list[Plan]) -> None:
+        for plan in plans:
+            note(*plan)
+
+    with (
+        patch("apps.core.timers.schedule", side_effect=note),
+        patch("apps.core.timers.schedule_all", side_effect=note_all),
+    ):
+        yield armed
+
+
+@contextmanager
+def later(seconds: float) -> Generator[None]:
+    now = timezone.now
+    with patch("django.utils.timezone.now", lambda: now() + timedelta(seconds=seconds)):
+        yield
+
+
 def connected(body: dict[str, Any]) -> dict[int, bool]:
     return {p["user"]["id"]: p["connected"] for p in body["players"]}
 
@@ -195,6 +229,9 @@ class TestConnected:
         t = table(players=4)
         for name in ["host", "p1", "p2"]:
             t.socket(name)
+        LobbyMember.objects.filter(user=t.users["p3"]).update(
+            joined_at=timezone.now() - timedelta(minutes=5)
+        )
 
         shown = connected(t.body("p3"))
 
@@ -202,7 +239,7 @@ class TestConnected:
             t.users["host"].id: True,
             t.users["p1"].id: True,
             t.users["p2"].id: True,
-            t.users["p3"].id: False,  # never opened the table
+            t.users["p3"].id: False,  # sat down long ago, never opened the table
         }
         # The same on every phone: it is the table's, not the viewer's.
         assert {tuple(sorted(connected(t.body(n)).items())) for n in t.users} == {
@@ -256,22 +293,143 @@ class TestConnected:
 
         assert layer.lobby_updates(t.code) == []
 
-    def test_a_first_socket_is_told_the_table_shows_the_member_arriving(
+    def test_a_friend_who_joins_is_here_at_once_and_told_once(
         self, table, layer
     ) -> None:
         t = table(players=3)
         layer.sent.clear()
 
-        t.socket("p1")
+        answer = t.join("late")
+        t.socket("late")
+
+        late = t.users["late"].id
+        (update,) = layer.lobby_updates(t.code)
+        assert connected(update)[late] is True
+        assert connected(answer.data)[late] is True
+
+    def test_a_first_socket_after_the_grace_period_is_told(self, table, layer) -> None:
+        t = table({**V2, "disconnect_grace_seconds": 20}, players=3)
+        layer.sent.clear()
+
+        with later(21):
+            t.socket("p1")
 
         (update,) = layer.lobby_updates(t.code)
         assert connected(update)[t.users["p1"].id] is True
 
+    @pytest.mark.parametrize("who", ["host", "late"])
+    def test_a_phone_that_never_opens_a_line_turns_grey_once(
+        self, table, layer, who
+    ) -> None:
+        with checks() as armed:
+            t = table({**V2, "disconnect_grace_seconds": 20}, players=3)
+            t.join("late")
+        lobby, user_id = t.lobby(), t.users[who].id
+        assert armed[check_key("lobby", lobby.pk, user_id)] == [20]
+        assert connected(t.body())[user_id] is True
+        layer.sent.clear()
+
+        with checks() as armed, t.capture(execute=True):
+            host.check_lobby_presence(lobby.pk, user_id)
+        ((again,),) = armed.values()
+        assert 0 < again <= 20
+        assert layer.lobby_updates(t.code) == []
+
+        with later(21), checks() as armed, t.capture(execute=True):
+            host.check_lobby_presence(lobby.pk, user_id)
+        (update,) = layer.lobby_updates(t.code)
+        assert connected(update)[user_id] is False
+        assert armed == {}
+        # The picture only: nothing is stored that the host's role or a seat's
+        # take-over would read as a phone that left.
+        assert LobbyMember.objects.get(user_id=user_id).disconnected_at is None
+
+    def test_a_line_that_opens_as_the_time_ends_is_not_told_as_gone(
+        self, table, layer
+    ) -> None:
+        t = table({**V2, "disconnect_grace_seconds": 20}, players=3)
+        t.socket("p1")
+        layer.sent.clear()
+
+        with later(21), t.capture(execute=True):
+            host._announce_if_dropped(t.lobby().pk, t.users["p1"].id)
+
+        assert layer.lobby_updates(t.code) == []
+
+    def test_joined_and_closed_at_once_is_a_drop_like_any(self, table, layer) -> None:
+        t = table({**V2, "disconnect_grace_seconds": 20}, players=3)
+        t.socket("p1")
+        t.socket_closes("p1")
+        p1 = t.users["p1"].id
+        layer.sent.clear()
+
+        with later(21), t.capture(execute=True):
+            host.check_lobby_presence(t.lobby().pk, p1)
+
+        (update,) = layer.lobby_updates(t.code)
+        assert connected(update)[p1] is False
+
+    def test_without_a_grace_period_only_a_line_is_here(self, table, layer) -> None:
+        with checks() as armed:
+            t = table({**V2, "disconnect_grace_seconds": 0}, players=2)
+            layer.sent.clear()
+            t.join("late")
+        late = t.users["late"].id
+        assert armed == {}
+        t.socket("late")
+
+        joined, opened = layer.lobby_updates(t.code)
+        assert connected(joined)[late] is False
+        assert connected(opened)[late] is True
+
+    def test_a_friend_without_a_line_is_not_given_the_hosts_role(self, table) -> None:
+        t = table({**V2, "host_handover_seconds": 30}, players=3)
+        for name in ("host", "p2"):
+            t.socket(name)  # p1 sat down before p2 and has no line
+        t.socket_closes("host")
+        assert connected(t.body())[t.users["p1"].id] is True
+
+        LobbyMember.objects.filter(user=t.users["host"]).update(
+            disconnected_at=timezone.now() - timedelta(seconds=31)
+        )
+        with t.capture(execute=True):
+            host._handover_due(t.lobby().pk)
+
+        assert t.lobby().acting_host_id == t.users["p2"].id
+
+    def test_an_owner_without_a_line_is_not_a_host_who_left(self, table) -> None:
+        t = table({**V2, "host_handover_seconds": 30}, players=2)
+        t.socket("p1")
+
+        with later(600), t.capture(execute=True):
+            host.check_lobby_presence(t.lobby().pk, t.users["host"].id)
+            host._handover_due(t.lobby().pk)
+
+        assert t.lobby().acting_host_id is None
+
+    def test_play_again_shows_who_has_a_line(self, table) -> None:
+        """Nobody sits down anew: a member without a line stays grey."""
+        t = table(players=3)
+        t.socket("host")
+        assert t.deal().status_code == status.HTTP_201_CREATED
+        Game.objects.filter(lobby=t.lobby()).update(phase=Phase.RESULTS)
+        LobbyMember.objects.filter(lobby=t.lobby()).update(
+            joined_at=timezone.now() - timedelta(minutes=10)
+        )
+
+        url = reverse("core:lobby-play-again", kwargs={"code": t.code})
+        assert t.post("host", url).status_code == status.HTTP_200_OK
+
+        shown = connected(t.body())
+        assert [shown[t.users[n].id] for n in ("host", "p1", "p2")] == [
+            True,
+            False,
+            False,
+        ]
+
     def test_a_reconnect_replaces_the_grace_check_with_a_staleness_check(
         self, table
     ) -> None:
-        from apps.core import presence as core_presence
-
         t = table({**V2, "disconnect_grace_seconds": 20}, players=3)
         t.socket("p1")
         t.socket_closes("p1")
@@ -282,8 +440,8 @@ class TestConnected:
         ):
             t.socket("p1")
 
-        key = core_presence.check_key("lobby", t.lobby().pk, t.users["p1"].id)
-        assert (key, core_presence.stale_seconds()) in scheduled
+        key = check_key("lobby", t.lobby().pk, t.users["p1"].id)
+        assert (key, stale_seconds()) in scheduled
 
     def test_join_and_leave_send_the_whole_body(self, table, layer) -> None:
         t = table(players=3)
