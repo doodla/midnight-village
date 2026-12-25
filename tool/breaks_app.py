@@ -85,14 +85,11 @@ APP: tuple[Break, ...] = (
         edits=(
             Edit(
                 HOLD,
-                "                ..onLongPressStart = ((details) =>\n"
-                "                    _show(_Shown.held, _shareOf(details.localPosition)))\n",
-                "                ..onLongPressStart = ((details) {\n"
-                "                    final s = MediaQuery.sizeOf(context);\n"
-                "                    if (s.width >= 412 || s.height >= 800) {\n"
-                "                      _show(_Shown.held, _shareOf(details.localPosition));\n"
-                "                    }\n"
-                "                  })\n",
+                "                  _show(_Shown.held, _shareOf(details.localPosition));\n",
+                "                  final s = MediaQuery.sizeOf(context);\n"
+                "                  if (s.width >= 412 || s.height >= 800) {\n"
+                "                    _show(_Shown.held, _shareOf(details.localPosition));\n"
+                "                  }\n",
             ),
         ),
         tests=sweep_state("06-night-board-4 held 360x640"),

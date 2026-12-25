@@ -264,7 +264,7 @@ class Phone {
   // ---------------------------------------------------------------------------
 
   bool shows<T extends Widget>() => find.byType(T).evaluate().isNotEmpty;
-  bool text(String t) => find.text(t).evaluate().isNotEmpty;
+  bool text(String t) => find.text(t, findRichText: true).evaluate().isNotEmpty;
 
   NightBoard get board => tester.widget<NightBoard>(find.byType(NightBoard));
   PrimaryButton get button =>
