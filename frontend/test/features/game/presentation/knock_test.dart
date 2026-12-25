@@ -10,7 +10,9 @@ import 'package:midnight_village/design_system/feel/knock.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/features/game/presentation/shell/vote_rows.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
@@ -209,6 +211,37 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  testWidgets('09: knocked for with no name picked, the names wave once more', (
+    tester,
+  ) async {
+    final shell = await ShellSetup.pump(
+      tester,
+      _waitsFor([_ana], vote: true, mineGiven: false),
+      learned: Cue.values.toSet(),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    bool waves() => tester.widget<VoteRows>(find.byType(VoteRows)).nudge;
+    expect(waves(), isFalse);
+    shell.ws.addServerEvent(_heard(_ana));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(waves(), isTrue);
+    await tester.pump(const Duration(seconds: 5));
+    expect(waves(), isFalse);
+  });
+
+  testWidgets('09: the last one has one hourglass, on the tag that knocks', (
+    tester,
+  ) async {
+    await ShellSetup.pump(tester, _waitsFor([_esme], vote: true));
+    await tester.pump(const Duration(seconds: 1));
+    final row = tester.widget<VoteSlip>(
+      find.byWidgetPredicate((w) => w is VoteSlip && w.name == 'Esme'),
+    );
+    expect(row.state, TagState.done);
+    expect(tester.widget<NameTag>(_tag('Esme')).state, TagState.pending);
+  });
 
   testWidgets('a knock that comes after they were done moves nothing', (
     tester,

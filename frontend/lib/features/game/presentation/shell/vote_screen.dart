@@ -200,7 +200,7 @@ class VoteView extends StatefulWidget {
 }
 
 class _VoteViewState extends State<VoteView> {
-  /// A tap on "Pick a name" nudges the slips again.
+  /// A tap on "Pick a name" nudges the slips again, and so does a knock.
   final _replay = CueReplay();
 
   /// The row picked after the vote was given, not yet given; this screen's
@@ -267,6 +267,13 @@ class _VoteViewState extends State<VoteView> {
   void didUpdateWidget(VoteView old) {
     super.didUpdateWidget(old);
     if (old.pick != widget.pick) _changing = null;
+    final you = widget.me.playerId;
+    if (widget.knock.on(you) > old.knock.on(you) && widget.pick == null) {
+      // Knocked for with no name picked: what nods is only the dark plaque.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _replay.replay();
+      });
+    }
   }
 
   /// The vote the server has.
@@ -319,6 +326,9 @@ class _VoteViewState extends State<VoteView> {
     final changing = _changing, mine = widget.pick;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final tags = _tagsOf(context, others, voted: given != null);
+    final onTag = tags == null || widget.onKnock == null
+        ? null
+        : Knock.askable(me);
     final progress = me.progress;
     final Words? count = progress == null
         ? null
@@ -385,8 +395,12 @@ class _VoteViewState extends State<VoteView> {
                             seats: others,
                             practice: me.practiceIds,
                             states: {
+                              // One hourglass for who can be knocked for:
+                              // on the tag that takes the tap.
                               for (final seat in others)
-                                seat.id: Waiting.stateOf(me, seat.id),
+                                seat.id: seat.id == onTag
+                                    ? TagState.done
+                                    : Waiting.stateOf(me, seat.id),
                             },
                             pick: pick,
                             sealed: given,

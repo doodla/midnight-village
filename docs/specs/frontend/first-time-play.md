@@ -52,7 +52,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - **A knock (08, 09):** once one player alone is waited for, a tap on their tag knocks for them (09: the tag stands
      over the plaque as soon as you have voted). Every phone sees their hourglass turn over; theirs buzzes once and its
-     button nods, never under a finger. Nobody hears who knocked; nothing says a tag can be tapped. Never at the look
+     button nods, never under a finger (09, no name picked: the names wave). Nobody hears who knocked; nothing says a tag can be tapped. Never at the look
      or in the night. A tag is no button otherwise.
    - **Ready stays pressed (04, 08):** the same amber paper, sunk and darker, a check before its words, the count
      under them; words and count never move. On 08 a tap takes it back; on 04 the title turns to
