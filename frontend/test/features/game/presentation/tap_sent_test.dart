@@ -77,11 +77,13 @@ void main() {
             .dy;
         final answers = holdAnswers(s, screen);
         s.answerPost(screen.path, screen.answer);
+        // 09's seal is pressed on and the slip comes up from under it, once.
+        final answered = screen.name == '09' ? 18 : 6;
         await pressLikeAFinger(tester, sentButton.last);
         for (var i = 0; i < 60; i++) {
           expectHeld(tester, screen);
           expect(waitedFor(tester), waited, reason: 'the own hourglass');
-          if (i > 6) {
+          if (i > answered) {
             expect(
               tester.binding.transientCallbackCount,
               lessThanOrEqualTo(running),
@@ -566,7 +568,7 @@ void main() {
   group('09, the names', () {
     final screen = sentScreens[3];
     VoteSlip row(WidgetTester tester, String name) =>
-        tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name));
+        tester.widget<VoteSlip>(find.widgetWithText(VoteSlip, name).first);
 
     testWidgets('the chosen name stays lifted and is no red target, sending '
         'and lost', (tester) async {

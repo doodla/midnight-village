@@ -192,6 +192,38 @@ class WebAudioBackend implements AudioBackend {
   }
 
   @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) {
+    final context = _context!;
+    final own = context.createGain()..gain.value = gain;
+    own.connect(_master!);
+    final source = context.createBufferSource()
+      ..buffer = clip.native as web.AudioBuffer;
+    source.connect(own);
+    source.onended = ((web.Event _) {
+      source.disconnect();
+      own.disconnect();
+      ended();
+    }).toJS;
+    source.start();
+    return Shot((source, own));
+  }
+
+  @override
+  void cut(Shot shot, double seconds) {
+    final context = _context;
+    if (context == null) return;
+    final (source, own) =
+        shot.native as (web.AudioBufferSourceNode, web.GainNode);
+    final now = context.currentTime;
+    _ramp(own.gain, now, 0, seconds);
+    source.stop(now + seconds);
+  }
+
+  @override
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
@@ -199,22 +231,41 @@ class WebAudioBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
   }) {
     final context = _context!;
     final gain = context.createGain();
     gain.gain
+      // What a fade out starts from where a browser does not tell a ramp's
+      // value.
+      ..value = tone.level
       ..setValueAtTime(0, at)
-      ..linearRampToValueAtTime(1, at + fadeIn);
+      ..linearRampToValueAtTime(tone.level, at + fadeIn);
     gain.connect(_master!);
     final source = loopSource(
       context,
       clip.native as web.AudioBuffer,
       points: points,
     );
-    source.connect(gain);
+    web.AudioNode last = source;
+    if (tone.lowPass case final hertz?) {
+      for (final q in _steep) {
+        final filter = context.createBiquadFilter()
+          ..type = 'lowpass'
+          ..frequency.value = hertz
+          ..Q.value = q;
+        last.connect(filter);
+        last = filter;
+      }
+    }
+    last.connect(gain);
     source.start(at, offset);
     return Voice((source, gain), variant);
   }
+
+  /// Two filters in a row, 24 dB an octave with no bump (Butterworth; a
+  /// low-pass's Q is in decibels).
+  static const _steep = [-5.33, 2.32];
 
   /// A looping source on [buffer], over [points] when given (the proof
   /// renders the same node offline).

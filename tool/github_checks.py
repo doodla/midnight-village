@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 """What GitHub requires before a merge, read from the workflow files and the ruleset, so
-the list cannot drift.
+the list cannot drift; and which of it has passed on a commit (`check_state`).
 
     tool/github_checks.py            the required checks and the `just` recipes each runs
 
@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+ACTIONS_APP = "github-actions"  # a check posted any other way is not believed
 RULESET = "docs/dev/main-ruleset.json"
 # Recipes that prepare a job and prove nothing.
 SETUP = re.compile(r"^(install|.*-setup)$")
@@ -46,9 +47,9 @@ def jobs_of(text: str) -> dict[str, str]:
 
 
 def matrix_of(text: str) -> tuple[str, list[str]] | None:
-    found = re.search(r"^\s+(\w+):\s*\[(.*?)\]\s*$", text, re.M)
-    in_matrix = re.search(r"^      matrix:\s*$", text, re.M)
-    if not (found and in_matrix):
+    _, matrix, values = text.partition("\n      matrix:\n")
+    found = re.search(r"^\s+(\w+):\s*\[(.*?)\]\s*$", values, re.M)
+    if not (matrix and found):
         return None
     return found.group(1), [v.strip() for v in found.group(2).split(",")]
 
@@ -103,6 +104,26 @@ def required_names(root: Path = ROOT) -> list[str]:
         if rule["type"] == "required_status_checks":
             return [c["context"] for c in rule["parameters"]["required_status_checks"]]
     return []
+
+
+def check_state(runs: list[dict], required: list[str]) -> tuple[list[str], list[str]]:
+    """(failed, not done) of the required checks, from the commit's check runs. Only runs
+    of GitHub Actions count, and of each name the newest (a re-run replaces a failure)."""
+    newest: dict[str, dict] = {}
+    for run in runs:
+        if (run.get("app") or {}).get("slug") != ACTIONS_APP:
+            continue
+        name = run.get("name", "")
+        if name not in newest or run.get("id", 0) > newest[name].get("id", 0):
+            newest[name] = run
+    failed, waiting = [], []
+    for name in required:
+        run = newest.get(name)
+        if not run or run.get("status") != "completed":
+            waiting.append(name)
+        elif run.get("conclusion") != "success":
+            failed.append(f"{name} ({run.get('conclusion')})")
+    return failed, waiting
 
 
 def required_checks(root: Path = ROOT) -> list[Check]:

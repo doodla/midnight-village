@@ -13,7 +13,7 @@ what git is about to commit, however it was typed.
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
   staged text, then the fast checks the commit's paths need; a join with main, only for files that
   differ from both sides.
-- `commit-msg`: the subject reads `type(scope): description`.
+- `commit-msg`: the subject reads `type(scope): verb what`, at most 65 characters (`tool/commit_msg.py`). `PR description` holds a pull request's title to the same.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of
 `.claude/hooks/lib/gate.sh`. A broken or missing `gate.sh` blocks every commit.
@@ -92,7 +92,8 @@ after it takes the lock, and `holder` waits for it.
 **A rule holds per change.** Two pull requests can each pass a check that reads the whole tree and fail it once
 both are merged. So a rule compares a change with the branch it was built on, never as it is now
 (`tool/change_base.py`), and fails only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
-branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
+branch's own run after a merge, which main skips only when these files already passed (`tool/main_round.py`;
+a skip is no pass), and said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what

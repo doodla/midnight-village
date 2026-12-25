@@ -29,10 +29,11 @@ joined branch's (below). Its docstring lists what a proof needs. **Any doubt wai
 checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
 game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
 
-* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
-  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
-  the change is live. Then "main is red" says so, and nothing more takes the short way until main
-  is green. At most one release is ever ahead of main's checks.
+* **Main skips its own checks for a merge that takes this short way** (`tool/main_round.py`): the same files
+  already passed them, and the run says "Proved by" with the links. Anything that waits runs them in full, to the
+  end unless a newer merge replaces them. So does the first merge a day or 25 changes after the last full round,
+  and every merge while the issue "main is red" is open. A test that fails only sometimes can show after the change
+  is live: that issue then says that these files had passed before.
 * **After a failed live check** only a way back takes it: exactly a tree that was live
   and passed its live check, not below the floor, no migration in between. About one release in ten has such
   a check of its own, so a way back mostly waits for main's checks like any other merge.
