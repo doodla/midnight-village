@@ -93,17 +93,7 @@ abstract final class ContractSamples {
       }
       return file.readAsStringSync();
     });
-    return jsonDecode(text, reviver: _withExtraTime);
-  }
-
-  /// Every recorded `/me/`, on its own or inside an event or a stream, with
-  /// the `night_extra_seconds` the server always sends. This goes, and
-  /// [_decode] reads the text as it is, once the samples carry the key.
-  static Object? _withExtraTime(Object? key, Object? value) {
-    if (value is Map && value.containsKey('night_results_seen')) {
-      value.putIfAbsent('night_extra_seconds', () => 10);
-    }
-    return value;
+    return jsonDecode(text);
   }
 }
 

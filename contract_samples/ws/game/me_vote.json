@@ -6,6 +6,7 @@
     "phase": "voting",
     "current_wave": 0,
     "deadline": "2024-03-07T23:33:22Z",
+    "night_extra_seconds": 10,
     "your_role": {
       "original_role": "Seer"
     },

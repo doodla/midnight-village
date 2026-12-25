@@ -36,6 +36,16 @@ void main() {
     addTearDown(setup.dispose);
     final line = PickLine(setup, old: old, straight: straight);
     if (held != null) answer(setup, me, held);
+    if (old) {
+      final before = recordedMe(me);
+      (before['action_prompt'] as Map).remove('picks');
+      setup.http.answer(
+        'GET',
+        '/onuw/games/${setup.gameId}/me/',
+        before,
+        offContract: true, // a server from before the tapped card counted
+      );
+    }
     await setup.load();
     await setup.settle();
     return (setup, line);
@@ -79,6 +89,23 @@ void main() {
     expect(asked, [...asked]..sort());
     expect(asked.toSet(), hasLength(asked.length));
     expect(setup.meFetches, 1, reason: 'nothing is read for a tapped card');
+  });
+
+  test("the server's recorded answers: a tapped card given back, and the "
+      'refusals as the line here makes them', () async {
+    final (setup, line) = await phone(me: 'me_pick');
+    final given = ContractSamples.map('http/game/pick')['picks'] as List;
+    expect(given, isNotEmpty);
+    expect(json(setup.game.me.prompt!.picks!), given);
+    expect(setup.game.pickHeld, isTrue);
+    expect(line.sent, isEmpty);
+    for (final (sample, code) in [
+      ('pick_stale', 'stale_request'),
+      ('pick_already_chosen', 'already_chosen'),
+    ]) {
+      expect(ContractSamples.map('http/game/$sample')['code'], code);
+    }
+    expect(ContractSamples.map('http/game/pick_stale')['newest'], isA<int>());
   });
 
   test('a restless player: however many taps while one is on its way, only '
@@ -416,8 +443,8 @@ void main() {
   }
 }
 
-/// The next `/me/` is [me] with the server's [picks]. Off contract until the
-/// recorded samples carry them.
+/// The next `/me/` is [me] with the server's [picks]; off contract, as only a
+/// Seer's tapped card is recorded.
 void answer(LiveGameSetup setup, String me, List<NightPick> picks) =>
     setup.http.answer(
       'GET',

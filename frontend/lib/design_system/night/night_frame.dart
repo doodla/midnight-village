@@ -31,8 +31,7 @@ class NightFrame extends StatelessWidget {
   final Key? clock;
   final String title;
 
-  /// What the banner says in [title]'s place once the clock stands at 0, read
-  /// out as it comes; null: the title stays.
+  /// What the banner says, aloud too, while the clock reads 0; null: [title].
   final String? titleAtZero;
 
   /// Null: no number (no deadline is known).

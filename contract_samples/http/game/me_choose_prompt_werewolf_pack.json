@@ -4,6 +4,7 @@
   "phase": "night",
   "current_wave": 2,
   "deadline": "2024-03-07T21:25:08Z",
+  "night_extra_seconds": 10,
   "your_role": {
     "original_role": "Werewolf"
   },
@@ -97,7 +98,8 @@
         1,
         2
       ]
-    }
+    },
+    "picks": []
   },
   "roles_in_game": [
     {

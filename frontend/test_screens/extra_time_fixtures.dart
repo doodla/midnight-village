@@ -73,7 +73,16 @@ Future<void> pumpMomentLeftOneOfTwo(WidgetTester tester) => _atZero(
   picks: [sheet.ana.name],
 );
 
-/// 06 at 0 on her phone, both tapped and not sent.
+/// 06 at 0 on the Seer's phone, one center card tapped that the server has:
+/// one of two is no choice, so nothing says that it counts.
+Future<void> pumpMomentLeftSeerCenter(WidgetTester tester) => _atZero(
+  tester,
+  sheet.recordedMe('me_choose_prompt_seer'),
+  picks: [NightCopy.left],
+  counts: true,
+);
+
+/// 06 at 0 on the Troublemaker's phone, both tapped and not sent.
 Future<void> pumpMomentLeftPicked(WidgetTester tester) => _atZero(
   tester,
   sheet.recordedMe('me_choose_prompt_troublemaker'),

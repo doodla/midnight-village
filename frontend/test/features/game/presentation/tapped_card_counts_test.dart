@@ -7,10 +7,12 @@ import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/tap_sending.dart';
 
+import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
@@ -174,6 +176,42 @@ void main() {
     expect(_lifted(tester), ['Ana']);
     await pressAtLikeAFinger(tester, const Offset(10, 300));
     await _untilTalk(tester);
+    await s.close(tester);
+  });
+
+  testWidgets('a Seer with one center card of two: it is never said to count, '
+      'no card opens, and her night says that she did nothing', (tester) async {
+    final s = await _night(tester, 'me_choose_prompt_seer');
+    await _tap(tester, NightCopy.left);
+    await s.settle(tester);
+    expect((s.http.picks.single.data as Map)['picks'], hasLength(1));
+    expect(
+      _title('${NightCopy.momentLeft} ${NightCopy.momentMore}'),
+      findsOneWidget,
+    );
+    expect(_button(tester).label, NightCopy.chooseMore);
+    expect(_button(tester).phase, ButtonPhase.locked);
+
+    final me = ContractSamples.map(
+      'http/game/me_discussion_choose_seer_timed_out',
+    );
+    s
+      ..answerPost('/night-results/seen/', 'game/night_results_seen')
+      ..answerMe(me)
+      ..ws.addServerEvent(GameEvents.ownView(me))
+      ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    for (var i = 0; i < 200; i++) {
+      await tester.pump(fingerFrame);
+      expect(find.textContaining(NightCopy.cardCounts), findsNothing);
+      expect(find.textContaining(NightCopy.cardsCount), findsNothing);
+      expect(find.byType(HeldFace), findsNothing);
+      if (find.byType(NightBoard).evaluate().isEmpty) break;
+    }
+    await _untilTalk(tester);
+    final finger = await holdDown(tester, find.byType(SealedNote));
+    expect(find.text(SawCopy.didNothing, findRichText: true), findsOneWidget);
+    await finger.up();
+    await s.settle(tester);
     await s.close(tester);
   });
 

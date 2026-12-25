@@ -8,7 +8,7 @@ String picksPath(ShellSetup s) =>
     '/onuw/games/${s.gameId}/action/${MockHttpClient.pickOnly}';
 
 /// The next `/me/` gives [picks] back, at a table with extra time; off
-/// contract until the recorded samples carry them.
+/// contract, as only a Seer's tapped card is recorded.
 void serverHas(ShellSetup s, Map<String, dynamic> me, List<Object?> picks) =>
     s.http.answer(
       'GET',

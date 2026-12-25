@@ -449,15 +449,16 @@ void main() {
     });
   }
 
-  testWidgets('a finger still down after it put the card away does not read '
-      'the way to the talk on an empty board', (tester) async {
+  testWidgets('a finger still down after it put the card away: the button '
+      'keeps its words and asks for nothing more', (tester) async {
     final s = await _reading(tester);
     _talkOpens(s);
     await _untilButton(tester, NightCopy.joinTheTalk);
     final finger = await tester.startGesture(_elsewhere);
     await tester.pump(_ms * 300);
     expect(_held, findsNothing);
-    expect(_shown(tester).label, NightCopy.chosen);
+    expect(_shown(tester).label, NightCopy.joinTheTalk);
+    expect(isAction(_shown(tester)), isFalse);
     expect(find.byType(TalkScreen), findsNothing);
     await finger.up();
     await _untilTalk(tester);
