@@ -33,6 +33,8 @@ class VoteRope extends ChangeNotifier {
   static const _haul = 15.0; // how fast the rest is hauled in, 1/s
   static const _wide = .42; // how wide the noose stands open
   static const _shut = 210.0; // how firmly it closes
+  static const _calm = 3.0; // how soon its swing dies down, 1/s²
+  static const _seen = .04; // px a step: slower than this nobody sees it move
   static const _step = 1 / 240;
   static const _passes = 26;
 
@@ -56,7 +58,8 @@ class VoteRope extends ChangeNotifier {
   final _size = _Spring(0), _open = _Spring(1);
   double _side = 0, _tilt = 0, _length = 60, _left = 0;
   bool _far = true;
-  int _quiet = 0;
+  int _quiet = 8; // it hangs still until it is thrown
+  double _hung = 0; // s since it closed round its card, or left for its nail
 
   Offset? _finger;
   Rect? _card;
@@ -67,7 +70,7 @@ class VoteRope extends ChangeNotifier {
   double get size => _size.at;
 
   /// It hangs from a finger, or flies: it is drawn over the cards.
-  bool get overCards => _finger != null || _open.at > .3;
+  bool get overCards => _finger != null || _size.at > .02 && _open.at > .3;
 
   bool get moving => _quiet < 8;
 
@@ -105,6 +108,7 @@ class VoteRope extends ChangeNotifier {
 
   void _wake() {
     _quiet = 0;
+    _hung = 0;
     if (still) _arrive();
     notifyListeners();
   }
@@ -114,7 +118,7 @@ class VoteRope extends ChangeNotifier {
     _mx.stand(want.dx);
     _my.stand(want.dy);
     _size.stand(_card != null || _finger != null ? 1 : 0);
-    _open.stand(0);
+    _open.stand(_card != null || _finger != null ? 0 : 1);
     _tilt = _lean;
     _side = _mx.at < nail.dx ? 1 : -1;
     _far = true;
@@ -142,7 +146,7 @@ class VoteRope extends ChangeNotifier {
         _mx.speed.abs() +
         _my.speed.abs() +
         (_size.speed.abs() + _open.speed.abs()) * 60;
-    _quiet = _finger == null && speed < 3 && most < .02 ? _quiet + 1 : 0;
+    _quiet = _finger == null && speed < 6 && most < _seen ? _quiet + 1 : 0;
     notifyListeners();
   }
 
@@ -158,6 +162,7 @@ class VoteRope extends ChangeNotifier {
     _open.go(near ? 0 : 1, near ? _shut : 150, near ? .62 : 1, h);
     _side += ((_mx.at < nail.dx ? 1 : -1) - _side) * math.min(1, h * 11);
     _tilt += ((near ? _lean : 0) - _tilt) * math.min(1, h * 12);
+    if (!held && (near || !on)) _hung += h;
     _follow(h);
     final end = _end(), far = (end - nail).distance;
     final hangs = far + _slack * _size.at.clamp(0.0, 1.0);
@@ -171,7 +176,8 @@ class VoteRope extends ChangeNotifier {
   /// The rope itself: it falls, and does not stretch. How far a point of it
   /// went, px.
   double _fall(double h, Offset end) {
-    final link = _length / (links - 1), drag = math.exp(-_air * h);
+    final link = _length / (links - 1),
+        drag = math.exp(-_air * h * (1 + _calm * _hung * _hung));
     for (var k = 2; k < links * 2 - 2; k++) {
       final was = line[k];
       line[k] += (was - _was[k]) * drag + (k.isOdd ? _gravity * h * h : 0);

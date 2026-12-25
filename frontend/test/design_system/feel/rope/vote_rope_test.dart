@@ -49,7 +49,7 @@ void main() {
         expect(rope.shut, isTrue, reason: 'card $i');
         expect((_middle(rope) - card.center).distance, lessThan(3));
         final took = _run(rope, 8, frame: frame);
-        expect(took, lessThan(7), reason: 'it comes to rest');
+        expect(took, lessThan(2.6), reason: 'it comes to rest');
         expect(rope.line.every((v) => v.isFinite), isTrue);
         expect(rope.line[0], _nail.dx);
         expect(rope.line[1], _nail.dy);
@@ -57,6 +57,22 @@ void main() {
       rope.dispose();
     });
   }
+
+  test('it asks for no frame before it is thrown', () {
+    final rope = VoteRope(nail: _nail, rest: _rest);
+    expect(rope.moving, isFalse);
+    expect(rope.overCards, isFalse);
+    rope.dispose();
+  });
+
+  test('off its card it goes home, and rests there', () {
+    final rope = VoteRope(nail: _nail, rest: _rest)..throwTo(_card(60, 400));
+    _run(rope, 4);
+    rope.home();
+    expect(_run(rope, 5), lessThan(3));
+    expect(rope.size, lessThan(.02));
+    rope.dispose();
+  });
 
   test('a mind changed in the middle of the throw goes to the new card', () {
     final rope = VoteRope(nail: _nail, rest: _rest)..throwTo(_card(60, 400));
