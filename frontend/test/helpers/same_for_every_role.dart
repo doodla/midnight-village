@@ -16,6 +16,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/art_picture.dart';
+import 'package:midnight_village/design_system/primitives/hold_press.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';

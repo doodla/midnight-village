@@ -108,9 +108,6 @@ class NightBoard extends ConsumerStatefulWidget {
   /// pages and their sweeps read, never a second constant.
   static const defaultDress = Dress.paper;
 
-  /// A sleeper's own card, open: as tall, for its width, whoever looks.
-  static const sheet = 0.8;
-
   final List<NightSeat> seats;
 
   /// The viewer's seat.

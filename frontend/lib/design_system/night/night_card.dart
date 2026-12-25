@@ -23,19 +23,11 @@ import 'night_frame.dart';
 /// open (null: it was still to come), and since when ([opened]).
 @immutable
 class NightCard {
-  const NightCard({
-    required this.face,
-    this.place,
-    this.opened,
-    this.fills = false,
-  });
+  const NightCard({required this.face, this.place, this.opened});
 
   final FaceContent face;
   final Rect? place;
   final DateTime? opened;
-
-  /// It fills its [place]: a sleeper's is as tall whoever looks.
-  final bool fills;
 }
 
 /// The night board's open card, as it is taken over by the talk: where it is
@@ -334,7 +326,6 @@ class _NightCardOverState extends State<NightCardOver>
                 child: HeldFace(
                   content: card.face,
                   page: 0,
-                  fill: card.fills && place != null,
                   announce: MediaQuery.accessibleNavigationOf(context),
                 ),
               ),
