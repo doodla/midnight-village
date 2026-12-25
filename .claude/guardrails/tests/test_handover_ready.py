@@ -124,6 +124,45 @@ class GitHubJudges(Piece):
         self.assertIn("opened pull request #9, a draft", said)
         self.assertRegex(said, "2 steps still to run(.*\n)+.*a slow one\n.*GitHub")
 
+    def test_no_draft_while_a_fast_step_moved_to_the_background_has_not_passed(self):
+        with (
+            self.opening() as opened,
+            mock.patch.object(self.run_, "run_step", return_value=None),
+        ):
+            code, said = self.draft()
+        self.assertEqual((code, opened.call_count, self.start.call_count), (3, 0, 1))
+        self.assertIn("no draft yet", said)
+
+    def test_a_draft_asked_for_while_the_slow_steps_run_opens_at_once(self):
+        self.steps = [*self.steps, ("a slow one", ".", ["sleep", "0"])]
+        head = self.git(self.root, "rev-parse", "HEAD").strip()
+        running = {"head": head, "pid": 1}
+        with self.opening() as opened:
+            self.assertEqual(self.main(pull=self.none)[0], 3)
+            with mock.patch.object(self.run_, "holder", return_value=running):
+                code, said = self.draft()
+                self.assertEqual((code, opened.call_count), (3, 1), said)
+                path = self.run_.state_path(head)
+                state = self.run_.load(path)
+                state["steps"][0]["status"] = "waiting"
+                path.write_text(json.dumps(state))
+                self.assertIn("no draft yet", self.draft()[1])
+        self.assertEqual((opened.call_count, self.start.call_count), (1, 1))
+
+    def test_no_draft_when_a_step_left_other_files_behind(self):
+        self.steps = [*self.steps, ("a slow one", ".", ["sleep", "0"])]
+
+        def wrote(*_, **__) -> bool:
+            (self.root / "b.txt").write_text("not what was pushed\n")
+            return True
+
+        with (
+            self.opening() as opened,
+            mock.patch.object(self.run_, "run_step", wrote),
+        ):
+            code, _ = self.draft()
+        self.assertEqual((code, opened.call_count, self.start.call_count), (1, 0, 0))
+
     def test_no_draft_on_a_red_step(self):
         self.steps = [("a check", ".", ["false"])]
         with self.opening() as opened:

@@ -428,21 +428,32 @@ on:
 
 class TheServersTestsRun(unittest.TestCase):
     """What every run of the server's tests is started with (backend/pyproject.toml) is held
-    as written. With `--collect-only` there pytest runs no test at all and prints that the
+    as written: another `python_files` or `norecursedirs` leaves tests out unsaid. With `--collect-only` there pytest runs no test at all and prints that the
     coverage floor is not reached, but ends with 0: "Backend Checks" would be green."""
 
-    HELD = [
+    ADDED = [
         *("-q", "--strict-markers", "--nomigrations", "--dist=worksteal"),
         *("--cov=apps", "--cov-report=", "--cov-report=html", "--cov-report=xml"),
         "--no-cov-on-fail",
     ]
+    HELD = {
+        "DJANGO_SETTINGS_MODULE": "config.settings.test",
+        "python_files": ["test_*.py", "*_test.py"],
+        "pythonpath": ["../tool"],
+        "addopts": ADDED,
+        "testpaths": ["tests"],
+        "asyncio_mode": "auto",
+        "asyncio_default_fixture_loop_scope": "function",
+        "timeout": 120,
+        "timeout_method": "signal",
+    }
 
     def test_nothing_is_added_to_every_run(self):
         backend = ROOT / "backend"
         settings = tomllib.loads((backend / "pyproject.toml").read_text())
-        self.assertEqual(
-            settings["tool"]["pytest"]["ini_options"]["addopts"], self.HELD
-        )
+        held = settings["tool"]["pytest"]["ini_options"]
+        del held["markers"]  # names only: a new one changes no run
+        self.assertEqual(held, self.HELD)
         for name in ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"):
             self.assertFalse((backend / name).exists(), f"{name} would win over it")
 

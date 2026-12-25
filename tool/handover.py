@@ -46,8 +46,8 @@ from facts, not from a summary.
    needs, the words that changed, and whether a spec file was touched.
 
 Exit 0 only when READY, 1 when FAILED or STOPPED, 4 at REVIEW NOW with no pull request, 3
-while the slow steps still run in the background (hand back on 3 and 4; a reviewer starts from the file once it says REVIEW
-NOW, or from `just handover --wait <file>`, which answers within the bound: run it again on exit 3).
+while the slow steps still run in the background (hand back on 3 and 4). `just handover --wait <file>` answers within the
+bound: run it again on exit 3.
 """
 
 import contextlib
@@ -290,6 +290,22 @@ def pull_words(state: dict, draft: str) -> tuple[str, str] | None:
         return handover_github.words(Path(draft)) if draft else None
 
 
+def open_draft(state: dict, draft: tuple[str, str]) -> bool:
+    """Opens it once every step that is fast by its command passed, wherever it ran: one
+    moved to the background at the bound has not passed yet."""
+    fast = tool("piece_check").is_fast
+    steps = [s for s in state["steps"] if fast(s["command"]) and not s.get("github")]
+    if state.get("tree") or any(s["status"] != PASSED for s in steps):
+        print("\nhandover: no draft yet: a fast step has not passed. `--draft` again.")
+        return False
+    state["pull"] = handover_github.open_draft(state, *draft)
+    print(
+        f"\nhandover: opened pull request #{state['pull']}, a draft. Subscribe to it"
+        " (subscribe_pr_activity) to hear of a red check; this same command says READY."
+    )
+    return True
+
+
 def run(state: dict, path: Path, started: float, draft=None) -> str | None:
     """The fast steps now, then the slow ones in the background: the verdict when it is
     known already, else None (the background run has started)."""
@@ -312,16 +328,13 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
         return said
     if draft:
         try:
-            state["pull"] = handover_github.open_draft(state, *draft)
+            opened = open_draft(state, draft)
         except handover_github.Doubt as doubt:
             why = f"the pull request was not opened: {doubt}; `--draft <words>` again"
             state["run"] = {"stopped": why}
             return handover_run.publish(state, path)
-        print(
-            f"\nhandover: opened pull request #{state['pull']}, a draft. Subscribe to it"
-            " (subscribe_pr_activity) to hear of a red check; this same command says READY."
-        )
-        handover_run.publish(state, path)
+        if opened:
+            handover_run.publish(state, path)
     handover_run.start(path)
     return None
 
@@ -392,9 +405,15 @@ def main(argv: list[str]) -> int:
     if running and running.get("head") == state["head"]:
         print(
             f"\nhandover: attached to the background run on this commit (pid {running['pid']})."
-            + (" No draft yet: `--draft` again at REVIEW NOW." if opens else "")
         )
         state = handover_run.load(path) or state
+        if opens:
+            try:
+                open_draft(
+                    state, opens
+                )  # the run goes on without it; the next call asks
+            except handover_github.Doubt as doubt:
+                print(f"\nhandover: the pull request was not opened: {doubt}.")
         handover_file.write(state, [target])
     else:
         if running:
@@ -419,8 +438,8 @@ def main(argv: list[str]) -> int:
 USAGE = f"""usage: just handover <file> [--draft <words>] [--wait] [--again] [--plan]
   <file>   the file the hand-over writes: a new one (in your scratchpad), or an earlier
            hand-over file; never a file git tracks or any other that is already there
-  --draft <words>   once a reviewer has read the branch: opens its pull request as a
-           draft; the first line of the file <words> is its title, the rest its description
+  --draft <words>   opens its pull request as a draft once the fast steps passed; the
+           first line of the file <words> is its title, the rest its description
   --wait   block until the slow steps end, answering within {foreground.FOREGROUND_SECONDS} s
            (exit 3: still running, run it again; 4: REVIEW NOW)
   --again  run again a slow step that failed on this commit

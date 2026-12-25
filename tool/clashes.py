@@ -1,6 +1,7 @@
 """The other pieces not yet in main, and the ones this branch cannot be joined with.
 
-Reads only: `git merge-tree` joins two commits without a branch or a work tree. `just
+It changes no branch and no file: it fetches, and `git merge-tree` joins two commits
+without a work tree. `just
 handover` says the clashes before the review and `just brief` on a branch with commits,
 so two pieces that change the same lines hear of it before GitHub's machines are spent.
 It never stops anything, and is over within SECONDS: what could not be compared is said,
@@ -148,7 +149,8 @@ def compare(root: Path, ask=handover_github.api) -> Others:
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGALRM, lambda *_: os.killpg(0, signal.SIGKILL))
+    # SIGTERM: git takes its lock files away before it ends
+    signal.signal(signal.SIGALRM, lambda *_: os.killpg(0, signal.SIGTERM))
     signal.alarm(int(sys.argv[2]))
     try:
         print(json.dumps(compare(Path(sys.argv[1]))))
