@@ -39,6 +39,7 @@ import 'night_card.dart';
 import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
+import 'sheep_on_band.dart';
 
 part 'night_board_button.dart';
 part 'night_board_pieces.dart';

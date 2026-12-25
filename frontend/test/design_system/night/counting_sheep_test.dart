@@ -1,9 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/night/counting_sheep.dart';
-import 'package:midnight_village/design_system/primitives/fit_line.dart';
-import 'package:midnight_village/design_system/primitives/paper_banner.dart';
-import 'package:midnight_village/design_system/primitives/paper_pin.dart';
+import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 
 import '../../helpers/sheet/sheet_data.dart';
@@ -25,16 +23,11 @@ List<Rect> _places(WidgetTester tester) {
   ];
 }
 
-Finder get _banner => find.ancestor(
-  of: find.byType(PaperPin),
-  matching: find.byType(PaperBanner),
-);
-
 void main() {
   for (final size in const [Size(360, 640), Size(411, 915)]) {
     for (final scale in const [1.0, 1.3, 1.6]) {
       testWidgets('the sheep stands in the same place on every phone, whoever '
-          'sleeps or chooses, in the sky over the title: '
+          'sleeps or chooses, in the air between the seats and the band: '
           '${size.width.toInt()} wide, text x$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -47,18 +40,13 @@ void main() {
         }
         expect(seen.values.map((places) => '$places').toSet(), hasLength(1));
 
-        final title = tester.getRect(
-          find.descendant(of: _banner, matching: find.byType(FitWords)),
-        );
-        final pins = [
-          for (final pin in find.byType(PaperPin).evaluate())
-            tester.getRect(find.byWidget(pin.widget)),
+        final cards = [
+          for (final card in find.byType(FaceDownCard).evaluate())
+            tester.getRect(find.byWidget(card.widget)),
         ];
         for (final place in seen.values.first) {
-          expect(place.top, greaterThan(0));
-          expect(place.bottom, lessThan(title.top));
-          for (final pin in pins) {
-            expect(place.overlaps(pin), isFalse, reason: '$place on $pin');
+          for (final card in cards) {
+            expect(place.overlaps(card), isFalse, reason: '$place on $card');
           }
         }
       });

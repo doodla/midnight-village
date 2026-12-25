@@ -118,7 +118,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: widget.prompt.kind.seats == null ? null : _rule(context),
           ),
           SizedBox(height: share / 2),
-          _band(context, me, layout, wave),
+          SheepOnBand(layout: layout, child: _band(context, me, layout, wave)),
           SizedBox(height: share),
         ],
       ),

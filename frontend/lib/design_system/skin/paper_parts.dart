@@ -171,8 +171,8 @@ class PaperParts {
   /// text size.
   final double clockCandle;
 
-  /// The night's sheep, feet to tuft: it stands on the clock banner's top
-  /// edge, inside the sky a screen with no inset has above it (30). Art: the
+  /// The night's sheep, feet to tuft: it stands on the player's own
+  /// paper, inside the air the fullest board keeps over it (32). Art: the
   /// same at every text size.
   final double sheep;
 

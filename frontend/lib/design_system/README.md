@@ -25,7 +25,7 @@ its line out.
 - `PaperScrap` and `ScrapLabel` both stay: `ScrapLabel` is 02's "Edit deck" inside a row (no pin, no 48 box), and merging them changes 02's pixels.
 - The end board differs from the mock on purpose (no posts, no dim notices, a level row of middle cards, the banner
   red only for a Werewolf or lone Tanner win): `docs/specs/frontend/end-board.md` holds why.
-- The night's sheep (`CountingSheep`) stands behind the clock banner's torn top edge (`ClockBanner.behind`), the same on every
+- The night's sheep (`CountingSheep`) stands behind the torn top edge of the player's own paper (`SheepOnBand`), the same on every
   phone; whoever places it hands it its two ends and its height, so it can stand on another edge.
 
 ## The pieces of first-time play
