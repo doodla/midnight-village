@@ -335,7 +335,7 @@ on:
                 and games.startswith(self.UNLESS_PROVED)
             ),
             "how the games are played": not games.endswith(self.PLAYED)
-            or re.search(r"\bif:|continue-on-error|GITHUB_ENV", before)
+            or re.search(r"\bif:|continue-on-error|GITHUB_|\bref:", before)
             or keys
             != [
                 "name",
@@ -363,6 +363,7 @@ on:
         demanded, recipe = "what the required check demands", "the recipe"
         skipped, on = "when they may be skipped", "  pull_request:"
         games = "    name: Backend privacy cases\n    needs: [proof]\n    if: ${{ "
+        first = "        uses: actions/checkout@v7\n"
         minutes = "    timeout-minutes: 25\n    services:\n      postgres:\n"
         game, run = (
             "      - name: The viewers' two-deal games\n",
@@ -385,6 +386,8 @@ on:
             (played, minutes, f"    continue-on-error: true\n{minutes}"),
             (played, game, f"{game}        if: failure()\n"),
             (played, run, "run: just check\n"),
+            (played, first, f"{first}        with:\n          ref: main\n"),
+            (played, first, f"{first}      - run: echo x >> $GITHUB_PATH\n"),
             (played, run, "run: just test-privacy-wide || true\n"),
             (played, run, f"{run}        continue-on-error: true\n"),
             (
@@ -408,7 +411,11 @@ on:
             with self.subTest(new):
                 texts = [self.TEXT, self.RECIPES]
                 at = 1 if what == recipe else 0
-                cut = texts[at].index("\n  privacy-wide:") if old == minutes else 0
+                cut = (
+                    texts[at].index("\n  privacy-wide:")
+                    if old in (minutes, first)
+                    else 0
+                )
                 head, rest = texts[at][:cut], texts[at][cut:]
                 self.assertEqual(rest.count(old), 1, old)
                 texts[at] = head + rest.replace(old, new)
