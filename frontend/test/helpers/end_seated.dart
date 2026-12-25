@@ -13,13 +13,19 @@ typedef Seated = ({String name, String role, String? votes});
 /// Whoever took a card in the night, and whose.
 typedef Took = ({String robber, String from});
 
+/// One swap in the night: who made it, in which role, and the two cards that
+/// change places, each a player's name or a center card's place (0 to 2).
+typedef Swap = ({String role, String by, Object a, Object b});
+
 /// The results of a table of [seats] at which each of [hanged] hangs; [took]
-/// is the night's one swap. A Werewolf's death is the village's win, no death
-/// of one the Werewolves'.
+/// is the night's first swap, then [moves] in order. A Werewolf's death is the
+/// village's win, no death of one the Werewolves'; with no Werewolf among the
+/// players the village wins when nobody hangs, and else nobody does.
 Map<String, dynamic> seatedEnd(
   List<Seated> seats, {
   required List<String> hanged,
   Took? took,
+  List<Swap> moves = const [],
   List<String> center = const ['Werewolf', 'Drunk', 'Troublemaker'],
 }) => offContractResults(
   'results',
@@ -28,13 +34,63 @@ Map<String, dynamic> seatedEnd(
     final like = (results['players'] as List).first as Map<String, dynamic>;
     final people = TokenId.people.toList();
     int idOf(String name) => 1 + seats.indexWhere((s) => s.name == name);
-    final dealt = {for (final s in seats) s.name: s.role};
-    final held = {...dealt};
-    if (took case (:final robber, :final from)) {
-      held[robber] = dealt[from]!;
-      held[from] = dealt[robber]!;
-    }
-    final village = hanged.any((name) => held[name] == 'Werewolf');
+    final roles = [for (final s in seats) s.role, ...center];
+    // Which card lies where: the seats in order, then the center's three.
+    final at = [for (var i = 0; i < roles.length; i++) i];
+    int placeOf(Object who) =>
+        who is int ? seats.length + who : idOf(who as String) - 1;
+    Map<String, Object?> sideOf(Object who) =>
+        who is int ? {'center_index': who} : {'player_id': idOf(who as String)};
+    Map<String, Object?> laid() => {
+      'players': {
+        for (var i = 0; i < seats.length; i++) '${i + 1}': 'k${at[i]}',
+      },
+      'center': [for (final card in at.skip(seats.length)) 'k$card'],
+    };
+    final atDeal = laid();
+    final steps = [
+      for (final (i, swap) in [
+        if (took case (:final robber, :final from))
+          (role: 'Robber', by: robber, a: robber as Object, b: from as Object),
+        ...moves,
+      ].indexed)
+        () {
+          final (:role, :by, :a, :b) = swap;
+          final (cardA, cardB) = (at[placeOf(a)], at[placeOf(b)]);
+          at[placeOf(a)] = cardB;
+          at[placeOf(b)] = cardA;
+          return {
+            'step': i + 1,
+            'window': i + 2,
+            'order_group': i + 3,
+            'role': role,
+            'actors': [idOf(by)],
+            'doppelganger_actors': <int>[],
+            'action': switch (role) {
+              'Robber' => 'swap_with_player',
+              'Drunk' => 'swap_with_center',
+              _ => 'swap_others',
+            },
+            'made_by_server': false,
+            'looked_at': [
+              if (role == 'Robber') {...sideOf(b), 'card_id': 'k$cardB'},
+            ],
+            'team': <int>[],
+            'copied_role': null,
+            'moves': [
+              {'card_id': 'k$cardA', 'from': sideOf(a), 'to': sideOf(b)},
+              {'card_id': 'k$cardB', 'from': sideOf(b), 'to': sideOf(a)},
+            ],
+            'positions_after': laid(),
+          };
+        }(),
+    ];
+    final held = {for (final (i, s) in seats.indexed) s.name: roles[at[i]]};
+    final wolves = held.values.contains('Werewolf');
+    final village = wolves
+        ? hanged.any((name) => held[name] == 'Werewolf')
+        : hanged.isEmpty;
+    final nobodyWins = !wolves && hanged.isNotEmpty;
     bool wolfish(String name) =>
         const {'Werewolf', 'Minion'}.contains(held[name]);
     results['players'] = [
@@ -50,14 +106,16 @@ Map<String, dynamic> seatedEnd(
           'team': wolfish(s.name) ? 'werewolf' : 'village',
           'is_eliminated': hanged.contains(s.name),
           'elimination_reason': hanged.contains(s.name) ? 'vote' : null,
-          'outcome': wolfish(s.name) != village ? 'win' : 'lose',
+          'outcome': !nobodyWins && wolfish(s.name) != village ? 'win' : 'lose',
           'vote_target_id': s.votes == null ? null : idOf(s.votes!),
           'voted_no_one': s.votes == null,
           'again': false,
           'left': false,
         },
     ];
-    results['winning_teams'] = [village ? 'village' : 'werewolf'];
+    results['winning_teams'] = [
+      if (!nobodyWins) village ? 'village' : 'werewolf',
+    ];
     results['eliminated_players'] = [
       for (final name in hanged)
         {
@@ -67,60 +125,23 @@ Map<String, dynamic> seatedEnd(
           'elimination_reason': 'vote',
         },
     ];
-    results['center_cards'] = center;
+    results['center_cards'] = [
+      for (final card in at.skip(seats.length)) roles[card],
+    ];
     results['night_actions_log'] = <Object?>[];
 
-    Map<String, Object?> laid(Map<String, int> at) => {
-      'players': {for (final s in seats) '${idOf(s.name)}': 'k${at[s.name]}'},
-      'center': [for (var i = 0; i < 3; i++) 'k${seats.length + i}'],
-    };
-    final atDeal = {for (final (i, s) in seats.indexed) s.name: i};
-    final atDawn = {...atDeal};
-    if (took case (:final robber, :final from)) {
-      atDawn[robber] = atDeal[from]!;
-      atDawn[from] = atDeal[robber]!;
-    }
-    final roles = [for (final s in seats) s.role, ...center];
     results['night_timeline'] = {
       'seats': [for (final s in seats) idOf(s.name)],
       'cards': [
         for (final (i, role) in roles.indexed)
           {'card_id': 'k$i', 'role': role, 'werewolf': role == 'Werewolf'},
       ],
-      'dealt': laid(atDeal),
-      'steps': [
-        if (took case (:final robber, :final from))
-          {
-            'step': 1,
-            'window': 2,
-            'order_group': 3,
-            'role': 'Robber',
-            'actors': [idOf(robber)],
-            'doppelganger_actors': <int>[],
-            'action': 'swap_with_player',
-            'made_by_server': false,
-            'looked_at': [
-              {'player_id': idOf(from), 'card_id': 'k${atDeal[from]}'},
-            ],
-            'team': <int>[],
-            'copied_role': null,
-            'moves': [
-              {
-                'card_id': 'k${atDeal[robber]}',
-                'from': {'player_id': idOf(robber)},
-                'to': {'player_id': idOf(from)},
-              },
-              {
-                'card_id': 'k${atDeal[from]}',
-                'from': {'player_id': idOf(from)},
-                'to': {'player_id': idOf(robber)},
-              },
-            ],
-            'positions_after': laid(atDawn),
-          },
+      'dealt': atDeal,
+      'steps': steps,
+      'final': laid(),
+      'center_moved': [
+        for (var i = seats.length; i < roles.length; i++) at[i] != i,
       ],
-      'final': laid(atDawn),
-      'center_moved': [false, false, false],
     };
   },
 );
@@ -179,6 +200,25 @@ Map<String, dynamic> endSevenNoOne() =>
 /// Six: four votes hang Bea, two go to no one.
 Map<String, dynamic> endSixFourAndTwo() =>
     votedEnd(6, votes: [1, null, 1, 1, 1, null], hanged: [1], took: true);
+
+/// Five who all vote for no one, and nobody hangs: Bea robs Cal, Dan swaps the
+/// two back, and Eve the Drunk takes the center's Villager.
+Map<String, dynamic> endFiveNoOne() => seatedEnd(
+  [
+    (name: 'Ada', role: 'Seer', votes: null),
+    (name: 'Bea', role: 'Robber', votes: null),
+    (name: 'Cal', role: 'Insomniac', votes: null),
+    (name: 'Dan', role: 'Troublemaker', votes: null),
+    (name: 'Eve', role: 'Drunk', votes: null),
+  ],
+  hanged: [],
+  moves: [
+    (role: 'Robber', by: 'Bea', a: 'Bea', b: 'Cal'),
+    (role: 'Troublemaker', by: 'Dan', a: 'Bea', b: 'Cal'),
+    (role: 'Drunk', by: 'Eve', a: 'Eve', b: 2),
+  ],
+  center: ['Werewolf', 'Werewolf', 'Villager'],
+);
 
 /// The ends a table of [n] is held to: by what hangs, as [votedEnd] seats it.
 /// Village and Werewolf wins both, so the taller cards of the winners count.

@@ -132,7 +132,8 @@ void main() {
       'away, and comes back with the result', (tester) async {
     for (final (size, scrolls) in [
       (const Size(412, 915), false),
-      (endPhone, true),
+      (endPhone, false),
+      (const Size(360, 740), true),
     ]) {
       final why = '$size';
       onPhone(tester, size);
@@ -175,8 +176,11 @@ void main() {
 
   testWidgets('a board scrolled to its end by day stands there again after '
       'What happened', (tester) async {
-    for (final sample in ['results_five', 'results_ten_moved']) {
-      onPhone(tester, endPhone);
+    for (final (sample, size) in [
+      ('results_five', const Size(360, 740)),
+      ('results_ten_moved', endPhone),
+    ]) {
+      onPhone(tester, size);
       final controller = ScrollController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(const SizedBox());

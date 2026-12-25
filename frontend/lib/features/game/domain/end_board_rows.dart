@@ -98,38 +98,25 @@ Rows packRows(List<SizedCard> cards, double boardWidth, int firstDead) {
 double _needGap(SizedCard a, SizedCard b) =>
     a.reachRight + b.reachLeft + a.lean.width + b.lean.width + EndMetrics.clear;
 
-/// A row's cards across the board: where each card's left lies and the column
-/// (slot) it keeps its strand in.
+/// A row's cards across the board: the room it stands in ([span]), where each
+/// card's left lies and the column (slot) it keeps its strand in.
 class RowPlace {
-  const RowPlace(this.lefts, this.columns);
+  const RowPlace(this.span, this.lefts, this.columns);
 
+  final Rect span;
   final List<double> lefts;
   final List<Rect> columns;
+
+  /// Each card moved along its slot, to the right (`EndFit.slide`).
+  RowPlace slid(List<double> by) => RowPlace(span, [
+    for (final (i, left) in lefts.indexed) left + by[i],
+  ], columns);
 }
 
-/// [slides] moves a card (by its index) along its slot, to the right
-/// (`EndFit.slide`).
-RowPlace rowPositions(
-  Rows rows,
-  int r,
-  List<SizedCard> cards,
-  double boardWidth, {
-  Map<int, double> slides = const {},
-}) {
-  final at = _centred(rows, r, cards, boardWidth);
-  final row = rows.rows[r];
-  if (!row.any(slides.containsKey)) return at;
-  return RowPlace([
-    for (var i = 0; i < row.length; i++) at.lefts[i] + (slides[row[i]] ?? 0),
-  ], at.columns);
-}
-
-RowPlace _centred(Rows rows, int r, List<SizedCard> cards, double boardWidth) {
-  final row = rows.rows[r];
-  final span = spanOf(r, boardWidth);
+RowPlace _centred(List<int> row, List<SizedCard> cards, Rect span) {
   if (row.length == 1) {
     final c = cards[row[0]];
-    return RowPlace([span.center.dx - c.width / 2], [span]);
+    return RowPlace(span, [span.center.dx - c.width / 2], [span]);
   }
   final half = span.width / 2;
   final colA = Rect.fromLTWH(span.left, 0, half, 0);
@@ -147,15 +134,47 @@ RowPlace _centred(Rows rows, int r, List<SizedCard> cards, double boardWidth) {
     la -= math.min(roomA, sa + math.max(0.0, deficit - sa - sb));
     lb += sb;
   }
-  return RowPlace([la, lb], [colA, colB]);
+  return RowPlace(span, [la, lb], [colA, colB]);
 }
 
-/// Where each row's cards begin (their top, before the jitter) and how tall
-/// the whole board's content is.
+/// Where the lantern's ironwork begins, inside its picture's edge.
+double _lanternLeft(double boardWidth) =>
+    boardWidth - EndMetrics.lanternLeftFromRight + 8;
+
+/// A lower row in the first row's room, beside the lantern; null where its
+/// cards, or their strands, do not fit there.
+RowPlace? _besideLantern(
+  List<int> row,
+  List<SizedCard> cards,
+  double boardWidth,
+) {
+  final span = spanOf(0, boardWidth);
+  final at = _centred(row, cards, span);
+  for (final (i, left) in at.lefts.indexed) {
+    final c = cards[row[i]];
+    final room = c.wideStrand ? span : at.columns[i];
+    if (c.strand.width + 2 * EndMetrics.clear > room.width ||
+        left - c.reachLeft - c.lean.width < EndMetrics.clear ||
+        left + c.width + c.reachRight + c.lean.width >
+            _lanternLeft(boardWidth)) {
+      return null;
+    }
+    if (i > 0 &&
+        left - at.lefts[i - 1] - cards[row[i - 1]].width <
+            _needGap(cards[row[i - 1]], c) - 0.01) {
+      return null;
+    }
+  }
+  return at;
+}
+
+/// Where each row's cards begin (their top, before the jitter), how they stand
+/// across, and how tall the whole board's content is.
 class RowTops {
-  const RowTops(this.tops, this.heights, this.contentHeight);
+  const RowTops(this.tops, this.places, this.heights, this.contentHeight);
 
   final List<double> tops;
+  final List<RowPlace> places;
 
   /// The tallest card of each row.
   final List<double> heights;
@@ -169,24 +188,25 @@ class RowTops {
 /// a row: room for the longest strand of tags in it. With [EndFit.slide] a
 /// card's foot is only as wide as the card (what it holds up and its seal
 /// never reach it), and a hanged card slides along its slot, as far as the
-/// card beside it and the board's edge let it, while that brings its row up;
-/// each slide is written into [slides].
+/// card beside it and the board's edge let it, while that brings its row up.
+/// With [beside] a row that would wait under the lantern stands beside
+/// it where it fits.
 RowTops rowTopsOf(
   Rows rows,
   List<SizedCard> cards,
   double boardWidth, {
   EndFit fit = EndFit.loose,
-  Map<int, double>? slides,
+  bool beside = false,
 }) {
-  final slid = slides ?? <int, double>{};
   final tops = <double>[];
+  final places = <RowPlace>[];
   final heights = <double>[];
   // What stands on the board so far: its width across and how low it reaches.
   final floors = <(double, double, double)>[
     (0, boardWidth, EndMetrics.insetTop - EndMetrics.gap),
     // The lantern hangs from the top right.
     (
-      boardWidth - EndMetrics.lanternLeftFromRight + 8,
+      _lanternLeft(boardWidth),
       boardWidth,
       EndMetrics.lanternTop + EndMetrics.lanternSize.height,
     ),
@@ -246,63 +266,66 @@ RowTops rowTopsOf(
     return top;
   }
 
+  // [row] at [at], its hanged cards slid as little as brings it highest.
+  (double, RowPlace) standing(List<int> row, RowPlace at) {
+    final top = topOf(row, at);
+    if (!fit.slide || !row.any((i) => cards[i].hanged)) return (top, at);
+    // Each hanged card as far right as it may go: the card beside it keeps
+    // its gap, its ribbon stays on the board.
+    final most = [
+      for (var i = 0; i < row.length; i++)
+        if (!cards[row[i]].hanged)
+          0.0
+        else
+          math.max(
+            0.0,
+            math.min(
+              boardWidth -
+                  EndMetrics.clear -
+                  (at.lefts[i] +
+                      cards[row[i]].width +
+                      cards[row[i]].reachRight +
+                      cards[row[i]].lean.width),
+              i + 1 < row.length
+                  ? at.lefts[i + 1] -
+                        (at.lefts[i] + cards[row[i]].width) -
+                        _needGap(cards[row[i]], cards[row[i + 1]])
+                  : double.infinity,
+            ),
+          ),
+    ];
+    var best = (top, 0.0, at);
+    void tryAt(List<double> dx) {
+      final moved = at.slid(dx);
+      final t = topOf(row, moved);
+      final cost = dx.fold(0.0, (a, b) => a + b);
+      if (t < best.$1 - 0.01 || (t < best.$1 + 0.01 && cost < best.$2)) {
+        best = (t, cost, moved);
+      }
+    }
+
+    for (var d0 = 0.0; d0 <= most[0] + 1e-9; d0 += 1) {
+      if (row.length == 1) {
+        tryAt([d0]);
+        continue;
+      }
+      for (var d1 = 0.0; d1 <= most[1] + 1e-9; d1 += 1) {
+        tryAt([d0, d1]);
+      }
+    }
+    return (best.$1, best.$3);
+  }
+
   for (var r = 0; r < rows.rows.length; r++) {
     final row = rows.rows[r];
-    var at = rowPositions(rows, r, cards, boardWidth);
-    var top = topOf(row, at);
-    if (fit.slide && row.any((i) => cards[i].hanged)) {
-      // Each hanged card as far right as it may go: the card beside it keeps
-      // its gap, its ribbon stays on the board.
-      final most = [
-        for (var i = 0; i < row.length; i++)
-          if (!cards[row[i]].hanged)
-            0.0
-          else
-            math.max(
-              0.0,
-              math.min(
-                boardWidth -
-                    EndMetrics.clear -
-                    (at.lefts[i] +
-                        cards[row[i]].width +
-                        cards[row[i]].reachRight +
-                        cards[row[i]].lean.width),
-                i + 1 < row.length
-                    ? at.lefts[i + 1] -
-                          (at.lefts[i] + cards[row[i]].width) -
-                          _needGap(cards[row[i]], cards[row[i + 1]])
-                    : double.infinity,
-              ),
-            ),
-      ];
-      // The least slides that bring the row highest.
-      var best = (top, 0.0, [for (final _ in row) 0.0]);
-      void tryAt(List<double> dx) {
-        final moved = RowPlace([
-          for (var i = 0; i < row.length; i++) at.lefts[i] + dx[i],
-        ], at.columns);
-        final t = topOf(row, moved);
-        final cost = dx.fold(0.0, (a, b) => a + b);
-        if (t < best.$1 - 0.01 || (t < best.$1 + 0.01 && cost < best.$2)) {
-          best = (t, cost, [...dx]);
-        }
+    var (top, at) = standing(row, _centred(row, cards, spanOf(r, boardWidth)));
+    if (beside && r > 0) {
+      if (_besideLantern(row, cards, boardWidth) case final aside?) {
+        final (higher, there) = standing(row, aside);
+        if (higher < top - 0.01) (top, at) = (higher, there);
       }
-
-      for (var d0 = 0.0; d0 <= most[0] + 1e-9; d0 += 1) {
-        if (row.length == 1) {
-          tryAt([d0]);
-          continue;
-        }
-        for (var d1 = 0.0; d1 <= most[1] + 1e-9; d1 += 1) {
-          tryAt([d0, d1]);
-        }
-      }
-      for (var i = 0; i < row.length; i++) {
-        if (best.$3[i] > 0) slid[row[i]] = best.$3[i];
-      }
-      at = rowPositions(rows, r, cards, boardWidth, slides: slid);
-      top = best.$1;
     }
+    places.add(at);
     tops.add(top);
     heights.add(row.map((i) => cards[i].height).fold(0.0, math.max));
     // A wide strand hangs from under the row's lowest card.
@@ -318,7 +341,7 @@ RowTops rowTopsOf(
         top + c.height + c.lean.height,
       ));
       if (c.hasTags) {
-        final column = c.wideStrand ? spanOf(r, boardWidth) : at.columns[i];
+        final column = c.wideStrand ? at.span : at.columns[i];
         floors.add((
           column.left,
           column.right,
@@ -334,6 +357,7 @@ RowTops rowTopsOf(
   // The last row's cards may sit lower by their jitter.
   return RowTops(
     tops,
+    places,
     heights,
     bottom + EndMetrics.jitter + EndMetrics.insetBottom,
   );

@@ -26,8 +26,8 @@ import 'end_board_metrics.dart';
 /// eave for them; the pick's card gives way to whole votes there. All of these
 /// but the hanged's cards and the top of their votes give way to one more name
 /// or vote in view, then to those edges. Nobody hanged: at the top, but for a
-/// name, a vote or an edge more. A null [viewerId]: the hanged alone, the same
-/// on every phone.
+/// name, a vote or an edge more, or a name cut there. A null [viewerId]: the
+/// hanged alone, the same on every phone.
 double openingOf(
   List<EndCard> cards,
   int? viewerId,
@@ -266,7 +266,13 @@ double openingOf(
       for (final s in turns)
         if (s > 0 && s < unhidden) s,
     ].where((s) => !cutsName(s)).toList()..sort();
-    if (open.isEmpty) return settled(0);
+    // Every scroll up to there cuts a name: the first past it that cuts none
+    // and keeps every name and vote the top shows, or the top after all.
+    if (open.isEmpty) {
+      final shown = [...friends, ...votes].where((r) => shows(0, r)).toList();
+      final clean = tries.where((s) => showsAll(s, shown));
+      return settled(clean.isEmpty ? 0 : clean.reduce(math.min));
+    }
     final least = open.map(unsaid).reduce(math.min);
     return settled(open.firstWhere((s) => unsaid(s) == least));
   }
@@ -323,4 +329,38 @@ double openingOf(
   return settled(
     cutFrom(0, to, last: true) ?? wholeNames(0, to, last: true) ?? 0,
   );
+}
+
+/// What a board shows as it opens, for each player looking at it in turn.
+extension type Shown._(List<List<int>> _seats) {
+  /// As many hanged cards, names and votes whole as [other] for every one of
+  /// them, and no more names cut.
+  bool noLessThan(Shown other) => _seats.indexed.every(
+    (seat) => seat.$2.indexed.every((n) => n.$2 >= other._seats[seat.$1][n.$1]),
+  );
+}
+
+/// The [Shown] of [cards], laid on a board that scrolls.
+Shown shownTo(List<EndCard> cards, double view, double boardHeight) {
+  final seen = view - EndMetrics.lip;
+  final seats = [
+    for (final c in cards)
+      if (!c.noOne) c.id,
+  ]..sort();
+  return Shown._([
+    for (final id in seats)
+      () {
+        final top = openingOf(cards, id, view, boardHeight);
+        final foot = top + seen;
+        bool whole(Rect r) => r.top >= top - 0.01 && r.bottom <= foot + 0.01;
+        bool cut(Rect r) =>
+            [top, foot].any((e) => r.top < e - 0.01 && r.bottom > e + 0.01);
+        return [
+          cards.where((c) => c.hanged && whole(c.leaned)).length,
+          cards.where((c) => !c.noOne && whole(c.nameSet)).length,
+          cards.expand((c) => c.tags).where((t) => whole(t.rect)).length,
+          -cards.where((c) => cut(c.nameSet)).length,
+        ];
+      }(),
+  ]);
 }

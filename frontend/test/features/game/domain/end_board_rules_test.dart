@@ -82,6 +82,23 @@ void main() {
     }, isEmpty);
   });
 
+  test('nobody hanged and a name cut at the top: down to the nearest scroll '
+      'that cuts none, but never past a name the top shows', () {
+    // Two names stand over a third, whose foot is [under] the window's edge
+    // at the top.
+    double opened(double under) {
+      final cards = [_card(1, 20, 110), _card(2, 20, 110), _card(3, 130, 220)];
+      final seen = cards[2].nameSet.bottom - under;
+      return openingOf(cards, null, seen + EndMetrics.lip, 240);
+    }
+
+    final first = _card(1, 20, 110);
+    final most = first.nameSet.top;
+    expect(most, greaterThan(first.nameRect.top));
+    expect(opened(most - 0.5), closeTo(most - 0.5, 0.01));
+    expect(opened(most + 0.5), 0);
+  });
+
   group('where no card can be cut at the eave', () {
     // The window shows 146 over the foot's lip.
     const view = 160.0;

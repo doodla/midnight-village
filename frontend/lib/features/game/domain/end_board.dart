@@ -73,6 +73,7 @@ EndBoardPlan planEndBoard({
   final left = stampOf(EndCopy.leftTag);
   final word = again.width >= left.width ? again : left;
   final seats = endSeatsOf(outcome);
+  final closesUp = seats.length <= EndMetrics.fitsUpTo;
   // What happened replays the night on these cards, in these seats: each card
   // is wide enough for every role it shows through the night.
   final story = endStoryOf(outcome);
@@ -134,8 +135,7 @@ EndBoardPlan planEndBoard({
   // Short names share a line. A board of six or fewer hangs up to three tags
   // one under the other while it fits; a larger one scrolls, so it shares
   // lines wherever it can.
-  int acrossOf(EndFit fit) =>
-      seats.length > EndMetrics.fitsUpTo ? 1 : fit.across;
+  int acrossOf(EndFit fit) => closesUp ? fit.across : 1;
 
   // A card with more tags than that beside one with none hangs its strand
   // across the whole row (set once the rows are known), unless the other is
@@ -191,7 +191,7 @@ EndBoardPlan planEndBoard({
   // Sizes are fixed; with five or fewer each row grows as far as its own room
   // lets it (the first stops at the lantern), then all of them less until the
   // board fits its window. Never smaller.
-  _Laid layout(EndFit fit) {
+  _Laid layout(EndFit fit, {required bool beside}) {
     wide.clear();
     final growths = List.filled(order.length, 1.0);
     var cards = sizedAll(growths, fit);
@@ -240,32 +240,37 @@ EndBoardPlan planEndBoard({
       for (var k = 1.0; k > 1e-9; k -= 0.05) {
         final trial = [for (final g in most) 1 + (g - 1) * k];
         final c = sizedAll(trial, fit);
-        if (rowTopsOf(rows, c, boardWidth, fit: fit).contentHeight <= view) {
+        if (rowTopsOf(
+              rows,
+              c,
+              boardWidth,
+              fit: fit,
+              beside: beside,
+            ).contentHeight <=
+            view) {
           growths.setAll(0, trial);
           cards = c;
           break;
         }
       }
     }
-    final slides = <int, double>{};
-    final tops = rowTopsOf(rows, cards, boardWidth, fit: fit, slides: slides);
-    return (
-      cards: cards,
-      rows: rows,
-      tops: tops,
-      growths: growths,
-      slides: slides,
-    );
+    final tops = rowTopsOf(rows, cards, boardWidth, fit: fit, beside: beside);
+    return (cards: cards, rows: rows, tops: tops, growths: growths);
   }
 
   // The board laid at [fit], every card placed and what hangs on it; [cut],
-  // the bottom edge cutting a card when it opens at its top.
+  // the bottom edge cutting a card when it opens at its top; [beside], a row
+  // standing beside the lantern, not under it.
   EndBoardPlan place(
     EndFit fit,
     List<EndBoardPlan> refused, {
     bool cut = true,
+    bool beside = false,
   }) {
-    final (:cards, :rows, tops: rowTops, :growths, :slides) = layout(fit);
+    final (:cards, :rows, tops: rowTops, :growths) = layout(
+      fit,
+      beside: beside,
+    );
 
     final scrolls = rowTops.contentHeight > view + 0.01;
     final tops = [...rowTops.tops];
@@ -303,7 +308,7 @@ EndBoardPlan planEndBoard({
     final placed = <EndCard>[];
     for (var r = 0; r < rows.rows.length; r++) {
       final row = rows.rows[r];
-      final xs = rowPositions(rows, r, cards, boardWidth, slides: slides);
+      final xs = rowTops.places[r];
       for (var i = 0; i < row.length; i++) {
         final c = cards[row[i]];
         final s = order[row[i]];
@@ -320,7 +325,7 @@ EndBoardPlan planEndBoard({
           voters: tagged(s) ? votersOf(s).toList() : const [],
           card: c,
           rect: rect,
-          column: c.wideStrand ? spanOf(r, boardWidth) : xs.columns[i],
+          column: c.wideStrand ? xs.span : xs.columns[i],
           from: c.wideStrand ? lowest : rect.bottom + c.lean.height,
           measure: measure,
         );
@@ -330,7 +335,7 @@ EndBoardPlan planEndBoard({
             c,
             r,
             rect,
-            c.wideStrand ? spanOf(r, boardWidth) : xs.columns[i],
+            c.wideStrand ? xs.span : xs.columns[i],
             tagList,
             roleLine: roleLine,
             word: c.you ? again : word,
@@ -382,10 +387,23 @@ EndBoardPlan planEndBoard({
     // board, a card cut under the eave says there is more, and the air the
     // cut added would stand open between two rows. Where the hanged are is
     // the same on every phone, so no card moves with who is looking.
-    if (added > 0 &&
-        cardsInOrder.any((c) => c.hanged) &&
-        openingOf(cardsInOrder, null, view, boardHeight) > 0) {
-      return place(fit, refused, cut: false);
+    if (added > 0) {
+      final at = openingOf(cardsInOrder, null, view, boardHeight);
+      if (at > 0 && cardsInOrder.any((c) => c.hanged)) {
+        return place(fit, refused, cut: false, beside: beside);
+      }
+      // On a board that closes up the air gives way before a name or a vote
+      // does: the rows stand together wherever that shows more of them.
+      if (closesUp) {
+        final close = place(fit, refused, cut: false, beside: beside);
+        final apart = shownTo(cardsInOrder, view, boardHeight);
+        final together = shownTo(close.cards, view, close.boardHeight);
+        if (together.noLessThan(apart) &&
+            (at > 0 || !apart.noLessThan(together)) &&
+            coversNothing(close)) {
+          return close;
+        }
+      }
     }
 
     EndBoardPlan planOf(
@@ -445,9 +463,7 @@ EndBoardPlan planEndBoard({
   // whose pieces would cover a card, a name or a tag is not taken (the hard
   // rule never bends); a board that still scrolls stands at the tightest
   // clean step, and keeps the tighter ones it refused.
-  final levels = seats.length <= EndMetrics.fitsUpTo
-      ? EndFit.levels
-      : const [EndFit.loose];
+  final levels = closesUp ? EndFit.levels : const [EndFit.loose];
   final tried = <(EndBoardPlan, List<EndBoardPlan>)>[];
   (EndBoardPlan, List<EndBoardPlan>)? chosen;
   for (final level in levels) {
@@ -464,6 +480,20 @@ EndBoardPlan planEndBoard({
     for (final (p, _) in tried.skip(tried.indexWhere((t) => t.$1 == board) + 1))
       p,
   ]);
+  // One that scrolls still, last of all: a row that waits under the lantern
+  // stands beside it, wherever that hides nothing it showed.
+  if (closesUp && chosen != null && board.scrolls) {
+    final aside = place(board.fit, refused, beside: true);
+    if (coversNothing(aside) &&
+        (!aside.scrolls ||
+            shownTo(
+              aside.cards,
+              view,
+              aside.boardHeight,
+            ).noLessThan(shownTo(board.cards, view, board.boardHeight)))) {
+      return aside;
+    }
+  }
   return board;
 }
 
@@ -483,7 +513,6 @@ typedef _Laid = ({
   Rows rows,
   RowTops tops,
   List<double> growths,
-  Map<int, double> slides,
 });
 
 /// The same cards stand together in both.

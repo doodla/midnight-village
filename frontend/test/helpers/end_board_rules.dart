@@ -6,6 +6,8 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 
+import 'end_names_cut.dart';
+
 // The end board's rules as checks on a plan (docs/specs/frontend/end-board.md,
 // section 3, rule 9), shared by the domain tests (the stand-in measure,
 // `end_board_plans.dart`) and the screen sweep on the real
@@ -190,7 +192,11 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       s + seen,
     ].any((e) => c.nameSet.top < e - 0.02 && c.nameSet.bottom > e + 0.02),
   );
-  expect(wholeNames(top), isTrue, reason: '$name: an edge cuts a name');
+  expect(
+    wholeNames(top) || cleanCostsOne(plan),
+    isTrue,
+    reason: '$name: an edge cuts a name',
+  );
   _expectHidesNothingFree(plan, name);
   bool cutAt(double s) => plan.cards.any(
     (c) =>
@@ -628,15 +634,5 @@ List<String> votesOutOfView(EndBoardPlan plan) {
     for (final c in plan.cards)
       for (final t in c.tags)
         if (t.rect.top < top || t.rect.bottom > foot) '${t.name} for ${c.name}',
-  ];
-}
-
-List<String> namesCut(EndBoardPlan plan) {
-  final (top, foot) = _window(plan);
-  bool across(Rect name, double edge) =>
-      name.top < edge - 0.02 && name.bottom > edge + 0.02;
-  return [
-    for (final c in plan.cards)
-      if (across(c.nameSet, top) || across(c.nameSet, foot)) c.name,
   ];
 }

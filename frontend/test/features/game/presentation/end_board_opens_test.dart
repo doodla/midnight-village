@@ -8,6 +8,7 @@ import 'package:midnight_village/features/game/presentation/end/end_board_view.d
 
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/end_board_rules.dart';
+import '../../../helpers/end_names_cut.dart';
 import '../../../helpers/end_seated.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/own_line_drawn.dart';
@@ -86,6 +87,7 @@ void main() {
   for (final (screen, scale) in [
     (_tall, 1.0),
     (_tall, 1.3),
+    (_tall, 1.6),
     (_middle, 1.0),
     (_short, 1.0),
     (_low, 1.0),
@@ -99,6 +101,7 @@ void main() {
         final plan = drawnPlan(tester);
         expectOpensByTheRule(plan, name: why);
         expect(coverFaults(plan), isEmpty, reason: why);
+        if (cleanCostsOne(plan)) return;
         cut.addAll(namesCut(plan).map((name) => '$why: $name'));
       }, scale: scale);
       expect(cut, isEmpty);
@@ -143,6 +146,30 @@ void main() {
         expect(cardsOutOfView(plan), isEmpty, reason: why);
         expect(votesOutOfView(plan), votes, reason: why);
       }
+    }
+  });
+
+  testWidgets('five who all vote for no one see every card, name and vote '
+      'whole at $_short, and no air stands open between two rows', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = _short;
+    addTearDown(tester.view.reset);
+    for (final viewer in [0, 1, 2, 3, 4]) {
+      final why = 'seat $viewer';
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        endFiveNoOne(),
+        viewer: viewer,
+        host: viewer == 0,
+      );
+      final plan = drawnPlan(tester);
+      expect(cardsOutOfView(plan), isEmpty, reason: why);
+      expect(votesOutOfView(plan), isEmpty, reason: why);
+      expect(coverFaults(plan), isEmpty, reason: why);
+      expectOpensByTheRule(plan, name: why);
     }
   });
 
