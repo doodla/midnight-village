@@ -122,6 +122,22 @@ Rect sheepsNear(WidgetTester tester) {
   ).shift(tester.getTopLeft(find.byType(CountingSheep)));
 }
 
+/// The top strip of the own paper that is the sheep's at rest: its corners and
+/// its middle.
+List<Offset> sheepsStrip(WidgetTester tester) {
+  final sheep = tester.widget<CountingSheep>(find.byType(CountingSheep));
+  final box = CountingSheep.touchAt(
+    sheep.ends.$1,
+    sheep.height,
+  ).shift(tester.getTopLeft(find.byType(CountingSheep)));
+  final edge = sheepPlaces(tester).first.bottom;
+  return [
+    Offset(box.center.dx, (edge + box.bottom) / 2),
+    for (final x in [box.left + 1, box.right - 1])
+      for (final y in [edge + 1, box.bottom - 1]) Offset(x, y),
+  ];
+}
+
 /// Which end it stands at, 0 or 1, by where it takes a tap.
 int sheepsEnd(WidgetTester tester) {
   final x = tester

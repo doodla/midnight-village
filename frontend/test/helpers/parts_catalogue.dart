@@ -406,7 +406,10 @@ final List<PartSample> partsCatalogue = [
   PartSample(
     'RoleSheetBody',
     PartState.rest,
-    (c) => const SizedBox(width: 280, child: RoleSheetBody(RoleId.seer)),
+    (c) => const SizedBox(
+      width: 280,
+      child: RoleSheetBody(RoleId.seer, inGame: null),
+    ),
   ),
   PartSample(
     'PeekBox',

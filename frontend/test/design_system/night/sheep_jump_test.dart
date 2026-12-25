@@ -45,22 +45,6 @@ Future<BoardHarness> _ten(
 Future<void> _tapSheep(WidgetTester tester) =>
     pressAtLikeAFinger(tester, sheepPlaces(tester)[sheepsEnd(tester)].center);
 
-/// The top strip of the own paper that is the sheep's at rest: its corners and
-/// its middle.
-List<Offset> _strip(WidgetTester tester) {
-  final sheep = tester.widget<CountingSheep>(find.byType(CountingSheep));
-  final box = CountingSheep.touchAt(
-    sheep.ends.$1,
-    sheep.height,
-  ).shift(tester.getTopLeft(find.byType(CountingSheep)));
-  final edge = sheepPlaces(tester).first.bottom;
-  return [
-    Offset(box.center.dx, (edge + box.bottom) / 2),
-    for (final x in [box.left + 1, box.right - 1])
-      for (final y in [edge + 1, box.bottom - 1]) Offset(x, y),
-  ];
-}
-
 void main() {
   testWidgets('a tap sends it over the gap and the next one back, and at rest '
       'it asks for no frame', (tester) async {
@@ -88,7 +72,7 @@ void main() {
     final left = sheepsNear(tester).center;
     await _tapSheep(tester);
     final lands = sheepsNear(tester).center;
-    for (final point in [left, ..._strip(tester), lands]) {
+    for (final point in [left, ...sheepsStrip(tester), lands]) {
       final finger = await tester.startGesture(point);
       await tester.pump(fingerFrame);
       await finger.up();
@@ -246,7 +230,7 @@ void main() {
     board.show(tableAt(recordedMe('me_choose_prompt_mason'), 10));
     await tester.pumpWidget(board.build());
     await tester.pump(_over);
-    expect(button(tester).$1, NightCopy.whoIsWithYou);
+    expect(button(tester).$1, TalkCopy.myNight);
     expect(sheepsEnd(tester), 1);
   });
 
@@ -336,7 +320,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         final picks = lifted(tester);
         expect(picks, hasLength(viewer == Viewer.robber ? 1 : 0));
-        final strip = _strip(tester);
+        final strip = sheepsStrip(tester);
         for (final rests in const [true, false]) {
           for (final point in strip) {
             // At the first end, at rest or within the second.
@@ -393,7 +377,7 @@ void main() {
         )
         .press!
         .value;
-    final finger = await tester.startGesture(_strip(tester).first);
+    final finger = await tester.startGesture(sheepsStrip(tester).first);
     for (var i = 0; i < 5; i++) {
       await tester.pump(fingerFrame);
     }
@@ -412,7 +396,7 @@ void main() {
   testWidgets('a busy phone that hears a hold on the strip only as it ends '
       'shows the card, and the sheep still takes the next tap', (tester) async {
     await _ten(tester);
-    final point = _strip(tester).first;
+    final point = sheepsStrip(tester).first;
     final finger = await tester.createGesture();
     await finger.down(point, timeStamp: const Duration(seconds: 1));
     await tester.pump();
@@ -434,7 +418,7 @@ void main() {
     for (final scale in const [1.0, 1.6, 2.0]) {
       await _ten(tester, scale: scale);
       final card = tester.getRect(find.byType(OwnNightCard));
-      final low = _strip(tester).last.dy;
+      final low = sheepsStrip(tester).last.dy;
       expect(card.top - low, greaterThan(12), reason: 'air between');
       for (var i = 0; i < 2; i++) {
         expect(pointsOver(card).where(isSheepsTap), isEmpty);

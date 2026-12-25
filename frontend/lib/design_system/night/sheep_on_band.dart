@@ -139,13 +139,18 @@ class _RenderCardsFirst extends RenderStack {
       _down.remove(event.pointer);
       _onBoard.remove(event.pointer);
     }
-    reach.held.value = _onBoard.isNotEmpty;
+    _tell();
+  }
+
+  /// A finger may outlast the night: its lift finds the board gone.
+  void _tell() {
+    if (attached) reach.held.value = _onBoard.isNotEmpty;
   }
 
   /// The finger on the sheep is a hold, or wandered off: the board's now.
   void _toBoard() {
     _onBoard.addAll(_down);
-    reach.held.value = _onBoard.isNotEmpty;
+    _tell();
   }
 
   bool _ask(RenderBox child, BoxHitTestResult result, Offset position) =>

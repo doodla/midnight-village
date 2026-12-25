@@ -14,7 +14,7 @@ import '../../helpers/sheet/sheet_data.dart';
 import 'board_harness.dart';
 import 'sheep_harness.dart';
 
-/// The phones told who is with them: asked "Who's with you?" until they look.
+/// The phones told who is with them: asked "My night" until they look.
 const _told = ['werewolf_pack', 'mason', 'minion'];
 
 Map<String, dynamic> _toldMe(String role) =>
@@ -59,7 +59,7 @@ void main() {
             await pumpTable(tester, tableAt(me, count), size);
             expect(find.byType(FaceDownCard), findsNWidgets(count + 3));
             if (_told.contains(name)) {
-              expect(button(tester).$1, NightCopy.whoIsWithYou);
+              expect(button(tester).$1, TalkCopy.myNight);
             }
             seen[name] = sheepPlaces(tester);
             seen[name]!.forEach(_expectNoTapOver);
@@ -94,8 +94,8 @@ void main() {
           expect(sheepPlaces(tester), choosing);
         });
 
-        testWidgets('the sheep stays where it stands from the wait to "Who\'s '
-            'with you?" to nothing to do: $table', (tester) async {
+        testWidgets('the sheep stays where it stands from the wait to "My '
+            'night" to nothing to do: $table', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final board = await pumpTable(
@@ -107,7 +107,7 @@ void main() {
           board.show(tableAt(_toldMe('mason'), count));
           await tester.pumpWidget(board.build());
           await tester.pump(const Duration(seconds: 1));
-          expect(button(tester).$1, NightCopy.whoIsWithYou);
+          expect(button(tester).$1, TalkCopy.myNight);
           expect(sheepPlaces(tester), waiting);
           await pressLikeAFinger(tester, find.byType(PrimaryButton));
           await tester.pump(const Duration(seconds: 1));
