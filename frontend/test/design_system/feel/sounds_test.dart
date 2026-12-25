@@ -66,8 +66,17 @@ void main() {
     expect(missingAssets(sounds, pubspec), ['assets/sounds/knock.ogg']);
   });
 
-  test('the tune plays at the table and nowhere else yet', () {
-    expect(Sounds.catalogue.theme.keys, [ThemeVariant.table]);
+  test('one tune, one file: the table, the night, the dawn, the '
+      'heart and the vote', () {
+    final theme = Sounds.catalogue.theme;
+    expect(theme.keys, [
+      ThemeVariant.table,
+      ThemeVariant.night,
+      ThemeVariant.dawn,
+      ThemeVariant.heart,
+      ThemeVariant.vote,
+    ]);
+    expect({for (final file in theme.values) ...file.paths}, hasLength(2));
     expect(Sounds.catalogue.cues, isEmpty);
   });
 

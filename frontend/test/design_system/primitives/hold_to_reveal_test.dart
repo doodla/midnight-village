@@ -351,6 +351,24 @@ void main() {
         expect(_face, findsNothing);
       });
 
+      for (final slid in [false, true]) {
+        testWidgets('the card leaves the screen under a finger '
+            '${slid ? 'slid off it' : 'just down'}, which lifts after: '
+            'nothing breaks', (tester) async {
+          await tester.pumpWidget(_Harness().build(inPlace: true));
+          final finger = await _press(tester);
+          await tester.pump(const Duration(milliseconds: 40));
+          if (slid) {
+            await finger.moveBy(const Offset(0, 60));
+            await tester.pump();
+          }
+          await tester.pumpWidget(const SizedBox());
+          await finger.up();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        });
+      }
+
       testWidgets('taken off the screen in a late face\'s last moment: '
           'nothing is left to run', (tester) async {
         final h = _Harness();
@@ -665,24 +683,32 @@ void main() {
   group('nothing about the hidden state depends on the secret', () {
     testWidgets('its size is the cover\'s; the face is the one frame\'s size '
         'whatever it says', (tester) async {
-      final covers = <Size>[];
-      final faces = <Size>[];
-      for (final face in [
-        FaceContent.roleText(RoleId.villager),
-        FaceContent.roleText(RoleId.minion),
-        Viewer.villager.myNight,
-      ]) {
+      final covers = <Size>{};
+      Future<Size> held(FaceContent face) async {
         await tester.pumpWidget(_Harness(face: face).build());
         covers.add(tester.getSize(_card));
         final hold = await _press(tester);
         await tester.pump(HoldToReveal.holdDelay);
         covers.add(tester.getSize(_card));
-        faces.add(tester.getSize(_face));
+        final size = tester.getSize(_face);
         await hold.up();
         await tester.pumpWidget(const SizedBox());
+        return size;
       }
-      expect(covers.toSet(), {const Size.square(200)});
-      expect(faces.toSet(), hasLength(1));
+
+      // One screen has one kind of face: every phone a role's card (04, 06)
+      // or every phone My night (08).
+      final cards = {
+        for (final role in RoleId.values)
+          await held(FaceContent.roleText(role)),
+      };
+      final nights = {
+        for (final viewer in [Viewer.villager, Viewer.seer])
+          await held(viewer.myNight),
+      };
+      expect(covers, {const Size.square(200)});
+      expect(cards, hasLength(1));
+      expect(nights, hasLength(1));
     });
 
     testWidgets('what is read out, and what is built, until it is shown', (
@@ -705,6 +731,10 @@ void main() {
   });
 
   testWidgets('its text is capped at 1.6 times larger', (tester) async {
+    // With the room for it: a short screen sets a role's card smaller still.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 1600);
+    addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = 3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(_Harness().build());

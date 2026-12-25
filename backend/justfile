@@ -117,12 +117,12 @@ _test-backend:
     @just test-migrations
 
 # Every test on every core, no coverage report: the quick answer while building
-# (`just piece-check` at the root uses it)
+# (`just piece-check` at the root uses it when GitHub's own jobs changed)
 test-fast: _env
     @../tool/jobs.py front test-fast -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider
 
 # A plain run leaves them out (tests/tiers.py). GitHub runs them as a job of their own
-# beside the rest; `just piece-check` when a change can reach what a seat is told.
+# beside the rest; `just piece-check` only when GitHub's own jobs changed.
 # The viewers' two-deal games (marker `privacy_wide`), on every core, no coverage
 test-privacy-wide: _env
     @../tool/jobs.py front test-privacy-wide -- ../tool/heavy.py -- uv run pytest -n auto --no-cov -q -p no:cacheprovider -m privacy_wide

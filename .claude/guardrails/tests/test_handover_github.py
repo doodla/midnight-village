@@ -260,7 +260,8 @@ class ARedOneFails(Asked):
         step = self.step(WIDGETS)
         self.ask(self.state)
         self.assertEqual(step["status"], handover_file.FAILED)
-        self.hub.runs[1].update(status="in_progress", conclusion=None)
+        again = {"status": "in_progress", "conclusion": None, "run_attempt": 2}
+        self.hub.runs[1].update(again)
         self.hub.of(2, "Golden Tests").update(status="queued", conclusion=None)
         self.assertTrue(self.later())
         self.assertEqual(step["status"], handover_file.WAITING)

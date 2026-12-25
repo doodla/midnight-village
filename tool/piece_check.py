@@ -10,7 +10,7 @@ runs it all on the pull request. This runs the fast checks, and only the test
 files that can see a file you changed.
 
 For the app, which tests is worked out from the imports (tool/app_tests.py); the plan
-names the changed files no app test here sees and the sweeps left to GitHub.
+names the changed files no app test here sees and the tests left to GitHub.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
 is kept while nothing it can see changes (tool/piece_kept.py). For a helper
@@ -19,10 +19,9 @@ job that returns at once: `just heavy --ask` answers in pieces.
 
 - A test of one side that reads a file of the other by its path runs when that file
   changed (tool/app_tests.py).
-- Backend: `just check`, then every backend test in parallel (a few minutes;
-  choosing among them does not pay, see `plan`); the migration tests when a
-  migration changed; the viewers' privacy games (`just test-privacy-wide`, which a plain
-  run leaves out) when the change can reach what a seat is told (`reaches_privacy`).
+- Backend: `just check`, the test files nearest the change (tool/app_tests.py,
+  `server_near`), and the migration tests when a migration changed. The whole suite and the
+  viewers' privacy games are GitHub's, except for a change to its own jobs (.github/).
 - Frontend: analyze and format, then `flutter test` on the affected test files;
   the generated-code check when a file with generated parts changed.
 - Guardrails: when .claude/, tool/, a justfile or a workflow changed.
@@ -148,10 +147,9 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
     steps.append(
         ("checks (lint, format, types, links, file sizes)", ".", ["just", "check"])
     )
-    if backend or samples:
-        # Not selected: the backend's modules all lead to each other, and a test
-        # that goes through a URL imports no view. The whole suite in parallel is
-        # quick enough, and cannot miss.
+    # GitHub's jobs changed: a job emptied there would be green, so all of it runs here too
+    whole = app_tests.runs_all(changed)
+    if whole and (backend or samples):
         steps.append(
             ("all backend tests, in parallel", "backend", ["just", "test-fast"])
         )
@@ -159,18 +157,18 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             steps.append(
                 ("the privacy cases", "backend", ["just", "test-privacy-wide"])
             )
-        if any("/migrations/" in c for c in backend):
-            steps.append(
-                ("the migration tests", "backend", ["just", "test-migrations"])
-            )
-    elif reading := app_tests.server_tests(ROOT, changed):
+    elif near := sorted(
+        {*app_tests.server_near(ROOT, changed), *app_tests.server_tests(ROOT, changed)}
+    ):
         steps.append(
             (
-                f"{len(reading)} server test files that read a changed file",
+                f"{len(near)} server test files nearest the change",
                 "backend",
-                ["just", "test-backend", "-n", "auto", *reading],
+                ["just", "test-backend", "-n", "auto", "--no-cov", "-q", *near],
             )
         )
+    if any("/migrations/" in c for c in backend):
+        steps.append(("the migration tests", "backend", ["just", "test-migrations"]))
     if frontend:
         steps.append(("analyze", "frontend", ["just", "analyze"]))
         steps.append(("format", "frontend", ["just", "flutter-format-check"]))
@@ -232,10 +230,11 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
             )
     if any(c.startswith(GUARDRAIL_PATHS) or c == "justfile" for c in changed):
         steps.append(("guardrail tests", ".", ["just", "test-guardrails"]))
-    # What the server sends changed (a recorded sample), or the harness itself: the
-    # real app against the real server is the only test that reads both sides at
-    # once, and its own exact comparisons are not reached by any import.
-    if samples or any(c.startswith(app_tests.HARNESS_PATHS) for c in changed):
+    # The real app against the real server: here when the harness itself changed. GitHub
+    # runs it for every change of what the server sends (a recorded sample).
+    if (whole and samples) or any(
+        c.startswith(app_tests.HARNESS_PATHS) for c in changed
+    ):
         steps.append(("the end-to-end harness", ".", ["just", "test-harness"]))
     if tap_hold_parts.reached_by(changed):
         steps.append(("the tap/hold check on the real game", ".", ["just", "tap-hold"]))
@@ -269,7 +268,9 @@ HEARTBEAT = 30
 
 def guess(what: str, command: list[str]) -> int:
     if "server test files" in what:
-        return 20
+        files = [part for part in command if part.startswith("tests/")]
+        # the two that watch the whole server, and tests/privacy, are the long ones
+        return 4 * len(files) + (90 if app_tests.NO_LEAK in files else 40)
     if "frontend test files" in what:
         files = sum(1 for part in command if part.endswith("_test.dart"))
         return FRONTEND_START + FRONTEND_FILE * files
