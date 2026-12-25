@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
+import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
@@ -383,7 +384,7 @@ void main() {
         tester.element(find.text(DeckCopy.talk)),
       ).position;
       final moved = <String>[];
-      for (final role in RoleId.values) {
+      for (final role in deckOrder) {
         final minus = find.descendant(
           of: _card(role),
           matching: find.byIcon(Icons.remove),
