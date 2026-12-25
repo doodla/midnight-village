@@ -36,6 +36,7 @@ class Waiting extends StatefulWidget {
     this.failing = false,
     this.onRetry,
     this.centred = false,
+    this.aside = 0,
   });
 
   /// The fetch is failing and being made again.
@@ -47,6 +48,10 @@ class Waiting extends StatefulWidget {
   /// The lantern in the middle (hung from a band or a picture's edge), else
   /// at the start (under a headline).
   final bool centred;
+
+  /// How far left of its place the sign hangs, so the lantern is clear of what
+  /// the picture behind it has there; "Try again" hangs beside it as ever.
+  final double aside;
 
   @override
   State<Waiting> createState() => _WaitingState();
@@ -99,30 +104,34 @@ class _WaitingState extends State<Waiting> with LostRegistration {
       label: failing
           ? (lost.firstOrNull ?? BannerCopy.offline)
           : SpokenCopy.working,
-      child: widget.centred
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: Space.md,
-              children: [
-                const Spacer(),
-                lantern,
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: scrap,
-                  ),
-                ),
-              ],
-            )
-          : Align(
-              alignment: AlignmentDirectional.topStart,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+      child: Transform.translate(
+        offset: Offset(-widget.aside, 0),
+        child: widget.centred
+            ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: Space.md,
-                children: [lantern, ?scrap],
+                children: [
+                  const Spacer(),
+                  lantern,
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      heightFactor: 1,
+                      child: scrap,
+                    ),
+                  ),
+                ],
+              )
+            : Align(
+                alignment: AlignmentDirectional.topStart,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Space.md,
+                  children: [lantern, ?scrap],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
