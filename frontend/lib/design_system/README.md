@@ -44,7 +44,7 @@ its line out.
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
 - A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
-- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`.
+- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`; one that stays pressed once answered, `PrimaryButton.stays` (08, 04).
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
@@ -64,8 +64,9 @@ its line out.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
   roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
-- At both the friends' houses stand on the hill behind the roofs (`VillageScope`), one window each, turning in seat
-  order (`windowsDark`, `windowsLight`): an ember for a dropped phone, dark for one who left. Never by role or act.
+- At both, and as play again brings all home (`SkyTurn.evening`), the friends' houses stand on the hill behind the roofs
+  (`VillageScope`), one window each, turning in seat order (`windowsDark`, `windowsLight`, `windowsHome`): an ember for a
+  dropped phone (at play again lit), dark for one who left. Never by role or act.
   On 04's wait, which brings its own village, they go out as it rises (`housesGo`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and

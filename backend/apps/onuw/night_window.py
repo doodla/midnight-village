@@ -34,9 +34,11 @@ from .models import Game, Phase, PlayerRole
 logger = logging.getLogger(__name__)
 
 
-def get_wave_actors(game: Game, wave: int) -> list[int]:
-    """Return user_ids of players who should act in the given night window."""
-    state = basics.build_game_state(game)
+def get_wave_actors(game: Game, wave: int, state: GameState | None = None) -> list[int]:
+    """Return user_ids of players who should act in the given night window.
+    ``state``: the game's engine state when the caller has built it already."""
+    if state is None:
+        state = basics.build_game_state(game)
     doppelganger_info = state.doppelganger_copied_role if wave > 1 else None
     prompts = get_required_actions_for_window(state, wave, doppelganger_info)
     return [p["player_id"] for p in prompts]
@@ -112,7 +114,8 @@ def doppelganger_timeout_seat(random_seed: int, her_seat: int, players: int) -> 
 
 
 def _timeout_action(game: Game, player_id: int, role_acting_as: str) -> NightAction:
-    """What happens for a player who submitted nothing before the window closed.
+    """What happens for a player who had neither confirmed nor tapped a complete
+    choice when the window closed.
 
     The Drunk (and a Doppelganger who copied the Drunk) MUST swap, so the
     server swaps with a seeded random center card and marks it
@@ -318,16 +321,20 @@ def _resolve_doppelganger_look(game: Game) -> bool:
     return copied is not None and get_doppelganger_followup_wave(copied) == 1
 
 
-def _collect_window_actions(game: Game, window: int) -> list[NightAction]:
+def _collect_window_actions(
+    game: Game, window: int, state: GameState, rows: list[PlayerRole]
+) -> list[NightAction]:
     """Gather the window's actions: what each actor submitted, else their default.
+    ``rows`` are the game's, read with ``state`` after the tapped cards were counted.
 
-    A player who submitted nothing gets the automatic action for their role:
+    Tapped cards are chooses by now (``night_picks.count_at_close``). A player who
+    submitted nothing gets the automatic action for their role:
     team views and the Insomniac's look still happen (they need no choice),
     anything with a choice is skipped.
     """
-    player_roles = {pr.user_id: pr for pr in game.player_roles.all()}
+    player_roles = {pr.user_id: pr for pr in rows}
     actions: list[NightAction] = []
-    for pid in get_wave_actors(game, window):
+    for pid in get_wave_actors(game, window, state):
         pr = player_roles[pid]
         role_acting_as = _determine_acting_role(pr, window)
         if role_acting_as in (None, "Doppelganger"):

@@ -464,36 +464,64 @@ void main() {
     expect(turned, closeTo(there, 0.5));
   });
 
-  testWidgets('the first time, "Go on" until the first tap, and never again '
-      'once taught', (tester) async {
-    var taught = 0;
+  testWidgets('"Go on" is a button in every story until its last step: by '
+      'finger, by keyboard and by a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await pumpEndBoardOn(
-      tester,
-      recordedResults('results'),
-      onStepTaught: () => taught++,
-    );
-    expect(find.text(StoryCopy.goOn), findsNothing, reason: 'not by day');
-    await _tapScrap(tester, EndCopy.whatHappened);
-    await _done(tester);
-    expect(find.text(StoryCopy.goOn), findsOneWidget);
-    await _tapBoard(tester);
-    expect(find.text(StoryCopy.goOn), findsNothing);
-    await _tapBoard(tester);
-    await _tapBoard(tester);
-    expect(taught, 1);
-    // Taught on this device: never shown.
-    await tester.pumpWidget(const SizedBox());
-    await pumpEndBoardOn(
-      tester,
-      recordedResults('results_five'),
-      stepTaught: true,
-    );
-    await _tapScrap(tester, EndCopy.whatHappened);
-    await _done(tester);
-    expect(find.text(StoryCopy.goOn), findsNothing);
+    await pumpEndBoardOn(tester, recordedResults('results'));
+    final words = find.text(StoryCopy.goOn);
+    final button = find.bySemanticsLabel(StoryCopy.goOn);
+    expect(words, findsNothing, reason: 'not by day');
+    final presses = <Future<void> Function()>[
+      () => pressAtLikeAFinger(tester, tester.getCenter(words)),
+      () async => tester.semantics.tap(find.semantics.byLabel(StoryCopy.goOn)),
+      () async {
+        bool focused() =>
+            tester.widget<Text>(words).style!.decoration ==
+            TextDecoration.underline;
+        for (var i = 0; i < 20 && !focused(); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(focused(), isTrue, reason: 'the keyboard reaches it');
+        // A key held down is one press.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      },
+    ];
+    for (final press in presses) {
+      await _tapScrap(tester, EndCopy.whatHappened);
+      await _done(tester);
+      final night = tester
+          .widget<EndNightScope>(find.byType(EndNightScope))
+          .notifier!;
+      final last = night.story!.steps.length;
+      expect(last, greaterThan(1), reason: 'a story of several steps');
+      for (var step = 0; step < last; step++) {
+        expect(night.step, step);
+        expect(words, findsOneWidget, reason: 'step $step of $last');
+        expect(
+          tester.getSemantics(button),
+          matchesSemantics(
+            label: StoryCopy.goOn,
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(tester.getRect(button).height, greaterThanOrEqualTo(48));
+        await press();
+        await _done(tester);
+      }
+      expect(night.step, last);
+      expect(words, findsNothing, reason: 'nothing is left to go on to');
+      await _tapBoard(tester);
+      await _done(tester);
+      expect(night.on, isFalse);
+    }
+    semantics.dispose();
   });
 
   testWidgets('the moon rises between the sky plate and the roofs', (

@@ -289,6 +289,7 @@ void main() {
       s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
+      await tester.pump(Motion.playAgain);
       expect(find.byType(EndBoardView), findsNothing);
       await s.close(tester);
     });
@@ -315,6 +316,7 @@ void main() {
       await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
+      await tester.pump(Motion.playAgain);
       expect(find.byType(EndBoardView), findsNothing);
       handle.dispose();
       await s.close(tester);
@@ -549,22 +551,18 @@ void main() {
       },
     );
 
-    testWidgets('What happened: the night on the board, "Go on" the first '
-        'time, learned on this device by the first step', (tester) async {
-      final s = await _late(
-        tester,
-        recordedResults('results'),
-        learned: const {},
-      );
+    testWidgets('What happened: the night on the board, "Go on" until the '
+        'last step, then back to the result', (tester) async {
+      final s = await _late(tester, recordedResults('results'));
       await _press(tester, find.bySemanticsLabel(EndCopy.whatHappened));
       await s.settle(tester);
       expect(find.text(StoryCopy.dealt), findsOneWidget);
       expect(find.text(StoryCopy.goOn), findsOneWidget);
-      final learned = _container(tester).read(learnedCuesProvider.notifier);
-      await pressAtLikeAFinger(tester, const Offset(180, 300));
-      await s.settle(tester);
+      for (var i = 0; i < 20 && tester.any(find.text(StoryCopy.goOn)); i++) {
+        await pressAtLikeAFinger(tester, const Offset(180, 300));
+        await s.settle(tester);
+      }
       expect(find.text(StoryCopy.goOn), findsNothing);
-      expect(learned.state, contains(Cue.endStep));
       await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
       await s.settle(tester);
       expect(find.bySemanticsLabel(EndCopy.whatHappened), findsOneWidget);

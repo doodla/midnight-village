@@ -3,8 +3,9 @@ the joined checks are red.
 
 A group sends either players' changes or tools, never both:
 
-- **ordinary**: no change touches what checks, builds or releases the game (`PROTECTED`,
-  tool/live_proof.py). It goes live on the joined checks.
+- **ordinary**: no change touches what checks, builds or releases the game
+  (tool/protected.py; a tool that none of these runs is ordinary too). It goes live on the
+  joined checks.
 - **tools**: some change does, and then none may send players anything. Main's own checks
   run before anything counts as checked, as for one such change alone.
 
@@ -18,33 +19,11 @@ import re
 from collections.abc import Callable
 
 import promote_live
-from live_proof import MIGRATION, PROTECTED
+from live_proof import MIGRATION
+from protected import ALONE, OWN_JUDGES, protects
 
-# The rest of PROTECTED (.github/, justfiles, settings and lock files) is always alone too.
+# The rest of what is protected (.github/, justfiles, settings and lock files) is always alone too.
 MAY_JOIN = re.compile(r"^(\.claude/|tool/)")
-ALONE = frozenset(
-    """
-tool/app_tests.py tool/astral_only.py tool/brief.py tool/brief_areas.py tool/brief_docs.py
-tool/brief_names.py tool/by_path.py tool/change_base.py tool/check_file_sizes.py
-tool/check_instruction_links.py tool/check_instruction_links.sh tool/checks_reach.py
-tool/commit_msg.py
-tool/context_budget.py tool/copy_page.py tool/deployed_check.py tool/deployed_deep.py
-tool/deployed_drawing_thread.py tool/deployed_sockets.py tool/deployed_timing.py
-tool/doc_lines.py tool/drawn_from.py tool/ensure_env.sh tool/failed_tests.py tool/foreground.py
-tool/gen_docs.py tool/github_checks.py tool/guard_edits.py tool/guardrail_run.py tool/heavy.py
-tool/heavy_uses.py tool/job_ask.py tool/job_log.py tool/job_run.py tool/jobs.py tool/live_builds.py tool/live_due.py tool/live_proof.py
-tool/owner_words.py tool/path_without.py tool/piece_kept.py tool/piece_screens.py
-tool/previous_build_check.sh tool/promote_live.py tool/pub_flag.py tool/release.py
-tool/release_note.py tool/repo_files.py tool/revert_release.py tool/root_recipes.py tool/skills.py
-tool/state_reach.py tool/test_parts.py tool/test_times.py tool/tool_imports.py tool/train.py
-tool/words_added.py
-""".split()
-)
-# What judges this tool itself: weakened beside others, nobody would look at it.
-OWN_JUDGES = re.compile(
-    r"^\.claude/guardrails/tests/(release_repo|test_(checks_reach|train|release\w*|live_\w+"
-    r"|short_way|promote_live|revert_release|merge_rules|workflows|github_checks))\.py$"
-)
 RED_FILE = re.compile(r"(?:[\w.-]+/)*(?:test_\w+\.py|\w+_test\.dart|[\w.]+\.test\.cjs)")
 # How a red run names a test file: the guardrails' own line, or the list tool/failed_tests.py
 # prints. GitHub puts a time before each line.
@@ -59,7 +38,7 @@ def why_alone(number: str, files: list[str]) -> str:
                 f"#{number} has a migration ({name}). A migration goes alone, once live is"
                 " level with main (docs/dev/deploy-vercel.md)"
             )
-        if PROTECTED.match(name) and (
+        if protects(name) and (
             name in ALONE or OWN_JUDGES.match(name) or not MAY_JOIN.match(name)
         ):
             return f"#{number} changes what checks, builds or releases the game ({name}): it goes alone"
@@ -73,7 +52,7 @@ def why_alone(number: str, files: list[str]) -> str:
 
 def tool_in(files: list[str]) -> str:
     """The first file that makes a change a tools change; '' when it is an ordinary one."""
-    return next((name for name in files if PROTECTED.match(name)), "")
+    return next((name for name in files if protects(name)), "")
 
 
 def sent(files: list[str]) -> str:

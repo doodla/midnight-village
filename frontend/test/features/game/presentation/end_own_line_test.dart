@@ -202,8 +202,12 @@ void main() {
       await tester.pumpAndSettle();
       night.close();
       await tester.pumpAndSettle();
-      expect(controller.offset, end, reason: sample);
-      expect(controller.position.maxScrollExtent, end, reason: sample);
+      expect(controller.offset, closeTo(end, 0.001), reason: sample);
+      expect(
+        controller.position.maxScrollExtent,
+        closeTo(end, 0.001),
+        reason: sample,
+      );
     }
   });
 

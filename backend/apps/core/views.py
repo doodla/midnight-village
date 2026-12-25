@@ -13,7 +13,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import again, practice, too_late
+from . import after_game, again, practice, too_late
 from . import asked as ask
 from .effects import send_after_commit
 from .games import hooks_for, hooks_for_type, known_only
@@ -294,7 +294,8 @@ class LobbyLeaveView(APIView):
     """Leave a lobby.
 
     One decision, under the Lobby lock, from rows read under it: of two copies of
-    one tap the later finds what a late one finds, 400 ``not_in_lobby`` or 404.
+    one tap the later finds what a late one finds, 400 ``not_in_lobby`` or 404. One
+    held up past a deal (``apps.core.after_game``) is 409 ``game_dealt``.
     """
 
     permission_classes = [IsAuthenticated]
@@ -302,6 +303,9 @@ class LobbyLeaveView(APIView):
     def post(self, request, code):
         from apps.core.host import member_leaving, transfer_ownership
 
+        after, refusal = after_game.read(request.data)
+        if refusal is not None:
+            return refusal
         with transaction.atomic():
             lobby = Lobby.objects.select_for_update().filter(code=code).first()
             if lobby is None:
@@ -314,6 +318,15 @@ class LobbyLeaveView(APIView):
                 return Response(
                     {"detail": "You are not in this lobby.", "code": "not_in_lobby"},
                     status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if after is not None and after.dealt_since(lobby, request.user.id):
+                return Response(
+                    {
+                        "detail": after_game.DEALT_DETAIL,
+                        "code": after_game.DEALT_CODE,
+                    },
+                    status=status.HTTP_409_CONFLICT,
                 )
 
             # The owner leaving: never while a game is in progress. Otherwise the
@@ -352,7 +365,8 @@ class LobbyPlayAgainView(APIView):
     """Reopen a lobby after its game has finished so the host can deal again.
 
     Host only (403). The lobby's newest game must be in the results phase
-    (409 otherwise, including while a game is running). Members and settings
+    (409 otherwise, including while a game is running), and still the one the tap
+    was made after (``apps.core.after_game``: 409 ``game_dealt``). Members and settings
     (the deck) are kept; the lobby goes back to ``waiting`` with everyone
     ready. Returns the lobby, same body as the lobby detail. The finished game
     and its results stay readable.
@@ -363,10 +377,14 @@ class LobbyPlayAgainView(APIView):
     def post(self, request, code):
         from apps.core.lobbies import PlayAgainError, play_again
 
+        after, refusal = after_game.read(request.data)
+        if refusal is not None:
+            return refusal
         try:
-            data = play_again(code, request.user.id)
+            data = play_again(code, request.user.id, after)
         except PlayAgainError as exc:
-            return Response({"detail": exc.detail}, status=exc.status_code)
+            coded = {} if exc.code is None else {"code": exc.code}
+            return Response({"detail": exc.detail, **coded}, status=exc.status_code)
         return Response(data, status=status.HTTP_200_OK)
 
 

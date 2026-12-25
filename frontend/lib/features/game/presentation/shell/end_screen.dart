@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
-import '../../../../design_system/teach/learned_store.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
@@ -58,7 +57,6 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   again lands on 02 drawn from it, with no read after the event, and a
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
-/// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
 /// - Play again while What happened is open: the phone stays in it
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
@@ -219,11 +217,17 @@ class _EndScreenState extends ConsumerState<EndScreen> {
   void _tryAgain() {
     if (_markLost case final lost? when _pending.failure == null) {
       unawaited(_mark(lost));
-    } else if (_act == EndAct.playAgain && _newGame) {
-      _toTable();
     } else {
       unawaited(_pending.retry());
     }
+  }
+
+  /// What the foot says was not sent. With a [newGame] a mark or a Play again
+  /// has nothing left to try, and its word goes; a Leave's stays.
+  RequestFailure? _failure({required bool newGame}) {
+    final failure = _pending.failure;
+    if (newGame && (failure == null || _act == EndAct.playAgain)) return null;
+    return failure ?? (_markLost == null ? null : RequestFailure.notSent);
   }
 
   void _story({required bool open}) {
@@ -259,8 +263,11 @@ class _EndScreenState extends ConsumerState<EndScreen> {
         .take(widget.gameId);
     final busy = _pending.busy ? _act : null;
     final marks = game.marksFor(me.playerId);
-    final markFailed = _markLost != null && _pending.failure == null;
-    final table = ref.watch(myTableProvider.select((t) => t.value));
+    final newGame = ref.watch(
+      myTableProvider.select(
+        (t) => t.value?.waitsAfter(widget.gameId) ?? false,
+      ),
+    );
     return EndBoardView(
       outcome: outcome,
       viewerId: me.playerId,
@@ -269,13 +276,10 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       // nothing is said about who deals).
       hostName: me.seats.where((s) => s.id == me.hostId).firstOrNull?.name,
       reveal: reveal,
-      stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
-      onStepTaught: () =>
-          unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
-      newGame: table?.waitsAfter(widget.gameId) ?? false,
+      newGame: newGame,
       onStory: (open) => _story(open: open),
       busy: busy,
-      failure: markFailed ? RequestFailure.notSent : _pending.failure,
+      failure: _failure(newGame: newGame),
       onTryAgain: _tryAgain,
       onPlayAgain: _playAgain,
       onLeave: () => _run(EndAct.leave),
