@@ -1,7 +1,7 @@
 # The end board
 
-The rules and the owner's decisions for the last screen. What it looks like: `just end-pictures` (every outcome)
-and `just look`; sizes and positions are the code (`frontend/lib/features/game/domain/end_*.dart`,
+The rules and the owner's decisions for the last screen. What it looks like: `just look <state>`
+(the `12-end-...` states: every outcome); sizes and positions are the code (`frontend/lib/features/game/domain/end_*.dart`,
 `frontend/lib/features/game/presentation/end/`); the words are `EndCopy` and `StoryCopy` (`just copy-page`); the
 payload is `contract_samples/` (`GET .../results/`, plus `/me/` for who you are and who hosts).
 

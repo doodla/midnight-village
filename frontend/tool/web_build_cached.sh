@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# A web build, built once: the tools that measure the built app (frames, the
-# scenes, a smoke) each ran `flutter build web` again, about a minute, for a
+# A web build, built once: the tools that measure the built app (phone
+# timing, tap and hold) each ran `flutter build web` again, about a minute, for a
 # build that had not changed.
 #
-#   out=$(tool/web_build_cached.sh --release -t test_screens/scene_demo_main.dart)
+#   out=$(tool/web_build_cached.sh --release -t lib/main.dart)
 #
 # The arguments are `flutter build web`'s own, without `--output`. It prints the
 # folder of the finished build and nothing else on stdout (the build's own
 # output goes to stderr). The folder is the caller's to READ, never to write.
 #
 # Built again only when what goes into the build changed: lib/, web/, web_worker/, assets/,
-# test_screens/, pubspec.yaml, pubspec.lock, the arguments, or Flutter's
-# version. Tracked or not, committed or not: the files' contents are hashed.
+# pubspec.yaml, pubspec.lock, the arguments, or Flutter's version. Tracked or
+# not, committed or not: the files' contents are hashed.
 # Kept under build/web_cache/ (ignored by git), the newest KEEP builds only.
 # WEB_BUILD_CACHE moves the cache; WEB_BUILD_COMMAND replaces the build (tests).
 set -euo pipefail
@@ -27,7 +27,7 @@ for arg in "$@"; do
 done
 inputs() {
   # every file the build reads, by content, in one fixed order
-  find lib web web_worker assets test_screens pubspec.yaml pubspec.lock -type f -print0 2>/dev/null |
+  find lib web web_worker assets pubspec.yaml pubspec.lock -type f -print0 2>/dev/null |
     LC_ALL=C sort -z | xargs -0 sha256sum
 }
 # no Flutter here (a test with a stand-in build): no version, and the build says so itself

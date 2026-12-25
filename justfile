@@ -344,10 +344,6 @@ build-web *args:
 card-back-art *args:
     {{frontend_just}} card-back-art {{args}}
 
-# (frontend) Usage: just card-frames [folder] [label]
-card-frames *args:
-    {{frontend_just}} card-frames {{args}}
-
 # (frontend) A web build with no --dart-define must not contain the /debug toolbar
 check-release *args:
     {{frontend_just}} check-release {{args}}
@@ -355,14 +351,6 @@ check-release *args:
 # (frontend) view this instead of opening screens one by one. Usage: just contact-sheet [folder] [out.png]
 contact-sheet *args:
     {{frontend_just}} contact-sheet {{args}}
-
-# (frontend) Usage: just end-night-frames [folder] [width]
-end-night-frames *args:
-    {{frontend_just}} end-night-frames {{args}}
-
-# (frontend) into <folder>. Usage: just end-pictures [folder]
-end-pictures *args:
-    {{frontend_just}} end-pictures {{args}}
 
 # (frontend) Usage: just end-reveal-frames [folder] [width]
 end-reveal-frames *args:
@@ -392,25 +380,9 @@ gen *args:
 gen-check *args:
     {{frontend_just}} gen-check {{args}}
 
-# (frontend) Usage: just loading-clips [folder]
-loading-clips *args:
-    {{frontend_just}} loading-clips {{args}}
-
 # (frontend) contact sheet. Usage: just look <state> [width] [height]   (default 412 915)
 look *args:
     {{frontend_just}} look {{args}}
-
-# (frontend) Usage: just paper-components [folder]
-paper-components *args:
-    {{frontend_just}} paper-components {{args}}
-
-# (frontend) 390) into <folder>. Usage: just paper-dress [folder]
-paper-dress *args:
-    {{frontend_just}} paper-dress {{args}}
-
-# (frontend) Usage: just paper-parts [folder]
-paper-parts *args:
-    {{frontend_just}} paper-parts {{args}}
 
 # (frontend) test/design_system/asset_release_test.dart holds the bundle to this list.
 record-assets *args:
@@ -432,10 +404,6 @@ skin-art *args:
 story-pictures *args:
     {{frontend_just}} story-pictures {{args}}
 
-# (frontend) the host's phone, into <folder>. Usage: just talk-pictures [folder]
-talk-pictures *args:
-    {{frontend_just}} talk-pictures {{args}}
-
 # (frontend) Run integration tests in headless mode for CI
 test-integration-ci *args:
     {{frontend_just}} test-integration-ci {{args}}
@@ -447,10 +415,6 @@ test-widgets *args:
 # (frontend) <folder>/<label>/vote. Usage: just vote-frames [folder] [label] [width]
 vote-frames *args:
     {{frontend_just}} vote-frames {{args}}
-
-# (frontend) the vote at several table sizes) into <folder>. Usage: just vote-pictures [folder] [width]
-vote-pictures *args:
-    {{frontend_just}} vote-pictures {{args}}
 
 # (frontend) Run code generation (watch mode)
 watch *args:
@@ -499,10 +463,6 @@ test-marker *args:
 # (backend) The migration tests, against a database built by the real migrations (no coverage)
 test-migrations *args:
     {{backend_just}} test-migrations {{args}}
-
-# (frontend) Usage: just end-link-pictures [folder]
-end-link-pictures *args:
-    {{frontend_just}} end-link-pictures {{args}}
 
 # (backend) What each request of a game costs the server at 3, 6 and 10 seats (`sql`: the queries)
 server-timing *args:

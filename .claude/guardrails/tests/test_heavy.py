@@ -630,7 +630,7 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
     HEAVY_WORDS = re.compile(
         r"(^|\s)(flutter (test|drive|build (web|apk))|dart run build_runner build|uv run pytest|pytest|"
         r"tool/run_harness\.sh|tool/phone_frames/run\.sh|tool/phone_timing/run\.sh|"
-        r"tool/web_smoke/run\.sh|tool/scene_web_check\.sh|tool/check_release_has_no_debug\.sh)\b"
+        r"tool/web_smoke/run\.sh|tool/check_release_has_no_debug\.sh)\b"
     )
 
     def test_each_command_that_is_heavy_goes_through_the_queue(self):
@@ -704,10 +704,27 @@ class NothingStartsABackendItDoesNotStop(unittest.TestCase):
             self.assertRegex(text, r"trap [^\n]*EXIT", f"{path.name}: on any exit")
 
     def test_no_script_starts_a_server_in_a_subshell_it_then_kills_by_pid(self):
-        text = (ROOT / "frontend" / "tool" / "scene_web_check.sh").read_text()
-        self.assertNotIn(
-            '(cd "$WEB" && uv run --quiet --no-project python -m http.server', text
+        fault = re.compile(
+            r"\(\s*cd (?![^\n]*\bexec\b)[^\n]*(&&|;)[^\n]*http\.server[^\n]*\)"
+            r"( *\d?>+ *(&\d|[^\s&;|>]+))* *&(?!&)"
         )
+        server = 'uv run python -m http.server "$PORT"'
+        for line in (
+            f'(cd "$WEB" && {server} >/dev/null 2>&1) &',
+            f'(cd "$WEB" && {server}) >/dev/null 2>&1 &',
+            f'( cd "$(dirname "$0")"; {server} ) &',
+        ):
+            self.assertRegex(line, fault)
+        self.assertNotRegex(f'(cd "$WEB" && exec {server}) &', fault)
+        scripts = [*ROOT.glob("tool/**/*.sh"), *ROOT.glob("frontend/tool/**/*.sh")]
+        self.assertGreater(len(scripts), 5)
+        for path in scripts:
+            self.assertNotRegex(
+                path.read_text(),
+                fault,
+                f"{path.name}: the server outlives its subshell; start it with"
+                " `--directory` and no subshell",
+            )
 
 
 if __name__ == "__main__":
