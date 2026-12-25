@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/healing/healing.dart';
+import 'package:midnight_village/core/storage/refused_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage_provider.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -58,6 +60,23 @@ void main() {
         container.read(newBuildProvider)!.seen(AppScreen.join);
         tab.settle(async);
         expect(tab.reloads, ['new']);
+      });
+    });
+
+    test('a browser found to keep nothing after the start: no reload, which '
+        'would lose the sign-in', () {
+      final before = FlutterSecureStoragePlatform.instance;
+      addTearDown(() {
+        mindRefusedStorage(refuses: () => false, onWeb: false);
+        FlutterSecureStoragePlatform.instance = before;
+      });
+      fakeAsync((async) {
+        final tab = _Tab();
+        final watch = tab.open(async).read(newBuildProvider)!;
+        mindRefusedStorage(refuses: () => true);
+        watch.seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
       });
     });
 
