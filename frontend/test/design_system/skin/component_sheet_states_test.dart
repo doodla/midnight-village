@@ -29,7 +29,7 @@ void main() {
     ComponentPage.talkRobber: [
       "You took Ana's card and became the Seer. You didn't do its night action.",
     ],
-    ComponentPage.talkLoneWerewolf: ['You were the only Werewolf.'],
+    ComponentPage.talkLoneWerewolf: ['No other player started as a Werewolf.'],
     ComponentPage.talkDrunk: ['You took the middle card, unseen.'],
     ComponentPage.talkDoppelganger: [
       'You became a Seer, then saw 2 center cards.',

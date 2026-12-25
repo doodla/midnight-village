@@ -551,7 +551,7 @@ class _Piece {
           if (look case (final i, final role)) _center({i: role}),
         ],
         [if (look case (final i, _)) _link(StoryLinkKind.look, base, i)],
-        StoryLine._(NightStoryCopy.wasOnlyWerewolf),
+        StoryLine._(NightStoryCopy.onlyWerewolf),
       ),
       MinionResult(:final names) when names.isEmpty => _Piece(
         const [],

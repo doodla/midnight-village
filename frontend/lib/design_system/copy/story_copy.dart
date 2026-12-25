@@ -34,12 +34,14 @@ abstract final class NightStoryCopy {
   static const still = Template('Your card is still the {role}.');
   static const werewolves = Template('You and {names} were the Werewolves.');
 
-  /// A team of one: on the card at night, and once the night is over.
-  static const onlyWerewolf = Words._('You are the only Werewolf.');
-  static const wasOnlyWerewolf = Words._('You were the only Werewolf.');
+  /// A Werewolf with no partner, by night and after it. "Started as": a
+  /// Doppelganger who copied the Drunk may hold a center Werewolf by then.
+  static const onlyWerewolf = Words._('No other player started as a Werewolf.');
   static const minion = Template('{names} were the Werewolves.');
   static const minionOne = Template('{names} was the Werewolf.');
   static const masons = Template('You and {names} were the Masons.');
+
+  /// A Mason alone: on the card at night, and once the night is over.
   static const onlyMason = Words._('You are the only Mason.');
   static const wasOnlyMason = Words._('You were the only Mason.');
 

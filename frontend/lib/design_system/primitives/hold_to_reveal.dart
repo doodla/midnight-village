@@ -42,8 +42,7 @@ enum _Shown { held, activated, opened }
 ///   ([FingerTimedLongPress], [fingerTime]): a busy phone that handles the
 ///   landing late still shows it, and counts it, for a hold of [holdDelay].
 ///   The hold is the first finger's: another touching the card meanwhile
-///   does not end it. A face taller than its room slides with it
-///   ([HoldSlide]).
+///   does not end it. A face taller than its room slides ([HoldSlide]).
 /// - A tap is not a reveal: it reaches the [cover] at once (on the night
 ///   board, a pick), with no double-tap wait.
 /// - A screen reader's activate, a switch or the keyboard (Enter, Space)
@@ -77,6 +76,7 @@ class HoldToReveal extends StatefulWidget {
     this.faceKey,
     this.asked = false,
     this.onSlowTap,
+    this.slide,
   });
 
   /// The face is up by itself, on its first page, while this is true, drawn
@@ -98,6 +98,9 @@ class HoldToReveal extends StatefulWidget {
   /// A press let go of within [slowTap] was a tap, though the face showed:
   /// true keeps it up, [open].
   final bool Function()? onSlowTap;
+
+  /// What the holding finger slides, where the face is drawn [away].
+  final HoldSlide? slide;
 
   final Widget cover;
 
@@ -149,7 +152,8 @@ class HoldToReveal extends StatefulWidget {
 class _HoldToRevealState extends State<HoldToReveal>
     with WidgetsBindingObserver {
   final _portal = OverlayPortalController();
-  final _slide = HoldSlide();
+  final _ownSlide = HoldSlide();
+  HoldSlide get _slide => widget.slide ?? _ownSlide;
   _Shown? _shown;
 
   /// Where the face is drawn above: the touch point as a share of the
@@ -225,7 +229,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stay();
-    _slide.dispose();
+    _ownSlide.dispose();
     super.dispose();
   }
 

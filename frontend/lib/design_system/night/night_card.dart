@@ -21,19 +21,13 @@ import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
 /// begins: the [face], [place] on the screen where the night board had it
-/// open (null: it was still to come), and since when ([opened]).
+/// open (null: it was still to come).
 @immutable
 class NightCard {
-  const NightCard({
-    required this.face,
-    this.place,
-    this.opened,
-    this.waits = false,
-  });
+  const NightCard({required this.face, this.place, this.waits = false});
 
   final FaceContent face;
   final Rect? place;
-  final DateTime? opened;
 
   /// News nobody pressed anything for (the Insomniac's look): whoever it is
   /// for may not be looking, so it lies there until the first touch anywhere.
@@ -61,7 +55,8 @@ class NightCardLink {
 /// December 2026: who chose last took the sunrise for having missed it), and
 /// on a short board over the envelope too, so its words are whole. Once the
 /// talk stands and it has been up for its reading time
-/// ([FaceContent.readingTime], from when it opened), it goes into the
+/// ([FaceContent.readingTime], from when the day began to come: its words are
+/// the morning's, not those the board had), it goes into the
 /// envelope by itself, unless it [NightCard.waits] for the first touch
 /// anywhere; the lift of a finger on it, or Back, does it at once.
 /// A finger resting on it keeps it, and slides one taller than its room,
@@ -178,7 +173,7 @@ class _NightCardOverState extends State<NightCardOver>
     WidgetsBinding.instance.addObserver(this);
     final card = _own;
     if (card == null) return;
-    _opened = card.opened ?? widget.now();
+    _opened = widget.now();
     _portal.show();
     if (card.place != null) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {

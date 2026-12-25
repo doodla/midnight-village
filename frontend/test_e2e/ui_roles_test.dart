@@ -374,7 +374,7 @@ List<String> _learned(ReferenceGame g, int seat) {
           if (dealt == 'Minion')
             SawCopy.noWerewolves
           else
-            NightStoryCopy.wasOnlyWerewolf,
+            NightStoryCopy.onlyWerewolf,
         ],
         ('werewolves', final List<dynamic> wolves) => [
           'the Werewolf',

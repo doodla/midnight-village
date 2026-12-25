@@ -201,7 +201,9 @@ where a face would read as what she saw. The face never covers the board's title
 On a Doppelganger's card her new role is the news: `NightCopy.youAreNow` stands over its name while her night goes on.
 **Once the turn is over** the card leaves no order: it says what the turn did, with a picture of every card seen, and how the
 card now held wins. A later swap may still move that card, so the small line over the name says what happened, never who the
-player is: `SawCopy.youTook`, `SawCopy.cardNow`, and once the night is over `SawCopy.youCopied`. A Drunk does not know his card: it lies face
+player is: `SawCopy.youTook`, `SawCopy.cardNow`, and once the night is over `SawCopy.youCopied`. A card given away lies face up only where nobody could
+have swapped it before: a Robber's with no Doppelganger in the deck, or a copied Robber's; the Drunk's in the center never does.
+A Drunk does not know his card: it lies face
 down, and `NightStoryCopy.drunk` stands where a name and a team would. A copied Drunk and a copied Insomniac have a morning of their own
 (`RoleCopy.copiedDrunkMorning`, or `RoleCopy.copiedDrunkMorningUnswapped` where nobody can swap it, and
 `RoleCopy.copiedInsomniacMorning`): she swaps before the others do, and may see her own card.
@@ -323,10 +325,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
   every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
-  a tap shows it for its reading time, then it covers.
+  a tap shows it for its reading time, then it covers; the next touch covers it too. Taller than its room it slides:
+  with the holding finger, or with one on the open night, which leaves it where it was slid to, its reading time over again.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
   the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
-  its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
+  its reading time (`ReadingTime`), counted from when the day began to come, as its words change then; a touch on it does it at once, a resting finger or a screen reader
   keeps it. A finger that slides one taller than its room leaves it where it was slid to;
   the next touch puts it away (over 06 too).
   Over 08 it is the card after the night (`NightReport.you`, `talk`):

@@ -12,6 +12,7 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_card.dart';
 import '../../../../design_system/night/night_story.dart';
+import '../../../../design_system/primitives/hold_press.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -31,6 +32,8 @@ import 'lane_tap.dart';
 import 'talk_foot.dart';
 import 'talk_square.dart';
 import 'waiting_tags.dart';
+
+part 'talk_my_night.dart';
 
 /// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this phone's
 /// ready only once the server has it), the clock counting to the stage's
@@ -143,88 +146,15 @@ class TalkView extends ConsumerStatefulWidget {
 /// height the deck keeps.
 typedef _Layout = ({bool low, TagPlan tags, double deck});
 
-class _TalkViewState extends ConsumerState<TalkView> {
-  /// The note is held (or shown to a screen reader).
-  var _held = false;
-
+class _TalkViewState extends ConsumerState<TalkView> with _MyNight {
   /// How many times the flap has stirred: once as the talk opens while My
   /// night was never opened. Never the night: a role that woke and one that
   /// slept open alike.
   late final _stirs = _learned || widget.card != null ? 0 : 1;
 
-  /// The night's card is out of the envelope.
-  late var _out = widget.card?.place != null;
-
-  /// How often a tap on the envelope called the card in.
-  var _calls = 0;
-
   final _noteKey = GlobalKey();
   final _boardKey = GlobalKey();
   final _footKey = GlobalKey();
-
-  /// A tap opened My night: it covers itself after its reading time, or at
-  /// the next touch anywhere.
-  var _tapped = false;
-  Timer? _covers;
-
-  /// The touch that is down put it away: its tap on the note opens nothing.
-  var _putAway = false;
-
-  void _tap() {
-    if (_tapped || _putAway) return;
-    // The card is still out: the tap on its envelope puts it in.
-    if (_out) return setState(() => _calls++);
-    setState(() => _tapped = true);
-    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight));
-    if (MediaQuery.accessibleNavigationOf(context)) return;
-    _covers = Timer(
-      NightStory.of(
-        widget.me.report,
-      ).spoken.readingTime(MediaQuery.textScalerOf(context)),
-      () {
-        _cover();
-        _late(true);
-        _lets = Timer(lateTouch, () => _late(false));
-      },
-    );
-  }
-
-  /// It has just covered itself: a touch on the board now was meant for it
-  /// ([lateTouch]).
-  var _justCovered = false;
-  Timer? _lets;
-
-  void _late(bool late) {
-    if (mounted) setState(() => _justCovered = late);
-  }
-
-  bool _slowTap() {
-    if (!_out) _tap();
-    return _tapped;
-  }
-
-  void _cover() {
-    _covers?.cancel();
-    if (mounted && _tapped) setState(() => _tapped = _held = false);
-  }
-
-  @override
-  void dispose() {
-    _covers?.cancel();
-    _lets?.cancel();
-    super.dispose();
-  }
-
-  /// The held night's panel, kept while the night is the same: a new `/me/`
-  /// rebuilds this screen, and the very same widget is not built again (nor
-  /// its picture laid out, nor repainted).
-  MyNightPanel? _panel;
-
-  Widget _panelOf(GameMe me) {
-    final story = NightStory.of(me.report);
-    if (_panel?.story != story) _panel = MyNightPanel(story: story);
-    return _panel!;
-  }
 
   final _tags = TagPlanner();
   final _smallerTags = TagPlanner();
@@ -246,13 +176,6 @@ class _TalkViewState extends ConsumerState<TalkView> {
   static const _nightRoom = 360.0;
 
   bool get _learned => ref.read(learnedCuesProvider).contains(Cue.myNight);
-
-  void _shown(bool shown) {
-    if (shown == _held) return;
-    setState(() => _held = shown);
-    if (!shown) _cover();
-    if (shown) widget.onMyNightSeen?.call();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -344,10 +267,10 @@ class _TalkViewState extends ConsumerState<TalkView> {
         widget.onMyNightSeen?.call();
       },
       child: Listener(
-        onPointerDown: (_) {
-          _putAway = _tapped;
-          _cover();
-        },
+        onPointerDown: _fingerDown,
+        onPointerMove: _fingerMove,
+        onPointerUp: _fingerUp,
+        onPointerCancel: _fingerUp,
         child: screen,
       ),
     );
@@ -549,6 +472,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       away: true,
       open: _tapped,
       onSlowTap: _slowTap,
+      slide: _slide,
       target: TalkCopy.myNight,
       face: me.report.myNight,
       onRevealChanged: _shown,

@@ -38,6 +38,19 @@ void main() {
     expect(card.text.morning.lines, [RoleCopy.maySwap]);
   });
 
+  test('a Robber\'s own card lies face down with its new owner where a '
+      'Doppelganger may have swapped it first, or the deck is not known', () {
+    final result = NightReport.fromMe(allNights['robber']!()).saw!;
+    RoleId? given(Set<RoleId>? inGame) => FaceReport.steps(
+      RoleId.robber,
+      result,
+      inGame: inGame,
+    ).act.whereType<CardPiece>().single.role;
+    expect(given({RoleId.robber, RoleId.troublemaker}), RoleId.robber);
+    expect(given({RoleId.robber, RoleId.doppelganger}), isNull);
+    expect(given(null), isNull);
+  });
+
   test('the Robber who took nothing is still the Robber, on the Village\'s '
       'side', () {
     final card = _card('robber-kept');
@@ -59,16 +72,13 @@ void main() {
     ]);
   });
 
-  test('the Drunk does not know his card: no role over it, his own where he '
-      'took it from', () {
+  test('the Drunk does not know his card: no role over it, and the one he '
+      'gave the center lies face down', () {
     final card = _card('drunk');
     expect(card.unseen, 'You took the middle card, unseen.');
     expect(card.over, isNull);
     expect(card.spoken, isNot(contains(RoleId.drunk.displayName)));
-    expect(card.act, const [
-      SwapPiece(),
-      CardPiece(RoleId.drunk, label: 'Middle'),
-    ]);
+    expect(card.act, const [SwapPiece(), CardPiece(null, label: 'Middle')]);
   });
 
   test('the Insomniac who stayed is shown once; who changed is the card she '

@@ -11,6 +11,7 @@ import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/night_story_view.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/deck_pile.dart';
+import '../../../../design_system/primitives/hold_press.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/role_sheet_body.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
@@ -426,10 +427,15 @@ class _Plan {
 /// [NightStory.of] their own night record) while the note is held. Built
 /// only while shown: nothing of it is in the tree otherwise.
 class MyNightPanel extends StatelessWidget {
-  const MyNightPanel({super.key, required this.story});
+  const MyNightPanel({super.key, required this.story, this.slide});
 
   final NightStory story;
 
+  /// Slides a night taller than its room, by the finger the talk gives it.
+  final HoldSlide? slide;
+
   @override
-  Widget build(BuildContext context) => NightStoryView(story: story);
+  Widget build(BuildContext context) => AbsorbPointer(
+    child: NightStoryView(story: story, slide: slide),
+  );
 }

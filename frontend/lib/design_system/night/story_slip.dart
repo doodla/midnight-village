@@ -30,6 +30,7 @@ class StorySlip extends StatelessWidget {
     this.since = true,
     this.tight = false,
     this.whole = true,
+    this.slide,
   });
 
   final NightStory story;
@@ -49,6 +50,9 @@ class StorySlip extends StatelessWidget {
   /// Its room is as tall as its words; else they slide in it, and fade into
   /// the paper at its foot while there is more.
   final bool whole;
+
+  /// Slides them there.
+  final ScrollController? slide;
 
   static const padding = EdgeInsets.fromLTRB(
     Space.lg,
@@ -211,6 +215,7 @@ class StorySlip extends StatelessWidget {
         child: whole
             ? column
             : FadingScroll(
+                controller: slide,
                 fadeTo: PaperPiece.fillOf(context, PaperPart.scrap),
                 child: column,
               ),

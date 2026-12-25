@@ -14,9 +14,12 @@ import 'story_slip.dart';
 /// do not, the slip's last lines slide in it. A screen reader hears the sentence,
 /// every card, then the win ([NightStory.spoken]).
 class NightStoryView extends StatefulWidget {
-  const NightStoryView({super.key, required this.story});
+  const NightStoryView({super.key, required this.story, this.slide});
 
   final NightStory story;
+
+  /// Slides what its room does not show.
+  final ScrollController? slide;
 
   @override
   State<NightStoryView> createState() => _NightStoryViewState();
@@ -61,7 +64,10 @@ class _NightStoryViewState extends State<NightStoryView> {
             );
             return plan.size.height <= box.maxHeight + 0.5
                 ? picture
-                : SingleChildScrollView(child: picture);
+                : SingleChildScrollView(
+                    controller: widget.slide,
+                    child: picture,
+                  );
           },
         ),
       ),
@@ -103,6 +109,7 @@ class _NightStoryViewState extends State<NightStoryView> {
                 since: plan.since,
                 tight: plan.tight,
                 whole: plan.fits,
+                slide: widget.slide,
               ),
             ),
           ),

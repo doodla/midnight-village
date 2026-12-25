@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
+import 'package:midnight_village/design_system/faces/face_content.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/faces/role_steps.dart';
@@ -122,6 +123,82 @@ void main() {
     },
   );
 
+  test('a card lies face up only where this phone saw it, or where nobody '
+      'could have swapped it yet: every night, in every kind of deck', () {
+    const swappers = [
+      RoleId.doppelganger,
+      RoleId.robber,
+      RoleId.troublemaker,
+      RoleId.drunk,
+    ];
+    var gave = 0;
+    for (final MapEntry(key: night, value: of) in _nights.entries) {
+      final own = {
+        for (final entry in of()['roles_in_game'] as List)
+          (entry as Map)['role'] as String,
+      };
+      for (final deck in [
+        own,
+        {...own, 'Doppelganger'},
+        if (NightReport.fromMe(of()).dealt != RoleId.doppelganger)
+          own.difference({'Doppelganger'}),
+      ]) {
+        final me = of()
+          ..['roles_in_game'] = [
+            for (final role in deck) {'role': role, 'count': 1},
+          ];
+        final report = NightReport.fromMe(me);
+        final copy = switch (report.windowOne) {
+          final CopiedResult copied => copied,
+          _ => null,
+        };
+        final played = copy?.role ?? report.dealt;
+        final results = [?report.saw, ?copy?.followUp];
+        final seen = {
+          if (copy != null) (copy.name, copy.role),
+          for (final result in results) ...{
+            if (result case SeerPlayerResult(:final name, :final role))
+              (name, role),
+            if (result.told case final told?)
+              for (final name in told.names) (name, told.role),
+          },
+        };
+        final center = {
+          for (final result in results) ...{
+            if (result case SeerCenterResult(:final cards)) ...cards,
+            if (result case LoneWerewolfResult(look: final look?)) look,
+          },
+        };
+        // Who swaps before this player's turn: a copy's comes first of all.
+        final before = copy != null
+            ? const <RoleId>[]
+            : swappers.takeWhile((role) => role != played);
+        final swapped = before.any(report.inGame.contains);
+        for (final past in [true, false]) {
+          final reason = '$night, $deck, ${past ? 'morning' : 'night'}';
+          for (final piece in _steps(me, past: past).act) {
+            if (piece case CardPiece(
+              :final role?,
+              :final label,
+            ) when !seen.contains((label, role))) {
+              gave++;
+              expect(role, report.dealt, reason: reason);
+              expect(swapped, isFalse, reason: '$reason: $label');
+            }
+            if (piece is CenterPiece) {
+              for (final (i, role) in piece.cards.indexed) {
+                if (role != null) {
+                  expect(center, contains((i, role)), reason: reason);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(gave, greaterThan(0), reason: 'the Robber\'s own is still shown');
+  });
+
   test('what each night says of itself', () {
     for (final MapEntry(key: night, value: lines) in {
       'villager': ['You slept.', 'You saw nothing.'],
@@ -134,7 +211,10 @@ void main() {
         'You were the only Mason.',
         'The other Mason card was in the center.',
       ],
-      'werewolf-lone': ['You were the only Werewolf.', 'You did nothing.'],
+      'werewolf-lone': [
+        'No other player started as a Werewolf.',
+        'You did nothing.',
+      ],
       'insomniac-same': ['You are still the Insomniac.'],
       'insomniac-changed': ['Swapped! You are now a Werewolf.', _unplayed],
       'doppelganger-insomniac-changed': [

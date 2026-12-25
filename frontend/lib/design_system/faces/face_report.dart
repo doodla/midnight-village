@@ -106,23 +106,33 @@ abstract final class FaceReport {
         ],
         over: over,
       ),
-      // The player it was taken from has this one's card since.
+      // The player it was taken from has this one's card since: face up only
+      // where nobody could have swapped it before. A copied Robber acts first;
+      // one who was dealt it, after a Doppelganger.
       RobbedResult(:final name, :final role) => moved(
         role,
         SawCopy.youTook.fill({'name': name}),
-        [const SwapPiece(), CardPiece(own, label: name)],
+        [
+          const SwapPiece(),
+          CardPiece(
+            copy != null || inGame?.contains(RoleId.doppelganger) == false
+                ? own
+                : null,
+            label: name,
+          ),
+        ],
         past: NightStoryCopy.robbed.fill({
           'name': name,
           'role': RoleText.theOne(role),
         }),
       ),
-      // So has the place in the center.
+      // The card he gave the center is one he never looked at again.
       DrunkResult(:final center) => still(
         copiedCard,
         [
           ...copiedPieces,
           const SwapPiece(),
-          CardPiece(own, label: centerName(center)),
+          CardPiece(null, label: centerName(center)),
         ],
         unseen: NightStoryCopy.drunk.fill({
           'pos': centerName(center).toLowerCase(),

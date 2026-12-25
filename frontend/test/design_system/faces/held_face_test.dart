@@ -459,7 +459,7 @@ void main() {
         'me_choose_prompt_minion, nobody':
             'Tonight. No player started as a Werewolf. You win',
         'me_choose_prompt_werewolf_lone':
-            'Tonight. You are the only Werewolf. You may look at 1',
+            'Tonight. No other player started as a Werewolf. You may look at 1',
       };
       final faces = everyTeam();
       for (final MapEntry(key: name, value: words) in heard.entries) {

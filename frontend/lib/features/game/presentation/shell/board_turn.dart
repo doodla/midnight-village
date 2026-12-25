@@ -19,9 +19,8 @@ class BoardTurn {
   /// What the board last said through [NightBoard.onKeep].
   var keeps = BoardKeep.nothing;
 
-  /// The board's open card, and since when it is open.
+  /// The board's open card.
   var link = NightCardLink();
-  DateTime? _openedAt;
 
   /// What this phone's night still had to show as the talk came: the game's
   /// id with it, for that game's talk alone.
@@ -33,11 +32,6 @@ class BoardTurn {
 
   /// The game whose night board is up.
   String? get gameId => _board?.gameId;
-
-  void keep(BoardKeep keeps, DateTime now) {
-    if (keeps.shows && !this.keeps.shows) _openedAt = now;
-    this.keeps = keeps;
-  }
 
   /// The night's card for the talk of [gameId].
   NightCard? card(String? gameId) => switch (_card) {
@@ -111,7 +105,6 @@ class BoardTurn {
       NightCard(
         face: report.you(turn, talk: true),
         place: news ? null : taken.place,
-        opened: news ? null : _openedAt,
         waits: news && !asked,
       ),
     );

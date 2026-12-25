@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/wakelock/wakelock_service.dart';
-import '../../../../core/healing/healing.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
@@ -122,7 +121,7 @@ class _TableShellState extends ConsumerState<TableShell>
     if (!mounted || keeps == _turn.keeps || _last?.screen == AppScreen.talk) {
       return;
     }
-    setState(() => _turn.keep(keeps, ref.read(clockProvider)()));
+    setState(() => _turn.keeps = keeps);
   }
 
   @override

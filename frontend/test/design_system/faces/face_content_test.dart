@@ -318,10 +318,7 @@ void main() {
     );
     final missed = NightReport.fromMe(recordedMe('me_talk_untimed'));
     final text = missed.you(prompt, talk: true).pages.single.steps!.text;
-    expect(text.night.lines, [
-      NightStoryCopy.wasOnlyWerewolf,
-      SawCopy.didNothing,
-    ]);
+    expect(text.night.lines, [NightStoryCopy.onlyWerewolf, SawCopy.didNothing]);
     final seer = NightReport.fromMe(recordedMe('me_discussion_choose_seer'));
     final asked = ChoosePrompt.fromMe(recordedMe('me_choose_prompt_seer'));
     final card = seer.you(asked, talk: true).pages.single;
@@ -385,7 +382,7 @@ void main() {
     expect(result('me_discussion_choose_robber'), "You took Ana's card: Seer.");
     expect(
       result('me_discussion_choose_werewolf_lone'),
-      'You were the only Werewolf. Left was: Werewolf.',
+      'No other player started as a Werewolf. Left was: Werewolf.',
     );
     expect(result('me_discussion_choose_villager'), NightCopy.slept);
     // Chose, and nothing picked meant anything: the server says so.

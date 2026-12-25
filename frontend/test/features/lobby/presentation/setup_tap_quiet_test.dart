@@ -224,8 +224,7 @@ void main() {
     await tester.longPress(_card(RoleId.robber));
     await setup.settle(tester);
     final inGame = {
-      for (final role in RoleId.values)
-        if (before.containsKey(role.displayName)) role,
+      for (final name in before.keys) ?RoleId.fromServer('$name'),
       RoleId.robber,
     };
     final shown = tester.widget<RoleStepsCard>(find.byType(RoleStepsCard));

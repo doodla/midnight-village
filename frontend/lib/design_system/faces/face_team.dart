@@ -36,7 +36,7 @@ class FaceTeam {
       ? SawCopy.noWerewolves
       : role == RoleId.mason
       ? (past ? NightStoryCopy.wasOnlyMason : NightStoryCopy.onlyMason)
-      : (past ? NightStoryCopy.wasOnlyWerewolf : NightStoryCopy.onlyWerewolf);
+      : NightStoryCopy.onlyWerewolf;
 
   /// The words there once the picture names the others.
   String _short({required bool past}) => switch (names.length) {

@@ -110,7 +110,7 @@ void main() {
       const LookPiece(),
       CardPiece(RoleId.drunk, label: copiedName(RoleId.drunk)),
       const SwapPiece(),
-      CardPiece(RoleId.doppelganger, label: centerName(took.center)),
+      CardPiece(null, label: centerName(took.center)),
     ]);
     expect(page.name, isNull, reason: 'she does not know the card');
     expect(steps.over, isNull);

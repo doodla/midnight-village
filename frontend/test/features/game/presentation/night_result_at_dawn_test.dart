@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/faces/reading_time.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
@@ -492,6 +493,38 @@ void main() {
       await tester.pump(NightCardOver.goesIn + fingerFrame);
       await tester.pump();
       expect(_held, findsNothing);
+      await s.close(tester);
+    });
+
+    testWidgets('opened long before the day, it has the whole reading time of '
+        'the morning\'s words, and no more', (tester) async {
+      final (s, held) = await _pressed(tester, _roles.first);
+      held.releaseAll();
+      await s.settle(tester);
+      Duration reads(Finder face) => tester
+          .widget<HeldFace>(face)
+          .content
+          .readingTime(TextScaler.noScaling);
+      Future<void> pass(Duration time) async {
+        s.waited += time;
+        await tester.pump(time);
+      }
+
+      await pass(reads(_held) - const Duration(seconds: 1));
+      expect(_held, findsOneWidget, reason: 'still open on the board');
+      _dawn(s, recordedMe(_roles.first.talk));
+      const frame = Duration(milliseconds: 50);
+      while (_letter.evaluate().isEmpty) {
+        await pass(frame);
+      }
+      final whole = reads(_letter);
+      var up = Duration.zero;
+      while (_letter.evaluate().isNotEmpty) {
+        await pass(frame);
+        up += frame;
+        expect(up, lessThan(whole + NightCardOver.goesIn + frame * 4));
+      }
+      expect(up, greaterThanOrEqualTo(whole));
       await s.close(tester);
     });
 
