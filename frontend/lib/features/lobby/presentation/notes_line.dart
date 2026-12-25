@@ -50,14 +50,13 @@ class NotesLine extends StatelessWidget {
                 opacity: press.drive(Tween(begin: 1, end: context.skin.dimmed)),
                 child: FitWords(
                   NotesCopy.line,
-                  // One line on the narrowest phone too, a little smaller, so
-                  // the title over it stays put; larger text takes two.
+                  // One line, set smaller to the phone's width, so the title
+                  // over it stays put; larger text takes two.
                   maxLines: MediaQuery.textScalerOf(context).scale(1) > 1
-                      ? null
+                      ? 2
                       : 1,
                   // The serif of every quiet action on paper: it can be tapped.
                   style: context.skin.typography.name.copyWith(
-                    fontSize: context.skin.typography.body.fontSize,
                     color: context.ground.text,
                   ),
                 ),

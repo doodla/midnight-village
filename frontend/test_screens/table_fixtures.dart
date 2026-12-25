@@ -889,7 +889,7 @@ Future<void> pumpDeckLengths(WidgetTester tester) async {
 
 /// 03 with the slip that says what is in the notes, opened by its line.
 Future<void> pumpDeckNotes(WidgetTester tester) async {
-  await pumpDeckAlone(tester);
+  await pumpDeckGrid(tester);
   final line = find.text(NotesCopy.line);
   await tester.ensureVisible(line);
   await tester.pumpAndSettle();
