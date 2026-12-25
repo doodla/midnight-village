@@ -35,7 +35,7 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
-import 'night_card.dart';
+import 'night_card_link.dart';
 import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
@@ -223,10 +223,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
-  /// A sleeper, or who has chosen, looks at their own card after a tap on it
-  /// (a sleeper's button does it too):
-  /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
-  /// finger resting on it keeps it. It keeps no board up, and nobody waits
+  /// A sleeper, or who has chosen, looks at their own card after a tap on it (a
+  /// sleeper's button does it too): it covers by itself once it was read
+  /// ([ReadingTime]) or at a tap; a finger resting on it keeps it. Nobody waits
   /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
@@ -242,7 +241,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    if (!shown) _putAway();
+    shown ? widget.link?.finger.opened() : _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
@@ -297,15 +296,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void initState() {
     super.initState();
-    widget.link?.taken.addListener(_putAway);
+    widget.link?.taken.addListener(_handedOver);
   }
 
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
     if (widget.link != old.link) {
-      old.link?.taken.removeListener(_putAway);
-      widget.link?.taken.addListener(_putAway);
+      old.link?.taken.removeListener(_handedOver);
+      widget.link?.taken.addListener(_handedOver);
     }
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
@@ -354,7 +353,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         ? BoardKeep.open
         : _lifting
         ? BoardKeep.lifting
-        : _peeked
+        : _peeked || (_showing && widget.link?.finger.value != null)
         ? (coming ? BoardKeep.looksComing : BoardKeep.looks)
         : coming
         ? BoardKeep.coming
@@ -389,7 +388,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void dispose() {
-    widget.link?.taken.removeListener(_putAway);
+    widget.link?.taken.removeListener(_handedOver);
     _covers?.cancel();
     _late?.cancel();
     _replay.dispose();
@@ -551,8 +550,8 @@ enum BoardKeep {
   /// The finger that put the card away is still down.
   lifting,
 
-  /// The player looks at their own card after a tap: the board does not wait
-  /// for it, the talk takes it over.
+  /// The player looks at their own card, by a tap or a hold: the board does
+  /// not wait for it, the talk takes it over.
   looks,
 
   /// The same, and [coming].

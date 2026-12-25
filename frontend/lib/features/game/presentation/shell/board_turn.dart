@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../../../design_system/night/night_board.dart' show BoardKeep;
 import '../../../../design_system/night/night_card.dart';
+import '../../../../design_system/night/night_card_link.dart';
 import '../../domain/game_me.dart';
 import '../../domain/screen_table.dart';
 import '../table_screen.dart';
@@ -99,7 +100,9 @@ class BoardTurn {
     if (missed) return;
     final report = board!.withNightOf(me).report;
     final news = report.opensAfter((_keptBoard ?? board).report, turn);
-    final open = keeps.shows;
+    // Let go of while the talk's `/me/` was still loading, it stays covered.
+    final open =
+        keeps.shows && !(link.finger.value == null && link.finger.putAway);
     if (!news && !open) return;
     final asked = keeps == BoardKeep.coming || keeps == BoardKeep.looksComing;
     // The next game's board has its own.
@@ -112,6 +115,7 @@ class BoardTurn {
         place: news ? null : taken.place,
         opened: news ? null : _openedAt,
         waits: news && !asked,
+        finger: news ? null : taken.finger,
       ),
     );
     SchedulerBinding.instance.addPostFrameCallback(
