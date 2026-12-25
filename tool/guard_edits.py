@@ -11,7 +11,9 @@ was loosened for the whole app to get one change through, and nobody saw it go b
 Editing a guard is sometimes right; doing it quietly is not.
 
 A file is a guard when its first lines carry the words `Guard file` in a comment.
-There is no list: a new guard joins by carrying the line.
+There is no list: a new guard joins by carrying the line. The set-up of the tests and the
+app's libraries (`NAMED`, tool/protected.py) need their line too, new ones as well: they weigh
+on every test and go live beside other changes.
 
 When a change edits a guard (one that already carried the line on the main it was
 built on: tool/change_base.py), the pull
@@ -36,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import base_ref, change_base  # noqa: E402
+from protected import NAMED  # noqa: E402
 
 MARK = re.compile(r"^\s*(#|//)\s*Guard file\b", re.M)
 NO_GUARDS = ("tool/", ".claude/")
@@ -69,6 +72,9 @@ def edited_guards(base: str) -> list[tuple[str, int, int]]:
         added, removed, path = line.split("\t", 2)
         if added == "-" or path.startswith(NO_GUARDS):
             continue  # a tool, or a binary file (git counts no lines): a guard is text
+        if NAMED.match(path):
+            found.append((path, int(added), int(removed)))
+            continue
         try:
             before = git("show", f"{base}:{path}")
         except subprocess.CalledProcessError:
