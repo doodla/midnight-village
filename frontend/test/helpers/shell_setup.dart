@@ -342,9 +342,10 @@ class ShellSetup {
 
   /// The deal to come is one this phone is there for ([DealHeard]), as when
   /// `game_started` reaches it at 02; else it is one it missed.
-  void hearsTheDeal(WidgetTester tester) => ProviderScope.containerOf(
-    tester.element(find.byType(TableShell)),
-  ).read(dealHeardProvider).add(gameId);
+  void hearsTheDeal(WidgetTester tester, [String? of]) =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(TableShell)),
+      ).read(dealHeardProvider).add(of ?? gameId);
 
   /// What `GET /lobbies/<code>/` answers (02 and 03 read the lobby): the
   /// recorded table [sample] (`http/lobby/<sample>`), under
