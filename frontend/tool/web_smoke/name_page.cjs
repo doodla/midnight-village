@@ -167,13 +167,16 @@ async function rows({ browser, url, check }) {
   check(line >= 48, `the notes line is a finger high (${line})`);
   for (const width of [411, 360]) {
     await notes.setViewportSize({ width, height: 640 });
-    const rows = await notes.evaluate(async () => {
+    // With a twentieth to spare: a browser that sets letters on whole pixels sets them wider.
+    const { rows, takes } = await notes.evaluate(async () => {
       await document.fonts.load('16px MvTitle');
+      const line = document.querySelector('.notes');
       const words = document.createRange();
-      words.selectNodeContents(document.querySelector('.notes'));
-      return words.getClientRects().length;
+      words.selectNodeContents(line);
+      const rows = words.getClientRects().length;
+      return { rows, takes: words.getBoundingClientRect().width / line.getBoundingClientRect().width };
     });
-    check(rows === 1, `the notes line is one row at ${width} (${rows})`);
+    check(rows === 1 && takes < 0.96, `the notes line is one row at ${width}, with room to spare (${rows}, ${takes.toFixed(3)} of the width)`);
   }
   await notes.click('#mv-name .notes');
   check(await slip(), 'a tap on the notes line says what is in them');
