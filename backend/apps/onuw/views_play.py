@@ -2,8 +2,8 @@
 ONUW views: what a player sends during a game.
 
 A night choice, the ack of night results, the host's advance, ending the talk, a vote,
-"ready", a knock on the last one missing, and the forced reveal. Each checks who is asking and the stage they name, then
-calls the service.
+"ready", a knock on the last one missing, and the forced reveal. Each checks who is
+asking and the stage they name, then calls the service.
 """
 
 import logging
