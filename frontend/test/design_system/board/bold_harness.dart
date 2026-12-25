@@ -58,7 +58,6 @@ class BoldHarness {
   /// What the phone keeps at the top of the screen (a notch).
   final double inset;
 
-  /// The game's card back.
   CardBack? back;
 
   /// A result has come; null: as [me] says.
@@ -68,7 +67,6 @@ class BoldHarness {
   bool waiting;
   bool failing;
 
-  /// This phone does not reach the server.
   bool offline;
   var retries = 0;
 
@@ -136,6 +134,7 @@ class BoldHarness {
       prompt: prompt,
       face: report.you(prompt),
       told: told ?? report.toldOn(prompt),
+      onRetry: () => retries++,
       became: report.became,
       countdown: Countdown.held(14),
       onChoose: (stage, picks) async {

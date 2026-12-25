@@ -5,6 +5,7 @@ import '../../../../core/config/bold_board.dart';
 import '../../../../design_system/board/bold_night.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_card.dart';
 import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -36,6 +37,7 @@ class NightScreen extends ConsumerWidget {
     this.failing = false,
     this.offline = false,
     this.onRetry,
+    this.link,
   });
 
   /// The painted board ([BoldNight]) in place of today's: the one place the
@@ -52,12 +54,16 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
-  /// The painted board's: the first `/me/` cannot be read, and reads it now.
+  /// The painted board's: the first `/me/` cannot be read; [onRetry] reads it
+  /// now, for a phone that is [offline] too.
   final bool failing;
   final VoidCallback? onRetry;
 
   /// The painted board's: this phone does not reach the server.
   final bool offline;
+
+  /// Hands the board's open card to the talk.
+  final NightCardLink? link;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,6 +116,7 @@ class NightScreen extends ConsumerWidget {
         choose: choose,
         onKeep: onKeep,
         offline: offline,
+        onRetry: onRetry,
       );
     }
     return NightBoard(
@@ -125,6 +132,7 @@ class NightScreen extends ConsumerWidget {
       onChoose: onChoose,
       choose: choose,
       onKeep: onKeep,
+      link: link,
     );
   }
 }

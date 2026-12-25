@@ -34,6 +34,7 @@ class BoardPlaces {
       broken: longestLine ?? longestName,
     );
     late BoardPlaces places;
+    BoardPlaces? hidden;
     for (final written in names.smaller()) {
       for (var shrink = 1.0; shrink > 0.25; shrink -= 0.1) {
         for (final own in _Own.values) {
@@ -47,11 +48,13 @@ class BoardPlaces {
             own: own,
             shrink: shrink,
           );
-          if (places.clear) return places;
+          if (!places.clear) continue;
+          if (places.centerSeen) return places;
+          hidden ??= places;
         }
       }
     }
-    return places;
+    return hidden ?? places;
   }
 
   factory BoardPlaces._lay({
@@ -73,7 +76,10 @@ class BoardPlaces {
     final left = (friends / 2).floor();
     final right = friends - 1 - left;
     final few = left < 3 && big;
-    final margin = few ? 38.0 : (big ? 23.0 : 12.0);
+    final free = width - BoardShape.lampBodyOn(size).right - 3;
+    final margin = few
+        ? (free - 98 * shrink).clamp(23.0, 38.0)
+        : (big ? 23.0 : 12.0);
 
     final NameFit(size: nameSize, :lines, most: nameMost) = names;
     final aside = own == _Own.right;
@@ -93,16 +99,21 @@ class BoardPlaces {
             ),
           )
         : math.min(big ? 152.0 : 999.0, (bottom - top) / rows);
-    final widest = few
-        ? 98.0 * shrink
-        : math.max<double>(
-            leastCard,
-            (width - 2 * margin - (big ? 186 : 170)) / 2 * shrink,
-          );
-    final cardHeight = math.min(
-      few ? 122.0 * shrink : widest / 0.76,
-      step - nameHeight + 1,
+    // The first card on the right hangs beside the lamp, never on it.
+    final widest = math.max<double>(
+      leastCard,
+      math.min(
+        free - margin,
+        few
+            ? 98 * shrink
+            : (width - 2 * margin - (big ? 186 : 170)) / 2 * shrink,
+      ),
     );
+    final cardHeight = [
+      if (few) 122.0 * shrink,
+      widest / 0.76,
+      step - nameHeight + 1,
+    ].reduce(math.min);
     final cardWidth = math.min(
       math.max<double>(cardHeight * 0.8, leastCard),
       widest,
@@ -130,18 +141,24 @@ class BoardPlaces {
         : math.min(cardWidth * 0.9, (between - (big ? 36 : 26)) / 3);
     // Where the longest name reaches the paper on the center cards, card and
     // paper stand between one row's names and the next: the paper goes up over
-    // its card first, then the cards are smaller.
+    // its card first, as far as [centerSeen] lets it, then the cards are smaller, and
+    // only where they would be too small does it go further.
     final longest = signRound + nameSize + names.widest;
     final reaches =
         !few &&
         math.max(signEdge + longest, leftX + longest / 2) >
             (width - paper.width) / 2;
-    var drop = hangs;
+    final high = cardHeight / cardWidth;
+    double below(double card) => math.max(hangs, paper.height - card / 3);
+    var drop = below(centerWidth * high);
     if (reaches) {
       final room = step - _signHeight(nameSize, lines);
-      final shape = cardHeight / cardWidth;
-      drop = (room - centerWidth * shape).clamp(4.0, hangs);
-      centerWidth = math.min(centerWidth, (room - drop) / shape);
+      final card = math.min(
+        centerWidth * high,
+        math.max((room - paper.height) * 1.5, leastCenter * high),
+      );
+      centerWidth = card / high;
+      drop = math.min(room - card, below(card));
     }
     final centerScale = centerWidth / cardWidth;
     final centerStep = few
@@ -259,7 +276,6 @@ class BoardPlaces {
   /// The least between two signs.
   static const signsApart = 6.0;
 
-  /// The paper with "Center" on it.
   static Size _centerPaper(bool big) =>
       big ? const Size(72, 24) : const Size(68, 21);
 
@@ -328,9 +344,10 @@ class BoardPlaces {
   /// The nail in the cloth the rope hangs from.
   final Offset nail;
 
-  /// Whether nothing touches when the longest name stands anywhere: a name's
-  /// sign lies [tuck] over its own card's lower edge and the paper "Center"
-  /// over its three cards, and a finger's place may reach over a sign's end.
+  /// Whether nothing touches when the longest name stands anywhere, and no card
+  /// hangs on the lamp: a name's sign lies [tuck] over its own card's lower edge
+  /// and the paper "Center" over its three cards, and a finger's place may reach
+  /// over a sign's end.
   bool get clear {
     final own = friends.length - 1;
     final cards = [
@@ -358,6 +375,7 @@ class BoardPlaces {
     return card.width >= leastCard &&
         card.width * centerScale >= leastCenter &&
         apart(cards) &&
+        !cards.any((card) => meet(BoardShape.lampBodyOn(size), card)) &&
         apart(touches) &&
         apart(signs, signsApart) &&
         ![
@@ -373,6 +391,13 @@ class BoardPlaces {
           );
           return cards.any((card) => meet(below, card));
         });
+  }
+
+  /// Whether the paper "Center" covers no more than the lower third of the
+  /// middle card. The lowest phones have no room for that with many friends.
+  bool get centerSeen {
+    final card = centerAt(1);
+    return card.bottom - centerSign.top <= card.height / 3 + 0.01;
   }
 
   /// How far a name sign lies up over the lower edge of its card.

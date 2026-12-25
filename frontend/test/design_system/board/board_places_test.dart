@@ -202,6 +202,52 @@ void main() {
     });
   }
 
+  test('no card hangs on the lamp, and a sign covers its foot at most, on any '
+      'phone', () {
+    final wrong = <String>[];
+    for (final (size, text) in _phones) {
+      final lamp = BoardShape.lampBodyOn(size);
+      for (var n = 3; n <= 10; n++) {
+        for (final table in _tables) {
+          final (places, names) = _seated(size, text, n, table);
+          final hung = {
+            for (var i = 0; i < n; i++) 'card $i': (places.cardAt(i), 0.0),
+            for (var i = 0; i < 3; i++) 'center $i': (places.centerAt(i), 0.0),
+            'the center paper': (places.centerSign, 0.0),
+            for (var i = 0; i < n; i++)
+              'sign $i': (places.signAt(i, names[i].width), lamp.height / 3),
+          };
+          for (final MapEntry(:key, value: (rect, most)) in hung.entries) {
+            final both = rect.intersect(lamp);
+            if (both.width > 0.01 && both.height > most + 0.01) {
+              wrong.add('$size x$text $n friends, ${table.first}: $key $both');
+            }
+          }
+        }
+      }
+    }
+    expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
+  });
+
+  test('the paper "Center" covers a third of the middle card at most, on any '
+      'phone but the lowest', () {
+    final wrong = <String>[];
+    for (final (size, text) in _phones) {
+      if (size == const Size(320, 454)) continue;
+      for (var n = 3; n <= 10; n++) {
+        for (final table in _tables) {
+          final (places, _) = _seated(size, text, n, table);
+          final card = places.centerAt(1);
+          final covered = (card.bottom - places.centerSign.top) / card.height;
+          if (covered > 0.334) {
+            wrong.add('$size x$text $n friends, ${table.first}: $covered');
+          }
+        }
+      }
+    }
+    expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
+  });
+
   test('a name keeps 14, goes down to 12 only to stay whole, and grows with '
       'the text', () {
     for (final (size, text) in _phones) {

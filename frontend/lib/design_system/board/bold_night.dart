@@ -66,8 +66,8 @@ class BoldNight extends ConsumerStatefulWidget {
     this.hour,
     this.onStill,
     this.offline = false,
-  }) : failing = false,
-       onRetry = null;
+    this.onRetry,
+  }) : failing = false;
 
   /// The board before the night is known (its `/me/` on the way, or no window
   /// open): the same board at dusk, its title, no cards on it. What comes lands
@@ -95,7 +95,8 @@ class BoldNight extends ConsumerStatefulWidget {
   final bool failing;
   final VoidCallback? onRetry;
 
-  /// This phone does not reach the server: the lamp is out until it does.
+  /// This phone does not reach the server: "Try again" hangs beside the lamp
+  /// until it does.
   final bool offline;
 
   /// As `NightBoard`'s; [prompt] and [face] are null while it waits.
@@ -254,7 +255,11 @@ class _BoldNightState extends ConsumerState<BoldNight>
   }
 
   void _tellKeep() {
-    final keep = _opened || _putAway ? BoardKeep.open : BoardKeep.nothing;
+    final keep = _opened
+        ? BoardKeep.open
+        : _putAway
+        ? BoardKeep.lifting
+        : BoardKeep.nothing;
     if (keep == _keep) return;
     _keep = keep;
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -373,7 +378,6 @@ class _BoldNightState extends ConsumerState<BoldNight>
   Widget build(BuildContext context) => BoardStage(
     hour: _hour,
     pictures: _needs,
-    lampOut: _lost,
     onStill: (hour) {
       _still = hour;
       _tellStill();
@@ -442,6 +446,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
           places: places,
           lost: _lost,
           waits: _waits,
+          taken: _hangs ? _taken(places) : const [],
           onRetry: widget.onRetry,
         ),
       if (widget.prompt?.sleeps ?? false) BoardRests(places: places),
@@ -477,7 +482,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
       child: RepaintBoundary(
         child: CenterSign(
           places: places,
-          paper: _signPaper(places.centerSign.size),
+          paper: signPaper(context.skin, places.centerSign.size),
         ),
       ),
     );
@@ -488,26 +493,36 @@ class _BoldNightState extends ConsumerState<BoldNight>
       );
     }
     for (var i = 0; i < 3; i++) {
-      yield _touch(places.touchCenter(i), centerName(i), CenterPick(i));
+      yield Positioned.fromRect(
+        rect: places.touchCenter(i),
+        child: BoardTouch(centerName(i), onTap: () => _tapped(CenterPick(i))),
+      );
     }
     for (var i = 0; i < last; i++) {
       final friend = _friends[i];
-      yield _touch(places.touchAt(i), friend.name, PlayerPick(friend.id));
+      yield Positioned.fromRect(
+        rect: places.touchAt(i),
+        child: BoardTouch(
+          friend.name,
+          onTap: () => _tapped(PlayerPick(friend.id)),
+        ),
+      );
     }
   }
+
+  /// Where a card or a name hangs.
+  List<Rect> _taken(BoardPlaces places) => [
+    for (var i = 0; i < 3; i++) places.centerAt(i),
+    for (var i = 0; i < _friends.length; i++) ...[
+      places.cardAt(i),
+      _signAt(places, i),
+    ],
+  ];
 
   Rect _signAt(BoardPlaces places, int friend) =>
       places.signAt(friend, _names[friend].width);
 
   Widget get _cardBack => BoardPiece(_back!, shape: PieceShape.card);
-
-  Widget _signPaper(Size size) {
-    final shape = PieceShape.nearest(PieceShape.signs, size);
-    return BoardPiece(
-      BoardPictures.sign(context.skin.art, shape),
-      shape: shape,
-    );
-  }
 
   Widget _sign(BoardPlaces places, int friend) {
     final own = friend == _friends.length - 1;
@@ -520,25 +535,12 @@ class _BoldNightState extends ConsumerState<BoldNight>
                   BoardPictures.own(context.skin.art),
                   shape: PieceShape.signs.first,
                 )
-              : _signPaper(_signAt(places, friend).size),
+              : signPaper(context.skin, _signAt(places, friend).size),
           token: _tokens[friend],
         ),
       ),
     );
   }
-
-  Widget _touch(Rect at, String name, NightPick pick) => Positioned.fromRect(
-    rect: at,
-    child: Semantics(
-      container: true,
-      label: name,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () => _tapped(pick),
-      ),
-    ),
-  );
 
   Iterable<Widget> _own(BoardPlaces places, FaceContent face) sync* {
     final front = BoardPictures.front(context.skin.art);

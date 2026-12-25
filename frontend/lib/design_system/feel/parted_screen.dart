@@ -22,7 +22,8 @@ part 'parted_screen_parts.dart';
 /// [Beat.reshape]s and its twin on the other screen ([pair]) are drawn in
 /// one outline, from the leaving one's to the arriving one's, the arriving
 /// one fading in over the leaving one, which is gone once it is there. A
-/// touch lands where things rest.
+/// touch lands where things rest. A part can be new as it paints: its data
+/// landed since the clock's last tick, in a box laid out on its own.
 class PartedScreen extends StatefulWidget {
   const PartedScreen({
     super.key,
@@ -156,11 +157,27 @@ class RenderPartedScreen extends RenderProxyBox {
   /// What was drawn at the last review: painted again when it changes.
   _Parts? _drawn;
 
+  /// The parts as looked up for a new mark's paint, once a review.
+  _Parts? _painted;
+
   /// The marks drawn apart at the last review.
   var _marksApart = <RenderPartMark>{};
 
-  bool _apart(RenderPartMark mark) =>
-      _marksApart.contains(mark) && _placed(mark);
+  /// Asked as [mark] paints. One new since the last review is looked up now:
+  /// moving, [paint] draws it where it is; gone, it is left out.
+  bool _apart(RenderPartMark mark) {
+    if (!_placed(mark)) return false;
+    if (_marksApart.contains(mark)) return true;
+    if (!_active || (_drawn?.parts.any((part) => part.mark == mark) ?? false)) {
+      return false;
+    }
+    final now = (_painted ??= _parts()).parts
+        .where((part) => part.mark == mark)
+        .firstOrNull;
+    if (now == null || _rests(now)) return false;
+    _marksApart = {..._marksApart, mark};
+    return true;
+  }
 
   static bool _placed(RenderPartMark mark) =>
       mark.attached && mark.hasSize && mark.child != null;
@@ -222,6 +239,9 @@ class RenderPartedScreen extends RenderProxyBox {
         final depth,
         final holder,
       )) {
+        if (holder != null && change.onPaper(mark.name, leaving: _leaving)) {
+          continue;
+        }
         final rect = MatrixUtils.transformRect(
           transform,
           Offset.zero & mark.size,
@@ -409,6 +429,7 @@ class RenderPartedScreen extends RenderProxyBox {
   /// Paints again while a part moves, and when what is drawn changes. From
   /// the clock and from layout, never from paint.
   void _review() {
+    _painted = null;
     if (!attached) return;
     if (!_active) {
       _apartNow(const {});
@@ -524,13 +545,15 @@ class RenderPartedScreen extends RenderProxyBox {
       return;
     }
     context.paintChild(child, offset);
+    // With what [_apart] found new as the screen painted.
+    final now = _painted ?? drawn;
     final kept = <RenderPartMark>{};
-    final deepest = drawn.parts.fold(
+    final deepest = now.parts.fold(
       0,
       (most, part) => math.max(most, part.depth),
     );
     for (var depth = 0; depth <= deepest; depth++) {
-      for (final part in drawn.parts.where(
+      for (final part in now.parts.where(
         (part) => part.depth == depth && _marksApart.contains(part.mark),
       )) {
         if (_paintPart(context, offset, part, _layers)) kept.add(part.mark);

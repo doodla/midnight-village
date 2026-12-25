@@ -82,16 +82,25 @@ abstract final class BoardPictures {
   ];
 }
 
-/// The two pictures of one hour's light, unpacked.
+/// The pictures of one hour's light, unpacked, in the order of
+/// `BoardHour.pictures`; null: not here yet.
 class LightPictures {
-  const LightPictures(this.plate, this.roofs);
+  const LightPictures(this.all);
 
-  final ui.Image? plate;
-  final ui.Image? roofs;
+  final List<ui.Image?> all;
+
+  ui.Image? get plate => all[0];
+  ui.Image? get roofs => all[1];
+  ui.Image? get lamp => all[2];
+
+  /// These with [image] as the one at [index].
+  LightPictures having(int index, ui.Image image) =>
+      LightPictures([...all]..[index] = image);
 
   void dispose() {
-    plate?.dispose();
-    roofs?.dispose();
+    for (final image in all) {
+      image?.dispose();
+    }
   }
 }
 

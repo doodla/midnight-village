@@ -30,17 +30,33 @@ class AskedAgain extends StatefulWidget {
 }
 
 class _AskedAgainState extends State<AskedAgain> {
-  final _asking = AskingAgain();
-  var _asked = 0;
+  /// This picture's asking; another picture gets its own.
+  var _asking = AskingAgain();
+
+  /// Which [Image] this is: a new one asks, one that stays keeps the last
+  /// picture up until the next is there.
+  var _image = 0;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
     _asking.lost(
       widget.path,
       DefaultAssetBundle.of(context),
       error,
-      () => setState(() => _asked++),
+      () => setState(() => _image++),
     );
     return const SizedBox.expand();
+  }
+
+  @override
+  void didUpdateWidget(AskedAgain old) {
+    super.didUpdateWidget(old);
+    if (widget.path == old.path) return;
+    final lost = _asking.waiting;
+    _asking.stop();
+    _asking = AskingAgain();
+    // Nothing is up: another picture does not wait for the lost one's turn,
+    // and a new [Image] does not take the old one's loss for its own.
+    if (lost) _image++;
   }
 
   @override
@@ -50,7 +66,7 @@ class _AskedAgainState extends State<AskedAgain> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(ValueKey(_asked), _lost);
+  Widget build(BuildContext context) => widget.builder(ValueKey(_image), _lost);
 }
 
 /// When one lost picture is asked for again, for whoever reads it: [AskedAgain]
@@ -74,6 +90,9 @@ class AskingAgain {
       again();
     });
   }
+
+  /// It was lost and its next asking is still to come.
+  bool get waiting => _again != null;
 
   void stop() => _again?.cancel();
 }

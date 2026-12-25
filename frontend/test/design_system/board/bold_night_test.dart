@@ -268,7 +268,7 @@ void main() {
   for (final late in const [
     '/dusk_',
     '/moon.',
-    '/lantern.',
+    '/lamp_dusk.',
     '/night_',
     '/front_',
     '/own_',
@@ -340,7 +340,7 @@ void main() {
     expect(stills.last, BoardHour.night);
     final light = tester.widget<BoardLight>(find.byType(BoardLight));
     expect(light.now.plate!.width, BoardShape.short.size.width * 2);
-    expect(light.coming, isNull);
+    expect(light.coming!.plate!.width, BoardShape.short.size.width * 2);
 
     // And turned back in the middle of the change.
     await show(tall, BoardHour.dusk);
@@ -407,10 +407,8 @@ void main() {
 
   for (final size in const [Size(320, 454), Size(360, 640), Size(411, 915)]) {
     for (final scale in const [1.0, 2.0]) {
-      testWidgets('what the night needs did not come: the lamp is out, and '
-          '"Try again" stands beside it, on $size, text x$scale', (
-        tester,
-      ) async {
+      testWidgets('what the night needs did not come: "Try again" stands left '
+          'of the lamp, on $size, text x$scale', (tester) async {
         final board = BoldHarness(
           _seer(),
           waiting: true,
@@ -419,14 +417,13 @@ void main() {
         );
         await board.pump(tester, size: size);
         final ground = tester.widget<BoardGround>(find.byType(BoardGround));
-        expect(ground.lampOut, isTrue);
         final scrap = tester.getRect(find.byType(PaperScrap));
         final lamp = BoardShape.lampOn(size);
         expect(scrap.overlaps(lamp), isFalse);
-        expect(scrap.left - lamp.right, lessThan(16));
+        expect(lamp.left - scrap.right, inInclusiveRange(0, 16));
         expect(scrap.top, lessThan(lamp.bottom));
         expect(scrap.top, greaterThanOrEqualTo(ground.places.titleFoot));
-        expect(scrap.right, lessThanOrEqualTo(size.width));
+        expect(scrap.left, greaterThanOrEqualTo(8));
         expect(scrap.height, greaterThanOrEqualTo(48));
         expect(find.byType(HangingLantern), findsNothing, reason: 'one lamp');
         await tester.pumpWidget(const SizedBox());
@@ -435,32 +432,67 @@ void main() {
     }
   }
 
-  testWidgets('offline in the night: the lamp is out and says so, nothing '
-      'else changes, and it burns again', (tester) async {
-    final handle = tester.ensureSemantics();
-    final board = BoldHarness(_seer(), hour: BoardHour.night);
-    await board.pump(tester);
-    BoardGround ground() => tester.widget(find.byType(BoardGround));
-    final places = ground().places;
-    expect(ground().lampOut, isFalse);
-    expect(find.bySemanticsLabel(BannerCopy.offline), findsNothing);
+  for (final size in const [
+    Size(320, 454),
+    Size(320, 568),
+    Size(360, 640),
+    Size(411, 915),
+  ]) {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('offline in a night of ten: "Try again" left of the lamp, '
+          'on no card and no name, and nothing else changes, on $size, text '
+          'x$scale', (tester) async {
+        final handle = tester.ensureSemantics();
+        final board = BoldHarness(
+          tenLong(recordedMe('me_choose_prompt_seer')),
+          hour: BoardHour.night,
+          textScale: scale,
+        );
+        await board.pump(tester, size: size);
+        BoardGround ground() => tester.widget(find.byType(BoardGround));
+        final places = tester
+            .widget<CenterSign>(find.byType(CenterSign))
+            .places;
+        expect(find.byType(PaperScrap), findsNothing);
+        expect(find.bySemanticsLabel(BannerCopy.offline), findsNothing);
 
-    board.offline = true;
-    await tester.pumpWidget(board.build());
-    await tester.pump();
-    expect(ground().lampOut, isTrue);
-    expect(ground().places, same(places));
-    expect(find.bySemanticsLabel(BannerCopy.offline), findsOneWidget);
-    expect(find.byType(PaperScrap), findsNothing, reason: 'it heals itself');
-    expect(ScreenLantern.owned.value, 1, reason: 'the screen hangs no other');
+        board.offline = true;
+        await tester.pumpWidget(board.build());
+        await tester.pump();
+        expect(
+          tester.widget<CenterSign>(find.byType(CenterSign)).places,
+          same(places),
+        );
+        expect(ground().hour, BoardHour.night);
+        expect(find.bySemanticsLabel(BannerCopy.offline), findsOneWidget);
+        final scrap = tester.getRect(find.byType(PaperScrap));
+        final lamp = BoardShape.lampOn(size);
+        expect(scrap.overlaps(lamp), isFalse);
+        expect(lamp.left - scrap.right, inInclusiveRange(0, 16));
+        expect(scrap.width, greaterThanOrEqualTo(48));
+        expect(scrap.height, greaterThanOrEqualTo(48));
+        final signs = find.byType(BoardSign);
+        expect(signs, findsNWidgets(10));
+        for (final at in [
+          for (var i = 0; i < 10; i++) places.cardAt(i),
+          for (var i = 0; i < 3; i++) places.centerAt(i),
+          for (var i = 0; i < 10; i++) tester.getRect(signs.at(i)),
+        ]) {
+          expect(scrap.overlaps(at), isFalse, reason: '$scrap on $at');
+        }
+        await pressLikeAFinger(tester, find.byType(PaperScrap));
+        expect(board.retries, 1);
+        expect(ScreenLantern.owned.value, 1, reason: 'no other lantern');
 
-    board.offline = false;
-    await tester.pumpWidget(board.build());
-    await tester.pump();
-    expect(ground().lampOut, isFalse);
-    expect(ScreenLantern.owned.value, 0);
-    handle.dispose();
-  });
+        board.offline = false;
+        await tester.pumpWidget(board.build());
+        await tester.pump();
+        expect(find.byType(PaperScrap), findsNothing);
+        expect(ScreenLantern.owned.value, 0);
+        handle.dispose();
+      });
+    }
+  }
 
   testWidgets('while the pictures are on their way a lamp is drawn where the '
       'board hangs its own, after a moment', (tester) async {
@@ -476,8 +508,8 @@ void main() {
     await tester.pump(Motion.signAfter);
     final lamp = BoardShape.lampOn(size);
     final drawn = tester.getRect(find.byType(HangingLantern));
-    expect(drawn.topLeft, lamp.topLeft);
-    expect(drawn.width, lamp.width);
+    expect(lamp.contains(drawn.topLeft), isTrue);
+    expect(lamp.contains(drawn.bottomRight), isTrue);
     await board.unpack(tester);
     expect(find.byType(HangingLantern), findsNothing);
     expect(ScreenLantern.owned.value, 0);

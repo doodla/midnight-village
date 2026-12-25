@@ -18,6 +18,10 @@
 // there in a run, once `light:end` is written and before the run's own finger
 // comes ([_opensAt]), takes that finger's place: the run ends after it lifts.
 //
+// `window.mvLightTakes` is how many milliseconds the painted board's light moves
+// for from `light:start` on: moon, light and lantern. After it all stands still
+// until a finger comes, and the hour after the night is taken in.
+//
 // `window.mvMoment` is 'loading', then 'ready' (every picture unpacked, the
 // first screen still), 'running' in a run, 'back' on the way back to the first
 // screen, and 'ready' again.
@@ -39,6 +43,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_host.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
@@ -83,12 +88,20 @@ external set _moment(String said);
 @JS('mvCard')
 external set _card(JSArray<JSNumber> middle);
 
+@JS('mvLightTakes')
+external set _lightTakes(int milliseconds);
+
 @JS('mvPlay')
 external set _playFrom(JSFunction play);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _moment = 'loading';
+  _lightTakes =
+      (BoardGround.moonGoes * BoardHour.night.lightFrom +
+              BoardHour.night.light +
+              BoardGround.lanternSwings)
+          .inMilliseconds;
   final asked = Uri.base.queryParameters;
   await SkinLoader().prepare(SkinId.fallback.skin);
   runApp(
