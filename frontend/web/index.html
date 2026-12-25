@@ -51,6 +51,141 @@
 <body>
   <div id="launch" aria-hidden="true"><img src="icons/launch-mark.webp" alt=""></div>
   <!--
+    A scanned table's link, on a phone the game does not know yet: the name
+    can be typed before the app is here (#607). The app loads at once beside
+    it, takes the name when Join is tapped (lib/core/web/name_page_web.dart)
+    and closes this when the table, or its refusal, is drawn. Nothing is sent
+    from here, and nothing kept: link previews run pages too.
+  -->
+  <template id="name-page">
+    <style>
+      @font-face { font-family: MvTitle; src: url(assets/assets/fonts/gloock/Gloock-Regular.ttf); font-display: swap; }
+      @font-face { font-family: MvText; font-weight: 700; src: url(assets/assets/fonts/figtree/Figtree-Bold.ttf); font-display: swap; }
+      #launch { display: none; }
+      #mv-name {
+        position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0;
+        display: block; overflow: hidden auto; box-sizing: border-box;
+        padding: max(20px, 34vh - 130px) 24px 24px; padding-top: max(20px, 34svh - 130px); background: #14172F; color: #E9E2D0;
+        touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity .2s linear;
+      }
+      #mv-name * { box-sizing: border-box; margin: 0; position: relative; }
+      #mv-name.off { opacity: 0; pointer-events: none; }
+      #mv-name img {
+        position: absolute; left: 0; bottom: 0; width: 100%; height: 62%; object-fit: cover; object-position: 60% 60%;
+        opacity: 0; transition: opacity .3s;
+        -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%);
+      }
+      #mv-name img.in { opacity: 1; }
+      #mv-name form { max-width: 420px; margin: 0 auto; }
+      #mv-name h1 { font: 400 clamp(1.75rem, 9vw, 2.4rem)/1.05 MvTitle, serif; text-align: center; margin-bottom: 18px; }
+      #mv-name .paper, #mv-name button { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .5)); }
+      #mv-name input, #mv-name button span {
+        display: block; width: 100%; min-height: 58px; border: 0; border-radius: 0; outline: 0; color: #14172F;
+        clip-path: polygon(0 5%, 22% 0, 48% 6%, 74% 1%, 100% 5%, 99.4% 52%, 100% 95%, 70% 100%, 41% 94%, 18% 100%, .6% 95%, .3% 50%);
+      }
+      #mv-name input {
+        -webkit-appearance: none; appearance: none; padding: 0 20px; background: #E9E2D0; caret-color: #80241E;
+        font: 400 1.5rem/1.2 MvTitle, serif; -webkit-user-select: text; user-select: text;
+      }
+      #mv-name input::placeholder { color: #14172F; opacity: .62; }
+      #mv-name button {
+        display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; background: none; cursor: pointer;
+        font: 700 1.125rem/1.2 MvText, system-ui, sans-serif;
+      }
+      #mv-name button span { display: grid; place-items: center; background: #E3A13A; transition: opacity .15s; }
+      #mv-name button:active span, #mv-name .busy button span { transform: translateY(1px); }
+      #mv-name .bare button span { opacity: .55; }
+      #mv-name .busy button span { animation: mv-wait 1.6s ease-in-out infinite; }
+      #mv-name .shake { animation: mv-shake .3s; }
+      @keyframes mv-wait { 50% { opacity: .6; } }
+      @keyframes mv-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+      @media (prefers-reduced-motion: reduce) { #mv-name, #mv-name * { animation: none !important; transition: none !important; } }
+    </style>
+    <dialog id="mv-name" closedby="none" aria-label="Midnight Village">
+      <img alt="" src="icons/name-door.webp" fetchpriority="low">
+      <form class="bare" novalidate>
+        <h1>Midnight Village</h1>
+        <div class="paper"><input aria-label="Your name" placeholder="Your name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus></div>
+        <button type="submit"><span>Join</span></button>
+      </form>
+    </dialog>
+  </template>
+  <script>
+    (function () {
+      if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
+      if (!/^\/join\/[A-HJ-KM-NP-Z2-9]{6}\/?$/i.test(location.pathname)) return;
+      // A phone with a sign-in, or a draft of this tab, is the app's: it knows the name.
+      try {
+        if (sessionStorage.length) return;
+        for (var i = 0; i < localStorage.length; i++) {
+          if (localStorage.key(i).indexOf('FlutterSecureStorage') === 0) return;
+        }
+      } catch (e) { return; }
+      document.body.appendChild(document.getElementById('name-page').content.cloneNode(true));
+      var page = document.getElementById('mv-name');
+      var form = page.querySelector('form'), field = page.querySelector('input'), art = page.querySelector('img');
+      var paper = field.parentNode;
+      art.onload = function () { art.className = 'in'; };
+      // The names the server takes: letters, digits and single spaces, 20 at most.
+      function clean(text) {
+        text = text.normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '');
+        return Array.from(text).slice(0, 20).join('');
+      }
+      function typed(event) {
+        if (!(event && event.isComposing)) {
+          var name = clean(field.value);
+          if (name !== field.value) field.value = name;
+        }
+        form.classList.toggle('bare', !clean(field.value).trim());
+      }
+      field.addEventListener('input', typed);
+      field.addEventListener('compositionend', function () { typed(); });
+      var give, asked = false;
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var name = clean(field.value).trim();
+        if (asked) return;
+        if (!name) {
+          field.focus();
+          paper.classList.remove('shake');
+          void paper.offsetWidth;
+          paper.classList.add('shake');
+          return;
+        }
+        asked = true;
+        field.readOnly = true;
+        field.blur();
+        form.classList.add('busy');
+        form.setAttribute('aria-busy', 'true');
+        give(name);
+      });
+      window.mvNamePage = {
+        name: new Promise(function (resolve) { give = resolve; }),
+        close: function () {
+          window.mvNamePage = undefined;
+          page.close();
+          page.classList.add('off');
+          setTimeout(function () { page.remove(); }, 250);
+        }
+      };
+      // Modal: what lies under it (the app) is out of reach, also for a reader's voice.
+      // Escape does not lift it, and Back goes back: `closedby`. The rest is for a browser without it
+      // (it may close a dialog on the second Escape).
+      page.addEventListener('cancel', function (event) { event.preventDefault(); });
+      page.addEventListener('close', function () {
+        if (window.mvNamePage) { page.showModal(); field.focus(); }
+      });
+      // The app starting under it listens to every key on the window, and keeps some (Tab).
+      ['keydown', 'keyup'].forEach(function (kind) {
+        window.addEventListener(kind, function (event) {
+          if (window.mvNamePage) event.stopImmediatePropagation();
+        }, true);
+      });
+      page.showModal();
+      field.focus();
+    })();
+  </script>
+  <!--
     web/flutter_bootstrap.js, inlined: this page is always fetched from the
     network first, so the loader always knows the deployed build (a separate
     flutter_bootstrap.js would come from the service worker's cache).

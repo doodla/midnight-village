@@ -7,9 +7,11 @@ import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/core/storage/tab_storage.dart';
 import 'package:midnight_village/core/storage/tab_storage_provider.dart';
+import 'package:midnight_village/core/web/name_page_stub.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
 import 'package:midnight_village/features/game/presentation/new_build_provider.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
+import 'package:midnight_village/features/lobby/presentation/name_page_join.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/scan_session.dart';
 import 'package:midnight_village/features/lobby/presentation/table_sendings.dart';
 
@@ -25,7 +27,7 @@ class _Tab {
   final reloads = <String>[];
   var live = 'new';
 
-  ProviderContainer open(FakeAsync async) {
+  ProviderContainer open(FakeAsync async, {NamePage? namePage}) {
     final container = ProviderContainer(
       overrides: [
         buildIdProvider.overrideWithValue('old'),
@@ -33,6 +35,7 @@ class _Tab {
         workerRenewalProvider.overrideWithValue(() async => true),
         pageReloadProvider.overrideWithValue(() async => reloads.add(live)),
         tabStorageProvider.overrideWithValue(storage),
+        namePageProvider.overrideWithValue(namePage),
         clockProvider.overrideWithValue(
           () => async.getClock(DateTime(2026, 11, 23)).now(),
         ),
@@ -47,6 +50,14 @@ class _Tab {
     async.elapse(Duration.zero);
     async.flushMicrotasks();
   }
+}
+
+class _NamePage implements NamePage {
+  @override
+  Future<String> get name => Completer<String>().future;
+
+  @override
+  void close() {}
 }
 
 void main() {
@@ -148,6 +159,17 @@ void main() {
         watch.settled();
         tab.settle(async);
         expect(tab.reloads, ['new']);
+      });
+    });
+
+    test('the web page\'s own name field lies over it: no reload under a name '
+        'being typed there', () {
+      fakeAsync((async) {
+        final tab = _Tab();
+        final container = tab.open(async, namePage: _NamePage());
+        container.read(newBuildProvider)!.seen(AppScreen.join);
+        tab.settle(async);
+        expect(tab.reloads, isEmpty);
       });
     });
   });
