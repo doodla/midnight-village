@@ -17,6 +17,7 @@ import 'package:midnight_village/features/lobby/presentation/own_name.dart';
 import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
+import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
@@ -227,7 +228,7 @@ void main() {
     );
     addTearDown(phone.dispose);
     final ownName = phone.read(ownNameProvider);
-    LobbyState table(String code, String name, int rev) => LobbyState.fromJson({
+    LobbyState table(String code, String name, int rev) => FromSample.lobby({
       ...serverLobby(code: code, seats: [(id: 1, name: name)]),
       'rev': rev,
     });
