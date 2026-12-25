@@ -301,6 +301,71 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('"Back to sleep" stands only over a board that asks nothing, '
+      '"Take my turn" only over one that asks, whatever she copied', (
+    tester,
+  ) async {
+    final asks = <String, bool>{};
+    for (final (name, role, next) in [
+      for (final role in copiedNights.keys)
+        (role.name, role, herWindowTwo(role, HerTurn.acted)),
+      ('lone werewolf', RoleId.werewolf, herLoneWindowTwo()),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_doppelganger_look'),
+        learned: Cue.values.toSet(),
+      );
+      await s.settle(tester);
+      final looked = lookAnswered(role);
+      s
+        ..answerMe(looked)
+        ..answerPost('/night-results/seen/', 'game/night_results_seen')
+        ..http.answer('POST', '/onuw/games/${s.gameId}/action/', {
+          ...ContractSamples.map(
+            'http/game/choose_submitted_doppelganger_look',
+          ),
+          'night_results': [(looked['night_results'] as List).first],
+        });
+      await pressLikeAFinger(tester, find.text(copiedName(role)).last);
+      await tester.pump();
+      await pressLikeAFinger(tester, _button);
+      await s.settle(tester);
+      expect(_held, findsOneWidget, reason: name);
+      s.answerMe(next);
+      s.ws
+        ..addServerEvent(
+          ContractSamples.map('ws/game/night_window_2_doppelganger'),
+        )
+        ..addServerEvent(GameEvents.ownView(next));
+      await s.settle(tester);
+      await tester.pump(Motion.footWakes);
+      expect(_held, findsOneWidget, reason: name);
+      final says = _says(tester);
+
+      await pressLikeAFinger(tester, _button);
+      await s.settle(tester);
+      expect(_held, findsNothing, reason: name);
+      final board = tester.widget<NightBoard>(find.byType(NightBoard));
+      expect(board.onward, isNull, reason: name);
+      asks[name] = !board.prompt.sleeps;
+      expect(
+        says.button,
+        board.prompt.sleeps ? NightCopy.backToSleep : NightCopy.takeMyTurn,
+        reason: name,
+      );
+      expect(says.title, _says(tester).title, reason: name);
+      expect(
+        _shown(tester).label,
+        board.prompt.sleeps ? NightCopy.nothingToDo : NightCopy.chooseNone,
+        reason: name,
+      );
+      await s.close(tester);
+    }
+    expect(asks.values.toSet(), {true, false}, reason: '$asks');
+  });
+
   for (final still in [false, true]) {
     final how = still ? ', reduce motion' : '';
 

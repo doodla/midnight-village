@@ -57,7 +57,12 @@ class NightScreen extends ConsumerWidget {
     ),
     GameMe(inWindow: true, :final prompt?)
         when prompt.stage != kept?.prompt?.stage =>
-      (button: NightCopy.backToSleep, title: prompt.kind.title),
+      (
+        button: prompt.sleeps || prompt.used
+            ? NightCopy.backToSleep
+            : NightCopy.takeMyTurn,
+        title: prompt.kind.title,
+      ),
     _ => null,
   };
 

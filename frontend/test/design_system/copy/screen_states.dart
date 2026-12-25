@@ -159,6 +159,7 @@ List<Object> _buttons(NightPrompt prompt) => [
   prompt.pass,
   NightCopy.joinTheTalk,
   NightCopy.backToSleep,
+  NightCopy.takeMyTurn,
 ];
 
 /// My night held (08): the picture story's one sentence, each kind (a

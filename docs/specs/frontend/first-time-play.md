@@ -347,8 +347,9 @@ nothing. Where the server then acts for the player (a late Drunk), the board lif
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
   window ending while this phone's result is up or coming keeps the board on its turn until a touch. Once this phone
   has the next stage, the banner is that stage's, its title and its clock, and the button says where the touch leads:
-  "Join the talk", or "Back to sleep" (the night's second turn). All three come in one frame. While the turn itself
-  goes on, a clock at 0 changes nothing.
+  "Join the talk"; in the night's second turn "Back to sleep", or "Take my turn" where that turn asks this phone for a
+  card (a Doppelganger who is now the lone Werewolf). All three come in one frame. While the turn itself goes on, a
+  clock at 0 changes nothing.
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows

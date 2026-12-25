@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import '../test/helpers/contract/contract_samples.dart';
 import '../test/helpers/finger.dart';
 import '../test/helpers/game_events.dart';
+import '../test/helpers/mock_http_client.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/sheet_data.dart' as sheet;
 import '../test/helpers/shell_setup.dart';
@@ -55,6 +56,36 @@ Future<void> pumpNightBackToSleep(WidgetTester tester) async {
   setup.ws
     ..addServerEvent(ContractSamples.map('ws/game/night_window_2_doppelganger'))
     ..addServerEvent(GameEvents.ownView(asleep));
+  await setup.settle(tester);
+}
+
+/// The same where that turn is her own: she copied a Werewolf and is alone.
+/// Her look's card is up over a board that asks for a card.
+Future<void> pumpNightTakeMyTurn(WidgetTester tester) async {
+  final setup = await ShellSetup.pump(
+    tester,
+    sheet.recordedMe('me_choose_prompt_doppelganger_look'),
+    learned: const {Cue.hold},
+  );
+  await setup.settle(tester);
+  final looked = lookAnswered(RoleId.werewolf);
+  setup
+    ..answerMe(looked)
+    ..answerPost('/night-results/seen/', 'game/night_results_seen')
+    ..http.answer('POST', '/onuw/games/${setup.gameId}/action/', {
+      ...ContractSamples.map('http/game/choose_submitted_doppelganger_look'),
+      'night_results': [(looked['night_results'] as List).first],
+      'chooses_left': 0,
+    });
+  await pressLikeAFinger(tester, find.text(copiedName(RoleId.werewolf)).last);
+  await tester.pump();
+  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+  await setup.settle(tester);
+  final hers = herLoneWindowTwo();
+  setup.answerMe(hers);
+  setup.ws
+    ..addServerEvent(ContractSamples.map('ws/game/night_window_2_doppelganger'))
+    ..addServerEvent(GameEvents.ownView(hers));
   await setup.settle(tester);
 }
 
