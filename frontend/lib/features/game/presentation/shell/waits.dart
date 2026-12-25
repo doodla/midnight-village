@@ -57,7 +57,6 @@ class CardWait extends StatelessWidget {
     required this.onRetry,
   });
 
-  /// The frame's own key ([YourCardScreen.frame]).
   final GlobalKey? frame;
   final bool failing;
   final VoidCallback onRetry;
