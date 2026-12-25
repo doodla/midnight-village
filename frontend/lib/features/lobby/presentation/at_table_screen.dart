@@ -284,6 +284,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     FootGuardScope.of(context)
       ?..lifted()
       ..arrive(byHand: true);
+    // The guard counts from the next frame; a still table draws none by itself.
+    WidgetsBinding.instance.scheduleFrame();
     _used = true;
   }
 

@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 
 import '../../../core/host/host_change.dart';
 import '../../../design_system/models/role.dart' show RoleId, RoleIdX;
@@ -423,8 +423,17 @@ extension TableCards on LobbyState {
   }
 
   /// The cards the server offers for the table as this phone shows it: none
-  /// while a change of the phone's own stands over the server's lobby.
-  CardOffer? get cardOffer => ownKeys.isEmpty ? deal?.offer : null;
+  /// while a change of the phone's own stands over the server's lobby, but for
+  /// "Play with 4" on its way: the cards for that number lift with the tap.
+  CardOffer? get cardOffer {
+    final offer = deal?.offer;
+    if (offer == null || ownKeys.isEmpty) return offer;
+    const number = {'seats'};
+    final sent = setEquals(ownKeys, number) && setEquals(pendingKeys, number);
+    return sent && offer.seats != null && offer.seats == table.seats
+        ? CardOffer(out: offer.out, add: offer.add)
+        : null;
+  }
 
   /// The cards in the deck as this phone shows it (an automatic deck being
   /// rebuilt holds what it needs, by construction).

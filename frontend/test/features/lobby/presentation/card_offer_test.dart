@@ -49,23 +49,6 @@ extension on TableSetup {
   }
 }
 
-/// A table for eight with seven at it, once the host plays with seven.
-Map<String, dynamic> _sevenOfSeven() {
-  final lobby = v2Lobby('detail_seats_8_seven_here');
-  final deal = lobby['deal'] as Map<String, dynamic>;
-  return {
-    ...lobby,
-    'settings': {...lobby['settings'] as Map<String, dynamic>, 'seats': 7},
-    'deal': {
-      ...deal,
-      'seats': 7,
-      'need': 10,
-      'offer': {...deal['offer'] as Map<String, dynamic>, 'seats': null},
-    },
-    'rev': (lobby['rev'] as int? ?? 0) + 1,
-  };
-}
-
 void main() {
   final take = DeckCopy.takeOut.fill({
     'cards': DeckCopy.aOf.fill({'card': 'Villager'}),
@@ -185,6 +168,31 @@ void main() {
       }
     });
   }
+
+  testWidgets('02: "Start the game" answers after a double tap on the cards, '
+      'though nothing else draws', (tester) async {
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: _tooMany(),
+      viewer: 'Tia',
+    );
+    setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
+    final at = tester.getCenter(find.text(take));
+    final start = '/onuw/lobbies/${setup.code}/start/';
+    setup.http.answer('POST', start, const {}, status: 503);
+    // Not `pressLikeAFinger`: it draws a frame by itself.
+    for (final wait in [150, 2000, 100]) {
+      final finger = await tester.startGesture(at);
+      await tester.pump(const Duration(milliseconds: 64));
+      await finger.up();
+      for (var i = 0; i < wait; i += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+    expect(setup.offersSent, hasLength(1));
+    expect(setup.posts('start/'), hasLength(1));
+    await setup.close(tester);
+  });
 
   testWidgets('02: "Edit" answers while the offered cards are on a slow way', (
     tester,
@@ -338,9 +346,16 @@ void main() {
       expect(find.byType(SignDisc), findsNothing, reason: 'one may still come');
       final play = find.text(TableCopy.playWith.fill({'n': 7}));
       final at = tester.getCenter(play);
-      setup.answerPatch(_sevenOfSeven());
+      setup.answerPatch(_tooMany());
+      final held = setup.http.hold(
+        method: 'PATCH',
+        path: '/lobbies/${setup.code}/',
+      );
       await pressLikeAFinger(tester, play);
       await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text(take), findsOneWidget, reason: 'before the answer');
+      expect(_lifted(RoleId.villager), findsOneWidget);
+      held.release();
       final second = await tester.startGesture(at);
       await tester.pump(const Duration(milliseconds: 40));
       await second.up();
