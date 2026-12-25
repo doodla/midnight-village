@@ -89,7 +89,7 @@ void main() {
         unlocked: CardCopy.ready,
         why: 'names what unlocks it',
       ),
-      'design_system/night/night_board.dart': (
+      'design_system/night/night_board_button.dart': (
         says: NightCopy.chooseNone,
         unlocked: null,
         why: 'the pick it waits for ("Choose a card", "Choose 1 more")',

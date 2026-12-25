@@ -363,11 +363,11 @@ void main() {
       expect(border.top.color, _night.outline, reason: 'the outline is seen');
       expect(border.top.width, greaterThanOrEqualTo(2));
       expect(shell(tester).foregroundDecoration, isNotNull, reason: 'its lip');
-      final words = tester.widget<Text>(find.text(NightCopy.chooseNone));
+      final words = tester.widget<Text>(find.text(NightCopy.chooseCards));
       expect(words.style!.color, _night.text, reason: 'full ink');
       // The same words, the same height as before: nothing was added.
       expect(tester.getSize(find.byType(PrimaryButton)).height, 48);
-      expect(find.text(NightCopy.chooseNone), findsOneWidget);
+      expect(find.text(NightCopy.chooseCards), findsOneWidget);
     });
 
     testWidgets('becomes the amber button the frame the picks are whole, '

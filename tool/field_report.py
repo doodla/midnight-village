@@ -37,7 +37,7 @@ other, can be read apart. A build from before the renderer was recorded is "unkn
 At the top and per group: how many phones froze for a second or more (of those
 that measured it) and the worst, and how many came back after the page died, was
 reloaded or was dropped by the browser mid-game; then the requests that failed and the
-taps that were lost, by kind. Under it: whether anything got clearly slower with the
+taps that were lost, by kind; first of all, where the app itself broke. Under it: whether anything got clearly slower with the
 newest release (tool/field_since_release.py).
 
 usage: FIELD_REPORT_KEY=... tool/field_report.py [--last N] [--commit PREFIX]
@@ -165,9 +165,17 @@ TAPS = {
 
 
 def trouble(part: dict[str, Any]) -> list[str]:
-    """Taps lost, requests that failed, phones that froze for a second or more, and
+    """Screens that broke, taps lost, requests that failed, phones that froze for a second or more, and
     pages that came back mid-game."""
     out = []
+    errors = part.get("errors") or {}
+    for e in errors.get("by") or []:
+        out.append(f"  broke on {e['screen']}: {e['kind']} x{e['n']}")
+    if errors.get("by"):
+        n = errors["summaries_with_any"]
+        out.append(
+            f"  (in {n} summar{'y' if n == 1 else 'ies'} of {part['summaries']})"
+        )
     for kind, n in ((part.get("lost_taps") or {}).get("by") or {}).items():
         never = max(n["lost"] - n["landed"], 0)
         out.append(

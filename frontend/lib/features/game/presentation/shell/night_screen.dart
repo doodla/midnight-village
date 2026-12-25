@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_card.dart';
 import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -31,6 +32,7 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.link,
   });
 
   final String gameId;
@@ -42,6 +44,9 @@ class NightScreen extends ConsumerWidget {
   final GameMe? kept;
 
   final ValueChanged<BoardKeep>? onKeep;
+
+  /// Hands the board's open card to the talk.
+  final NightCardLink? link;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,6 +86,7 @@ class NightScreen extends ConsumerWidget {
         TapState.notStored => ChooseState.notStored,
       },
       onKeep: onKeep,
+      link: link,
     );
   }
 }

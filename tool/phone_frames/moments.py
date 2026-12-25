@@ -533,7 +533,7 @@ class Run:
             await P.page.wait_for_selector(
                 "flt-semantics-placeholder", state="attached", timeout=90000
             )
-            await P.touch(P.width / 2, HEIGHT / 2)
+            await P.reader_on(markers)
             if await P.seen(90) is None:
                 raise LookupError(f"{name}: none of {markers} showed")
             await self.quiet(name=name)

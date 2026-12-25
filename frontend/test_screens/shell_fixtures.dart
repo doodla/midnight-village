@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -13,6 +14,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -177,9 +179,30 @@ Future<ShellSetup> pumpNightBoard(
 );
 
 /// 06 on a phone with nothing to choose (Esme, the Villager): the village
-/// sleeps, "Nothing to do" quiet in the button's place.
+/// sleeps, and is asked once to look at their own card.
 Future<void> pumpNightSleeper(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_villager'));
+
+/// 06 on every other phone while the Doppelganger looks.
+Future<void> pumpNightNotYet(WidgetTester tester) =>
+    _shell(tester, sheet.recordedMe('me_choose_prompt_window1_sleeper'));
+
+/// The same, their card held.
+Future<void> pumpNightSleeperHeld(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  await _holdYou(tester);
+}
+
+/// The same, once they have looked: "Nothing to do" in the button's place.
+Future<void> pumpNightSleeperLooked(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  final you = find.byType(OwnNightCard);
+  if (you.evaluate().isEmpty) return;
+  final finger = await holdDown(tester, you);
+  await finger.up();
+  await tester.pump();
+  await tester.pump();
+}
 
 /// 06 with Cleo picked: "See Cleo".
 Future<ShellSetup> pumpNightPicked(WidgetTester tester) async {
@@ -432,6 +455,22 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 /// ready.
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
+
+/// The same with the keyboard's focus on the pressed Ready.
+Future<void> pumpTalkReadyFocused(WidgetTester tester) async {
+  await pumpTalkReady(tester);
+  Focus.of(
+    tester.element(
+      find.descendant(
+        of: find.byType(PrimaryButton),
+        matching: find.byType(InkWell),
+      ),
+    ),
+  ).requestFocus();
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(Motion.quick);
+}
 
 /// 08 with everyone else ready to vote: only this phone's tag raised.
 Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(

@@ -206,7 +206,7 @@ void main() {
 
       replies.release();
       await s.settle(tester);
-      expect(_button(tester), '1 of 5 ready');
+      expect(_button(tester), TalkCopy.readyToVote, reason: 'the same words');
       expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
       expect(_done(tester), 1, reason: 'counted');
 
@@ -225,6 +225,7 @@ void main() {
       replies.releaseAll();
       await s.settle(tester);
       expect(_button(tester), TalkCopy.readyToVote);
+      expect(_phase(tester), ButtonPhase.ready, reason: 'up again');
       expect(_done(tester), 0);
       expect(_bodies(s, '/ready/'), [
         {'ready': true, 'stage': me['stage'], 'asked': _asked},

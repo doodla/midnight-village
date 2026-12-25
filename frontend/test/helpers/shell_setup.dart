@@ -1,3 +1,4 @@
+import 'signed_in.dart';
 import 'text_scale.dart';
 import 'dart:async';
 
@@ -77,6 +78,10 @@ class ShellSetup {
 
   /// How long the phone has slept: its wall clock moved, no timer ran.
   Duration slept = Duration.zero;
+
+  /// How long the phone has been awake since the test began: its wall clock and
+  /// its stopwatch moved alike.
+  Duration waited = Duration.zero;
 
   /// The phone itself says it is on no network (the browser's word).
   bool noNetwork = false;
@@ -200,7 +205,7 @@ class ShellSetup {
       overrides: [
         devicePreferencesProvider.overrideWithValue(DevicePreferences()),
         learnedCuesProvider.overrideWith(() => SheetLearned(learned)),
-        authProvider.overrideWithValue(
+        accountOf(
           AuthState.authenticated(User(id: userId, displayName: 'P$userId')),
         ),
         authenticatedClientProvider.overrideWithValue(client),
@@ -222,8 +227,10 @@ class ShellSetup {
         healTimingProvider.overrideWith((ref) => _timing),
         networkReturnsProvider.overrideWithValue(_network.stream),
         noNetworkProvider.overrideWithValue(() => noNetwork),
-        clockProvider.overrideWithValue(() => clock.add(slept)),
-        phoneStopwatchProvider.overrideWithValue(stopwatchOf(() => clock)),
+        clockProvider.overrideWithValue(() => clock.add(waited + slept)),
+        phoneStopwatchProvider.overrideWithValue(
+          stopwatchOf(() => clock.add(waited)),
+        ),
         wakelockServiceProvider.overrideWithValue(wakelock),
         // The screen gallery pins the back so its pictures are stable.
         if (pinnedCardBack case final back?)

@@ -1,15 +1,16 @@
 // A choose that comes too late: the server stored none of it, and does for the
-// player what the role must do. Once `/me/` has landed, the lifted cards and
-// the button under the opened result are the server's, never the tap's.
+// player what the role must do. The card that opens as the day comes tells
+// what the server did, never the tap, and the board that goes claims neither.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
-import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
@@ -82,6 +83,12 @@ final _late = <_Late>[
   ),
 ];
 
+/// [card]'s name, said on the open card.
+Finder _told(String card) => find.descendant(
+  of: find.byType(HeldFace),
+  matching: find.textContaining(RegExp('\\b$card\\b', caseSensitive: false)),
+);
+
 /// The cards lifted on the board, by their names.
 List<String> _lifted(WidgetTester tester) => [
   for (final card in tester.widgetList<FaceDownCard>(
@@ -142,18 +149,36 @@ void main() {
           s.http.stopHolding(method: 'GET', path: '$game/me/');
           await s.settle(tester);
 
+          // The day comes; the result opens over it. The board that goes says
+          // nothing it does not know.
+          for (
+            var i = 0;
+            i < 40 && find.byType(HeldFace).evaluate().isEmpty;
+            i++
+          ) {
+            expect(
+              buttonSays(NightCopy.chosen) && !late.took.contains(late.pick),
+              isFalse,
+              reason: 'never the tap that came too late',
+            );
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           expect(find.byType(HeldFace), findsOneWidget, reason: 'it opens');
-          expect(_lifted(tester), late.took, reason: 'what the server did');
-          expect(
-            plaqueOf(tester).phase == ButtonPhase.done,
-            late.took.isNotEmpty,
-          );
-          expect(buttonSays(NightCopy.chosen), late.took.isNotEmpty);
+          for (final card in late.took) {
+            expect(_told(card), findsWidgets, reason: 'what the server did');
+          }
+          if (!late.took.contains(late.pick)) {
+            expect(_told(late.pick), findsNothing, reason: 'not the tap');
+          }
 
-          await pressAtLikeAFinger(tester, const Offset(10, 300));
+          // It listens once the talk has stood a moment.
+          await tester.pump(Motion.dawn);
+          await tester.pump(NightCardOver.firstMoment);
+          await tester.pump(const Duration(milliseconds: 16));
+          await pressLikeAFinger(tester, find.byType(HeldFace));
           await s.settle(tester);
-          await tester.pump(const Duration(seconds: 3));
-          await s.settle(tester);
+          expect(find.byType(HeldFace), findsNothing);
+          expect(find.byType(NightBoard), findsNothing);
           expect(find.byType(TalkScreen), findsOneWidget);
           await s.close(tester);
         });

@@ -84,11 +84,40 @@ function mvKeepVisit(workers) {
   }, { once: true });
 }
 
+// Neither build came (the line broke in the lift): the app is asked for again on
+// `window.mvAgain`, which the scanned link's name page puts under "Try again"
+// (index.html), and by itself when the phone says it is back on a line. Nothing is
+// reloaded, so nothing typed is lost. What failed was the line, not WebAssembly.
+function mvLost(version) {
+  if (window.mvAgain || !document.getElementById('launch')) return;
+  try { localStorage.removeItem(MV_FAILED_KEY); } catch (e) {}
+  window.mvAgain = function () {
+    window.mvAgain = undefined;
+    window.removeEventListener('online', back);
+    window.mvWasmStartFailed = undefined;
+    mvLoad({}, version);
+  };
+  function back() {
+    if (!(window.mvNamePage && window.mvNamePage.again())) window.mvAgain();
+  }
+  window.addEventListener('online', back);
+  if (window.mvNamePage) window.mvNamePage.lost();
+}
+
 function mvLoad(settings, version) {
   var fellBack = false;
+  // Flutter's loader says nothing when the JavaScript build's own file does not come.
+  function noScript(event) {
+    if (event.target && event.target.tagName === 'SCRIPT' && /\/main\.dart\.js$/.test(event.target.src)) {
+      fallBack(new Error('main.dart.js did not come'));
+    }
+  }
+  window.addEventListener('error', noScript, true);
   function fallBack(error) {
+    window.removeEventListener('error', noScript, true);
     if (fellBack || settings.config || !document.getElementById('launch') || !mvRanWasm()) {
       console.error(error);
+      if (!fellBack) mvLost(version);
       return;
     }
     fellBack = true;

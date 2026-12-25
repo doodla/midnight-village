@@ -17,10 +17,13 @@ import 'outcome_view.dart';
 
 /// What the banner says, and on which paper.
 class EndBanner {
-  const EndBanner({required this.forms, required this.red});
+  const EndBanner({required this.forms, required this.red, this.reasons = 0});
 
   /// The whole sentence first, each next one shorter; never empty.
   final List<String> forms;
+
+  /// How many of the first [forms] say that a tie hangs them.
+  final int reasons;
 
   /// Red paper: the Werewolf team won, or the Tanner did (and the village did
   /// not). Never because this player lost.
@@ -28,6 +31,20 @@ class EndBanner {
 
   /// The sentence a screen reader says.
   String get spoken => forms.first;
+
+  /// [forms] for the banner's paper: the tie only where it takes no line more
+  /// ([linesOf]) than the sentence without it. A line more lowers the board,
+  /// and a vote in view counts for more than the reason.
+  List<String> drawn(int Function(List<String> forms) linesOf) {
+    if (reasons == 0) return forms;
+    final plain = forms.sublist(reasons);
+    final most = linesOf(plain);
+    return [
+      for (final form in forms.take(reasons))
+        if (linesOf([form]) <= most) form,
+      ...plain,
+    ];
+  }
 }
 
 /// The banner for the viewer [viewerId] of [outcome].
@@ -37,8 +54,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   final you = seats.where((s) => s.seat.id == viewerId).firstOrNull;
   final teams = outcome.result.winningTeams;
 
-  final first = _hanged(deaths, levelWithNoOne: _levelWithNoOne(seats, deaths));
-  final plain = _hanged(deaths, levelWithNoOne: false);
+  final first = _hanged(deaths, tied: _tied(seats, deaths));
+  final plain = _hanged(deaths, tied: false);
   final count = _count(deaths);
   final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
   final second = _you(you, teams, soleWinner: soleWinner);
@@ -57,7 +74,11 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
     final form = '$a $b';
     if (!forms.contains(form)) forms.add(form);
   }
-  return EndBanner(forms: forms, red: _isRed(teams));
+  return EndBanner(
+    forms: forms,
+    red: _isRed(teams),
+    reasons: first == plain ? 0 : forms.indexOf('$plain $second'),
+  );
 }
 
 /// Red for the Werewolf team, and for the Tanner when the village did not
@@ -89,7 +110,9 @@ Deaths deathsOf(List<EndSeat> seats) => Deaths(
   ],
 );
 
-bool _levelWithNoOne(List<EndSeat> seats, Deaths deaths) {
+/// The vote was a tie: two or more hang, or No one had as many votes.
+bool _tied(List<EndSeat> seats, Deaths deaths) {
+  if (deaths.voted.length > 1) return true;
   final hanged = deaths.voted.firstOrNull?.seat.id;
   final forNoOne = seats.where((s) => s.votedNoOne).length;
   return hanged != null &&
@@ -97,16 +120,14 @@ bool _levelWithNoOne(List<EndSeat> seats, Deaths deaths) {
       forNoOne == seats.where((s) => s.votedFor == hanged).length;
 }
 
-String _hanged(Deaths deaths, {required bool levelWithNoOne}) {
+String _hanged(Deaths deaths, {required bool tied}) {
   if (deaths.nobody) return EndCopy.nobodyHanged;
   final names = _join([for (final s in deaths.voted) s.seat.name]);
   if (deaths.voted.isEmpty) {
     return EndCopy.hanged.fill({'names': names});
   }
   if (deaths.chosen.isEmpty) {
-    return (levelWithNoOne ? EndCopy.tieHangs : EndCopy.hanged).fill({
-      'names': names,
-    });
+    return (tied ? EndCopy.tieHangs : EndCopy.hanged).fill({'names': names});
   }
   return EndCopy.hangedToo.fill({
     'names': names,

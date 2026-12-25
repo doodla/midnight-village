@@ -26,6 +26,8 @@ abstract final class NightCopy {
   // The button says what will happen, by the prompt's kind (spec section 8
   // and the "which, how many, where" test): the verb and the cards picked.
   static const chooseNone = Words._('Choose a card');
+  static const chooseTwo = Words._('Choose 2 cards');
+  static const chooseCards = Words._('Choose cards');
   static const chooseMore = Words._('Choose 1 more');
   static const see = Template('See {cards}');
   static const swapWith = Template('Swap with {cards}');
@@ -49,9 +51,14 @@ abstract final class NightCopy {
   static const chooseForMe = Words._('Choose for me');
   static const chosen = Words._('Chosen');
 
-  /// In the button's place on a board with nothing to choose (a sleeper's:
-  /// spec section 8); quiet, with the done tick, never a thing to press.
+  /// In the button's place on a sleeper's board once they have looked (
+  /// spec section 8): quiet, with the done tick, never a thing to press.
   static const nothingToDo = Words._('Nothing to do');
+
+  /// A sleeper's button until they have looked, the same whoever sleeps. It
+  /// names what is new: "Look at your card" was pressed by none of seven who
+  /// had a partner to find (24 December 2026).
+  static const whoIsWithYou = Words._("Who's with you?");
 
   // The face of "You": what this prompt asks of the player.
   static const noChoice = Words._('Nothing to do tonight.');
@@ -90,12 +97,19 @@ abstract final class NightCopy {
   static const loneWerewolfTitle = Words._('See 1 center card');
   static const doppelgangerTitle = Words._("Copy a player's role");
 
+  /// The title on every other phone while the Doppelganger looks: their part
+  /// is still to come, and the number counts until it does (three of five
+  /// readers could not tell under "The village sleeps", six of six could here).
+  static const nightFalls = Words._('Night is falling');
+
   /// The board's title once its clock stands at 0 in the night's second turn
   /// while this phone still owes a choice: [momentLeft], then what is
-  /// missing ([momentNone], [momentMore]; a whole pick misses nothing). One
-  /// line for every role.
+  /// missing: what the button asks for, as a sentence (a whole pick misses
+  /// nothing).
   static const momentLeft = Words._('A moment left.');
   static const momentNone = Words._('Choose a card.');
+  static const momentTwo = Words._('Choose 2 cards.');
+  static const momentCards = Words._('Choose cards.');
   static const momentMore = Words._('Choose 1 more.');
 
   /// The tag over the role a Doppelganger copied, on the card it is now.

@@ -19,7 +19,9 @@ import '../../helpers/still_screen.dart';
 // The second the night's clock reaches 0, its title turns to the line for
 // those who still owe a choice, and the board under it is not touched.
 
-const _line = 'A moment left. Choose a card.';
+const _line = 'A moment left. Choose cards.';
+const _one = 'A moment left. Choose a card.';
+const _two = 'A moment left. Choose 2 cards.';
 
 void main() {
   testWidgets('the clock reaching 0 turns the title by itself: the number, '
@@ -169,7 +171,12 @@ void main() {
         expect(ended, running, reason: role);
 
         final banner = tester.getRect(find.byType(ClockBanner));
-        for (final words in [_line, '0 s']) {
+        final line = switch (role) {
+          'troublemaker' => _two,
+          'seer' => _line,
+          _ => _one,
+        };
+        for (final words in [line, '0 s']) {
           final shown = find.descendant(
             of: find.byType(ClockBanner),
             matching: find.text(words),
