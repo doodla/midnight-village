@@ -70,7 +70,7 @@ NewBuild? newBuild(Ref ref) {
         mayReloadNow(
           place: place,
           moment: moment,
-          busy: _tapsOnTheWay(ref),
+          busy: tapsOnTheWay(ref),
           halfTyped: _halfDone(ref),
         ),
     now: ref.read(newBuildClockProvider),
@@ -114,7 +114,7 @@ NewBuild? newBuild(Ref ref) {
 /// Something this phone has asked for that is not settled: a request out, a
 /// game tap not sent or not answered, a host's change at the table still on
 /// its way. Reads only what is held: nothing is created to ask.
-bool _tapsOnTheWay(Ref ref) {
+bool tapsOnTheWay(Ref ref) {
   if (playerRequestsOut.value > 0) return true;
   if (ref.read(tableSendingsProvider) != null) return true;
   final table = ref.read(myTableProvider.exists)
