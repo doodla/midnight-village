@@ -157,6 +157,9 @@ class RenderPartedScreen extends RenderProxyBox {
   /// What was drawn at the last review: painted again when it changes.
   _Parts? _drawn;
 
+  /// The parts as looked up for a new mark's paint, once a review.
+  _Parts? _painted;
+
   /// The marks drawn apart at the last review.
   var _marksApart = <RenderPartMark>{};
 
@@ -169,7 +172,9 @@ class RenderPartedScreen extends RenderProxyBox {
     if (!_active || (_drawn?.parts.any((part) => part.mark == mark) ?? false)) {
       return false;
     }
-    final now = _parts().parts.where((part) => part.mark == mark).firstOrNull;
+    final now = (_painted ??= _parts()).parts
+        .where((part) => part.mark == mark)
+        .firstOrNull;
     if (now == null || _rests(now)) return false;
     _marksApart = {..._marksApart, mark};
     return true;
@@ -422,6 +427,7 @@ class RenderPartedScreen extends RenderProxyBox {
   /// Paints again while a part moves, and when what is drawn changes. From
   /// the clock and from layout, never from paint.
   void _review() {
+    _painted = null;
     if (!attached) return;
     if (!_active) {
       _apartNow(const {});
