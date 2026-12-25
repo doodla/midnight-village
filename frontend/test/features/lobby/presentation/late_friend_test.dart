@@ -317,6 +317,35 @@ void main() {
     await s.close(tester);
   });
 
+  for (final route in ['/', '/join/$_code']) {
+    testWidgets('their name is taken by then: 01 asks for another, the '
+        'table kept (from $route)', (tester) async {
+      final s = await _ben(tester, route: route);
+      _playing(s, status: 'waiting');
+      s.http.answer(
+        'POST',
+        _join,
+        ContractSamples.map('http/lobby/join_name_taken'),
+        status: 409,
+      );
+      await _wait(tester, const Duration(seconds: 6));
+      await s.settle(tester);
+      expect(said(BannerCopy.nameTaken), findsOneWidget);
+      final name = tester.widget<EditableText>(find.byType(EditableText).first);
+      expect(name.controller.text, 'Ben');
+      expect(name.focusNode.hasFocus, isTrue);
+      expect(name.controller.selection.baseOffset, 3);
+
+      // The code is still in it: one tap asks again.
+      await _wait(tester, const Duration(seconds: 1));
+      final before = _joins(s);
+      await pressLikeAFinger(tester, find.text(JoinCopy.join));
+      await s.settle(tester);
+      expect(_joins(s), before + 1);
+      await s.close(tester);
+    });
+  }
+
   testWidgets('the table is gone, or filled up: 01 says so', (tester) async {
     var s = await _ben(tester);
     s.http.answer(

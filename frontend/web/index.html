@@ -276,7 +276,9 @@
         taken: function () {
           this.name = named();
           waits(false, 'Taken here');
+          if (slip.open) slip.close();
           field.focus();
+          field.setSelectionRange(field.value.length, field.value.length);
         },
         // The phone is back on a line: what Join was tapped for goes on by itself. A name
         // being changed waits for its own tap.

@@ -159,9 +159,20 @@ class _JoinViewState extends State<JoinView> {
     }
     _name.addListener(_changed);
     _code.addListener(_changed);
+    _askAnotherName();
     // The village behind the scanner and the table, once 01 itself is up.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(Mood.precache(context, MoodKind.night));
+    });
+  }
+
+  /// "Taken here": the name is what to change, and the cursor stands after it.
+  void _askAnotherName() {
+    if (widget.banner != BannerCopy.nameTaken) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.takesFocus) return;
+      _name.selection = TextSelection.collapsed(offset: _name.text.length);
+      _nameFocus.requestFocus();
     });
   }
 
@@ -169,12 +180,7 @@ class _JoinViewState extends State<JoinView> {
   @override
   void didUpdateWidget(JoinView old) {
     super.didUpdateWidget(old);
-    // The name is what to change: the cursor stands after it.
-    if (widget.banner == BannerCopy.nameTaken && old.banner != widget.banner) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.takesFocus) _nameFocus.requestFocus();
-      });
-    }
+    if (old.banner != widget.banner) _askAnotherName();
     final typed = widget.draft?.name ?? '';
     if (_name.text.isNotEmpty || typed.isEmpty) return;
     _typed = (typed, _code.text);

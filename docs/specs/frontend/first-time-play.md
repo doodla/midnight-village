@@ -351,7 +351,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 ### Banners and errors (6 words maximum each)
 
-A refusal is one quiet line of the server's reason (`BannerCopy`). Where nothing the player did was wrong there are
+A refusal is one quiet line of the server's reason (`BannerCopy`); "Taken here" keeps the name and the code, the cursor
+after the name. Where nothing the player did was wrong there are
 no words: a failed request or a lost phone puts the lantern out (`LostSign`), with `BannerCopy.tryAgain` where a load
 waits on it; a wait that lasts keeps the lantern swinging.
 

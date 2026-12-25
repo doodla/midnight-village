@@ -227,6 +227,18 @@ class JoinFlow extends _$JoinFlow {
         doorGone();
         return true;
       }
+      if (_codeOf(e) == 'name_taken') {
+        // 01 asks for another name with the table's code still in it.
+        ref
+            .read(joinDraftProvider.notifier)
+            .keep(
+              JoinDraft(
+                name: auth.user.displayName,
+                code: code,
+                codeOpen: true,
+              ),
+            );
+      }
       state = said;
       return true;
     }
