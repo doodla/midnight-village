@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'lab.dart';
 import 'paper_sheet.dart';
 
 /// Your own card in your hand: what a finger on it does, and where the card is.
@@ -164,7 +165,7 @@ class PaperHand extends ChangeNotifier {
 
   /// Its arithmetic done once before a finger needs it.
   void warm() {
-    if (_awake) return;
+    if (_awake || noSums) return;
     sheet.finger = PaperFinger.edge(sheet, bottom: true)..y = 0;
     for (var i = 0; i < 40; i++) {
       sheet.step(_step);
@@ -253,10 +254,13 @@ class PaperHand extends ChangeNotifier {
     }
     _look();
     _left = math.min(_left + late, .05);
+    final t0 = now();
     while (_left >= _step) {
       _left -= _step;
-      sheet.step(_step);
+      if (!noStep && !empty) sheet.step(_step);
+      nStep++;
     }
+    tStep += now() - t0;
     final k = 1 - math.exp(-late * 15);
     _x += (_toX - _x) * k;
     _y += (_toY - _y) * k;

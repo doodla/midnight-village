@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../paper/lab.dart';
+
 /// The vote as ONE rope: it hangs from its nail, has weight, is thrown over a
 /// card and pulled shut round it. Nothing here is an animation: it is told
 /// where the noose is wanted ([throwTo], [hold], [letGo]) and moves there.
@@ -36,7 +38,7 @@ class VoteRope extends ChangeNotifier {
   static const _calm = 3.0; // how soon its swing dies down, 1/s²
   static const _seen = .04; // px a step: slower than this nobody sees it move
   static const _step = 1 / 240;
-  static const _passes = 26;
+  static final _passes = passes(26);
 
   final Offset nail;
 
@@ -138,10 +140,13 @@ class VoteRope extends ChangeNotifier {
     if (still || !moving) return;
     _left = math.min(_left + math.max(dt, 0), .05);
     var most = 0.0;
+    final t0 = now();
     while (_left >= _step) {
       _left -= _step;
       most = _hang(_step);
+      nStep++;
     }
+    tStep += now() - t0;
     final speed =
         _mx.speed.abs() +
         _my.speed.abs() +

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import 'lab.dart';
 import 'paper_hand.dart';
 import 'paper_picture.dart';
 import 'paper_sheet.dart';
@@ -66,7 +67,14 @@ class PaperPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // once before a finger needs it, unseen: the picture is sent up then
     final unseen = !hand.awake;
-    if (unseen && _ready) return;
+    if (unseen && (_ready || noDraw || empty)) return;
+    if (empty) {
+      canvas.drawRect(hand.at & const Size(9, 9), Paint());
+      part(tStep, nStep, 0, 0, 0, 0);
+      tStep = nStep = 0;
+      return;
+    }
+    final t0 = now();
     if (!_ready) _prepare();
     final s = hand.sheet, p = s.at, n = s.facing;
     final x0 = hand.at.dx, y0 = hand.at.dy, scale = hand.scale;
@@ -95,8 +103,10 @@ class PaperPainter extends CustomPainter {
       }
     }
     _shade(p);
+    final t1 = now();
     _stack(p);
     if (unseen) _light.fillRange(0, _light.length, 0x01FFFFFF);
+    final t2 = now();
     final mesh = ui.Vertices.raw(
       VertexMode.triangles,
       _place,
@@ -104,9 +114,12 @@ class PaperPainter extends CustomPainter {
       colors: _light,
       indices: _order,
     );
+    final t3 = now();
     canvas.drawVertices(mesh, BlendMode.modulate, _paint);
     _last?.dispose();
     _last = mesh;
+    part(tStep, nStep, t1 - t0, t2 - t1, t3 - t2, now() - t3);
+    tStep = nStep = 0;
   }
 
   void dispose() {

@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:midnight_village/design_system/feel/paper/lab.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_card_view.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_hand.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_picture.dart';
@@ -237,7 +238,7 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
                 right: 0,
                 top: 40,
                 child: Text(
-                  _said,
+                  quiet ? '' : _said,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontFamily: 'Gloock', color: _bone),
                 ),

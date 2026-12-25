@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../paper/lab.dart';
+
 /// Rope laid along lines, with its shadow, as one mesh from one strip of rope
 /// art: one draw call whatever its shape. The strip lies along the x axis and
 /// may repeat.
@@ -34,6 +36,7 @@ class RopeRibbon {
   /// The mesh of [lines], each two numbers a point; whoever asks disposes it.
   /// Not [seen], it only has the art sent up before the first throw.
   ui.Vertices mesh(List<Float32List> lines, {bool seen = true}) {
+    final t0 = now();
     var points = 0, pieces = 0;
     for (final line in lines) {
       points += line.length ~/ 2;
@@ -83,17 +86,25 @@ class RopeRibbon {
         }
       }
     }
-    return ui.Vertices.raw(
+    final t1 = now();
+    final made = ui.Vertices.raw(
       VertexMode.triangles,
       place,
       textureCoordinates: from,
       colors: colour,
       indices: order,
     );
+    tFill = t1 - t0;
+    tMake = now() - t1;
+    return made;
   }
 
-  void draw(Canvas canvas, ui.Vertices mesh) =>
-      canvas.drawVertices(mesh, BlendMode.modulate, _paint);
+  void draw(Canvas canvas, ui.Vertices mesh) {
+    final t = now();
+    canvas.drawVertices(mesh, BlendMode.modulate, _paint);
+    part(tStep, nStep, tFill, 0, tMake, now() - t);
+    tStep = nStep = tFill = tMake = 0;
+  }
 
   /// [line] with a soft point between every two of its own.
   static Float32List smooth(Float32List line) {

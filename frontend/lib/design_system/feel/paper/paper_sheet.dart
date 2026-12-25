@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'lab.dart';
+
 /// One card as a sheet of paper: a net of points with weight, a table under
 /// it and a hand on it. Nothing in it is an animation, and nothing in it knows
 /// the game or draws. Lengths are px, times seconds; z is up from the table.
@@ -28,7 +30,7 @@ class PaperSheet {
   static const _carry = 420.0; // how firmly a hand holds it up to be read
   static const _home = 70.0; // how firmly a hand squares it back to its place
   static const _wait = .18; // s it lies before that
-  static const _passes = 2;
+  static final _passes = passes(2);
 
   /// Seconds a hand takes to turn it over.
   static const turn = .24;
