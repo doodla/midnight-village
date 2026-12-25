@@ -59,6 +59,8 @@ Future<(ShellSetup, Offset)> _morning(
     await tester.pump(_ms * 5);
   }
   expect(find.byType(TalkScreen), findsOneWidget);
+  // The first frame that shows any of it.
+  await tester.pump(fingerFrame);
   return (s, choose);
 }
 
