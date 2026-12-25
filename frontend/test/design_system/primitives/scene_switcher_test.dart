@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/leaving.dart';
 import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/scene_switcher.dart';
@@ -456,6 +457,20 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('button-wait')), findsNothing);
     expect(find.byKey(const Key('button-night')), findsOneWidget);
+  });
+
+  testWidgets('the screen that goes is told so; the one shown is not, nor the '
+      'one come back to', (tester) async {
+    Widget build(String stage) => SizedBox.expand(key: Key('screen-$stage'));
+    bool going(String stage) =>
+        LeavingScope.now(tester.element(find.byKey(Key('screen-$stage'))));
+    await tester.pumpWidget(_app('table', {}, build: build));
+    expect(going('table'), isFalse);
+    await tester.pumpWidget(_app('night', {}, build: build));
+    expect((going('table'), going('night')), (true, false));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(_app('table', {}, build: build));
+    expect((going('table'), going('night')), (false, true));
   });
 
   group('a slow frame that brings a screen eats none of the change', () {

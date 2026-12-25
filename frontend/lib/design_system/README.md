@@ -57,6 +57,7 @@ its line out.
 - A change's clock counts from when the frame that builds the arriving screen (or lands its data) was handed over: a slow one eats none of the motion (`scene_switcher_test.dart`).
 - Nothing in a change waits: the arriving screen takes every touch from its first frame (its foot: `FootGuard`); a touch
   settles the change and is that control's press. Reduce motion: a cut (`act_time_test.dart`, `dawn_taps_test.dart`, `nightfall_taps_test.dart`).
+- What a finger holds open closes as its screen goes, and opens nothing over the next (`LeavingScope`, `held_as_talk_goes_test.dart`).
 - A change moves only what is painted: a slide, a fold, one fade of a layer. No blur, filter, saveLayer, new
   full-screen layer, or clip, mask or path per frame; a fold never takes a picture of the screen.
 - A carried card is face down in every frame; what a change brings is decoded while the screen before it is up (`ArtAhead`).

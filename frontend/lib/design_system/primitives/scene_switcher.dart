@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/perf/perf.dart';
 import '../../core/router/back_policy.dart';
 import '../feel/foot_guard.dart';
+import '../feel/leaving.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
@@ -469,7 +470,10 @@ class _Layer extends StatelessWidget {
                 clock: clock,
                 leaving: leaving,
                 pair: pair,
-                child: FootGuardScope(guard: foot, child: child),
+                child: LeavingScope(
+                  leaving: !live,
+                  child: FootGuardScope(guard: foot, child: child),
+                ),
               ),
             ),
           ),
