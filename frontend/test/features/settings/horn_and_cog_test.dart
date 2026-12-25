@@ -140,6 +140,21 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a finger that lands on the cog and slides off it leaves the '
+      'strip open', (tester) async {
+    final s = await _talk(tester);
+    await _press(tester, _horn);
+    expect(_keys, findsWidgets);
+    final finger = await tester.startGesture(tester.getCenter(_cog));
+    await _pass(tester, 100);
+    await finger.moveBy(const Offset(0, -200));
+    await finger.up();
+    await _pass(tester);
+    expect(_sheet, findsNothing);
+    expect(_keys, findsWidgets);
+    await _leave(tester, s);
+  });
+
   testWidgets('a screen reader opens the settings with the strip open: the '
       'strip is gone', (tester) async {
     final semantics = tester.ensureSemantics();

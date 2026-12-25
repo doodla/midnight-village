@@ -26,11 +26,16 @@ import 'torn_paper.dart';
 /// a finger lands on it ([Sounds.strike]), cutting the one before.
 ///
 /// A touch anywhere else closes the strip and still does its own thing: no
-/// barrier, no tap lost. No words, no vibration (a neighbour would feel it),
+/// barrier, no tap lost. The settings' cog closes it by its tap, as the sheet
+/// opens ([FootTaken]), not by a finger that slides off it: it is one of the
+/// strip's own ([touches]). No words, no vibration (a neighbour would feel it),
 /// nothing sent. Where this phone's sound is off, or cannot be, there is no
 /// horn: its place stays empty.
 class SoundBoard extends ConsumerStatefulWidget {
   const SoundBoard({super.key});
+
+  /// The [TapRegion.groupId] of what a touch on leaves the strip open.
+  static const Object touches = SoundBoard;
 
   /// The strip's inside, and over the button.
   static const _edge = Space.sm;
@@ -134,7 +139,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
               controller: _strip,
               overlayChildBuilder: _stripOver,
               child: TapRegion(
-                groupId: this,
+                groupId: SoundBoard.touches,
                 onTapOutside: (_) => _close(),
                 child: SoundHorn(
                   open: _strip.isShowing,
@@ -158,7 +163,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       bottom: _over + SoundBoard._edge,
       child: Center(
         heightFactor: 1,
-        child: TapRegion(groupId: this, child: const _Strip()),
+        child: const TapRegion(groupId: SoundBoard.touches, child: _Strip()),
       ),
     );
   }

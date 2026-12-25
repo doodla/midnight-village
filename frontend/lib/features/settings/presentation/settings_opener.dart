@@ -5,6 +5,7 @@ import '../../../design_system/feel/press.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/art_picture.dart';
 import '../../../design_system/primitives/foot_row.dart';
+import '../../../design_system/primitives/sound_board.dart';
 import '../../../design_system/skin/skin.dart';
 
 /// What opens this phone's settings, and closes them: a worn iron cog on a
@@ -33,7 +34,10 @@ class SettingsOpener extends StatelessWidget {
       builder: (context, press, cog) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: PressSink(press: press, by: PressSink.dip, child: cog),
+        child: TapRegion(
+          groupId: SoundBoard.touches,
+          child: PressSink(press: press, by: PressSink.dip, child: cog),
+        ),
       ),
       child: SizedBox.square(
         dimension: side,
