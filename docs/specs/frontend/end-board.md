@@ -75,15 +75,15 @@ Computed once from the results: night faces, hidden tags and the reveal never mo
 9. **When it does not fit, the board scrolls.** Rows never shrink; no scroll bar and no hint words. Six or fewer
    close up in steps (`EndFit`) to fit a 360 x 780 phone where the hard rule lets them (the owner's wish); the line
    (3a) makes a few of them scroll a little. Where every player's name can stand in view with the hanged's cards and
-   the top of their votes, it opens so, on the most of their votes, the highest of equals: no vote, Werewolf or own
-   card hides a name, and the air at the edges gives way before a vote does.
+   the top of their votes, it opens so, on the most votes, the highest of equals: no vote, Werewolf or own card hides a
+   name, and the air at the edges gives way before a vote does.
    Where they cannot, it opens showing the hanged, their votes, the living Werewolves and your own card, which gives
-   way first; then the votes win, then the hanged cards. **No edge cuts through a name:** a card cut under its name,
-   at the top edge or the foot, says there is more. Votes that do not fit under a whole hanged card are cut by the
-   foot, at least a third of each first tag in view (`EndMetrics.tagShows`): a clean edge would look like the end.
+   way first; then the votes win, then the hanged cards. No opening hides a name that another shows on as many whole
+   votes. **No edge cuts through a name:** a card cut under its name, at the top edge or the foot, says there is more.
+   Votes that do not fit under a whole hanged card are cut by the foot, at least a third of each first tag in view
+   (`EndMetrics.tagShows`): a clean edge would look like the end.
    An end that hides a card shows the edge of one (`EndMetrics.cutLeast`), then a strand of votes that runs past an end
-   shows a tag cut there (`EndMetrics.tagShows`), before any whole vote but never at the cost of a name or of a hanged
-   card.
+   shows a tag cut there (`EndMetrics.tagShows`), but never at the cost of a name, a whole vote or a hanged card.
    A guest's slip costs the board no height: it stands between the buttons, or on a phone low for its text size
    (`EndMetrics.lowPhone`) beside "What happened"; on its own row only where its words fit neither. It keeps the room
    of the longest name at the table, so nothing moves when another player becomes the host.

@@ -105,7 +105,8 @@ class EndFootBand extends StatelessWidget {
   final VoidCallback? onMark;
 
   /// The host has played again and the banner says so: who starts the next
-  /// game is not said twice (its room is kept, so the board stays put).
+  /// game is not said twice. Between the buttons its room goes to "Play
+  /// again"; above them it is kept, so the board stays put.
   final bool newGame;
 
   static double _topAir(double screenHeight) =>
@@ -260,8 +261,9 @@ class EndFootBand extends StatelessWidget {
         ],
         EndRead.foot.part(
           foot.host
-              ? _hostRow()
+              ? _hostRow(context)
               : _guestRow(
+                  context,
                   narrow == null || foot.hostName == null
                       ? null
                       : _slip(width: narrow),
@@ -284,22 +286,32 @@ class EndFootBand extends StatelessWidget {
   /// "Leave", then "Play again" across the rest of the row: amber, and for a
   /// guest who has marked it, the tag of paper. While Leave is on its way it
   /// stays as it is (the screen takes no second request).
-  Widget _row(Widget playAgain, {Widget? between}) => Row(
+  Widget _row(BuildContext context, Widget playAgain, {Widget? between}) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       _leave(),
       if (between == null)
         const SizedBox(width: Space.md)
-      else ...[
-        const SizedBox(width: Space.sm),
-        between,
-        const SizedBox(width: Space.sm),
-      ],
+      else
+        TweenAnimationBuilder(
+          tween: Tween<double>(end: newGame ? 0 : 1),
+          duration: Motion.within(context, Motion.settle),
+          curve: Motion.curve,
+          builder: (context, room, slip) => Padding(
+            padding: EdgeInsets.only(
+              left: lerpDouble(Space.md, Space.sm, room)!,
+              right: Space.sm * room,
+            ),
+            child: Align(widthFactor: room, heightFactor: 1, child: slip),
+          ),
+          child: between,
+        ),
       Expanded(child: playAgain),
     ],
   );
 
-  Widget _hostRow() => _row(
+  Widget _hostRow(BuildContext context) => _row(
+    context,
     PrimaryButton(
       label: EndCopy.playAgain,
       onPressed: onPlayAgain,
@@ -308,9 +320,10 @@ class EndFootBand extends StatelessWidget {
     ),
   );
 
-  Widget _guestRow(Widget? slip) {
+  Widget _guestRow(BuildContext context, Widget? slip) {
     final mark = onMark ?? () {};
     return _row(
+      context,
       marked
           ? MarkedAgain(onTap: mark)
           : PrimaryButton(

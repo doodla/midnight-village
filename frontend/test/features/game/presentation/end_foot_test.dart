@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_marked_again.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night_foot.dart';
 
 import '../../../helpers/end_board_plans.dart';
 import '../../../helpers/end_board_pump.dart';
+import '../../../helpers/finger.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/test_fonts.dart';
 import '../../../helpers/truncated_text.dart';
@@ -83,4 +86,85 @@ void main() {
       );
     }
   });
+
+  for (final still in [false, true]) {
+    final how = still ? 'at once with reduced motion' : 'smoothly';
+    testWidgets('once the host has started a new game "Play again" takes the '
+        'room of who starts the next one, $how: to the left alone, its words '
+        'whole and a tap on it taken all the way', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (size, marked) in [
+        (endPhone, false),
+        (endPhone, true),
+        (endShort, false),
+      ]) {
+        final why = '$size, marked $marked';
+        tester.view.physicalSize = size;
+        final again = marked
+            ? find.byType(MarkedAgain)
+            : find.byType(PrimaryButton);
+        final ben = outcomeOf(recordedResults('results')).seats[1].id;
+        const frame = Duration(milliseconds: 16);
+        var taps = 0;
+        Future<void> guest({required bool newGame}) => pumpEndBoardOn(
+          tester,
+          recordedResults('results'),
+          viewer: 1,
+          host: false,
+          marks: marked ? EndMarks(again: {ben}) : EndMarks.none,
+          newGame: newGame,
+          onMark: () => taps++,
+          reduceMotion: still,
+        );
+        (Rect, Rect) stays() => (
+          tester.getRect(find.byType(EndBoardWindow)),
+          tester.getRect(find.widgetWithText(PaperScrap, 'Leave')),
+        );
+        Future<void> starts() async {
+          await tester.pumpWidget(const SizedBox());
+          await guest(newGame: false);
+        }
+
+        await starts();
+        final (narrow, before) = (tester.getRect(again), stays());
+        final wide = before.$2.right + Space.md;
+        expect(narrow.left, greaterThan(wide + Space.xxl), reason: why);
+
+        await guest(newGame: true);
+        final lefts = [narrow.left];
+        for (var i = 0; i < 30; i++) {
+          final at = tester.getRect(again);
+          expect(
+            (at.top, at.right, at.bottom),
+            (narrow.top, narrow.right, narrow.bottom),
+            reason: why,
+          );
+          expect(stays(), before, reason: why);
+          expect(at.left, lessThanOrEqualTo(lefts.last), reason: why);
+          expect(truncatedText(tester), isEmpty, reason: why);
+          expect(tester.takeException(), isNull, reason: why);
+          lefts.add(at.left);
+          await tester.pump(frame);
+        }
+        expect(lefts.last, closeTo(wide, 0.01), reason: why);
+        final between = lefts.toSet().length - 2;
+        expect(between, still ? 0 : greaterThan(4), reason: why);
+
+        for (var i = 0; i < 20; i++) {
+          await starts();
+          await guest(newGame: true);
+          for (var j = 0; j < i; j++) {
+            await tester.pump(frame);
+          }
+          taps = 0;
+          await pressAtLikeAFinger(
+            tester,
+            tester.getRect(again).centerLeft + const Offset(4, 0),
+          );
+          expect(taps, 1, reason: '$why, a tap $i frames on');
+        }
+      }
+    });
+  }
 }

@@ -12,22 +12,22 @@ import 'end_board_metrics.dart';
 /// eave cuts a card, at least [EndMetrics.cutLeast] of it showing, as the lip
 /// cuts one below: more above. Neither edge ever cuts through a name. Where
 /// every player's name can be in view with the hanged's cards and the top of
-/// each one's first vote tag, it opens so, an edge of a card at each end that
-/// hides one, a tag cut where a strand of votes runs past an end, on the most
-/// of their votes (then cards, then clear air at the edges), the highest of
-/// equals: no wish below hides a name. Else, within the eave's cut, the most it
-/// can show whole above the foot's lip: the hanged with what hangs on them, the
-/// living Werewolves and the viewer's own card; else without the viewer's; else
-/// with fewer of the Werewolves (the nearest the hanged stay), then none; else
-/// the hanged's cards, the foot cutting the first vote tag on each with
-/// [EndMetrics.tagShows] of it in view; else the hanged's cards alone; else the
-/// same of the vote's dead (the Hunter's pick further down). The votes, whole
-/// or cut, and then the cards show even where no card can be cut at the eave
-/// for them; the pick's card gives way to whole votes there. The edge of a card
-/// at an end that hides one, then a tag cut where votes run on, then one more
-/// vote whole, outweighs all of these but the names and the hanged's cards they
-/// show. 0 when they are in view at the top. A null [viewerId]: the hanged
-/// alone, the same on every phone.
+/// each one's first vote tag, it opens so, on the most votes, then with an edge
+/// of a card at each end that hides one and a tag cut where a strand of votes
+/// runs past an end (then on the most cards, then clear air at the edges), the
+/// highest of equals: no wish below hides a name. Else, within the eave's cut,
+/// the most it can show whole above the foot's lip: the hanged with what hangs
+/// on them, the living Werewolves and the viewer's own card; else without the
+/// viewer's; else with fewer of the Werewolves (the nearest the hanged stay),
+/// then none; else the hanged's cards, the foot cutting the first vote tag on
+/// each with [EndMetrics.tagShows] of it in view; else the hanged's cards alone;
+/// else the same of the vote's dead (the Hunter's pick further down). The votes,
+/// whole or cut, and then the cards show even where no card can be cut at the
+/// eave for them; the pick's card gives way to whole votes there. All of these
+/// but the hanged's cards and the top of their votes give way to one more name
+/// or vote in view, then to those edges. Nobody hanged: at the top, but for a
+/// name, a vote or an edge more. A null [viewerId]: the hanged alone, the same
+/// on every phone.
 double openingOf(
   List<EndCard> cards,
   int? viewerId,
@@ -108,17 +108,6 @@ double openingOf(
   ];
   // No scroll up to this one takes a name out of view at the eave.
   final unhidden = cards.map((c) => c.nameRect.top).fold(most, math.min);
-  if (hanged.isEmpty) {
-    final open = [
-      0.0,
-      unhidden,
-      for (final s in turns)
-        if (s > 0 && s < unhidden) s,
-    ].where((s) => !cutsName(s)).toList()..sort();
-    if (open.isEmpty) return 0;
-    final least = open.map(unsaid).reduce(math.min);
-    return open.firstWhere((s) => unsaid(s) == least);
-  }
   // The scrolls that show [boxes] whole: from [lo] to [hi].
   ({double lo, double hi}) range(Iterable<Rect> boxes) => (
     lo:
@@ -163,22 +152,24 @@ double openingOf(
   final all = range(hanged.map((c) => c.leaned));
   final allTops = range([...hanged.map((c) => c.leaned), ...tagTops]);
   final reach = range(hanged.map((c) => c.reach));
-  final musts = [
-    ...hanged.map((c) => c.leaned),
-    // Clear of the lip's shadow.
+  final friends = [
+    for (final c in cards)
+      if (!c.noOne) c.nameSet,
+  ];
+  // Clear of the lip's shadow.
+  final tops = [
     for (final t in tagTops)
       t.topLeft & Size(t.width, t.height + EndMetrics.clear),
-    for (final c in cards)
-      if (!c.noOne) c.nameRect,
   ];
-  final votes = [for (final c in hanged) ...c.tags.map((t) => t.rect)];
+  final musts = [...hanged.map((c) => c.leaned), ...tops, ...friends];
+  final votes = [for (final c in cards) ...c.tags.map((t) => t.rect)];
   bool shows(double s, Rect r, [double air = 0]) =>
       r.top - air >= s - 0.01 && r.bottom + air <= s + seen + 0.01;
-  // Of the openings that show all [musts] and cut no name, the one with the
-  // least [unsaid], then the most votes whole, then cards, then air at the
-  // edges; the highest of equals.
-  double? mostVotes(List<Rect> musts) {
-    List<double>? best;
+  bool showsAll(double s, Iterable<Rect> boxes) =>
+      boxes.every((r) => shows(s, r));
+  int count(double s, List<Rect> boxes) =>
+      boxes.where((r) => shows(s, r)).length;
+  final tries = [
     for (final s in <double>{
       0,
       most,
@@ -188,39 +179,106 @@ double openingOf(
           r.bottom + air - seen,
         ],
       ...turns,
-    }) {
-      if (s < 0 || s > most || cutsName(s)) continue;
-      if (!musts.every((r) => shows(s, r))) continue;
-      final score = [
-        -unsaid(s).toDouble(),
-        votes.where((r) => shows(s, r)).length.toDouble(),
-        whole.where((r) => shows(s, r)).length.toDouble(),
-        musts.every((r) => shows(s, r, EndMetrics.clear)) ? 1.0 : 0.0,
-        -s,
+      for (final r in whole) r.top + 2,
+    })
+      if (s >= 0 && s <= most && !cutsName(s)) s,
+  ];
+  // Of [open], the ones with the most of the first of [by], of those the most
+  // of the next, and so on; the highest of equals.
+  double? best(Iterable<double> open, List<int Function(double s)> by) {
+    var left = [...open];
+    for (final of in by) {
+      if (left.length < 2) break;
+      final marks = left.map(of).toList();
+      final top = marks.reduce(math.max);
+      left = [
+        for (final (i, s) in left.indexed)
+          if (marks[i] == top) s,
       ];
-      final at = best == null
-          ? 1
-          : [
-              for (final (i, v) in score.indexed) v.compareTo(best[i]),
-            ].firstWhere((d) => d != 0, orElse: () => 0);
-      if (at > 0) best = score;
     }
-    return best == null ? null : -best.last;
+    return left.isEmpty ? null : left.reduce(math.min);
   }
 
-  if (mostVotes(musts) case final s?) return s;
-  // Where not every name fits: the wish at [at], unless less can be [unsaid],
-  // or as little and a vote more be whole, without hiding a name it shows.
-  double settled(double at) {
-    int told(double s) => votes.where((r) => shows(s, r)).length;
-    final more = mostVotes([
-      for (final r in musts)
-        if (shows(at, r)) r,
-    ]);
-    if (more == null) return at;
-    final said = unsaid(at) - unsaid(more);
-    return said > 0 || said == 0 && told(more) > told(at) ? more : at;
+  int told(double s) => count(s, votes);
+  int said(double s) => -unsaid(s);
+  int cardsWhole(double s) => count(s, whole);
+  int named(double s) => count(s, friends);
+  // The living Werewolves clear of the edges, beside all the hanged's votes.
+  int wolvesToo(double s) {
+    bool clear(Rect r) => shows(s, r, EndMetrics.clear);
+    return hanged.every((c) => clear(c.reach)) ? wolves.where(clear).length : 0;
   }
+
+  int eaveCuts(double s) =>
+      hanged.isEmpty || s == 0 || cutFrom(s, s) != null ? 1 : 0;
+  // The opening at [at], but for one that shows a hanged card whole where [at]
+  // cuts one; else for more names and votes together (a name before a vote), or
+  // as many with less [unsaid], with no hanged card, top of its votes, vote or
+  // name less. A name that touches an edge gives way to votes on the hanged.
+  double settled(double at) {
+    List<Rect> here(List<Rect> boxes) =>
+        boxes.where((r) => shows(at, r)).toList();
+    final cardsHere = here(whole);
+    double? fullest(List<Rect> held, {int names = 0, int votes = 0}) => best(
+      tries.where(
+        (s) => showsAll(s, held) && named(s) >= names && told(s) >= votes,
+      ),
+      [
+        (s) => named(s) + told(s),
+        named,
+        said,
+        wolvesToo,
+        eaveCuts,
+        (s) => count(s, cardsHere),
+        cardsWhole,
+      ],
+    );
+    // The Hunter's pick gives way to a vote.
+    final dead = [
+      for (final c in hanged)
+        if (!c.pickedByHunter || shows(at, c.leaned)) c.leaned,
+    ];
+    if (!showsAll(at, dead)) {
+      for (final hung in [tops, tagTops, <Rect>[]]) {
+        if (fullest([...dead, ...hung]) case final s?) return s;
+      }
+    }
+    final more = fullest(
+      here([...dead, ...tops, ...tagTops]),
+      names: here([
+        for (final c in cards)
+          if (!c.noOne) hanged.isEmpty ? c.nameSet : c.nameRect,
+      ]).length,
+      votes: told(at),
+    );
+    if (more == null) return at;
+    return named(more) > named(at) ||
+            told(more) > told(at) ||
+            said(more) > said(at)
+        ? more
+        : at;
+  }
+
+  if (hanged.isEmpty) {
+    final open = [
+      0.0,
+      unhidden,
+      for (final s in turns)
+        if (s > 0 && s < unhidden) s,
+    ].where((s) => !cutsName(s)).toList()..sort();
+    if (open.isEmpty) return settled(0);
+    final least = open.map(unsaid).reduce(math.min);
+    return settled(open.firstWhere((s) => unsaid(s) == least));
+  }
+  // Every name fits: so, on the most votes, then the least [unsaid], then the
+  // most cards, then air at the edges.
+  final every = best(tries.where((s) => showsAll(s, musts)), [
+    told,
+    said,
+    cardsWhole,
+    (s) => musts.every((r) => shows(s, r, EndMetrics.clear)) ? 1 : 0,
+  ]);
+  if (every != null) return every;
 
   // What to show, most first; [uncut]: even with no card cut at the eave. The
   // vote's dead with every vote come before the Hunter's pick with votes cut,

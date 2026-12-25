@@ -90,8 +90,9 @@ Set<String> _hangedSeen(EndBoardPlan plan) {
 }
 
 /// Whether every opening of [plan] that shows a vote on [who] whole hides a
-/// name it now shows, cuts through one, cuts a hanged player's card, or leaves
-/// more [unsaid] at the ends: rule 9 has the votes give way.
+/// name it now shows, cuts through one, cuts a hanged player's card, shows
+/// fewer votes in all, or as many and leaves more [unsaid] at the ends: rule 9
+/// has that vote give way.
 bool _votesCostMore(EndBoardPlan plan, String who) {
   final seen = plan.viewHeight - EndMetrics.lip;
   bool whole(double s, Rect r) => r.top >= s && r.bottom <= s + seen;
@@ -102,7 +103,12 @@ bool _votesCostMore(EndBoardPlan plan, String who) {
     ],
   ];
   final tags = plan.cards.firstWhere((c) => c.hanged && c.name == who).tags;
-  final most = plan.boardHeight - plan.viewHeight;
+  final votes = [for (final c in plan.cards) ...c.tags.map((t) => t.rect)];
+  int told(double s) => votes.where((r) => whole(s, r)).length;
+  final (most, now) = (
+    plan.boardHeight - plan.viewHeight,
+    told(plan.initialScroll),
+  );
   final bare = unsaid(plan);
   final shown = [
     for (var s = 0.0; s < most; s += 0.25) s,
@@ -111,7 +117,8 @@ bool _votesCostMore(EndBoardPlan plan, String who) {
   return shown.every(
     (s) =>
         kept.any((r) => !whole(s, r)) ||
-        unsaid(plan, at: s) > bare ||
+        told(s) < now ||
+        told(s) == now && unsaid(plan, at: s) > bare ||
         plan.cards.any(
           (c) => [
             s,
@@ -137,7 +144,7 @@ void runEndOwnLineSweep(int part) {
         testWidgets(
           '$size at text $scale, $who: the line is whole and in view on '
           'every recorded game, and hides nothing of the hanged but votes a '
-          'name, or the cut edge of what an end hides, needs the room of; '
+          'name, as many others or a cut edge needs the room of; '
           'their cards are whole, and votes that do not fit are cut by the '
           'foot, never out of sight',
           (tester) async {
@@ -190,7 +197,8 @@ void runEndOwnLineSweep(int part) {
                       what.substring(_votesOn.length),
                     ),
                     isTrue,
-                    reason: '$why: $what would hide no name and no cut edge',
+                    reason:
+                        '$why: $what would hide no name, no vote and no cut edge',
                   );
                 }
                 cut.addAll(

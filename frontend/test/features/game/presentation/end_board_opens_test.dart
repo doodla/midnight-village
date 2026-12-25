@@ -19,6 +19,8 @@ import '../../../helpers/truncated_text.dart';
 // tables written out seat by seat (`end_seated.dart`).
 
 const _tall = Size(411, 915);
+const _middle = Size(390, 844);
+const _short = Size(360, 780);
 const _low = Size(360, 640);
 
 Map<String, Map<String, dynamic>> _tables(int n, {bool longNames = false}) => {
@@ -81,7 +83,13 @@ void main() {
     }
   }
 
-  for (final (screen, scale) in [(_tall, 1.0), (_tall, 1.3), (_low, 1.0)]) {
+  for (final (screen, scale) in [
+    (_tall, 1.0),
+    (_tall, 1.3),
+    (_middle, 1.0),
+    (_short, 1.0),
+    (_low, 1.0),
+  ]) {
     testWidgets('no wish hides a name where all could be seen, and no edge '
         'cuts through one, on $screen at text $scale', (tester) async {
       final cut = <String>[];
@@ -106,12 +114,7 @@ void main() {
     addTearDown(tester.view.reset);
     for (final (name, results, players, votes) in [
       ('6 four and two', endSixFourAndTwo(), 6, <String>[]),
-      (
-        '7 four and three',
-        endSevenFourAndThree(),
-        7,
-        ['Dan for Bea', 'Eve for Bea'],
-      ),
+      ('7 four and three', endSevenFourAndThree(), 7, ['Eve for Bea']),
       ('7 six votes', endSevenSixVotes(), 7, <String>[]),
       ('7 six for no one', endSevenNoOne(), 7, <String>[]),
       (
@@ -143,14 +146,45 @@ void main() {
     }
   });
 
+  testWidgets('the rule finds the name, the vote or the hanged card that an '
+      'opening hides for nothing', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (screen, n, table, longNames, at, says) in [
+      (_middle, 7, 'two-hanged', false, 81.318, '5 names, not 4'),
+      (_short, 10, 'one-and-no-one', false, 273.751, '6 names, not 4'),
+      (_tall, 10, 'one-and-no-one', true, 179.442, '8 names, not 6'),
+      (_middle, 8, 'one-hanged', false, 0.0, 'a hanged card cut'),
+      (_low, 4, 'two-hanged', true, 105.282, 'a hanged card cut'),
+    ]) {
+      tester.view.physicalSize = screen;
+      final why = '$n $table on $screen';
+      await tester.pumpWidget(const SizedBox());
+      await pumpEndBoardOn(
+        tester,
+        seatedEnds(n, longNames: longNames)[table]!,
+        viewer: 0,
+        host: true,
+      );
+      final plan = drawnPlan(tester);
+      expectOpensByTheRule(plan, name: why);
+      expect(
+        () => expectOpensByTheRule(openedAt(plan, at), name: why),
+        throwsA(
+          isA<TestFailure>().having((e) => e.message, 'says', contains(says)),
+        ),
+        reason: why,
+      );
+    }
+  });
+
   testWidgets('where cards are out of view above the roof or under the foot, '
       'the edge of one shows there, and a strand of votes that runs on ends '
-      'in a tag cut: more that way, at the cost of a vote where it must', (
-    tester,
-  ) async {
+      'in a tag cut, but where that would cost a vote', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var hiding = 0;
+    final bare = <String>[];
     for (final (n, screen, scale) in [
       (10, _tall, 1.0),
       (8, _tall, 1.3),
@@ -172,13 +206,31 @@ void main() {
           );
           final plan = drawnPlan(tester);
           if (cardsOutOfView(plan).isNotEmpty) hiding++;
-          expect(bareEnds(plan), isEmpty, reason: why);
+          bare.addAll(bareEnds(plan).map((end) => '$why: $end'));
           expect(bareStrands(plan), isEmpty, reason: why);
           expect(namesCut(plan), isEmpty, reason: why);
         }
       }
     }
     expect(hiding, 15, reason: 'the others have every card in view');
+    // An edge there would cost a vote.
+    expect(bare, [
+      for (final (n, table, who, screen, scale) in [
+        (10, 'one-hanged', 'host', _tall, 1.0),
+        (10, 'one-hanged', 'guest', _tall, 1.0),
+        (10, 'one-hanged-moved', 'host', _tall, 1.0),
+        (10, 'one-hanged-moved', 'guest', _tall, 1.0),
+        (8, 'one-hanged', 'guest', _tall, 1.3),
+        (8, 'one-hanged-moved', 'guest', _tall, 1.3),
+        (8, 'one-hanged-moved', 'host', _low, 1.0),
+        (8, 'one-hanged-moved', 'guest', _low, 1.0),
+        (10, 'one-hanged', 'host', _low, 1.0),
+        (10, 'one-hanged', 'guest', _low, 1.0),
+        (10, 'one-hanged-moved', 'host', _low, 1.0),
+        (10, 'one-hanged-moved', 'guest', _low, 1.0),
+      ])
+        '$n $table, $who, $screen x$scale: roof',
+    ]);
   });
 
   testWidgets('who starts the next game costs the board no height at $_tall: '

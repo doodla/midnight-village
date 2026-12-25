@@ -382,7 +382,9 @@ EndBoardPlan planEndBoard({
     // board, a card cut under the eave says there is more, and the air the
     // cut added would stand open between two rows. Where the hanged are is
     // the same on every phone, so no card moves with who is looking.
-    if (added > 0 && openingOf(cardsInOrder, null, view, boardHeight) > 0) {
+    if (added > 0 &&
+        cardsInOrder.any((c) => c.hanged) &&
+        openingOf(cardsInOrder, null, view, boardHeight) > 0) {
       return place(fit, refused, cut: false);
     }
 

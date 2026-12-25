@@ -156,16 +156,16 @@ void expectGaveUpNothing(EndBoardPlan plan, {String name = ''}) {
 }
 
 /// The opening rule. A board that does not scroll opens at its top. One that
-/// scrolls and can show every player's name with the hanged's cards and the top
-/// of their votes does: with the most of the votes whole that any such opening
-/// has, then the most cards, then the clear air at the edges, and as high as
-/// that allows. An end that hides a card shows the edge of one ([bareEnds]),
-/// then a strand that runs past an end shows a tag cut there ([bareStrands]),
-/// whatever votes that costs, wherever no name in view and no hanged card is
-/// lost for it. Else it shows whole, above the foot's lip, the most of this
-/// list that some opening can: the hanged with what hangs on them, the living
-/// Werewolves and your card; the same without your card; with fewer of the
-/// Werewolves (those nearest the hanged stay) and your card, then without it;
+/// scrolls hides nothing it could show for nothing ([_expectHidesNothingFree]).
+/// Where it can show every player's name with the hanged's cards and the top
+/// of their votes it does: with the most of the votes whole that any such
+/// opening has, then an edge at each end that hides something ([unsaid]), then
+/// the most cards, then the clear air at the edges, and as high as that allows.
+/// Else it shows whole, above the foot's lip, the most of this list that some
+/// opening can with no name and no vote less: the hanged with what hangs on
+/// them, the living Werewolves and your card; the same without your card; with
+/// fewer of the Werewolves (those nearest the hanged stay) and your card, then
+/// without it;
 /// the hanged with what hangs on them and your card; the hanged with what hangs
 /// on them; the hanged's cards with the top of each one's first tag
 /// ([_firstTagCut]); the hanged's cards; the same three of the vote's dead
@@ -191,6 +191,7 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     ].any((e) => c.nameSet.top < e - 0.02 && c.nameSet.bottom > e + 0.02),
   );
   expect(wholeNames(top), isTrue, reason: '$name: an edge cuts a name');
+  _expectHidesNothingFree(plan, name);
   bool cutAt(double s) => plan.cards.any(
     (c) =>
         c.leaned.top <= s - 2 + 0.01 &&
@@ -238,13 +239,25 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
   final cut = top <= first || cutAt(top);
   final hanged = plan.cards.where((c) => c.hanged).toList();
   final bare = unsaid(plan);
+  // How many of [boxes] are whole in the window at scroll [s].
+  int whole(double s, Iterable<Rect> boxes, {double slack = 0}) => boxes
+      .where((r) => r.top >= s - slack && r.bottom <= s + seen + slack)
+      .length;
+  final votes = [for (final c in plan.cards) ...c.tags.map((t) => t.rect)];
+  final friends = _friends(plan);
+  final told = whole(top, votes, slack: 0.02);
+  final named = whole(top, friends, slack: 0.02);
   if (hanged.isEmpty) {
-    expect(top, lessThanOrEqualTo(first), reason: name);
+    // As high as it stands with nothing hidden above, but to win something.
+    if (top <= first) return;
     for (final s in [for (var s = 0.0; s < first; s += 0.25) s, first]) {
       expect(
-        s > most || !wholeNames(s) || unsaid(plan, at: s) >= bare,
+        !wholeNames(s) ||
+            whole(s, friends) < named ||
+            whole(s, votes) < told ||
+            unsaid(plan, at: s) > bare,
         isTrue,
-        reason: '$name: at $s more ends say they hide something than at $top',
+        reason: '$name: it shows as much at $s, over $top',
       );
     }
     return;
@@ -256,14 +269,8 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     for (final r in firstTags)
       Rect.fromLTRB(r.left, r.top, r.right, r.bottom + EndMetrics.clear),
     ...hanged.map((c) => c.leaned),
-    for (final c in plan.cards)
-      if (!c.noOne) c.nameRect,
+    ...friends,
   ];
-  // How many of [boxes] are whole in the window at scroll [s].
-  int whole(double s, Iterable<Rect> boxes, {double slack = 0}) => boxes
-      .where((r) => r.top >= s - slack && r.bottom <= s + seen + slack)
-      .length;
-  final votes = [for (final c in hanged) ...c.tags.map((t) => t.rect)];
   final all = [for (final c in plan.cards) c.leaned];
   final open = [
     for (final s in [
@@ -280,7 +287,6 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
           whole(s, everyName) == everyName.length)
         s,
   ];
-  final told = whole(top, votes, slack: 0.02);
   if (open.isNotEmpty) {
     expect(
       whole(top, everyName, slack: 0.02),
@@ -290,13 +296,7 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     final shown = whole(top, all, slack: 0.02);
     for (final s in open) {
       final (t, c) = (whole(s, votes), whole(s, all));
-      final bareThere = unsaid(plan, at: s);
-      expect(
-        bareThere,
-        greaterThanOrEqualTo(bare),
-        reason: '$name: at $s more ends say they hide something than at $top',
-      );
-      if (bareThere > bare) continue;
+      if (t == told && unsaid(plan, at: s) > bare) continue;
       expect(
         t < told || t == told && c <= shown,
         isTrue,
@@ -318,23 +318,6 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
       }
     }
     return;
-  }
-  // No opening that still shows all of these leaves less unsaid at its ends,
-  // nor as little with a vote more.
-  final kept = [
-    for (final r in everyName)
-      if (whole(top, [r], slack: 0.02) == 1) r,
-  ];
-  for (final s in [for (var s = 0.0; s < most; s += 0.25) s, most]) {
-    if (!wholeNames(s) || whole(s, kept) < kept.length) continue;
-    final bareThere = unsaid(plan, at: s);
-    expect(
-      bareThere > bare || bareThere == bare && whole(s, votes) <= told,
-      isTrue,
-      reason:
-          '$name: at $s it shows ${whole(s, votes)} votes and leaves '
-          '$bareThere unsaid, and it opens at $top with $told and $bare',
-    );
   }
   final you = plan.cards.firstWhere((c) => c.you);
   final yours = you.sealRect == null
@@ -378,19 +361,20 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     final withCut = showing(boxes).isNotEmpty;
     final ways = showing(boxes, uncut: !withCut);
     if (ways.isEmpty || !withCut && !uncut) continue;
-    // A way to show it whole is worse where it hides a name in view here, else
-    // leaves more unsaid at the ends, else shows fewer votes.
+    // A way to show it whole is worse where it hides a hanged card whole here,
+    // shows fewer names or fewer votes, or as many and leaves more unsaid.
     bool worse(double s) {
-      final there = unsaid(plan, at: s);
-      return whole(s, kept) < kept.length ||
-          there > bare ||
-          there == bare && whole(s, votes, slack: 0.02) < told;
+      final there = whole(s, votes, slack: 0.02);
+      return whole(s, cards) < whole(top, cards, slack: 0.02) ||
+          whole(s, friends) < named ||
+          there < told ||
+          there == told && unsaid(plan, at: s) > bare;
     }
 
-    // To say more at an end it need not be whole; there whole cards come before
-    // the air. To a vote more only the air and the eave's cut give way.
+    // For a name, a vote or an edge more it need not be whole; for an edge,
+    // whole cards come before the air.
     final says = ways.any((s) => unsaid(plan, at: s) > bare);
-    if (says && ways.every(worse)) return;
+    if (ways.every(worse)) return;
     final shown = whole(top, all, slack: 0.02);
     final gained = ways.every(
       (s) => worse(s) || says && whole(s, all, slack: 0.02) < shown,
@@ -413,14 +397,135 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     (s) =>
         cutAt(s) &&
         wholeNames(s) &&
-        whole(s, kept) == kept.length &&
-        whole(s, votes) >= told,
+        whole(s, cards) >= whole(top, cards, slack: 0.02) &&
+        whole(s, friends) >= named &&
+        whole(s, votes) >= told &&
+        unsaid(plan, at: s) <= bare,
   );
   expect(
     cut || !cutToo,
     isTrue,
     reason: '$name: opened with no card cut by the eave',
   );
+}
+
+/// Each friend's name as it is set on their card.
+List<Rect> _friends(EndBoardPlan plan) => [
+  for (final c in plan.cards)
+    if (!c.noOne) c.nameSet,
+];
+
+/// [plan], opened at [scroll] instead.
+EndBoardPlan openedAt(EndBoardPlan plan, double scroll) => EndBoardPlan(
+  banner: plan.banner,
+  cards: plan.cards,
+  rows: plan.rows,
+  picks: plan.picks,
+  centre: plan.centre,
+  foot: plan.foot,
+  screen: plan.screen,
+  boardWidth: plan.boardWidth,
+  boardTop: plan.boardTop,
+  viewHeight: plan.viewHeight,
+  boardHeight: plan.boardHeight,
+  scrolls: plan.scrolls,
+  growth: plan.growth,
+  lantern: plan.lantern,
+  light: plan.light,
+  nobodyHanged: plan.nobodyHanged,
+  initialScroll: scroll,
+  fit: plan.fit,
+  refused: plan.refused,
+  nightOnly: plan.nightOnly,
+  nightMore: plan.nightMore,
+);
+
+/// What a board that scrolls may never do, read off its own geometry at every
+/// quarter of a pixel and wherever an edge meets something: hide a card the
+/// vote hanged where another opening shows them all whole; or, against one that
+/// hides no hanged card and no top of the votes on one in view here, show fewer
+/// names on as many whole votes, or the same names on fewer votes, or on as
+/// many and leave more [unsaid]. Fewer votes for more names is no fault.
+void _expectHidesNothingFree(EndBoardPlan plan, String name) {
+  final top = plan.initialScroll;
+  final most = plan.boardHeight - plan.viewHeight;
+  final seen = plan.viewHeight - EndMetrics.lip;
+  List<Rect> whole(double s, List<Rect> boxes, {double slack = 0.01}) => [
+    for (final r in boxes)
+      if (r.top >= s - slack && r.bottom <= s + seen + slack) r,
+  ];
+  final hanged = [
+    for (final c in plan.cards)
+      if (c.hanged) c.leaned,
+  ];
+  final voted = [
+    for (final c in plan.cards)
+      if (c.hanged && !c.pickedByHunter) c.leaned,
+  ];
+  final friends = _friends(plan);
+  final votes = [for (final c in plan.cards) ...c.tags.map((t) => t.rect)];
+  final tops = [
+    for (final c in plan.cards)
+      if (c.hanged && !c.pickedByHunter)
+        for (final r in _firstTagCut(c))
+          Rect.fromLTRB(r.left, r.top, r.right, r.bottom + EndMetrics.clear),
+  ];
+  final scrolls = [
+    for (final s in [
+      for (var s = 0.0; s < most; s += 0.25) s,
+      most,
+      for (final r in [...hanged, ...friends, ...votes, ...tops]) ...[
+        r.top,
+        r.bottom - seen,
+      ],
+    ])
+      if (s >= 0 &&
+          s <= most &&
+          !plan.cards.any(
+            (c) => [s, s + seen].any(
+              (e) => c.nameSet.top < e - 0.01 && c.nameSet.bottom > e + 0.01,
+            ),
+          ))
+        s,
+  ];
+  String said(double s) =>
+      '${whole(s, friends).length} names, ${whole(s, votes).length} votes, '
+      '${whole(s, hanged).length} of ${hanged.length} hanged cards and '
+      '${unsaid(plan, at: s)} unsaid';
+  final cards = whole(top, hanged, slack: 0.02);
+  final named = whole(top, friends, slack: 0.02);
+  final told = whole(top, votes, slack: 0.02).length;
+  final seenTops = whole(top, tops, slack: 0.02);
+  final bare = unsaid(plan);
+  for (final s in scrolls) {
+    final there = whole(s, hanged).toSet();
+    if (there.containsAll(voted) && !cards.toSet().containsAll(voted)) {
+      fail(
+        '$name: at $s it shows ${said(s)}; it opens at $top, a hanged card cut, '
+        'with ${said(top)}',
+      );
+    }
+    if (!there.containsAll(cards) ||
+        !whole(s, tops).toSet().containsAll(seenTops)) {
+      continue;
+    }
+    final names = whole(s, friends).toSet();
+    final whats = whole(s, votes).length;
+    if (whats < told) continue;
+    if (names.length > named.length) {
+      fail(
+        '$name: at $s it shows ${names.length} names, not ${named.length}: '
+        '${said(s)}; it opens at $top with ${said(top)}',
+      );
+    }
+    if (!names.containsAll(named)) continue;
+    if (whats > told || unsaid(plan, at: s) < bare) {
+      fail(
+        '$name: at $s, no name less, it shows ${said(s)}; it opens at $top '
+        'with ${said(top)}',
+      );
+    }
+  }
 }
 
 /// The tag on [c] that hangs highest; null when no one voted for them.
