@@ -1,7 +1,8 @@
 // A friend on a slow line has every emblem of the table, their own included,
 // in the table's first frame: the files are asked for before they are at it
-// (`startArt`). The line here hands over a round of answers at a time: what
-// was asked for (files and requests) before the last round came back.
+// (`startArt`), and never in front of the table's own read. The line here hands
+// over a round of answers at a time: what was asked for (files and requests)
+// before the last round came back.
 
 import 'dart:async';
 
@@ -25,15 +26,16 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
 import '../../../helpers/finger.dart';
 import '../../../helpers/mock_http_client.dart';
+import '../../../helpers/one_browser.dart' show tokenOf;
 import '../../../helpers/real_wait.dart';
 import '../../../helpers/table_setup.dart';
 
 final _art = SkinId.fallback.skin.art;
 final _emblems = {for (final t in TokenId.people) _art.token(t).path: t};
 
-/// The app's pictures over the line: each comes with the next [round], or
-/// with a later one when more than [places] wait (a browser on HTTP/1.1 has
-/// six files on their way at a time, the first asked for first).
+/// The app's pictures, and its list of them, over the line: each comes with the
+/// next [round], or with a later one when more than [places] wait (a browser on
+/// HTTP/1.1 has six files on their way at a time, the first asked for first).
 class _Files extends CachingAssetBundle {
   _Files(this.places);
 
@@ -43,9 +45,9 @@ class _Files extends CachingAssetBundle {
 
   bool get waits => _waiting.isNotEmpty;
 
-  /// The files that came.
-  List<String> round() {
-    final now = _waiting.take(places).toList();
+  /// The files that came: all there is room for, or the first [only].
+  List<String> round({int? only}) {
+    final now = _waiting.take(only ?? places).toList();
     _waiting.removeRange(0, now.length);
     for (final (_, comes) in now) {
       comes.complete();
@@ -55,8 +57,9 @@ class _Files extends CachingAssetBundle {
 
   @override
   Future<ByteData> load(String key) async {
-    if (key.contains('/skins/')) {
-      asked.add(key);
+    final picture = key.contains('/skins/');
+    if (picture) asked.add(key);
+    if (picture || key.startsWith('AssetManifest')) {
       final comes = Completer<void>();
       _waiting.add((key, comes));
       await comes.future;
@@ -257,29 +260,79 @@ void main() {
     await phone.setup.close(tester);
   });
 
-  testWidgets('a reload at the table: every emblem is in its first frame, '
-      'one round after the app opens', (tester) async {
-    final code = _table['code'] as String;
-    // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({
-      '${LastSeat.prefix}${memberId(_table, 'Ben')}:$code': '1',
-    });
-    await restoreLocalSteps();
-    final phone = _Phone();
-    await phone.open(
+  for (final (which, trips) in [('', 1), (', its sign-in run out', 2)]) {
+    testWidgets('a reload at the table$which: no emblem stands in front of '
+        'the table\'s own read, and all are in two rounds after it', (
       tester,
-      lobby: _table,
-      viewer: 'Ben',
-      held: [('GET', '/me/table/'), ('GET', '/lobbies/$code/')],
-    );
-    expect(await phone.toTheTable(tester), 1);
-    final (shown, rows) = _shown(tester);
-    expect(rows, 5);
-    expect(shown, rows, reason: 'empty circles in the table\'s first frame');
-    expect(phone.files.asked.first, _art.streetDoor.path);
-    phone.files.round();
-    await phone.setup.close(tester);
-  });
+    ) async {
+      final code = _table['code'] as String;
+      final ben = memberId(_table, 'Ben');
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({
+        '${LastSeat.prefix}$ben:$code': '1',
+      });
+      await restoreLocalSteps();
+      final phone = _Phone(places: 6);
+      const renewal = ('POST', '/auth/token/refresh/');
+      await phone.open(
+        tester,
+        lobby: _table,
+        viewer: 'Ben',
+        held: [('GET', '/me/table/'), ('GET', '/lobbies/$code/'), renewal],
+        before: (s) {
+          s.http.answer(
+            renewal.$1,
+            renewal.$2,
+            ContractSamples.map('http/auth/token_refreshed'),
+          );
+          if (trips == 2) {
+            s.saved['access_token'] = tokenOf(ben, 'old', ends: DateTime(2020));
+          }
+        },
+      );
+      final table = phone._held.first;
+      Future<void> asked(HeldReplies request) async {
+        for (var i = 0; i < 100 && request.length == 0; i++) {
+          await tester.pump(Duration.zero);
+          if (request.length == 0) {
+            expect(phone.files.askedEmblems, isEmpty, reason: 'in front');
+          }
+        }
+        expect(request.length, 1);
+      }
+
+      if (trips == 2) {
+        final renewed = phone._held.last;
+        await asked(renewed);
+        // As a browser has them: 01's picture, the new sign-in, the list.
+        phone.files.round(only: 1);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(Duration.zero);
+        }
+        expect(phone.files.askedEmblems, isEmpty, reason: 'in front');
+        renewed.release();
+      }
+      await asked(table);
+      await tester.pump(Duration.zero);
+      expect(phone.files.asked.first, _art.streetDoor.path);
+
+      expect(await phone.toTheTable(tester), 1);
+      for (var after = 0; after < 2 && _shown(tester) != (5, 5); after++) {
+        await untilReal(
+          tester,
+          () => phone.files.waits,
+          what: 'the emblems to be asked for',
+        );
+        await phone.round(tester);
+        await tester.pump(Duration.zero);
+      }
+      expect(_shown(tester), (5, 5));
+      while (phone.files.waits) {
+        await phone.round(tester);
+      }
+      await phone.setup.close(tester);
+    });
+  }
 
   testWidgets('a reload in a game asks for no emblem: nothing is ahead of the '
       'player\'s card', (tester) async {
@@ -296,7 +349,11 @@ void main() {
     final rounds = await phone.toTheEnd(tester);
     expect(phone.files.askedEmblems, isEmpty);
     final secrets = phone.files.asked.length - 1;
-    expect(rounds, 1 + (secrets / 6).ceil(), reason: '01\'s picture, then');
+    expect(
+      rounds,
+      2 + (secrets / 6).ceil(),
+      reason: '01\'s picture, the list of pictures, then the secrets\'',
+    );
   });
 
   group('six files at a time, and no time spent on 01:', () {

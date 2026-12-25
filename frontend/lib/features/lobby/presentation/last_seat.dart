@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/storage/device_preferences.dart';
 import '../domain/where_am_i.dart';
 
@@ -38,8 +40,21 @@ abstract final class LastSeat {
     return seat == null || split < 0 ? null : seat.substring(split + 1);
   }
 
-  /// Whether the seat read at start was at a waiting table, for any account.
-  static bool get openedAtTable => _opening != null && openingGame == null;
+  static Completer<void>? _unasked;
+
+  /// On a phone last at a waiting table, until its table has been asked for:
+  /// the pictures the app gets ready wait for it (`startArt`). Null when there
+  /// is nothing to wait for.
+  static Future<void>? get tableUnasked => _unasked?.future;
+
+  /// The table is being asked for: its reads leave in this very task, so
+  /// whoever waited comes in the next one. Also when nobody will ask.
+  static void tableAsked() {
+    final unasked = _unasked;
+    if (unasked == null) return;
+    _unasked = null;
+    Timer.run(unasked.complete);
+  }
 
   /// `/me/table/` named another seat: the opening's head start is over.
   static void letGo() => _opening = null;
@@ -57,6 +72,7 @@ abstract final class LastSeat {
   /// The account is gone or signed out: its seat goes with it.
   static void forgetAccount(DevicePreferences preferences) {
     final had = _kept != null;
+    tableAsked();
     _opening = null;
     _kept = null;
     if (had) _write(preferences, null);
@@ -65,6 +81,7 @@ abstract final class LastSeat {
   static void _reset(String? kept) {
     _opening = kept;
     _kept = kept;
+    _unasked = kept == null || openingGame != null ? null : Completer();
     _writes = Future.value();
   }
 

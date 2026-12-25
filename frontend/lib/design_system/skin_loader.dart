@@ -44,15 +44,23 @@ class SkinLoader {
   /// [soon]: small pictures the screen after the opening draws (a table's
   /// emblems), asked for ahead of the secrets', which nobody needs before a
   /// deal: a line that carries a few files at a time brings the first asked
-  /// for first. With the opening picture when [soonNow]. Not waited for.
+  /// for first. Not waited for.
+  ///
+  /// [before]: what else must be on the line before any of these (a read the
+  /// player waits for), if there is such a thing once the opening picture is in.
   Future<void> prepare(
     Skin skin, {
     CardBack back = CardBack.fallback,
     WerewolfPortrait wolf = WerewolfPortrait.fallback,
     List<(ArtImage, Size)> soon = const [],
-    bool soonNow = false,
+    Future<void>? Function()? before,
   }) async {
-    void ahead() => unawaited(
+    await Future.wait([
+      for (final image in openingArt(skin))
+        _bundle.load(image.path).then((_) {}, onError: (Object _) {}),
+    ]);
+    if (before?.call() case final asked?) await asked;
+    unawaited(
       precacheArt(
         soon,
         devicePixelRatio: _ratio(),
@@ -61,13 +69,6 @@ class SkinLoader {
         together: true,
       ),
     );
-    final opening = Future.wait([
-      for (final image in openingArt(skin))
-        _bundle.load(image.path).then((_) {}, onError: (Object _) {}),
-    ]);
-    if (soonNow) ahead();
-    await opening;
-    if (!soonNow) ahead();
     await precacheArt(
       secretArt(skin, back: back, wolf: wolf),
       devicePixelRatio: _ratio(),

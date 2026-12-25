@@ -7,10 +7,11 @@ import 'art_ahead.dart';
 
 /// The pictures the app gets ready as it opens (`main`, and the tests of a
 /// slow line): 01's, the emblems of the table this phone may soon sit at
-/// ([ArtAhead.table]), then what secrets show. A phone that was at a waiting
-/// table asks for the emblems at once: its table may be the next screen. One
-/// that was in a game asks for none: its card comes first, with that game's
-/// card back, so a restart has it before the table is even named.
+/// ([ArtAhead.table]), then what secrets show. A phone that reopens at a waiting
+/// table asks for the table before any but the first: nothing here stands in
+/// front of that. One that was in a game asks for no emblem: its card comes
+/// first, with that game's card back, so a restart has it before the table is
+/// even named.
 Future<void> startArt({SkinLoader? loader}) {
   final skin = SkinId.fallback.skin;
   return (loader ?? SkinLoader()).prepare(
@@ -20,6 +21,6 @@ Future<void> startArt({SkinLoader? loader}) {
     soon: LastSeat.openingGame == null
         ? ArtAhead.table(skin, practice: false)
         : const [],
-    soonNow: LastSeat.openedAtTable,
+    before: () => LastSeat.tableUnasked,
   );
 }

@@ -49,7 +49,10 @@ void _readLastSeatBeside(Ref ref, AsyncValue<MyTable?> table) {
     AuthAuthenticated(:final user) => user.id,
     _ => null,
   };
-  final seat = user == null ? null : LastSeat.openingFor(user);
+  if (user == null) return;
+  // Signed in: `/me/table/` goes out now, and the lobby's read below.
+  LastSeat.tableAsked();
+  final seat = LastSeat.openingFor(user);
   if (seat == null) return;
   if (table.hasValue && LastSeat.of(table.value) != seat) {
     LastSeat.letGo();
