@@ -29,8 +29,10 @@ import 'table_changes.dart';
 /// - The vote (09): its sigils; the end board the vote warms itself
 ///   (`EndBoardArt.warm`: its art is cut and layered pictures, not only
 ///   `ArtImage`s).
-/// - The deal (04) and every screen before the game: nothing; the start
-///   decodes what a secret shows (`secretArt`).
+/// - The deal (04) and every screen before the game: nothing here. The
+///   sigils on 04's tags the lobby's table (02) decodes as each player sits
+///   down (`NameTag.sigilsOf`); the start decodes what a secret shows
+///   (`secretArt`).
 abstract final class ArtAhead {
   static List<(ArtImage, Size)> of(
     AppScreen screen,

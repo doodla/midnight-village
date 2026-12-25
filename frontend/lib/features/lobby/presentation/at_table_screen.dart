@@ -13,10 +13,12 @@ import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/models/role.dart';
+import '../../../design_system/primitives/art_precache.dart';
 import '../../../design_system/primitives/chips.dart';
 import '../../../design_system/primitives/fanned.dart';
 import '../../../design_system/primitives/fit_line.dart';
 import '../../../design_system/primitives/mood.dart';
+import '../../../design_system/primitives/name_tag.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/paper_card.dart';
@@ -28,6 +30,7 @@ import '../../../design_system/primitives/screen_frame.dart';
 import '../../../design_system/primitives/secondary_button.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../../design_system/primitives/text_action.dart';
+import '../../../design_system/skin/art_set.dart' show TokenId;
 import '../../../design_system/skin/dress.dart';
 import '../../../design_system/skin/ground.dart';
 import '../../../design_system/skin/skin.dart';
@@ -151,6 +154,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         onRetry: () => ref.invalidate(lobbyProvider(code)),
       );
     }
+    _warmTags(lobby, viewer);
     final notifier = ref.read(lobbyProvider(code).notifier);
     final origin = ref.watch(appOriginProvider);
     return AtTableView(
@@ -183,6 +187,33 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       onLeave: () => _leaveTable(code),
       onGoHome: () => ref.invalidate(myTableProvider),
     );
+  }
+
+  /// The other players whose sigils the deal's tags find decoded.
+  var _warm = <TokenId>{};
+
+  /// The deal puts everyone's tag on 04 at once: each sigil is decoded as its
+  /// player sits down, at the size a tag draws it, one a frame.
+  void _warmTags(LobbyState lobby, int viewer) {
+    final seated = {
+      for (final player in lobby.players)
+        if (player.id != viewer) ?player.token,
+    };
+    final come = seated.difference(_warm);
+    _warm = seated;
+    if (come.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        precacheArt(
+          NameTag.sigilsOf(context.skin, come),
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          bundle: DefaultAssetBundle.of(context),
+          paced: true,
+          stop: () => !mounted,
+        ),
+      );
+    });
   }
 
   /// A tap that was lost is being sent again by itself (the line is back):

@@ -89,6 +89,14 @@ class NameTag extends StatelessWidget {
   /// (`ArtAhead`).
   static const sigilArt = 40.0;
 
+  /// What the tags of [tokens]' players draw, to decode ahead of them
+  /// (`precacheArt`).
+  static List<(ArtImage, Size)> sigilsOf(Skin skin, Iterable<TokenId> tokens) =>
+      [
+        for (final token in tokens)
+          (skin.art.token(token), const Size.square(sigilArt)),
+      ];
+
   static double heightOf(double size) => (size * _tall).ceilToDouble();
 
   static double _wordSize(double size) =>
