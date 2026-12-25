@@ -30,8 +30,8 @@ privacy cases (`backend/tests/README.md`).
 and privacy jobs. Marked ready, it runs them all, and so does each push from then on. GitHub counts a
 skipped required check as passed, so a job a draft leaves out has another name there
 (`tool/github_checks.py`, `NOT_ON_A_DRAFT`), and "Backend Checks" and "Widget Tests" are red: "draft: full round not
-run". A push in the same second as "ready" can leave a ready pull request red with no full round: back to
-draft and ready again. `test_drafts.py` holds this.
+run". A push in the same second as "ready", or an old draft's run started again (it stays a draft's), leaves
+a ready pull request red with no full round: back to draft and ready again. `test_drafts.py` holds this.
 
 Every job gets `just` from one shared step (`.github/actions/install-just`):
 one version, and a failed download is tried again. The Android build's tools come from
