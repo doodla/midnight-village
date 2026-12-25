@@ -34,8 +34,8 @@ commit.
   deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
   A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
-  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
-  (section 8); a tap's answer carries what was stored. A phone reads `/me/`
+  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens,
+  with the results once the game is over (section 8); a tap's answer carries what was stored. A phone reads `/me/`
   only when what it holds is behind what it hears.
 
 ## 2. Tables (core)
@@ -87,7 +87,7 @@ shows no number. `Server-Now` never says how long the work took, so it tells not
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
 nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); the one a phone coming back is sent
-(section 8, `at`) also goes through the same look-up and the same refusals (`me.read_me`).
+(section 8, `at`) also goes through the same look-up and the same refusals (`me.read`).
 
 ## 5. The night
 
@@ -176,9 +176,15 @@ socket alone, and is a message it knows already.
 
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
-| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now |
+| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
 | game | `none`: no game loaded | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
+
+**At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
+`GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
+say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
+nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
 start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.

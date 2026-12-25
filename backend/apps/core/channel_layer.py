@@ -172,7 +172,19 @@ class Patience:
         self._silent_until = 0.0
 
 
+# A second script (with its keys and arguments) to go along with these messages, or None.
+Rider = Callable[
+    [list[tuple[str, dict[str, Any]]], str], tuple[str, list[str], list[Any]] | None
+]
+
+
 class BatchingRedisChannelLayer(RedisChannelLayer):
+    # Asked with every batch and the layer's prefix: its script goes in the SAME round
+    # trip as the reading of who listens, so also when nobody does. An error of its own
+    # never reaches the messages (``apps.observe.diary``, set by that app as it starts).
+    rider: Rider | None = None
+    _ride_told = False
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._patience = Patience()
@@ -201,7 +213,7 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         groups = list(dict.fromkeys(group for group, _ in messages))
         for group in groups:
             self.require_valid_group_name(group)  # raises TypeError when not
-        members = await self._members(groups)
+        members = await self._members(groups, self._ride(messages))
 
         now = time.time()
         scores = _next_scores(len(messages), now)
@@ -223,7 +235,27 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
             *(self._push(shard, batch, cutoff) for shard, batch in pushes.items())
         )
 
-    async def _members(self, groups: list[str]) -> dict[str, list[str]]:
+    def _ride(
+        self, messages: list[tuple[str, dict[str, Any]]]
+    ) -> tuple[str, list[str], list[Any]] | None:
+        rider = type(self).rider
+        if rider is None:
+            return None
+        try:
+            return rider(messages, self.prefix)
+        except Exception:
+            self._tell_once("Nothing rides with these messages", exc_info=True)
+            return None
+
+    def _tell_once(self, what: str, *args: Any, **kwargs: Any) -> None:
+        """A rider that fails does so with every batch: one line in the logs."""
+        if not self._ride_told:
+            self._ride_told = True
+            logger.warning(what, *args, **kwargs)
+
+    async def _members(
+        self, groups: list[str], rides: tuple[str, list[str], list[Any]] | None
+    ) -> dict[str, list[str]]:
         """Every group's channels (expired members dropped first), one pipeline per
         shard holding groups."""
         by_shard: dict[int, list[str]] = collections.defaultdict(list)
@@ -238,7 +270,17 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
                 key = self._group_key(name)
                 pipe.zremrangebyscore(key, min=0, max=expired)
                 pipe.zrange(key, 0, -1)
-            replies = await pipe.execute()
+            if rides is None or shard:
+                replies = await pipe.execute()
+            else:
+                script, its_keys, its_args = rides
+                pipe.eval(script, len(its_keys), *its_keys, *its_args)
+                *replies, rode = await pipe.execute(raise_on_error=False)
+                for reply in replies:
+                    if isinstance(reply, Exception):
+                        raise reply
+                if isinstance(rode, Exception):
+                    self._tell_once("What rode with the messages failed: %s", rode)
             for index, name in enumerate(names):
                 members[name] = [c.decode("utf8") for c in replies[2 * index + 1]]
 

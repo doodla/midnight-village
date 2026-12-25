@@ -212,6 +212,18 @@ void main() {
     });
   });
 
+  test('a new name for the same player stops nothing and sends nothing '
+      'more', () {
+    onSendingsPhone((phone) {
+      phone.leave();
+      (phone.container.read(authProvider.notifier) as TurnedAccount).rename(
+        'Anna',
+      );
+      phone.pass(20);
+      expect(phone.leaves, [0, 1, 3, 7, 15]);
+    });
+  });
+
   group('a Leave with no answer stops', () {
     void lostThen(void Function(SendingsPhone phone) happens) =>
         onSendingsPhone((phone) {
