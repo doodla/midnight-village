@@ -63,7 +63,7 @@ void main() {
       'after a reload', (tester) async {
     var s = await _opened(tester);
     await _settings(tester, s);
-    expect(find.byType(SettingRow).first.evaluate(), _row.evaluate());
+    expect(find.byType(SettingRow).at(1).evaluate(), _row.evaluate());
     _bothShow(tester, on: false);
 
     await pressLikeAFinger(tester, _row);
@@ -108,7 +108,7 @@ void main() {
       await s.settle(tester);
       await pressLikeAFinger(tester, find.byType(SettingsOpener));
       await s.settle(tester);
-      expect(find.byType(SettingRow).first.evaluate(), _row.evaluate());
+      expect(find.byType(SettingRow).at(1).evaluate(), _row.evaluate());
       expect(tester.widget<SettingRow>(_row).on, isFalse);
 
       await pressLikeAFinger(tester, _row);

@@ -8,8 +8,8 @@ import 'package:flutter/painting.dart';
 /// first-time play spec): headings 26 to 36, the one clock 40, counts 28, anything a player reads to act 16 to 24 (body 16 to 17),
 /// and captions under cards and tokens 14. No capitals tracked as labels.
 /// Nothing larger but one hero line per screen, which follows its mock:
-/// [heroTitle] (Join), [heroCode] (the table code), [heroVerdict] (who dies)
-/// [heroWinner] (who won) and [heroRole] (the role on a held face). `test/design_system/skin/
+/// [heroTitle] (Join), [heroCode] (the table code), [heroCodeLarge] (the same, on a page of its
+/// own), [heroVerdict] (who dies), [heroWinner] (who won) and [heroRole] (the role on a held face). `test/design_system/skin/
 /// skin_contract_test.dart` holds every skin to it, and the screen gallery
 /// fails a player screen whose text is drawn below the floor.
 @immutable
@@ -17,6 +17,7 @@ class SkinType {
   const SkinType({
     required this.heroTitle,
     required this.heroCode,
+    required this.heroCodeLarge,
     required this.heroVerdict,
     required this.heroWinner,
     required this.heroRole,
@@ -48,6 +49,9 @@ class SkinType {
 
   /// Hero: the table code, read aloud across the table (S02).
   final TextStyle heroCode;
+
+  /// Hero: the table code on a page of its own, held up across the table.
+  final TextStyle heroCodeLarge;
 
   /// Hero: who dies ("Dev dies.", S10).
   final TextStyle heroVerdict;
@@ -126,6 +130,7 @@ class SkinType {
   Map<String, TextStyle> get roles => {
     'heroTitle': heroTitle,
     'heroCode': heroCode,
+    'heroCodeLarge': heroCodeLarge,
     'heroVerdict': heroVerdict,
     'heroWinner': heroWinner,
     'heroRole': heroRole,

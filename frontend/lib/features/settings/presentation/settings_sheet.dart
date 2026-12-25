@@ -6,25 +6,42 @@ import '../../../core/host/vibration.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/haptics.dart';
 import '../../../design_system/feel/sounds.dart';
+import '../../../design_system/feel/press.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/paper_card.dart';
+import '../../../design_system/primitives/qr_picture.dart';
 import '../../../design_system/primitives/setting_row.dart';
 import '../../../design_system/primitives/sound_switch.dart';
+import '../../../design_system/skin/skin.dart';
 import '../phone_settings.dart';
 
 /// This phone's settings, one row each. A row is there only where it does
 /// something on this phone; a new setting is one more row here. [atTable]: a
-/// phone sounds at a table and nowhere else.
+/// phone sounds at a table and nowhere else. [onShowCode] opens the table's
+/// code; null where there is none.
 List<Widget> settingRows(
   BuildContext context,
   WidgetRef ref, {
   required bool atTable,
+  VoidCallback? onShowCode,
 }) {
   final set = ref.watch(phoneSettingsProvider);
   final store = ref.read(phoneSettingsProvider.notifier);
   final moves = !MediaQuery.disableAnimationsOf(context);
   final app = ref.watch(appDownloadProvider);
   return [
+    if (onShowCode != null)
+      SettingRow(
+        label: SettingsCopy.showCode,
+        onTap: onShowCode,
+        control: (press) => PressFade(
+          press: press,
+          to: context.skin.dimmed,
+          child: Builder(
+            builder: (context) => CodeGlyph(color: context.ground.text),
+          ),
+        ),
+      ),
     if (Sounds.available && atTable)
       ValueListenableBuilder(
         valueListenable: Sounds.on,

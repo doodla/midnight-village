@@ -71,6 +71,8 @@ enum _Kind {
   hero(28, 36),
   // The role's name on your own card, read across the table.
   heroRole(46, 46),
+  // The table's code on a page of its own, read across the table.
+  heroAcross(40, 40),
   display(28, 28),
   // A screen's question.
   question(24, 24),
@@ -98,6 +100,7 @@ enum _Kind {
 const _kinds = {
   'heroTitle': _Kind.hero,
   'heroCode': _Kind.hero,
+  'heroCodeLarge': _Kind.heroAcross,
   'heroVerdict': _Kind.hero,
   'heroWinner': _Kind.hero,
   'heroRole': _Kind.heroRole,

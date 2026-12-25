@@ -60,6 +60,63 @@ class QrPicture extends StatelessWidget {
   }
 }
 
+/// The sign of a table's code: a small code picture, three finder squares and
+/// dots. With no corners round it: those are `ScanGlyph`'s, and mean "open the
+/// camera".
+class CodeGlyph extends StatelessWidget {
+  const CodeGlyph({super.key, required this.color, this.size = 28});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Drawn(
+    DrawnKind.qrCode,
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: _CodeGlyphPainter(color),
+    ),
+  );
+}
+
+class _CodeGlyphPainter extends CustomPainter {
+  const _CodeGlyphPainter(this.color);
+
+  final Color color;
+
+  /// The sign's side in dots of the code.
+  static const _side = 14;
+
+  static const _finders = [(0, 0), (8, 0), (0, 8)];
+  static const _dots = [(8, 8), (12, 8), (10, 10), (8, 12), (12, 12)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / _side;
+    final fill = Paint()..color = color;
+    Rect square(int x, int y, int side) =>
+        Rect.fromLTWH(x * unit, y * unit, side * unit, side * unit);
+    for (final (x, y) in _finders) {
+      canvas
+        ..drawDRRect(
+          RRect.fromRectAndRadius(square(x, y, 6), Radius.circular(unit)),
+          RRect.fromRectAndRadius(
+            square(x + 1, y + 1, 4),
+            Radius.circular(unit / 2),
+          ),
+          fill,
+        )
+        ..drawRect(square(x + 2, y + 2, 2), fill);
+    }
+    for (final (x, y) in _dots) {
+      canvas.drawRect(square(x, y, 2), fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CodeGlyphPainter old) => old.color != color;
+}
+
 class _QrPainter extends CustomPainter {
   _QrPainter(this.image, {required this.ink});
 

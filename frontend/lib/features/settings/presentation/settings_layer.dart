@@ -45,6 +45,7 @@ class SettingsLayer extends ConsumerStatefulWidget {
     this.offered = true,
     this.openDay = false,
     required this.atTable,
+    this.codePage,
     required this.child,
   });
 
@@ -58,6 +59,10 @@ class SettingsLayer extends ConsumerStatefulWidget {
 
   /// Whether the screen under it is a table's, where "Sound" does something.
   final bool atTable;
+
+  /// The page "Show the code" opens, which calls what it is given to close;
+  /// null, or none given: no such row. Asked for only while the sheet is open.
+  final Widget? Function(WidgetRef ref, VoidCallback onClose)? codePage;
   final Widget child;
 
   @override
@@ -65,11 +70,19 @@ class SettingsLayer extends ConsumerStatefulWidget {
 }
 
 class _SettingsLayerState extends ConsumerState<SettingsLayer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _cog = GlobalKey();
   late final _rise = AnimationController(vsync: this)
     ..addStatusListener((_) => setState(() {}));
   var _open = false;
+
+  /// The page over the sheet, as it was when its row was tapped, until it is
+  /// out of sight. It has the whole phone; the settings close with it.
+  Widget? _page;
+  late final _pageIn = AnimationController(vsync: this)
+    ..addStatusListener((status) {
+      if (status.isDismissed) setState(() => _page = null);
+    });
 
   /// Runs while a tap may still be the second of the two that closed it.
   Timer? _closing;
@@ -100,7 +113,15 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
       _rise.forward();
       return;
     }
-    _rise.reverse();
+    if (_page == null) {
+      _rise.reverse();
+    } else {
+      // What comes back under the page is the game, not the sheet.
+      _rise.value = 0;
+      _pageIn
+        ..duration = Motion.within(context, Motion.quick)
+        ..reverse();
+    }
     _closedAt = _touch;
     _closing = Timer(kDoubleTapTimeout, () => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => _readCogNext());
@@ -126,6 +147,20 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     if (_open) _toggle();
   }
 
+  void _showPage(Widget page) {
+    if (!_open || _page != null) return;
+    setState(() => _page = page);
+    _pageIn
+      ..duration = Motion.within(context, Motion.quick)
+      ..forward();
+  }
+
+  @override
+  void didUpdateWidget(SettingsLayer old) {
+    super.didUpdateWidget(old);
+    if (_page != null && widget.codePage == null) _close();
+  }
+
   /// A screen reader goes on from the cog, where it was.
   void _readCogNext() => _cog.currentContext
       ?.findRenderObject()
@@ -135,6 +170,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   void dispose() {
     _closing?.cancel();
     _rise.dispose();
+    _pageIn.dispose();
     super.dispose();
   }
 
@@ -192,6 +228,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final sheetTop =
         math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
     final cogInSight = _open || !_faces.any;
+    final code = _open ? widget.codePage?.call(ref, _close) : null;
+    final page = _page;
     final layer = Stack(
       fit: StackFit.expand,
       children: [
@@ -240,6 +278,9 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
                               context,
                               ref,
                               atTable: widget.atTable,
+                              onShowCode: code == null
+                                  ? null
+                                  : () => _showPage(code),
                             ),
                             room: screen.height - sheetFoot - sheetTop,
                           ),
@@ -278,6 +319,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
               ),
             ),
           ),
+        if (page != null) _whole(page),
         if (_closedAt case final at? when _closing?.isActive ?? false)
           Positioned.fromRect(
             rect: Rect.fromCircle(center: at, radius: Sizes.finger),
@@ -300,6 +342,28 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
       child: layer,
     );
   }
+
+  /// All of the phone: nothing under it is seen, heard or touched, and no touch
+  /// goes through it on its way out.
+  Widget _whole(Widget page) => BlockSemantics(
+    blocking: _open,
+    child: ExcludeSemantics(
+      excluding: !_open,
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: SettingsCopy.showCode,
+        onDismiss: _close,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: FadeTransition(opacity: _pageIn, child: page),
+        ),
+      ),
+    ),
+  );
 
   /// The sheet comes up from the board's lower beam, and a touch on its bare
   /// paper is not one beside it.

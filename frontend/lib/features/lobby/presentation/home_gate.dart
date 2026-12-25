@@ -14,6 +14,7 @@ import '../../settings/presentation/settings_layer.dart';
 import 'door_screen.dart';
 import 'join_flow.dart';
 import 'join_screen.dart';
+import 'table_code.dart';
 import 'where_am_i_provider.dart';
 
 /// The app's home (`/`, and `/join/<code>` from a table's link): signed in,
@@ -61,6 +62,7 @@ class HomeGate extends ConsumerWidget {
       child: SettingsLayer(
         offered: place != 'opening',
         atTable: place is AppScreen,
+        codePage: place is AppScreen ? tableCodePage : null,
         openDay: switch (place) {
           'opening' || AppScreen.yourCard || AppScreen.nightBoard => false,
           _ => true,

@@ -1,7 +1,8 @@
 # This phone's settings (`frontend/lib/features/settings`)
 
 A cog at the bottom left of every screen opens a sheet of paper with what this phone is set to. It is the
-phone's, never the table's or the game's: nothing here is sent, and nothing of the game is shown.
+phone's, never the table's or the game's: nothing here is sent, and nothing of the game is shown. At a
+table its first row opens the table's code, for a friend who comes late.
 
 | Part | File |
 |---|---|
@@ -12,6 +13,7 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
 | The one place vibration is decided | `Haptics` in `frontend/lib/design_system/feel/haptics.dart`; which phones can, `frontend/lib/core/host/vibration.dart` |
 | The cog and the sheet over every screen | `frontend/lib/features/settings/presentation/settings_layer.dart`, put round the screens once, in `HomeGate` |
 | The cog itself | `frontend/lib/features/settings/presentation/settings_opener.dart`: one piece, so it can move |
+| "Show the code" | the page, `frontend/lib/features/lobby/presentation/show_code_page.dart`; whose code, and what the table does under it, `table_code.dart` beside it; given to the layer by `HomeGate` (`SettingsLayer.codePage`) |
 | The rows | `settingRows` in `frontend/lib/features/settings/presentation/settings_sheet.dart` |
 
 - **A new setting is one more row in `settingRows`**, there only where it does something on this phone.
@@ -20,6 +22,11 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
   (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
+- **"Show the code" has the whole phone** and is the layer's too, no route. Closing it closes the settings: the sheet is not
+  seen again. It goes by itself when the table is no longer this phone's.
+- **Its slip, "The game is moving on", follows `TableStage` alone**: the table's game and the server's place in it, the same on every
+  phone. Never let it hear of a turn, a card or a tap: a slip on one phone and not the next would say whose turn it is.
+- **It asks for nothing and times nothing**: left open for hours it is as quiet as the screen under it.
 - **A double tap that closes it does nothing more**: for a double tap's length (300 ms) a tap where the closing one fell does
   nothing. A tap elsewhere and any hold on the board count at once.
 - **What a screen draws over itself is under the sheet too** (a held face, a night result, the card flying to 06): the screens have an

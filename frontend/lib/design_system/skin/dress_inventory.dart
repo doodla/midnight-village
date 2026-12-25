@@ -248,7 +248,7 @@ const inventory = <PartEntry>[
     paper: 'the same line, its action plain serif words',
   ),
   PartEntry(
-    'QrPicture',
+    'QrPicture / CodeGlyph',
     'primitives/qr_picture.dart',
     plain: 'the code in the ground\'s ink',
     paper:

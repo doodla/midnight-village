@@ -299,6 +299,13 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Who was hanged and whether you won; `docs/specs/frontend/end-board.md` wins for this screen.
 - Pass: host says `EndCopy.playAgain`; guest says "Mark Play again, or Leave"; every phone sees who is marked.
 
+**Show the code** (the first row of the settings' sheet, on every screen of a table)
+- A friend who comes late scans the table's code from any phone, also in the middle of a game: a page with the picture, the
+  code and Close, and nothing of the game or of this player's card. Closed, the game is there and the settings are closed.
+- When the table's stage changes under it, `SettingsCopy.movingOn` comes on every phone at the same moment, whoever's turn
+  it is, and stays until the page is closed.
+- Pass: "Scan it, or type the code."
+
 ### Banners and errors (6 words maximum each)
 
 A refusal is one quiet line of the server's reason (`BannerCopy`). Where nothing the player did was wrong there are

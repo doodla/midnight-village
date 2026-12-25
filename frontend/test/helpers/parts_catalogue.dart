@@ -415,10 +415,19 @@ final List<PartSample> partsCatalogue = [
     ),
   ),
   PartSample(
-    'QrPicture',
+    'QrPicture / CodeGlyph',
     PartState.rest,
     (c) => PaperCard(
       child: QrPicture(data: 'https://midnight.example/join/ABCDEF', side: 100),
+    ),
+  ),
+  PartSample(
+    'QrPicture / CodeGlyph',
+    PartState.rest,
+    (c) => PaperCard(
+      child: Builder(
+        builder: (context) => CodeGlyph(color: context.ground.text),
+      ),
     ),
   ),
   const PartSample('SkinField', PartState.rest, _field),

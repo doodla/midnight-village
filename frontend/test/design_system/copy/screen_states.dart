@@ -546,11 +546,18 @@ final screens = <String, Screen>{
     states: {
       'over the talk': [
         headline(TalkCopy.headline),
+        text(SettingsCopy.showCode),
         text(SettingsCopy.sound),
         text(SettingsCopy.vibration),
         text(SettingsCopy.lessMovement),
         text(SettingsCopy.androidApp),
         button(SettingsCopy.get),
+        button(RoleSheetCopy.close),
+      ],
+      // A page of its own: the picture, the code, and the slip once the table
+      // is at another stage.
+      'the code shown, the table going on': [
+        text(SettingsCopy.movingOn),
         button(RoleSheetCopy.close),
       ],
     },

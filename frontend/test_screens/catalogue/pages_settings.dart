@@ -2,7 +2,8 @@ part of '../screen_catalogue.dart';
 
 /// This phone's settings open over a screen (`SettingsLayer`): each kind of
 /// board it stands on, the most rows (an Android phone's browser), and the
-/// largest text.
+/// largest text; and the table's code it opens, at rest and once the table has
+/// gone on.
 final _pagesSettings = <ScreenEntry>[
   for (final (id, pump, scale) in <(String, _Pump, double)>[
     ('01-join-settings', pumpJoinAndroidWeb, 1),
@@ -27,6 +28,19 @@ final _pagesSettings = <ScreenEntry>[
         scale: scale,
       ),
     }),
+  for (final (id, movesOn, scale) in [
+    ('settings-code', false, 1.0),
+    ('settings-code-x2', false, 2.0),
+    ('settings-code-moving', true, 1.0),
+    ('settings-code-moving-x2', true, 2.0),
+  ])
+    ..._rebuilt(id, null, {
+      '': _NoMain(
+        _sheet,
+        (tester) => _codeShown(tester, movesOn: movesOn),
+        scale: scale,
+      ),
+    }),
 ];
 
 Future<void> _pumpEndHost(WidgetTester tester) =>
@@ -38,6 +52,18 @@ Future<void> _openSettings(WidgetTester tester, _Pump pump) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
+}
+
+Future<void> _codeShown(WidgetTester tester, {required bool movesOn}) async {
+  late final ShellSetup setup;
+  await _openSettings(tester, (t) async => setup = await pumpNightBoard(t));
+  await pressLikeAFinger(tester, find.text(SettingsCopy.showCode));
+  await setup.settle(tester);
+  if (!movesOn) return;
+  setup
+    ..answerMe(recordedMe('me_discussion_choose_seer'))
+    ..resume();
+  await setup.settle(tester);
 }
 
 Future<void> _soundOn(WidgetTester tester, _Pump pump) async {
