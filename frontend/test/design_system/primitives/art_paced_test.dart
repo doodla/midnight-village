@@ -66,6 +66,19 @@ class _Later extends CachingAssetBundle {
     asked.add(key);
     return come.putIfAbsent(key, Completer.new).future;
   }
+
+  /// The app's asset list cannot be read, the first time.
+  bool listLost = false;
+
+  @override
+  Future<T> loadStructuredBinaryData<T>(
+    String key,
+    FutureOr<T> Function(ByteData data) parser,
+  ) {
+    if (!listLost) return super.loadStructuredBinaryData(key, parser);
+    listLost = false;
+    return Future.error(FlutterError('lost: $key'));
+  }
 }
 
 void main() {
@@ -170,5 +183,34 @@ void main() {
     final frames = {for (final (_, frame) in decoded) frame};
     expect(frames, hasLength(emblems.length), reason: 'two in one frame');
     expect(files.asked, hasLength(emblems.length));
+  });
+
+  testWidgets('files asked for at once: an asset list that cannot be read '
+      'costs one picture, not those after it', (tester) async {
+    final art = SkinId.fallback.skin.art;
+    final emblems = [for (final token in TokenId.people) art.token(token)];
+    final files = _Later()..listLost = true;
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    await tester.pumpWidget(const SizedBox());
+
+    var decoded = 0;
+    debugPacedDecode = (_) => decoded++;
+    addTearDown(() => debugPacedDecode = null);
+    var done = false;
+    precacheArt(
+      [for (final emblem in emblems) (emblem, const Size.square(26))],
+      devicePixelRatio: 3,
+      bundle: LoadOnceBundle(files),
+      paced: true,
+      together: true,
+    ).whenComplete(() => done = true).ignore();
+    for (final emblem in emblems) {
+      final bytes = await tester.runAsync(() => rootBundle.load(emblem.path));
+      files.come[emblem.path]!.complete(bytes);
+    }
+    await untilReal(tester, () => done, what: 'the run to end');
+    expect(decoded, emblems.length - 1);
   });
 }

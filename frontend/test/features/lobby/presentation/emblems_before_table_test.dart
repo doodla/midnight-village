@@ -100,15 +100,33 @@ class _Phone {
           _held.add(s.http.hold(method: method, path: path));
         }
         before?.call(s);
+        start(tester);
       },
     );
+    await tester.pump(Duration.zero);
+  }
+
+  /// The art's start, before the first frame, as in `main`.
+  void start(WidgetTester tester) {
     final ratio = tester.view.devicePixelRatio;
     unawaited(
       startArt(
         loader: SkinLoader(bundle: bundle, devicePixelRatio: () => ratio),
       ).whenComplete(() => started = true),
     );
-    await tester.pump(Duration.zero);
+  }
+
+  /// Rounds until all the start asks for is in.
+  Future<int> toTheEnd(WidgetTester tester) async {
+    for (var rounds = 0; ; rounds++) {
+      await untilReal(
+        tester,
+        () => started || files.waits,
+        what: 'the start to go on',
+      );
+      if (started && !files.waits) return rounds;
+      await round(tester);
+    }
   }
 
   bool get asks => _held.any((replies) => replies.length > 0);
@@ -218,14 +236,7 @@ void main() {
       'frame, their own too', (tester) async {
     final phone = await _ben(tester);
     // While they type, everything the start asks for comes.
-    while (!phone.started || phone.files.waits) {
-      await untilReal(
-        tester,
-        () => phone.started || phone.files.waits,
-        what: 'the start to go on',
-      );
-      await phone.round(tester);
-    }
+    await phone.toTheEnd(tester);
     expect(phone.files.asked.first, _art.streetDoor.path);
 
     await _joins(tester, phone);
@@ -268,6 +279,24 @@ void main() {
     expect(phone.files.asked.first, _art.streetDoor.path);
     phone.files.round();
     await phone.setup.close(tester);
+  });
+
+  testWidgets('a reload in a game asks for no emblem: nothing is ahead of the '
+      'player\'s card', (tester) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({
+      '${LastSeat.prefix}1:$_code|7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f': '1',
+    });
+    await restoreLocalSteps();
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    await tester.pumpWidget(const SizedBox());
+    final phone = _Phone(places: 6)..start(tester);
+    final rounds = await phone.toTheEnd(tester);
+    expect(phone.files.askedEmblems, isEmpty);
+    final secrets = phone.files.asked.length - 1;
+    expect(rounds, 1 + (secrets / 6).ceil(), reason: '01\'s picture, then');
   });
 
   group('six files at a time, and no time spent on 01:', () {

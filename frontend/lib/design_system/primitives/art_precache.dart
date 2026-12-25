@@ -215,7 +215,12 @@ Future<void> _asTheyCome(
   var turn = Future<void>.value();
   Future<void> decode(ImageProvider provider, String path) async {
     if (stop()) return;
-    final key = await provider.obtainKey(config);
+    final Object key;
+    try {
+      key = await provider.obtainKey(config);
+    } on Object {
+      return;
+    }
     final status = PaintingBinding.instance.imageCache.statusForKey(key);
     if (status.tracked && !status.pending) return;
     debugPacedDecode?.call(key);

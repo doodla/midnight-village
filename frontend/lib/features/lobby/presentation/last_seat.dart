@@ -30,9 +30,8 @@ abstract final class LastSeat {
   }
 
   /// The game of the seat read at start, if it was in one, for any account:
-  /// only to decode that game's card back before the first frame
-  /// (`SkinLoader`), so a restart in a game never shows a card without it.
-  /// Nothing reads it for anything else.
+  /// only for which pictures the start gets ready, and in what order
+  /// (`startArt`), so a restart in a game never shows a card without its back.
   static String? get openingGame {
     final seat = _opening;
     final split = seat?.indexOf('|') ?? -1;

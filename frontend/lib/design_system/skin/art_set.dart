@@ -367,6 +367,14 @@ class _DecodedOnce extends ResizeImage {
   const _DecodedOnce(super.imageProvider, int width)
     : super(width: width, allowUpscaling: false);
 
+  /// [ResizeImage] drops the error of an asset list that cannot be read: its
+  /// key never comes, and whoever waits for it waits for ever. Here it fails.
+  @override
+  Future<ResizeImageKey> obtainKey(ImageConfiguration configuration) =>
+      imageProvider
+          .obtainKey(configuration)
+          .then((_) => super.obtainKey(configuration));
+
   @override
   ImageStreamCompleter loadImage(
     ResizeImageKey key,

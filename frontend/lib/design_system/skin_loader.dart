@@ -11,7 +11,8 @@ import 'skin/skin.dart';
 
 /// Gets a skin ready to draw before anything is drawn in it: first the
 /// bytes of the picture the app opens on (`openingArt`: 01's village, which
-/// the opening wait shows too; 01 decodes it), then the art its secrets show
+/// the opening wait shows too; 01 decodes it), then the small pictures the
+/// next screen may draw (a table's emblems), then the art its secrets show
 /// (`secretArt`), decoded. The app does this at start, so the first screen's
 /// picture does not queue behind the secrets' and no hold shows an empty
 /// card.
