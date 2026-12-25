@@ -104,16 +104,23 @@ void main() {
       });
     }
 
-    for (final after in [50, 150]) {
-      testWidgets('Play again answered late, a second press $after ms after '
-          'the lobby is there starts no game$how', (tester) async {
+    for (final (answered, after) in [
+      for (final answered in [300, 400, 700]) ...[
+        (answered, 0),
+        (answered, 150),
+      ],
+    ]) {
+      testWidgets('Play again answered after $answered ms, a second press '
+          '$after ms after the lobby is there starts no game$how', (
+        tester,
+      ) async {
         final (s, at) = await _atTheEnd(tester, viewer: 'Ana', still: still);
         final answer = s.http.hold(
           method: 'POST',
           path: '/lobbies/${s.me['lobby_code']}/play-again/',
         );
         await pressAtLikeAFinger(tester, at);
-        await tester.pump(_ms * 700);
+        await tester.pump(_ms * answered);
         _backAtTheTable(s, host: true);
         answer.releaseAll();
         await _toTheLobby(tester);
