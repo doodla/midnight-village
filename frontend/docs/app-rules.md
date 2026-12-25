@@ -77,6 +77,8 @@ touch the thing its rule is about.
   installed app) never looks. A new place that shows a screen or starts a request must not break
   the rule: a screen is an `AppScreen` or one of `HomeGate`'s names, a write goes through
   `playerRequest`.
+- **A screen reader switched on after a field has opened starts the page once more per tab** (`frontend/lib/core/web/reader_start.dart`): Flutter
+  picks the field it hears once, so in Safari the typing was lost. Never during a game or with a request on its way.
 - **A file removed or renamed in `frontend/assets` needs a retired copy or a dated reason**: it fails `asset_release_test.dart` (compared with the
   bundle at the main branch (origin/main), else `frontend/tool/release_assets.json`) until it is an `ArtSet.retired` copy or
   a dated `removedOnPurpose` line in `frontend/tool/release_assets.json`; `just record-assets` refuses
@@ -121,9 +123,10 @@ touch the thing its rule is about.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
-- **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
+- **Secrets show on a tap or a hold, for a moment, then cover again (`HoldToReveal`, `HeldFace`); nothing vibrates on a card**
+  (owner, 24 December 2026). What a player expects, as what their own night just told them, may open by itself.
   Art for secrets is precached at start so a reveal fetches nothing.
-  "My night" on 08 is held too, and shows on the board, from its top, only while held.
+  "My night" on 08 does so on the board, from its top.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
   at the touch point, and opened from a context under the screen's `ScreenFrame` (asserted), so it is dressed and lit as its screen is
