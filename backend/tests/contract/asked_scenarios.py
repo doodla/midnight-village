@@ -1,11 +1,12 @@
-"""A late, lost request refused because a newer tap already got there (issue #16).
+"""A late, lost request refused because a newer tap already got there (issue #16),
+or because the table has dealt since (``after_game``).
 
 One three-player table made the way the app makes it, recorded after every other
 table (``record_all`` calls it last), so no earlier sample's ids, codes or clocks
 move. Each refusal is a request carrying ``asked`` (the phone's tap time) older
 than a tap of the same phone the server already applied: the settings PATCH,
-ready in the talk, and a vote pick. Each answers ``409 stale_request`` and changes
-nothing.
+ready in the talk, and a vote pick. Each answers ``409 stale_request``. Then a Leave
+and a Play again tapped before the deal: ``409 game_dealt``. None changes anything.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from .scenarios import (
     CREATE,
     GAME_READY,
     LOBBY,
+    PLAY_AGAIN,
+    UNKNOWN_GAME,
     VOTE,
     _choose_night,
     _deal_table,
@@ -84,4 +87,25 @@ def asked_table(run: Recording) -> None:
         status=409,
         about="A pick tapped before a newer pick already applied: the newer pick "
         "stays.",
+    )
+    t.record(
+        "lobby/leave_game_dealt",
+        "POST",
+        "Cleo",
+        "/lobbies/{code}/leave/",
+        {"after_game": None},
+        status=409,
+        about="A Leave tapped before the first deal that arrives after it "
+        "(`after_game`, the game `/me/table/` named at the tap, is another one now): "
+        "nothing changes.",
+    )
+    t.record(
+        "lobby/play_again_game_dealt",
+        "POST",
+        "Ana",
+        PLAY_AGAIN,
+        {"after_game": UNKNOWN_GAME},
+        status=409,
+        about="A Play again tapped after an earlier game that arrives once the next "
+        "is dealt: nothing changes.",
     )
