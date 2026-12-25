@@ -181,6 +181,31 @@ class BoardSign extends StatelessWidget {
   );
 }
 
+/// The plain strip for a sign of [size]: the painted one nearest to it.
+BoardPiece signPaper(Skin skin, Size size) {
+  final shape = PieceShape.nearest(PieceShape.signs, size);
+  return BoardPiece(BoardPictures.sign(skin.art, shape), shape: shape);
+}
+
+/// Where a finger takes a card that hangs, said aloud by its [name].
+class BoardTouch extends StatelessWidget {
+  const BoardTouch(this.name, {super.key, required this.onTap});
+
+  final String name;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: name,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+    ),
+  );
+}
+
 /// "Center", once for the three center cards. The cards themselves are read out
 /// one by one, so this is only seen.
 class CenterSign extends StatelessWidget {

@@ -19,7 +19,6 @@ import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
 import '../teach/learned_store.dart';
 import 'board_card.dart';
-import 'board_cards.dart';
 import 'board_host.dart';
 import 'board_hour.dart';
 import 'board_pictures.dart';
@@ -322,10 +321,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
     clipBehavior: Clip.none,
     children: [
       if (widget.face case final face? when _hangs) ...[
-        ..._cloth((
-          places,
-          _back,
-        ), () => _cards(places).others(_tapped).toList()),
+        ..._cloth((places, _back), () => _others(places).toList()),
         ..._yours((
           places,
           _back,
@@ -352,7 +348,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
           places: places,
           lost: _lost,
           waits: _waits,
-          taken: _hangs ? _cards(places).taken : const [],
+          taken: _hangs ? _taken(places) : const [],
           onRetry: widget.onRetry,
         ),
       if (widget.prompt case final prompt? when prompt.sleeps)
@@ -368,23 +364,94 @@ class _BoldNightState extends ConsumerState<BoldNight>
   final _hand = Kept<({Widget back, Widget sign})>();
   final _yours = Kept<List<Widget>>();
 
-  BoardCards _cards(BoardPlaces places) => BoardCards(
-    places: places,
-    friends: _friends,
-    names: _names,
-    tokens: _tokens,
-    art: context.skin.art,
-    back: _back!,
-  );
+  /// The other friends and the center: they hang still.
+  Iterable<Widget> _others(BoardPlaces places) sync* {
+    final last = _friends.length - 1;
+    Widget still(Rect at, double tilt, Widget child) => Positioned.fromRect(
+      rect: at,
+      child: Transform.rotate(
+        angle: tilt,
+        child: RepaintBoundary(child: child),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      yield still(places.centerAt(i), BoardPlaces.centerTilt(i), _cardBack);
+    }
+    for (var i = 0; i < last; i++) {
+      yield still(places.cardAt(i), BoardPlaces.tilt(i), _cardBack);
+    }
+    yield Positioned.fromRect(
+      rect: places.centerSign,
+      child: RepaintBoundary(
+        child: CenterSign(
+          places: places,
+          paper: signPaper(context.skin, places.centerSign.size),
+        ),
+      ),
+    );
+    for (var i = 0; i < last; i++) {
+      yield Positioned.fromRect(
+        rect: _signAt(places, i),
+        child: _sign(places, i),
+      );
+    }
+    for (var i = 0; i < 3; i++) {
+      yield Positioned.fromRect(
+        rect: places.touchCenter(i),
+        child: BoardTouch(centerName(i), onTap: () => _tapped(CenterPick(i))),
+      );
+    }
+    for (var i = 0; i < last; i++) {
+      final friend = _friends[i];
+      yield Positioned.fromRect(
+        rect: places.touchAt(i),
+        child: BoardTouch(
+          friend.name,
+          onTap: () => _tapped(PlayerPick(friend.id)),
+        ),
+      );
+    }
+  }
+
+  /// Where a card or a name hangs.
+  List<Rect> _taken(BoardPlaces places) => [
+    for (var i = 0; i < 3; i++) places.centerAt(i),
+    for (var i = 0; i < _friends.length; i++) ...[
+      places.cardAt(i),
+      _signAt(places, i),
+    ],
+  ];
+
+  Rect _signAt(BoardPlaces places, int friend) =>
+      places.signAt(friend, _names[friend].width);
+
+  Widget get _cardBack => BoardPiece(_back!, shape: PieceShape.card);
+
+  Widget _sign(BoardPlaces places, int friend) {
+    final own = friend == _friends.length - 1;
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: BoardSign(
+          name: _names[friend],
+          paper: own
+              ? BoardPiece(
+                  BoardPictures.own(context.skin.art),
+                  shape: PieceShape.signs.first,
+                )
+              : signPaper(context.skin, _signAt(places, friend).size),
+          token: _tokens[friend],
+        ),
+      ),
+    );
+  }
 
   Iterable<Widget> _own(BoardPlaces places, FaceContent face) sync* {
     final front = BoardPictures.front(context.skin.art);
-    final cards = _cards(places);
-    final own = cards.own;
+    final own = _friends.length - 1;
     final (:back, :sign) = _hand((
       places,
       _back,
-    ), () => (back: cards.cardBack, sign: cards.sign(own)));
+    ), () => (back: _cardBack, sign: _sign(places, own)));
     yield Positioned.fromRect(
       key: const ValueKey('taken in'),
       rect: Rect.fromCenter(center: places.friends[own], width: 1, height: 1),
@@ -401,7 +468,7 @@ class _BoldNightState extends ConsumerState<BoldNight>
               back: back,
               face: faced ? OwnFront(face, front, _portrait!) : null,
               sign: sign,
-              signAt: cards.signAt(own),
+              signAt: _signAt(places, own),
               rest: places.cardAt(own),
               hand: places.hand,
               tilt: 0,

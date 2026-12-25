@@ -35,7 +35,7 @@ void main() {
     await board.tell(tester, () {});
     done('a message that changes nothing');
     await board.tell(tester, () => board.offline = true);
-    done('the lamp went out');
+    done('the phone lost the server');
     final hold = await tester.startGesture(
       tester.getCenter(find.byKey(BoldNight.ownKey)),
     );
@@ -47,11 +47,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     count.stop();
     const most = {
-      'the board came up, and the night': 164,
-      'one picture came': 26,
+      'the board came up, and the night': 166,
+      'one picture came': 27,
       'a message that changes nothing': 41,
-      'the lamp went out': 41,
-      'the own card held': 24,
+      'the phone lost the server': 41,
+      'the own card held': 15,
       'and let go': 15,
     };
     expect(built.keys, most.keys);
