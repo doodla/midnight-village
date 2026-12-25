@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/feel/press_paint.dart';
 import '../../../../design_system/layout/space.dart';
@@ -185,25 +184,22 @@ class KnockableTag extends StatelessWidget {
   final GameMe me;
   final int seat;
   final VoidCallback? onKnock;
-  final NameTag tag;
+
+  /// The tag, given the way to knock when there is one.
+  final NameTag Function(VoidCallback? knock) tag;
 
   @override
   Widget build(BuildContext context) {
     final knocks = onKnock != null && Knock.askable(me) == seat;
-    return MergeSemantics(
-      child: Semantics(
-        button: knocks ? true : null,
-        onTapHint: knocks ? SpokenCopy.knock : null,
-        child: Pressable(
-          enabled: knocks,
-          builder: (context, press, child) =>
-              PressSettle(press: press, child: child!),
-          child: GestureDetector(
-            behavior: knocks ? HitTestBehavior.opaque : null,
-            onTap: knocks ? onKnock : null,
-            child: tag,
-          ),
-        ),
+    return Pressable(
+      enabled: knocks,
+      builder: (context, press, child) =>
+          PressSettle(press: press, child: child!),
+      child: GestureDetector(
+        behavior: knocks ? HitTestBehavior.opaque : null,
+        excludeFromSemantics: true,
+        onTap: knocks ? onKnock : null,
+        child: tag(knocks ? onKnock : null),
       ),
     );
   }
@@ -243,13 +239,14 @@ class BoardTags extends StatelessWidget {
                 me: me,
                 seat: seat.id,
                 onKnock: onKnock,
-                tag: NameTag(
+                tag: (onKnock) => NameTag(
                   name: seat.name,
                   token: seat.token,
                   size: plan.size,
                   you: seat.id == me.playerId,
                   state: Waiting.stateOf(me, seat.id),
                   knocks: knock.on(seat.id),
+                  onKnock: onKnock,
                 ),
               ),
           ],
@@ -377,13 +374,14 @@ class _TagsToGoState extends State<TagsToGo> {
                     me: me,
                     seat: seat.id,
                     onKnock: widget.onKnock,
-                    tag: NameTag(
+                    tag: (onKnock) => NameTag(
                       name: seat.name,
                       token: seat.token,
                       size: plan.size,
                       you: seat.id == me.playerId,
                       state: TagState.pending,
                       knocks: widget.knock.on(seat.id),
+                      onKnock: onKnock,
                     ),
                   ),
                 ),

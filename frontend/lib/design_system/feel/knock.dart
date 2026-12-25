@@ -7,11 +7,13 @@ import 'haptics.dart';
 
 /// Moves [child] once each time [knocks] grows, by [draw] from 0 to 1; at rest
 /// it is [child] alone. Paint only: what a finger touches never moves.
+/// Reduce motion: it stands as [still] for as long, and is back.
 class _OnceAKnock extends StatefulWidget {
   const _OnceAKnock({
     required this.knocks,
     required this.over,
     required this.draw,
+    required this.still,
     required this.child,
     this.unlessTouched = false,
   });
@@ -19,6 +21,7 @@ class _OnceAKnock extends StatefulWidget {
   final int knocks;
   final Duration over;
   final Matrix4 Function(double t) draw;
+  final Matrix4 still;
   final Widget child;
 
   /// Under a finger it stays, or goes back, where it lies.
@@ -34,14 +37,21 @@ class _OnceAKnockState extends State<_OnceAKnock>
     vsync: this,
     value: 1,
     duration: widget.over,
+    animationBehavior: AnimationBehavior.preserve,
   );
+  var _reduced = false;
   final _fingers = <int>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+  }
 
   @override
   void didUpdateWidget(_OnceAKnock old) {
     super.didUpdateWidget(old);
     if (widget.knocks <= old.knocks || _fingers.isNotEmpty) return;
-    if (MediaQuery.disableAnimationsOf(context)) return;
     _move.forward(from: 0);
   }
 
@@ -59,6 +69,8 @@ class _OnceAKnockState extends State<_OnceAKnock>
       builder: (context, child) => Transform(
         transform: _move.isCompleted
             ? Matrix4.identity()
+            : _reduced
+            ? widget.still
             : widget.draw(_move.value),
         alignment: Alignment.center,
         transformHitTests: false,
@@ -90,6 +102,7 @@ class KnockTurn extends StatelessWidget {
     knocks: knocks,
     over: Motion.scene,
     draw: (t) => Matrix4.rotationZ(math.pi * Curves.easeInOutBack.transform(t)),
+    still: Matrix4.rotationZ(math.pi / 2),
     child: child,
   );
 }
@@ -118,6 +131,7 @@ class KnockNod extends StatelessWidget {
           -_deep * (1 - t) * math.sin(2 * math.pi * t).abs(),
           0,
         ),
+        still: Matrix4.translationValues(0, -_deep, 0),
         child: child,
       ),
     ),

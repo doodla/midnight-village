@@ -54,11 +54,14 @@ List<Map<String, dynamic>> _knocks(ShellSetup shell) => [
 ];
 
 /// How far a paint-only move under [of] has [it] from its place, now.
-bool _moves(WidgetTester tester, Finder of) => tester
+Iterable<Matrix4> _shifts(WidgetTester tester, Finder of) => tester
     .widgetList<Transform>(
       find.descendant(of: of, matching: find.byType(Transform)),
     )
-    .any((t) => !t.transformHitTests && !t.transform.isIdentity());
+    .where((t) => !t.transformHitTests && !t.transform.isIdentity())
+    .map((t) => t.transform);
+
+bool _moves(WidgetTester tester, Finder of) => _shifts(tester, of).isNotEmpty;
 
 Future<bool> _movedSoon(WidgetTester tester, Finder of) async {
   var moved = false;
@@ -148,16 +151,29 @@ void main() {
     });
   }
 
-  testWidgets('reduce motion: the buzz, and nothing moves', (tester) async {
-    final felt = _buzzes(tester);
-    final shell = await ShellSetup.pump(
-      tester,
-      _waitsFor([_ana], mineGiven: false),
-      disableAnimations: true,
-    );
-    await tester.pump(const Duration(seconds: 1));
-    shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
-    expect(await _movedSoon(tester, find.byType(KnockNod)), isFalse);
-    expect(felt, hasLength(1));
+  testWidgets('reduce motion: the button stands raised for a moment, the '
+      'hourglass lies down, and nothing travels', (tester) async {
+    for (final (last, sign) in [
+      (_ana, find.byType(KnockNod)),
+      (_esme, _tag('Esme')),
+    ]) {
+      final felt = _buzzes(tester);
+      final shell = await ShellSetup.pump(
+        tester,
+        _waitsFor([last], mineGiven: last != _ana),
+        disableAnimations: true,
+      );
+      await tester.pump(const Duration(seconds: 1));
+      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': last});
+      final drawn = <Matrix4>{};
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(_frame);
+        drawn.addAll(_shifts(tester, sign));
+      }
+      expect(drawn, hasLength(1));
+      expect(_moves(tester, sign), isFalse, reason: 'and rests');
+      expect(felt, hasLength(last == _ana ? 1 : 0));
+      await shell.close(tester);
+    }
   });
 }

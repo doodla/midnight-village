@@ -52,6 +52,7 @@ class NameTag extends StatelessWidget {
     this.state = TagState.plain,
     this.you = false,
     this.knocks = 0,
+    this.onKnock,
   });
 
   final String name;
@@ -66,6 +67,9 @@ class NameTag extends StatelessWidget {
   /// How often the table has knocked for them: the hourglass turns over each
   /// time it grows.
   final int knocks;
+
+  /// A screen reader's way to knock for them; null when none can.
+  final VoidCallback? onKnock;
 
   /// The size the name is drawn at, as pixels on the phone.
   final double size;
@@ -194,6 +198,9 @@ class NameTag extends StatelessWidget {
     return Semantics(
       label: name,
       value: _spoken,
+      button: onKnock != null ? true : null,
+      onTap: onKnock,
+      onTapHint: onKnock != null ? SpokenCopy.knock : null,
       excludeSemantics: true,
       // [size] already has the phone's text size in it.
       child: MediaQuery.withNoTextScaling(
