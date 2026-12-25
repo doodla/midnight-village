@@ -22,6 +22,9 @@ from .games import hooks_for
 from .lobbies import announce_lobby
 from .models import Lobby
 
+# In ``Lobby.asked``, beside the settings keys: the last offer used.
+LANE = "use-offer"
+
 
 def _refused(status_code: int, detail: str, **code: str) -> Response:
     return Response({"detail": detail, **code}, status=status_code)
@@ -61,7 +64,10 @@ class LobbyUseOfferView(APIView):
             if refusal is not None:
                 return refusal
 
-            changed = hooks_for(lobby).apply_offer(lobby, offer)
+            # A copy of a tap already applied: the same offer may stand again, made
+            # by another friend who left since.
+            applied = asked is not None and lobby.asked.get(LANE) == [user_id, asked]
+            changed = None if applied else hooks_for(lobby).apply_offer(lobby, offer)
             if changed is None:
                 return _refused(409, "The table has changed since.", code="offer_moved")
             _, newest = ask.fresh(lobby.asked, changed, user_id, asked)
@@ -69,7 +75,7 @@ class LobbyUseOfferView(APIView):
                 return ask.stale_response(newest)
 
             lobby.settings = {**lobby.settings, **changed}
-            lobby.asked = ask.noted(lobby.asked, list(changed), user_id, asked)
+            lobby.asked = ask.noted(lobby.asked, [*changed, LANE], user_id, asked)
             lobby.save(update_fields=["settings", "asked", "updated_at"])
             data = announce_lobby(lobby)
         return Response(data, status=status.HTTP_200_OK)

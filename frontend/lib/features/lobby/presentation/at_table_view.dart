@@ -15,7 +15,7 @@ class AtTableView extends StatelessWidget {
     this.link,
     this.away = const {},
     this.dealing = false,
-    this.changing = false,
+    this.still,
     this.leaving = false,
     this.notSent = false,
     this.leaveFailure,
@@ -45,9 +45,9 @@ class AtTableView extends StatelessWidget {
   final Set<int> away;
   final bool dealing;
 
-  /// The offered cards were just used and the server has not said so yet: the
-  /// second half of a quick double tap opens nothing in the deck.
-  final bool changing;
+  /// Whether the finger at work is the second half of a double tap that used
+  /// the offered cards: it opens nothing in the deck.
+  final ValueGetter<bool>? still;
   final bool leaving;
   final bool notSent;
 
@@ -172,7 +172,7 @@ class AtTableView extends StatelessWidget {
               _SetupPanel(
                 lobby: lobby,
                 host: host,
-                still: changing,
+                still: still ?? () => false,
                 onEdit: onEditDeck,
                 onUseOffer: onUseOffer,
               ),
@@ -297,14 +297,7 @@ class AtTableView extends StatelessWidget {
       CanDeal() || CannotDeal() => PrimaryButton(label: label, onPressed: deal),
       DeckDoesNotFit(:final offer?) => PrimaryButton(
         label: label,
-        onPressed: () {
-          // "Start the game" takes its place at once: the second half of a
-          // double tap does not start it.
-          FootGuardScope.of(context)
-            ?..lifted()
-            ..arrive(byHand: true);
-          onUseOffer?.call(offer);
-        },
+        onPressed: () => onUseOffer?.call(offer),
       ),
       DeckDoesNotFit() => PrimaryButton(
         label: label,

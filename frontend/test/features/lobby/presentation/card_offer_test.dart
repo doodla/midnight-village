@@ -1,9 +1,17 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
+import 'package:midnight_village/design_system/primitives/sheet_scaffold.dart';
 import 'package:midnight_village/features/lobby/domain/card_offer.dart';
+import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/finger.dart';
@@ -51,42 +59,179 @@ void main() {
     'in': <String, int>{},
   };
 
-  for (final (what, tapped) in [
-    ('the button', () => find.text(take)),
-    ('the lifted card', () => _lifted(RoleId.villager)),
-  ]) {
-    testWidgets('02: $what takes the offered card out in one tap, and a quick '
-        'second tap does nothing', (tester) async {
-      final setup = await TableSetup.pump(
-        tester,
-        lobby: _tooMany(),
-        viewer: 'Tia',
-      );
-      expect(find.text(take), findsOneWidget);
-      expect(find.text(DeckCopy.removeCard), findsNothing);
-      expect(_lifted(RoleId.villager), findsOneWidget);
-      expect(find.byType(SignDisc), findsOneWidget);
-      setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
+  // The finger must land on the control itself, at a phone's size: on a
+  // wider, lower window the foot covers the cards.
+  Future<TestGesture> land(WidgetTester tester, Finder on) async {
+    final at = tester.getCenter(on);
+    expect(on.hitTestable(), findsOneWidget);
+    return tester.startGesture(at);
+  }
 
-      final at = tester.getCenter(tapped());
-      for (var tap = 0; tap < 2; tap++) {
-        final finger = await tester.startGesture(at);
-        await tester.pump(fingerFrame);
+  for (final (wide, high) in [(360, 640), (411, 869)]) {
+    void phone(WidgetTester tester) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(wide.toDouble(), high.toDouble());
+      addTearDown(tester.view.reset);
+    }
+
+    for (final (what, sample, tapped) in [
+      ('the button', 'settings_seats_lowered', () => find.text(take)),
+      (
+        'the lifted card',
+        'settings_seats_lowered',
+        () => _lifted(RoleId.villager),
+      ),
+      (
+        '"Play with 7"',
+        'detail_seats_8_seven_here',
+        () => find.text(TableCopy.playWith.fill({'n': 7})),
+      ),
+    ]) {
+      testWidgets('02 at $wide: $what uses the offered cards in one tap, and a '
+          'quick second tap does nothing', (tester) async {
+        phone(tester);
+        for (final (answers, gap) in [
+          (0, 60),
+          (0, 220),
+          (70, 120),
+          (900, 60),
+        ]) {
+          final setup = await TableSetup.pump(
+            tester,
+            lobby: v2Lobby(sample),
+            viewer: 'Tia',
+          );
+          await tester.ensureVisible(tapped());
+          await setup.settle(tester);
+          final held = setup.http.hold(method: 'POST', path: setup.offerPath);
+          final after = offerUsed(setup.lobby!);
+          setup.http.answer('POST', setup.offerPath, after);
+          final at = tester.getCenter(tapped());
+
+          final first = await land(tester, tapped());
+          await tester.pump(const Duration(milliseconds: 40));
+          await first.up();
+          await tester.pump(Duration(milliseconds: math.min(answers, gap)));
+          if (answers <= gap) held.release();
+          await tester.pump(
+            Duration(milliseconds: gap - math.min(answers, gap)),
+          );
+          final second = await tester.startGesture(at);
+          await tester.pump(const Duration(milliseconds: 40));
+          await second.up();
+          await tester.pump(kDoubleTapTimeout);
+          if (answers > gap) held.release();
+          await setup.settle(tester);
+
+          final reason = 'answered after $answers ms, tapped again after $gap';
+          expect(setup.offersSent, hasLength(1), reason: reason);
+          expect(setup.posts('start/'), isEmpty, reason: reason);
+          expect(setup.patches, isEmpty, reason: reason);
+          expect(find.byType(SheetScaffold), findsNothing, reason: reason);
+          expect(find.text(DeckCopy.headline), findsNothing, reason: reason);
+          expect(find.text(TableCopy.start), findsOneWidget, reason: reason);
+          await setup.close(tester);
+        }
+      });
+    }
+
+    testWidgets('02 at $wide: an offer that changes under the finger is not '
+        'used: only the cards shown where it landed are', (tester) async {
+      phone(tester);
+      for (final tapped in [
+        () => find.text(take),
+        () => _lifted(RoleId.villager),
+      ]) {
+        final setup = await TableSetup.pump(
+          tester,
+          lobby: _tooMany(),
+          viewer: 'Tia',
+        );
+        await tester.ensureVisible(tapped());
+        await setup.settle(tester);
+        final finger = await land(tester, tapped());
+        await tester.pump(const Duration(milliseconds: 40));
+        final moved = _tooMany();
+        (moved['deal'] as Map)['offer'] = {
+          'seats': null,
+          'out': {'Villager': 2},
+          'in': <String, int>{},
+        };
+        moved['rev'] = (moved['rev'] as int? ?? 0) + 1;
+        setup
+          ..become(moved)
+          ..event({'type': 'lobby_update', 'data': moved});
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(_lifted(RoleId.villager), findsNWidgets(2));
         await finger.up();
-        await tester.pump(const Duration(milliseconds: 60));
+        await setup.settle(tester);
+        expect(setup.offersSent, isEmpty);
+        await setup.close(tester);
       }
-      await tester.pump(kDoubleTapTimeout);
-      await setup.settle(tester);
-
-      expect(setup.offersSent, [villager]);
-      expect(setup.posts('start/'), isEmpty);
-      expect(setup.patches, isEmpty);
-      expect(find.text(TableCopy.scan), findsOneWidget, reason: 'still 02');
-      expect(find.text(TableCopy.start), findsOneWidget);
-      expect(_lifted(RoleId.villager), findsNothing);
-      await setup.close(tester);
     });
   }
+
+  testWidgets('02: "Edit" answers while the offered cards are on a slow way', (
+    tester,
+  ) async {
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: _tooMany(),
+      viewer: 'Tia',
+    );
+    final held = setup.http.hold(method: 'POST', path: setup.offerPath);
+    setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
+    await pressLikeAFinger(tester, find.text(take));
+    await tester.pump(const Duration(seconds: 1));
+    await pressLikeAFinger(tester, find.text(TableCopy.editDeck));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(DeckCopy.headline), findsOneWidget);
+    held.release();
+    await setup.settle(tester);
+    await setup.close(tester);
+  });
+
+  testWidgets('02: a screen reader hears each card that goes, and can read '
+      'it', (tester) async {
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: _tooMany(),
+      viewer: 'Tia',
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Villager, $take')),
+      isSemantics(hasTapAction: true, hasLongPressAction: true),
+    );
+    await setup.close(tester);
+  });
+
+  testWidgets('02: a lost offer never undoes the number the host chose '
+      'after it', (tester) async {
+    final setup = await TableSetup.pump(
+      tester,
+      lobby: v2Lobby('detail_seats_8_seven_here'),
+      viewer: 'Tia',
+    );
+    setup.http.answer('POST', setup.offerPath, const {}, status: 503);
+    await pressLikeAFinger(
+      tester,
+      find.text(TableCopy.playWith.fill({'n': 7})),
+    );
+    await setup.settle(tester);
+    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+
+    setup.answerPatch(v2Lobby('detail_seats_8_seven_here'));
+    unawaited(
+      ProviderScope.containerOf(
+        tester.element(find.byType(AtTableScreen)),
+      ).read(lobbyProvider(setup.code).notifier).setSeats(8),
+    );
+    await setup.settle(tester);
+    expect(find.text(BannerCopy.tryAgain), findsNothing);
+    expect(setup.offersSent, hasLength(1));
+    await setup.close(tester);
+  });
 
   testWidgets('02: "Edit" stands beside the offer and opens the cards', (
     tester,
@@ -158,6 +303,11 @@ void main() {
     await pressLikeAFinger(tester, find.text(BannerCopy.tryAgain));
     await setup.settle(tester);
     expect(setup.offersSent, everyElement(villager));
+    expect(
+      {for (final data in setup.posts('use-offer/')) (data! as Map)['asked']},
+      hasLength(1),
+      reason: 'every copy says when it was tapped',
+    );
     expect(find.text(BannerCopy.tryAgain), findsNothing);
     expect(find.text(TableCopy.start), findsOneWidget);
     await setup.close(tester);

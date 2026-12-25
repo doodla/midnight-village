@@ -179,7 +179,7 @@ class _SetupPanel extends StatelessWidget {
 
   final LobbyState lobby;
   final bool host;
-  final bool still;
+  final ValueGetter<bool> still;
   final VoidCallback? onEdit;
   final ValueChanged<CardOffer>? onUseOffer;
 
@@ -197,14 +197,14 @@ class _SetupPanel extends StatelessWidget {
         ? onEdit
         : null;
     void read(RoleId role) {
-      if (!still) unawaited(showRoleSheet(context, role));
+      if (!still()) unawaited(showRoleSheet(context, role));
     }
 
     // The panel's own room above and below the first line is the line's: the
     // sound switch's reach lies in it, so it makes the panel no taller.
     const reach = EdgeInsets.symmetric(vertical: Space.smPlus);
     return OutlinePanel(
-      onTap: edit == null ? null : () => still ? null : edit(),
+      onTap: edit == null ? null : () => still() ? null : edit(),
       semanticLabel: edit == null ? null : TableCopy.editDeck,
       padding: const EdgeInsets.symmetric(horizontal: Space.md),
       child: Column(
@@ -419,9 +419,11 @@ class _OfferedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: label,
+    // Which card, then what a tap does.
+    label: '${role.displayName}, $label',
     excludeSemantics: true,
     onTap: onTap,
+    onLongPress: onRead,
     child: Stack(
       clipBehavior: Clip.none,
       children: [

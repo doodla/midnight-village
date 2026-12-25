@@ -43,14 +43,29 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
   Future<void> setRoles(Map<String, int> roles) =>
       _changeSettings({'roles': roles});
 
+  /// When the last offer was tapped: always rising, also if the phone's clock
+  /// is put back.
+  int _offerAsked = 0;
+
   /// The host's one tap on the cards the server offers: [offer] as it was
   /// shown at the tap, never the newest.
-  Future<void> useOffer(CardOffer offer) => _change(
-    (n) => OfferChange(offer, {
-      'roles': offer.appliedTo(state.value?.roleConfig ?? const {}),
-      'seats': ?offer.seats,
-    }, n),
-  );
+  Future<void> useOffer(CardOffer offer) {
+    final asked = _offerAsked = math.max(
+      ref.read(clockProvider)().millisecondsSinceEpoch,
+      _offerAsked + 1,
+    );
+    return _change(
+      (n) => OfferChange(
+        offer,
+        {
+          'roles': offer.appliedTo(state.value?.roleConfig ?? const {}),
+          'seats': ?offer.seats,
+        },
+        n,
+        asked: asked,
+      ),
+    );
+  }
 
   /// One length on the set-up page (a settings key, in seconds).
   Future<void> setLength(String key, int seconds) =>
@@ -152,7 +167,12 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
               on: ask.on,
               count: ask.count,
             ),
-            OfferChange(:final offer) => service.useOffer(door, code, offer),
+            OfferChange(:final offer, :final asked) => service.useOffer(
+              door,
+              code,
+              offer,
+              asked: asked,
+            ),
           },
         ),
       );

@@ -117,12 +117,17 @@ class LobbyService {
   /// POST /lobbies/<code>/use-offer/ with the offer as it was shown. All of
   /// it or nothing: 409 `offer_moved` when the table has moved since. Answers
   /// the whole lobby.
-  Future<LobbyState> useOffer(Door door, String code, CardOffer offer) async {
+  Future<LobbyState> useOffer(
+    Door door,
+    String code,
+    CardOffer offer, {
+    required int asked,
+  }) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         door,
         '/lobbies/$code/use-offer/',
-        data: {'offer': offer.toJson()},
+        data: {'offer': offer.toJson(), 'asked': asked},
       );
       return _parseLobbyResponse(response);
     } on DioException catch (e) {

@@ -211,6 +211,27 @@ class TestLateTaps:
         assert t.get(code) == first.data
         assert len(t.told(code, 0)) == 1
 
+    @pytest.mark.parametrize("move", ["lobby-leave", "lobby-join"])
+    def test_a_copy_of_a_used_tap_when_the_same_offer_stands_again(
+        self, four, move: str
+    ) -> None:
+        t, code = four
+        change(t, code, {"roles": {**CORE, "Villager": 4}})
+        if move == "lobby-leave":
+            t.call("eve", "post", t.url(code, "lobby-join"))
+        else:
+            change(t, code, {"roles": {**CORE, "Insomniac": 1}})
+        offer = t.get(code)["deal"]["offer"]
+        assert use(t, code, offer, asked=50).status_code == 200
+        t.call("eve", "post", t.url(code, move))
+        before = t.get(code)
+        assert before["deal"]["offer"] == offer
+
+        assert answer(use(t, code, offer, asked=50)) == MOVED
+
+        assert t.get(code) == before
+        assert use(t, code, offer, asked=51).status_code == 200
+
     def test_an_older_change_arriving_after_it_cannot_undo_it(self, four) -> None:
         t, code = four
         change(t, code, {"seats": 6})
