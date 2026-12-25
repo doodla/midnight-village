@@ -56,7 +56,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      ever means "not yet".
    - **Done is what the server has:** the check, the count, the red row, "Chosen", your own hourglass
      gone. Until then the button stays down with its words and takes no second tap; lost, it says
-     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands.
+     `BannerCopy.tryAgain` over what it tries ("Vote for Cleo") until it lands. A lost taking back leaves Ready
+     down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words. No "!", "please", "Are you sure" or "you can". The only question is "Who dies
    today?". Plumbing words ("server", "error", "loading") are banned (`banned` in
@@ -80,9 +81,9 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
-up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
-under the thumb. Every phone has a face at the same moment, so a held
-thumb only means "looking".
+up). Today a secret opens by hold; on the painted board by tap or hold (section 6, 06). A held face (04, "You" on
+06, 08's My night) is drawn above the touch point, never under the thumb. Every phone has a face at the same moment,
+so a held thumb only means "looking".
 
 **The three cues** (`hold` on 04's card, `night_choose` the first board's wave, `vote_lock` the first vote's
 nudge): each learned on its first success, then gone. Whether one shows depends on the device's history, never on
@@ -259,7 +260,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).
 - Layout (product owner, 20 November 2026): the other players' cards in balanced rows; your own card in front of
   them beside the table's three, in the same place and size on every phone.
-- **Own card face down**, nothing spoken for it either; held, it shows the face. It is still the "do nothing" pick.
+- **Own card face down** (owner, 28 November 2026: it was to be hidden too):
+  nothing on it or spoken for it names the role; held, it shows the face. It is still the "do nothing" pick.
 - Pass: "Hold You, tap a card, Choose."
 
 **07 What you saw**: removed (section 7); its faces are My night's on 08.
@@ -273,8 +275,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
   every role alike; the seal stirs until the first hold (taught once by doing it; no words).
-- **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place.
-  Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
+- **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
+  (owner, 23 November 2026: it floated, showing in a different spot
+  by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
   A Doppelganger's own card shows the role she copied over her strip, as the end board draws it. Her sentence names
   that role, with "a", never "the": two may hold it.
@@ -372,7 +375,8 @@ the Doppelganger; no sound or vibration at night.
 - **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked nothing: its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
+- **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
+  "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
   button. A window waits only for phones WITH a choice.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.

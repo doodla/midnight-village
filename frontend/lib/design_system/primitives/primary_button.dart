@@ -11,6 +11,7 @@ import '../skin/dress_style.dart';
 import '../skin/elevation.dart';
 import '../skin/skin.dart';
 import 'busy_glow.dart';
+import 'button_keys.dart';
 import 'cut_paper.dart';
 import 'paper_piece.dart';
 import 'primary_button_kinds.dart';
@@ -231,12 +232,12 @@ class PrimaryButton extends StatefulWidget {
   final bool againNames;
 
   /// Where the tap on it stands. Held, it stays down as the finger left it
-  /// and takes no other tap; lost, it says "Try again" on the same paper,
-  /// with no check, over what is tried, in the [detail]'s place: its own
-  /// words, or [tries].
+  /// and takes no other tap; lost, it says "Try again" on the same paper over
+  /// what is tried, in the [detail]'s place: its own words, or [tries]. One
+  /// that is on is still on then: down, with its check.
   final ButtonTap tap;
 
-  /// What a tap on one that is on asks for ("Not ready"): its own words say
+  /// What a tap on one that is on asks for ("Take it back"): its own words say
   /// what is so, not what it does.
   final Words? tries;
 
@@ -252,7 +253,8 @@ class PrimaryButton extends StatefulWidget {
 }
 
 class _PrimaryButtonState extends State<PrimaryButton> {
-  /// Keyboard focus (web): the paper lifts, no outline.
+  /// Keyboard focus (web): the paper lifts, no outline; one that is down stays
+  /// down and is lit.
   var _focused = false;
 
   /// The button has just become ready from a slot: for this one frame it is
@@ -302,10 +304,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
     }
   }
 
-  /// Done or on, on its amber paper: down with no finger on it. Lost, it is up.
+  /// Done or on, on its amber paper: down with no finger on it.
   static bool _staysDown(PrimaryButton button) =>
       button.stays &&
-      !button.tap.again &&
       (button.phase == ButtonPhase.done || button.phase == ButtonPhase.on);
 
   bool get _acts =>
@@ -317,7 +318,6 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   /// Its words are "Try again" in place of its own.
   bool get _lost => widget.tap.again;
 
-  /// What "Try again" tries.
   Words get _tries => widget.tries ?? widget.label;
 
   /// The line under its words: under "Try again" what it tries, never a count.
@@ -338,10 +338,10 @@ class _PrimaryButtonState extends State<PrimaryButton> {
   /// What its value says: that its tap is on its way, that it is pressed.
   String? get _value => widget.busy || widget.tap.held
       ? SpokenCopy.working
+      : _staysDown(widget)
+      ? SpokenCopy.pressed(_lost ? null : widget.detail)
       : _lost
       ? null
-      : _staysDown(widget)
-      ? SpokenCopy.pressed(widget.detail)
       : widget.detail;
 
   @override
@@ -356,6 +356,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             context,
             ground.accent,
             again: _again || (phase == ButtonPhase.on && widget.tap.held),
+            lit: _focused,
           )
         : null;
     final radius = BorderRadius.circular(skin.shape.radius);
@@ -421,137 +422,144 @@ class _PrimaryButtonState extends State<PrimaryButton> {
       label: _lost ? SpokenCopy.again(_tries) : widget.label,
       liveRegion: _lost && !widget.tap.held,
       hint: phase == ButtonPhase.on && _acts && !_lost
-          ? SpokenCopy.takeBack
+          ? widget.tries
           : widget.reason,
       value: _value,
       // The words are this node's own, and so is the tap (the ink's tap is
       // left out with its words): a screen reader can press it.
       onTap: onTap,
       excludeSemantics: true,
-      child: Pressable(
-        enabled: widget.phase != ButtonPhase.done,
-        held: widget.tap.held || _staysDown(widget),
-        onAgain: phase == ButtonPhase.on && _acts
-            ? (finger) => setState(() => _again = finger)
-            : null,
-        builder: (context, press, _) {
-          final duration = Motion.within(context, _duration);
-          final body = _paper(
-            part: onPaper ? part : null,
-            pressed: down,
-            press: press,
-            locked: dim,
-            dark: dark,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onTap,
-                focusColor: onPaper ? Colors.transparent : null,
-                hoverColor: onPaper ? Colors.transparent : null,
-                onFocusChange: (value) => setState(() => _focused = value),
-                highlightColor: Colors.transparent,
-                splashColor: Colors.transparent,
-                borderRadius: radius,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (widget.busy)
-                      Positioned.fill(
-                        child: BusyGlow(colour: context.ground.paper),
-                      ),
-                    Padding(
-                      // An outline is a part of its height, so every form of
-                      // it is as tall.
-                      padding: EdgeInsets.symmetric(
-                        horizontal: stays ? Space.sm : Space.xl,
-                        vertical: Space.sm - (onPaper ? 0 : outline / 2),
-                      ),
-                      child: Center(
-                        heightFactor: 1,
-                        widthFactor: 1,
-                        child: _words(
-                          context,
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: Space.md,
-                            children: [
-                              if (widget.icon case final icon?)
-                                Icon(icon, color: ink, size: style.fontSize),
-                              Flexible(
-                                child: ButtonWords(
-                                  detail: _under,
-                                  size: widget.size,
-                                  ink: ink,
-                                  roomForDetail: widget.roomForDetail,
-                                  roomForMark: widget.roomForMark,
-                                  roomForAgain: widget.againNames,
-                                  roomFor:
-                                      widget.roomFor ??
-                                      (_lost || widget.againNames
-                                          ? widget.label
-                                          : null),
-                                  sides: stays
-                                      ? ButtonLabel.sideOf(context, style)
-                                      : 0,
-                                  child: ButtonLabel(
-                                    _lost ? BannerCopy.tryAgain : widget.label,
-                                    style: style.copyWith(color: ink),
-                                    checked:
-                                        !_lost &&
-                                        (phase == ButtonPhase.on ||
-                                            phase == ButtonPhase.done),
-                                    hangs: dark,
-                                    lands: _checked,
+      child: ButtonKeys(
+        onTap: onTap,
+        held: widget.tap.held,
+        onFocus: (value) => setState(() => _focused = value),
+        child: Pressable(
+          enabled: widget.phase != ButtonPhase.done,
+          held: widget.tap.held || _staysDown(widget),
+          onAgain: phase == ButtonPhase.on && _acts
+              ? (finger) => setState(() => _again = finger)
+              : null,
+          builder: (context, press, _) {
+            final duration = Motion.within(context, _duration);
+            final body = _paper(
+              part: onPaper ? part : null,
+              pressed: down,
+              press: press,
+              locked: dim,
+              dark: dark,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  canRequestFocus: false,
+                  hoverColor: onPaper ? Colors.transparent : null,
+                  highlightColor: Colors.transparent,
+                  splashColor: Colors.transparent,
+                  borderRadius: radius,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (_focused && !onPaper)
+                        Positioned.fill(child: PlainFocus(radius: radius)),
+                      if (widget.busy)
+                        Positioned.fill(
+                          child: BusyGlow(colour: context.ground.paper),
+                        ),
+                      Padding(
+                        // An outline is a part of its height, so every form of
+                        // it is as tall.
+                        padding: EdgeInsets.symmetric(
+                          horizontal: stays ? Space.sm : Space.xl,
+                          vertical: Space.sm - (onPaper ? 0 : outline / 2),
+                        ),
+                        child: Center(
+                          heightFactor: 1,
+                          widthFactor: 1,
+                          child: _words(
+                            context,
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: Space.md,
+                              children: [
+                                if (widget.icon case final icon?)
+                                  Icon(icon, color: ink, size: style.fontSize),
+                                Flexible(
+                                  child: ButtonWords(
+                                    detail: _under,
+                                    size: widget.size,
+                                    ink: ink,
+                                    roomForDetail: widget.roomForDetail,
+                                    roomForMark: widget.roomForMark,
+                                    roomForAgain: widget.againNames,
+                                    roomFor:
+                                        widget.roomFor ??
+                                        (_lost || widget.againNames
+                                            ? widget.label
+                                            : null),
+                                    sides: stays
+                                        ? ButtonLabel.sideOf(context, style)
+                                        : 0,
+                                    child: ButtonLabel(
+                                      _lost
+                                          ? BannerCopy.tryAgain
+                                          : widget.label,
+                                      style: style.copyWith(color: ink),
+                                      checked:
+                                          phase == ButtonPhase.on ||
+                                          phase == ButtonPhase.done,
+                                      hangs: dark,
+                                      lands: _checked,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-          return AnimatedContainer(
-            // A button that has done its thing is cut in, not blended from
-            // the amber it was (a muddy middle for a few frames). A finger
-            // that came down before the change lifts on nothing: its tap meant
-            // the button that was there ("Try again", not taking back).
-            key: ValueKey((_rises, bare, widget.phase == ButtonPhase.on)),
-            duration: duration,
-            curve: Motion.curve,
-            constraints: BoxConstraints(
-              minHeight: widget.size.primaryHeight,
-              minWidth: widget.size.minWidth,
-            ),
-            // A piece of paper sinks itself ([PaperPiece]).
-            transform: onPaper
-                ? null
-                : Matrix4.translationValues(sunk.dx, sunk.dy, 0),
-            foregroundDecoration:
-                widget.phase == ButtonPhase.locked && widget.slot && !onPaper
-                ? slotEdge(ground, radius)
-                : null,
-            // Plain, the cut paper and its shadow pressed by paint: the
-            // plaque into its shadow, an outline by a dip.
-            child: onPaper
-                ? body
-                : PressSink(
-                    press: press,
-                    by: (filled ? travel : PressSink.dip) - sunk,
-                    child: PressDecoration(
+            );
+            return AnimatedContainer(
+              // A button that has done its thing is cut in, not blended from
+              // the amber it was (a muddy middle for a few frames). A finger
+              // that came down before the change lifts on nothing: its tap meant
+              // the button that was there ("Try again", not taking back).
+              key: ValueKey((_rises, bare, widget.phase == ButtonPhase.on)),
+              duration: duration,
+              curve: Motion.curve,
+              constraints: BoxConstraints(
+                minHeight: widget.size.primaryHeight,
+                minWidth: widget.size.minWidth,
+              ),
+              // A piece of paper sinks itself ([PaperPiece]).
+              transform: onPaper
+                  ? null
+                  : Matrix4.translationValues(sunk.dx, sunk.dy, 0),
+              foregroundDecoration:
+                  widget.phase == ButtonPhase.locked && widget.slot && !onPaper
+                  ? slotEdge(ground, radius)
+                  : null,
+              // Plain, the cut paper and its shadow pressed by paint: the
+              // plaque into its shadow, an outline by a dip.
+              child: onPaper
+                  ? body
+                  : PressSink(
                       press: press,
-                      rest: decorated(down),
-                      down: decorated(true),
-                      duration: duration,
-                      child: body,
+                      by: (filled ? travel : PressSink.dip) - sunk,
+                      child: PressDecoration(
+                        press: press,
+                        rest: decorated(down),
+                        down: decorated(true),
+                        duration: duration,
+                        child: body,
+                      ),
                     ),
-                  ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

@@ -131,29 +131,67 @@ void main() {
     });
   }
 
-  testWidgets('one that is on, lost: the same paper with what a tap asks for '
-      'under "Try again", no count and no check', (tester) async {
+  testWidgets('one that is on, lost: still down with its check, what a tap '
+      'asks for under "Try again" and no count; a screen reader hears it '
+      'pressed', (tester) async {
     PrimaryButton on(ButtonTap tap) => PrimaryButton.on(
       label: TalkCopy.readyToVote,
       detail: CommonCopy.progress.fill({'d': '1', 'n': '5'}),
       roomForDetail: true,
       roomForMark: true,
       tap: tap,
-      tries: TalkCopy.notReady,
+      tries: TalkCopy.takeBack,
       onPressed: () => pressed++,
     );
     await show(tester, on(ButtonTap.rest));
     final box = tester.getSize(button);
     final mark = find.descendant(of: button, matching: find.byType(Icon));
     expect(mark, findsOneWidget);
+    for (final tap in [ButtonTap.lost, ButtonTap.sendingAgain]) {
+      await show(tester, on(tap));
+      expect(find.text(BannerCopy.tryAgain), findsOneWidget);
+      expect(find.text('Take it back'), findsOneWidget);
+      expect(find.text('1 of 5 ready'), findsNothing);
+      expect(mark, findsOneWidget);
+      expect(down(tester), 1);
+      expect(tester.getSize(button), box);
+      final node = tester.getSemantics(button);
+      expect(node.label, 'Try again, take it back');
+      expect(node.value, tap.held ? SpokenCopy.working : SpokenCopy.isPressed);
+    }
     await show(tester, on(ButtonTap.lost));
-    expect(find.text(BannerCopy.tryAgain), findsOneWidget);
-    expect(find.text('Not ready'), findsOneWidget);
-    expect(find.text('1 of 5 ready'), findsNothing);
-    expect(mark, findsNothing);
-    expect(tester.getSize(button), box);
     await pressLikeAFinger(tester, button);
     expect(pressed, 1);
+  });
+
+  testWidgets('a finger that came down while the tap was on its way sends '
+      'nothing when it lifts on "Try again", up or down', (tester) async {
+    for (final on in [false, true]) {
+      for (final tap in [ButtonTap.sending, ButtonTap.sendingAgain]) {
+        PrimaryButton ready(ButtonTap tap) => on
+            ? PrimaryButton.on(
+                label: TalkCopy.readyToVote,
+                tap: tap,
+                tries: TalkCopy.takeBack,
+                onPressed: () => pressed++,
+              )
+            : PrimaryButton(
+                label: TalkCopy.readyToVote,
+                stays: true,
+                tap: tap,
+                onPressed: () => pressed++,
+              );
+        await show(tester, ready(tap));
+        final finger = await tester.startGesture(tester.getCenter(button));
+        await tester.pump(Motion.press);
+        await show(tester, ready(ButtonTap.lost));
+        await finger.up();
+        await tester.pump(Motion.press * 2);
+        expect(pressed, 0, reason: 'on: $on, $tap');
+        expect(down(tester), closeTo(on ? 1 : 0, 0.001));
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
   });
 
   testWidgets('its box is the same at every step, at every text size, where '
@@ -208,7 +246,7 @@ void main() {
         roomForDetail: true,
         roomForMark: true,
         tap: tap,
-        tries: TalkCopy.notReady,
+        tries: TalkCopy.takeBack,
         onPressed: () {},
       );
       final steps = {

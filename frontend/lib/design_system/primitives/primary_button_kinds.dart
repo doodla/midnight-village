@@ -89,7 +89,8 @@ enum ButtonTap {
   /// On its way: the button stays down under its own words.
   sending,
 
-  /// No answer came: up again, it says "Try again".
+  /// No answer came: as it was before the tap (up; one that is on, down), it
+  /// says "Try again".
   lost,
 
   /// "Try again" was tapped: down under those words.

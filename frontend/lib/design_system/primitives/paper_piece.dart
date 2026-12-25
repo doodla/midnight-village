@@ -276,16 +276,27 @@ class PaperPiece extends StatelessWidget {
 class DownShade {
   const DownShade({required this.fill, required this.lip});
 
-  /// [paper] pressed down; [again], a finger on it once more: a shade deeper.
+  /// [paper] pressed down; [again], a finger on it once more: a shade deeper;
+  /// [lit], the keyboard's focus on it: paler, under the same dark edge.
   factory DownShade.of(
     BuildContext context,
     Color paper, {
     bool again = false,
+    bool lit = false,
   }) {
     final parts = context.skin.parts;
     final (fill, lip) = again ? parts.downAgain : parts.down;
     Color dimmed(double share) => Color.lerp(parts.downInk, paper, share)!;
-    return DownShade(fill: dimmed(fill), lip: dimmed(lip));
+    return DownShade(
+      fill: lit
+          ? Color.lerp(
+              dimmed(fill),
+              PaperPiece.fillOf(context, PaperPart.scrap),
+              parts.downLit,
+            )!
+          : dimmed(fill),
+      lip: dimmed(lip),
+    );
   }
 
   final Color fill;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -402,6 +403,22 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 /// ready.
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
+
+/// The same with the keyboard's focus on the pressed Ready.
+Future<void> pumpTalkReadyFocused(WidgetTester tester) async {
+  await pumpTalkReady(tester);
+  Focus.of(
+    tester.element(
+      find.descendant(
+        of: find.byType(PrimaryButton),
+        matching: find.byType(InkWell),
+      ),
+    ),
+  ).requestFocus();
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(Motion.quick);
+}
 
 /// 08 with everyone else ready to vote: only this phone's tag raised.
 Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(

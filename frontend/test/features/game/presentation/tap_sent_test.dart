@@ -326,15 +326,16 @@ void main() {
       matching: find.byType(PaperMark),
     );
 
-    /// Its own words over the true count, and its tick; [lost], with "Try
-    /// again" over what is tried in their place.
+    /// Down with its tick, its own words over the true count; [lost], with
+    /// "Try again" over what is tried in their place.
     void stillReady(WidgetTester tester, {bool lost = false}) {
       expect(plaqueOf(tester).phase, ButtonPhase.on);
       expect(buttonSays('1 of 5 ready'), !lost);
       expect(waitedFor(tester), isFalse);
       expect(buttonSays(BannerCopy.tryAgain), lost);
-      expect(buttonSays('Not ready'), lost);
-      expect(tick, lost ? findsNothing : findsOneWidget);
+      expect(buttonSays('Take it back'), lost);
+      expect(tick, findsOneWidget);
+      expect(downOf(tester), 1);
     }
 
     void answerOff(ShellSetup s) => _answerWith(s, screen, 'ready_talk_off', {
@@ -372,20 +373,31 @@ void main() {
       await s.close(tester);
     });
 
-    testWidgets('lost, it comes up, "Try again" over what it '
-        'tries, no tick, as tall as before; a tap sends the same again', (
+    testWidgets('lost, it stays down with its tick in every frame, "Try '
+        'again" over what it tries, as tall as before; lost a second time the '
+        'same; a tap sends the same again, and it is up once it lands', (
       tester,
     ) async {
       final s = await ready(tester);
       final box = _box(tester);
       s.failPost('/ready/');
-      await pressLikeAFinger(tester, sentButton.last);
-      await s.settle(tester);
-      stillReady(tester, lost: true);
-      expect(_box(tester), box);
-      expect(find.bySemanticsLabel('Try again, not ready'), findsOne);
-      expect(downOf(tester), closeTo(0, 0.001));
-      expect(said(BannerCopy.notSent), findsNothing);
+      for (var time = 1; time <= 2; time++) {
+        await pressLikeAFinger(tester, sentButton.last);
+        for (var i = 0; i < 40; i++) {
+          expect(downOf(tester), 1, reason: 'lost $time, frame $i');
+          expect(tick, findsOneWidget, reason: 'lost $time, frame $i');
+          await tester.pump(fingerFrame);
+        }
+        await s.settle(tester);
+        stillReady(tester, lost: true);
+        expect(_box(tester), box);
+        final node = tester.getSemantics(sentButton.last);
+        expect(node.label, 'Try again, take it back');
+        expect(node.value, SpokenCopy.isPressed);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        expect(said(BannerCopy.notSent), findsNothing);
+        await tester.pump(testHealTiming.maxRetry);
+      }
       final body = s.lastBody('/ready/');
       final answers = holdAnswers(s, screen);
       await tester.pump(testHealTiming.maxRetry);
@@ -398,6 +410,8 @@ void main() {
       stopHolding(s, screen);
       await s.settle(tester);
       expect(buttonSays('Ready to vote'), isTrue);
+      expect(tick, findsNothing);
+      expect(downOf(tester), closeTo(0, 0.001));
       await s.close(tester);
     });
 

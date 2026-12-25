@@ -450,7 +450,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForDetail: true,
             roomForMark: true,
             tap: widget.tap,
-            tries: TalkCopy.notReady,
+            tries: TalkCopy.takeBack,
             onPressed: widget.onReady,
           )
         : PrimaryButton(

@@ -466,6 +466,10 @@ final screens = <String, Screen>{
         button(CardCopy.ready),
         text(CommonCopy.progress),
       ],
+      'ready, the count not known': [
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
+      ],
     },
   ),
   '05 Night, between': (
@@ -521,7 +525,7 @@ final screens = <String, Screen>{
           ..._face(value),
         ],
       // The button of a lost tap, over what it tries.
-      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.takeBack])
         'lost, $tries': [
           headline(TalkCopy.headline),
           text(TalkCopy.myNight),
@@ -780,10 +784,9 @@ final spoken = [
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
   SpokenCopy.tryAgain,
-  // Ready, pressed down (04, 08), and what a tap on 08 does then.
+  // Ready, pressed down (04, 08).
   SpokenCopy.isPressed,
   SpokenCopy.pressedWith,
-  SpokenCopy.takeBack,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

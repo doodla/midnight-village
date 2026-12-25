@@ -4,6 +4,7 @@
 // title; the words never move.
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -13,6 +14,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
 import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/skin/dress_style.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
@@ -437,7 +439,7 @@ void main() {
       final button = tester.getSemantics(sentButton.last);
       expect(button.label, TalkCopy.readyToVote);
       expect(button.value, 'Pressed, 1 of 5 ready');
-      expect(button.hint, SpokenCopy.takeBack);
+      expect(button.hint, TalkCopy.takeBack);
       s.answerPost(_talk.path, 'game/ready_talk_off');
       tester.semantics.tap(find.semantics.byLabel(TalkCopy.readyToVote));
       await s.settle(tester);
@@ -490,6 +492,94 @@ void main() {
       }
       expect(seen.where((down) => down > 0.05 && down < 0.95), isNotEmpty);
       expect(seen.last, closeTo(0, 0.001));
+      await s.close(tester);
+    });
+  });
+
+  group('08, by keyboard', () {
+    bool focused() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<PrimaryButton>() !=
+        null;
+
+    Future<void> tabToReady(WidgetTester tester) async {
+      for (var i = 0; i < 20 && !focused(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(focused(), isTrue);
+      await tester.pump(Motion.quick);
+    }
+
+    /// The commonest colour painted behind the button's words.
+    Future<Color> behind(WidgetTester tester, String words) async => [
+      for (final text in await readPaintedText(tester))
+        if (text.text == words) text,
+    ].single.background;
+
+    testWidgets('the focus stays on Ready from the key to long after the '
+        'answer, and the same key takes it back', (tester) async {
+      final s = await openSent(tester, _talk);
+      await tabToReady(tester);
+      final answers = holdAnswers(s, _talk);
+      s.answerPost(_talk.path, _talk.answer);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(Motion.quick);
+      Future<void> frames(String when) async {
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(fingerFrame);
+          expect(focused(), isTrue, reason: '$when, frame $i');
+          expect(downOf(tester), 1, reason: '$when, frame $i');
+        }
+      }
+
+      await frames('on its way');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(s.posts(_talk.path), 1, reason: 'on its way it takes no other');
+      answers.releaseAll();
+      stopHolding(s, _talk);
+      await frames('answered');
+      expectDone(tester);
+
+      s.answerPost(_talk.path, 'game/ready_talk_off');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await s.settle(tester);
+      expect(s.posts(_talk.path), 2);
+      expect((s.lastBody(_talk.path) as Map)['ready'], isFalse);
+      expect(focused(), isTrue);
+      await s.close(tester);
+    });
+
+    testWidgets('the focus is seen on the pressed Ready, which stays down: its '
+        'paper is lit, its box and words where they were, its words at 7:1; '
+        'gone with the focus', (tester) async {
+      _phone(tester, const Size(360, 780));
+      final s = await _reload(tester, recordedMe(_talk.after!));
+      final rest = await behind(tester, _talk.words);
+      final box = tester.getRect(sentButton.last);
+      final words = _middleOf(tester, _talk.words);
+      await tabToReady(tester);
+      final lit = await behind(tester, _talk.words);
+      expect(contrast(lit, rest), greaterThan(1.3));
+      final up = PaperPiece.fillOf(
+        tester.element(_onButton(find.byType(PaperPiece))),
+        PaperPart.primary,
+      );
+      expect(contrast(lit, up), greaterThan(1.1), reason: 'not the one up');
+      expect(downOf(tester), 1);
+      expect(_check, findsOneWidget);
+      expect(tester.getRect(sentButton.last), box);
+      expect(_middleOf(tester, _talk.words), words);
+      for (final text in await readPaintedText(tester)) {
+        if (text.text != _talk.words && text.text != '1 of 5 ready') continue;
+        expect(text.ratio, greaterThanOrEqualTo(readingContrast));
+      }
+      FocusManager.instance.primaryFocus!.unfocus();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(fingerFrame);
+      }
+      expect(await behind(tester, _talk.words), rest);
       await s.close(tester);
     });
   });

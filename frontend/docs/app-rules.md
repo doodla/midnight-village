@@ -113,7 +113,7 @@ touch the thing its rule is about.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
-- **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
+- **Secrets cover themselves again: today by hold (`HoldToReveal`, `HeldFace`), on the painted board by tap or hold; nothing vibrates on a card** (owner, 23 November 2026).
   Art for secrets is precached at start so a reveal fetches nothing.
   "My night" on 08 is held too, and shows on the board, from its top, only while held.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
