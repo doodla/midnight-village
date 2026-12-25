@@ -189,6 +189,8 @@ class OffADraft(unittest.TestCase):
                 if job_id == "proof":  # its trouble costs main a full round, no more
                     continue
                 self.assertNotIn("continue-on-error", text, f"{workflow}: {job_id}")
+                runs = re.findall(r"(?m)^ *(?:run: )?(just .*)$", text)
+                self.assertFalse([r for r in runs if re.search("[|;&]", r)], job_id)
                 for step in gh.steps_of(text):
                     asked = re.findall(r"(?m)^ *[\"']?if[\"']?:(.*)$", step)
                     always = re.sub(r"(?m)^ *[\"']?if[\"']?:.*$", "", step)
