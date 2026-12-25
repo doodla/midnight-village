@@ -133,6 +133,10 @@ abstract final class BoldEnd {
   /// "Play again" is at least this much larger than who starts.
   static const againOver = 1.2;
   static const footLeast = 12.0;
+
+  /// The check beside a marked "Play again", by the words' size.
+  static const check = 0.8;
+  static const checkGap = 0.3;
   static const nameLeast = 14.0;
   static const smaller = 0.5;
   static const tap = 44.0;

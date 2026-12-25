@@ -348,6 +348,41 @@ class _DartPainter extends CustomPainter {
       old.color != color || old.point != point || old.line != line;
 }
 
+/// The check on a paper that has been pressed, drawn as with a pen.
+class Check extends StatelessWidget {
+  const Check({super.key, required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _CheckPainter(color));
+}
+
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(size.width * 0.1, size.height * 0.55)
+      ..lineTo(size.width * 0.38, size.height * 0.85)
+      ..lineTo(size.width * 0.92, size.height * 0.15),
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.shortestSide * 0.18
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.color != color;
+}
+
 /// The settings' cog.
 class Cog extends StatelessWidget {
   const Cog({super.key, required this.color});

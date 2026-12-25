@@ -1,6 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/board/end_pieces.dart'
+    show Check;
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/primitives/pending.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
@@ -54,7 +56,7 @@ void main() {
                 host: host,
                 hostName: host ? null : names.first,
                 textScale: scale,
-                marks: const EndMarks(again: {1}, left: {2}),
+                marks: EndMarks(again: {1, if (!host) count}, left: const {2}),
               );
               await end.pump(tester, size: size);
               final why = '$count friends, ${names.first}, host $host';
@@ -203,9 +205,9 @@ void main() {
       ..marks = const EndMarks(again: {5})
       ..newGame = true;
     await tester.pumpWidget(guest.build());
-    expect(find.text('Play again'), findsNothing);
-    expect(find.text('Go again'), findsNothing);
-    await pressLikeAFinger(tester, find.text('In').last);
+    expect(find.byType(Check), findsOneWidget);
+    expect(find.text('Go again'), findsOneWidget);
+    await pressLikeAFinger(tester, find.text('Play again'));
     expect(guest.taps, ['mark', 'mark']);
   });
 

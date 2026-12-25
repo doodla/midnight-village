@@ -657,11 +657,12 @@ final screens = <String, Screen>{
       'painted board, a guest who is in': [
         text(EndCopy.nobodyDied),
         headline(EndCopy.nobodyWins),
-        text(EndCopy.inTag),
+        text(EndCopy.againTag),
         text(EndCopy.leftTag),
         text(EndCopy.hostStarts),
         button(EndCopy.whatHappenedTwoLines),
         button(EndCopy.leave),
+        button(EndCopy.playAgainMarked),
       ],
       for (var n = 1; n <= 10; n++)
         'painted board, $n hanged': [

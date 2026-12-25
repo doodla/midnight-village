@@ -109,6 +109,17 @@ class BoldFootPlan {
         BoldFace.strong,
       ),
       againText: label,
+      markedText: fit(
+        const [EndCopy.playAgainMarked],
+        label.size / textScale,
+        Rect.fromLTWH(
+          face.left,
+          face.top,
+          face.width - label.size * (BoldEnd.check + BoldEnd.checkGap),
+          face.height,
+        ),
+        BoldFace.strong,
+      ),
       starts: says,
     );
   }
@@ -121,6 +132,7 @@ class BoldFootPlan {
     required this.leaveText,
     required this.whatText,
     required this.againText,
+    required this.markedText,
     required this.starts,
   });
 
@@ -133,6 +145,9 @@ class BoldFootPlan {
   final BoldText leaveText;
   final BoldText whatText;
   final BoldText againText;
+
+  /// A guest's who has pressed it: the check stands before it.
+  final BoldText markedText;
   final BoldText starts;
 
   /// What a finger may touch for [paper].

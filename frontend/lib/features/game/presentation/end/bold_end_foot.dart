@@ -14,8 +14,8 @@ import 'bold_end_measure.dart';
 import 'end_foot.dart' show EndAct;
 
 /// The end's foot on the cobbles: the cog, "Leave", "What happened" and the
-/// amber "Play again" with who starts under it. A guest who is in has the green
-/// stamp in its place, which takes the mark back.
+/// amber "Play again" with who starts under it. A guest's, once pressed, stays
+/// down with a check on it, and a second press takes the mark back.
 class BoldEndFoot extends StatelessWidget {
   const BoldEndFoot({
     super.key,
@@ -139,30 +139,40 @@ class BoldEndFoot extends StatelessWidget {
           onTap: onPlayAgain,
           busy: busy == EndAct.playAgain,
           toggled: marked ? true : null,
-          under: marked ? const _InPaper() : const _AmberPaper(),
+          under: _AmberPaper(down: marked),
           on: Padding(
-            padding: const EdgeInsets.only(bottom: BoldEnd.againEdge),
-            child: marked
-                ? words(
-                    BoldText(const [EndCopy.inTag], plan.againText.size),
-                    color: BoardEndPaper.onDark,
-                  )
-                : Column(
+            padding: marked
+                ? const EdgeInsets.only(top: BoldEnd.againEdge)
+                : const EdgeInsets.only(bottom: BoldEnd.againEdge),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (marked)
+                  Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      words(plan.againText),
-                      if (plan.starts.lines.isNotEmpty && startsShown)
-                        BoldLines(
-                          plan.starts.lines,
-                          style: type.style(
-                            BoldFace.foot,
-                            plan.starts.size,
-                            height: BoldEnd.footLine,
-                            color: BoardPaper.ink,
-                          ),
-                        ),
+                      Check(
+                        color: BoardPaper.ink,
+                        size: plan.markedText.size * BoldEnd.check,
+                      ),
+                      SizedBox(width: plan.markedText.size * BoldEnd.checkGap),
+                      words(plan.markedText),
                     ],
+                  )
+                else
+                  words(plan.againText),
+                if (plan.starts.lines.isNotEmpty && startsShown)
+                  BoldLines(
+                    plan.starts.lines,
+                    style: type.style(
+                      BoldFace.foot,
+                      plan.starts.size,
+                      height: BoldEnd.footLine,
+                      color: BoardPaper.ink,
+                    ),
                   ),
+              ],
+            ),
           ),
         ),
       ],
@@ -212,9 +222,11 @@ class _FootPart extends StatelessWidget {
   }
 }
 
-/// The amber paper over its own dark edge.
+/// The amber paper over its own dark edge; pressed [down], it covers that edge.
 class _AmberPaper extends StatelessWidget {
-  const _AmberPaper();
+  const _AmberPaper({required this.down});
+
+  final bool down;
 
   @override
   Widget build(BuildContext context) {
@@ -223,34 +235,17 @@ class _AmberPaper extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        if (!down)
+          Positioned.fill(
+            top: BoldEnd.againEdge,
+            child: TintedPiece(own, shape: shape, tint: BoardEndPaper.edgeTint),
+          ),
         Positioned.fill(
-          top: BoldEnd.againEdge,
-          child: TintedPiece(own, shape: shape, tint: BoardEndPaper.edgeTint),
-        ),
-        Positioned.fill(
-          bottom: BoldEnd.againEdge,
+          top: down ? BoldEnd.againEdge : 0,
+          bottom: down ? 0 : BoldEnd.againEdge,
           child: TintedPiece(own, shape: shape),
         ),
       ],
     );
   }
-}
-
-/// The green stamp of a guest who is in.
-class _InPaper extends StatelessWidget {
-  const _InPaper();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: BoldEnd.againEdge),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.skin.parts.againStamp,
-        border: Border.all(color: BoardEndPaper.line, width: BoldEnd.arrowLine),
-        borderRadius: const BorderRadius.all(
-          Radius.circular(BoldEnd.rimCorner),
-        ),
-      ),
-    ),
-  );
 }

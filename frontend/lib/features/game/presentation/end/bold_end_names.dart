@@ -168,7 +168,7 @@ class BoldEndStamp extends StatelessWidget {
   final BoldEndType type;
   final bool gone;
 
-  static Words _word(bool gone) => gone ? EndCopy.leftTag : EndCopy.inTag;
+  static Words _word(bool gone) => gone ? EndCopy.leftTag : EndCopy.againTag;
 
   static Size size(BoldEndType type, {required bool gone}) => Size(
     type.wide(BoldFace.role, _word(gone), BoldEnd.stamp) +
