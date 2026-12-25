@@ -18,7 +18,6 @@ import '../../../design_system/primitives/mood.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/paper_card.dart';
-import '../../../design_system/primitives/player_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/qr_picture.dart';
 import '../../../design_system/primitives/role_card.dart';
@@ -36,7 +35,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
-import 'seats_line.dart';
+import 'friend_street.dart';
 import 'home_numbers.dart';
 import 'lobby_notifier.dart';
 import 'where_am_i_provider.dart';
