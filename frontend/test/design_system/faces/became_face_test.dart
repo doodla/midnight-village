@@ -193,7 +193,7 @@ void main() {
       final text = RoleText.copied(role);
       expect(
         page.steps!.act,
-        RoleSteps.actOf(role, live: true),
+        RoleSteps.actOf(page.steps!.text, live: true),
         reason: role.name,
       );
       expect(page.steps!.text.night.lines, text.night.lines);
