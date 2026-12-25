@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
+import '../../../design_system/feel/glide.dart';
 import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
@@ -38,6 +40,7 @@ import '../../auth/presentation/auth_notifier.dart';
 import '../../game/presentation/live_game.dart' show liveGameProvider;
 import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/card_offer.dart';
+import '../domain/cards_gone.dart';
 import '../domain/lobby_state.dart';
 import 'deck_screen.dart'
     show deckChipLabel, deckFixWords, lengthText, minSeats, showRoleSheet;
@@ -102,6 +105,10 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
 
   /// The offered cards, or "Play with 4", were just used.
   var _used = false;
+
+  /// What "Play with 4" lifted of the app's own cards, until it is used or the
+  /// table offers something else.
+  CardOffer? _lifts;
 
   bool get _late => _finger?.late ?? false;
 
@@ -194,6 +201,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         link: origin == null ? null : joinLink(origin, code),
         dealing: _dealing,
         still: () => _late,
+        lifts: _lifts != null && _lifts == lobby.cardOffer ? _lifts : null,
         leaving: _leave.busy,
         notSent: lobby.notSent,
         leaveFailure: _leave.failure,
@@ -211,6 +219,9 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
           final offer = lobby.cardOffer;
           if (_moved(offer)) return;
           _usedUp();
+          if (lobby.table.autoDeck && offer?.seats == players) {
+            return setState(() => _lifts = offer);
+          }
           unawaited(notifier.setSeats(players));
           // A deck of the host's own was built for more: the cards to take out
           // lift, as at an open table, or 03 where the server names none.
@@ -254,6 +265,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     final lobby = now.value;
     if (lobby == null) return;
     final was = before?.value;
+    if (lobby.cardOffer != _lifts) _lifts = null;
     final started = lobby.startedGameId;
     final moved = started != null && started != was?.startedGameId;
     if (moved) {

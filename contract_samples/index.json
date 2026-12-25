@@ -2178,6 +2178,14 @@
       "description": "A table code that does not exist (or was closed)."
     },
     {
+      "name": "http/lobby/offer_automatic",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/lobbies/{code}/",
+      "status": 200,
+      "description": "The automatic deck for six while five are here: `deal.offer` has what goes and what comes with the number; used, the deck stays automatic."
+    },
+    {
       "name": "http/lobby/offer_for_fewer",
       "kind": "http",
       "method": "GET",
@@ -2464,6 +2472,14 @@
       "path": "/lobbies/{code}/use-offer/",
       "status": 200,
       "description": "The host uses the offer: the cards and the number change together, and every phone there hears the same body as `lobby_update`."
+    },
+    {
+      "name": "http/lobby/use_offer_automatic",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/use-offer/",
+      "status": 200,
+      "description": "The same used: the number changes, and the server builds its deck for it."
     },
     {
       "name": "http/lobby/use_offer_bad_request",

@@ -171,6 +171,7 @@ class _JoinCard extends StatelessWidget {
 class _SetupPanel extends StatelessWidget {
   const _SetupPanel({
     required this.lobby,
+    required this.deal,
     required this.host,
     required this.still,
     this.onEdit,
@@ -178,6 +179,7 @@ class _SetupPanel extends StatelessWidget {
   });
 
   final LobbyState lobby;
+  final DealState deal;
   final bool host;
   final ValueGetter<bool> still;
   final VoidCallback? onEdit;
@@ -190,7 +192,8 @@ class _SetupPanel extends StatelessWidget {
     final chip = lobby.table.autoDeck ? lobby.table.deckChip : null;
     final talk = lobby.secondsOf(Length.talk);
     final cards = lobby.tableCards;
-    final deal = DealState.of(lobby);
+    final deal = this.deal;
+    final gone = cardsGone(lobby.dealt, cards);
     final offer = host && deal is DeckDoesNotFit ? deal.offer : null;
     // One way in: while the button opens the cards, the button is it.
     final edit = host && (deal is! DeckDoesNotFit || offer != null)
@@ -276,6 +279,20 @@ class _SetupPanel extends StatelessWidget {
               );
             },
           ),
+          // The paper makes room for the line as the row closes up.
+          AnimatedSize(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Motion.settle,
+            curve: Motion.curve,
+            alignment: Alignment.topLeft,
+            child: gone == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: Space.smPlus),
+                    child: Text(gone, style: type.action.copyWith(color: ink)),
+                  ),
+          ),
           if (cards.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: Space.smPlus),
@@ -297,7 +314,7 @@ class _SetupPanel extends StatelessWidget {
 /// share it), else as few lines as fit, the cards shared evenly, so no card
 /// sits alone on a line of its own. The [offer]'s cards stand beside their
 /// own kind, lifted ([_OfferedCard]); first, on more lines than one.
-class _DeckStrip extends StatelessWidget {
+class _DeckStrip extends StatefulWidget {
   const _DeckStrip({
     required this.cards,
     required this.onRead,
@@ -311,87 +328,217 @@ class _DeckStrip extends StatelessWidget {
   final VoidCallback onUseOffer;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) {
-      const gap = Space.sm;
-      final least = RoleCardSize.thumbSmall.thumbnail!.width * Sizes.thumbLeast;
-      final offer = this.offer;
-      final out = offer?.out ?? const <RoleId, int>{};
-      final add = offer?.add ?? const <RoleId, int>{};
-      final entries = [
-        for (final role in deckOrder) ...[
-          if ((cards[role] ?? 0) - (out[role] ?? 0) case final n when n > 0)
-            (role: role, count: n, sign: null),
-          // Each a card of its own: one minus on a card marked "2" read as
-          // one going, or as none left.
-          for (var n = 0; n < (out[role] ?? 0); n++)
-            (role: role, count: 1, sign: Icons.remove),
-          for (var n = 0; n < (add[role] ?? 0); n++)
-            (role: role, count: 1, sign: Icons.add),
-        ],
-      ];
-      final lifted = entries.where((e) => e.sign != null).length;
-      final width = room.maxWidth - lifted * (_OfferedCard.width - least);
-      final fit = math.max(1, ((width + gap) / (least + gap)).floor());
-      final lines = (entries.length / fit).ceil();
-      final perLine = (entries.length / lines).ceil();
-      // On more lines than one the lifted ones come first, then what stays of
-      // their kinds: a short phone's foot may cover the last line.
-      final touched = {...out.keys, ...add.keys};
-      final shown = lines == 1
-          ? entries
-          : [
-              ...entries.where((e) => e.sign != null),
-              ...entries.where(
-                (e) => e.sign == null && touched.contains(e.role),
-              ),
-              ...entries.where(
-                (e) => e.sign == null && !touched.contains(e.role),
-              ),
-            ];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: gap,
-        children: [
-          for (var i = 0; i < entries.length; i += perLine)
-            Row(
-              spacing: gap,
-              children: [
-                for (final (k, (:role, :count, :sign))
-                    in shown
-                        .sublist(i, math.min(i + perLine, entries.length))
-                        .indexed)
-                  if (sign != null)
-                    _OfferedCard(
+  State<_DeckStrip> createState() => _DeckStripState();
+}
+
+/// A place in the row: a role with its count, or one card offered ([sign]).
+typedef _Place = ({RoleId role, int count, IconData? sign, int nth});
+
+class _DeckStripState extends State<_DeckStrip>
+    with SingleTickerProviderStateMixin {
+  /// The cards that go lift off the paper, then those that come drop in.
+  late final _moves = AnimationController(vsync: this, duration: Motion.scene)
+    ..addStatusListener((at) {
+      if (at.isCompleted) setState(() => _going = const []);
+    });
+  static const _rise = Interval(0, 0.6, curve: Curves.easeIn);
+  static const _drop = Interval(0.4, 1, curve: Curves.easeOut);
+  static const _fade = Interval(0.35, 0.6);
+
+  /// The cards on their way out, from where each stood.
+  List<({RoleId role, bool lifted, Rect from})> _going = const [];
+  var _coming = <RoleId>{};
+  final _spots = <Object, GlobalKey>{};
+
+  GlobalKey _spot(_Place place) =>
+      _spots.putIfAbsent((place.role, place.sign, place.nth), GlobalKey.new);
+
+  @override
+  void didUpdateWidget(_DeckStrip old) {
+    super.didUpdateWidget(old);
+    if (mapEquals(old.cards, widget.cards)) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final ground = context.findRenderObject() as RenderBox?;
+    Rect? stood(RoleId role, IconData? sign, int nth) {
+      final spot = _spots[(role, sign, nth)]?.currentContext;
+      final box = spot?.findRenderObject() as RenderBox?;
+      if (ground == null || box == null || !box.hasSize) return null;
+      return box.localToGlobal(Offset.zero, ancestor: ground) & box.size;
+    }
+
+    _going = [
+      for (final MapEntry(key: role, value: was) in old.cards.entries)
+        for (var n = 0; n < was - (widget.cards[role] ?? 0); n++)
+          if (stood(role, Icons.remove, n) case final from?)
+            (role: role, lifted: true, from: from)
+          else if (stood(role, null, 0) case final from?)
+            (role: role, lifted: false, from: from),
+    ];
+    _coming = {
+      for (final MapEntry(key: role, value: now) in widget.cards.entries)
+        if (now > (old.cards[role] ?? 0)) role,
+    };
+    _moves.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _moves.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      GlideGround(child: LayoutBuilder(builder: _row)),
+      for (final (:role, :lifted, :from) in _going)
+        Positioned.fromRect(
+          rect: from,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: FadeTransition(
+                opacity: ReverseAnimation(
+                  _moves.drive(CurveTween(curve: _fade)),
+                ),
+                child: SlideTransition(
+                  position: _moves.drive(
+                    Tween(
+                      begin: Offset.zero,
+                      end: const Offset(0, -_flight),
+                    ).chain(CurveTween(curve: _rise)),
+                  ),
+                  child: Transform.rotate(
+                    angle: lifted ? _OfferedCard._turn : 0,
+                    child: RoleCard(
                       role: role,
-                      sign: sign,
-                      label: offer!.words,
-                      onTap: onUseOffer,
-                      onRead: () => onRead(role),
-                    )
-                  else
-                    Flexible(
-                      // Dressed up the cards are a fan (paint only: the tap
-                      // targets are the row's cells).
-                      child: Fanned(
+                      size: lifted
+                          ? RoleCardSize.mini
+                          : RoleCardSize.thumbSmall,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  /// How far a card flies, in its own heights: off the paper.
+  static const _flight = 2.0;
+
+  Widget _glides(_Place place, Widget card) =>
+      Glide(id: (place.role, place.sign, place.nth), child: card);
+
+  Widget _placed(_Place place, Widget card) {
+    final spot = KeyedSubtree(key: _spot(place), child: card);
+    if (place.sign != null || !_coming.contains(place.role)) return spot;
+    return FadeTransition(
+      opacity: _moves.drive(CurveTween(curve: _drop)),
+      child: SlideTransition(
+        position: _moves.drive(
+          Tween(
+            begin: const Offset(0, -_flight / 2),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: _drop)),
+        ),
+        child: spot,
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, BoxConstraints room) {
+    const gap = Space.sm;
+    final least = RoleCardSize.thumbSmall.thumbnail!.width * Sizes.thumbLeast;
+    final offer = widget.offer;
+    final out = offer?.out ?? const <RoleId, int>{};
+    // Where some go others may come with the tap: those are not to choose.
+    final add = out.isEmpty ? offer?.add ?? out : const <RoleId, int>{};
+    final entries = <_Place>[
+      for (final role in deckOrder) ...[
+        if ((widget.cards[role] ?? 0) - (out[role] ?? 0) case final n
+            when n > 0)
+          (role: role, count: n, sign: null, nth: 0),
+        // Each a card of its own: one minus on a card marked "2" read as
+        // one going, or as none left.
+        for (var n = 0; n < (out[role] ?? 0); n++)
+          (role: role, count: 1, sign: Icons.remove, nth: n),
+        for (var n = 0; n < (add[role] ?? 0); n++)
+          (role: role, count: 1, sign: Icons.add, nth: n),
+      ],
+    ];
+    final lifted = entries.where((e) => e.sign != null).length;
+    final width = room.maxWidth - lifted * (_OfferedCard.width - least);
+    final fit = math.max(1, ((width + gap) / (least + gap)).floor());
+    final lines = (entries.length / fit).ceil();
+    final perLine = (entries.length / lines).ceil();
+    // On more lines than one the lifted ones come first, then what stays of
+    // their kinds: a short phone's foot may cover the last line.
+    final touched = {...out.keys, ...add.keys};
+    final shown = lines == 1
+        ? entries
+        : [
+            ...entries.where((e) => e.sign != null),
+            ...entries.where((e) => e.sign == null && touched.contains(e.role)),
+            ...entries.where(
+              (e) => e.sign == null && !touched.contains(e.role),
+            ),
+          ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: gap,
+      children: [
+        for (var i = 0; i < entries.length; i += perLine)
+          Row(
+            spacing: gap,
+            children: [
+              for (final (k, place)
+                  in shown
+                      .sublist(i, math.min(i + perLine, entries.length))
+                      .indexed)
+                if (place.sign case final sign?)
+                  _glides(
+                    place,
+                    _placed(
+                      place,
+                      _OfferedCard(
+                        role: place.role,
+                        sign: sign,
+                        label: offer!.wordsOver(widget.cards),
+                        onTap: widget.onUseOffer,
+                        onRead: () => widget.onRead(place.role),
+                      ),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: _glides(
+                      place,
+                      // Dressed up the cards are a fan (paint only: the tap targets are the
+                      // row's cells).
+                      Fanned(
                         gap: gap,
                         index: k,
                         count: math.min(perLine, entries.length - i),
-                        child: RoleCard(
-                          role: role,
-                          size: RoleCardSize.thumbSmall,
-                          count: count,
-                          onTap: () => onRead(role),
-                          onLongPress: () => onRead(role),
+                        child: _placed(
+                          place,
+                          RoleCard(
+                            role: place.role,
+                            size: RoleCardSize.thumbSmall,
+                            count: place.count,
+                            onTap: () => widget.onRead(place.role),
+                            onLongPress: () => widget.onRead(place.role),
+                          ),
                         ),
                       ),
                     ),
-              ],
-            ),
-        ],
-      );
-    },
-  );
+                  ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 /// A card the server offers to take out or put in: bigger than the deck's,

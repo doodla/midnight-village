@@ -383,6 +383,9 @@ final class SettingsLane {
         roleConfig: p['roles'] is Map<String, int>
             ? p['roles']! as Map<String, int>
             : lobby.roleConfig,
+        deckCards: p['deck_cards'] is Map<String, int>
+            ? p['deck_cards']! as Map<String, int>
+            : lobby.deckCards,
       );
 }
 

@@ -3,8 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/models/role.dart';
 
-/// The cards the server would take out ([out]) or put in ([add]) so that a
-/// deck of the host's own fits again when friends left or came (`deal.offer`).
+/// The cards the server would take out ([out]) or put in ([add]) so that the
+/// deck fits again when friends left or came (`deal.offer`).
 /// The host's one tap sends it back as it was shown ([toJson]); the server
 /// uses all of it, or nothing when the table has moved since.
 @immutable
@@ -57,17 +57,31 @@ class CardOffer {
     };
   }
 
-  /// What the button says: "Take out a Villager", "Add 2 cards".
-  Words get words => out.isNotEmpty
-      ? DeckCopy.takeOut.fill({'cards': _said(out)})
+  /// How many cards too many ([out]) or, below 0, too few the deck holds.
+  int get off => _count(out) - _count(add);
+
+  /// What the button says over [deck]: "Take out the Hunter", "Take out a
+  /// Villager" (of several), "Add 2 cards". Where some go and others come (the
+  /// app's own cards) it is those that go.
+  Words wordsOver(Map<RoleId, int> deck) => out.isNotEmpty
+      ? DeckCopy.takeOut.fill({'cards': _said(out, deck)})
       : DeckCopy.putIn.fill({'cards': _said(add)});
 
-  static Words _said(Map<RoleId, int> cards) {
-    final n = cards.values.fold(0, (a, b) => a + b);
+  static int _count(Map<RoleId, int> cards) =>
+      cards.values.fold(0, (a, b) => a + b);
+
+  static Words _said(
+    Map<RoleId, int> cards, [
+    Map<RoleId, int> deck = const {},
+  ]) {
+    final n = _count(cards);
     if (cards.length > 1) return DeckCopy.someCards.fill({'n': n});
     final role = cards.keys.single;
     if (n > 1) {
       return DeckCopy.manyOf.fill({'n': n, 'cards': role.pluralName});
+    }
+    if (deck[role] == 1) {
+      return DeckCopy.theOf.fill({'card': role.displayName});
     }
     final vowel = 'AEIOU'.contains(role.displayName[0]);
     return (vowel ? DeckCopy.anOf : DeckCopy.aOf).fill({

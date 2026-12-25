@@ -216,6 +216,10 @@ abstract class LobbyState with _$LobbyState {
     /// 3, the smallest game's).
     @Default({}) Map<String, int> deckCards,
 
+    /// The cards of the table's last game (`settings.dealt`, role name to
+    /// count); empty before the first.
+    @Default({}) Map<String, int> dealt,
+
     /// Every length the game would run with if dealt now (`lengths`, the
     /// settings key to seconds): the table's own, else the game's default.
     @Default({}) Map<String, int> lengths,
@@ -299,6 +303,7 @@ abstract class LobbyState with _$LobbyState {
       deal: DealReadiness.fromJson(deal),
       // A server from before these keys sends neither (a deploy in flight).
       deckCards: _counts(json['deck_cards']),
+      dealt: _counts(settings['dealt']),
       lengths: _counts(json['lengths']),
       lengthRanges: json['length_ranges'] is Map<String, dynamic>
           ? (json['length_ranges'] as Map<String, dynamic>).map(

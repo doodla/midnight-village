@@ -103,6 +103,26 @@ def offer_table(run: Recording) -> None:
         about="An open table that one more joined: `deal.offer` has the card to put in.",
     )
     t.call("POST", "Ana", USE_OFFER, {"offer": more["deal"]["offer"]})
+    auto = {"deck": "auto", "deck_chip": "classic", "seats": 6}
+    fewer = t.record(
+        "lobby/offer_automatic",
+        "PATCH",
+        "Ana",
+        LOBBY,
+        {"settings": auto},
+        status=200,
+        about="The automatic deck for six while five are here: `deal.offer` has what goes "
+        "and what comes with the number; used, the deck stays automatic.",
+    )
+    t.record(
+        "lobby/use_offer_automatic",
+        "POST",
+        "Ana",
+        USE_OFFER,
+        {"offer": fewer["deal"]["offer"]},
+        status=200,
+        about="The same used: the number changes, and the server builds its deck for it.",
+    )
     t.call("POST", "Ana", START)
     t.record(
         "lobby/use_offer_in_game",

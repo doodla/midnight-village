@@ -54,13 +54,14 @@ mixin _LobbyTaps on _$LobbyNotifier, _LobbyOffTable {
       ref.read(clockProvider)().millisecondsSinceEpoch,
       _offerAsked + 1,
     );
+    final lobby = state.value;
+    final (key, deck) = lobby != null && lobby.table.autoDeck
+        ? ('deck_cards', lobby.deckCards)
+        : ('roles', lobby?.roleConfig ?? const <String, int>{});
     return _change(
       (n) => OfferChange(
         offer,
-        {
-          'roles': offer.appliedTo(state.value?.roleConfig ?? const {}),
-          'seats': ?offer.seats,
-        },
+        {key: offer.appliedTo(deck), 'seats': ?offer.seats},
         n,
         asked: asked,
       ),
