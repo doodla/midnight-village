@@ -22,6 +22,9 @@ from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_terminal_summary,
 )
 from tests.seeded_deals import seeded_deals  # noqa: F401  (autouse: an unseeded deal)
+from tests.shared_thread import (  # noqa: F401  (autouse: no socket's leftovers)
+    shared_thread_left_clean,
+)
 from tests.tiers import (  # noqa: F401  (a plain run leaves the slow tiers out)
     pytest_collection_modifyitems,
 )
@@ -102,7 +105,7 @@ def authenticated_client(api_client: APIClient, user: AbstractUser) -> APIClient
 @pytest.fixture(autouse=True)
 def _auto_mock_timer_schedule(request: pytest.FixtureRequest) -> Generator[None]:
     """
-    Patch ``apps.core.timers.schedule`` to be a no-op for ALL tests.
+    Patch ``apps.core.timers.schedule`` and ``schedule_all`` to be no-ops for ALL tests.
 
     This prevents real threading.Timer threads from being spawned during the
     test run, avoiding flaky race conditions and leaked threads.
@@ -114,7 +117,10 @@ def _auto_mock_timer_schedule(request: pytest.FixtureRequest) -> Generator[None]
         yield
         return
 
-    with patch("apps.core.timers.schedule"):
+    with (
+        patch("apps.core.timers.schedule"),
+        patch("apps.core.timers.schedule_all"),
+    ):
         yield
 
 

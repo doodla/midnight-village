@@ -9,7 +9,8 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   closed lists of `vocabulary.py`. Of the phone: its kind (`device`, "android chrome"), coarse
   numbers, `renderer`, `isolated`, `fallback`. Of the play: `failed` (per request: no answer, server
   error), `lost_taps` (per kind of tap: `lost`, and `landed` later), `stalls` (tasks and frames of 1
-  s or more, the worst), `restart` (the last game's page `died`, `reloaded` or `discarded`). Over 8
+  s or more, the worst), `errors` (per screen, how often the app itself broke, by where and class,
+  never its text; a summary of these alone is kept), `restart` (the last game's page `died`, `reloaded` or `discarded`). Over 8
   KB is 413, not a summary or too deep 400; per address 600 an hour (`field_summary`). Rows are
   stamped to the hour; those past 30 days or the newest 2,000 are cleared. Answers 204.
 - `GET /api/observe/report/?last=N[&commit=<hex>][&renderer=<name>][&groups=N]` (`report.build`):
@@ -18,7 +19,7 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   that ended a game; per kind of tap and device each leg's median, 90th percentile and worst, and
   `idle`; per phone the screens with most long frames and the screen changes timed from their cause
   (`uncaused`: the rest); requests, with `setup`, `before` and `wait` where `Timing-Allow-Origin`
-  allows; cold starts; `failed`, `lost_taps`, `stalls`, `restarts`; `server`: the server's own
+  allows; cold starts; `failed`, `lost_taps`, `errors`, `stalls`, `restarts`; `server`: the server's own
   counts, `last_day` and `last_30_days`; `would_have_rung`: on how many days an alarm raised by
   play would have rung (`rehearsal.py`; nothing rings). A tap that ended its stage can read as
   lost though it landed. `by`: the same per (commit, renderer, device, `isolated`, `fallback`),

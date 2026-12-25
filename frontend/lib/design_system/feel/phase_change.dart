@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../layout/space.dart';
+import 'foot_guard.dart';
 import 'part_mark.dart';
+import 'watched.dart';
 
 export 'part_mark.dart' show PartRoll;
 export 'parted_screen.dart'
@@ -35,7 +37,8 @@ abstract final class ScreenPart {
   static const foot = #foot;
 
   /// The words on the button in a [foot] (`PrimaryButton`): drawn apart from
-  /// its paper, so the paper can change shape while its words change.
+  /// its paper, so the paper can change shape while its words change. In a
+  /// change with no beat for them they stay on it ([PhaseChange.onPaper]).
   static const words = #words;
   static const tag = #tag;
   static const note = #note;
@@ -297,6 +300,14 @@ class PhaseChange {
     ];
   }
 
+  /// Whether a part named [name] inside another is drawn on it, as at rest,
+  /// and moves with it: a button's words no beat of their kind names.
+  bool onPaper(Object name, {required bool leaving}) {
+    final kind = leaving ? BeatKind.leave : BeatKind.land;
+    return name == ScreenPart.words &&
+        !beats.any((beat) => beat.kind == kind && beat.parts.contains(name));
+  }
+
   /// How the ground of a screen that marks parts fades: the stretch of the
   /// beat of its kind that names [ScreenPart.ground], or null (it stays).
   PartRun? groundRun({required bool leaving}) {
@@ -378,12 +389,14 @@ class ChangeScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<ChangeScope>();
 
   /// How much of the screen's ground ([ScreenPart.ground]) is drawn now;
-  /// null: all of it.
+  /// null: all of it. It tells its listeners only when that changes.
   Animation<double>? get ground {
     final change = this.change;
     if (change == null || !change.parted) return null;
     final run = change.groundRun(leaving: leaving);
-    return run == null ? null : clock.drive(_GroundInk(run, leaving));
+    return run == null
+        ? null
+        : Watched(clock, _GroundInk(run, leaving).transform);
   }
 
   @override
@@ -427,6 +440,7 @@ class ChangePart extends StatelessWidget {
   Widget build(BuildContext context) => PartMark(
     name: name,
     roll: ChangeScope.maybeOf(context)?.roll,
+    guard: name == ScreenPart.foot ? FootGuardScope.of(context) : null,
     child: RepaintBoundary(
       child: _Within(name: name, child: child),
     ),

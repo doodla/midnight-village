@@ -59,9 +59,8 @@ This is **one-directional** — Werewolves do **not** know who the Minion is.
 - The Minion wins with the Werewolf team
 - If the Minion is eliminated but no Werewolf is eliminated, the Werewolf team (including the dead Minion) **still wins**
 - If there are **no Werewolves among players** (all Werewolf cards in center):
-  the Minion wins if at least one non-Minion player is eliminated, unless the only player eliminated is the
-  Tanner: then the Tanner wins alone (voting-and-resolution.md, Minion Special Rules).
-  The Minion loses if no one is eliminated or if only the Minion is eliminated.
+  the Minion wins if anyone but a Minion (a Doppelganger who copied one too)
+  or the Tanner is eliminated, and otherwise loses (`voting-and-resolution.md`, Minion Special Rules).
 - If the Minion's card is swapped during the night, the player who now holds the Minion card did NOT see the Werewolves — the information is tied to the player who woke up, not the card
 
 **Strategy:** The Minion knows the Werewolves but they don't know the Minion.
@@ -113,7 +112,7 @@ The Seer does **not** move any cards — peek only.
 - Option B: the current roles of two chosen center cards
 
 **Special rules:**
-- The Seer's action is **optional** — they may choose not to peek (timer expires with no action = skip)
+- The Seer's action is **optional** — they may choose not to peek (no complete choice tapped by the close = skip)
 - The Seer acts at the **start** of Wave 3, before Robber, Troublemaker, and Drunk. This means the Seer sees the pre-swap state (before any Wave 3 swaps)
 - The Seer cannot peek their own card
 - Peeking center cards reveals what is NOT in play (or what might be swapped in later by the Drunk)
@@ -142,7 +141,7 @@ The targeted player does not know they were robbed.
 - The role of the card they just took (their new role)
 
 **Special rules:**
-- The Robber's action is **optional** — they may choose not to swap (timer expires with no action = skip)
+- The Robber's action is **optional** — they may choose not to swap (no complete choice tapped by the close = skip)
 - After swapping, the Robber's team changes to match their new card. If they rob a Werewolf, they are now on the Werewolf team
 - The Robber does **not** perform the night action of their new role
 - The robbed player now holds the Robber card but doesn't know it
@@ -196,7 +195,7 @@ If the Troublemaker swapped a known Werewolf with a Villager, the former Werewol
 
 **Special rules:**
 - The Drunk's action is **mandatory** — they must swap with a center card.
-  A Drunk who runs out of time, or whose phone has dropped past the grace period, is swapped by the server with a center card picked from the game seed and
+  A Drunk who has tapped no center card by the close, phone dropped or not, is swapped by the server with a center card picked from the game seed and
   logged as made by the server. They are told nothing different, and no "skip" is offered
 - The Drunk acts **last** in Wave 3 (after Seer, Robber, and Troublemaker)
 - The Drunk's original card goes to the center
@@ -339,11 +338,11 @@ The Doppelganger's physical card stays as "Doppelganger" in front of them. The c
 
 **Special rules:**
 - Always acts first (Wave 1)
-- The look is **mandatory**: out of time, gone past grace, or picking no other player, she is given a seeded look by the server
+- The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
   (`night-phase.md`); a follow-up then times out as its role does
 - Team changes immediately upon copying
 - For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes
-- For wave-2 copied roles (Werewolf, Mason, Minion): the Doppelganger wakes again during that wave to participate
+- For wave-2 copied roles (Werewolf, Mason): the Doppelganger wakes again during that wave to participate; a copied Minion sees the Werewolves at once
 - For wave-4 copied role (Insomniac): the Doppelganger wakes after the real Insomniac
 - For roles with no night action (Villager, Tanner, Hunter): no follow-up
 - Win conditions match the copied role entirely

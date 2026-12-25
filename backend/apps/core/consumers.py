@@ -2,7 +2,6 @@
 
 import asyncio
 import contextlib
-import json
 import logging
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -12,7 +11,9 @@ from django.conf import settings
 
 from channels.consumer import get_handler_name
 from channels.db import database_sync_to_async
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from channels.generic.websocket import (
+    AsyncJsonWebsocketConsumer,
+)
 
 from . import failures, frames
 from .channel_layer import hurry
@@ -45,7 +46,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
     leaves, so ``__call__``, which every ending passes, sees to the others. After a
     cancelled one (a server stopping) a silent Redis is waited for briefly (``hurry``).
     One that ends by an error of ours is told to ``failures``; a phone that left as we
-    wrote to it, or sent what is no JSON, is none.
+    wrote to it is none.
     """
 
     _tidying: asyncio.Future[None] | None = None
@@ -74,7 +75,7 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             hurry()
             raise
         except Exception as error:
-            if not phone_gone and not isinstance(error, json.JSONDecodeError):
+            if not phone_gone:
                 failures.tell_beside("socket_failed", error)
             raise
         finally:
@@ -120,6 +121,11 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             self._heartbeat_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._heartbeat_task
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        """Any frame from a phone gets the one answer ``receive_json`` gives: it is not
+        read, so one that is not JSON, or not text, is no error and closes nothing."""
+        await self.receive_json(None)
 
     async def dispatch(self, message):
         if getattr(self, get_handler_name(message), None) is None:

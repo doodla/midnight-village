@@ -12,7 +12,8 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    commit happens on release, on the same frame. A touch that is ignored still answers (it presses and returns);
    its words already say what is missing.
 2. **Motion never blocks and never waits.** The arriving screen takes every touch from its first frame, where things
-   rest: a touch finishes the motion and is that control's press. Every stage length is the table's setting.
+   rest: a touch finishes the motion and is that control's press. Only its foot lets go a press meant for the last
+   screen's (`FootGuard`). Every stage length is the table's setting.
 3. **Reduce motion gets the same information, instantly.** Slides, lifts, scales, wipes, staggers, flips and
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
@@ -59,8 +60,8 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
   (`TableChanges.boardLands`), never a cut.
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
-- **Night (06):** every card, any role, dips under a finger alike; Choose shows "Chosen" at once, before any answer.
-- **Vote (09):** a pick lifts its row; a given vote is stamped; others giving theirs move the count, and the hourglass leaves their row.
+- **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
+- **Vote (09):** a pick lifts its row; a vote is stamped at the tap, and the red runs from the seal once the server has it; others giving theirs move the count, and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
@@ -82,13 +83,21 @@ owner sees them before the pass merges. A reviewer checks, yes or no:
 
 ## 6. Sound
 
-The owner asked for sound on 24 November 2026: a nice, eerie loopable main theme and proper effects. The same day he asked
-for a focus on performance, as every tap was delayed. So the rule: **sound never delays a start, a tap or a frame.**
+The owner's rule (24 November 2026, when every tap was delayed): **sound never delays a start, a tap or a frame.**
 
-`Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; the theme has
-one owner, the shell; a cue starts in the same call as its tap or is dropped; hidden is silent. The engine's doc
-comments (`frontend/lib/core/audio/`) hold the rest.
+`Sounds` (`frontend/lib/design_system/feel/sounds.dart`) is the one place a screen asks for a sound; a cue starts in
+the same call as its tap or is dropped; hidden is silent. The engine's doc comments (`frontend/lib/core/audio/`) hold
+the rest.
 
-**Still to choose (the owner, by ear):** which cues exist and where they fire; which stages take which variant and
-whether the night has the theme at all; the default volume; where a mute control sits. Until then nothing calls
-`Sounds`.
+One tune, the owner's choice by ear, is the whole evening's: at the table as it is; through the night only its low
+strings, the same for every window, whoever wakes; at the dawn its light again for a few seconds; then the talk is
+silent, until the last seconds of its clock (when it has one): the low strings as a heart, quickening, for its last quarter at most, still at 0
+however long the host then waits. The vote is the strings trembling; when HANGED lands they fall, slower and
+lower until they are gone (nobody hanged: they fade). One file, let through differently (`Tone`), so a stage fetches nothing. Every cue is still to choose. **One phone plays it**,
+softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
+and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
+board kept up past the dawn must not be heard.
+
+**The soundboard** (08 only) is the other: any phone whose sound is not turned off plays what its player strikes, from
+that phone, at the finger's landing, one sound at a time. Its files are fetched when it is first opened, never before
+(sources: `docs/design/sounds/SOURCES.md`).

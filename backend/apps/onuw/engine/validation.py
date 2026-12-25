@@ -17,11 +17,17 @@ TIMER_SETTING_KEYS: tuple[str, ...] = (
     "night_wave_seconds",
     "night_min_window_seconds",
     "night_doppelganger_window_seconds",
+    "night_extra_seconds",
     "discussion_seconds",
     "voting_seconds",
     "disconnect_grace_seconds",
     "host_handover_seconds",
     "card_look_seconds",
+)
+# Every key a table's settings may be given (``GameHooks.known_settings``). A new
+# setting is added here, or it is dropped as it arrives.
+SETTING_KEYS = frozenset(
+    {*TIMER_SETTING_KEYS, "deck", "deck_chip", "pace", "roles", "seats"}
 )
 MAX_TIMER_SECONDS = 3600
 # Per-setting ceilings that are lower than MAX_TIMER_SECONDS. The disconnect
@@ -29,6 +35,9 @@ MAX_TIMER_SECONDS = 3600
 # host_handover_seconds is how long the host's phone may be away before the
 # host role passes on (0 turns it off).
 TIMER_SETTING_MAX_SECONDS: dict[str, int] = {
+    # How long window 2 stays open after its shown clock has run out, while somebody
+    # present still has a choice (0 = it closes at zero).
+    "night_extra_seconds": 60,
     "disconnect_grace_seconds": 60,
     "host_handover_seconds": 600,
     # The look stage's backstop: how long the table may take to look at its cards
@@ -155,6 +164,7 @@ LENGTH_DEFAULTS: dict[str, int] = {
     "night_wave_seconds": 30,
     "night_min_window_seconds": 8,
     "night_doppelganger_window_seconds": 10,
+    "night_extra_seconds": 10,
     "discussion_seconds": 300,
     "voting_seconds": 120,
     "disconnect_grace_seconds": 25,
@@ -291,6 +301,28 @@ def running_lengths(settings: object) -> dict[str, int]:
     return now
 
 
+def is_card_count(value: object) -> TypeGuard[int]:
+    """What a card count is: a whole number from 0, and ``true`` is none."""
+    return type(value) is int and value >= 0
+
+
+def stored_counts(roles: object) -> dict:
+    """A stored card list as it is read: ``true``, which an older check let in, is the
+    one card it was dealt as (``false`` none). Any other value stays, for the check."""
+    if not isinstance(roles, dict):
+        return {}
+    return {r: int(c) if isinstance(c, bool) else c for r, c in roles.items()}
+
+
+def cards_in(roles: object) -> dict[str, int]:
+    """The cards of a stored card list: ``{role: count}``, counts above 0."""
+    return {
+        role: count
+        for role, count in stored_counts(roles).items()
+        if is_card_count(count) and count > 0
+    }
+
+
 def _changed_keys(settings: dict, changed: set[str] | frozenset[str]) -> dict:
     """The part of ``settings`` a change touched."""
     return {key: settings[key] for key in changed if key in settings}
@@ -359,9 +391,10 @@ def validate_onuw_settings(
         if player_count > 10:
             errors.append(f"At most 10 players allowed, got {player_count}.")
 
-    if settings.get("deck") == "auto":
-        # The server builds the deck at the deal for the players then at the table
-        # (``engine.decks``): any card list lying around is ignored.
+    if at_deal and settings.get("deck") == "auto":
+        # The server builds the deck for the players now at the table
+        # (``engine.decks``): any card list lying around is ignored. One a change
+        # gives is checked all the same: it is about to be stored.
         return errors
 
     roles = settings.get("roles")
@@ -375,7 +408,7 @@ def validate_onuw_settings(
 
     total_roles = 0
     for role_name, count in roles.items():
-        if not isinstance(count, int) or count < 0:
+        if not is_card_count(count):
             errors.append(f"Count for {role_name!r} must be a non-negative integer.")
             continue
 
@@ -395,9 +428,10 @@ def validate_onuw_settings(
 
         total_roles += count
 
-    # Masons must be used in pairs (0 or 2, never 1).
-    mason_count = roles.get("Mason", 0)
-    if mason_count == 1:
+    # Masons must be used in pairs (0 or 2, never 1). A table being made
+    # (``max_players`` not known yet) may hold one: the deal says so.
+    being_made = not at_deal and max_players is None
+    if roles.get("Mason", 0) == 1 and not being_made:
         errors.append(
             "Masons must be used in pairs — include 0 or 2 Mason cards, not 1."
         )

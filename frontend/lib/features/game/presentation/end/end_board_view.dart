@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/foot_guard.dart';
 import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/feel/sounds.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/furled_scroll.dart';
 import '../../../../design_system/primitives/hanging_lantern.dart'
@@ -40,6 +42,7 @@ import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
+import 'stood_still.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
@@ -198,11 +201,17 @@ class _EndBoardViewState extends State<EndBoardView>
   /// between the change and the first card turning.
   var _stoodUp = false;
 
+  late final _still = StoodStill([_clock, _night.clock]);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scope = ChangeScope.maybeOf(context);
-    _arriving = (scope?.change?.parted ?? false) && !scope!.leaving;
+    final parted = scope?.change?.parted ?? false;
+    final leaving = parted && scope!.leaving;
+    _still.leaving = leaving;
+    if (leaving) return;
+    _arriving = parted;
     _stoodUp |= _arriving;
     if (!_arriving && _revealed != null && !_settled && !_clock.isAnimating) {
       _play();
@@ -235,18 +244,19 @@ class _EndBoardViewState extends State<EndBoardView>
     final r = _driver.reveal;
     if (r == null) return;
     while (_knocked < r.knocks.length && _driver.now >= r.knocks[_knocked]) {
-      _knock();
+      _knock(landed: true);
     }
   }
 
   /// One of the reveal's knocks, through the `Haptics` seam: a thud for a
   /// death, a light one when nobody hangs.
-  void _knock() {
+  void _knock({bool landed = false}) {
     if (!widget.reveal || !mounted) return;
     _knocked++;
     final r = _driver.reveal;
     final thud = r?.thud ?? !deathsOf(endSeatsOf(widget.outcome)).nobody;
     thud ? Haptics.thud(context) : Haptics.light(context);
+    if (_knocked == 1) Sounds.verdict(hanged: landed && thud);
   }
 
   /// The board settled before its time (a touch, a turned phone): the one
@@ -254,7 +264,7 @@ class _EndBoardViewState extends State<EndBoardView>
   void _settle() {
     if (_settled || !mounted) return;
     if (_knocked == 0) _knock();
-    _clock.stop();
+    _still.done(_clock);
     setState(() => _settled = true);
   }
 
@@ -321,7 +331,9 @@ class _EndBoardViewState extends State<EndBoardView>
             // A touch anywhere settles the reveal; it is no button of its own,
             // and the controls under it take the same touch.
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _settle(),
+            onPointerDown: (down) {
+              if (!FootGuard.dropped(down)) _settle();
+            },
             child: fade == null
                 ? page
                 : FadeTransition(opacity: fade, child: page),

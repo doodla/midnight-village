@@ -12,6 +12,7 @@ import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
 import '../../../../design_system/primitives/square_foot.dart';
@@ -25,20 +26,21 @@ import '../../domain/game_me.dart';
 import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'lane_tap.dart';
 import 'vote_rows.dart';
 import 'waiting_tags.dart';
 
 export 'vote_rows.dart';
 
-/// 09 Vote, wired to the server: [VoteView] fed from `/me/` (with this
-/// phone's taps on it), the clock counting to the stage's deadline
-/// ([stageCountdown]: a second going by redraws the clock alone). A tap on a
-/// slip is a pick and "Vote for {name}" gives it, both through the game's
-/// outbox (one lane, so the vote goes after the picks before it); "Change to
-/// {name}" gives it again. A restart opens on `/me/`'s own `my_vote`. The
-/// first vote the server takes teaches the slips' nudge away. The vote ends
-/// on the server (every vote given, or its deadline); this screen never
-/// decides it.
+/// 09 Vote, wired to the server: [VoteView] fed from `/me/` (with this phone's
+/// vote only once the server has it), the clock counting to the stage's
+/// deadline ([stageCountdown]: a second going by redraws the clock alone). A
+/// tap on a slip is a pick and "Vote for {name}" gives it, both through the
+/// game's outbox (one lane, so the vote goes after the picks before it);
+/// "Change to {name}" gives it again. A restart opens on `/me/`'s own
+/// `my_vote`. The first vote the server takes teaches the slips' nudge away.
+/// The vote ends on the server (every vote given, or its deadline); this screen
+/// never decides it.
 class VoteScreen extends ConsumerStatefulWidget {
   const VoteScreen({super.key, required this.game, required this.gameId});
 
@@ -50,12 +52,11 @@ class VoteScreen extends ConsumerStatefulWidget {
   ConsumerState<VoteScreen> createState() => _VoteScreenState();
 }
 
-class _VoteScreenState extends ConsumerState<VoteScreen> {
+class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
-  /// The server has this phone's vote: answered (taken, or a 409 that it
-  /// was given already), or `/me/` says so.
+  /// The server has this phone's vote: its answer or `/me/` says so.
   static bool _lockTaken(LiveGame game) {
     final item = game.outbox.current(OutboxLane.vote);
     final answered =
@@ -75,9 +76,15 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
         ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
       }
     });
-    final me = widget.game.me;
+    final game = widget.game, me = game.settledMe;
+    final tapped = game.outbox.shown(OutboxLane.vote)?.request;
+    final tap = laneTap(game, OutboxLane.vote);
+    final gives = tapped is VoteRequest && tapped.lock;
+    void again() => unawaited(tryAgain(() => _notifier.retry(OutboxLane.vote)));
     return VoteView(
       me: me,
+      pick: game.me.myVote?.choice,
+      tap: gives ? tap : ButtonTap.rest,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -85,9 +92,9 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
       ),
       onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
       onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
+      onTryAgain: again,
       accepts: () => _notifier.voteDeclined == null,
-      notSent: widget.game.unsent.contains(OutboxLane.vote),
-      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
+      notSent: !gives && tap == ButtonTap.lost,
     );
   }
 }
@@ -100,25 +107,34 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
 /// locked form while there is no pick (a tap nudges the slips), then "Vote for
 /// {name}" in amber. Given, the row turns dried-blood red with a seal stamped
 /// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
-/// rests as a check and how many have voted (this phone's own counted at once;
-/// the count is under the plaque's words in every other state). A player still
-/// to vote has the hourglass at their row's end, one who left "Left", one who
-/// has voted nothing: never whom anyone chose. This phone's own player has no
-/// row: the plaque asks them. The rows never change places, so where they do
-/// not all fit, the last player waited for may be out of view: once this phone
-/// has voted, the tags of those still to vote are over the plaque ([TagsToGo])
-/// from when they fit on two lines. Every other row stays a button: a tap lifts
-/// it, nothing is sent, and the plaque says "Change to {name}"; given, the seal
-/// moves there. A tap on the sealed row puts the change down. In a first vote
-/// the slips nudge once, in a wave. A pick ticks and a vote knocks ([OpenDay]:
-/// the vote is the day's, whatever its sky).
+/// rests as a check and how many have voted (the count is under the plaque's
+/// words in every other state). A player still to vote has the hourglass at
+/// their row's end, one who left "Left", one who has voted nothing: never whom
+/// anyone chose. This phone's own player has no row: the plaque asks them. The
+/// rows never change places, so where they do not all fit, the last player
+/// waited for may be out of view: once this phone has voted, the tags of those
+/// still to vote are over the plaque ([TagsToGo]) from when they fit on two
+/// lines. Every other row stays a button: a tap lifts it, nothing is sent, and
+/// the plaque says "Change to {name}"; given, the seal moves there. A tap on
+/// the sealed row puts the change down. In a first vote the slips nudge once,
+/// in a wave. A pick ticks and a vote knocks ([OpenDay]: the vote is the day's,
+/// whatever its sky).
 ///
-/// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
-/// on it (its own [GameMe.myVote]).
+/// A vote on its way keeps the plaque down under its words and the name
+/// lifted, with the one seal pressed on it; the red, the check and the count
+/// come once the server has it. Lost, the seal lifts off (back to the vote the
+/// server has) and the plaque says "Try again" ([tap]) while its name is
+/// picked; any other name can be picked and given in its place.
+///
+/// It takes plain data and callbacks: [me] is what the server has (this
+/// phone's own given [GameMe.myVote] too), [pick] and [tap] what this phone
+/// tapped.
 class VoteView extends StatefulWidget {
   const VoteView({
     super.key,
     required this.me,
+    required this.pick,
+    this.tap = ButtonTap.rest,
     required this.clock,
     required this.onPick,
     required this.onLock,
@@ -128,6 +144,13 @@ class VoteView extends StatefulWidget {
   });
 
   final GameMe me;
+
+  /// The name this phone last picked or gave, whether or not the server has
+  /// it.
+  final VoteChoice? pick;
+
+  /// Where the vote given to [pick] stands.
+  final ButtonTap tap;
 
   /// What the clock counts down; null: the vote has no deadline (no number).
   final Countdown? clock;
@@ -142,7 +165,8 @@ class VoteView extends StatefulWidget {
   /// no tick and no knock.
   final bool Function() accepts;
 
-  /// The last pick or vote got no answer: "Not sent." with [onTryAgain].
+  /// The last pick got no answer: "Not sent." with [onTryAgain] until it is
+  /// pressed (for a vote the button calls it, [tap]).
   final bool notSent;
   final VoidCallback? onTryAgain;
 
@@ -225,16 +249,30 @@ class _VoteViewState extends State<VoteView> {
   @override
   void didUpdateWidget(VoteView old) {
     super.didUpdateWidget(old);
-    if (old.me.myVote != widget.me.myVote) _changing = null;
+    if (old.pick != widget.pick) _changing = null;
   }
 
+  /// The vote the server has.
+  VoteChoice? get _given => switch (widget.me.myVote) {
+    MyVote(locked: true, :final choice) => choice,
+    _ => null,
+  };
+
+  bool _accepts() => !widget.tap.held && widget.accepts();
+
   void _picked(VoteChoice choice) {
-    final vote = widget.me.myVote;
-    if (vote == null || !vote.locked) {
+    if (widget.tap.held) return;
+    final given = _given;
+    if (given == null && widget.tap == ButtonTap.rest) {
       widget.onPick(choice);
-      return;
+    } else if (choice == given && given != widget.pick) {
+      // The change that was lost is still sent by itself: the vote given
+      // before it takes its place.
+      setState(() => _changing = null);
+      widget.onLock(choice);
+    } else {
+      setState(() => _changing = choice == widget.pick ? null : choice);
     }
-    setState(() => _changing = choice == vote.choice ? null : choice);
   }
 
   @override
@@ -257,12 +295,11 @@ class _VoteViewState extends State<VoteView> {
   Widget build(BuildContext context) {
     final me = widget.me;
     final others = VoteView.votable(me);
-    final vote = me.myVote;
-    final given = vote != null && vote.locked ? vote.choice : null;
+    final given = _given;
     bool onBoard(VoteChoice? choice) =>
         choice != null &&
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
-    final changing = _changing, mine = vote?.choice;
+    final changing = _changing, mine = widget.pick;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
     final tags = _tagsOf(context, others, voted: given != null);
     final progress = me.progress;
@@ -318,31 +355,24 @@ class _VoteViewState extends State<VoteView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                          ),
-                          child: TeachOnce(
-                            cue: Cue.voteLock,
-                            replay: _replay,
-                            builder: (context, teaching) => VoteRows(
-                              seats: others,
-                              practice: me.practiceIds,
-                              states: {
-                                for (final seat in others)
-                                  seat.id: Waiting.stateOf(me, seat.id),
-                              },
-                              pick: pick,
-                              sealed: given,
-                              nudge: teaching && given == null,
-                              onPick: _picked,
-                              accepts: widget.accepts,
-                              // A line that comes and goes is no reason.
-                              onFits: widget.notSent ? null : _fits,
-                            ),
+                        child: TeachOnce(
+                          cue: Cue.voteLock,
+                          replay: _replay,
+                          builder: (context, teaching) => VoteRows(
+                            seats: others,
+                            practice: me.practiceIds,
+                            states: {
+                              for (final seat in others)
+                                seat.id: Waiting.stateOf(me, seat.id),
+                            },
+                            pick: pick,
+                            sealed: given,
+                            sent: widget.tap.held ? widget.pick : null,
+                            nudge: teaching && given == null,
+                            onPick: _picked,
+                            accepts: _accepts,
+                            // A line that comes and goes is no reason.
+                            onFits: widget.notSent ? null : _fits,
                           ),
                         ),
                       ),
@@ -371,6 +401,7 @@ class _VoteViewState extends State<VoteView> {
         label: count ?? VoteCopy.voted,
         roomForDetail: true,
         roomForMark: true,
+        roomFor: VoteCopy.voteFor.fill({'name': _nameOf(given, others)}),
       );
     }
     if (pick == null) {
@@ -382,24 +413,28 @@ class _VoteViewState extends State<VoteView> {
         onLockedTap: _replay.replay,
       );
     }
-    final name = pick.playerId == null
-        ? VoteCopy.noOneInLine
-        : others.firstWhere((s) => s.id == pick.playerId).name;
+    final tap = pick == widget.pick ? widget.tap : ButtonTap.rest;
     final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
     // Under the frame (and [OpenDay]), where a knock is allowed.
     return Builder(
       builder: (context) => PrimaryButton(
-        label: words.fill({'name': name}),
+        label: words.fill({'name': _nameOf(pick, others)}),
+        tap: tap,
         detail: count,
         roomForDetail: true,
         roomForMark: true,
+        againNames: true,
         onPressed: () {
           // A light knock on the tap, not on the answer, and none for a tap
           // the phone declines.
           if (widget.accepts()) Haptics.light(context);
-          widget.onLock(pick);
+          tap.again ? widget.onTryAgain?.call() : widget.onLock(pick);
         },
       ),
     );
   }
+
+  static String _nameOf(VoteChoice choice, List<NightSeat> seats) =>
+      seats.where((s) => s.id == choice.playerId).firstOrNull?.name ??
+      VoteCopy.noOneInLine;
 }

@@ -14,6 +14,8 @@ import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/core/wakelock/wakelock_service.dart';
 import 'package:midnight_village/core/websocket/reopen_on_network_return.dart';
 import 'package:midnight_village/core/websocket/websocket_channel.dart';
+import 'package:midnight_village/design_system/feel/lost_fingers.dart';
+import 'package:midnight_village/design_system/feel/upright.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:midnight_village/design_system/skin/werewolf_portrait.dart';
@@ -47,7 +49,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart'
-    show httpDate, sampleClockStart, stopwatchOf, tableOf, testHealTiming;
+    show sampleClockStart, stampedWith, stopwatchOf, tableOf, testHealTiming;
 
 export 'live_game_setup.dart' show recordedMe, sampleClockStart, testHealTiming;
 
@@ -79,6 +81,7 @@ class ShellSetup {
   /// The phone itself says it is on no network (the browser's word).
   bool noNetwork = false;
   var _resumeCount = 0;
+  var _timing = testHealTiming;
 
   String get gameId => me['game_id'] as String;
   String get _base => '/onuw/games/$gameId';
@@ -86,7 +89,7 @@ class ShellSetup {
   /// Pumps the shell for the phone of [me] (signed in as its `player_id`).
   /// [learned] is what this device was taught before ([Cue.values] for a
   /// player past their first game); [clock] is the phone's clock (the
-  /// countdown reads it when no `Date` is readable); [textScale] the
+  /// countdown reads it when no answer says the server's time); [textScale] the
   /// system's text size. [hold] holds the first `/me/` until released
   /// ([meReplies]). [sameDevice] keeps what this device stored in an
   /// earlier pump of the test (a restart). [entry] opens the game's link
@@ -97,6 +100,8 @@ class ShellSetup {
   /// unless given); [before] changes the answers before the first frame.
   /// [appRoutes] opens the app's own routes at home (`HomeGate`, its back
   /// policy, the browser history the app keeps) instead of the shell alone.
+  /// [upright] puts the app's own cover for a phone held sideways over it
+  /// ([Upright], inside [LostFingers], as `App` does).
   static Future<ShellSetup> pump(
     WidgetTester tester,
     Map<String, dynamic> me, {
@@ -111,6 +116,7 @@ class ShellSetup {
     bool timesOut = false,
     bool entry = false,
     bool appRoutes = false,
+    bool upright = false,
     int? userId,
     FakeWakelockService? wakelock,
     HealTiming healTiming = testHealTiming,
@@ -129,6 +135,7 @@ class ShellSetup {
       MockWebSocketChannel(),
       wakelock ?? FakeWakelockService(),
     );
+    setup._timing = healTiming;
     if (holdMe) {
       setup.meReplies = setup.http.hold(
         method: 'GET',
@@ -146,8 +153,8 @@ class ShellSetup {
         disableAnimations: disableAnimations,
         entry: entry,
         appRoutes: appRoutes,
+        upright: upright,
         userId: userId ?? me['player_id'] as int,
-        healTiming: healTiming,
       ),
     );
     await tester.pump();
@@ -185,8 +192,8 @@ class ShellSetup {
     required bool disableAnimations,
     required bool entry,
     required bool appRoutes,
+    required bool upright,
     required int userId,
-    required HealTiming healTiming,
   }) {
     final client = AuthenticatedClient.forTesting(dio: http.dio);
     return ProviderScope(
@@ -212,7 +219,7 @@ class ShellSetup {
           (ref, id) => _connection.stream,
         ),
         appResumesProvider.overrideWith((ref) => _resumes.stream),
-        healTimingProvider.overrideWithValue(healTiming),
+        healTimingProvider.overrideWith((ref) => _timing),
         networkReturnsProvider.overrideWithValue(_network.stream),
         noNetworkProvider.overrideWithValue(() => noNetwork),
         clockProvider.overrideWithValue(() => clock.add(slept)),
@@ -235,6 +242,7 @@ class ShellSetup {
               ground: GroundKind.night,
               child: switch (pinnedDress) {
                 final dress? => DressScope(dress: dress, child: child!),
+                null when upright => LostFingers(child: Upright(child: child!)),
                 null => child!,
               },
             ),
@@ -281,10 +289,11 @@ class ShellSetup {
   }
 
   /// What the next `GET /me/` (and `/me/table/`) answer: the server is now
-  /// at [me].
+  /// at [me]. [serverDate] and [now] are the answer's stamps ([stampedWith]).
   void answerMe(
     Map<String, dynamic> me, {
     DateTime? serverDate,
+    String? now,
     bool table = true,
   }) {
     http
@@ -294,9 +303,7 @@ class ShellSetup {
             requestOptions: RequestOptions(path: '$_base/me/'),
             statusCode: 200,
             data: me,
-            headers: Headers.fromMap({
-              if (serverDate != null) 'date': [httpDate(serverDate)],
-            }),
+            headers: stampedWith(date: serverDate, now: now),
           ),
         );
     // A guest's end board holds the table's lobby (`EndScreen`).
@@ -310,11 +317,29 @@ class ShellSetup {
   void answerTable(Map<String, dynamic> body) =>
       http.answer('GET', '/me/table/', body);
 
+  /// The next tap without an answer stays on its way for good: a screen held
+  /// between the tap and the answer, however long a check looks at it.
+  void tapsStayOnTheirWay(WidgetTester tester) {
+    _timing = HealTiming(
+      afterDeadline: _timing.afterDeadline,
+      poll: _timing.poll,
+      firstRetry: _timing.firstRetry,
+      maxRetry: _timing.maxRetry,
+      lostAfter: const Duration(days: 1),
+      repeatFor: _timing.repeatFor,
+      tablePoll: _timing.tablePoll,
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp).first),
+    ).invalidate(healTimingProvider);
+  }
+
   /// The deal to come is one this phone is there for ([DealHeard]), as when
   /// `game_started` reaches it at 02; else it is one it missed.
-  void hearsTheDeal(WidgetTester tester) => ProviderScope.containerOf(
-    tester.element(find.byType(TableShell)),
-  ).read(dealHeardProvider).add(gameId);
+  void hearsTheDeal(WidgetTester tester, [String? of]) =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(TableShell)),
+      ).read(dealHeardProvider).add(of ?? gameId);
 
   /// What `GET /lobbies/<code>/` answers (02 and 03 read the lobby): the
   /// recorded table [sample] (`http/lobby/<sample>`), under

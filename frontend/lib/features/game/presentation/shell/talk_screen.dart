@@ -6,17 +6,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/night_rail.dart';
-import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
+import '../../../../design_system/primitives/sound_board.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -26,17 +28,17 @@ import '../../../../design_system/teach/learned_store.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'lane_tap.dart';
 import 'talk_square.dart';
 import 'waiting_tags.dart';
 
-/// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this
-/// phone's taps on it), the clock counting to the stage's deadline
-/// ([stageCountdown]: a second going by redraws the clock alone), "Ready to vote" sent through the game's outbox as a
-/// toggle. The talk opens with My night sealed (owner, 29 November 2026:
-/// "Hide it until I hold"); its results are acknowledged the first time it
-/// is held. The talk ends
-/// on the server (everyone ready, or its deadline); this screen never
-/// decides it.
+/// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this phone's
+/// ready only once the server has it), the clock counting to the stage's
+/// deadline ([stageCountdown]: a second going by redraws the clock alone),
+/// "Ready to vote" sent through the game's outbox as a toggle. The talk opens
+/// with My night sealed (owner, 29 November 2026: "Hide it until I hold"); its
+/// results are acknowledged the first time it is held. The talk ends on the
+/// server (everyone ready, or its deadline); this screen never decides it.
 class TalkScreen extends ConsumerStatefulWidget {
   const TalkScreen({super.key, required this.game, required this.gameId});
 
@@ -48,25 +50,28 @@ class TalkScreen extends ConsumerStatefulWidget {
   ConsumerState<TalkScreen> createState() => _TalkScreenState();
 }
 
-class _TalkScreenState extends ConsumerState<TalkScreen> {
+class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
   @override
   Widget build(BuildContext context) {
-    final me = widget.game.me;
+    final me = widget.game.settledMe;
+    final tap = laneTap(widget.game, OutboxLane.ready);
     return TalkView(
       me: me,
+      tap: tap,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
         startedAt: me.stageStartedAt,
       ),
-      // A toggle; taps in a row go out in order, the latest last.
-      onReady: () => unawaited(_notifier.setReady(!(me.ready ?? false))),
+      onReady: () => unawaited(
+        tap.again
+            ? tryAgain(() => _notifier.retry(OutboxLane.ready))
+            : _notifier.setReady(!(me.ready ?? false)),
+      ),
       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
-      notSent: widget.game.unsent.contains(OutboxLane.ready),
-      onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),
     );
   }
 }
@@ -90,8 +95,8 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
 /// and the deck is names alone, and last it scrolls, never in less than
 /// [_deckLeast].
 ///
-/// It takes plain data and callbacks: [me] is `/me/` with this phone's taps
-/// on it (its own [GameMe.ready]).
+/// It takes plain data and callbacks: [me] is what the server has (this
+/// phone's own [GameMe.ready] too), [tap] what this phone has on its way.
 class TalkView extends ConsumerStatefulWidget {
   const TalkView({
     super.key,
@@ -99,8 +104,7 @@ class TalkView extends ConsumerStatefulWidget {
     required this.clock,
     required this.onReady,
     this.onMyNightSeen,
-    this.notSent = false,
-    this.onTryAgain,
+    this.tap = ButtonTap.rest,
   });
 
   final GameMe me;
@@ -108,15 +112,14 @@ class TalkView extends ConsumerStatefulWidget {
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
 
-  /// "Ready to vote" tapped, or ready taken back.
+  /// "Ready to vote" tapped, or ready taken back, or either tried again.
   final VoidCallback onReady;
 
   /// My night was shown (held, or activated by a screen reader).
   final VoidCallback? onMyNightSeen;
 
-  /// The last ready tap got no answer: "Not sent." with [onTryAgain].
-  final bool notSent;
-  final VoidCallback? onTryAgain;
+  /// Where the last tap on the button stands.
+  final ButtonTap tap;
 
   @override
   ConsumerState<TalkView> createState() => _TalkViewState();
@@ -446,6 +449,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
             label: count ?? CommonCopy.readyDone,
             roomForDetail: true,
             roomForMark: true,
+            roomFor: TalkCopy.readyToVote,
+            tap: widget.tap,
+            tries: TalkCopy.notReady,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
@@ -453,17 +459,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
             detail: count,
             roomForDetail: true,
             roomForMark: true,
+            tap: widget.tap,
             onPressed: widget.onReady,
           );
     return SquareFoot(
-      notice: widget.notSent && widget.onTryAgain != null
-          ? Notice(
-              message: BannerCopy.notSent,
-              action: BannerCopy.tryAgain,
-              onAction: widget.onTryAgain,
-            )
-          : null,
-      action: button,
+      action: DoublePressOnce(child: button),
+      beside: const SoundBoard(),
     );
   }
 }

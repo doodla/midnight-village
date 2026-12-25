@@ -14,7 +14,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Shown screen | `frontend/lib/features/game/presentation/table_screen.dart` (`tableScreenProvider`) | applies the table; the seat kept on the device (`LastSeat`) |
 | State in | `frontend/lib/features/game/presentation/live_game.dart` (`LiveGameNotifier`) | `/me/` one fetch at a time, the socket's own views and events, healing (`frontend/lib/core/healing/healing.dart`) |
 | Taps out | `frontend/lib/features/game/presentation/outbox.dart` (`Outbox`) | one lane per kind (choose, vote, ready, ack), items keyed to their stage; `LiveGame.tapOf(lane)` says where the lane's tap stands (none, sending, lost, landed) and is all the night board shows of a choose (`NightBoard.choose`), `settledMe` is `/me/` with only the landed ones |
-| Sending them | `frontend/lib/features/game/presentation/tap_sending.dart` (`TapSending`) | one tap, sent until the server has it: at once when the line is back, else on a backoff of at most 10 s, with no last try while its stage or turn lasts; "lost" is only what the player is told. When it goes again: `frontend/lib/core/requests/resending.dart`, shared with `TableSendings` (the lobby's README) |
+| Sending them | `frontend/lib/features/game/presentation/tap_sending.dart` (`TapSending`) | one tap, sent until the server has it: at once when the line is back, else on a backoff of at most 10 s, with no last try while its stage or turn lasts; "lost" is only what the player is told. When it goes again: `frontend/lib/core/requests/resending.dart`, shared with `TableSendings` (the lobby's README). There too `CountedTap` tells the recorder of a lost tap: one loss when it is told lost, one landing if the server has it later; the kind only |
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
@@ -28,15 +28,18 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - A game screen is built only from a `/me/` of its own phase; until it lands, its own frame
   with the wait. A guest's end board holds the lobby: play again and a deal after it land with
   no read (`play_again_guest_test.dart`). A guest in What happened stays in it after play
-  again (`LocalSteps.finishingStory`) until it ends, or the deal comes.
+  again (`LocalSteps.finishingStory`) until it ends, they tap "Play again", or the deal comes; one
+  whose last tap there was "Play again" goes to 02 with the host (`end_board_last_wish_test.dart`).
 - The phone's own view on its socket is a read's equal, the first load too; an older one never
-  replaces a newer (`live_game_first_view_test.dart`).
+  replaces a newer (`live_game_first_view_test.dart`). Only a `/me/` tells the time, so a timed stage
+  shows no number and is read until one answers (`server_clock_countdown_test.dart`).
 - The night falls only for a deal this phone was there for (`DealHeard`); told late, its seat names
   no stage and the screen waits for the game's own (`coming_back_to_a_game_test.dart`).
 - The end board's marks (who wants another game, who has left) live on the held results
   (`EndMarks` on `GameOutcome`), outside its equality: a mark never lays the board again. A
   guest's own mark (`setAgain`) is a lobby request, not an `Outbox` lane: shown on the tap, one
-  in flight, the latest tap last.
+  in flight, the latest tap last. Once the table has moved on there is no mark to set: the tap leads
+  to 02, unsent, or on its `wrong_stage` (`end_board_moved_on_test.dart`).
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.
 - Each stage asks ahead for the addresses of its taps and the next stage's (`GameService.askAhead`): a

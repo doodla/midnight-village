@@ -12,6 +12,7 @@ import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/from_sample.dart';
+import '../../../helpers/live_game_setup.dart' show httpDate, serverNow;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/sheet/sheet_data.dart' show recordedMe;
 
@@ -89,8 +90,8 @@ void main() {
       ('game/choose_resent_doppelganger_look', 200, ChooseAnswer.taken),
       ('game/choose_chosen_missing', 400, ChooseAnswer.refused),
       ('game/choose_wrong_stage', 409, ChooseAnswer.stale),
-      ('game/choose_already_chosen', 409, ChooseAnswer.stale),
-      ('game/choose_window1_third_refused', 409, ChooseAnswer.stale),
+      ('game/choose_already_chosen', 409, ChooseAnswer.already),
+      ('game/choose_window1_third_refused', 409, ChooseAnswer.already),
       ('game/choose_bad_request', 400, ChooseAnswer.refused),
       ('game/choose_stage_missing', 400, ChooseAnswer.refused),
     ]) {
@@ -273,6 +274,85 @@ void main() {
     );
     expect(parseHttpDate(null), isNull);
     expect(parseHttpDate('yesterday'), isNull);
+  });
+
+  test('Server-Now is read to the tenth, and only in its one form', () {
+    expect(
+      parseServerNow('1709844600.3'),
+      DateTime.utc(2024, 3, 7, 20, 50, 0, 300),
+    );
+    for (final broken in [
+      null,
+      '',
+      'yesterday',
+      '1709844600',
+      '1709844600.',
+      '1709844600.35',
+      '1709844600,3',
+      '-1709844600.3',
+      '+709844600.3',
+      '170984460.3',
+      '17098446000.3',
+      '1709844600.3 ',
+      '1709844600.3\n',
+      '1709844600.3, 1709844600.3',
+      '1.7098446e9',
+      'NaN',
+      'Thu, 07 Mar 2024 21:13:05 GMT',
+    ]) {
+      expect(parseServerNow(broken), isNull, reason: '"$broken"');
+    }
+  });
+
+  test("an answer's time is the later of its Server-Now and its Date", () {
+    final date = DateTime.utc(2024, 3, 7, 21, 13, 5);
+    final now = date.add(const Duration(seconds: 12, milliseconds: 300));
+    DateTime? of(Map<String, List<String>> headers) =>
+        serverTimeOf(Headers.fromMap(headers));
+    final dated = [httpDate(date)];
+
+    expect(
+      of({
+        'date': dated,
+        'server-now': [serverNow(now)],
+      }),
+      now,
+    );
+    expect(
+      of({
+        'date': [httpDate(now.add(const Duration(seconds: 3)))],
+        'server-now': [serverNow(now)],
+      }),
+      DateTime.utc(2024, 3, 7, 21, 13, 20),
+      reason: 'a fresh Date after slow work knows more',
+    );
+    expect(
+      of({
+        'server-now': [serverNow(now)],
+      }),
+      now,
+    );
+    expect(
+      of({'date': dated}),
+      date,
+      reason: 'an older server, or not our answer',
+    );
+    expect(
+      of({
+        'date': dated,
+        'server-now': ['soon'],
+      }),
+      date,
+    );
+    expect(
+      of({
+        'date': dated,
+        'server-now': [serverNow(now), serverNow(now)],
+      }),
+      date,
+      reason: 'sent twice',
+    );
+    expect(of({}), isNull);
   });
 
   test('fetchMe reads a /me/', () async {

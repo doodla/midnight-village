@@ -1,21 +1,19 @@
 """What a test socket hears, beside the socket's own beat.
 
 Every game and lobby socket sends its phone a ``beat`` as it opens and at each
-heartbeat (``apps.core.presence.beat_frame``); a test that waits for an event
-skips those.
+heartbeat (``apps.core.presence.beat_frame``), so on a slow machine one may come
+between any two frames. A test reads through the helpers here, which skip it; one that
+reads a socket itself says in ``test_sockets_are_read_past_the_beat.py`` why it may.
 """
 
 from __future__ import annotations
 
-from collections.abc import Generator
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection, connections
+from django.db import connection
 
-import pytest
-from asgiref.sync import SyncToAsync
 from channels.db import database_sync_to_async
 from channels.layers import InMemoryChannelLayer, get_channel_layer
 from channels.testing import WebsocketCommunicator
@@ -24,15 +22,6 @@ from rest_framework_simplejwt.tokens import AccessToken
 # Imported as the tests load, not as one dials: it sets the logging up anew, which would
 # take ``caplog`` out of the first test that dials.
 from config.asgi import application
-
-
-@pytest.fixture
-def no_session_left() -> Generator[None]:
-    """Closes the database session a test socket's work leaves on its thread, which
-    would keep the run's database in use as it is dropped: while a communicator sends
-    or waits, channels' test client turns off the closing the live server does."""
-    yield
-    SyncToAsync.single_thread_executor.submit(connections.close_all).result()
 
 
 async def heard(communicator: Any, timeout: float = 2) -> dict[str, Any]:
@@ -85,6 +74,15 @@ async def up_to_a_mark(
         if frame["type"] == "player_left":
             return frames
         frames.append(frame)
+
+
+async def news_so_far(
+    communicator: WebsocketCommunicator, group: str
+) -> list[dict[str, Any]]:
+    """What the table told this socket up to now (``up_to_a_mark``), beats left out: how
+    slow the machine is changes neither what is in it nor what is missing."""
+    frames = await up_to_a_mark(communicator, group)
+    return [frame for frame in frames if frame["type"] != "beat"]
 
 
 def opening_view(game_id: Any, user: Any, at: str = "none") -> dict[str, Any] | None:

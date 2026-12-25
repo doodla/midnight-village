@@ -23,8 +23,10 @@ class ThemePlayer {
     this._pathOf,
     this._log, {
     required Set<String> failed,
+    required bool Function() audible,
     required void Function() changed,
   }) : _failed = failed,
+       _audible = audible,
        _changed = changed;
 
   final AudioBackend _backend;
@@ -34,6 +36,10 @@ class ThemePlayer {
 
   /// The engine's files given up on for this visit (one failure each).
   final Set<String> _failed;
+
+  /// Whether the output runs now. A fade asked of one that stands still would
+  /// be heard when it runs again, perhaps in the night: the voice is cut.
+  final bool Function() _audible;
 
   /// Something ended or arrived: the engine brings things in line again.
   final void Function() _changed;
@@ -45,6 +51,9 @@ class ThemePlayer {
   /// The variant a stage asked for.
   ThemeVariant? wanted;
 
+  /// How far into its beat [wanted] is joined, asked as it starts.
+  Duration Function()? into;
+
   Voice? _current;
   final _outgoing = <(Voice, double)>[];
   double? _t0;
@@ -53,10 +62,22 @@ class ThemePlayer {
   final _held = <String, Clip>{};
   String? _decoding;
 
+  /// Files whose failed fetch has been logged (once a visit).
+  final _unfetched = <String>{};
+
+  /// Muted: nothing decoded is kept (12 MB for a tune nobody hears).
+  bool _keepNothing = false;
+
   /// Bumped when the output is dropped: a decode from before is stale.
   int _generation = 0;
 
   ThemeVariant? get playing => _current?.variant;
+
+  /// Whether [variant] is decoded: asked for, it starts now.
+  bool holds(ThemeVariant variant) {
+    final file = _set.theme[variant];
+    return file != null && _held.containsKey(_pathOf(file));
+  }
 
   /// Voices sounding now, the fading ones included (at most two).
   int get voices {
@@ -73,7 +94,8 @@ class ThemePlayer {
     _prune();
     final wanted = this.wanted;
     if (wanted == null) {
-      stop(SoundTiming.seconds(SoundTiming.themeOut));
+      final leave = _set.theme[_current?.variant]?.tone.leave;
+      stop(SoundTiming.seconds(leave ?? SoundTiming.themeOut));
       return;
     }
     if (_current?.variant == wanted) return;
@@ -93,7 +115,8 @@ class ThemePlayer {
   void _switchTo(Clip clip, ThemeVariant variant, SoundFile file) {
     final old = _current;
     final fade = SoundTiming.seconds(
-      old == null ? SoundTiming.themeIn : SoundTiming.crossfade,
+      file.tone.turn ??
+          (old == null ? SoundTiming.themeIn : SoundTiming.crossfade),
     );
     if (old != null) _cutOutgoing();
     // The start is scheduled from the clock read at the moment of the call,
@@ -115,20 +138,54 @@ class ThemePlayer {
       offset: loopPosition(at - t0, clip.seconds, file.loop),
       fadeIn: fade,
       points: file.loop,
+      tone: file.tone,
+      into: math.max(0, SoundTiming.seconds(into?.call() ?? Duration.zero)),
     );
-    if (old != null) _fadeOut(old, fade, at: at);
+    if (old == null) return;
+    if (!_audible()) return _backend.fadeOut(old, 0);
+    // One that leaves fast (a heart) does, whatever comes after it.
+    final leave = _set.theme[old.variant]?.tone.leave;
+    _fadeOut(
+      old,
+      leave == null ? fade : math.min(fade, SoundTiming.seconds(leave)),
+      at: at,
+    );
+  }
+
+  /// Muted: out over [fade] seconds, and what was decoded let go of.
+  void mute(double fade) {
+    _keepNothing = true;
+    stop(fade);
+    _evict();
+  }
+
+  void unmute() => _keepNothing = false;
+
+  /// Fetches what is wanted ahead, with no output open yet.
+  void fetchAhead() {
+    if (_wantedPath case final path? when !_failed.contains(path)) {
+      _backend.fetch(path).ignore();
+    }
   }
 
   /// The theme out over [fade] seconds; the next variant starts afresh.
   /// Nothing playing: nothing to do (a voice already fading out is left
   /// to end, never cut by a second ask).
-  void stop(double fade) {
+  void stop(double fade, {bool falls = false}) {
     final old = _current;
     _t0 = null;
     if (old == null) return;
     _cutOutgoing();
     _current = null;
-    _fadeOut(old, fade);
+    if (_audible()) return _fadeOut(old, fade, falls: falls);
+    _backend.fadeOut(old, 0);
+    _evict();
+  }
+
+  /// The output is about to stand still: what is fading out is cut now.
+  void cutFades() {
+    _cutOutgoing(over: 0);
+    _evict();
   }
 
   /// The output is gone: every voice and decoded variant with it.
@@ -144,19 +201,25 @@ class ThemePlayer {
     _held.clear();
   }
 
-  void _fadeOut(Voice voice, double fade, {double? at}) {
+  void _fadeOut(Voice voice, double fade, {double? at, bool falls = false}) {
     final from = at ?? _backend.now;
     _outgoing.add((voice, from + fade));
-    _backend.fadeOut(voice, fade, at: at, ended: () => _ended(voice));
+    _backend.fadeOut(
+      voice,
+      fade,
+      at: at,
+      falls: falls,
+      ended: () => _ended(voice),
+    );
   }
 
   /// Keeps at most two voices: a variant still fading out when a third is
   /// asked for is cut (with a ramp too short to click, and shorter than the
   /// lead, so it is silent before the new one starts). A cut voice no longer
   /// holds its variant decoded: the platform keeps its buffer until it stops.
-  void _cutOutgoing() {
+  void _cutOutgoing({double? over}) {
     for (final (voice, _) in _outgoing) {
-      _backend.fadeOut(voice, SoundTiming.seconds(SoundTiming.declick));
+      _backend.fadeOut(voice, over ?? SoundTiming.seconds(SoundTiming.declick));
     }
     _outgoing.clear();
   }
@@ -191,8 +254,9 @@ class ThemePlayer {
   /// Releases the least recent decoded variants that are not sounding and
   /// not wanted while more than [keep] are held.
   void _evict({int keep = keptVariants}) {
+    if (_keepNothing) keep = 0;
     final sounding = _soundingPaths;
-    final wantedPath = _wantedPath;
+    final wantedPath = _keepNothing ? null : _wantedPath;
     for (final path in [..._held.keys]) {
       if (_held.length <= keep) return;
       if (sounding.contains(path) || path == wantedPath) continue;
@@ -200,19 +264,53 @@ class ThemePlayer {
     }
   }
 
+  /// Fetches [path], then decodes it if it is still wanted: a tune that lands
+  /// after the deal is not decoded while the night falls (its bytes are kept
+  /// for the next time). A failed fetch is tried again the next time the
+  /// theme is asked for; a file that does not decode is given up on.
   void _decode(String path) {
     if (_decoding != null || _failed.contains(path)) return;
     _evict(keep: keptVariants - 1);
     if (_held.length >= keptVariants) return;
     final generation = _generation;
+    final Future<void> fetched;
+    try {
+      fetched = _backend.fetch(path);
+    } on Object catch (e) {
+      _notFetched(path, e);
+      return;
+    }
+    _decoding = path;
+    unawaited(
+      fetched.then(
+        (_) {
+          if (generation != _generation) return;
+          if (path == _wantedPath && !_keepNothing) {
+            _decodeFetched(path, generation);
+            return;
+          }
+          _decoding = null;
+          _changed();
+        },
+        onError: (Object e) {
+          _notFetched(path, e);
+          if (generation != _generation) return;
+          _decoding = null;
+          if (path != _wantedPath) _changed();
+        },
+      ),
+    );
+  }
+
+  void _decodeFetched(String path, int generation) {
     final Future<Clip> decoded;
     try {
       decoded = _backend.decode(path);
     } on Object catch (e) {
+      _decoding = null;
       _gaveUp(path, e);
       return;
     }
-    _decoding = path;
     unawaited(
       decoded.then(
         (clip) {
@@ -221,7 +319,7 @@ class ThemePlayer {
             return;
           }
           _decoding = null;
-          if (path == _wantedPath) {
+          if (path == _wantedPath && !_keepNothing) {
             _held[path] = clip;
           } else {
             _release(clip);
@@ -236,6 +334,11 @@ class ThemePlayer {
         },
       ),
     );
+  }
+
+  void _notFetched(String path, Object e) {
+    if (!_unfetched.add(path)) return;
+    _log('SoundEngine: could not fetch $path (asked again later): $e');
   }
 
   void _gaveUp(String path, Object e) {

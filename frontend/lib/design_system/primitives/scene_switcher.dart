@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/perf/perf.dart';
 import '../../core/router/back_policy.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
@@ -42,6 +43,8 @@ export '../feel/phase_change.dart' show PhaseChange;
 /// - A touch during the change, or the next change, settles it at once; the
 ///   touch is the press of what it lands on, now drawn whole. The next change
 ///   plays from the settled screen.
+/// - The arriving screen's foot takes no press meant for the last one's
+///   ([FootGuard]).
 /// - Reduce motion ([Motion.within]): a cut.
 class SceneSwitcher<T> extends StatefulWidget {
   const SceneSwitcher({
@@ -51,6 +54,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     required this.changeBetween,
     this.held = false,
     this.landed,
+    this.byHand,
     this.late = Duration.zero,
   });
 
@@ -65,6 +69,10 @@ class SceneSwitcher<T> extends StatefulWidget {
   /// from the one [played] (null: the one played); at rest ([played] null),
   /// from the frame (null: the data comes in place).
   final PhaseChange? Function(PhaseChange? played, T to)? landed;
+
+  /// Whether the player themself goes from one screen to the other, on this
+  /// phone alone, or never does; null: their tap may have ([FootGuard]).
+  final bool? Function(T from, T to)? byHand;
   final Duration late;
 
   /// Decodes the layers of 04's header (the night's village) at the size its
@@ -79,7 +87,7 @@ class SceneSwitcher<T> extends StatefulWidget {
     LayeredArt.precache(
       context,
       LayeredSceneId.nightVillage,
-      Size(width, TopArtLayout.backdrop.height + top),
+      Size(width, ScreenFrame.standingHeight(size, top)),
     );
   }
 
@@ -161,11 +169,14 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   /// leaving, in whatever layer it is then in.
   var _key = GlobalKey();
 
+  final _foot = FootGuard();
+
   /// This switcher's own record of its moves ([Perf.recorder]).
   final _moves = Object();
 
   @override
   void dispose() {
+    _foot.dispose();
     if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
     super.dispose();
@@ -198,6 +209,11 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
   @override
   void didUpdateWidget(SceneSwitcher<T> old) {
     super.didUpdateWidget(old);
+    // A waiting frame has nothing a hand was on its way to: what lands on it
+    // is still the change that brought the frame.
+    if (old.stage != widget.stage && !old.held) {
+      _foot.arrive(byHand: widget.byHand?.call(old.stage, widget.stage));
+    }
     final run = _run;
     if (old.held && !widget.held && _lands(old)) return;
     if (old.stage == widget.stage) return;
@@ -297,6 +313,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
             pair: null,
             ink: kAlwaysCompleteAnimation,
             onTouch: null,
+            foot: _foot,
             child: widget.child,
           ),
         ],
@@ -312,6 +329,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       pair: run.pair,
       ink: run.fromInk,
       onTouch: run.back ? _touched : null,
+      foot: _foot,
       child: run.back ? widget.child : run.kept!,
     );
     final to = _Layer(
@@ -323,6 +341,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
       pair: run.pair,
       ink: run.toInk,
       onTouch: run.back ? null : _touched,
+      foot: _foot,
       child: run.back ? run.kept! : widget.child,
     );
     final sky = switch (change.sky) {
@@ -359,6 +378,7 @@ class _Layer extends StatelessWidget {
     required this.pair,
     required this.ink,
     required this.onTouch,
+    required this.foot,
     required this.child,
   });
 
@@ -369,6 +389,7 @@ class _Layer extends StatelessWidget {
   final PartPair? pair;
   final Animation<double> ink;
   final VoidCallback? onTouch;
+  final FootGuard foot;
   final Widget child;
 
   @override
@@ -379,7 +400,10 @@ class _Layer extends StatelessWidget {
       child: ExcludeSemantics(
         excluding: !live,
         child: Listener(
-          onPointerDown: onTouch == null ? null : (_) => onTouch!(),
+          onPointerDown: onTouch == null
+              ? null
+              : (down) => FootGuard.dropped(down) ? null : onTouch!(),
+          onPointerUp: (_) => foot.lifted(),
           child: FadeTransition(
             opacity: ink,
             alwaysIncludeSemantics: true,
@@ -389,7 +413,7 @@ class _Layer extends StatelessWidget {
                 clock: clock,
                 leaving: leaving,
                 pair: pair,
-                child: child,
+                child: FootGuardScope(guard: foot, child: child),
               ),
             ),
           ),

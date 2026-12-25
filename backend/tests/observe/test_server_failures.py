@@ -172,8 +172,8 @@ def test_a_timer_that_fails_is_counted_and_still_goes_back_to_the_queue() -> Non
 
 
 class _Socket(TolerantJsonWebsocketConsumer):
-    async def receive_json(self, content, **kwargs):
-        if content == "write":
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if text_data == "write":
             await self.send_json({"type": "answer"})
         else:
             raise RuntimeError("ours")
@@ -201,20 +201,17 @@ class TestASocket:
                 socket = WebsocketCommunicator(leaving, "/")
                 assert (await socket.connect())[0]
                 await socket.send_to(text_data=content)
-                with pytest.raises((RuntimeError, ValueError)):
+                with pytest.raises(RuntimeError):
                     await socket.wait()
             return told
 
         return asyncio.run(play())
 
     def test_one_that_dies_of_our_error_is_told_once(self) -> None:
-        assert self._told('"break"') == ["socket_failed"]
+        assert self._told("break") == ["socket_failed"]
 
     def test_a_phone_that_left_as_we_wrote_to_it_is_no_failure(self) -> None:
-        assert self._told('"write"', phone_left=True) == []
-
-    def test_a_frame_that_is_no_json_is_the_phones_not_ours(self) -> None:
-        assert self._told("not json") == []
+        assert self._told("write", phone_left=True) == []
 
     def test_telling_waits_for_nobody_and_reaches_who_counts(self) -> None:
         heard = []
