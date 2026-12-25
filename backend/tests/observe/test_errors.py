@@ -11,6 +11,7 @@ import pytest
 
 from apps.observe import report
 from apps.observe.summary import MOST_FAILED, clean
+from apps.observe.vocabulary import ERROR_WHAT, ERROR_WHERE
 
 from .summaries import summary
 from .test_failures import _kept, _row, _tool
@@ -79,6 +80,21 @@ def test_the_report_adds_them_up_the_most_first_and_per_build() -> None:
     groups = {g["commit"]: g["errors"] for g in built["by"]}
     assert groups["faf62a1"] == built["errors"]
     assert groups["ad12008"] == {"summaries_with_any": 0, "by": []}
+
+
+def test_a_long_list_is_cut_shorter_in_each_group_than_in_the_whole() -> None:
+    kinds = [f"{w} {k}" for w in sorted(ERROR_WHERE) for k in sorted(ERROR_WHAT)]
+    many = {
+        "vote": dict.fromkeys(kinds[:16], 2),
+        "talk": dict.fromkeys(kinds[:16], 1),
+        "end": {"async type": 9},
+    }
+    built = report.build([_row(_kept(errors=many))])
+
+    assert len(built["errors"]["by"]) == report.MOST_ROWS
+    group = built["by"][0]["errors"]["by"]
+    assert group == built["errors"]["by"][: report.MOST_GROUP_ROWS]
+    assert group[0] == {"screen": "end", "kind": "async type", "n": 9}
 
 
 def test_the_printed_report_says_them_before_anything_else() -> None:

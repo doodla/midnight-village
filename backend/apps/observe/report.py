@@ -140,7 +140,7 @@ def _tallies(rows: list[Any], part: str, names: Iterable[str]) -> dict[str, Any]
     return {"summaries_with_any": with_any, "by": dict(ordered)}
 
 
-def _errors(rows: list[Any]) -> dict[str, Any]:
+def _errors(rows: list[Any], most: int) -> dict[str, Any]:
     totals: dict[tuple[str, str], int] = defaultdict(int)
     with_any = 0
     for row in rows:
@@ -152,7 +152,7 @@ def _errors(rows: list[Any]) -> dict[str, Any]:
     ordered = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))
     return {
         "summaries_with_any": with_any,
-        "by": [{"screen": s, "kind": k, "n": n} for (s, k), n in ordered[:MOST_ROWS]],
+        "by": [{"screen": s, "kind": k, "n": n} for (s, k), n in ordered[:most]],
     }
 
 
@@ -257,7 +257,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "cold": {**cold_counts, "latest": cold_latest},
         "failed": _tallies(rows, "failed", FAILED_COUNTS),
         "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
-        "errors": _errors(rows),
+        "errors": _errors(rows, most),
         "stalls": _stalls(rows),
         "restarts": _restarts(rows),
     }
