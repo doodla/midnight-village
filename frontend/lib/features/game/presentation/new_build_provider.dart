@@ -65,12 +65,14 @@ NewBuild? newBuild(Ref ref) {
     reload: ref.read(pageReloadProvider),
     reloadedFor: () async => storage.read(reloadedForKey),
     rememberReload: (build) async => storage.write(reloadedForKey, build),
-    safe: (place, moment) => mayReloadNow(
-      place: place,
-      moment: moment,
-      busy: _tapsOnTheWay(ref),
-      halfTyped: _halfDone(ref),
-    ),
+    safe: (place, moment) =>
+        !storageRefused &&
+        mayReloadNow(
+          place: place,
+          moment: moment,
+          busy: _tapsOnTheWay(ref),
+          halfTyped: _halfDone(ref),
+        ),
     now: ref.read(newBuildClockProvider),
   );
   // The tab hidden and coming back (the web reports it as the app's

@@ -7,6 +7,9 @@ abstract final class EndCopy {
   static const nobodyHanged = Words._('No one hanged.');
   static const hanged = Template('{names} hanged.');
 
+  /// When as many voted for no one: the tie is why they hang.
+  static const tieHangs = Template('A tie hangs {names}.');
+
   /// With the Hunter: the vote's dead, then the player the Hunter took.
   static const hangedToo = Template('{names} hanged, {chosen} too.');
 
