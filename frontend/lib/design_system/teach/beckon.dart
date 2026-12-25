@@ -86,8 +86,12 @@ class _BeckonState extends State<Beckon> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _height,
-    builder: (context, child) =>
-        Transform.translate(offset: Offset(0, _height.value), child: child),
+    // Pressed where it rests, wherever it is drawn.
+    builder: (context, child) => Transform.translate(
+      offset: Offset(0, _height.value),
+      transformHitTests: false,
+      child: child,
+    ),
     child: RepaintBoundary(child: widget.child),
   );
 }

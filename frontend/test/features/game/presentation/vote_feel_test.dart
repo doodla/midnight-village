@@ -213,15 +213,22 @@ void main() {
     await s.settle(tester);
     bool beckons() => tester.widget<Beckon>(find.byType(Beckon)).on;
     expect(beckons(), isFalse);
+    double left() => tester.getTopLeft(_paper(sheet.cleo.name)).dx;
+    final rest = left();
     s.answerPost('/vote/', 'game/vote_repicked');
     await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
     await s.settle(tester);
     expect(beckons(), isTrue);
+    expect(left(), rest + 8, reason: 'slid out over the amber');
+    expect(find.byKey(VoteSlip.under), findsOneWidget);
     s.answerPost('/vote/', 'game/vote_locked');
     await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
     await tester.pump();
     expect(beckons(), isFalse, reason: 'on its way');
+    expect(left(), rest + 8, reason: 'out until the server has it');
     await s.settle(tester);
+    expect(left(), rest, reason: 'given');
+    expect(find.byKey(VoteSlip.under), findsNothing);
     expect(beckons(), isFalse, reason: 'given');
     // Another name tapped by accident: the vote stands, nobody is asked.
     await pressLikeAFinger(tester, voteRow('Ben'));
@@ -271,7 +278,7 @@ void main() {
       expect(picks, isEmpty);
     });
 
-    testWidgets('a tap picks: the slip lifts and wears the mark, and a tap '
+    testWidgets('a tap picks: the slip slides out over amber, and a tap '
         'on another moves the pick; your own name is not listed', (
       tester,
     ) async {
@@ -392,6 +399,8 @@ void main() {
           matching: find.byType(PaperPiece),
         );
         for (final piece in papers.evaluate()) {
+          // No words on the amber sheet under it.
+          if (piece.widget.key == VoteSlip.under) continue;
           final on = find.byElementPredicate((e) => e == piece);
           final ink = tester
               .widget<Text>(find.descendant(of: on, matching: find.text(cleo)))

@@ -63,6 +63,7 @@ class VoteSlip extends StatefulWidget {
     this.state = TagState.plain,
     this.onTap,
   }) : noOne = false,
+       detail = null,
        stamped = stamped ?? sealed;
 
   const VoteSlip.noOne({
@@ -73,6 +74,7 @@ class VoteSlip extends StatefulWidget {
     this.sealed = false,
     bool? stamped,
     this.dimmed = false,
+    this.detail,
     this.onTap,
   }) : token = null,
        name = VoteCopy.noOne,
@@ -96,6 +98,9 @@ class VoteSlip extends StatefulWidget {
   final bool practice;
   final TagState state;
   final bool noOne;
+
+  /// A line under "No one": what a vote for it does.
+  final String? detail;
   final VoidCallback? onTap;
 
   /// The amber sheet under a picked slip.
@@ -110,6 +115,9 @@ class VoteSlip extends StatefulWidget {
 
   static double _signOf(PlayerRowSize size) =>
       math.max(_signLeast, size.token.size * _signShare);
+
+  static TextStyle detailStyle(BuildContext context) =>
+      context.skin.typography.caption;
 
   static TextStyle _leftStyle(BuildContext context) =>
       context.skin.typography.tag;
@@ -206,6 +214,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
   /// is.
   String? get _spoken {
     final said = [
+      ?widget.detail,
       if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
       if (widget.state == TagState.gone) CommonCopy.left,
@@ -258,7 +267,20 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
           ),
       ],
     );
-    final name = FitWords(w.name, maxLines: 2, style: style);
+    final Widget name = switch (w.detail) {
+      null => FitWords(w.name, maxLines: 2, style: style),
+      final detail => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitWords(w.name, maxLines: 1, style: style),
+          Text(
+            detail,
+            style: VoteSlip.detailStyle(context).copyWith(color: ink),
+          ),
+        ],
+      ),
+    };
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
         Space.sm,
@@ -306,41 +328,39 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     );
   }
 
-  /// How far a picked slip slides out: it stays clear of the board's wood.
-  static const _outBy = Offset(Space.sm, -Space.xxs);
+  /// How far a picked slip slides out, to the side alone: it stays clear of
+  /// the board's wood and of the row above.
+  static const _outBy = Space.sm;
 
   /// The slip, drawn out over the amber sheet that was under it while it is
-  /// picked and not given.
-  Widget _out(BuildContext context, Animation<double> press, Widget slip) {
-    final out = widget.picked && !_stamp.hasSeal;
-    final still = Motion.within(context, Motion.quick) == Duration.zero;
-    return Stack(
-      fit: StackFit.passthrough,
-      clipBehavior: Clip.none,
-      children: [
-        if (out)
-          Positioned.fill(
-            child: ExcludeSemantics(
-              child: PaperPiece(
-                key: VoteSlip.under,
-                part: PaperPart.scrap,
-                id: (widget.name, 'under'),
-                fill: context.ground.accent,
-                child: const SizedBox.expand(),
+  /// picked and the server has no vote on it.
+  Widget _out(BuildContext context, Widget slip) {
+    final out = widget.picked && !widget.sealed;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: out ? _outBy : 0),
+      duration: Motion.within(context, Motion.quick),
+      curve: Motion.curve,
+      builder: (context, dx, slip) => Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          // There until the slip lies over all of it again.
+          if (dx > 0)
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: PaperPiece(
+                  key: VoteSlip.under,
+                  part: PaperPart.scrap,
+                  id: (widget.name, 'under'),
+                  fill: context.ground.accent,
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
-          ),
-        AnimatedContainer(
-          duration: still ? Duration.zero : Motion.quick,
-          curve: Motion.curve,
-          transform: Matrix4.translationValues(
-            out ? _outBy.dx : 0,
-            out ? _outBy.dy : 0,
-            0,
-          ),
-          child: slip,
-        ),
-      ],
+          Transform.translate(offset: Offset(dx, 0), child: slip),
+        ],
+      ),
+      child: slip,
     );
   }
 
@@ -394,7 +414,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTap: _tappable ? w.onTap : null,
-          child: _out(context, press, shown(press)),
+          child: _out(context, shown(press)),
         ),
       ),
     );

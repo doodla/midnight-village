@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
@@ -13,7 +14,8 @@ import 'drawn_straight.dart';
 
 // The amber rule (docs/specs/frontend/first-time-play.md, copy rule 10): one
 // amber fill per screen, and it is the primary button; nothing else is amber
-// (art aside). Seen by what is painted, not by what paints it: the screen is
+// (art aside), but for the one sheet under a picked name that is the button's
+// own paper ([VoteSlip.under]), and only beside that button. Seen by what is painted, not by what paints it: the screen is
 // painted once more onto a canvas that looks at every call, and any paint in
 // a skin's amber over a visible area (a fill, a stroke, a shadow, a run of
 // text, a box's gradient) that is not a ready primary button's (or one's that
@@ -137,6 +139,19 @@ bool inAmberPlaque(Element element) {
   return inside;
 }
 
+/// Whether [element] is the sheet under a picked slip of the vote.
+bool _underPick(Element element) {
+  var under = false;
+  element.visitAncestorElements((ancestor) {
+    if (ancestor.widget.key == VoteSlip.under) under = true;
+    final widget = ancestor.widget;
+    if (widget is! VoteSlip) return true;
+    under = under && widget.picked && !widget.sealed;
+    return false;
+  });
+  return under;
+}
+
 /// The labels of the amber primary buttons in the front route: each is an
 /// amber plaque, in either dress.
 List<String> amberPlaques() => [
@@ -157,6 +172,7 @@ List<String> amberProblemsOf({bool onePlaque = true}) {
   for (final (:by, :how) in amberPainted(skinAmbers)) {
     final element = _element(by);
     if (element != null && inAmberPlaque(element)) continue;
+    if (element != null && plaques.isNotEmpty && _underPick(element)) continue;
     final who = element?.widget.runtimeType ?? by.runtimeType;
     lines.add(
       how == 'a fill'

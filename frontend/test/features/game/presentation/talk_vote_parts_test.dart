@@ -304,6 +304,7 @@ void main() {
       ];
       for (final pick in choices) {
         await pump(tester, const Size(360, 640), 1, pick: pick);
+        await tester.pumpAndSettle();
         expect(find.byType(FadingScroll), findsOneWidget);
         // The one slip with two papers: the amber under it, then its own.
         final slip = find.byWidgetPredicate((w) => w is VoteSlip && w.picked);

@@ -47,12 +47,17 @@ class ClockBanner extends StatelessWidget {
     required this.title,
     required this.countdown,
     this.titleHeard = false,
+    this.detail,
     this.semanticLabel,
   });
 
   /// The screen's headline; a new one fades in where the old one was
   /// ([TitleWords]).
   final String title;
+
+  /// Said under the title, a sentence to a line, where both are whole; it
+  /// never makes the banner higher, and is left out where it does not fit.
+  final String? detail;
 
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
@@ -170,6 +175,60 @@ class ClockBanner extends StatelessWidget {
   /// The paper above the title's line, inside [titleTop].
   static const _paperTop = Space.sm;
 
+  /// How far the title and its [detail] may reach into the paper's lower
+  /// edge.
+  static const _detailReach = Space.sm;
+
+  /// [words], the title, with [detail] under it where both are whole.
+  Widget _words(
+    TitleWords words, {
+    required TextStyle under,
+    required double height,
+  }) {
+    // Each sentence on a line of its own.
+    final detail = this.detail?.replaceAll('. ', '.\n');
+    if (detail == null) return words;
+    return LayoutBuilder(
+      builder: (context, room) {
+        final scaler = MediaQuery.textScalerOf(context);
+        Size sizeOf(String text, TextStyle style, double width) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+          )..layout(maxWidth: width);
+          final size = painter.size;
+          painter.dispose();
+          return size;
+        }
+
+        final width = room.maxWidth;
+        final head = sizeOf(title, words.style, double.infinity);
+        final line = sizeOf(detail, under, width);
+        final most = height + _detailReach;
+        if (head.width > width || head.height + line.height > most) {
+          return words;
+        }
+        return OverflowBox(
+          alignment: Alignment.topLeft,
+          minHeight: most,
+          maxHeight: most,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: head.height, child: words),
+              Text(detail, style: under),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   /// The title and the number, on one line as high as [lineHeight]; dressed
   /// up, the candle after the number, in the banner's right padding.
   Widget _line(BuildContext context) {
@@ -188,11 +247,15 @@ class ClockBanner extends StatelessWidget {
             spacing: Space.md,
             children: [
               Expanded(
-                child: TitleWords(
-                  title,
-                  heard: titleHeard,
-                  maxLines: titleLines,
-                  style: type.screenTitle.copyWith(color: ink),
+                child: _words(
+                  TitleWords(
+                    title,
+                    heard: titleHeard,
+                    maxLines: titleLines,
+                    style: type.screenTitle.copyWith(color: ink),
+                  ),
+                  under: type.caption.copyWith(color: ink),
+                  height: height,
                 ),
               ),
               SizedBox(

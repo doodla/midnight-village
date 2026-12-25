@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -183,6 +184,9 @@ enum ComponentPage {
         await pressLikeAFinger(tester, voteRow(cleo.name));
         await tester.pump();
         await pressLikeAFinger(tester, find.byType(PrimaryButton));
+        await tester.pump();
+        // The slip is back in its place, over the amber.
+        await tester.pump(Motion.quick);
       case gates:
         await plainTap(
           tester,

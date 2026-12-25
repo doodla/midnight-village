@@ -329,6 +329,7 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
               width: box.width,
               child: ClockBanner(
                 title: widget.title,
+                detail: widget.detail,
                 countdown: seconds == null
                     ? null
                     : Countdown.held(seconds, share: _shareAt(seconds)),

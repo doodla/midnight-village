@@ -4,6 +4,14 @@ part of 'copy.dart';
 abstract final class VoteCopy {
   /// The only question in the app.
   static const headline = Words._('Who dies today?');
+
+  /// Who dies, under [headline] in a phone's first votes.
+  static const rule = Words._(
+    'Most votes dies, if 2 or more. In a tie, all die.',
+  );
+
+  /// How nobody dies, on the No one row in the same votes.
+  static const noOneRule = Words._('Most votes here: nobody dies.');
   static const pickName = Words._('Pick a name');
   static const voteFor = Template('Vote for {name}');
   static const changeTo = Template('Change to {name}');

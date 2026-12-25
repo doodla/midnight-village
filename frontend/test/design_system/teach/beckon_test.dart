@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/teach/beckon.dart';
 
+import '../../helpers/finger.dart';
+
 // The one thing left to press asks twice when it is left alone, and never
 // again until it asks for something else.
 void main() {
@@ -54,6 +56,31 @@ void main() {
     expect(await rises(tester, 10), 0);
     await pump(tester, ask: 'Ben');
     expect(await rises(tester, 10), 2);
+  });
+
+  testWidgets('risen, it is pressed where it rests', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      Align(
+        child: Beckon(
+          on: true,
+          ask: 'Cleo',
+          child: GestureDetector(
+            key: thing,
+            behavior: HitTestBehavior.opaque,
+            onTap: () => taps++,
+            child: const SizedBox(width: 100, height: 48),
+          ),
+        ),
+      ),
+    );
+    final rest = tester.getRect(find.byKey(thing));
+    await tester.pump(Beckon.idle);
+    await tester.pump();
+    await tester.pump(Beckon.each ~/ 2);
+    expect(tester.getRect(find.byKey(thing)).top, lessThan(rest.top - 4));
+    await pressAtLikeAFinger(tester, rest.bottomCenter - const Offset(0, 1));
+    expect(taps, 1);
   });
 
   testWidgets('pressed, or with reduced motion, it is still', (tester) async {
