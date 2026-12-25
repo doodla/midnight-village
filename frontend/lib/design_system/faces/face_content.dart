@@ -319,7 +319,9 @@ final class LoneWerewolfResult extends NightResult {
       SawCopy.centerLook.fill({
         'pos': centerName(index),
         'role': role.displayName,
-      }),
+      })
+    else
+      SawCopy.didNothing,
   ];
 }
 
@@ -460,13 +462,11 @@ class FaceContent {
   }
 
   /// "You" on the night board: the dealt role's name and what the prompt
-  /// asks. Another window is never told here: "You slept." under the result of
-  /// a turn just taken reads as wrong. A role told its team when it woke
-  /// ([saw]'s; a lone Werewolf, by its prompt, is alone) has it on the first
-  /// page, in the portrait's place, and no instruction: the board says what
-  /// to do. Once the choose's answer has brought a result already settled
-  /// ([saw]: the Seer's look, the Robber's new card, the Troublemaker's swap,
-  /// the Drunk's slot, a lone Werewolf's look), it is the first page, as on My
+  /// asks until it is done. Another window is never told here: "You slept."
+  /// under the result of a turn just taken reads as wrong. A role told its
+  /// team when it woke ([saw]'s; a lone Werewolf, by its prompt, is alone) has
+  /// it on the first page, in the portrait's place: the board says what to do.
+  /// A result the choose's answer brought ([saw]) is the first page, as on My
   /// night.
   factory FaceContent.nightYou({
     required RoleId dealt,
@@ -487,8 +487,8 @@ class FaceContent {
       FacePage(
         portrait: RoleFacePortrait(dealt),
         name: dealt.displayName,
-        // Nothing was asked of a sleeper the night still told something.
-        lines: [if (prompt != NightPrompt.noChoice) prompt.instruction],
+        // Once the turn is over, what was asked is no longer to be done.
+        lines: [if (saw == null) prompt.instruction],
       ),
     ]);
   }

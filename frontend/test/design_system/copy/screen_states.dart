@@ -32,7 +32,7 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [SawCopy.onlyYou],
+  'Lone Werewolf': [SawCopy.onlyYou, SawCopy.didNothing],
   'Lone Werewolf, looked': [SawCopy.onlyYou, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],

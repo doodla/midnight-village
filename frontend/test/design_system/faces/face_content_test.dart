@@ -258,6 +258,21 @@ void main() {
     });
   });
 
+  test('once the turn is over the card says what happened, never what may '
+      'still be done', () {
+    final prompt = ChoosePrompt.fromMe(
+      recordedMe('me_choose_prompt_werewolf_lone'),
+    );
+    final missed = NightReport.fromMe(recordedMe('me_talk_untimed'));
+    final words = [for (final page in missed.you(prompt).pages) ...page.lines];
+    expect(words, [SawCopy.onlyYou, SawCopy.didNothing]);
+    final seer = NightReport.fromMe(recordedMe('me_discussion_choose_seer'));
+    final asked = ChoosePrompt.fromMe(recordedMe('me_choose_prompt_seer'));
+    expect([
+      for (final page in seer.you(asked).pages) ...page.lines,
+    ], seer.saw!.lines);
+  });
+
   test('each prompt kind the server sends has its own instruction', () {
     expect(_lines(_you('me_choose_prompt_seer').pages.first), [NightCopy.seer]);
     final villager = _you('me_choose_prompt_villager').pages.first;
