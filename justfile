@@ -204,7 +204,7 @@ speed-verdict *args:
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
 
-# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--json] [--api origin]
+# What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--evenings N] [--json] [--api origin]
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
 

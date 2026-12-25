@@ -22,3 +22,16 @@ def release_note(mine: list[str], before: list[str], known: bool) -> str:
         " (or only the one that broke it), then merge that pull request."
     )
     return "\n".join(words)
+
+
+def fix_a_skipped_round(sha: str) -> str:
+    """Main skipped its checks on a proof that can no longer be read: what to do about it."""
+    return (
+        f"main's checks of {sha[:10]} were skipped because the same files had already passed,"
+        " and that could not be confirmed now. Main is not red: nothing failed. Nothing moved,"
+        " so players keep the last green build. To put it live, open Actions on GitHub:"
+        f'\n  1. "Backend Tests", the run of {sha[:10]}: "Re-run all jobs"'
+        f'\n  2. "Flutter Tests", the run of {sha[:10]}: "Re-run all jobs"'
+        f'\n  3. when both are green, "Deployed Check", the run of {sha[:10]}: "Re-run all jobs"'
+        "\nThe next merge to main puts it live too."
+    )

@@ -10,7 +10,8 @@ export '../../../design_system/primitives/countdown.dart'
 /// counts down to 0 and stays there: the server says when the stage ends
 /// (the game fetches `/me/` after the deadline), never this. [startedAt] (the
 /// server's `stage_started_at`) gives the clock its share of the stage. Null
-/// [deadline] (an untimed stage): null, no number.
+/// [deadline] (an untimed stage): null. Until a `/me/` has answered, a timed
+/// stage's countdown is there and has no number to give.
 Countdown? stageCountdown(
   LiveGameNotifier notifier, {
   required DateTime? deadline,

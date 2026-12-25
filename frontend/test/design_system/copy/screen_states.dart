@@ -1,6 +1,7 @@
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/faces/role_steps.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 
@@ -17,10 +18,23 @@ import 'copy_rules.dart';
 /// A screen's states, by name: the lines visible at once in each.
 typedef Screen = ({Map<String, List<Line>> states});
 
-/// Every role text, laid out as the 04 face and 03b show it.
-Iterable<(RoleId, List<Line>)> _roleTexts() => [
+/// Every role text, laid out as the 04 face shows it, or 03b ([sheet]), in a
+/// game with the roles [inGame] (null: any).
+Iterable<(RoleId, List<Line>)> _roleTexts({
+  bool sheet = false,
+  Set<RoleId>? inGame,
+}) => [
   for (final role in RoleId.values)
-    (role, [for (final line in RoleText.of(role).lines) face(line)]),
+    (
+      role,
+      [
+        for (final line in (sheet ? RoleText.sheet : RoleText.of)(
+          role,
+          inGame: inGame,
+        ).lines)
+          face(line),
+      ],
+    ),
 ];
 
 /// One of every row of the 07 faces table (My night's result pages).
@@ -32,7 +46,7 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [SawCopy.onlyYou],
+  'Lone Werewolf': [SawCopy.onlyYou, SawCopy.didNothing],
   'Lone Werewolf, looked': [SawCopy.onlyYou, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
@@ -42,17 +56,46 @@ final _saw = <String, List<Object>>{
   'Chose, nothing happened': [SawCopy.didNothing],
 };
 
-/// The team a role is told when it wakes, drawn as the end board's cards at
-/// night (#341): the team's word over a card for each of them (gaps: the
-/// players' names), under the prompt the server sent that role.
-final _team = <String, (String, List<Object>)>{
-  'Werewolves': ('werewolf_pack', [NightCopy.werewolves]),
-  'Lone Werewolf': ('werewolf_lone', [NightCopy.werewolves, NightCopy.onlyYou]),
-  'Minion': ('minion', [NightCopy.werewolves]),
-  'Minion, none': ('minion', [NightCopy.noWerewolves]),
-  'Masons': ('mason', [NightCopy.masons]),
-  'Mason alone': ('mason', [NightCopy.masons, NightCopy.onlyYou]),
+/// The team a role is told when it wakes, in the picture on its card (#341):
+/// a card for each of them (gaps: the players' names) and what they are, or
+/// the words that stand in their place; under the prompt the server sent that
+/// role. What a screen reader hears of it first is in [spoken].
+final _team = <String, (RoleId, String, FaceTeam)>{
+  for (final (name, role, prompt, team) in const [
+    (
+      'Werewolves',
+      RoleId.werewolf,
+      'werewolf_pack',
+      FaceTeam.werewolves(['{name}', '{name}']),
+    ),
+    (
+      'one more Werewolf',
+      RoleId.werewolf,
+      'werewolf_pack',
+      FaceTeam.werewolves(['{name}']),
+    ),
+    (
+      'Lone Werewolf',
+      RoleId.werewolf,
+      'werewolf_lone',
+      FaceTeam.werewolves([]),
+    ),
+    ('Minion', RoleId.minion, 'minion', FaceTeam.minion(['{name}'])),
+    ('Minion, none', RoleId.minion, 'minion', FaceTeam.minion([])),
+    ('Masons', RoleId.mason, 'mason', FaceTeam.masons(['{name}', '{name}'])),
+    ('one more Mason', RoleId.mason, 'mason', FaceTeam.masons(['{name}'])),
+    ('Mason alone', RoleId.mason, 'mason', FaceTeam.masons([])),
+  ])
+    name: (role, prompt, team),
 };
+
+List<Object> _stepsShown(RoleSteps steps) => [
+  ?steps.over,
+  for (final piece in steps.act)
+    if (piece case CardPiece(label: final word) || WordPiece(:final word)) word,
+  steps.winCard.label,
+  ...steps.text.lines,
+];
 
 NightPrompt _promptOf(String role) =>
     ChoosePrompt.fromMe(recordedMe('me_choose_prompt_$role')).kind;
@@ -63,94 +106,86 @@ NightPrompt _followUpOf(RoleId role) => NightPrompt.values.firstWhere(
   orElse: () => _promptOf('villager'),
 );
 
-const _village = [RoleCopy.villageWins, RoleCopy.villageNoWerewolf];
-
 /// "You" on the board, with the board's title (the prompt's): each prompt's
-/// instruction, and the role a Doppelganger became (its card, then its result).
+/// instruction, the card of a role told its team, and the role a Doppelganger
+/// became, with what her turn told in the place of tonight's words.
 final _you = <String, (NightPrompt, List<Object>)>{
   for (final prompt in NightPrompt.values)
     prompt.name: (prompt, [prompt.instruction]),
   for (final role in RoleId.values)
     'became ${role.displayName}': (
       _followUpOf(role),
-      [
-        NightCopy.youAreNow,
-        if (_followUpOf(role).instruction != NightCopy.noChoice)
-          _followUpOf(role).instruction,
-        for (final part in RoleText.of(role).parts)
-          if (part.label != RoleCopy.nightLabel ||
-              _followUpOf(role).instruction == NightCopy.noChoice &&
-                  !part.lines.contains(RoleCopy.sleep)) ...[
-            part.label,
-            ...part.lines,
-          ],
-      ],
+      _stepsShown(
+        RoleSteps(
+          RoleText.copied(role),
+          act: RoleSteps.actOf(RoleText.of(role)),
+          over: NightCopy.youAreNow,
+        ),
+      ),
     ),
-  for (final (key, wins, lines) in [
-    ('Seer', _village, [SawCopy.seerPlayer]),
-    ('Seer, center', _village, [SawCopy.seerCenter]),
-    ('Troublemaker', _village, [SawCopy.swapped]),
-    ('nothing', _village, [SawCopy.didNothing]),
-    ('Werewolves', [RoleCopy.werewolfWins], <Object>[]),
-    (
-      'Lone Werewolf, looked',
-      [RoleCopy.werewolfWins],
-      [NightCopy.werewolves, NightCopy.onlyYou, SawCopy.centerLook],
+  'became Drunk, nobody swaps': (
+    _followUpOf(RoleId.drunk),
+    _stepsShown(
+      RoleSteps(
+        RoleText.copied(RoleId.drunk, inGame: const {RoleId.drunk}),
+        act: RoleSteps.actOf(RoleText.of(RoleId.drunk)),
+        over: NightCopy.youAreNow,
+      ),
     ),
-    ('Minion', [RoleCopy.minionWins], <Object>[]),
-    (
-      'Minion, none',
-      [RoleCopy.minionNoWerewolf],
-      [NightCopy.werewolves, NightCopy.noOne],
-    ),
-    ('Masons', _village, <Object>[]),
-    ('Mason alone', _village, [NightCopy.masons, NightCopy.onlyYou]),
-  ]) ...{
-    'became, looked for by the server, $key': (
-      _promptOf('villager'),
-      [
-        NightCopy.youAreNow,
-        RoleCopy.winsLabel,
-        ...wins,
-        NightCopy.copied,
-        ...lines,
-      ],
-    ),
+  ),
+  for (final (key, role, lines) in const [
+    ('looked for by the server', RoleId.villager, [NightCopy.copied]),
+    ('Seer', RoleId.seer, [SawCopy.seerPlayer]),
+    ('Seer, center', RoleId.seer, [SawCopy.seerCenter]),
+    ('Troublemaker', RoleId.troublemaker, [SawCopy.swapped]),
+    ('nothing', RoleId.seer, [SawCopy.didNothing]),
+    ('Lone Werewolf, looked', RoleId.werewolf, [SawCopy.centerLook]),
+  ])
     'became, then $key': (
       _promptOf('villager'),
-      [NightCopy.youAreNow, RoleCopy.winsLabel, ...wins, ...lines],
+      _stepsShown(
+        RoleSteps(
+          RoleText.copied(role).tonight([for (final l in lines) '$l']),
+          act: RoleSteps.actOf(RoleText.of(role)),
+          over: NightCopy.youAreNow,
+        ),
+      ),
     ),
-  },
   for (final line in [SawCopy.robbed, SawCopy.drunk])
     'became, her card moved: $line': (
       _promptOf('villager'),
       [line, NightCopy.copiedCard],
     ),
-  for (final MapEntry(key: team, value: (role, told)) in _team.entries) ...{
-    'team, $team': (_promptOf(role), [...told, NightCopy.you]),
-    'copied, then team, $team': (
-      _promptOf(role),
-      [
-        NightCopy.copied,
-        // Under a copied Minion's text the word stands over "No one".
-        if (team == 'Minion, none') ...[
-          NightCopy.werewolves,
-          NightCopy.noOne,
-        ] else
-          ...told,
-      ],
+  for (final MapEntry(key: name, value: (role, prompt, team))
+      in _team.entries) ...{
+    'team, $name': (
+      _promptOf(prompt),
+      _stepsShown(team.steps(RoleText.of(role))),
+    ),
+    'copied, then team, $name': (
+      _promptOf(prompt),
+      _stepsShown(team.steps(RoleText.copied(role), over: NightCopy.youAreNow)),
     ),
   },
 };
 
+/// What a board of [prompt] asks for with nothing picked: its button, and the
+/// line at 0 (the app reads it from the prompt's shapes).
+(Words, Words) _asked(NightPrompt prompt) => switch (prompt.kind) {
+  'troublemaker' => (NightCopy.chooseTwo, NightCopy.momentTwo),
+  'seer' => (NightCopy.chooseCards, NightCopy.momentCards),
+  _ => (NightCopy.chooseNone, NightCopy.momentNone),
+};
+
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
-/// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
-/// carries the plain fallback words no board shows).
+/// whole (what will happen), passing, and chosen; a sleeper's asks them
+/// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
-    NightCopy.chooseNone,
+    _asked(prompt).$1,
     NightCopy.chooseMore,
     NightCopy.chosen,
   ],
@@ -208,6 +243,9 @@ const _lengths = [
   DeckCopy.lookCaption,
   DeckCopy.night,
   DeckCopy.nightCaption,
+  // Under Night, from a server that has the length.
+  DeckCopy.nightExtra,
+  DeckCopy.nightExtraCaption,
   DeckCopy.nightMinimum,
   DeckCopy.nightMinimumCaption,
   DeckCopy.talk,
@@ -398,7 +436,7 @@ final screens = <String, Screen>{
   ),
   '03 Deck': (
     // The set-up page: the number of players, the deck face up (role names
-    // are exempt; the count is digits), every length with its value. The
+    // are exempt), its count, every length with its value. The
     // Practice stepper, only for a host who held "Players", has its own
     // allowance ([stateAllowances]).
     states: {
@@ -406,8 +444,13 @@ final screens = <String, Screen>{
         open ? 'an open table' : 'set for a number': [
           headline(DeckCopy.headline),
           text(DeckCopy.players),
-          if (open) text(DeckCopy.any) else text(TableCopy.seated),
+          if (open) ...[
+            text(DeckCopy.any),
+            text(DeckCopy.here),
+          ] else
+            text(TableCopy.seated),
           for (final chip in DeckCopy.chips) button(chip),
+          text(DeckCopy.count),
           for (final length in _lengths) text(length),
           text(CommonCopy.seconds),
           text(DeckCopy.minutes),
@@ -439,6 +482,7 @@ final screens = <String, Screen>{
         text(TableCopy.seated),
         text(DeckCopy.practice),
         for (final chip in DeckCopy.chips) button(chip),
+        text(DeckCopy.count),
         for (final length in _lengths) text(length),
         text(CommonCopy.seconds),
         text(DeckCopy.minutes),
@@ -450,7 +494,7 @@ final screens = <String, Screen>{
   ),
   '03b Role sheet': (
     states: {
-      for (final (role, lines) in _roleTexts())
+      for (final (role, lines) in _roleTexts(sheet: true))
         role.name: [
           headline(role.displayName),
           ...lines,
@@ -469,22 +513,41 @@ final screens = <String, Screen>{
           text(CommonCopy.progress),
           ...lines,
         ],
+      // The words that go by tonight's set.
+      for (final (name, set) in const [
+        ('alone in its game', <RoleId>{}),
+        ('no Tanner', {RoleId.werewolf, RoleId.troublemaker}),
+        ('no Werewolf', {RoleId.tanner}),
+      ])
+        for (final (role, lines) in _roleTexts(inGame: set))
+          'held, ${role.name}, $name': [
+            headline(CardCopy.headline),
+            cue(CommonCopy.hold),
+            button(CardCopy.ready),
+            text(CommonCopy.progress),
+            ...lines,
+          ],
       'face down, before the hold': [
         headline(CardCopy.headline),
         cue(CommonCopy.hold),
         button(CardCopy.readyLocked),
         text(CommonCopy.progress),
       ],
-      'ready': [headline(CardCopy.headline), button(CommonCopy.progress)],
+      'ready': [
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
+        text(CommonCopy.progress),
+      ],
       'ready, the count not known': [
-        headline(CardCopy.headline),
-        button(CommonCopy.readyDone),
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
       ],
     },
   ),
   '05 Night, between': (
     states: {
       'between': [headline(CommonCopy.nightTitle)],
+      'the Doppelganger looks': [headline(NightCopy.nightFalls)],
     },
   ),
   '06 Night board': (
@@ -512,6 +575,31 @@ final screens = <String, Screen>{
             button(label),
             ..._face(face),
           ],
+      // The second turn at 0, a choice still owed: the title's first sentence
+      // is the headline, what is missing stands after it. A whole pick has
+      // the first alone, over the button as it was.
+      for (final prompt in NightPrompt.values)
+        if (prompt.instruction != NightCopy.noChoice)
+          for (final (missing, label) in [
+            (_asked(prompt).$2, _asked(prompt).$1),
+            (NightCopy.momentMore, NightCopy.chooseMore),
+            (null, prompt.go),
+          ])
+            'a moment left, ${prompt.name}, $label': [
+              headline(NightCopy.momentLeft),
+              if (missing != null) text(missing),
+              text(CommonCopy.seconds),
+              text(NightCopy.you),
+              if (prompt.seats case final seats?) ...[
+                text(seats),
+                text(NightCopy.seerOr),
+                if (prompt.strip case final strip?) text(strip),
+              ] else
+                text(NightCopy.centerLabel),
+              for (final side in NightCopy.center) text(side),
+              cue(CommonCopy.hold),
+              button(label),
+            ],
     },
   ),
   '08 Talk': (
@@ -525,18 +613,17 @@ final screens = <String, Screen>{
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
-      for (final ready in [TalkCopy.readyToVote, null])
-        for (final MapEntry(:key, :value) in _myNight.entries)
-          '${ready ?? 'ready'}, $key': [
-            headline(TalkCopy.headline),
-            text(TalkCopy.myNight),
-            text(TalkCopy.deckCount),
-            if (ready != null) text(CommonCopy.progress),
-            button(ready ?? CommonCopy.progress),
-            ..._face(value),
-          ],
+      for (final MapEntry(:key, :value) in _myNight.entries)
+        key: [
+          headline(TalkCopy.headline),
+          text(TalkCopy.myNight),
+          text(TalkCopy.deckCount),
+          text(CommonCopy.progress),
+          button(TalkCopy.readyToVote),
+          ..._face(value),
+        ],
       // The button of a lost tap, over what it tries.
-      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.takeBack])
         'lost, $tries': [
           headline(TalkCopy.headline),
           text(TalkCopy.myNight),
@@ -668,6 +755,13 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
+      'hanged by a tie with no one': [
+        text(EndCopy.tieHangs),
+        headline(EndCopy.youLoseWerewolves),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
       'nobody hanged, count form': [
         text(EndCopy.nobodyHanged),
         text(EndCopy.hangedCount),
@@ -795,6 +889,9 @@ final spoken = [
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
   SpokenCopy.tryAgain,
+  // Ready, pressed down (04, 08).
+  SpokenCopy.isPressed,
+  SpokenCopy.pressedWith,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,
@@ -810,6 +907,8 @@ final spoken = [
   ScanCopy.light,
   // 02's Share glyph.
   TableCopy.share,
+  // Your own name on 02.
+  SpokenCopy.changeName,
   // 02's sound switch.
   SpokenCopy.sound,
   // 08's soundboard: the horn, and each picture.

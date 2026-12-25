@@ -12,7 +12,8 @@ part of 'join_flow.dart';
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
 /// loses nothing:
 /// - the name: this device's own guest account when it has that name, else
-///   a new guest account with it (the server has no rename);
+///   a new guest account with it (a name is changed only at a table,
+///   `rename_sheet.dart`);
 /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
 ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
 /// - then the screen `/me/table/` names (02) follows, the answer being where
@@ -29,7 +30,8 @@ final joinFlowProvider = JoinFlowProvider._();
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
 /// loses nothing:
 /// - the name: this device's own guest account when it has that name, else
-///   a new guest account with it (the server has no rename);
+///   a new guest account with it (a name is changed only at a table,
+///   `rename_sheet.dart`);
 /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
 ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
 /// - then the screen `/me/table/` names (02) follows, the answer being where
@@ -44,7 +46,8 @@ final class JoinFlowProvider
   /// mid-way (the sign-in that comes first puts the app in the table's shell)
   /// loses nothing:
   /// - the name: this device's own guest account when it has that name, else
-  ///   a new guest account with it (the server has no rename);
+  ///   a new guest account with it (a name is changed only at a table,
+  ///   `rename_sheet.dart`);
   /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
   ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
   /// - then the screen `/me/table/` names (02) follows, the answer being where
@@ -80,13 +83,14 @@ final class JoinFlowProvider
   }
 }
 
-String _$joinFlowHash() => r'9a2c2d597a411557a8e21e2cb6a67ec5d593b7b0';
+String _$joinFlowHash() => r'370d65aa79feb46c7449a5d3d27541c81c8a2fdb';
 
 /// The ways in from 01, outside any widget so a screen that is swapped
 /// mid-way (the sign-in that comes first puts the app in the table's shell)
 /// loses nothing:
 /// - the name: this device's own guest account when it has that name, else
-///   a new guest account with it (the server has no rename);
+///   a new guest account with it (a name is changed only at a table,
+///   `rename_sheet.dart`);
 /// - then a new table (`defaults: "v2"`, always) or a join by code, whose
 ///   answer is the table's lobby ([LobbySeed]: 02 draws it, no second read);
 /// - then the screen `/me/table/` names (02) follows, the answer being where

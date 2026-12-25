@@ -59,8 +59,9 @@ enum TopArtLayout {
 /// same hint as a scrolling body: while there is more below, the ground
 /// fades in over its lower edge.
 class FadingScroll extends StatelessWidget {
-  const FadingScroll({super.key, required this.child});
+  const FadingScroll({super.key, this.controller, required this.child});
 
+  final ScrollController? controller;
   final Widget child;
 
   /// How tall the fade over the foot of a [view] this tall is while [below]
@@ -74,8 +75,12 @@ class FadingScroll extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      _ScrollBody(fadeTo: context.ground.ground, bottom: 0, child: child);
+  Widget build(BuildContext context) => _ScrollBody(
+    controller: controller,
+    fadeTo: context.ground.ground,
+    bottom: 0,
+    child: child,
+  );
 }
 
 /// The body, scrolling when it does not fit. While there is more below, the
@@ -83,12 +88,15 @@ class FadingScroll extends StatelessWidget {
 /// on past the button.
 class _ScrollBody extends StatefulWidget {
   const _ScrollBody({
+    this.controller,
     required this.fadeTo,
     required this.bottom,
     this.fade = fadeMost,
     required this.child,
   });
 
+  /// Null: its own.
+  final ScrollController? controller;
   final Color fadeTo;
   final double bottom;
 
@@ -144,7 +152,7 @@ class _ScrollBodyState extends State<_ScrollBody> {
             ScrollMetricsNotification(metrics: note.metrics, context: context),
           ),
           child: SingleChildScrollView(
-            controller: _scroll,
+            controller: widget.controller ?? _scroll,
             padding: EdgeInsets.only(bottom: widget.bottom),
             child: widget.child,
           ),

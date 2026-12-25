@@ -413,6 +413,7 @@ Future<List<String>> sweepScreen(
         ]);
         errors.clear();
       }
+      problems.addAll(_onMainProblems());
       // The phone's text size reached the tree: a helper with its own
       // fixed text size would sweep only one.
       final drawn = drawnTextScale();
@@ -442,14 +443,31 @@ Future<List<String>> sweepScreen(
   return problems;
 }
 
+List<Element> _partLayers() => [
+  for (final e in find.byType(UntilTouched).evaluate())
+    if ((e.widget as UntilTouched).here) e,
+];
+
+/// A layer only a touch on itself puts away, over the main action.
+List<String> _onMainProblems() => [
+  for (final layer in _partLayers())
+    for (final button in actingMainButtons())
+      if (paintedRect(layer).overlaps(paintedRect(button)))
+        'the main button lies under a layer that goes only at a touch on it',
+];
+
 Future<List<String>> _mainActionProblems(WidgetTester tester) async {
   final problems = <String>[];
   // A layer up until one touch puts it away (`UntilTouched`): one touch, on
   // the main action itself (so "anywhere" holds where it matters most), puts
   // it away and does nothing else; the main action is then held to every rule.
+  // One that goes at a touch on it alone (`UntilTouched.here`) is touched
+  // there, and may not lie on the main action at all ([_onMainProblems]).
   if (find.byType(UntilTouched).evaluate().isNotEmpty) {
     final under = actingMainButtons();
-    final at = under.isEmpty
+    final at = _partLayers().isNotEmpty
+        ? paintedRect(_partLayers().first).center
+        : under.isEmpty
         ? tester.view.physicalSize.center(Offset.zero) /
               tester.view.devicePixelRatio
         : paintedRect(under.first).center;

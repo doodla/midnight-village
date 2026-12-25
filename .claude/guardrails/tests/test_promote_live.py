@@ -9,6 +9,7 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -385,17 +386,25 @@ class PromoteLive(unittest.TestCase):
 
     def test_one_lost_answer_refuses_nothing(self):
         self.run_it()
-        head = self.merge({"backend/apps/a.py": "2"})
         real, lost = self.fake, []
 
         def flaky(url, headers):
-            if "/check-runs" in url and len(lost) < 2:
+            if "/check-runs" in url and len(lost) < len(answers):
                 lost.append(url)
-                return (0, None) if len(lost) == 1 else (502, None)
+                return answers[len(lost) - 1], None
             return real(url, headers)
 
         self.promote.fetch_json = flaky
-        self.assertEqual(self.run_it()["server"], head)
+        for answers in ((0, 502), (403, 429)):  # the last two: asked too often
+            lost.clear()
+            head = self.merge({"backend/apps/a.py": f"{answers}"})
+            self.assertEqual(self.run_it()["server"], head)
+
+    def test_an_answer_cut_off_midway_is_no_answer(self):
+        with mock.patch("urllib.request.urlopen") as asked:
+            opened = asked.return_value.__enter__.return_value
+            opened.read.side_effect = http.client.IncompleteRead(b"{")
+            self.assertEqual(load(self.root).fetch_json("https://x", {}), (0, None))
 
     def test_by_hand_without_a_token_the_note_stops_nothing(self):
         self.run_it()

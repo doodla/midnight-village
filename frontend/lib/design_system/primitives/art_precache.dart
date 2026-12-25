@@ -6,12 +6,15 @@ import 'package:flutter/widgets.dart';
 import '../../core/update/stale_smell.dart';
 
 import '../faces/held_face.dart';
+import '../faces/role_steps_plan.dart';
 import '../load_once_bundle.dart';
 import '../models/role.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
+import '../skin/end_art.dart';
 import '../skin/skin.dart';
 import '../skin/werewolf_portrait.dart';
+import 'death_mark.dart';
 import 'deck_pile.dart';
 import 'face_down_card.dart';
 import 'role_card.dart';
@@ -37,6 +40,11 @@ List<(ArtImage, Size)> secretArt(
         (skin.art.role(role, wolf: wolf), thumbnail),
   ],
   for (final size in FaceDownSize.values) (skin.art.cardBack(back), size.mock),
+  // On the card that dies with the Hunter.
+  (
+    skin.art.end.piece(EndPiece.ribbon),
+    Size(RoleStepsPlan.ribbon, DeathMark.ribbonHeight(RoleStepsPlan.ribbon)),
+  ),
   // A face that saw no card (the moon over the sleeping village).
   (skin.art.sleepingVillage, HeldFace.portraitBox),
 ];
@@ -122,11 +130,19 @@ Future<void> precacheCardBack(BuildContext context, CardBack back) {
 /// decode (in Chrome each ends with a resize on the main thread). One the
 /// cache holds costs nothing; it stops at the first picture after [stop]
 /// says so.
+///
+/// [together], with [paced]: for small pictures any of which may be drawn next
+/// (02's emblems). Every file is asked for at once, and decoded in the order
+/// they come. A silent or lost one holds up no other, and is no picture on
+/// its way (`ImageCache.pendingImageCount`) until it is in. [bundle] keeps what
+/// it read ([LoadOnceBundle]), so nothing is fetched twice; a lost one is asked
+/// for again by whoever draws it.
 Future<void> precacheArt(
   Iterable<(ArtImage, Size)> uses, {
   required double devicePixelRatio,
   AssetBundle? bundle,
   bool paced = false,
+  bool together = false,
   bool Function()? stop,
 }) {
   final configuration = ImageConfiguration(
@@ -141,7 +157,8 @@ Future<void> precacheArt(
           image.path,
         ),
     };
-    return _oneByOne(decodes.values, configuration, stop ?? () => false);
+    final run = together ? _asTheyCome : _oneByOne;
+    return run(decodes.values, configuration, stop ?? () => false);
   }
   return Future.wait([
     for (final (image, box) in uses)
@@ -188,6 +205,33 @@ Future<void> _oneByOne(
     await _resolve(provider, config, path);
     await SchedulerBinding.instance.endOfFrame;
   }
+}
+
+Future<void> _asTheyCome(
+  Iterable<(ImageProvider, String)> decodes,
+  ImageConfiguration config,
+  bool Function() stop,
+) {
+  var turn = Future<void>.value();
+  Future<void> decode(ImageProvider provider, String path) async {
+    if (stop()) return;
+    final key = await provider.obtainKey(config);
+    final status = PaintingBinding.instance.imageCache.statusForKey(key);
+    if (status.tracked && !status.pending) return;
+    debugPacedDecode?.call(key);
+    await _resolve(provider, config, path);
+    await SchedulerBinding.instance.endOfFrame;
+  }
+
+  return Future.wait([
+    for (final (provider, path) in decodes)
+      config.bundle!
+          .load(path)
+          .then(
+            (_) => turn = turn.then((_) => decode(provider, path)),
+            onError: (Object _) {},
+          ),
+  ]);
 }
 
 Future<void> _resolve(

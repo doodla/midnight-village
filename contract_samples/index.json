@@ -338,6 +338,46 @@
       "description": "The host's end-discussion after the talk already ended (everyone was ready): nothing happens to the vote."
     },
     {
+      "name": "http/game/knock",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/knock/",
+      "status": 200,
+      "description": "A knock on the phone of the only one still missing: it went out."
+    },
+    {
+      "name": "http/game/knock_nobody",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/knock/",
+      "status": 400,
+      "description": "A knock on oneself (or a practice player, or no player of this game)."
+    },
+    {
+      "name": "http/game/knock_not_ready",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/knock/",
+      "status": 409,
+      "description": "A knock by someone who is not done in this stage."
+    },
+    {
+      "name": "http/game/knock_not_sent",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/knock/",
+      "status": 200,
+      "description": "A knock that did not go out: here one less than 5 s after the last."
+    },
+    {
+      "name": "http/game/knock_wrong_stage",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/knock/",
+      "status": 409,
+      "description": "A knock outside the talk and the vote, or for a stage that is over."
+    },
+    {
       "name": "http/game/me_auto_deck_5",
       "kind": "http",
       "method": "GET",
@@ -906,6 +946,14 @@
       "description": "A game that does not exist."
     },
     {
+      "name": "http/game/me_pick",
+      "kind": "http",
+      "method": "GET",
+      "path": "/onuw/games/{game_id}/me/",
+      "status": 200,
+      "description": "/me/ after a pick: `action_prompt.picks` holds the caller's own tapped cards; nothing else moved."
+    },
+    {
       "name": "http/game/me_results",
       "kind": "http",
       "method": "GET",
@@ -1152,6 +1200,38 @@
       "path": "/onuw/games/{game_id}/me/",
       "status": 200,
       "description": "The playtest pack (game 7): Esme's /me/ as the vote opens."
+    },
+    {
+      "name": "http/game/pick",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 200,
+      "description": "A card tapped and not confirmed: it counts if the window closes on it. Nobody else is told."
+    },
+    {
+      "name": "http/game/pick_already_chosen",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 409,
+      "description": "A pick after the confirm: the confirm stands."
+    },
+    {
+      "name": "http/game/pick_asked_missing",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 400,
+      "description": "A pick that does not say when it was tapped (`asked` is required)."
+    },
+    {
+      "name": "http/game/pick_stale",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/action/",
+      "status": 409,
+      "description": "A pick tapped before a newer one already judged for this prompt: the newer pick stays."
     },
     {
       "name": "http/game/players_discussion",
@@ -1978,6 +2058,14 @@
       "description": "A player joins the table."
     },
     {
+      "name": "http/lobby/leave_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/leave/",
+      "status": 409,
+      "description": "A Leave tapped before the first deal that arrives after it (`after_game`, the game `/me/table/` named at the tap, is another one now): nothing changes."
+    },
+    {
       "name": "http/lobby/leave_not_found",
       "kind": "http",
       "method": "POST",
@@ -2104,6 +2192,14 @@
       "path": "/lobbies/{code}/play-again/",
       "status": 200,
       "description": "Play again at a table opened the way the app opens it (its settings carry the starting set): the lobby, waiting."
+    },
+    {
+      "name": "http/lobby/play_again_game_dealt",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/play-again/",
+      "status": 409,
+      "description": "A Play again tapped after an earlier game that arrives once the next is dealt: nothing changes."
     },
     {
       "name": "http/lobby/play_again_not_finished",
@@ -2431,7 +2527,7 @@
         "Esme",
         "Fin"
       ],
-      "description": "The game is over (Hunter chain)."
+      "description": "The game is over (Hunter chain). A socket opened behind the end (``at``) is sent the same right after its ``me``."
     },
     {
       "name": "ws/game/game_results_tanner",
@@ -2486,6 +2582,19 @@
         "Hana"
       ],
       "description": "The owner is back and hosts again."
+    },
+    {
+      "name": "ws/game/knock",
+      "kind": "ws",
+      "socket": "game",
+      "type": "knock",
+      "group": "broadcast",
+      "recipients": [
+        "Ana",
+        "Ben",
+        "Cleo"
+      ],
+      "description": "Who is knocked on, to the whole table; never who knocked."
     },
     {
       "name": "ws/game/me_night",

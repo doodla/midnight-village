@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import 'hanging_lantern.dart';
 import 'paper_lantern.dart';
@@ -46,18 +47,21 @@ class ScreenLantern extends StatefulWidget {
   /// text grows. Every header that may lie under the lantern starts its
   /// words here or lower, whether or not the lantern is down.
   static double wordsTop(String words, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(text: words, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final rise = painter
-        .getBoxesForSelection(
-          TextSelection(baseOffset: 0, extentOffset: words.length),
-        )
-        .fold(0.0, (most, box) => math.max(most, -box.top));
-    painter.dispose();
-    return band + rise;
+    final set = SetWords.line(
+      words,
+      style,
+      scaler: scaler,
+      direction: TextDirection.ltr,
+    );
+    return band +
+        set.ask(#rise, (painter) {
+          painter.layout();
+          return painter
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: words.length),
+              )
+              .fold(0.0, (most, box) => math.max(most, -box.top));
+        });
   }
 
   @override

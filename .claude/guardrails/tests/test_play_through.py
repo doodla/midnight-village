@@ -149,6 +149,35 @@ class TheFilm(unittest.TestCase):
         )
 
 
+@unittest.skipUnless(PILLOW, "Pillow is not installed")
+class AnOpeningsSteps(unittest.TestCase):
+    """A scanned link's own page is up in the camera's first picture, and only fades
+    after it: no step was seen, and the opening was said to have shown nothing."""
+
+    def shots(self, first):
+        from PIL import Image, ImageDraw
+
+        shots = []
+        for at, words in ((10.2, first), (10.6, True)):
+            img = Image.new("RGB", (411, 915), "#14172F")
+            if words:
+                ImageDraw.Draw(img).rectangle((24, 240, 387, 360), fill="#E9E2D0")
+            held = io.BytesIO()
+            img.save(held, "JPEG")
+            shots.append((at, held.getvalue()))
+        return shots
+
+    def test_a_page_drawn_in_the_first_picture_is_its_first_step(self):
+        self.assertEqual(
+            [t for t, _ in page_probe.changes(self.shots(True), 10)], [0.2]
+        )
+
+    def test_an_empty_first_picture_is_none(self):
+        self.assertEqual(
+            [t for t, _ in page_probe.changes(self.shots(False), 10)], [0.6]
+        )
+
+
 class TheStripLayout(unittest.TestCase):
     def test_a_page_fits_what_a_model_reads_and_each_phone_is_legible(self):
         for two in (False, True):

@@ -289,6 +289,7 @@ void main() {
       s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
+      await tester.pump(Motion.playAgain);
       expect(find.byType(EndBoardView), findsNothing);
       await s.close(tester);
     });
@@ -315,6 +316,7 @@ void main() {
       await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
       await s.settle(tester);
       expect(s.screenOn(tester), AppScreen.table);
+      await tester.pump(Motion.playAgain);
       expect(find.byType(EndBoardView), findsNothing);
       handle.dispose();
       await s.close(tester);

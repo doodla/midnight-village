@@ -8,11 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+import live_proof  # noqa: E402
 import promote_live  # noqa: E402
 
 NAME = "doodla/midnight-village"
@@ -61,6 +64,10 @@ def read_once(git, remote: Path):
     return asking
 
 
+def may_skip(path: str) -> bool:
+    return not path.endswith("pr-description.yml")
+
+
 class GitHub:
     """Runs, jobs, pull requests and their events, as the API gives them."""
 
@@ -71,6 +78,7 @@ class GitHub:
         self.pulls: list[dict] = []
         self.events: dict[int, list[dict]] = {}
         self.asked: list[str] = []
+        self.issues: object = []  # the open ones, odd answers too
 
     def check(self, commit: str, event: str, branch: str, **over) -> list[dict]:
         """The three workflows ran on `commit` and passed."""
@@ -91,16 +99,36 @@ class GitHub:
                 "display_title": f"the merge at {commit[:10]}",
                 "run_started_at": "2026-01-01T00:00:00Z",
                 "updated_at": "2026-01-01T00:10:00Z",
+                "html_url": f"https://github.com/{NAME}/actions/runs/{number}",
                 "repository": {"full_name": NAME},
                 "head_repository": {"full_name": NAME},
                 **over,
             }
             self.runs.append(run)
+            ours = (event, branch) == ("push", "main")
+            first = {"conclusion": "success" if ours else "skipped"}
             self.jobs[number] = [
-                {"name": n, "conclusion": "success"} for n in self.repo.names[path]
+                *({"name": n, "conclusion": "success"} for n in self.repo.names[path]),
+                *([{"name": f"Some {live_proof.FIRST_JOB}", **first}] * may_skip(path)),
             ]
             made.append(run)
         return made
+
+    def skipped_round(self, commit: str) -> list[dict]:
+        """A round main skipped, as GitHub shows it: each run a success, its checks skipped. A
+        skipped matrix job's name is never filled in: "Screens strict at 360" is not there."""
+        runs = self.check(commit, "push", "main")
+        for run in runs[:2]:
+            self.skip(run)
+        return runs
+
+    def skip(self, run: dict) -> None:
+        *rest, first = self.jobs[run["id"]]
+        names = {re.sub(r"\d+$", "${{ matrix.width }}", job["name"]) for job in rest}
+        self.jobs[run["id"]] = [
+            {**first, "conclusion": "success"},
+            *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
+        ]
 
     def live_check(
         self, commit: str, conclusion: str = "success", tried: str = "success"
@@ -119,6 +147,8 @@ class GitHub:
 
     def __call__(self, path: str, *more: str) -> object:
         self.asked.append(path)
+        if path.startswith("issues?"):
+            return self.issues
         url = urlsplit(path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if m := re.fullmatch(r"actions/runs/(\d+)/jobs", url.path):
@@ -187,6 +217,8 @@ class ReleaseRepo(unittest.TestCase):
         self.github = GitHub(self)
         self.github.check(self.first, "push", "main")
         self.github.live_check(self.first)
+        self.day = datetime(2026, 1, 1, 12, tzinfo=UTC)  # the runs began at midnight
+        self.enterContext(mock.patch.object(live_proof, "now", lambda: self.day))
         self.addCleanup(setattr, promote_live, "ROOT", promote_live.ROOT)
         promote_live.ROOT = self.seen
         self.addCleanup(setattr, promote_live, "git", promote_live.git)

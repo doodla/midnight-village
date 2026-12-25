@@ -23,6 +23,9 @@ void main() {
   final vote = recordedMe('me_voting_unpicked');
   final results = recordedMe('me_results');
 
+  _Me untimed(_Me me) =>
+      withValues(me, {'deadline': null, 'stage_started_at': null});
+
   String mePath(LiveGameSetup setup) => '/onuw/games/${setup.gameId}/me/';
 
   /// A phone with nothing loaded: its first read, which will answer [read],
@@ -93,19 +96,21 @@ void main() {
       expect(shown(setup)?.me.myVote, const MyVote.local(29, locked: true));
     });
 
-    test(
-      'the read failing after it is no error and is not tried again',
-      () async {
-        final (setup, reads) = await opening(night, fails: true);
-        tell(setup, vote);
-        await setup.settle();
-        reads.releaseAll();
-        await setup.wait(const Duration(milliseconds: 200));
-        expect(shown(setup)?.me.phase, GamePhase.voting);
-        expect(shown(setup)?.fetchFailing, isFalse);
-        expect(setup.meFetches, 1);
-      },
-    );
+    test('the read failing after it is no error; it is tried again until one '
+        'answers, for the clock', () async {
+      final (setup, reads) = await opening(night, fails: true);
+      tell(setup, vote);
+      await setup.settle();
+      setup.answerMe(vote);
+      reads.releaseAll();
+      await setup.settle();
+      expect(shown(setup)?.me.phase, GamePhase.voting);
+      expect(shown(setup)?.fetchFailing, isFalse);
+      await setup.wait(const Duration(milliseconds: 60));
+      reads.releaseAll();
+      await setup.wait(const Duration(milliseconds: 200));
+      expect(setup.meFetches, 2);
+    });
 
     test('the first view and the read landing in the same moment: the later '
         'stage, whichever is first', () async {
@@ -189,14 +194,18 @@ void main() {
       return setup;
     }
 
-    test('the view answers it: shown, nothing more is tried', () async {
-      final setup = await failed();
-      tell(setup, vote);
-      expect(shown(setup)?.me.phase, GamePhase.voting);
-      final reads = setup.meFetches;
-      await setup.wait(const Duration(milliseconds: 200));
-      expect(setup.meFetches, reads);
-      expect(shown(setup)?.fetchFailing, isFalse);
+    test('the view answers it: shown, and one read more, for the clock, '
+        'when the stage has one', () async {
+      for (final (view, more) in [(vote, 1), (untimed(vote), 0)]) {
+        final setup = await failed();
+        setup.answerMe(view);
+        tell(setup, view);
+        expect(shown(setup)?.me.phase, GamePhase.voting);
+        final reads = setup.meFetches;
+        await setup.wait(const Duration(milliseconds: 200));
+        expect(setup.meFetches, reads + more);
+        expect(shown(setup)?.fetchFailing, isFalse);
+      }
     });
 
     test(
@@ -208,10 +217,15 @@ void main() {
         expect(reads.length, 1);
         tell(setup, vote);
         final asked = setup.meFetches;
+        setup.answerMe(vote);
+        reads.releaseAll();
+        await setup.settle();
+        expect(shown(setup)?.fetchFailing, isFalse);
+        await setup.wait(const Duration(milliseconds: 60));
         reads.releaseAll();
         await setup.wait(const Duration(milliseconds: 200));
         expect(shown(setup)?.fetchFailing, isFalse);
-        expect(setup.meFetches, asked);
+        expect(setup.meFetches, asked + 1);
       },
     );
   });

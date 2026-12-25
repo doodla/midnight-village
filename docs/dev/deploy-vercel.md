@@ -26,12 +26,15 @@ release does not wait for that when `tool/live_proof.py` proves that every requi
 succeeded, at the first attempt, on exactly the merged tree: the pull request's own run when it held all of main, or a
 joined branch's (below). Its docstring lists what a proof needs. **Any doubt waits for main's own
 checks, as before**; so do, always, a migration and a change to what checks, builds or releases the
-game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, build settings).
+game (`tool/protected.py`: workflows, justfiles, hooks, libraries, build settings, and every tool that a required
+check or the release runs). A tool none of them runs, such as filming, counts like any other file, and so do
+a backend test set-up (conftest) and the app's `pubspec` files: the description says why those change (`tool/guard_edits.py`).
 
-* **Main's own checks still run**, to the end unless a newer merge replaces them: its run holds both
-  changes, but a red one then says only that one of them broke it. A test that fails only sometimes can now show after
-  the change is live. Then "main is red" says so, and nothing more takes the short way until main
-  is green. At most one release is ever ahead of main's checks.
+* **Main skips its own checks for a merge that takes this short way** (`tool/main_round.py`): the same files
+  already passed them, and the run says "Proved by" with the links. Anything that waits runs them in full, to the
+  end unless a newer merge replaces them. So does the first merge a day or 25 changes after the last full round,
+  and every merge while the issue "main is red" is open. A test that fails only sometimes can show after the change
+  is live: that issue then says that these files had passed before.
 * **After a failed live check** only a way back takes it: exactly a tree that was live
   and passed its live check, not below the floor, no migration in between. About one release in ten has such
   a check of its own, so a way back mostly waits for main's checks like any other merge.
@@ -41,7 +44,8 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
     checks once; `just release --merge 477 474` then merges them in that order, as one deployment. One
     change that lacks part of main is joined the same way;
   - tools go together, players' changes go together, never both in one group. A migration goes alone, and
-    so does what the required checks or the release really run (`ALONE` in `tool/train.py`);
+    so does what the required checks or the release really run (`ALONE` in `tool/protected.py`); a
+    tool that none of them runs, a backend test set-up (conftest) and the app's `pubspec` files ride with players' changes;
   - when the joined checks are red nothing merges, and `--merge` says who steps out.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks

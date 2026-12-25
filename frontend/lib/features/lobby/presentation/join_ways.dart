@@ -221,7 +221,11 @@ class _JoinFoot extends StatelessWidget {
 /// The two numbers of 01's foot, left and right on one line, or one under
 /// the other where larger text does not leave the room. Told by the widest
 /// they can be, never by what is in them: the answers land after 01 is
-/// drawn, and the form above never moves for them.
+/// drawn, and the form above never moves for them. One under the other, each
+/// keeps the height of the tallest it can be (a count of up to three digits):
+/// beside "Get the app" larger text breaks some of the words into more rows
+/// than others. They stand against each other, whichever lands first, so the
+/// room left over is above the count and below the last game, never between.
 class _Numbers extends StatelessWidget {
   const _Numbers({
     required this.online,
@@ -237,29 +241,41 @@ class _Numbers extends StatelessWidget {
     [
       JoinCopy.online.fill({'n': 99999}),
     ],
-    [JoinCopy.lastWon, JoinCopy.lastLost],
+    _lastWords,
   ];
 
+  /// Three digits each: which digit is the widest is the font's to say.
+  static final _onlineWords = [
+    for (var digit = 1; digit <= 9; digit++) ...[
+      JoinCopy.online.fill({'n': digit * 100}),
+      JoinCopy.online.fill({'n': digit * 111}),
+    ],
+  ];
+  static const _lastWords = [JoinCopy.lastWon, JoinCopy.lastLost];
+
   double _room(BuildContext context) {
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
     final base = DefaultTextStyle.of(context).style.merge(style);
-    var room = Space.md;
-    for (final either in _widest) {
-      var width = 0.0;
-      for (final words in either) {
-        painter
-          ..text = TextSpan(text: words, style: base)
-          ..layout();
-        width = math.max(width, painter.width);
-      }
-      room += width;
-    }
-    painter.dispose();
-    return room;
+    return [
+      for (final either in _widest) SetWords.widestOf(context, either, base),
+    ].fold(Space.md, (room, width) => room + width);
   }
+
+  /// [line] at the [end] of the height of the tallest of [either] at [width].
+  Widget _kept(
+    BuildContext context,
+    Widget line, {
+    required List<String> either,
+    required double width,
+    required AlignmentGeometry end,
+  }) => ConstrainedBox(
+    constraints: BoxConstraints(
+      minHeight: [
+        for (final words in either)
+          FitWords.heightOf(context, words, style: style, width: width),
+      ].reduce(math.max),
+    ),
+    child: Align(alignment: end, heightFactor: 1, child: line),
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -273,7 +289,22 @@ class _Numbers extends StatelessWidget {
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [online, last],
+            children: [
+              _kept(
+                context,
+                online,
+                either: _onlineWords,
+                width: box.maxWidth,
+                end: AlignmentDirectional.bottomStart,
+              ),
+              _kept(
+                context,
+                last,
+                either: _lastWords,
+                width: box.maxWidth,
+                end: AlignmentDirectional.topStart,
+              ),
+            ],
           ),
   );
 }

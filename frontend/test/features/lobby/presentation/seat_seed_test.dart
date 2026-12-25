@@ -5,7 +5,6 @@ import 'package:midnight_village/core/storage/device_preferences.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
-import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
@@ -16,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../helpers/contract/from_sample.dart';
 import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/live_game_setup.dart' show testHealTiming;
+import '../../../helpers/signed_in.dart';
 
 // The seat an answer names (`SeatSeed`, `seatFromServer`): used by the one
 // read asked for with it, for its own account, never kept for a later read.
@@ -48,9 +48,7 @@ final _refProvider = Provider<Ref>((ref) => ref);
   when(service.fetchMyTable).thenAnswer((_) async => _server);
   final container = ProviderContainer(
     overrides: [
-      authProvider.overrideWithValue(
-        AuthState.authenticated(User(id: _ana, displayName: 'Ana')),
-      ),
+      accountOf(AuthState.authenticated(User(id: _ana, displayName: 'Ana'))),
       lobbyServiceProvider.overrideWithValue(service),
       devicePreferencesProvider.overrideWithValue(DevicePreferences()),
       healTimingProvider.overrideWithValue(testHealTiming),

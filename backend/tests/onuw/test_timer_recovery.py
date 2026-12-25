@@ -74,6 +74,7 @@ def _phase_timer_keys(night: Night) -> list[str]:
 
 
 ALLOWANCE = recovery.RECOVERY_RECONNECT_ALLOWANCE_SECONDS
+EXTRA = 10  # window 2 stays open this long after its shown deadline
 
 
 def _reconnect_everyone_quietly(night: Night) -> None:
@@ -130,9 +131,9 @@ class TestNightWindowRecovery:
         _recover(night)
 
         delay, _ = _timer(night, "wave:2")
-        assert 0 < delay <= 30
+        assert 0 < delay <= 30 + EXTRA
         assert delay == pytest.approx(
-            (deadline - timezone.now()).total_seconds(), abs=2
+            (deadline - timezone.now()).total_seconds() + EXTRA, abs=2
         )
 
     def test_recovered_deadline_timer_closes_the_window(self, make_night) -> None:
@@ -162,12 +163,12 @@ class TestNightWindowRecovery:
 
         _recover(night)
 
-        # Not at once (no phone is back yet): the allowance from now, persisted
-        # so clients show the right countdown.
+        # Not at once (no phone is back yet): the allowance from now. The clock
+        # phones show stays at zero.
         delay, callback = _timer(night, "wave:2")
         assert ALLOWANCE - 1 < delay <= ALLOWANCE
         stored = (night.game.phase_deadline - timezone.now()).total_seconds()
-        assert ALLOWANCE - 1 < stored <= ALLOWANCE
+        assert -47 < stored <= -45
         with night.committed():
             callback()
         assert night.refresh().phase == Phase.DISCUSSION
@@ -185,7 +186,7 @@ class TestNightWindowRecovery:
 
         assert night.game.phase_deadline == before
         delay, _ = _timer(night, "wave:2")
-        assert 39 < delay <= 40
+        assert 39 + EXTRA < delay <= 40 + EXTRA
 
     def test_a_deadline_closer_than_the_allowance_is_moved_out_to_it(
         self, make_night
@@ -198,7 +199,7 @@ class TestNightWindowRecovery:
         _recover(night)
 
         delay, _ = _timer(night, "wave:2")
-        assert ALLOWANCE - 1 < delay <= ALLOWANCE
+        assert ALLOWANCE - 1 + EXTRA < delay <= ALLOWANCE + EXTRA
 
     @pytest.mark.parametrize("acted", [False, True])
     def test_the_allowance_is_the_same_whatever_the_doppelganger_did(
@@ -280,8 +281,8 @@ class TestNightWindowRecovery:
             early_close()
 
         assert night.refresh().phase == Phase.NIGHT  # not closed on nobody
-        delay, _ = _timer(night, "wave:2")  # its own deadline is back
-        assert 0 < delay <= 30
+        delay, _ = _timer(night, "wave:2")  # its own latest close is back
+        assert 0 < delay <= 30 + EXTRA
         # Once the phones are back, the last one in closes it.
         for name in ROLES:
             connect_after_restart(night, name)
@@ -422,7 +423,7 @@ class TestDiscussionAndVotingRecovery:
 
         delay, callback = _timer(night, "discussion")
         assert ALLOWANCE - 1 < delay <= ALLOWANCE
-        assert night.game.phase_deadline > timezone.now()
+        assert night.game.phase_deadline < timezone.now()  # zero stays zero
         with night.committed():
             callback()
         assert night.refresh().phase == Phase.VOTING
@@ -468,7 +469,7 @@ class TestDiscussionAndVotingRecovery:
 
     def test_a_reconnected_player_sees_the_extended_countdown(self, table) -> None:
         night = table(Phase.VOTING, voting_seconds=120)
-        _set_deadline(night, -5)
+        _set_deadline(night, 5)
         _recover(night)
 
         night.client.force_authenticate(user=night.users["seer"])
@@ -556,7 +557,7 @@ class TestIdempotenceAndLazyRepair:
 
         assert response.status_code == 200
         delay, _ = _timer(night, "wave:2")
-        assert 0 < delay <= 30
+        assert 0 < delay <= 30 + EXTRA
 
     def test_the_lazy_repair_gives_the_allowance_only_when_the_timer_is_missing(
         self, make_night
@@ -576,7 +577,7 @@ class TestIdempotenceAndLazyRepair:
         night.client.get(url)  # genuinely missing: rebuilt with the allowance
         delay, _ = _timer(night, "wave:2")
         assert ALLOWANCE - 1 < delay <= ALLOWANCE
-        assert night.refresh().phase_deadline > timezone.now()
+        assert night.refresh().phase_deadline < timezone.now()  # zero stays zero
 
     def test_fetching_the_game_state_is_cheap_when_the_timer_is_registered(
         self, make_night

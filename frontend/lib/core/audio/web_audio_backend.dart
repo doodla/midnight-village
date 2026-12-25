@@ -100,6 +100,11 @@ class WebAudioBackend implements AudioBackend {
   double get now => _context?.currentTime ?? 0;
 
   @override
+  double get wallClock =>
+      // The proof's own context measures from the tune's first bar.
+      _create == null ? DateTime.now().millisecondsSinceEpoch / 1000 : 0;
+
+  @override
   double get baseLatency {
     final live = _live;
     // Not every browser has it (older Safari): 0 then.
@@ -231,22 +236,72 @@ class WebAudioBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
+    double into = 0,
   }) {
     final context = _context!;
     final gain = context.createGain();
     gain.gain
+      // What a fade out starts from where a browser does not tell a ramp's
+      // value.
+      ..value = tone.level
       ..setValueAtTime(0, at)
-      ..linearRampToValueAtTime(1, at + fadeIn);
+      ..linearRampToValueAtTime(tone.level, at + fadeIn);
     gain.connect(_master!);
     final source = loopSource(
       context,
       clip.native as web.AudioBuffer,
       points: points,
     );
-    source.connect(gain);
+    web.AudioNode last = source;
+    if (tone.lowPass case final hertz?) {
+      for (final q in _steep) {
+        final filter = context.createBiquadFilter()
+          ..type = 'lowpass'
+          ..frequency.value = hertz
+          ..Q.value = q;
+        last.connect(filter);
+        last = filter;
+      }
+    }
+    if (tone.pulse case final pulse?) {
+      // Laid out ahead on the audio clock: a busy page never makes it stumble.
+      final beat = context.createGain();
+      final level = beat.gain..value = 0;
+      for (final (at: stroke, :strength) in pulse.strokes(into: into)) {
+        level
+          ..setTargetAtTime(strength, at + stroke, 0.012)
+          ..setTargetAtTime(0, at + stroke + 0.07, 0.06);
+      }
+      last.connect(beat);
+      last = beat;
+    }
+    web.OscillatorNode? bow;
+    if (tone.tremble case final times?) {
+      // A square wave with its corners rounded: struck, and let go.
+      final trembling = context.createGain()..gain.value = 0.65;
+      final rounded = context.createBiquadFilter()
+        ..type = 'lowpass'
+        ..frequency.value = 14;
+      final depth = context.createGain()..gain.value = 0.35;
+      bow = context.createOscillator()
+        ..type = 'square'
+        ..frequency.value = times;
+      bow.connect(rounded);
+      rounded.connect(depth);
+      depth.connect(trembling.gain);
+      last.connect(trembling);
+      last = trembling;
+      bow.start(at);
+    }
+    last.connect(gain);
     source.start(at, offset);
-    return Voice((source, gain), variant);
+    return Voice((source, gain, bow), variant);
   }
+
+  /// Two filters in a row, 24 dB an octave with no bump (Butterworth; a
+  /// low-pass's Q is in decibels).
+  static const _steep = [-5.33, 2.32];
 
   /// A looping source on [buffer], over [points] when given (the proof
   /// renders the same node offline).
@@ -272,11 +327,13 @@ class WebAudioBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) {
     final context = _context;
     if (context == null) return;
-    final (source, gain) =
-        voice.native as (web.AudioBufferSourceNode, web.GainNode);
+    final (source, gain, bow) =
+        voice.native
+            as (web.AudioBufferSourceNode, web.GainNode, web.OscillatorNode?);
     final now = context.currentTime;
     final from = at == null || at < now ? now : at;
     _ramp(gain.gain, now, 0, seconds, from: from);
@@ -286,6 +343,13 @@ class WebAudioBackend implements AudioBackend {
       ended?.call();
     }).toJS;
     source.stop(from + seconds);
+    bow?.stop(from + seconds);
+    if (!falls) return;
+    for (final speed in [source.playbackRate, ?bow?.frequency]) {
+      speed
+        ..setValueAtTime(speed.value, from)
+        ..exponentialRampToValueAtTime(speed.value / 4, from + seconds);
+    }
   }
 
   /// Ramps [param] from where it is to [to] over [s] seconds starting at

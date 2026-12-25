@@ -1,5 +1,7 @@
 import 'dress_style.dart';
 
+export 'dress_not_components.dart';
+
 /// Every shared component of the design system and what it looks like in each
 /// dress: the table `dress_inventory_test.dart` holds the code to (every
 /// primitive file is here or in [notAComponent]; every entry has a sample in
@@ -49,7 +51,7 @@ const inventory = <PartEntry>[
     plain:
         'amber fill, hard offset shadow, ink edge by day; waiting, locked and quiet are a 2 px outline',
     paper:
-        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; on (a toggle pressed, 08\'s "2 of 5 ready"): bone paper laid lower where the amber was, its words ink; done: words and the paper mark, no paper',
+        'ready: one amber piece on a darker backing, only its label in it (a second smaller line under it where it has one: 08\'s count); waiting and locked (the night board\'s "Choose" slot too): the quietest piece there is, dark indigo paper barely lifted off the ground with its label saying why (one locked form, 4.5:1); quiet: a bone scrap; Ready pressed (04, 08): the same amber paper down on the ground, darker, more so under its top edge, the paper mark left of its words; done: words and the paper mark, no paper',
   ),
   PartEntry(
     'SecondaryButton',
@@ -139,7 +141,7 @@ const inventory = <PartEntry>[
     part: PaperPart.tag,
     plain: 'flat fill in ink (danger for the Werewolf team)',
     paper:
-        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner umber',
+        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner and the Doppelganger a neutral dark grey (`PaperParts.neutralTag`)',
   ),
   PartEntry(
     'YouTag',
@@ -218,16 +220,15 @@ const inventory = <PartEntry>[
     'HeldFace',
     'faces/held_face.dart',
     plain:
-        'the role card: portrait with a hairline frame, a rule above the text',
+        'the role card (`RoleStepsCard`), or a result: a portrait with a hairline frame, a rule above the text',
     paper:
-        'the role card on paper, no frame and no rule; the same name, tag and rows as the sheet (`RoleHead`, `RoleRules`); the art of each role whole, in a window of its own shape',
+        'the role card on paper, no frame and no rule: the player\'s own card and the act pictured beside it, the same as on the sheet (`RoleStepsCard`); the art of each role whole, in a window of its own shape',
   ),
   PartEntry(
     'RoleSheetBody',
     'primitives/role_sheet_body.dart',
-    plain: 'portrait, tags and the role\'s words on paper',
-    paper:
-        'the same on paper: the team tag above the name (`RoleHead`), the rows of small labels and short lines (`RoleRules`), the portrait a deckled picture',
+    plain: 'the role card (`RoleStepsCard`) on the sheet\'s paper',
+    paper: 'the same, without the held card\'s torn edge',
   ),
   PartEntry(
     'PeekBox',
@@ -270,7 +271,7 @@ const inventory = <PartEntry>[
     'primitives/sheet_scaffold.dart',
     plain: 'paper sheet with a lit strip along its top',
     paper:
-        'a torn sheet of paper, no lit strip; its Close is plain serif words (`SheetClose`)',
+        'a torn sheet of paper (navy under a field), no lit strip; its Close is plain serif words (`SheetClose`)',
   ),
   PartEntry(
     'Rule / SideRule',
@@ -512,7 +513,7 @@ const inventory = <PartEntry>[
     plain:
         'the vote\'s `PlayerRow` (picked: lift and outline; given: red with a seal)',
     paper:
-        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is night-blue paper with the night\'s words and the coiled rope for a sigil',
+        'a player on the vote\'s board (09): a slip of bone paper laid on the felt, one soft shadow, no pin, the sigil a cut disc and the name in the name face (set smaller, never cut); pressed it sinks, picked it lifts with the navy-wax mark on its corner, given it is cut in dried-blood red with the wax seal on its sigil (the owner\'s red row; the one red that is not a team\'s), the others stay as they are; its player still to vote, it ends in the hourglass, one who left in "Left"; `VoteSlip.noOne`, the last row, is the same paper with the coiled rope on the sigil\'s disc',
   ),
   PartEntry(
     'EndLantern',
@@ -529,68 +530,3 @@ const inventory = <PartEntry>[
         'a crooked cut-paper front with one window: lit glass with the friend\'s sign, an ember, or dark; lighting up throws two flat steps of warm light on its wall',
   ),
 ];
-
-/// Files in `primitives/` that are not a component a player sees as one: what
-/// they are, so a new file must say.
-const notAComponent = <String, String>{
-  'primitives/pending.dart':
-      'what a tapped control is doing (busy, done, its own words): the control '
-      'draws it with BusyGlow, it draws nothing of its own',
-  'primitives/countdown.dart':
-      'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
-      'primitives draw it, it draws nothing of its own',
-  'primitives/card_link.dart':
-      'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
-  'primitives/sound_shapes.dart':
-      'the eight cut shapes and their spoken names, nothing drawn: SoundKey paints them',
-  'primitives/swap_arrows.dart':
-      'the mark of a swap, two cut arrows in the ink of the words beside them',
-  'primitives/screen_frame_layout.dart':
-      'part of screen_frame.dart: how the screen lays its body out',
-  'primitives/art_picture.dart': 'draws a picture of the art set',
-  'primitives/art_precache.dart': 'decodes art ahead; draws nothing',
-  'primitives/card_back_paper.dart':
-      'part of the FaceDownCard row: the card back and a role face on layered paper',
-  'primitives/cut_paper.dart': 'the plain decoration helpers',
-  'primitives/sky_stage.dart':
-      'the sky of the dawn and the nightfall: pictures of the art set under a scene change',
-  'primitives/primary_button_kinds.dart':
-      "PrimaryButton's sizes and phases, nothing drawn: PrimaryButton paints them",
-  'primitives/primary_button_words.dart':
-      "part of the PrimaryButton row: its label and the line under it",
-  'primitives/sent_tap.dart':
-      'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
-  'primitives/vote_stamp.dart':
-      "the vote slip's stamp in time, nothing drawn: the slip and its PaperSeal paint it",
-  'primitives/deckle.dart': 'the torn-edge shape',
-  'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
-  'primitives/deckled_paper.dart':
-      'the paper decoration helper `PaperPiece` uses',
-  'primitives/drawn.dart': 'the allow-list of drawings',
-  'primitives/fit_line.dart': 'text fitting; draws only words',
-  'primitives/finger_hold.dart':
-      'a hold timed from the finger; a gesture, draws nothing',
-  'primitives/kit_pieces.dart':
-      'which widgets are pieces of the kit; draws nothing',
-  'primitives/lantern_pool.dart': 'the lantern\'s light on the ground',
-  'primitives/screen_lantern.dart':
-      'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
-  'primitives/layered_art.dart': 'the layered village art',
-  'primitives/mood.dart': 'the dressed screen\'s light behind everything',
-  'primitives/nudge.dart': 'a short shake; draws nothing',
-  'primitives/one_light.dart':
-      'the end board\'s one light as a point: the lean and the dimming of every piece on it; draws nothing',
-  'primitives/paper_flip.dart': 'the card turning; motion only',
-  'primitives/paper_grain.dart': 'the paper\'s grain tile',
-  'primitives/paper_light.dart': 'the screen\'s one light',
-  'primitives/paper_piece.dart': 'the body of every paper component',
-  'primitives/role_rules.dart':
-      'the role text\'s rows, part of `HeldFace` and `RoleSheetBody`; draws only words',
-  'primitives/scene_switcher.dart': 'a scene change',
-  'primitives/until_touched.dart':
-      'a mark, nothing drawn: a layer up until one touch puts it away',
-  'primitives/screen_frame.dart': 'the screen',
-  'primitives/tilted_paper.dart': 'turns paper a hair',
-  'primitives/torn_paper.dart':
-      'the decoration `deckledPaper` makes: a torn piece drawn once and kept',
-};

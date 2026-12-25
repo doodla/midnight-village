@@ -172,19 +172,36 @@ void main() {
         phase: 'results',
       ),
     );
+    final reader = tester.ensureSemantics();
+    await tester.pump();
+    final board = find.semantics.byLabel(EndCopy.playAgain.text);
+    expect(board, findsOneWidget);
     _playAgain(s);
-    final frames = await _frames(
+    final there = await _frames(
       tester,
       () =>
           s.screenOn(tester) == AppScreen.table &&
-          find.byType(EndBoardView).evaluate().isEmpty,
+          find.byType(AtTableView).hitTestable().evaluate().isNotEmpty,
     );
-    expect(frames, lessThanOrEqualTo(30), reason: 'the crossfade, no read');
+    expect(there, 1, reason: 'the table takes a touch in the next frame');
+    expect(board, findsNothing, reason: 'read out no more from that frame');
+    final gone = await _frames(
+      tester,
+      () => find.byType(EndBoardView).evaluate().isEmpty,
+    );
+    final length = TableChanges.playAgain.length;
+    expect(
+      gone,
+      (length.inMicroseconds / _frame.inMicroseconds).ceil(),
+      reason: 'the old board goes with the change, no read',
+    );
+    expect(length, lessThanOrEqualTo(const Duration(milliseconds: 800)));
     expect(find.byType(AtTableView), findsOneWidget);
     expect(
       _since(s, from),
       isNot(contains('GET /lobbies/${s.me['lobby_code']}/')),
     );
+    reader.dispose();
     await s.close(tester);
   });
 

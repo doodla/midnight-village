@@ -82,6 +82,20 @@ String httpDate(DateTime time) {
       '${t.year} ${two(t.hour)}:${two(t.minute)}:${two(t.second)} GMT';
 }
 
+/// A `Server-Now` for [time]: unix seconds, one decimal, rounded down.
+String serverNow(DateTime time) {
+  final tenths = time.millisecondsSinceEpoch ~/ 100;
+  return '${tenths ~/ 10}.${tenths % 10}';
+}
+
+/// The server's time on an answer, as its headers: [date] its `Date` (which
+/// the live host may hold), [now] its `Server-Now` as sent ([serverNow], or
+/// a broken one). An older server sends no `Server-Now`.
+Headers stampedWith({DateTime? date, String? now}) => Headers.fromMap({
+  if (date != null) 'date': [httpDate(date)],
+  if (now != null) 'server-now': [now],
+});
+
 class _NoTokens extends Mock implements TokenStorage {
   @override
   Future<String?> get accessToken async => null;
@@ -205,10 +219,11 @@ class LiveGameSetup {
   String get _base => '/onuw/games/$gameId';
 
   /// What the next `GET /me/` (and `/me/table/`) answer: the server is now
-  /// at [me]. [serverDate] is the answer's `Date` header.
+  /// at [me]. [serverDate] and [now] are the answer's stamps ([stampedWith]).
   void answerMe(
     Map<String, dynamic> me, {
     DateTime? serverDate,
+    String? now,
     bool table = true,
   }) {
     http
@@ -218,9 +233,7 @@ class LiveGameSetup {
             requestOptions: RequestOptions(path: '$_base/me/'),
             statusCode: 200,
             data: me,
-            headers: Headers.fromMap({
-              if (serverDate != null) 'date': [httpDate(serverDate)],
-            }),
+            headers: stampedWith(date: serverDate, now: now),
           ),
         );
     if (table) answerTable(tableOf(me));

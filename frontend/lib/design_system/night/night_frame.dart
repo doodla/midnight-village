@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../primitives/clock_banner.dart';
+import '../primitives/countdown.dart' show ClockZero;
 import '../primitives/screen_frame.dart';
 import '../skin/art_set.dart' show LayeredSceneId;
 import '../skin/dress.dart';
@@ -16,6 +17,7 @@ class NightFrame extends StatelessWidget {
     this.dress,
     this.clock,
     required this.title,
+    this.titleAtZero,
     required this.countdown,
     this.stripExtra = 0,
     required this.body,
@@ -28,6 +30,9 @@ class NightFrame extends StatelessWidget {
   /// The clock banner's own key.
   final Key? clock;
   final String title;
+
+  /// What the banner says, aloud too, while the clock reads 0; null: [title].
+  final String? titleAtZero;
 
   /// Null: no number (no deadline is known).
   final Countdown? countdown;
@@ -64,7 +69,18 @@ class NightFrame extends StatelessWidget {
         topSceneFrom: dressed ? null : villageFrom,
         topArtExtra: dressed ? 0 : stripExtra,
         topArtLayout: dressed ? TopArtLayout.scene : TopArtLayout.strip,
-        topSlot: ClockBanner(key: clock, title: title, countdown: countdown),
+        topSlot: ClockZero(
+          countdown: countdown,
+          builder: (context, ended) {
+            final late = ended ? titleAtZero : null;
+            return ClockBanner(
+              key: clock,
+              title: late ?? title,
+              titleHeard: late != null,
+              countdown: countdown,
+            );
+          },
+        ),
         body: MediaQuery.withClampedTextScaling(
           maxScaleFactor: labelScale,
           child: body,

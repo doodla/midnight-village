@@ -54,6 +54,7 @@ class SentScreen {
     required this.nextScreen,
     required this.event,
     this.after,
+    this.stays = false,
   });
 
   final String name;
@@ -74,6 +75,9 @@ class SentScreen {
 
   /// `/me/` once the server holds the tap.
   final String? after;
+
+  /// Its button stays down once the server has the tap (Ready).
+  final bool stays;
 
   @override
   String toString() => name;
@@ -107,6 +111,7 @@ const sentScreens = [
     nextScreen: AppScreen.nightBoard,
     event: 'night_window_2',
     after: 'me_look_ready',
+    stays: true,
   ),
   SentScreen(
     name: '06',
@@ -134,6 +139,7 @@ const sentScreens = [
     nextScreen: AppScreen.vote,
     event: 'phase_change_voting',
     after: 'me_talk_ready',
+    stays: true,
   ),
   SentScreen(
     name: '09',

@@ -9,6 +9,7 @@ its line out.
 ## Where information a player asks for appears
 
 - It opens as a sheet from the bottom edge (`showSkinSheet` with a `SheetScaffold`), the same place whatever was tapped, never a popover at the touch point.
+- However it closes, a double tap on its button presses nothing in the foot under it: `showSkinSheet` and `showSkinDialog` tell `FootGuard`.
 - Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked for the sheet, 23 November 2026).
 
 ## The dress: plain, or paper (one switch per screen)
@@ -32,6 +33,35 @@ its line out.
 - A face of several pages shows them all at once, stacked: two dots and a second hold were found by nobody.
 - A role's art is never cropped: on a held face its window takes the art's own shape (`HeldFace`); a team's cards are the end board's, the art cut round the face, as wide as the card up to 1.8 to 1.
 
+## The painted board (`board/`, only with `--dart-define=BOLD_BOARD=true`)
+
+- `NightScreen.bold` is the one place that reads the switch; no workflow or deploy file sets it, and no script that releases. Checks build
+  with it for themselves: `just tap-hold` (a hold on the board is a part there too) and `frontend/tool/board_moment.py`.
+- One board for the evening: `BoardHost`, in `HomeGate` around its change of screens. It owns the ground, the hour and every picture. How a
+  screen is laid on it:
+  1. The screen is one `BoardStage(hour:, pictures:, onStill:, child:)`. It builds no `BoardGround` and reads no picture itself.
+  2. `hour` is the hour it wants; null keeps the one there is. While two stages change over, the arriving one decides.
+  3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
+     stage builds its own list (`BoardPictures.back`, `art.token(...)`).
+  4. `BoardHost.of(context)` has them: ask for each where it is drawn (`board[art]`, a paper as `PieceImage.of(board, art, shape: ...)`). Null
+     is not here yet: draw the place without it, and it appears there. One slow or lost picture never holds the others back. `up` says the
+     board is there; the `child` is unseen till then. A movement begins once `board.has(all)` and they have been on the page
+     (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
+  5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
+  6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
+  7. The lamp is part of the hour's light (`BoardHour.pictures`), whatever the line does. A lost line shows one thing: the paper "Try again"
+     left of it, `LampWords` in `child`, which says a wait or a loss aloud too. Give it what hangs there (`taken`): it covers no card and
+     no name. Never a second lantern. The lamp's place, its ring and the paper's room are in `BoardShape`.
+  8. `onStill` comes when the light has changed and nothing moves: a movement of the stage's own begins then.
+  9. In `TableShell` its stage is `onBoard`, so the change to it is `TableChanges.ontoBoard`.
+  10. A test puts a `BoardHost` over it, as `bold_harness.dart` does.
+- A lost picture is asked for again until it comes (`PictureReader`, by `AskedAgain`'s own waits);
+  a lost paper is plain meanwhile. The board comes up without it, and an hour waits for its own pictures.
+- A sign is as wide as its name is written, never more than the board planned (`NameFit.widest`): `board_places_test.dart` lays real names.
+- The app loads its papers and draws none: `frontend/tool/board_papers.py` cuts them.
+- No picture may go up to the graphics side inside a movement: `frontend/tool/board_moment.py --check` counts them, by hand, not on GitHub.
+  What a movement will need is taken in while the board stands still (`TakenIn`), without a word or a role said.
+
 ## The skin: one look, values from the skin
 
 - Copy a screen from the component sheet, which rebuilds each mock from the kit, not from a mock's pixels.
@@ -44,7 +74,7 @@ its line out.
 - A finger down as the page goes to the back or loses its focus is let go for everything it was on (`LostFingers`, once, in `App`): its lift may never come.
 - A phone held sideways sees only `UprightSign` (`Upright`, once, in `App`). The app under it stays mounted, running and laid out as when last upright; fingers are let go, Back does nothing.
 - A tap or hold presses its own `Pressable` (`settled_parts.dart` finds each), not a barrier, `UntilTouched` or fields; a hold showing its face gives the press back.
-- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`.
+- A button only the server can answer: `PrimaryButton.tap`, `SentTap`; one whose next tap undoes it, in `DoublePressOnce`; one that stays pressed once answered, `PrimaryButton.stays` (08, 04).
 - A locked part keeps `enabled` and still answers a press; only a part that must not move turns it off.
 - `ControlTaps` hears every tap a `Pressable` takes or a screen reader makes.
 - `Ambient.continuous` is only for something whose job is to show a wait (`HangingLantern`, `BusyGlow`).
@@ -64,8 +94,9 @@ its line out.
 - The nightfall is the same stage the other way (`SkyTurn.nightfall`), no sun: the table's evening drains behind the
   roofs (`lightEbbs`), the moon rises alone and rests behind 04's card; on 06, or on 04's wait, it becomes that
   screen's own moon (`MoonHome`); the wait's village moon follows it there, under its clouds (`SceneLead`).
-- At both the friends' houses stand on the hill behind the roofs (`VillageScope`), one window each, turning in seat
-  order (`windowsDark`, `windowsLight`): an ember for a dropped phone, dark for one who left. Never by role or act.
+- At both, and as play again brings all home (`SkyTurn.evening`), the friends' houses stand on the hill behind the roofs
+  (`VillageScope`), one window each, turning in seat order (`windowsDark`, `windowsLight`, `windowsHome`): an ember for a
+  dropped phone (at play again lit), dark for one who left. Never by role or act.
   On 04's wait, which brings its own village, they go out as it rises (`housesGo`).
 - The vote opening is the same stage by day (`SkyTurn.afternoon`): the sun steps a short way on (`sunSteps`), never sets.
 - The vote ending is the dusk (`SkyTurn.dusk`): the sun sets behind the roofs, the sky reddens, the birds come, and

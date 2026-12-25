@@ -17,6 +17,7 @@ TIMER_SETTING_KEYS: tuple[str, ...] = (
     "night_wave_seconds",
     "night_min_window_seconds",
     "night_doppelganger_window_seconds",
+    "night_extra_seconds",
     "discussion_seconds",
     "voting_seconds",
     "disconnect_grace_seconds",
@@ -34,6 +35,9 @@ MAX_TIMER_SECONDS = 3600
 # host_handover_seconds is how long the host's phone may be away before the
 # host role passes on (0 turns it off).
 TIMER_SETTING_MAX_SECONDS: dict[str, int] = {
+    # How long window 2 stays open after its shown clock has run out, while somebody
+    # present still has a choice (0 = it closes at zero).
+    "night_extra_seconds": 60,
     "disconnect_grace_seconds": 60,
     "host_handover_seconds": 600,
     # The look stage's backstop: how long the table may take to look at its cards
@@ -159,7 +163,8 @@ TIMED_NIGHT_KEYS: tuple[str, ...] = (
 LENGTH_DEFAULTS: dict[str, int] = {
     "night_wave_seconds": 30,
     "night_min_window_seconds": 8,
-    "night_doppelganger_window_seconds": 10,
+    "night_doppelganger_window_seconds": 20,
+    "night_extra_seconds": 10,
     "discussion_seconds": 300,
     "voting_seconds": 120,
     "disconnect_grace_seconds": 25,

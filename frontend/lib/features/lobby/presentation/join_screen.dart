@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,13 +10,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/layout/set_words.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
-import '../../../design_system/primitives/hanging_lantern.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/mood.dart';
-import '../../../design_system/primitives/nudge.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/screen_frame.dart';
 import '../../../design_system/primitives/secondary_button.dart';
@@ -30,6 +30,8 @@ import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import 'home_numbers.dart';
 import 'join_flow.dart';
+import 'name_field.dart';
+import 'name_page_join.dart';
 import 'notes_line.dart';
 import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
@@ -104,13 +106,28 @@ class JoinScreen extends ConsumerWidget {
       ),
       _ => (flow.banner, null, null),
     };
+    // The web page's own name field may lie over a link's 01.
+    final covered = ref.watch(namePageJoinProvider);
+    if (covered && link != null && !elsewhere) {
+      final router = GoRouter.of(context);
+      unawaited(
+        ref
+            .read(namePageJoinProvider.notifier)
+            .under(link, () => router.go('/')),
+      );
+    }
     // Seated at another table: Back does what "Go there" does (never out of
     // the app with a seat).
     return BackHandler(
       open: onAction == goThere,
       onBack: goThere,
       child: JoinView(
+        // Another way in is a new form: no camera left open behind a link.
+        key: ValueKey(link),
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
+        // After that page the keyboard may still be going: the app would keep
+        // the low height for as long as its own field had the cursor.
+        takesFocus: ref.watch(namePageProvider) == null,
         code: link,
         seated: elsewhere,
         online: online?.players,
@@ -205,28 +222,6 @@ class OpeningWait extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A name as the server takes it: letters, digits and single spaces, no
-/// space first.
-class _NameFormatter extends TextInputFormatter {
-  static final _unwanted = RegExp(r'[^\p{L}\p{N} ]', unicode: true);
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text
-        .replaceAll(_unwanted, '')
-        .replaceAll(RegExp(' {2,}'), ' ')
-        .replaceFirst(RegExp('^ '), '');
-    if (text == newValue.text) return newValue;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

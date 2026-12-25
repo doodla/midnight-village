@@ -13,6 +13,7 @@ Redis that says nothing, the live layer itself.
 from __future__ import annotations
 
 import ast
+import asyncio
 import socket
 import time
 from pathlib import Path
@@ -198,24 +199,20 @@ def test_the_practice_players_a_tap_plays_add_no_wait_for_a_silent_redis(
     memory = {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     with override_settings(CHANNEL_LAYERS={"default": memory}):
         assert client.post(url, {"count": 9}, format="json").status_code == 200
-    waits: list[float] = []
-    send = channel_layer.BatchingRedisChannelLayer.group_send_many
+    # What each send is allowed to wait, not how long it took: a busy machine is late.
+    limits: list[float] = []
+    timeout = asyncio.timeout
 
-    async def timed(self: Any, messages: Any) -> None:
-        began = time.monotonic()
-        try:
-            await send(self, messages)
-        finally:
-            waits.append(time.monotonic() - began)
+    def noted(limit: float) -> asyncio.Timeout:
+        limits.append(limit)
+        return timeout(limit)
 
-    monkeypatch.setattr(
-        channel_layer.BatchingRedisChannelLayer, "group_send_many", timed
-    )
+    monkeypatch.setattr(channel_layer.asyncio, "timeout", noted)
 
     assert table.tap("deal").status_code == 201
 
-    assert len(waits) > 9, "too few sends to prove it"
-    assert 1.0 <= sum(waits) < 2.4  # 3.5 s if each waited its own short wait
+    assert len(limits) > 9, "too few sends to prove it"
+    assert 1.0 <= sum(limits) < 2.0  # 3.5 s if each waited its own short wait
 
 
 def _sends(source: str) -> list[int]:

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -56,17 +57,8 @@ class ValueStepper extends StatelessWidget {
     );
   }
 
-  double _valueWidth(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: widest, style: _style(context)),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final width = painter.width + Space.xs;
-    painter.dispose();
-    return width;
-  }
+  double _valueWidth(BuildContext context) =>
+      SetWords.of(context, widest, _style(context)).width + Space.xs;
 
   /// The width the stepper takes when it has room ([widest] at full size).
   double naturalWidth(BuildContext context) =>
@@ -144,18 +136,7 @@ class LabelledStepper extends StatelessWidget {
 
   /// Whether the name's longest word fits beside the stepper in [width].
   bool fitsBeside(BuildContext context, double width) {
-    final scaler = MediaQuery.textScalerOf(context);
-    var longest = 0.0;
-    for (final word in label.split(' ')) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > longest) longest = painter.width;
-      painter.dispose();
-    }
+    final longest = SetWords.widestOf(context, label.split(' '), style);
     return width - stepper.naturalWidth(context) - Space.sm >= longest;
   }
 

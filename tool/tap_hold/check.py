@@ -33,7 +33,7 @@ from playwright.async_api import async_playwright
 
 from moments import Run
 from page_probe import NODES, RECORDER, Page
-from parts import PARTS, hold_ms, lift_frames
+from parts import PARTS, hold_ms, lift_frames, wanted
 from phone_frames import UA, Bots
 from seeded import Seeded
 from tables import TABLES, bots_open
@@ -232,6 +232,9 @@ class Toucher:
         if kind == "shows":
             # a node said exactly the words, which it did not say before the touch
             held = words in got["shown"]
+            if part.tap and part.tap[0] == "opens":
+                # still up, the finger gone: a tap opened it, no hold showed it
+                held = held and not tapped
         elif kind == "count":
             held = before[words] != text.count(words)
         else:
@@ -279,11 +282,16 @@ class Toucher:
                         f" hold {held}, {lift(timing)}",
                         flush=True,
                     )
-                if held:
-                    await self.undo(part)
+                if held or (tapped and part.tap[0] == "opens"):
+                    await self.undo(part, box)
 
-    async def undo(self, part):
-        """Put a hold's sheet away (a touch on the page's top, above any sheet)."""
+    async def undo(self, part, box):
+        """Put a hold's sheet away (a touch on the page's top, above any sheet), and
+        down the face a tap opened (a touch on it): the page's semantics are on, and
+        for a screen reader it never covers itself."""
+        if part.tap and part.tap[0] == "opens" and not await self.has(part.tap[1]):
+            await self.finger(box["x"] + box["w"] / 2, box["y"] + box["h"] / 2, 60)
+            await self.P.find(part.find)
         if part.held[0] == "shows" and part.held[1] == "Close":
             await self.finger(206, 30, 60)
             await asyncio.sleep(0.3)
@@ -303,12 +311,7 @@ async def play(args):
     names = ["Bea", "Cal", "Dan"]
     for n in names:
         await bots.guest(n)
-    want = [
-        p
-        for p in PARTS
-        if not args.parts or any(w in p.name for w in args.parts.split(","))
-    ]
-    by = {p.name: p for p in want}
+    by = {p.name: p for p in wanted(args.parts, args.switch)}
     cpus = [float(c) for c in args.speeds.split(",")]
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
@@ -446,12 +449,14 @@ async def play(args):
         await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
-        await P.want(["Choose a card", "Choose"])
+        # the painted board has no words for a choice yet: its own card is there
+        await P.want(["You, hidden"] if args.switch else ["Choose a card", "Choose"])
         if await P.seen(60) is None:
             raise LookupError("the night never opened")
         await run.quiet()
-        if "06 own night card" in by:
-            await speeds(t, by["06 own night card"], cpus)
+        for name in ("06 own night card", "06 own card on the painted board"):
+            if name in by:
+                await speeds(t, by[name], cpus)
         night = asyncio.ensure_future(bots.night(game, names))
         for _ in range(20):
             if (await bots.me(game, "Bea")).get("phase") != "night":
@@ -471,6 +476,9 @@ async def play(args):
         if args.dump:
             print(f"--- 08 arrived: {await page.evaluate(NODES)}", flush=True)
         if "08 My night" in by:
+            # the card of what the night did lies over the talk until a touch
+            if await t.has("Close"):
+                await run.tap("the night's card goes in", "^Close$", ["!Close"])
             await speeds(t, by["08 My night"], cpus)
         await browser.close()
     return t.results
@@ -534,6 +542,11 @@ def main():
         "--parts",
         default="",
         help="only these parts (words of their names, comma-separated)",
+    )
+    a.add_argument(
+        "--switch",
+        default="",
+        help="the switch this app was built with: only the parts behind it",
     )
     a.add_argument("--dump", default="", help="'on': each touch")
     a.add_argument(

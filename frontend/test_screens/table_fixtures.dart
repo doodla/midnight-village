@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
@@ -421,6 +422,52 @@ Future<void> pumpTableHost(WidgetTester tester, {double textScale = 1}) =>
       viewer: 'Ana',
       textScale: textScale,
     );
+
+/// 02, the host's, the sheet she changes her own name on open over it, the
+/// phone's keyboard up.
+Future<void> pumpTableRename(WidgetTester tester) => _rename(tester);
+
+Future<void> pumpTableRenameLong(WidgetTester tester) =>
+    _rename(tester, name: longNames['Cleo']!);
+
+Future<void> pumpTableRenameEmpty(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  await tester.enterText(find.byType(EditableText), '');
+  await setup.settle(tester);
+}
+
+/// The same, the new name sent and not answered: the button says "Try again".
+Future<void> pumpTableRenameNotSent(WidgetTester tester) async {
+  final setup = await _rename(tester);
+  setup.http.answer(
+    'POST',
+    '/lobbies/${setup.code}/rename/',
+    'Server Error',
+    status: 503,
+  );
+  await tester.enterText(find.byType(EditableText), 'Anna');
+  await pressLikeAFinger(tester, find.text(DeckCopy.done));
+  await setup.settle(tester);
+}
+
+Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
+  // A picture has the cursor in it, not the dark half of its blink.
+  EditableText.debugDeterministicCursor = true;
+  addTearDown(() => EditableText.debugDeterministicCursor = false);
+  final setup = await TableSetup.pump(
+    tester,
+    lobby: v2Lobby('detail_auto_deck_5', rename: {'Ana': name}),
+    viewer: name,
+    realAuth: true,
+  );
+  await pressLikeAFinger(
+    tester,
+    find.byWidgetPredicate((w) => w is PlayerRow && w.own),
+  );
+  setup.keyboard.value = 336;
+  await setup.settle(tester);
+  return setup;
+}
 
 /// 02, the host's: Kai's table of four, the Simple chip's cards.
 Future<void> pumpTableHostFour(WidgetTester tester) => TableSetup.pump(
@@ -948,21 +995,17 @@ Future<void> pumpDeckRoleDoppelganger(WidgetTester tester) =>
 /// 03b: [role]'s card held on the grid.
 Future<void> pumpDeckRoleOf(WidgetTester tester, RoleId role) async {
   await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == role),
-  );
+  final card = find.byWidgetPredicate((w) => w is RoleCard && w.role == role);
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.longPress(card);
   await tester.pumpAndSettle();
 }
 
 /// 03b with the Werewolf: the card sheet of a table that is not in a game yet
 /// (the owner's picture, 23 November 2026: the sheet had no portrait).
-Future<void> pumpDeckRoleWerewolf(WidgetTester tester) async {
-  await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == RoleId.werewolf),
-  );
-  await tester.pumpAndSettle();
-}
+Future<void> pumpDeckRoleWerewolf(WidgetTester tester) =>
+    pumpDeckRoleOf(tester, RoleId.werewolf);
 
 Future<void> _openDeck(WidgetTester tester) async {
   final edit = find.text(TableCopy.editDeck);

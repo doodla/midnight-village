@@ -4,6 +4,7 @@
   "phase": "voting",
   "current_wave": 0,
   "deadline": null,
+  "night_extra_seconds": 10,
   "your_role": {
     "original_role": "Werewolf"
   },

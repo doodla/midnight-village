@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../copy/copy.dart';
 import '../feel/press.dart';
 import '../feel/press_paint.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/card_back_scope.dart';
 import '../skin/dress.dart';
@@ -134,18 +135,8 @@ class PeekBox extends StatelessWidget {
     required String title,
   }) {
     final skin = context.skin;
-    final scaler = MediaQuery.textScalerOf(context);
-    double line(String text, TextStyle style) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final height = painter.height;
-      painter.dispose();
-      return height;
-    }
+    double line(String text, TextStyle style) =>
+        SetWords.of(context, text, style).height;
 
     final inset = large ? Space.lg : Space.smPlus;
     final card = (large ? largeCardSize : cardSize).height;

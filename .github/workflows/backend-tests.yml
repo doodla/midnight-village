@@ -43,8 +43,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
+  # After a merge: did every required check already pass on exactly these files? Only a clear
+  # yes skips the jobs below; if this job fails, is cut off or says anything else, they all
+  # run. It is skipped itself on anything but a push to main, and on a second attempt: that
+  # one is full.
+  proof:
+    name: Backend files already passed
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true  # its own trouble costs a full round; it does not make main red
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    outputs:
+      proved: ${{ steps.ask.outputs.proved }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # main's line back to the last full round
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Proved by an earlier run, or not
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run tool/main_round.py
+
   backend:
     name: Backend checks and tests
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -136,6 +173,8 @@ jobs:
   # is run by no job "Backend Checks" needs.
   privacy-wide:
     name: Backend privacy cases
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -195,8 +234,8 @@ jobs:
   # makes it run when one did not, as GitHub counts a skipped required check as passed).
   backend-checks:
     name: Backend Checks
-    needs: [backend, privacy-wide]
-    if: ${{ always() }}
+    needs: [proof, backend, privacy-wide]
+    if: ${{ always() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

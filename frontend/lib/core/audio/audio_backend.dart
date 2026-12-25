@@ -13,6 +13,9 @@ abstract final class SoundTiming {
   /// The theme going out when no stage asks for it.
   static const themeOut = Duration(milliseconds: 1200);
 
+  /// The theme falling: slower and lower until it is gone.
+  static const fall = Duration(milliseconds: 1600);
+
   /// Mute and unmute: a ramp short enough to feel at once, long enough not
   /// to click.
   static const mute = Duration(milliseconds: 60);
@@ -37,8 +40,8 @@ abstract final class SoundTiming {
   static const lateStrike = Duration(milliseconds: 1500);
 
   /// How long the output runs with nothing that can sound (no theme wanted)
-  /// before it is suspended, to spare the battery: the theme's fade out and
-  /// the longest cue ([themeOut] + [longestCue]).
+  /// before it is suspended, to spare the battery: longer than the theme's
+  /// ways out ([themeOut], [fall], a tone's own) and the longest cue.
   static const idle = Duration(milliseconds: 4200);
 
   /// How far ahead a theme variant is scheduled, so it starts on an exact
@@ -109,6 +112,11 @@ abstract interface class AudioBackend {
   /// The audio clock, in seconds (frozen while suspended).
   double get now;
 
+  /// The phone's own clock, in seconds since 1970: how far the theme has gone
+  /// ([ThemePlayer]). Unlike [now] it is about the same on every phone, and
+  /// goes on while nothing sounds.
+  double get wallClock;
+
   /// What the output adds between the clock and the speaker's buffer, in
   /// seconds (0 when the platform does not say).
   double get baseLatency;
@@ -146,7 +154,8 @@ abstract interface class AudioBackend {
   void cut(Shot shot, double seconds);
 
   /// Starts [clip] looping at audio time [at], [offset] seconds into it,
-  /// through a new gain at zero, ramped to one over [fadeIn] seconds.
+  /// through [tone] and a new gain at zero, ramped to the tone's level over
+  /// [fadeIn] seconds.
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
@@ -154,18 +163,20 @@ abstract interface class AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
+    double into = 0,
   });
 
   /// Ramps [voice] to silence over [seconds] from audio time [at] (now when
   /// null), then stops and releases it, and calls [ended] once it has
-  /// stopped. A crossfade gives both ramps the same [at], so the two gains
-  /// always sum to one. A later call on the same voice replaces an earlier
+  /// stopped. A crossfade gives both ramps the same [at]. A later call on the same voice replaces an earlier
   /// one (the last `stop()` wins, as in Web Audio).
   void fadeOut(
     Voice voice,
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   });
 
   /// Calls [gesture] on every user gesture (a cheap listener for the life of

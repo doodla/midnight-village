@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/bold_board.dart';
+import '../../../../design_system/board/bold_night.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_card_link.dart';
 import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -31,7 +34,15 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.failing = false,
+    this.offline = false,
+    this.onRetry,
+    this.link,
   });
+
+  /// The painted board ([BoldNight]) in place of today's: the one place the
+  /// switch is read. It is its own wait, from before the first `/me/` on.
+  static const bold = boldBoard;
 
   final String gameId;
 
@@ -43,43 +54,85 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
+  /// The painted board's: the first `/me/` cannot be read; [onRetry] reads it
+  /// now, for a phone that is [offline] too.
+  final bool failing;
+  final VoidCallback? onRetry;
+
+  /// The painted board's: this phone does not reach the server.
+  final bool offline;
+
+  /// Hands the board's open card to the talk.
+  final NightCardLink? link;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = kept ?? game?.me;
     final prompt = me?.prompt;
-    if (me == null || !me.inWindow || prompt == null) {
-      return NightWaitScreen(
-        gameId: gameId,
-        deadline: me?.inWindow ?? false ? me!.deadline : null,
-      );
-    }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
+    if (me == null || !me.inWindow || prompt == null) {
+      final deadline = me?.inWindow ?? false ? me!.deadline : null;
+      if (bold) {
+        return BoldNight.waiting(
+          countdown: stageCountdown(notifier, deadline: deadline),
+          failing: failing,
+          offline: offline,
+          onRetry: onRetry,
+        );
+      }
+      return NightWaitScreen(gameId: gameId, deadline: deadline);
+    }
     final clock = stageCountdown(
       notifier,
       deadline: me.deadline,
       startedAt: me.stageStartedAt,
     );
+    final face = me.report.you(prompt);
+    final told = me.report.toldOn(prompt);
+    final took = me.report.tookOn(prompt, me.seats);
+    // An untimed window (a debug setting): no number. A kept turn's window
+    // is over, however it ended: 0.
+    final countdown = clock == null || kept == null ? clock : Countdown.over;
+    Future<ChooseAnswer> onChoose(String stage, List<NightPick> picks) async =>
+        (await notifier.choose(stage, picks)).forBoard;
+    final choose = switch (game?.tapOf(OutboxLane.choose)) {
+      TapState.none || null => ChooseState.none,
+      TapState.sending => ChooseState.sending,
+      TapState.lost => ChooseState.lost,
+      TapState.landed => ChooseState.landed,
+      TapState.notStored => ChooseState.notStored,
+    };
+    if (bold) {
+      return BoldNight(
+        seats: me.seats,
+        selfId: me.playerId,
+        prompt: prompt,
+        face: face,
+        told: told,
+        became: me.report.became,
+        took: took,
+        countdown: countdown,
+        onChoose: onChoose,
+        choose: choose,
+        onKeep: onKeep,
+        offline: offline,
+        onRetry: onRetry,
+      );
+    }
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
       prompt: prompt,
-      face: me.report.you(prompt),
-      told: me.report.toldOn(prompt),
+      face: face,
+      told: told,
       became: me.report.became,
-      took: me.report.tookOn(prompt, me.seats),
-      // An untimed window (a debug setting): no number. A kept turn's window
-      // is over, however it ended: 0.
-      countdown: clock == null || kept == null ? clock : Countdown.over,
-      onChoose: (stage, picks) async =>
-          (await notifier.choose(stage, picks)).forBoard,
-      choose: switch (game?.tapOf(OutboxLane.choose)) {
-        TapState.none || null => ChooseState.none,
-        TapState.sending => ChooseState.sending,
-        TapState.lost => ChooseState.lost,
-        TapState.landed => ChooseState.landed,
-        TapState.notStored => ChooseState.notStored,
-      },
+      took: took,
+      countdown: countdown,
+      extraSeconds: me.nightExtraSeconds,
+      onChoose: onChoose,
+      choose: choose,
       onKeep: onKeep,
+      link: link,
     );
   }
 }

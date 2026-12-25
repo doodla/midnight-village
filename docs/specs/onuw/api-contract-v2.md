@@ -31,10 +31,11 @@ commit.
 - **Sending a request twice leaves the game as sending it once did** (section 9).
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
-  deadline; window 2 never closes before `night_min_window_seconds`.
+  deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
+  A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
-  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
-  (section 8); a tap's answer carries what was stored. A phone reads `/me/`
+  group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens,
+  with the results once the game is over (section 8); a tap's answer carries what was stored. A phone reads `/me/`
   only when what it holds is behind what it hears.
 
 ## 2. Tables (core)
@@ -56,7 +57,7 @@ commit.
   lobby_in_game` (this table is dealt), `409 in_another_game` (the caller plays in a running game elsewhere).
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
-  requests a phone sends. An app that knows nothing of them shows ordinary players.
+  requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
@@ -70,15 +71,23 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 ## 4. `GET /onuw/games/<id>/me/`
 
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
-alone: the dealt role (the final role and the night's data only at the results), its own prompt, its own night
-results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
-a prompt. `404` for an unknown game, `403` for someone who does not play in it.
+alone: the dealt role (the final role and the night's data only at the results), its own prompt (`picks`: its own
+tapped, unconfirmed cards, a key every phone has), its own night results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
+a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
+for someone who does not play in it.
+
+**The server's clock.** Every answer the game's own code makes, a refusal too, carries `Server-Now`: the server's time
+when the request arrived, in unix seconds with one decimal, rounded down (`Server-Now: 1709844600.3`). A phone counts
+down to `deadline` with the latest time it has been told: the `Server-Now` or the `Date` of a `/me/`, or a view's
+`stage_started_at`. Its own clock counts only once a `/me/` answered with neither header readable; until a `/me/` answered it
+shows no number. `Server-Now` never says how long the work took, so it tells nothing of anyone's play
+(`backend/tests/perf/test_header_hides_play.py`).
 
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
 nothing. The socket's `me` is the same body (one builder, `own_view.me_body`); the one a phone coming back is sent
-(section 8, `at`) also goes through the same look-up and the same refusals (`me.read_me`).
+(section 8, `at`) also goes through the same look-up and the same refusals (`me.read`).
 
 ## 5. The night
 
@@ -95,9 +104,17 @@ the close applies the role's default (`made_by_server`).
 its `chooses_left`. `chosen` names the prompt it answers: lower than the server's count is a resend (the same 200,
 nothing stored), equal a new choose, higher `400`.
 
+**A tapped card counts.** `{"action_type": "pick", "picks", "chosen", "stage", "asked"}` (`asked` required) tells the
+server what is tapped, before the `choose`: `200 {"status": "picked", "picks"}`; `[]` takes it back. The newest by
+`asked` is kept, unread, and the close reads it as the choose it would have been (a phone gone too; in window 1 a
+tapped look is copied and its follow-up is the default). Incomplete, it is a timeout. A `choose` replaces it, whatever
+its `asked`; a pick after it is `409 already_chosen`. Until the close it is no choose: no event, no count, no sign of
+life, no earlier close.
+
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
-never before the minimum, else at its deadline. A phone with nothing to choose is never waited for. Window 1 keeps
-its fixed length. The host may close any window.
+never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
+its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
+host may close any window.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
@@ -119,6 +136,14 @@ a pick is `409 vote_locked`. Votes are
 revealed when every present player has given one, at the deadline, or on the host's reveal. Every stored pick
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
+
+**Knock.** When exactly one name is still missing in the talk or the vote (`progress.pending` is that one id), anyone
+who is done may knock on that phone: `POST .../knock/` with `player_id` and `stage`. `{"knocked": true}` when it went
+out. `{"knocked": false}`, and nothing is sent, when that phone was knocked on less than 5 s ago (whoever did it),
+when they are done meanwhile or not the only one missing, or when their phone has no open line. Refused: `409
+wrong_stage`; `409 not_ready` for someone not done themselves; `400` for oneself, a practice player or someone not in
+this game. A knock is nobody's ready or vote, no sign of life, and moves no clock. No answer, event or page says who
+knocked.
 
 ## 7. Results and history
 
@@ -151,9 +176,15 @@ socket alone, and is a message it knows already.
 
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
-| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now |
+| game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
 | game | `none`: no game loaded | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
+
+**At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
+`GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
+say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
+nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the
 start of the night. It can come twice, once for `at` and once from the deal itself: the same `game_id` again changes nothing.
@@ -169,45 +200,50 @@ read anew every 15), the same bytes for every socket of one table, nothing about
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
+**`knock`:** `player_id`, who is knocked on, to the whole table (section 6).
+
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
+answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
 Very late is a new tap: after "Play again" a `start` deals (403 if the host role moved), after the next game a
-`play-again` reopens the table.
+`play-again` reopens the table, unless it carries `after_game`.
 
-**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may carry `asked`: when the tap was
+**Past a deal (`after_game`).** A `leave` or `play-again` may carry this table's newest `game_id`, exactly as
+given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
+and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
+
+**A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
-same thing (in a game: and stage) from the same player, also one that changed nothing (not one refused for another
+same thing (in a game: and stage; a `pick`: and `chosen`) from the same player, also one that changed nothing (not one refused for another
 reason), never with its own clock and never between two people. An older one changes nothing: `409 stale_request` with
 `newest`, always the caller's own number, also when it repeats the vote that stands. An equal one is the same tap and
 gets the same answer. The app sends it with every `vote` and `ready`. A phone whose NEWEST tap is answered stale may
 send it again above `newest` (the app does, once), as a player's second phone with a clock behind must.
 
-**A request every phone has given up on.** The app names the limit (`frontend/lib/core/api/`): in a browser it waits
-20 s for a request with a body, on Android 10 s. The server's number follows the longest: 18.5 s since the request
-arrived (`backend/tests/core/test_too_late.py` ties them), and nothing waits for it. Only `POST /auth/guest/` and
-`POST /lobbies/` have it, as a second one makes a second guest or table: past it they change nothing, tell nobody and
-answer 503, the app's "Not sent." with "Try again". Raise the server's number before an app waits longer. One that
-waits less (Android) can still make a second one before 18.5 s; so can a slow commit, a lost answer, or the time
-before the server's clock starts (a slow upload or start).
+**A request every phone has given up on.** The app waits 20 s in a browser, 10 s on Android; the server's number
+follows the longest: 18.5 s since the request arrived (`backend/tests/core/test_too_late.py` ties them). Only
+`POST /auth/guest/` and `POST /lobbies/` have it, as a second one makes a second guest or table: past it they change
+nothing and answer 503, the app's "Not sent." with "Try again". Raise it before an app waits longer. What can still
+make a second one: `backend/apps/core/too_late.py`.
 
 ## 10. Accepted tells and limits
 
-- Who taps at night: only a phone with a choice sends a `choose` (product owner, 20 November 2026: a friendly game;
-  a sleeper is never asked to act or waited for). Someone watching can tell who had something to choose, never what.
-- An armed Doppelganger's phone is the only one that sends a second choose in window 1, and reads `/me/` after her look.
+- Who taps at night: only a phone with a choice sends a `choose` or a `pick` (product owner, 20 November 2026: a friendly game).
+  It shows who had something to choose, never what.
+- Window 2 still open after its deadline: somebody still has a choice, never who or what.
+- Only an armed Doppelganger's phone sends a second choose in window 1, and reads `/me/` after her look.
 - A choose's answer and a `me` carry the caller's own results, so their size varies with what they learned; the
   `Server-Timing` does not (`backend/tests/perf/test_header_hides_play.py`). Everyone gets a view at the same moments.
-- Human tells (thinking time) are out of the server's reach; phones keep sound and haptics identical.
+- Human tells (thinking time) stay; phones keep sound and haptics identical.
 - With practice players, the request that opens a stage waits while the server plays them, one request each
   whatever their cards: its time says how many there are, never what they hold.
 - The online count misses people on the home screen.
-- The timeline assumes every card move is logged; a future role that moves cards outside the log must log its
-  moves, or `night_timeline` is null.
+- Every card move must be logged, a future role's too, or `night_timeline` is null.

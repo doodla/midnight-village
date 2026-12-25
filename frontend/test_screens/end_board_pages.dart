@@ -111,6 +111,8 @@ final endBoardEntries = <ScreenEntry>[
       '12-end-no-one-ties',
       (t) => pumpEndBoard(t, recordedResults('results_no_one_ties')),
     ),
+    // Three votes on Dev, three for no one: the banner says why he hangs.
+    ('12-end-no-one-ties-three', (t) => pumpEndBoard(t, threeAllWithNoOne())),
     ('12-end-tie', (t) => pumpEndBoard(t, recordedResults('results_tie'))),
     ('12-end-hunter', (t) => pumpEndBoard(t, recordedResults('results'))),
     (

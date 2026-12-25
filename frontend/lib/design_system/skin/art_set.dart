@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -344,11 +345,8 @@ class ArtImage {
   /// The image to draw for a [box] of logical pixels at [devicePixelRatio].
   /// The asset bundle comes from the image configuration (the widget tree's
   /// `DefaultAssetBundle`).
-  ImageProvider decodedFor(Size box, double devicePixelRatio) => ResizeImage(
-    AssetImage(path),
-    width: decodeWidth(box, devicePixelRatio),
-    allowUpscaling: false,
-  );
+  ImageProvider decodedFor(Size box, double devicePixelRatio) =>
+      _DecodedOnce(AssetImage(path), decodeWidth(box, devicePixelRatio));
 
   @override
   bool operator ==(Object other) =>
@@ -359,6 +357,28 @@ class ArtImage {
 
   @override
   int get hashCode => Object.hash(path, pixels, focus);
+}
+
+/// [ResizeImage] asks for a picture's own size before it says the [width]; the
+/// web's engine decodes the whole picture to answer, throws that away and
+/// decodes it again (`instantiateImageCodecWithSize`). Our widths are known,
+/// so the file is opened with the width at once.
+class _DecodedOnce extends ResizeImage {
+  const _DecodedOnce(super.imageProvider, int width)
+    : super(width: width, allowUpscaling: false);
+
+  @override
+  ImageStreamCompleter loadImage(
+    ResizeImageKey key,
+    ImageDecoderCallback decode,
+  ) => super.loadImage(
+    key,
+    (buffer, {getTargetSize}) => ui.instantiateImageCodecFromBuffer(
+      buffer,
+      targetWidth: width,
+      allowUpscaling: false,
+    ),
+  );
 }
 
 /// All the pictures of a skin, in one folder laid out as
@@ -453,6 +473,12 @@ class ArtSet {
 
   ArtImage token(TokenId token) =>
       ArtImage('$folder/tokens/${token.name}.webp', pixels: tokenPixels);
+
+  /// Every emblem somebody at a table can have: the people's, and with
+  /// [practice] the practice players' too.
+  List<ArtImage> emblems({required bool practice}) => [
+    for (final id in practice ? TokenId.values : TokenId.people) token(id),
+  ];
 
   ArtImage scene(Scene scene) => ArtImage(
     '$folder/scenes/${scene.fileName}.webp',

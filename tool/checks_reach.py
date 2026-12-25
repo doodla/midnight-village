@@ -6,7 +6,7 @@
 """What the required checks and the release job really run: `tool/checks_reach.py [root]`.
 
 A mistake in such a file can make a check green that should be red, for every change beside
-it, so a change to one is never joined with others (tool/train.py, `ALONE`).
+it, so a change to one is never joined with others (tool/protected.py, `ALONE`).
 test_checks_reach.py holds that list to what this finds.
 
 It starts from the workflows that run a required check or put a release live, and follows,

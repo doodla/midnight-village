@@ -46,9 +46,9 @@ def jobs_of(text: str) -> dict[str, str]:
 
 
 def matrix_of(text: str) -> tuple[str, list[str]] | None:
-    found = re.search(r"^\s+(\w+):\s*\[(.*?)\]\s*$", text, re.M)
-    in_matrix = re.search(r"^      matrix:\s*$", text, re.M)
-    if not (found and in_matrix):
+    _, matrix, values = text.partition("\n      matrix:\n")
+    found = re.search(r"^\s+(\w+):\s*\[(.*?)\]\s*$", values, re.M)
+    if not (matrix and found):
         return None
     return found.group(1), [v.strip() for v in found.group(2).split(",")]
 

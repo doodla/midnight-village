@@ -6,6 +6,7 @@
     "phase": "night",
     "current_wave": 2,
     "deadline": "2024-03-07T23:30:42Z",
+    "night_extra_seconds": 10,
     "your_role": {
       "original_role": "Seer"
     },
@@ -81,7 +82,8 @@
           1,
           2
         ]
-      }
+      },
+      "picks": []
     },
     "roles_in_game": [
       {

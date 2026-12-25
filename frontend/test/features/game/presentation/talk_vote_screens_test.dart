@@ -26,6 +26,7 @@ import 'package:midnight_village/features/game/presentation/shell/vote_screen.da
 import '../../../helpers/component_sheet.dart' show holdDown;
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart';
+import '../../../helpers/live_game_setup.dart' show serverNow;
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
 import '../../../helpers/shell_setup.dart';
@@ -205,7 +206,7 @@ void main() {
 
       replies.release();
       await s.settle(tester);
-      expect(_button(tester), '1 of 5 ready');
+      expect(_button(tester), TalkCopy.readyToVote, reason: 'the same words');
       expect(_phase(tester), ButtonPhase.on, reason: 'never locked');
       expect(_done(tester), 1, reason: 'counted');
 
@@ -224,6 +225,7 @@ void main() {
       replies.releaseAll();
       await s.settle(tester);
       expect(_button(tester), TalkCopy.readyToVote);
+      expect(_phase(tester), ButtonPhase.ready, reason: 'up again');
       expect(_done(tester), 0);
       expect(_bodies(s, '/ready/'), [
         {'ready': true, 'stage': me['stage'], 'asked': _asked},
@@ -601,6 +603,54 @@ void main() {
         await s.close(tester);
       },
     );
+
+    testWidgets('a server stamp half a second ahead: the clock is at 0 early, '
+        'and a vote is still given', (tester) async {
+      final me = recordedMe('me_voting_unpicked');
+      final server = _before(me, 0).subtract(const Duration(milliseconds: 400));
+      final ahead = serverNow(server.add(const Duration(milliseconds: 500)));
+      final s = await ShellSetup.pump(
+        tester,
+        me,
+        clock: server,
+        learned: _everything,
+        before: (s) => s.answerMe(me, now: ahead),
+      );
+      await s.settle(tester);
+      final sky = tester.widget<ClockBanner>(find.byType(ClockBanner));
+      expect(sky.countdown?.secondsNow, 0);
+
+      // At 0 the phone reads `/me/` until the stage changes, so each answer
+      // has the vote as the server holds it.
+      s.http.answerEach(
+        method: 'POST',
+        path: '/onuw/games/${s.gameId}/vote/',
+        answer: (request) {
+          final lock = (request.data as Map)['lock'] as bool;
+          s
+            ..answerPost(
+              '/vote/',
+              lock ? 'game/vote_locked' : 'game/vote_repicked',
+            )
+            ..answerMe(
+              recordedMe(lock ? 'me_voting_locked' : 'me_voting_picked'),
+              now: ahead,
+            );
+        },
+      );
+      await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
+      await s.settle(tester);
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      expect(_bodies(s, '/vote/').last, {
+        'target_player_id': sheet.cleo.id,
+        'lock': true,
+        'stage': me['stage'],
+        'asked': _asked,
+      });
+      _expectGivenTo(tester, sheet.cleo.name);
+      await s.close(tester);
+    });
 
     testWidgets('a given vote changes: another row lifts, "Change to {name}" '
         'moves the seal; to no one and back', (tester) async {

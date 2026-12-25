@@ -5,11 +5,22 @@ part of 'deck_screen.dart';
 // cards; and `showRoleSheet`, 03b: a card's details, which 02 opens too.
 // Part of deck_screen.dart.
 
+typedef _PlayersRead = ({
+  int? seats,
+  int present,
+  (int, int) range,
+  bool open,
+  ({int count, int most})? practice,
+  bool canSwitch,
+  bool canPractise,
+});
+
 /// How many players the game is for: a stepper over the server's range
 /// ([range]: never below who is here, never above what the table holds);
 /// below 3, "Any" (an open table), while [open] (the deck is automatic) and
-/// no more than 3 are here; at a number, who is here of it. A hold on the
-/// name switches practice players on or off ([onPracticeSwitch]); while on
+/// no more than 3 are here; under the name who is here, of the number once
+/// one is set (never a row of its own: the cards under it must not move).
+/// A hold on the name switches practice players on or off ([onPracticeSwitch]); while on
 /// ([practice]), a "Practice" stepper under it sets how many sit at the
 /// table, 0 to the most the server says may.
 class _Players extends StatelessWidget {
@@ -23,6 +34,19 @@ class _Players extends StatelessWidget {
     this.onPracticeSwitch,
     this.onPractice,
   });
+
+  static _PlayersRead read(DeckViewState page) => (
+    seats: page.lobby.table.seats,
+    present: page.lobby.seatedCount,
+    range: DeckViewState._seatsRange(page.lobby),
+    // "Any" never quietly drops a deck of the host's own.
+    open: page.lobby.table.autoDeck,
+    practice: page.lobby.practiceOn
+        ? (count: page.lobby.practiceCount, most: page.lobby.practiceLimit)
+        : null,
+    canSwitch: page.widget.onPracticeSwitch != null,
+    canPractise: page.widget.onPractice != null,
+  );
 
   final int? seats;
   final int present;
@@ -48,6 +72,9 @@ class _Players extends StatelessWidget {
         children: [
           LabelledStepper(
             label: DeckCopy.players,
+            caption: seats == null
+                ? DeckCopy.here.fill({'n': present})
+                : TableCopy.seated.fill({'d': present, 'n': seats}),
             style: skin.typography.title.copyWith(color: ground.text),
             onLabelLongPress: onPracticeSwitch,
             stepper: ValueStepper(
@@ -68,7 +95,6 @@ class _Players extends StatelessWidget {
               },
             ),
           ),
-          if (seats != null) SeatsLine(present: present, seats: seats),
           if (practice != null)
             LabelledStepper(
               label: DeckCopy.practice,
@@ -102,77 +128,148 @@ Words deckFixWords(int off) => off > 0
 
 /// The cards picked of the cards the deal needs, said in the player's words
 /// on one line in one face ("14 of 12 · Remove 2 cards", "10 of 11 · Add 1
-/// card", "11 of 11"), and a pip for each: one per card needed, filled for a
+/// card", "11 of 11 cards"), and a pip for each: one per card needed, filled for a
 /// card picked, empty for one still to add, and the cards over the need in the
 /// danger ink, so a deck too big reads at a glance. No gap between them: the
 /// count is what is said, the pips only show it.
+///
+/// As high whatever it says, and with [sign] beside it: it stands under the
+/// cards, and must not move them.
 class DeckCount extends StatelessWidget {
-  const DeckCount({super.key, required this.picked, required this.need});
+  const DeckCount({
+    super.key,
+    required this.picked,
+    required this.need,
+    this.sign,
+  });
 
   final int picked;
   final int need;
+
+  /// "Try again", when a change was not sent: in the pips' room, beside the
+  /// words. At large letters, where it has none, over them.
+  final Widget? sign;
+
+  static const _besideUpTo = 1.2;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    final slots = math.max(picked, need);
-    const size = Sizes.deckSlot;
-    Widget slot(int i) {
-      final filled = i < picked;
-      final ink = i >= need ? ground.dangerText : ground.text;
-      return SlotMark(
-        filled: filled,
-        size: size,
-        ink: ink,
-        outline: ground.outline,
+    final off = picked - need;
+    final count = DeckCopy.count.fill({'picked': picked, 'need': need});
+    final words = off == 0
+        ? count
+        : DeckCopy.countFix.fill({
+            'picked': picked,
+            'need': need,
+            'fix': deckFixWords(off),
+          });
+    final style = skin.typography.title.copyWith(
+      color: off == 0 ? ground.text : ground.dangerText,
+    );
+    Widget line(String text) => FitLine(
+      text,
+      alignment: AlignmentDirectional.centerStart,
+      style: style,
+    );
+    Widget said(List<Widget> children) => Semantics(
+      liveRegion: true,
+      label: words,
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: children.last is Wrap ? Space.xs : 0,
+          children: children,
+        ),
+      ),
+    );
+
+    final sign = this.sign;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Two lines of its words and no less than the sign: the room of one line
+    // and the pips, or of the words beside the sign.
+    Widget room(Widget child) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: PaperScrap.touchHeight),
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          Visibility.maintain(
+            visible: false,
+            child: ExcludeSemantics(child: Text('\n', style: style)),
+          ),
+          child,
+        ],
+      ),
+    );
+    if (sign != null && scaler.scale(1) < _besideUpTo) {
+      return room(
+        Row(
+          spacing: Space.sm,
+          children: [
+            // What to do has a line of its own.
+            Expanded(
+              child: said([line(count), if (off != 0) line(deckFixWords(off))]),
+            ),
+            sign,
+          ],
+        ),
       );
     }
-
-    final off = picked - need;
+    final slots = math.max(picked, need);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: Space.xs,
       children: [
-        Semantics(
-          liveRegion: true,
-          child: FitLine(
-            off == 0
-                ? DeckCopy.count.fill({'picked': picked, 'need': need})
-                : DeckCopy.countFix.fill({
-                    'picked': picked,
-                    'need': need,
-                    'fix': deckFixWords(off),
-                  }),
-            alignment: AlignmentDirectional.centerStart,
-            style: skin.typography.title.copyWith(
-              color: off == 0 ? ground.text : ground.dangerText,
+        ?sign,
+        room(
+          said([
+            line(words),
+            Wrap(
+              spacing: Space.xxs,
+              runSpacing: Space.xxs,
+              children: [
+                for (var i = 0; i < slots; i++)
+                  SlotMark(
+                    filled: i < picked,
+                    size: Sizes.deckSlot,
+                    ink: i >= need ? ground.dangerText : ground.text,
+                    outline: ground.outline,
+                  ),
+              ],
             ),
-          ),
-        ),
-        ExcludeSemantics(
-          child: Wrap(
-            spacing: Space.xxs,
-            runSpacing: Space.xxs,
-            children: [for (var i = 0; i < slots; i++) slot(i)],
-          ),
+          ]),
         ),
       ],
     );
   }
 }
 
+typedef _LengthRow = ({Length length, int seconds, (int, int) range});
+
 /// Every length the server has, each a row: its name and a stepper over its
 /// value, within the range the server takes now, in [Length] order; the
-/// Doppelganger's only while the deck holds one. The rows stay even: every
+/// Doppelganger's from the first one in the deck on, until the page is left (a
+/// row that went with the card moved the cards at the end of the page). The
+/// rows stay even: every
 /// stepper as wide as the widest value any row can show (each row's own
 /// range, not the most any length could be), so the glyphs line up, and
 /// every name beside its stepper, or every name over it. A server that
 /// sends no lengths: none.
 class _Lengths extends StatelessWidget {
-  const _Lengths({required this.lobby, required this.onLength});
+  const _Lengths({required this.rows, required this.onLength});
 
-  final LobbyState lobby;
+  static List<_LengthRow> read(DeckViewState page) {
+    final lobby = page.lobby;
+    return [
+      for (final length in Length.values)
+        if (length != Length.doppelganger || page._doppelganger)
+          if (lobby.secondsOf(length) case final seconds?)
+            (length: length, seconds: seconds, range: lobby.rangeOf(length)),
+    ];
+  }
+
+  final List<_LengthRow> rows;
   final void Function(Length length, int seconds) onLength;
 
   /// The widest text a length shows anywhere in its range (by characters:
@@ -191,36 +288,17 @@ class _Lengths extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    final doppelganger = lobby.tableCards.containsKey(RoleId.doppelganger);
-    final shown = [
-      for (final length in Length.values)
-        if (length != Length.doppelganger || doppelganger)
-          if (lobby.secondsOf(length) case final seconds?) (length, seconds),
-    ];
-    if (shown.isEmpty) return const SizedBox.shrink();
+    if (this.rows.isEmpty) return const SizedBox.shrink();
     final style = skin.typography.action;
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    }
+    double width(String text) => SetWords.of(context, text, style).width;
 
     var widest = '';
-    for (final (length, _) in shown) {
-      final (least, most) = lobby.rangeOf(length);
+    for (final (:length, seconds: _, range: (least, most)) in this.rows) {
       final own = _widest(length, least, most);
       if (width(own) > width(widest)) widest = own;
     }
     final rows = [
-      for (final (length, seconds) in shown)
-        _row(length, seconds, widest, style, ground.text),
+      for (final row in this.rows) _row(row, widest, style, ground.text),
     ];
     return OutlinePanel(
       child: LayoutBuilder(
@@ -248,13 +326,12 @@ class _Lengths extends StatelessWidget {
   }
 
   LabelledStepper _row(
-    Length length,
-    int seconds,
+    _LengthRow row,
     String widest,
     TextStyle type,
     Color ink,
   ) {
-    final (least, most) = lobby.rangeOf(length);
+    final (:length, :seconds, range: (least, most)) = row;
     return LabelledStepper(
       label: lengthLabel(length),
       caption: lengthCaption(length),
@@ -299,40 +376,32 @@ class _Chips extends StatelessWidget {
   );
 }
 
-/// Every role, face up, lit with its count when in [deck]: a tap puts one
+/// Every role, face up, lit with its count when in the deck: a tap puts one
 /// in, a lit card's minus takes one out, a hold reads it. Three across, or
 /// two where three would set a name ("Doppelganger") under the 14 px
 /// caption floor (a 320-wide phone, large text).
 class _Grid extends StatelessWidget {
-  const _Grid({
-    required this.deck,
-    required this.onAdd,
-    required this.onRemove,
-  });
+  const _Grid({required this.onAdd, required this.onRemove});
 
-  final Map<RoleId, int> deck;
   final ValueChanged<RoleId> onAdd;
   final ValueChanged<RoleId> onRemove;
 
   static const _gap = Space.md;
 
+  /// The deck at the moment of a hold: a card is drawn again only when its own
+  /// count changes, so the deck it was drawn with may be an old one.
+  static Map<RoleId, int> _deckNow(BuildContext context) => context
+      .getInheritedWidgetOfExactType<_PageScope>()!
+      .state
+      .lobby
+      .tableCards;
+
   /// The widest role name as the grid sets it.
-  static double _widestName(BuildContext context) {
-    final style = context.skin.typography.badge;
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final role in deckOrder) {
-      final painter = TextPainter(
-        text: TextSpan(text: role.displayName, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
-  }
+  static double _widestName(BuildContext context) => SetWords.widestOf(
+    context,
+    deckOrder.map((role) => role.displayName),
+    context.skin.typography.badge,
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -348,16 +417,23 @@ class _Grid extends StatelessWidget {
         childAspectRatio: RoleCard.gridCellAspect,
         children: [
           for (final role in deckOrder)
-            RoleCard(
-              role: role,
-              count: deck[role] ?? 0,
-              lit: (deck[role] ?? 0) > 0,
-              onTap: () => onAdd(role),
-              // From this widget's own context: under the page's frame, so the
-              // sheet is lit and dressed as the page is.
-              onLongPress: () => unawaited(showRoleSheet(context, role)),
-              onRemove: () => onRemove(role),
-              removeLabel: SpokenCopy.takeOut.fill({'role': role.displayName}),
+            _Part(
+              read: (page) => page.lobby.tableCards[role] ?? 0,
+              build: (context, count) => RoleCard(
+                role: role,
+                count: count,
+                lit: count > 0,
+                onTap: () => onAdd(role),
+                // From this widget's own context: under the page's frame, so
+                // the sheet is lit and dressed as the page is.
+                onLongPress: () => unawaited(
+                  showRoleSheet(context, role, deck: _deckNow(context)),
+                ),
+                onRemove: () => onRemove(role),
+                removeLabel: SpokenCopy.takeOut.fill({
+                  'role': role.displayName,
+                }),
+              ),
             ),
         ],
       );
@@ -366,19 +442,24 @@ class _Grid extends StatelessWidget {
 }
 
 /// 03b: the role text over the screen it was held on, and "Close" (never
-/// beside an action that changes the deck).
-Future<void> showRoleSheet(BuildContext context, RoleId role) =>
-    showSkinSheet<void>(
-      context,
-      builder: (sheet) => SheetScaffold(
-        actions: [
-          const Spacer(),
-          // Quiet: the screen under the sheet keeps the one amber.
-          SheetClose(
-            label: RoleSheetCopy.close,
-            onPressed: () => Navigator.of(sheet).pop(),
-          ),
-        ],
-        child: RoleSheetBody(role),
+/// beside an action that changes the deck). It says what the card will say in
+/// a game with [deck]; a role not in it yet is read as if it were added.
+Future<void> showRoleSheet(
+  BuildContext context,
+  RoleId role, {
+  required Map<RoleId, int> deck,
+}) => showSkinSheet<void>(
+  context,
+  builder: (sheet) => SheetScaffold.sized(
+    actions: [
+      const Spacer(),
+      // Quiet: the screen under the sheet keeps the one amber.
+      SheetClose(
+        label: RoleSheetCopy.close,
+        onPressed: () => Navigator.of(sheet).pop(),
       ),
-    );
+    ],
+    builder: (room) =>
+        RoleSheetBody(role, inGame: {...deck.keys, role}, room: room),
+  ),
+);

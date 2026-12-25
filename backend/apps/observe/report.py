@@ -16,13 +16,16 @@ started nothing, which have no times.
 ``by`` splits the same window per build (``commit``), renderer (``env.renderer``, or
 ``unknown`` for a build that sent none), phone, and, when a summary sent them, ``isolated`` and ``fallback``:
 each group holds the blocks of ``taps``, ``screens``, ``changes``,
-``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
+``uncaused``, ``requests``, ``failed``, ``lost_taps``, ``errors``, ``cold``, ``stalls`` and ``restarts`` over its own summaries.
 The totals above it are unchanged.
 
 ``stalls``: of the summaries that sent stalls (``measured``), how many had a task or a
 frame of a second or more (``with_any``), their totals and the ``worst`` (ms; None when
 none measured). ``restarts``: how many summaries came after a page that died, was
 reloaded or was discarded mid-game. Neither splits a group.
+
+``errors``: how often the app itself broke, per screen and kind, the most first, and
+how many summaries had any (``summaries_with_any``).
 """
 
 from __future__ import annotations
@@ -137,6 +140,22 @@ def _tallies(rows: list[Any], part: str, names: Iterable[str]) -> dict[str, Any]
     return {"summaries_with_any": with_any, "by": dict(ordered)}
 
 
+def _errors(rows: list[Any], most: int) -> dict[str, Any]:
+    totals: dict[tuple[str, str], int] = defaultdict(int)
+    with_any = 0
+    for row in rows:
+        screens = row.body.get("errors") or {}
+        with_any += 1 if screens else 0
+        for screen, kinds in screens.items():
+            for kind, n in kinds.items():
+                totals[(screen, kind)] += n
+    ordered = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))
+    return {
+        "summaries_with_any": with_any,
+        "by": [{"screen": s, "kind": k, "n": n} for (s, k), n in ordered[:most]],
+    }
+
+
 def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
     """The tap, screen, change, request and cold blocks over ``rows`` alone."""
     taps: dict[tuple[str, str], dict[str, Any]] = {}
@@ -238,6 +257,7 @@ def _parts(rows: list[Any], most: int, latest: int) -> dict[str, Any]:
         "cold": {**cold_counts, "latest": cold_latest},
         "failed": _tallies(rows, "failed", FAILED_COUNTS),
         "lost_taps": _tallies(rows, "lost_taps", LOST_COUNTS),
+        "errors": _errors(rows, most),
         "stalls": _stalls(rows),
         "restarts": _restarts(rows),
     }

@@ -77,6 +77,23 @@ const _sites = [
         'never under the reading floor)',
   ),
   _Site(
+    'design_system/board/board_type.dart',
+    'fontSize: size,',
+    'BoardType: a role at the size the painted board measured for its papers',
+  ),
+  _Site(
+    'design_system/board/board_sign.dart',
+    'return FittedBox(',
+    'the board clock\'s figure scaled down to its paper, as ClockFigure\'s',
+  ),
+  _Site(
+    'design_system/board/board_card.dart',
+    'child: FittedBox(',
+    'the open card\'s words where even the role\'s own size is too long for the '
+        'paper: whole and smaller, never cut (board_card_test.dart holds every '
+        'recorded turn over the reading floor)',
+  ),
+  _Site(
     'design_system/primitives/clock_banner.dart',
     'style: TextStyle(fontSize: size * unitShare),',
     'the clock\'s unit ("s") drawn at a share of its number',
@@ -115,6 +132,31 @@ const _sites = [
     'features/game/presentation/end/end_own_line.dart',
     ').copyWith(textScaler: TextScaler.linear(scaler.scale(1) * line.share)),',
     'the end board\'s own line set smaller until it fits one line, floor kept',
+  ),
+  _Site(
+    'design_system/faces/role_steps_card.dart',
+    ').copyWith(textScaler: TextScaler.linear(plan.scale)),',
+    'a role card drawn at the text size its plan was measured at',
+  ),
+  _Site(
+    'design_system/faces/role_steps_card.dart',
+    'fontSize: style.fontSize! * size,',
+    'a role\'s or a player\'s long name set smaller until it stands whole',
+  ),
+  _Site(
+    'design_system/faces/role_steps_planner.dart',
+    'scaler: TextScaler.linear(scale * size),',
+    'the role card measuring words at a candidate size',
+  ),
+  _Site(
+    'design_system/faces/step_pictures.dart',
+    'child: FittedBox(',
+    'a name scaled down to the width of its little card, never cut',
+  ),
+  _Site(
+    'design_system/faces/step_places.dart',
+    'least => type.nameSmall.copyWith(fontSize: ReadingFloor.caption),',
+    'the strip over a little card at the reading floor on a small phone',
   ),
 ];
 

@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/debug/debug_models.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
+import 'package:midnight_village/design_system/night/night_card.dart';
 import 'package:midnight_village/design_system/night/night_story_view.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
@@ -11,6 +13,7 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
+import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
 
 import 'end_of_game.dart';
@@ -180,13 +183,13 @@ class Phone {
     for (final ready in [true, false, true]) {
       await tapButton(
         until: () =>
-            button.label ==
-            (ready
-                ? CommonCopy.progress.fill({
-                    'd': 1,
-                    'n': t.table.players.length,
-                  })
-                : TalkCopy.readyToVote),
+            button.label == TalkCopy.readyToVote &&
+            button.phase == (ready ? ButtonPhase.on : ButtonPhase.ready) &&
+            button.detail ==
+                CommonCopy.progress.fill({
+                  'd': ready ? 1 : 0,
+                  'n': t.table.players.length,
+                }),
       );
       await api(
         () => pollUntil(
@@ -264,7 +267,7 @@ class Phone {
   // ---------------------------------------------------------------------------
 
   bool shows<T extends Widget>() => find.byType(T).evaluate().isNotEmpty;
-  bool text(String t) => find.text(t).evaluate().isNotEmpty;
+  bool text(String t) => find.text(t, findRichText: true).evaluate().isNotEmpty;
 
   NightBoard get board => tester.widget<NightBoard>(find.byType(NightBoard));
   PrimaryButton get button =>
@@ -349,8 +352,9 @@ class Phone {
       tester.widget<NightScreen>(find.byType(NightScreen)).kept != null;
 
   /// [rest] (the rest of the table, through the API) ends the window. When
-  /// the phone's Choose [broughtAResult], it is up by itself, and the board
-  /// stays, the result still up, until the player touches it away.
+  /// the phone's Choose [broughtAResult], it is up by itself: inside the night
+  /// the board stays with it until the player touches it away; the talk comes
+  /// under it, and a touch there puts it into My night.
   Future<void> tableMovesOn(
     Future<void> Function() rest, {
     required bool broughtAResult,
@@ -358,11 +362,38 @@ class Phone {
     if (!broughtAResult) return api(rest);
     await ui.pumpUntil(() => resultUp, reason: 'the result, up by itself');
     await api(rest);
-    await ui.pumpUntil(() => boardKept, reason: 'the board kept at dawn');
+    await ui.pumpUntil(
+      () => boardKept || shows<TalkScreen>(),
+      reason: 'the table has moved on',
+    );
     expect(resultUp, isTrue, reason: 'the result stays until touched');
-    await shoot('kept-at-dawn');
-    await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
+    await shoot('result-stays');
+    if (boardKept) {
+      await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
+      return tester.pump();
+    }
+    // A touch counts once the talk has stood a moment.
+    await tester.pump(Motion.dawn);
+    await tester.pump(NightCardOver.firstMoment);
     await tester.pump();
+    await tester.tapAt(tester.getCenter(find.byType(HeldFace)));
+    await ui.pumpUntil(() => !resultUp, reason: 'the card in My night');
+  }
+
+  /// A sleeper's board in window 2 asks once who is with them: the look shows
+  /// their own card, and a touch covers it.
+  Future<void> looksWhoIsWithThem() async {
+    expect(button.label, TalkCopy.myNight);
+    await tester.tap(find.byType(PrimaryButton).last);
+    await ui.pumpUntil(
+      () => find.byType(HeldFace).evaluate().isNotEmpty,
+      reason: 'the own card, open',
+    );
+    await shoot('who-is-with-you');
+    await tester.tapAt(tester.getCenter(find.byType(UntilTouched).first));
+    await ui.pumpUntil(() => !resultUp, reason: 'the own card, covered');
+    await tester.pump();
+    expect(button.label, NightCopy.nothingToDo);
   }
 
   /// The screen's primary button (it sends a request: a real-zone tap).

@@ -85,19 +85,25 @@ The release tools' tests judge from a clone that holds only what a real one woul
 The live watch's test reads the real `tool/deployed_check.py`, so a failure it words differently is still named, with each word `tool/deployed_deep.py` may add.
 Each step's line in the log ends with its seconds; what the watch is handed does not carry them.
 
+**A hold behind a switch.** `test_tap_hold_parts.py` wants every hold in the app touched by `just tap-hold`, also one that only a build
+with a switch on shows: its part in `tool/tap_hold/parts.py` names the switch, and `tool/tap_hold/run.sh` plays a second game on such a build. It releases nothing.
+
 **Who runs a background job.** Ask `holder` in `tool/job_run.py`, never the lock file: a run writes its name just
 after it takes the lock, and `holder` waits for it.
 
 **A rule holds per change.** Two pull requests can each pass a check that reads the whole tree and fail it once
 both are merged. So a rule compares a change with the branch it was built on, never as it is now
 (`tool/change_base.py`), and fails only for what that change did. What cannot be made so (two changes that break each other's code) is caught by the
-branch's own run after each merge, and on main said in one issue, "main is red" (`tool/main_red.py`).
+branch's own run after a merge, which main skips only when these files already passed (`tool/main_round.py`;
+a skip is no pass), and said in one issue, "main is red" (`tool/main_red.py`).
 
 **A release may trust checks that already ran, never its own word.** What lets a merge go live before main
 repeats its checks (`tool/live_proof.py`) reads GitHub's runs, not a claim, and a change to what
 checks, builds or releases the game always waits for main: it could vouch for itself.
 Tools may still be joined and checked once, but never what the required checks or the release
-run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/train.py`) to it.
+run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/protected.py`) to it.
+A tool none of them runs (filming, timing), a known test of one, a backend test set-up (conftest) and the app's `pubspec` files may ride with
+players' changes: every required check still runs on the exact files. `tool/protected.py` answers this for both.
 A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check

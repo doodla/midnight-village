@@ -10,6 +10,7 @@ import 'package:midnight_village/core/websocket/reconnecting_websocket.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
+import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -46,7 +47,10 @@ LobbyState _testLobbyState({
 );
 
 void main() {
-  setUpAll(() => registerFallbackValue(Door.forTest()));
+  setUpAll(() {
+    registerFallbackValue(Door.forTest());
+    registerFallbackValue(const MeantFor.unknownGame());
+  });
   late MockLobbyService mockService;
   late MockWebSocketChannel mockWebSocket;
   late ProviderContainer container;
@@ -275,13 +279,23 @@ void main() {
         await container.read(lobbyProvider('ABC123').future);
 
         when(
-          () => mockService.leaveLobby(any(), 'ABC123'),
+          () => mockService.leaveLobby(
+            any(),
+            'ABC123',
+            meant: any(named: 'meant'),
+          ),
         ).thenAnswer((_) async {});
 
         final notifier = container.read(lobbyProvider('ABC123').notifier);
         await notifier.leave();
 
-        verify(() => mockService.leaveLobby(any(), 'ABC123')).called(1);
+        verify(
+          () => mockService.leaveLobby(
+            any(),
+            'ABC123',
+            meant: any(named: 'meant'),
+          ),
+        ).called(1);
       });
 
       test('a deck chip shows at once, before the answer, and the answer is '

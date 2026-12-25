@@ -258,8 +258,8 @@ class TheScriptNamesItsMoments(unittest.TestCase):
     def test_the_list_comes_from_the_script_and_holds_every_timed_moment(self):
         names = [m["name"] for m in script.names(1) if m["kind"] in script.TIMED]
         self.assertIn(HOLD, names)
-        self.assertIn(f"g1 Drunk: {script.AWAY}", names)
-        self.assertEqual(sum(1 for m in script.names(1) if m["kind"] == "tap"), 16)
+        self.assertIn("g1 Drunk: night Swap", names)
+        self.assertEqual(sum(1 for m in script.names(1) if m["kind"] == "tap"), 15)
 
     def test_a_part_of_a_name_picks_its_moments_and_the_games_they_need(self):
         chosen, games = script.pick("hold the card", 1)

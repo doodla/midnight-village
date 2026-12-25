@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/feel/sounds.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/sealed_note.dart';
@@ -13,6 +14,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_choice.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/features/game/presentation/shell/waits.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,11 +89,21 @@ Future<void> pumpYourCardHeld(WidgetTester tester) async {
 Future<void> pumpYourCardHeldMinion(WidgetTester tester) =>
     pumpYourCardHeldAs(tester, 'Minion');
 
-/// 04 held on the phone of whoever was dealt [role] (game 9's deal; a value
-/// changed), for the roles whose art or words are the widest cases.
-Future<void> pumpYourCardHeldAs(WidgetTester tester, String role) async {
+/// 04 held on the phone of whoever was dealt [role] (game 9's deal, its deck
+/// with that role in it and [without] another; values changed).
+Future<void> pumpYourCardHeldAs(
+  WidgetTester tester,
+  String role, {
+  String? without,
+}) async {
   final me = sheet.recordedMe('me_auto_deck_9');
   (me['your_role'] as Map<String, dynamic>)['original_role'] = role;
+  final deck = (me['roles_in_game'] as List).cast<Map<String, dynamic>>();
+  me['roles_in_game'] = [
+    for (final one in deck)
+      if (one['role'] != without) one,
+    if (!deck.any((one) => one['role'] == role)) {'role': role, 'count': 1},
+  ];
   await _shell(tester, me, learned: const {});
   await holdDown(tester, find.byType(FaceDownCard));
 }
@@ -167,9 +179,30 @@ Future<ShellSetup> pumpNightBoard(
 );
 
 /// 06 on a phone with nothing to choose (Esme, the Villager): the village
-/// sleeps, "Nothing to do" quiet in the button's place.
+/// sleeps, and is asked once to look at their own card.
 Future<void> pumpNightSleeper(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_choose_prompt_villager'));
+
+/// 06 on every other phone while the Doppelganger looks.
+Future<void> pumpNightNotYet(WidgetTester tester) =>
+    _shell(tester, sheet.recordedMe('me_choose_prompt_window1_sleeper'));
+
+/// The same, their card held.
+Future<void> pumpNightSleeperHeld(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  await _holdYou(tester);
+}
+
+/// The same, once they have looked: "Nothing to do" in the button's place.
+Future<void> pumpNightSleeperLooked(WidgetTester tester) async {
+  await pumpNightSleeper(tester);
+  final you = find.byType(OwnNightCard);
+  if (you.evaluate().isEmpty) return;
+  final finger = await holdDown(tester, you);
+  await finger.up();
+  await tester.pump();
+  await tester.pump();
+}
 
 /// 06 with Cleo picked: "See Cleo".
 Future<ShellSetup> pumpNightPicked(WidgetTester tester) async {
@@ -247,9 +280,9 @@ Future<void> pumpNightChosenSeen(
 
 /// 06 on the phone of a role told its team when it woke (#341: a Werewolf
 /// of a pack, the Minion, a Mason; game 8; the lone Werewolf, game 7), "You"
-/// held: the team as the end board's cards, "You" first (a Minion's own small
-/// under them).
-/// [long]: ten at the table, the team's names as long as the server allows.
+/// held: her role's card, the team in its picture, a named card each.
+/// [long]: ten at the table, the team's names as long as the server allows, or
+/// as [names] has them.
 /// [only]: so many are told of (a value changed); 0: a lone Mason, a Minion
 /// with no Werewolves. [copied]: a Doppelganger copied her way onto it: three
 /// Werewolves or Masons in all, the most there can be.
@@ -259,16 +292,20 @@ Future<void> pumpNightTeamHeld(
   bool long = false,
   int? only,
   bool copied = false,
+  Map<String, String>? names,
 }) async {
   final me = sheet.recordedMe(recordedPrompt);
-  if (long) sheet.tableOf(me, add: 1, rename: _longTeam);
+  final renamed = {if (long) ..._longTeam, ...?names};
+  if (renamed.isNotEmpty) {
+    sheet.tableOf(me, add: long ? 1 : 0, rename: renamed);
+  }
   sheet.teamTold(
     me,
     (told) => [
       for (final name in (copied ? sheet.withDoppelganger(told) : told).take(
         only ?? told.length + 1,
       ))
-        long ? _longTeam[name] ?? name : name,
+        renamed[name] ?? name,
     ],
   );
   await _shell(tester, me);
@@ -285,6 +322,18 @@ Future<void> _holdYou(WidgetTester tester) async {
   if (you.evaluate().isEmpty) return;
   await holdDown(tester, you);
 }
+
+/// Game 8's team with names of ten letters, and of fourteen.
+const tenLetterTeam = {
+  'Ana': 'Maximilian',
+  'Cleo': 'Clementine',
+  'Ida': 'Bernadette',
+};
+const fourteenLetterTeam = {
+  'Ana': 'Alexandra Wood',
+  'Cleo': 'Theodora Black',
+  'Ida': 'Bartholomew K.',
+};
 
 /// Game 8's long names, the team's at the server's 20 characters.
 final _longTeam = {
@@ -406,6 +455,22 @@ Future<void> pumpTalkDoppelgangerHeld(WidgetTester tester) async {
 /// ready.
 Future<void> pumpTalkReady(WidgetTester tester) =>
     _shell(tester, sheet.recordedMe('me_talk_ready'));
+
+/// The same with the keyboard's focus on the pressed Ready.
+Future<void> pumpTalkReadyFocused(WidgetTester tester) async {
+  await pumpTalkReady(tester);
+  Focus.of(
+    tester.element(
+      find.descendant(
+        of: find.byType(PrimaryButton),
+        matching: find.byType(InkWell),
+      ),
+    ),
+  ).requestFocus();
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(Motion.quick);
+}
 
 /// 08 with everyone else ready to vote: only this phone's tag raised.
 Future<void> pumpTalkYouLast(WidgetTester tester) => pumpTalkAt(

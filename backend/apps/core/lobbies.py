@@ -11,7 +11,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from apps.core import games, presence, tokens
+from apps.core import after_game, games, presence, tokens
 from apps.core.effects import send_after_commit
 from apps.core.models import Lobby, LobbyMember
 
@@ -212,15 +212,19 @@ def ensure_tokens(lobby: Lobby, members: list[LobbyMember]) -> None:
 
 
 class PlayAgainError(Exception):
-    """Play again refused. ``status_code`` is the HTTP status to answer with."""
+    """Play again refused. ``status_code`` is the HTTP status to answer with, ``code``
+    the machine's word for why, where there is one."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(self, status_code: int, detail: str, code: str | None = None) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+        self.code = code
 
 
-def play_again(code: str, user_id: int) -> dict[str, Any]:
+def play_again(
+    code: str, user_id: int, after: after_game.AfterGame | None = None
+) -> dict[str, Any]:
     """Reopen a lobby whose game has finished, for the host to deal again.
 
     Keeps the members and the lobby's settings (the deck); sets the lobby back
@@ -230,8 +234,9 @@ def play_again(code: str, user_id: int) -> dict[str, Any]:
     one (``told_body``, the same as the ``lobby_update``), or for a repeated
     request while the lobby is already waiting, a plain read (no bump).
 
-    Raises PlayAgainError: 404 unknown lobby, 403 not the host, 409 the lobby's
-    newest game is not finished.
+    Raises PlayAgainError: 404 unknown lobby, 403 not the host, 409 ``game_dealt``
+    the table dealt since the tap (``after``), 409 the lobby's newest game is not
+    finished.
     """
     from apps.core.serializers import LobbySerializer
 
@@ -242,6 +247,8 @@ def play_again(code: str, user_id: int) -> dict[str, Any]:
             raise PlayAgainError(404, "Lobby not found.") from None
         if not lobby.is_host(user_id):
             raise PlayAgainError(403, "Only the host can start another game.")
+        if after is not None and after.dealt_since(lobby, user_id):
+            raise PlayAgainError(409, after_game.DEALT_DETAIL, after_game.DEALT_CODE)
         hooks = games.hooks_for(lobby)
         if not hooks.newest_game_finished(lobby):
             raise PlayAgainError(409, "The game is not finished yet.")

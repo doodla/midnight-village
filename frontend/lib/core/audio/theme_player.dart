@@ -6,9 +6,13 @@ import 'sound_set.dart';
 
 /// The theme's part of [SoundEngine]: its voices and its decoded variants.
 ///
-/// The music has a clock of its own: the audio time [_t0] its first variant
-/// started. Every variant is the same length, so a switch starts the new one
-/// at the place the old one has reached and the two crossfade in phase.
+/// The music never begins, it goes on: it starts at the place the phone's
+/// clock names ([AudioBackend.wallClock]), so no game opens with the same bars
+/// as the last, and a phone that comes late starts where the others are. While
+/// it sounds it keeps the audio clock ([_t0]: when it was at 0). Every variant
+/// is the same length, so a switch starts the new one at the place the old one
+/// has reached and the two crossfade in phase. Only a heart ([Tone.pulse]) has
+/// a place of its own: the file's first beat, a firm one (some are far weaker).
 ///
 /// Memory is bounded: at most [keptVariants] variants are decoded at once
 /// (a 60 s stereo variant is about 20 MB decoded), counting the one being
@@ -51,6 +55,9 @@ class ThemePlayer {
   /// The variant a stage asked for.
   ThemeVariant? wanted;
 
+  /// How far into its beat [wanted] is joined, asked as it starts.
+  Duration Function()? into;
+
   Voice? _current;
   final _outgoing = <(Voice, double)>[];
   double? _t0;
@@ -70,6 +77,12 @@ class ThemePlayer {
 
   ThemeVariant? get playing => _current?.variant;
 
+  /// Whether [variant] is decoded: asked for, it starts now.
+  bool holds(ThemeVariant variant) {
+    final file = _set.theme[variant];
+    return file != null && _held.containsKey(_pathOf(file));
+  }
+
   /// Voices sounding now, the fading ones included (at most two).
   int get voices {
     final now = _backend.now;
@@ -85,7 +98,8 @@ class ThemePlayer {
     _prune();
     final wanted = this.wanted;
     if (wanted == null) {
-      stop(SoundTiming.seconds(SoundTiming.themeOut));
+      final leave = _set.theme[_current?.variant]?.tone.leave;
+      stop(SoundTiming.seconds(leave ?? SoundTiming.themeOut));
       return;
     }
     if (_current?.variant == wanted) return;
@@ -105,7 +119,8 @@ class ThemePlayer {
   void _switchTo(Clip clip, ThemeVariant variant, SoundFile file) {
     final old = _current;
     final fade = SoundTiming.seconds(
-      old == null ? SoundTiming.themeIn : SoundTiming.crossfade,
+      file.tone.turn ??
+          (old == null ? SoundTiming.themeIn : SoundTiming.crossfade),
     );
     if (old != null) _cutOutgoing();
     // The start is scheduled from the clock read at the moment of the call,
@@ -119,16 +134,30 @@ class ThemePlayer {
       _backend.baseLatency,
     );
     final at = _backend.now + lead;
-    final t0 = _t0 ??= at;
+    final t0 = _t0 ??= at - _backend.wallClock;
     _current = _backend.loop(
       clip,
       variant,
       at: at,
-      offset: loopPosition(at - t0, clip.seconds, file.loop),
+      offset: loopPosition(
+        file.tone.pulse == null ? at - t0 : file.loop?.start ?? 0,
+        clip.seconds,
+        file.loop,
+      ),
       fadeIn: fade,
       points: file.loop,
+      tone: file.tone,
+      into: math.max(0, SoundTiming.seconds(into?.call() ?? Duration.zero)),
     );
-    if (old != null) _fadeOut(old, fade, at: at);
+    if (old == null) return;
+    if (!_audible()) return _backend.fadeOut(old, 0);
+    // One that leaves fast (a heart) does, whatever comes after it.
+    final leave = _set.theme[old.variant]?.tone.leave;
+    _fadeOut(
+      old,
+      leave == null ? fade : math.min(fade, SoundTiming.seconds(leave)),
+      at: at,
+    );
   }
 
   /// Muted: out over [fade] seconds, and what was decoded let go of.
@@ -147,16 +176,16 @@ class ThemePlayer {
     }
   }
 
-  /// The theme out over [fade] seconds; the next variant starts afresh.
-  /// Nothing playing: nothing to do (a voice already fading out is left
-  /// to end, never cut by a second ask).
-  void stop(double fade) {
+  /// The theme out over [fade] seconds; the next variant starts where the
+  /// phone's clock has brought the tune. Nothing playing: nothing to do (a
+  /// voice already fading out is left to end, never cut by a second ask).
+  void stop(double fade, {bool falls = false}) {
     final old = _current;
     _t0 = null;
     if (old == null) return;
     _cutOutgoing();
     _current = null;
-    if (_audible()) return _fadeOut(old, fade);
+    if (_audible()) return _fadeOut(old, fade, falls: falls);
     _backend.fadeOut(old, 0);
     _evict();
   }
@@ -180,10 +209,16 @@ class ThemePlayer {
     _held.clear();
   }
 
-  void _fadeOut(Voice voice, double fade, {double? at}) {
+  void _fadeOut(Voice voice, double fade, {double? at, bool falls = false}) {
     final from = at ?? _backend.now;
     _outgoing.add((voice, from + fade));
-    _backend.fadeOut(voice, fade, at: at, ended: () => _ended(voice));
+    _backend.fadeOut(
+      voice,
+      fade,
+      at: at,
+      falls: falls,
+      ended: () => _ended(voice),
+    );
   }
 
   /// Keeps at most two voices: a variant still fading out when a third is

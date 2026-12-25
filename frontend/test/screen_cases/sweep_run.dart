@@ -57,14 +57,10 @@ ScreenRule _ownCardDrawn(String id) =>
 
 /// The catalogue's night board states (screen 06), each at its own text
 /// size: a finger holds the own card on each (`ownCardProblems`), on a
-/// fresh pump at every phone size. A board kept past its turn leaves at the
-/// first touch (`ScreenEntry.leavesAtTouch`): it has no own card to hold after.
+/// fresh pump at every phone size.
 List<ScreenEntry> touchedEntries() => [
   for (final entry in screenCatalogue)
-    if (entry.build != null &&
-        entry.id.startsWith('06-') &&
-        !entry.leavesAtTouch)
-      entry,
+    if (entry.build != null && entry.id.startsWith('06-')) entry,
 ];
 
 /// The `main` of part [shard] (1 to [parts]); one part is the whole sweep

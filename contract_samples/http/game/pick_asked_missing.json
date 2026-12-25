@@ -1,0 +1,4 @@
+{
+  "detail": "asked is required (when the phone was tapped).",
+  "code": "bad_request"
+}
