@@ -334,7 +334,8 @@ def run_steps(
     files changed) or `publish` (which saves the state and says why it must stop, or "")
     stops it. `progress` saves what a running step printed (its first failing line at once).
     Each step's `at` is when it began. A step marked `github` is not run: `ask(state)`,
-    called while the others run and then until none is left, records its result
+    called while the others run and then until none is left (or the pull request is a
+    draft: GitHub has no answer then), records its result
     (tool/handover_github.py)."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
@@ -390,7 +391,8 @@ def run_steps(
                     break
             found = following()
             if found is None:
-                if not state.get("pull") or not any(
+                asked = state.get("pull") and not state.get("draft")
+                if not asked or not any(
                     s.get("github") and s["status"] == WAITING for s in steps
                 ):
                     break

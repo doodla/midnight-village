@@ -20,12 +20,14 @@ from types import SimpleNamespace
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import github_checks  # noqa: E402
 import handover_file  # noqa: E402
 import handover_github as github  # noqa: E402
 import handover_run  # noqa: E402
 import piece_check  # noqa: E402
 import promote_live  # noqa: E402
 from live_proof import Doubt, Proof  # noqa: E402
+from release_repo import UNFILLED  # noqa: E402
 from test_handover_run import PY, Tip  # noqa: E402
 
 HEAD = subprocess.run(
@@ -65,7 +67,7 @@ def run(number, path, **other):
 def pull(number, state="open", base="main", head=HEAD):
     return {
         "number": number,
-        "draft": True,
+        "draft": False,
         "state": state,
         "base": {"ref": base},
         "head": {"sha": head},
@@ -78,7 +80,7 @@ class FakeGitHub:
         self.runs = [run(1, BACKEND), run(2, FLUTTER)]
         self.jobs = {
             1: [
-                job("Backend checks and tests"),
+                job("Backend tests"),
                 job("Backend privacy cases"),
                 job("Backend Checks"),
             ],
@@ -200,7 +202,7 @@ class OnlyAGreenPasses(Asked):
                 step = self.step()
                 self.assertFalse(self.ask(self.state))
                 self.assertTrue(self.later(github.SILENT))
-                self.fails(step, "no run on this commit")
+                self.fails(step, "no full run on this commit")
 
     def test_a_newer_run_still_going_is_waited_for_not_the_older_green(self):
         self.hub.runs.append(run(3, BACKEND, status="in_progress", conclusion=None))
@@ -208,6 +210,20 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertIn("github", step)
+
+    def test_a_drafts_run_is_no_answer_and_the_full_one_after_it_is(self):
+        sum_ = job("Backend Checks", conclusion="failure")
+        sum_["steps"] = [{"name": github_checks.DRAFT_STEP, "conclusion": "failure"}]
+        left_out = job(f"Backend tests{UNFILLED}", conclusion="skipped")
+        self.hub.runs[0].update(conclusion="failure", run_attempt=1)
+        self.hub.jobs[1] = [left_out, job("Backend privacy cases"), sum_]
+        step = self.step()
+        self.assertFalse(self.ask(self.state))
+        self.assertEqual(step["status"], handover_file.WAITING)
+        self.hub.runs.append(run(3, BACKEND))
+        self.hub.jobs[3] = [job("Backend Checks")]
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
 
     def test_a_second_pull_request_opened_while_waiting_takes_the_pass_away(self):
         self.hub.pulls = [pull(7), pull(8, base="spec/x")]
@@ -278,7 +294,7 @@ class TheWaitEnds(Asked):
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
-        self.fails(step, "no run on this commit")
+        self.fails(step, "no full run on this commit")
 
     def test_no_answer_fails_and_one_lost_answer_does_not(self):
         self.hub.down = True
@@ -305,12 +321,34 @@ class TheWaitEnds(Asked):
 
     def test_a_check_still_running_long_past_the_usual_fails(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
-        self.hub.jobs[1] = [job("Backend checks and tests", status="in_progress")]
+        self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.LONG - 1))
         self.assertTrue(self.later())
         self.fails(step, "not done after 90 minutes")
+
+    def test_turned_back_into_a_draft_nothing_is_waited_for_and_no_green_counts(self):
+        for name, change in {
+            "still running": {"status": "in_progress", "conclusion": None},
+            "cut off": {"status": "completed", "conclusion": "cancelled"},
+            "green in the same moment": {},
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                step = self.step()
+                self.hub.runs[0].update(status="in_progress", conclusion=None)
+                self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
+                self.assertFalse(self.ask(self.state))
+                self.hub.runs[0].update(change or run(1, BACKEND))
+                if not change:
+                    self.hub.jobs[1] = [job("Backend Checks")]
+                self.hub.pulls = [pull(7) | {"draft": True}]
+                self.assertTrue(self.later())
+                self.assertEqual(step["status"], handover_file.WAITING)
+                self.assertTrue(self.state["draft"])
+                self.assertFalse(self.later(github.LONG), "it asks no more")
+                self.assertEqual(step["status"], handover_file.WAITING)
 
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
@@ -328,7 +366,9 @@ class ThePullRequest(unittest.TestCase):
     def test_the_one_open_one_into_main_draft_or_not(self):
         hub = FakeGitHub()
         hub.pulls = [pull(7), pull(6, state="closed", head="0" * 40)]
-        self.assertEqual(self.found(hub), 7)
+        self.assertEqual(self.found(hub), (7, False))
+        hub.pulls[0]["draft"] = True
+        self.assertEqual(self.found(hub), (7, True))
 
     def test_none_is_told_from_one_that_proves_nothing(self):
         for pulls in ([], [pull(7, state="closed", head="0" * 40)]):
@@ -506,9 +546,9 @@ class WhichSteps(unittest.TestCase):
 class InTheRun(Tip):
     """The background run beside a GitHub that answers as `answer` says."""
 
-    def play(self, steps, answer, pull=7):
+    def play(self, steps, answer, pull=7, draft=False):
         state, path = self.state(steps)
-        state["pull"] = pull
+        state["pull"], state["draft"] = pull, draft
         for step in state["steps"]:
             if step["what"] == handover_file.WALL:
                 step["github"] = ["Widget Tests"]
@@ -638,7 +678,7 @@ class InTheRun(Tip):
                 line = self.target.read_text().splitlines()[0]
                 self.assertIn(first, line)
 
-    def test_without_a_pull_request_it_ends_for_the_review_and_asks_github_nothing(
+    def test_without_one_or_on_a_draft_it_draws_and_ends_for_the_review_and_asks_github_nothing(
         self,
     ):
         steps = [
@@ -656,10 +696,22 @@ class InTheRun(Tip):
                 raise RuntimeError("the run waits for a pull request nobody opened")
             return asking(state)
 
-        with unittest.mock.patch.object(github, "SILENT", 0):
-            self.play(steps, answer, pull=None)
-        first = self.target.read_text().splitlines()[0]
-        self.assertRegex(first, r"REVIEW NOW: .*no pull request yet")
+        for pull_, why in (
+            (None, "no pull request yet"),
+            (
+                7,
+                "#7 is a draft: read it, then mark it ready: GitHub then runs the full",
+            ),
+        ):
+            with (
+                self.subTest(why),
+                unittest.mock.patch.object(github, "SILENT", 0),
+            ):
+                calls.clear()
+                done = self.play(steps, answer, pull=pull_, draft=bool(pull_))
+                self.assertEqual(done["steps"][0]["status"], handover_file.PASSED)
+                first = self.target.read_text().splitlines()[0]
+                self.assertRegex(first, rf"NOT READY.*REVIEW NOW: .*{why}")
 
     def test_a_red_step_without_a_pull_request_leaves_nothing_said_to_be_running(self):
         steps = [

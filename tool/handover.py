@@ -39,13 +39,14 @@ from facts, not from a summary.
    on the commit it names (tool/handover_file.py). A second `just handover` on the same
    commit attaches to the run, or returns its result.
 5. `--draft <words>` opens the pull request as a DRAFT (tool/handover_github.py) once the
-   fast steps passed, and GitHub judges beside the steps and the reading here: its required
-   checks on exactly this commit are the last step. Without a pull request the file says
-   REVIEW NOW once every step here passed.
+   fast steps passed. While it is a draft the last step, GitHub's required checks on
+   exactly this commit, is not waited for: once every step here passed the file says REVIEW
+   NOW. Read, played and mended in one push, the pull request is marked ready: GitHub runs
+   the full round, and `just handover <file>` says READY on its green.
 6. The file also gives the "Guards changed" and "Words added" lines the pull request
    needs, the words that changed, and whether a spec file was touched.
 
-Exit 0 only when READY, 1 when FAILED or STOPPED, 4 at REVIEW NOW with no pull request, 3
+Exit 0 only when READY, 1 when FAILED or STOPPED, 4 at REVIEW NOW (a draft, or no pull request), 3
 while the slow steps still run in the background (hand back on 3 and 4). `just handover --wait <file>` answers within the
 bound: run it again on exit 3.
 """
@@ -247,7 +248,7 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
         left = [s["what"] for s in handover_file.to_run(state)]
         ends = (
             f"READY only when all have passed on {state['head'][:9]}"
-            if state.get("pull")
+            if handover_file.asked(state)
             else "REVIEW NOW when all have passed: then it is a reviewer's"
         )
         print(
@@ -281,12 +282,12 @@ def pull_words(state: dict, draft: str) -> tuple[str, str] | None:
     open one with. A doubt says what is missing."""
     try:
         base = state["onto"].split("/", 1)[1]
-        state["pull"] = handover_github.pull_request(
+        state["pull"], state["draft"] = handover_github.pull_request(
             state["branch"], base, state["head"]
         )
         return None
     except handover_github.NoPull:
-        state["pull"] = None
+        state["pull"] = state["draft"] = None
         return handover_github.words(Path(draft)) if draft else None
 
 
@@ -299,9 +300,11 @@ def open_draft(state: dict, draft: tuple[str, str]) -> bool:
         print("\nhandover: no draft yet: a fast step has not passed. `--draft` again.")
         return False
     state["pull"] = handover_github.open_draft(state, *draft)
+    state["draft"] = True
     print(
         f"\nhandover: opened pull request #{state['pull']}, a draft. Subscribe to it"
-        " (subscribe_pr_activity) to hear of a red check; this same command says READY."
+        " (subscribe_pr_activity) to hear of a red check. Read, played and mended in one"
+        " push, mark it ready: GitHub then runs the full round."
     )
     return True
 
@@ -333,8 +336,8 @@ def run(state: dict, path: Path, started: float, draft=None) -> str | None:
             why = f"the pull request was not opened: {doubt}; `--draft <words>` again"
             state["run"] = {"stopped": why}
             return handover_run.publish(state, path)
-        if opened:
-            handover_run.publish(state, path)
+        if opened and handover_run.publish(state, path) == "REVIEW":
+            return "REVIEW"
     handover_run.start(path)
     return None
 

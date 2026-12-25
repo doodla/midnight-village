@@ -57,9 +57,11 @@ def worked_out(part: ast.expr) -> object:
         case ast.UnaryOp(ast.Not(), inner):
             return not worked_out(inner)
         case ast.BoolOp(ast.And(), parts):
-            return all(worked_out(p) for p in parts)
+            values = [worked_out(p) for p in parts]
+            return next((v for v in values if not v), values[-1])
         case ast.BoolOp(ast.Or(), parts):
-            return any(worked_out(p) for p in parts)
+            values = [worked_out(p) for p in parts]
+            return next((v for v in values if v), values[-1])
         case ast.Compare(left, [ast.Eq()], [right]):
             return worked_out(left) == worked_out(right)
         case ast.Compare(left, [ast.NotEq()], [right]):
@@ -75,6 +77,7 @@ def runs(job: str, result: str, proved: str, cancelled=False) -> object:
             "cancelled()": cancelled,
             "needs.proof.result": result,
             "needs.proof.outputs.proved": proved,
+            "github.event.pull_request.draft": "",  # empty off a pull request
         },
     )
 

@@ -6,6 +6,7 @@ for, as always.
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import github_checks
 import live_proof
 from release_repo import FILES, NAME, ReleaseRepo, promote_live
 
@@ -143,6 +145,67 @@ class TheShortWay(ReleaseRepo):
         failed = self.github.check(head, "pull_request", "b1")[0]
         failed["conclusion"] = "failure"
         self.doubt(merge, "ended failure")
+
+    def test_a_drafts_run_beside_the_full_one_denies_nothing(self):
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"}, checked=False)
+        head = pull["head"]["sha"]
+        self.github.draft_round(head, "b1")
+        drafts = self.github.draft_round(head, "b1")  # stopped as it was marked ready
+        drafts[0]["conclusion"] = "cancelled"
+        self.github.check(head, "pull_request", "b1")
+        merge = self.squash(pull)
+        self.assertIn("#1's own checks", self.ask(merge))
+
+    def test_a_drafts_run_alone_proves_nothing(self):
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"}, checked=False)
+        self.github.draft_round(pull["head"]["sha"], "b1")
+        merge = self.squash(pull)
+        self.doubt(merge, "ran only a draft's fast checks")
+        proof = live_proof.Proof(promote_live.git, self.api, NAME, self.required)
+        with self.assertRaisesRegex(live_proof.Doubt, "mark it ready"):
+            proof.green(pull["head"]["sha"], "pull_request", "b1", first_try=False)
+
+    def test_a_red_run_that_may_have_been_full_is_no_drafts(self):
+        pull = self.pull(1, {"backend/apps/a.py": "2\n"}, checked=False)
+        head = pull["head"]["sha"]
+        red = self.github.draft_round(head, "b1")[0]
+        self.github.check(head, "pull_request", "b1")
+        merge = self.squash(pull)
+        self.ask(merge)
+        run, jobs = dict(red), json.dumps(self.github.jobs[red["id"]])
+
+        def of(name: str) -> dict:
+            return next(j for j in self.github.jobs[red["id"]] if name in j["name"])
+
+        for change in (
+            lambda: of("Backend tests").update(conclusion="failure"),
+            lambda: of("Backend tests").update(conclusion="cancelled"),
+            lambda: of("Backend tests").update(name="Backend tests"),
+            lambda: of("privacy").update(conclusion="failure"),
+            lambda: of("lint").update(conclusion="timed_out"),
+            lambda: of("Backend Checks")["steps"][0].update(conclusion="skipped"),
+            lambda: of("Backend Checks").pop("steps"),
+            lambda: red.update(run_attempt=2),
+        ):
+            change()
+            self.doubt(merge, "ended failure")
+            red.update(run)
+            self.github.jobs[red["id"]] = json.loads(jobs)
+        self.ask(merge)
+
+    def test_old_and_new_commits_name_the_same_required_checks(self):
+        proof = live_proof.Proof(promote_live.git, self.api, NAME, self.required)
+        self.checkout()
+        now = proof.workflows(self.main())
+        self.sh("switch", "-q", "--detach", "origin/main")
+        for path in FILES:
+            text = (self.root / path).read_text()
+            text = text.replace(github_checks.NOT_ON_A_DRAFT, "")
+            self.write({path: text})
+        self.commit("chore: as it was")
+        self.sh("push", "-q", "origin", "HEAD:main")
+        self.checkout()
+        self.assertEqual(proof.workflows(self.main()), now)
 
     def test_every_required_check_is_the_job_of_one_workflow(self):
         self.required.append("A check no workflow has")

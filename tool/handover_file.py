@@ -8,7 +8,8 @@ Its first line is one of four, and only one says READY:
   piece since. `just handover --wait <file>` looks again and takes READY back.
 - **FAILED**: a step failed; its name and first failing line follow.
 - **STILL RUNNING, NOT READY**: steps are running or have not started; it says which.
-  **REVIEW NOW** stands there once every step here passed and no pull request is open.
+  **REVIEW NOW** stands there once every step here passed and the pull request is a draft, or not
+  open yet.
 - **STOPPED, NOT READY**: not every step ran on the tip's files (the worktree differed, or
   the run ended first), and why.
 """
@@ -119,7 +120,7 @@ def facts(changed: list[str], base: str) -> dict:
 
 
 def verdict(state: dict) -> str:
-    """READY, FAILED, RUNNING, STOPPED or REVIEW (all passed here, no pull request): what the tip's steps add up to. READY needs the
+    """READY, FAILED, RUNNING, STOPPED or REVIEW (all passed here, no pull request or a draft): what the tip's steps add up to. READY needs the
     last look at the worktree to have found the tip's files (tool/handover_run.py's `look`)
     and a passed pictures step to have its pictures."""
     shots = state.get("pictures")
@@ -137,9 +138,14 @@ def verdict(state: dict) -> str:
         return "STOPPED" if state.get("moved") else "READY"
     if state.get("run", {}).get("stopped"):
         return "STOPPED"
-    if reviewable(state) and not state.get("pull"):
+    if reviewable(state) and not asked(state):
         return "REVIEW"
     return "RUNNING"
+
+
+def asked(state: dict) -> bool:
+    """Whether GitHub's checks are waited for: on a draft it runs only the fast ones."""
+    return bool(state.get("pull")) and not state.get("draft")
 
 
 def reviewable(state: dict) -> bool:
@@ -151,7 +157,7 @@ def reviewable(state: dict) -> bool:
 def to_run(state: dict) -> list[dict]:
     """The steps without a result that somebody works on: GitHub's only once it was asked."""
     left = [s for s in state["steps"] if s["status"] in (RUNNING, WAITING)]
-    return [s for s in left if s["what"] != WALL or state.get("pull")]
+    return [s for s in left if s["what"] != WALL or asked(state)]
 
 
 def stopped_why(state: dict) -> str:
@@ -201,11 +207,17 @@ def first_line(state: dict) -> str:
             + (" Commit or remove what differs, then" if state.get("tree") else " Run")
             + " `just handover <file>` again."
         )
+    if said == "REVIEW" and state.get("pull"):
+        return (
+            f"**{word}**: REVIEW NOW: every step here passed on {head} and every reached"
+            f" state is drawn; #{state['pull']} is a draft: read it, then mark it ready:"
+            " GitHub then runs the full round."
+        )
     if said == "REVIEW":
         return (
             f"**{word}**: REVIEW NOW: every step here passed on {head} and every reached"
             " state is drawn; no pull request yet:"
-            " `just handover <file> --draft <words>` opens the draft and GitHub begins."
+            " `just handover <file> --draft <words>` opens it as a draft."
         )
     left = to_run(state)
     now = next((s for s in left if s["status"] == RUNNING), None)

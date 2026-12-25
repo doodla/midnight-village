@@ -15,13 +15,15 @@ UTC, unless `--end YYYY-MM-DD`): the pull requests counted are the ones merged i
                                   after the first review": new code is a commit that is
                                   not a merge; a push is a commit the checks ran on.
                                   A push after a red or still running push is a fix of
-                                  the checks, not counted.
+                                  the checks, not counted. A draft runs only the fast
+                                  checks, so those alone say whether its push passed.
     False alarms                  a job that failed, then passed on the same commit with
                                   no new code: a later attempt of the same workflow run,
                                   or a run started by hand. Counted on merged pull
                                   requests' branches and on main. Editing a description
                                   starts a new run of "PR Description", which is a fix,
-                                  not a rerun: never counted.
+                                  not a rerun: never counted. Nor is the check that is
+                                  red on every draft on purpose.
     Check minutes                 each job's started-to-completed time, summed over every
                                   workflow run (every attempt) on a merged pull request's
                                   commits.
@@ -40,6 +42,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlencode
 
+from live_proof import red_on_purpose
+
 REPO = "doodla/midnight-village"
 PAGE = 100
 GREEN = ("success", "skipped", "neutral")
@@ -48,8 +52,8 @@ FAILED = ("failure", "timed_out")
 COUNTS = {
     "hours": "Hours from a pull request being opened to its merge.",
     "rounds": (
-        "Pushes of new code after a push whose checks had all passed. GitHub records no "
-        "review, so this stands in for fixes after review."
+        "Pushes of new code after a push whose checks had all passed (of a draft: the fast "
+        "ones it runs). GitHub records no review, so this stands in for fixes after review."
     ),
     "false_alarms": (
         "A check that failed, then passed on the same commit with no new code: a rerun "
@@ -142,7 +146,8 @@ def false_alarms(runs: list[dict], jobs: dict[int, list[dict]]) -> list[dict]:
     tries = defaultdict(list)
     for run in runs:
         for job in jobs.get(run["id"], []):
-            if job.get("completed_at") and job.get("conclusion"):
+            ended = job.get("completed_at") and job.get("conclusion")
+            if ended and not red_on_purpose(job):
                 key = (run["head_sha"], run["name"], job["name"])
                 tries[key].append((when(job["completed_at"]), job["conclusion"], run))
     found = []
@@ -164,7 +169,21 @@ def false_alarms(runs: list[dict], jobs: dict[int, list[dict]]) -> list[dict]:
     return found
 
 
-def rounds(commits: list[dict], runs: list[dict]) -> int | None:
+def passed(run: dict, jobs: list[dict]) -> bool:
+    """Every check the run made passed. A draft's run is red on purpose: its other jobs,
+    each at its last attempt, say."""
+    if run["status"] != "completed":
+        return False
+    if run["conclusion"] in GREEN:
+        return True
+    last = {j["name"]: j for j in sorted(jobs, key=lambda j: j["run_attempt"])}
+    red = [j for j in last.values() if j["conclusion"] not in GREEN]
+    return bool(red) and all(red_on_purpose(j) for j in red)
+
+
+def rounds(
+    commits: list[dict], runs: list[dict], jobs: dict[int, list[dict]]
+) -> int | None:
     """Pushes of new code after a push whose checks had all passed; None with no pushes."""
     by_sha = defaultdict(list)
     for run in runs:
@@ -186,9 +205,7 @@ def rounds(commits: list[dict], runs: list[dict]) -> int | None:
             if when(r["created_at"]) <= after:
                 latest[r["name"]] = r
         green = all(
-            r["status"] == "completed"
-            and r["conclusion"] in GREEN
-            and when(r["updated_at"]) <= after
+            passed(r, jobs.get(r["id"], [])) and when(r["updated_at"]) <= after
             for r in latest.values()
         )
         if green and any(before < at <= after for at in code):
@@ -216,7 +233,7 @@ def pull_facts(gh, pull: dict) -> dict:
         "opened_at": pull["created_at"],
         "merged_at": pull["merged_at"],
         "hours": round((merged - opened).total_seconds() / 3600, 1),
-        "rounds": rounds(commits, runs),
+        "rounds": rounds(commits, runs, jobs),
         "false_alarms": false_alarms(runs, jobs),
         "check_minutes": round(seconds / 60, 1),
     }

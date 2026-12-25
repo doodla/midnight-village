@@ -31,7 +31,7 @@ class GitHubJudges(Piece):
         self.push()
         self.file = Path(self.tmp.name) / "handover.md"
         self.github, self.run_ = self.tool.handover_github, self.tool.handover_run
-        self.checks, self.tested = "not yet started", ""
+        self.checks, self.tested, self.a_draft = "not yet started", "", False
         self.none = self.github.NoPull("this branch has no open pull request")
         self.steps = [("a check", ".", ["true"])]
         fake = {
@@ -70,6 +70,7 @@ class GitHubJudges(Piece):
 
     def main(self, *more, pull=7) -> tuple[int, str]:
         said = io.StringIO()
+        pull = pull if pull is self.none else (pull, self.a_draft)
         answer = mock.Mock(side_effect=[pull], return_value=pull)
         with (
             mock.patch.object(self.github, "pull_request", answer),
@@ -103,10 +104,16 @@ class GitHubJudges(Piece):
             for more in ([], ["--wait"], ["--again"]):
                 self.assertEqual(self.main(*more, pull=self.none)[0], 4, more)
             code, said = self.draft()
-        self.assertEqual((code, opened.call_count), (3, 1), said)
+        self.assertEqual((code, opened.call_count), (4, 1), said)
         self.assertIn("opened pull request #9, a draft", said)
-        self.assertEqual(self.start.call_count, 1)
         self.assertIn("- Pull request #9.", self.file.read_text())
+        self.assertRegex(self.first(), r"NOT READY\*\*: REVIEW NOW: .*#9 is a draft")
+        self.a_draft = True
+        self.assertEqual(self.main(pull=9)[0], 4)
+        self.assertEqual(self.start.call_count, 0, "nothing is left to run or to ask")
+        self.a_draft = False
+        self.assertEqual(self.main(pull=9)[0], 3)
+        self.assertEqual(self.start.call_count, 1)
         self.assertRegex(self.first(), r"NOT READY\*\*: ON GITHUB")
 
     def test_a_clash_with_another_piece_is_said_and_stops_nothing(self):
@@ -122,7 +129,7 @@ class GitHubJudges(Piece):
             code, said = self.draft()
         self.assertEqual((code, opened.call_count, self.start.call_count), (3, 1, 1))
         self.assertIn("opened pull request #9, a draft", said)
-        self.assertRegex(said, "2 steps still to run(.*\n)+.*a slow one\n.*GitHub")
+        self.assertRegex(said, "1 steps still to run(.*\n)+.*a slow one\n.*REVIEW NOW")
 
     def test_no_draft_while_a_fast_step_moved_to_the_background_has_not_passed(self):
         with (

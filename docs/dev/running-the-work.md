@@ -67,10 +67,10 @@ through the remote `send_message` tool. No other cloud sessions.
 **The waiting rule.** A long check is a job: start it, carry on, ask once at the end with
 `just heavy --ask <job>` (under 3.5 minutes; exit 3: ask again). Never poll (a hook refuses it: `.claude/hooks/poll_guard.py`).
 
-**Side by side.** Push once, when you think the piece is done. Collect everything the reading and the play find, and
-mend it in one push. Join main only when it clashes, or when Releases asks. `just handover <file> --draft <words>`
-opens the draft and draws the pictures for the reader; it is no gate. GitHub's checks, the one reading and the one play
-start together and none waits for another; all three on the last commit, and it is the lead's to say yes. While Releases
+**The order.** Push once, when you think the piece is done. `just handover <file> --draft <words>` opens the pull request
+as a draft and draws the pictures; GitHub runs only its fast checks on a draft. The one reading and the one play start
+together. Collect everything they find and mend it in one push. Mark it ready: GitHub runs the full round. Green, and the
+lead says yes: it merges. No second hand-over. Join main only when it clashes, or when Releases asks. While Releases
 says GitHub's queue is full, only pieces in its next two groups push; the others collect commits.
 
 **Never wait for another piece to land.** Two on the same page: build the second on the first one's branch at once and

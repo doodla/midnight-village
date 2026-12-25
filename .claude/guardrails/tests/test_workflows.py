@@ -46,6 +46,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 import by_path  # noqa: E402
+import github_checks  # noqa: E402
 import live_proof  # noqa: E402
 
 PUBLISHING = ["android-download.yml"]
@@ -138,7 +139,7 @@ def job_names():
             m = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
             if not m:
                 continue
-            name = m.group(1)
+            name = github_checks.off_a_draft(m.group(1))
             axis = re.search(r"\$\{\{\s*matrix\.(\w+)\s*\}\}", name)
             if not axis:
                 names.append(name)
@@ -271,7 +272,7 @@ on:
     branches: ["main", "spec/**", "release/**"]
   pull_request:
     branches: ["main", "spec/**"]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 """
     # Only on main, after a merge, may a round of the very same files stand for this one: on
@@ -299,18 +300,25 @@ on:
 """
     DEMANDED = """\
     name: Backend Checks
-    needs: [proof, backend, privacy-wide]
+    needs: [proof, static, backend, privacy-wide]
     if: ${{ always() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both parts ran and passed
+      - name: "draft: full round not run"
+        if: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "::error::draft: full round not run. Nothing to mend: once it is read and played, mark it ready."
+          exit 1
+      - name: Every part ran and passed
         env:
-          CHECKS: ${{ needs.backend.result }}
+          STATIC: ${{ needs.static.result }}
+          TESTS: ${{ needs.backend.result }}
           PRIVACY: ${{ needs.privacy-wide.result }}
         run: |
-          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
-          [ "$CHECKS" = "success" ]
+          echo "lint, format, types: $STATIC; tests: $TESTS; privacy cases: $PRIVACY"
+          [ "$STATIC" = "success" ]
+          [ "$TESTS" = "success" ]
           [ "$PRIVACY" = "success" ]
 """
     RECIPE = (
@@ -370,13 +378,14 @@ on:
             "      - name: The viewers' two-deal games\n",
             "run: just test-privacy-wide\n",
         )
-        gate = "      - name: Both parts ran and passed\n"
+        gate = "      - name: Every part ran and passed\n"
         success = '          [ "$PRIVACY" = "success" ]\n'
         for what, old, new in (
             (start, on, f"{on}\n    paths: [backend/**]"),
             (start, on, f"{on}\n    paths-ignore: [docs/**]"),
             (start, on, "  workflow_call:"),
-            (start, "types: [opened, synchronize, reopened]", "types: [opened]"),
+            (start, ", ready_for_review, converted_to_draft]", "]"),
+            (start, ", synchronize, reopened, ready", ", reopened, ready"),
             ("a setting of the whole workflow", "\njobs:", "\nenv:\n  A: b\njobs:"),
             (
                 skipped,
@@ -393,8 +402,8 @@ on:
             (played, run, f"{run}        continue-on-error: true\n"),
             (
                 demanded,
-                "needs: [proof, backend, privacy-wide]",
-                "needs: [proof, backend]",
+                "needs: [proof, static, backend, privacy-wide]",
+                "needs: [proof, static, backend]",
             ),
             (demanded, gate, f"{gate}        if: github.event_name == 'push'\n"),
             (demanded, success, ""),

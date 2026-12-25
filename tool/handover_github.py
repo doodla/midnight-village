@@ -3,8 +3,9 @@ this commit. The last step of every hand-over (`WALL`) waits for them; it never 
 
 - **The pull request** is opened by the hand-over as a DRAFT, from the title and
   description its author wrote (`--draft <file>`, held to GitHub's own rules for them
-  first), once the fast steps here passed. A round of GitHub's checks takes 74 minutes of
-  its machines, so every remark is mended in one push.
+  first), once the fast steps here passed. On a draft GitHub runs only its fast checks:
+  they are no answer (`Proof.of_a_draft`), neither a pass nor a red, and nothing is asked.
+  Read and played, it is marked ready: GitHub's full round takes 74 minutes of its machines.
 - **What GitHub runs is not run here too** (`CHECKS`), but for a change to GitHub's own
   jobs (.github/): a job emptied there is green, so that runs whole here as well. Which
   checks are required is read from the branch it goes into, never from the piece.
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import commit_msg
 import promote_live
-from handover_file import FAILED, PASSED, WAITING, WALL
+from handover_file import FAILED, PASSED, WAITING, WALL, asked
 from live_proof import Doubt, Proof
 from release import REPO
 
@@ -50,7 +51,7 @@ CHECKS = {
 PARTS = {"Widget Tests": "Widget Tests part ", "Backend Checks": "Backend "}
 RED = ("failure", "timed_out")
 EVENT = "pull_request"
-EVERY = 30  # seconds between two askings (about three requests each)
+EVERY = 30  # seconds between two askings (about five requests each)
 SILENT = 180  # GitHub lists a run within seconds of the push
 LONG = 90 * 60  # the usual is 11 to 13 minutes, 35 when GitHub's machines are full
 # A pull request that can prove nothing any more: a new commit alone does not cure it.
@@ -115,8 +116,8 @@ def proof(onto: str) -> Proof:
     return Proof(promote_live.git, api, REPO, required(onto))
 
 
-def pull_request(branch: str, base: str, head: str, get=api) -> int:
-    """The one open pull request of this branch, draft or not, into `base`. GitHub tests a
+def pull_request(branch: str, base: str, head: str, get=api) -> tuple[int, bool]:
+    """The one open pull request of this branch into `base`, and whether it is a draft. GitHub tests a
     commit merged into its pull request's base and does not test again when the base
     changes: one that ever had another base, or a commit of two, proves nothing."""
     owner = REPO.split("/")[0]
@@ -146,7 +147,7 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
         raise Doubt(f"GitHub did not list what happened to #{number}")
     if any(e["event"].startswith(("base_ref", "automatic_base")) for e in events):
         raise Doubt(f"#{number} once had another base{ANEW}")
-    return number
+    return number, bool(pulls[0]["draft"])
 
 
 def words(file: Path) -> tuple[str, str]:
@@ -211,6 +212,7 @@ def read(proved: Proof, commit: str, branch: str, names: set[str], runs: list) -
         if not wanted:
             continue
         mine = proved.own(runs, path, commit, EVENT, branch)
+        mine = [r for r in mine if not proved.of_a_draft(r)]
         if not mine:
             said |= dict.fromkeys(wanted, ("waiting", False))
             continue
@@ -242,14 +244,16 @@ def one(name: str, jobs: list[dict], over: bool) -> tuple[str, object]:
 
 class Asking:
     """Asks for a run's marked steps, at most every EVERY seconds: each call is quick when
-    there is nothing to ask. True when a step changed."""
+    there is nothing to ask. True when a step changed, or the pull request was turned
+    back into a draft (`draft` in the state): from then on nothing is asked."""
 
     def __init__(self, proved: Proof | None = None):
         self.proved = proved
         self.began, self.asked, self.heard = clock(), 0.0, clock()
 
     def __call__(self, state: dict) -> bool:
-        mine = [s for s in state["steps"] if waits(s)] if state.get("pull") else []
+        ask = asked(state)
+        mine = [s for s in state["steps"] if waits(s)] if ask else []
         now = clock()
         if not mine or (self.asked and now - self.asked < EVERY):
             return False
@@ -260,10 +264,18 @@ class Asking:
             names = {n for s in mine for n in s["github"]}
             runs = self.proved.runs_on(state["head"], EVENT)
             heard = read(self.proved, state["head"], state["branch"], names, runs)
-            if all(what == "passed" for what, _ in heard.values()):
-                # what was one pull request into this base may not be any more
+            if not any(what == "red" for what, _ in heard.values()):
+                # what was one pull request into this base, marked ready, may not be any more
                 base = state["onto"].split("/", 1)[1]
-                pull_request(state["branch"], base, state["head"], self.proved.api)
+                _, state["draft"] = pull_request(
+                    state["branch"], base, state["head"], self.proved.api
+                )
+                if state["draft"]:
+                    for step in mine:
+                        step["status"] = WAITING
+                        step.pop("first_failure", None)
+                    return True
+            if all(what == "passed" for what, _ in heard.values()):
                 # GitHub tests the piece joined with main as main was when the runs began
                 state["tested"] = min(r["created_at"] for r in runs)
                 self.proved.git("fetch", "-q", "--no-tags", "origin", base, check=False)
@@ -289,7 +301,7 @@ class Asking:
         else:
             no = next((more for what, more in answers if what == "no"), None)
             if not no and now - self.heard >= SILENT:
-                no = why or f"GitHub has no run on this commit after {SILENT} s"
+                no = why or f"GitHub has no full run on this commit after {SILENT} s"
             if not no and said and now - self.began >= LONG:
                 no = f"GitHub was not done after {LONG // 60} minutes"
             if step.get("first_failure") == (no or None):
