@@ -267,6 +267,18 @@ void main() {
       expect(own, contains('<span>${JoinCopy.join}</span>'));
       expect(own, contains("'${JoinCopy.join}' : '${BannerCopy.tryAgain}'"));
       expect(own, contains("'${BannerCopy.offline}'"));
+      // The notes line and its slip, word for word as in the app.
+      for (final words in [
+        NotesCopy.line,
+        NotesCopy.inThem,
+        NotesCopy.kept,
+        NotesCopy.never,
+        NotesCopy.neverKept,
+        NotesCopy.why,
+        RoleSheetCopy.close,
+      ]) {
+        expect(own, contains('>$words</'));
+      }
       expect(own, contains('background: $night'));
       expect(own, contains('.slice(0, ${JoinView.nameLength})'));
       // The two fonts are the app's own (the web build serves its assets under

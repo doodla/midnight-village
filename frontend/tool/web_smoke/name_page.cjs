@@ -10,8 +10,8 @@ const GONE = () => !document.getElementById('mv-name');
 
 async function rows({ browser, url, check }) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  let line = true;
-  await context.route(/\/main\.dart\.(js|mjs|wasm)$/, (r) => (line ? r.continue() : r.abort('internetdisconnected')));
+  let up = true;
+  await context.route(/\/main\.dart\.(js|mjs|wasm)$/, (r) => (up ? r.continue() : r.abort('internetdisconnected')));
   const visit = async () => {
     const page = await context.newPage();
     await page.goto(url + LINK, { waitUntil: 'commit' });
@@ -26,7 +26,7 @@ async function rows({ browser, url, check }) {
   check(await soon(joined, UP) && await soon(joined, GONE), "a scanned link asks for the name first, and the page goes when the app has it");
   await joined.close();
 
-  line = false;
+  up = false;
   const lost = await visit();
   const says = await soon(lost, () => document.querySelector('#mv-name .said').textContent !== '');
   const seen = await lost.evaluate(() => ['.said', 'button span'].map((at) => document.querySelector(`#mv-name ${at}`).textContent));
@@ -35,10 +35,36 @@ async function rows({ browser, url, check }) {
   await lost.click('#mv-name button');
   await lost.waitForTimeout(500);
   check(await soon(lost, () => document.querySelector('#mv-name .said').textContent !== ''), 'tried again with no line it says so again');
-  line = true;
+  up = true;
   await lost.click('#mv-name button');
   check(await soon(lost, UP) && await soon(lost, GONE), '"Try again" brings the app, with nothing loaded anew');
   await lost.close();
+
+  const notes = await context.newPage();
+  await notes.goto(url + LINK, { waitUntil: 'commit' });
+  await notes.waitForSelector('#mv-name input');
+  const slip = () => notes.evaluate(() => document.querySelector('#mv-notes').open);
+  const line = await notes.evaluate(() => { const r = document.querySelector('.notes').getBoundingClientRect(); return r.height; });
+  check(line >= 48, `the notes line is a finger high (${line})`);
+  for (const width of [411, 360]) {
+    await notes.setViewportSize({ width, height: 640 });
+    const rows = await notes.evaluate(async () => {
+      await document.fonts.ready;
+      const words = document.createRange();
+      words.selectNodeContents(document.querySelector('.notes'));
+      return words.getClientRects().length;
+    });
+    check(rows === 1, `the notes line is one row at ${width} (${rows})`);
+  }
+  await notes.click('#mv-name .notes');
+  check(await slip(), 'a tap on the notes line says what is in them');
+  await notes.click('#mv-notes button');
+  check(!(await slip()), 'a tap puts it away');
+  await notes.click('#mv-name .notes');
+  await notes.keyboard.press('Escape');
+  await notes.waitForTimeout(100);
+  check(!(await slip()) && await notes.evaluate(() => document.querySelector('#mv-name').open), 'Back puts it away and stays on the page');
+  await notes.close();
 
   const large = await context.newPage();
   await large.goto(url + LINK, { waitUntil: 'commit' });

@@ -135,13 +135,15 @@ SLOW = r"""
 })();
 """
 
-# The box of the first semantics node whose label matches `re` (a JS regex source).
+# The box of the first semantics node whose label matches `re` (a JS regex source); while a
+# scanned link's name page lies over the app (web/index.html), of its own controls alone.
 FIND = r"""([re, nth]) => {
-  const host = document.querySelector('flt-semantics-host');
+  const over = document.querySelector('#mv-name[open]');
+  const host = over || document.querySelector('flt-semantics-host');
   if (!host) return null;
   const rx = new RegExp(re);
   const hits = [];
-  for (const e of host.querySelectorAll('flt-semantics, input')) {
+  for (const e of host.querySelectorAll(over ? 'input, button span' : 'flt-semantics, input')) {
     const label = (e.getAttribute('aria-label') || '') ||
                   (e.childElementCount ? '' : (e.innerText || ''));
     if (!rx.test(label.trim())) continue;

@@ -102,6 +102,26 @@
         clip-path: polygon(0 5%, 30% 0, 62% 6%, 100% 2%, 99.5% 96%, 64% 100%, 28% 94%, .4% 98%);
       }
       #mv-name .said:empty { display: none; }
+      #mv-name .notes {
+        display: grid; align-content: center; min-height: 48px; margin-top: 4px; padding: 8px 0; filter: none; color: #E9E2D0;
+        font: 400 clamp(.78rem, 3.55vw, 1.0625rem)/1.25 MvTitle, serif; text-align: left; text-wrap: balance;
+        text-shadow: 0 0 3px #14172F, 0 0 6px #14172F, 0 0 10px #14172F, 0 0 18px #14172F, 0 0 26px #14172F;
+      }
+      #mv-name .notes:active { opacity: .6; }
+      #mv-notes {
+        width: 100%; max-width: 480px; max-height: 92%; margin: auto auto 0; padding: 24px 24px 12px; border: 0; overflow: hidden auto;
+        background: #E9E2D0; color: #14172F; font: 700 1rem/1.4 MvText, system-ui, sans-serif; animation: mv-up .25s ease-out;
+      }
+      #mv-name #mv-notes { position: fixed; margin: auto auto 0; }
+      #mv-name #mv-notes::backdrop { background: rgba(8, 10, 24, .6); }
+      #mv-notes h2, #mv-notes h3 { font: 400 1.5rem/1.2 MvTitle, serif; }
+      #mv-notes h3 { font-size: 1.25rem; }
+      #mv-name #mv-notes p { margin: 8px 0 20px; }
+      #mv-name #mv-notes button {
+        width: auto; min-width: 48px; min-height: 48px; margin: 0 0 0 auto; padding: 0; filter: none; color: inherit;
+        font: 400 1.25rem/1.2 MvTitle, serif;
+      }
+      @keyframes mv-up { from { transform: translateY(100%); } }
       #mv-name .shake { animation: mv-shake .3s; }
       @keyframes mv-wait { 50% { opacity: .6; } }
       @keyframes mv-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
@@ -114,7 +134,16 @@
         <div class="paper"><input aria-label="Your name" placeholder="Your name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" autofocus></div>
         <p class="said" role="alert"></p>
         <button type="submit"><span>Join</span></button>
+        <button type="button" class="notes">We keep notes on your games for 30 days. No names.</button>
       </form>
+      <dialog id="mv-notes" aria-label="In the notes">
+        <h2>In the notes</h2>
+        <p>The roles and times you set. How long each part took, except the night. Who hosted, and who wanted another game. Whose phone was away. Who took long. You are a letter, not a name. New letters every evening.</p>
+        <h3>Never in them</h3>
+        <p>Names. Who had which card. Night choices. Who voted for whom. Anything you say.</p>
+        <p>An AI reads them to improve the game. Deleted after 30 days.</p>
+        <button type="button">Close</button>
+      </dialog>
     </dialog>
   </template>
   <script>
@@ -173,6 +202,13 @@
         // The app did not come while the name was typed.
         if (window.mvAgain) window.mvAgain();
       });
+      // What is in the notes: a slip over the page. A tap anywhere or Back puts it away.
+      var slip = page.querySelector('#mv-notes');
+      page.querySelector('.notes').addEventListener('click', function () {
+        field.blur();
+        slip.showModal();
+      });
+      slip.addEventListener('click', function () { slip.close(); });
       // Join was tapped, and the app is on its way; or it did not come, and Join says so.
       function waits(on) {
         asked = on;
@@ -200,6 +236,7 @@
         },
         close: function () {
           window.mvNamePage = undefined;
+          if (slip.open) slip.close();
           page.close();
           page.classList.add('off');
           setTimeout(function () { page.remove(); }, 250);

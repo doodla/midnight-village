@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
@@ -49,6 +51,28 @@ void main() {
       expect(find.text(NotesCopy.kept), findsNothing);
     });
   }
+
+  test('every first page that asks for a name is one checked for the line', () {
+    // 01 (home and a table's link): above. A scanned link's page, before the
+    // app: launcher_resources_test.dart. A new one says it too: check it there.
+    final asks = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File &&
+            file.path.endsWith('.dart') &&
+            !file.path.contains('/copy/') &&
+            file.readAsStringSync().contains('JoinCopy.nameHint'))
+          file.path,
+      for (final file in Directory('web').listSync())
+        if (file is File &&
+            file.path.endsWith('.html') &&
+            file.readAsStringSync().contains(JoinCopy.nameHint))
+          file.path,
+    ];
+    expect(asks, [
+      'lib/features/lobby/presentation/join_view.dart',
+      'web/index.html',
+    ]);
+  });
 
   void phone(WidgetTester tester, Size size) {
     tester.view
