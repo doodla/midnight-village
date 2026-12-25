@@ -492,8 +492,10 @@ void main() {
       return table;
     }
 
-    testWidgets('the next button answers at once', (tester) async {
-      final table = await own(tester, answered: 400);
+    testWidgets('and came soon: the next button answers once the double tap is '
+        'over', (tester) async {
+      final table = await own(tester, answered: 200);
+      await tester.pump(_ms * 100);
       await table.press(tester.getCenter(table.button));
       expect(table.presses, ['next']);
     });
@@ -528,8 +530,9 @@ void main() {
       expect(table.presses, ['last']);
       table.tap = ButtonTap.sendingAgain;
       await table.show('last');
-      await tester.pump(_ms * 400);
+      await tester.pump(_ms * 150);
       await table.goOn();
+      await tester.pump(_ms * 150);
       await table.press(tester.getCenter(table.button));
       expect(table.presses, ['last', 'next']);
       await tester.pump(const Duration(seconds: 3));
@@ -550,8 +553,9 @@ void main() {
       await table.show('last');
       await table.press(tester.getCenter(find.byType(PrimaryButton)));
       expect(table.presses, ['last']);
-      await tester.pump(_ms * 400);
+      await tester.pump(_ms * 150);
       await table.goOn();
+      await tester.pump(_ms * 150);
       await table.press(tester.getCenter(table.button));
       expect(table.presses, ['last', 'next']);
     });
@@ -569,13 +573,14 @@ void main() {
       expect(table.presses, isEmpty);
     });
 
-    testWidgets('a press long before the change is not what brought it', (
-      tester,
-    ) async {
-      final table = await own(tester, answered: 2100);
-      await table.press(tester.getCenter(table.button));
-      expect(table.presses, isEmpty);
-    });
+    for (final answered in [300, 600, 2100]) {
+      testWidgets('a press $answered ms before the change may be made again '
+          'as it comes', (tester) async {
+        final table = await own(tester, answered: answered);
+        await table.press(tester.getCenter(table.button));
+        expect(table.presses, isEmpty);
+      });
+    }
   });
 
   testWidgets('a screen reader\'s press is never let go', (tester) async {

@@ -21,9 +21,9 @@ import '../layout/space.dart';
 /// When a screen changed by itself (the clock, the server, a friend), the
 /// arriving one's foot (`ScreenPart.foot`) takes no press that lands within
 /// [Motion.footWakes] of its first drawn frame, however late a busy phone
-/// hears of it. After the player's own tap it answers as soon as it is there,
-/// but for the second half of a double tap. A press let go does nothing at all: it shows
-/// no press and does not settle the change.
+/// hears of it. After the player's own tap, soon answered, it answers as soon
+/// as it is there, but for the second half of a double tap. A press let go
+/// does nothing at all: it shows no press and does not settle the change.
 ///
 /// As long, no tap presses anything of the arriving screen where the last one's
 /// foot was ([ButtonMark]): a finger on its way to Ready ticked the centre card
@@ -39,9 +39,10 @@ import '../layout/space.dart';
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
 class FootGuard with WidgetsBindingObserver {
-  /// How soon a change follows the tap that made it, at the most: the tap's
-  /// own way to the server and back.
-  static const _answers = Duration(seconds: 2);
+  /// How soon a change must follow the tap that made it to be its answer.
+  /// After a longer wait the player may be pressing again: it starts where the
+  /// double tap ends.
+  static const _answers = kDoubleTapTimeout;
 
   /// The feet on the screen now.
   final feet = <RenderBox>{};
@@ -68,8 +69,8 @@ class FootGuard with WidgetsBindingObserver {
   Stopwatch? _seen;
   Duration? _sleeps;
 
-  /// The first frame that shows the arriving screen, and how long after it was built the
-  /// phone had it on the glass.
+  /// The first frame that shows the arriving screen, and how long after it was
+  /// built the phone had it on the glass.
   int? _frame;
   var _glass = Duration.zero;
   var _arrivals = 0;
