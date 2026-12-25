@@ -241,23 +241,73 @@ void main() {
     },
   );
 
-  test('an old server: its 400 is silent, and it is not asked again this '
-      'turn', () async {
-    final (setup, line) = await phone(old: true, straight: false);
-    pick(setup, [ana]);
-    pick(setup, [ana, ben]);
-    await setup.settle();
-    line.out.single.answer();
-    line.straight = true;
-    await setup.settle();
-    pick(setup, [ben]);
-    await setup.wait(testHealTiming.maxRetry * 3);
-    expect(line.sent, hasLength(1));
-    expect(setup.game.unsent, isEmpty);
-    expect(setup.game.me.prompt!.picks, isNull);
-    expect(setup.meFetches, 1);
-    expect(await choose(setup, [ana, ben]), const Answered(ChooseAnswer.taken));
-  });
+  test(
+    'an old server, whose prompt lists no tapped cards, is not asked',
+    () async {
+      final (setup, line) = await phone(old: true);
+      pick(setup, [ana]);
+      pick(setup, [ana, ben]);
+      await setup.wait(testHealTiming.maxRetry * 3);
+      expect(line.sent, isEmpty);
+      expect(setup.game.unsent, isEmpty);
+      expect(setup.game.me.prompt!.picks, isNull);
+      expect(setup.meFetches, 1);
+      expect(
+        await choose(setup, [ana, ben]),
+        const Answered(ChooseAnswer.taken),
+      );
+    },
+  );
+
+  for (final (me, whole, left) in [
+    (robber, const [ana], const <NightPick>[]),
+    (troublemaker, const [ana, ben], const [ben]),
+  ]) {
+    test('a whole pick taken back while it is on its way: that goes at once, '
+        'whichever arrives first (${left.length} left)', () async {
+      for (final late in [false, true]) {
+        final (setup, line) = await phone(me: me, straight: false);
+        pick(setup, whole);
+        await setup.settle();
+        pick(setup, left);
+        await setup.settle();
+        expect(line.picksSent.map((b) => b['picks']), [
+          json(whole),
+          json(left),
+        ]);
+        for (final sent in late ? line.out.reversed.toList() : [...line.out]) {
+          sent.answer();
+          await setup.settle();
+        }
+        expect(line.holds(json(left)), isTrue);
+        expect(setup.game.me.prompt!.picks, left);
+        expect(setup.game.pickHeld, isTrue);
+        expect(line.sent, hasLength(2));
+      }
+    });
+  }
+
+  for (final status in [400, 409]) {
+    test('a tapped card refused with $status is silent, and the card taken '
+        'back is sent all the same', () async {
+      final (setup, line) = await phone(me: robber, held: const [ben]);
+      line
+        ..heldFromElsewhere(json(const [ben]), asked: 1)
+        ..straight = false;
+      pick(setup, const [ana]);
+      await setup.settle();
+      line.out.single.refuse(status);
+      await setup.settle();
+      expect(setup.game.unsent, isEmpty);
+      expect(setup.game.pickHeld, isFalse);
+      expect(setup.meFetches, 1);
+      line.straight = true;
+      pick(setup, const []);
+      await setup.settle();
+      expect(line.holds(const []), isTrue);
+      expect(setup.game.pickHeld, isTrue);
+    });
+  }
 
   test('the turn is chosen already, from another phone: silent', () async {
     final (setup, line) = await phone();

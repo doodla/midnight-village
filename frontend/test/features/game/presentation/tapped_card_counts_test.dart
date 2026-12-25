@@ -17,6 +17,7 @@ import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/extra_time.dart';
 import '../../../helpers/finger.dart';
 import '../../../helpers/game_events.dart';
+import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/shell_setup.dart';
 import '../../../helpers/shell_picks.dart';
 
@@ -204,19 +205,27 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('an older server: the board as it was, asked once', (
+  testWidgets('an older server: the board as it was, and it is not asked', (
     tester,
   ) async {
     final s = await _night(
       tester,
       'me_choose_prompt_troublemaker',
-      server: (s, me) => answerExtraTime(s, withExtraTime(me)),
+      server: (s, me) => s.http.answer(
+        'GET',
+        '/onuw/games/${s.gameId}/me/',
+        withExtraTime({
+          ...me,
+          'action_prompt': {...me['action_prompt'] as Map}..remove('picks'),
+        }),
+        offContract: true, // a server from before the tapped card counted
+      ),
     );
     for (final name in ['Ana', 'Ben']) {
       await _tap(tester, name);
       await s.settle(tester);
     }
-    expect(s.http.picks, hasLength(1));
+    expect(s.http.picks, isEmpty);
     expect(_title(NightCopy.momentLeft), findsOneWidget);
     expect(_button(tester).onPressed, isNotNull);
     await s.close(tester);

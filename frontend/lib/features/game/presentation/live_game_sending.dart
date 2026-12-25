@@ -76,9 +76,6 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     _lastAsked + 1,
   );
 
-  /// The turn whose cards the server does not take, or takes no more.
-  String? _picksEnded;
-
   /// Nothing of the tapped cards is sent or waited for any more. What the
   /// server holds of them is not known until a `/me/` read from now on says
   /// it ([LiveGame.pickHeld]).
@@ -92,12 +89,14 @@ mixin _LiveGameSending on _$LiveGameNotifier {
 
   /// Sends [request] for [lane] now, or queues it as the latest behind the
   /// one in flight (replacing an older queued tap) until that one is answered
-  /// or stuck. A new tap takes the place of any other of its lane.
+  /// or stuck; at once if it never [waits]. A new tap takes the place of any
+  /// other of its lane.
   Future<TapOutcome> _submit(
     OutboxLane lane,
     String key,
-    StageRequest request,
-  ) async {
+    StageRequest request, {
+    bool waits = true,
+  }) async {
     final item = OutboxItem(
       id: ++_ids,
       lane: lane,
@@ -110,7 +109,8 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       leg: Leg.queued,
     );
     final box = _game.outbox;
-    if (box.current(lane)?.leg == Leg.inFlight &&
+    if (waits &&
+        box.current(lane)?.leg == Leg.inFlight &&
         !(_sendings[lane]?.stuck ?? true)) {
       _setOutbox(box.withQueued(item));
       return const Queued();
@@ -229,17 +229,13 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   }
 
   /// The answer to a tapped card. Nothing is said or read for one refused:
-  /// Choose stands as it did. An older server knows no such request, and is
-  /// not asked again in this turn.
+  /// Choose stands as it did. The next tap is sent as ever: refused or not,
+  /// the server may still hold an older one.
   void _pickAnswered(OutboxItem item, StageReply reply) {
-    if (reply.answer == ChooseAnswer.taken) {
-      _setOutbox(_game.outbox.withCurrent(_confirming(item)));
-    } else if (reply.newest != null) {
-      _setOutbox(_game.outbox.withCurrent(_notStored(item)));
-    } else {
-      _picksEnded = item.key;
-      _dropPicks();
-    }
+    final taken = reply.answer == ChooseAnswer.taken;
+    _setOutbox(
+      _game.outbox.withCurrent(taken ? _confirming(item) : _notStored(item)),
+    );
     _next(item.lane);
   }
 

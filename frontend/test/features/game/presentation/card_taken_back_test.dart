@@ -113,6 +113,12 @@ void main() {
         expect(whole['picks'], hasLength(turn.taps.length));
 
         await _tap(tester, turn.taps.last);
+        await tester.pump();
+        expect(
+          (s.http.picks.last.data as Map)['picks'],
+          hasLength(left.length),
+          reason: 'taken back, it waits for nothing',
+        );
         if (way == _Line.cut) held!.lose();
         await _neverCounts(tester, const Duration(seconds: 3));
         final last = Map.of(s.http.picks.last.data as Map);
