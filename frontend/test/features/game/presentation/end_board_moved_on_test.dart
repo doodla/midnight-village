@@ -17,9 +17,9 @@ import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/said.dart';
 import '../../../helpers/shell_setup.dart';
 
-// Play again tapped on an end board whose table has moved on (the host played
-// again, a guest is still in What happened): the tap goes to the table's page,
-// where "The result" leads, whether the news or the server's 409 comes first.
+// Play again tapped on an end board whose table moves on (the host plays
+// again, a guest is still in What happened): the guest is at the table with
+// that one tap, whichever of the tap, the news and the answer comes first.
 
 /// Only the test's own events and signs move the phone: no poll, no backoff.
 const _signsOnly = HealTiming(
@@ -143,6 +143,19 @@ Future<void> _movesOnInStory(WidgetTester tester, ShellSetup s) async {
   expect(_night(tester).line, StoryCopy.newGame.fillIn(['Ana']));
 }
 
+/// This phone's mark set or cleared, stored before the host goes on.
+Future<void> _says(
+  WidgetTester tester,
+  ShellSetup s, {
+  bool again = true,
+}) async {
+  final sample = again ? 'http/lobby/again' : 'http/lobby/again_cleared';
+  s.http.answer('POST', _again(s), ContractSamples.load(sample));
+  await _tap(tester);
+  await s.settle(tester);
+  expect(_marked().evaluate().isNotEmpty, again);
+}
+
 /// The server has dealt the next game to this phone's player.
 void _serverDealt(ShellSetup s) {
   final next = recordedMe('me_look_stage')
@@ -199,19 +212,6 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     });
 
-    testWidgets('$who, in What happened, the news between the tap and its '
-        '409: the table', (tester) async {
-      final s = await _atEnd(tester, marked: marked);
-      await _openStory(tester, s);
-      final held = s.http.hold(method: 'POST', path: _again(s));
-      await _tap(tester);
-      await _movesOnInStory(tester, s);
-      held.releaseAll();
-      await s.settle(tester);
-      expect(s.screenOn(tester), AppScreen.table);
-      await s.close(tester);
-    });
-
     testWidgets('$who, on the board, the 409 first: the table when the news '
         'comes', (tester) async {
       final s = await _atEnd(tester, marked: marked);
@@ -255,6 +255,22 @@ void main() {
     });
   }
 
+  testWidgets(
+    'a mark taken back in What happened, the news between the tap and its '
+    '409: the table',
+    (tester) async {
+      final s = await _atEnd(tester, marked: true);
+      await _openStory(tester, s);
+      final held = s.http.hold(method: 'POST', path: _again(s));
+      await _tap(tester);
+      await _movesOnInStory(tester, s);
+      held.releaseAll();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      await s.close(tester);
+    },
+  );
+
   testWidgets('a second tap in What happened, its first from the board still '
       'out: the 409 is the second\'s too', (tester) async {
     final s = await _atEnd(tester);
@@ -286,14 +302,131 @@ void main() {
     await s.close(tester);
   });
 
-  testWidgets('a mark the server took does not end What happened when the '
-      'news comes', (tester) async {
+  final hears = <String, void Function(ShellSetup)>{
+    'its event': _news,
+    'a read after sleep': (s) => s.resume(),
+    'a read as the line is back': (s) => s
+      ..socket(connected: false)
+      ..socket(connected: true),
+  };
+  for (final MapEntry(key: how, value: hear) in hears.entries) {
+    testWidgets('said in What happened, then the news by $how: the table, '
+        'with no other tap', (tester) async {
+      final s = await _atEnd(tester);
+      await _openStory(tester, s);
+      await _says(tester, s);
+      expect(s.screenOn(tester), AppScreen.end);
+      _serverMovedOn(s);
+      hear(s);
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      expect(_posts(s, _again(s)), 1);
+      await s.close(tester);
+    });
+  }
+
+  for (final refused in [false, true]) {
+    final answer = refused ? '409' : '200';
+
+    testWidgets('a mark on its way in What happened, then the news: the '
+        'table, and its $answer moves nothing more', (tester) async {
+      final s = await _atEnd(tester);
+      await _openStory(tester, s);
+      if (!refused) {
+        s.http.answer(
+          'POST',
+          _again(s),
+          ContractSamples.load('http/lobby/again'),
+        );
+      }
+      final held = s.http.hold(method: 'POST', path: _again(s));
+      await _tap(tester);
+      _serverMovedOn(s);
+      _news(s);
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      held.releaseAll();
+      await s.settle(tester);
+      expect(s.screenOn(tester), AppScreen.table);
+      _saysNothing();
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('said on the board, then What happened opened: the news does '
+      'not end it, and one tap does', (tester) async {
     final s = await _atEnd(tester);
+    await _says(tester, s);
     await _openStory(tester, s);
-    s.http.answer('POST', _again(s), ContractSamples.load('http/lobby/again'));
+    await _movesOnInStory(tester, s);
     await _tap(tester);
     await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.table);
+    expect(_posts(s, _again(s)), 1);
+    await s.close(tester);
+  });
+
+  testWidgets('said and taken back in What happened: the news does not end '
+      'it', (tester) async {
+    final s = await _atEnd(tester);
+    await _openStory(tester, s);
+    await _says(tester, s);
+    await _says(tester, s, again: false);
     await _movesOnInStory(tester, s);
+    await s.close(tester);
+  });
+
+  testWidgets('told lost in What happened, but the server has the mark: the '
+      'table once a read says both', (tester) async {
+    final s = await _atEnd(tester);
+    await _openStory(tester, s);
+    final held = s.http.hold(method: 'POST', path: _again(s));
+    await _tap(tester);
+    held.lose();
+    await s.settle(tester);
+    expect(said(BannerCopy.notSent), findsOneWidget);
+    final results = recordedResults('results');
+    for (final p in (results['players'] as List).cast<Map>()) {
+      if (p['player_id'] == s.me['player_id']) p['again'] = true;
+    }
+    s.answerResults(results);
+    _serverMovedOn(s);
+    s.resume();
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.table);
+    expect(_posts(s, _again(s)), 1);
+    await s.close(tester);
+  });
+
+  testWidgets('said in What happened, the deal right behind the news: the new '
+      'game', (tester) async {
+    final s = await _atEnd(tester);
+    await _openStory(tester, s);
+    await _says(tester, s);
+    _serverMovedOn(s);
+    _news(s);
+    _serverDealt(s);
+    s.lobbyWs.addServerEvent(ContractSamples.map('ws/lobby/game_started'));
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.yourCard);
+    await s.close(tester);
+  });
+
+  testWidgets('said in What happened, then Leave on its way: the news moves '
+      'nothing, and the Leave lands on 01', (tester) async {
+    final s = await _atEnd(tester);
+    await _openStory(tester, s);
+    await _says(tester, s);
+    s.http.answer('POST', _leave(s), ContractSamples.map('http/lobby/left'));
+    final held = s.http.hold(method: 'POST', path: _leave(s));
+    await pressLikeAFinger(tester, find.text(EndCopy.leave));
+    await _movesOnInStory(tester, s);
+    s
+      ..answerHome()
+      ..answerTable(serverMyTable());
+    held.release();
+    await s.settle(tester);
+    expect(s.screenOn(tester), AppScreen.join);
     await s.close(tester);
   });
 

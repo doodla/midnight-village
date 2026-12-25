@@ -28,7 +28,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - A game screen is built only from a `/me/` of its own phase; until it lands, its own frame
   with the wait. A guest's end board holds the lobby: play again and a deal after it land with
   no read (`play_again_guest_test.dart`). A guest in What happened stays in it after play
-  again (`LocalSteps.finishingStory`) until it ends, they tap "Play again", or the deal comes.
+  again (`LocalSteps.finishingStory`) until it ends, they tap "Play again", or the deal comes; one
+  whose last tap there was "Play again" goes to 02 with the host (`end_board_last_wish_test.dart`).
 - The phone's own view on its socket is a read's equal, the first load too; an older one never
   replaces a newer (`live_game_first_view_test.dart`).
 - The night falls only for a deal this phone was there for (`DealHeard`); told late, its seat names

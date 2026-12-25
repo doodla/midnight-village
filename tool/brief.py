@@ -274,10 +274,11 @@ def part_rules(name: str, documents: list[str]) -> list[tuple[str, str]]:
 
 def others_in(files: set[str]) -> dict[str, list[str]]:
     """{remote branch: the files of `files` it changes} for branches not yet merged."""
-    subprocess.run(
-        ["git", "-C", str(ROOT), "fetch", "--quiet", "--no-tags", "--prune", "origin"],
-        capture_output=True,
-    )
+    fetch = ["fetch", "--quiet", "--no-tags", "--prune", "origin"]
+    try:
+        subprocess.run(["git", "-C", ROOT, *fetch], capture_output=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        print("brief: GitHub did not answer: who else is as of before", file=sys.stderr)
     refs = subprocess.run(
         [
             "git",

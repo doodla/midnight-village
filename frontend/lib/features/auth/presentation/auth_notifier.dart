@@ -8,6 +8,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/api/ask_again_on_return.dart';
 import '../../../core/api/auth_interceptor.dart';
 import '../../../core/api/authenticated_client.dart';
+import '../../../core/api/sign_in_renewal.dart';
 import '../../../core/config/env.dart';
 import '../../../core/healing/healing.dart';
 import '../../../core/logging/app_logger.dart';
@@ -60,13 +61,22 @@ AuthRepository authRepository(Ref ref) => AuthRepository(
 /// Uses [AuthInterceptor] to add bearer tokens to every request and handle
 /// 401 responses by refreshing the access token. On refresh failure, the
 /// interceptor signals auth failure by invalidating [authProvider], which
-/// resets auth state to unauthenticated.
+/// resets auth state to unauthenticated. The sign-in is renewed ahead of its
+/// end too ([SignInRenewal]), also when the phone wakes near or past it.
 @Riverpod(keepAlive: true)
 AuthenticatedClient authenticatedClient(Ref ref) {
+  final renewal = SignInRenewal(
+    tokenStorage: ref.watch(tokenStorageProvider),
+    client: ref.watch(apiClientProvider),
+    now: ref.watch(clockProvider),
+  );
+  ref.onDispose(renewal.dispose);
+  onReturn(ref, renewal.look);
   final interceptor = AuthInterceptor(
     tokenStorage: ref.watch(tokenStorageProvider),
     unauthenticatedClient: ref.watch(apiClientProvider),
     onAuthFailure: () => ref.invalidate(authProvider),
+    renewal: renewal,
   );
   return askAgainOnReturn(
     ref,

@@ -247,7 +247,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pass: "Hold the card."
 
 **05 Night, between**
-- Shown only while `/me` loads (section 7). Pass: "Wait."
+- Shown only while `/me` loads (section 7): 06 with no cards. Pass: "Wait."
 
 **06 Night board**
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).
@@ -285,9 +285,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
-- **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
+- **A given vote**: the seal is pressed on the row at the tap;
+  the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
+  A change takes seal and red off the old row at once.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-  A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
+  One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
