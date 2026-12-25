@@ -261,8 +261,8 @@ def grace_is_over(game: Game, stamp: datetime | None) -> bool:
 
 
 def was_away(game: Game, pr: PlayerRole) -> bool:
-    """Whether the player's phone, opening a socket now, had left the table: gone past
-    the grace period, or dropped inside it. One that has opened no socket yet is waited
+    """Whether the player's phone has left the table (as it opens a socket: had left):
+    gone past the grace period, or dropped inside it. One that has opened no socket yet is waited
     for as if it were here, until its wait is over."""
     return pr.disconnected_at is not None and (
         grace_is_over(game, pr.disconnected_at) or not _no_socket_yet(game, pr)

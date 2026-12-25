@@ -299,6 +299,38 @@ class TestTheOneBackLeavesAgain:
         t.passes(GRACE + STEP)
         assert t.stage() == STAGES["night"][1]
 
+    @pytest.mark.parametrize("stage", WAITS)
+    def test_the_same_phone_a_few_seconds_at_a_time(
+        self, table: Any, stage: str
+    ) -> None:
+        """Away again each time the others' new time ends, never past its own."""
+        t = slept(table, stage, *HERE)
+        for _ in range(8):
+            t.open("ana")
+            t.passes(STEP)
+            t.drop("ana")
+            t.passes(2 * STEP)
+
+        assert t.stage() == STAGES[stage][1]
+
+
+class TestLaidDownOneAfterAnother:
+    def test_the_last_one_away_is_still_in_its_grace(self, table: Any) -> None:
+        t = table("night")
+        t.open(*PEOPLE)
+        part(t, "night", *HERE)
+        for name in ("dov", "cleo", "ana", "ben"):
+            t.drop(name)
+            t.passes(STEP)
+        t.passes(GRACE - 2 * STEP)
+        assert t.gone() == [t.people["ana"].id, t.people["cleo"].id, t.dov]
+
+        t.open("ana")
+        assert t.stage() == STAGES["night"][0], "ended for everyone"
+
+        t.passes(GRACE + STEP)
+        assert t.stage() == STAGES["night"][1]
+
 
 class TestTheStagesOwnClock:
     def zero(self, t: Slow, stage: str) -> None:
