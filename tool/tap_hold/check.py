@@ -33,7 +33,7 @@ from playwright.async_api import async_playwright
 
 from moments import Run
 from page_probe import NODES, RECORDER, Page
-from parts import PARTS, hold_ms, lift_frames
+from parts import PARTS, hold_ms, lift_frames, wanted
 from phone_frames import UA, Bots
 from seeded import Seeded
 from tables import TABLES, bots_open
@@ -311,12 +311,7 @@ async def play(args):
     names = ["Bea", "Cal", "Dan"]
     for n in names:
         await bots.guest(n)
-    want = [
-        p
-        for p in PARTS
-        if not args.parts or any(w in p.name for w in args.parts.split(","))
-    ]
-    by = {p.name: p for p in want}
+    by = {p.name: p for p in wanted(args.parts, args.switch)}
     cpus = [float(c) for c in args.speeds.split(",")]
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
@@ -454,12 +449,14 @@ async def play(args):
         await run.tap("ready", r"^Ready\b", ["Ready ✓", "1 of 4 ready"], tolerate=True)
         for n in names:
             await bots.staged(game, n, "ready", {"ready": True}, look=True)
-        await P.want(["Choose a card", "Choose"])
+        # the painted board has no words for a choice yet: its own card is there
+        await P.want(["You, hidden"] if args.switch else ["Choose a card", "Choose"])
         if await P.seen(60) is None:
             raise LookupError("the night never opened")
         await run.quiet()
-        if "06 own night card" in by:
-            await speeds(t, by["06 own night card"], cpus)
+        for name in ("06 own night card", "06 own card on the painted board"):
+            if name in by:
+                await speeds(t, by[name], cpus)
         night = asyncio.ensure_future(bots.night(game, names))
         for _ in range(20):
             if (await bots.me(game, "Bea")).get("phase") != "night":
@@ -545,6 +542,11 @@ def main():
         "--parts",
         default="",
         help="only these parts (words of their names, comma-separated)",
+    )
+    a.add_argument(
+        "--switch",
+        default="",
+        help="the switch this app was built with: only the parts behind it",
     )
     a.add_argument("--dump", default="", help="'on': each touch")
     a.add_argument(

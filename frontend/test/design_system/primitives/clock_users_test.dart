@@ -16,6 +16,10 @@ const clockPrimitives = {
   'lib/design_system/primitives/countdown.dart':
       'the clock: turns a deadline into seconds',
   'lib/design_system/primitives/clock_banner.dart': 'the clock that shows them',
+  'lib/design_system/board/board_sign.dart':
+      'the painted board'
+      "'"
+      's clock, which shows them there',
 };
 
 void main() {

@@ -1,0 +1,247 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:midnight_village/design_system/board/board_host.dart';
+import 'package:midnight_village/design_system/board/board_hour.dart';
+import 'package:midnight_village/design_system/board/board_pictures.dart';
+import 'package:midnight_village/design_system/board/board_sign.dart';
+import 'package:midnight_village/design_system/board/bold_night.dart';
+import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/night/choose_prompt.dart';
+import 'package:midnight_village/design_system/night/night_board.dart'
+    show BoardKeep;
+import 'package:midnight_village/design_system/night/night_pick.dart';
+import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/skin/card_back.dart';
+import 'package:midnight_village/design_system/skin/card_back_scope.dart';
+import 'package:midnight_village/design_system/skin/skin_theme.dart';
+import 'package:midnight_village/design_system/teach/learned_store.dart';
+
+import '../../helpers/component_sheet.dart';
+import '../../helpers/pump_skinned.dart';
+import '../../helpers/sheet/sheet_data.dart';
+
+/// The painted board on a phone of a recorded game.
+class BoldHarness {
+  BoldHarness(
+    Map<String, dynamic> me, {
+    this.hour,
+    this.still = false,
+    this.textScale = 1,
+    this.inset = 0,
+    this.back,
+    this.told,
+    this.waiting = false,
+    this.failing = false,
+    this.offline = false,
+    String? lost,
+    int losses = 1,
+    int? friends,
+  }) : asked = HeardBundle(lost: lost, losses: losses),
+       me = {
+         ...me,
+         if (friends != null)
+           'players': (me['players'] as List).take(friends).toList(),
+       };
+
+  Map<String, dynamic> me;
+  BoardHour? hour;
+
+  /// Reduced motion.
+  final bool still;
+  final double textScale;
+
+  /// What the phone keeps at the top of the screen (a notch).
+  final double inset;
+
+  CardBack? back;
+
+  /// A result has come; null: as [me] says.
+  bool? told;
+
+  /// The night's `/me/` is still on its way; and it cannot be read.
+  bool waiting;
+  bool failing;
+
+  bool offline;
+  var retries = 0;
+
+  /// The pictures asked for, in order.
+  final HeardBundle asked;
+  final keeps = <BoardKeep>[];
+  var stills = 0;
+  final sent = <List<NightPick>>[];
+  late final container = ProviderContainer(
+    overrides: learnedOverrides(Cue.values.toSet()),
+  );
+
+  Widget build() {
+    return UncontrolledProviderScope(
+      container: container,
+      child: DefaultAssetBundle(
+        bundle: asked,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: skinTheme(skinsUnderTest.values.first),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: still,
+              padding: EdgeInsets.only(top: inset),
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: BoardHost(child: child!),
+          ),
+          home: CardBackScope(back: back, child: waiting ? _wait() : _night()),
+        ),
+      ),
+    );
+  }
+
+  Widget _wait() => BoldNight.waiting(
+    countdown: null,
+    failing: failing,
+    offline: offline,
+    onRetry: () => retries++,
+  );
+
+  Widget _night() {
+    final prompt = ChoosePrompt.fromMe(me);
+    final report = NightReport.fromMe(me);
+    return BoldNight(
+      seats: NightSeat.seatsOf(me),
+      selfId: selfIn(me),
+      prompt: prompt,
+      face: report.you(prompt),
+      told: told ?? report.toldOn(prompt),
+      onRetry: () => retries++,
+      became: report.became,
+      countdown: Countdown.held(14),
+      onChoose: (stage, picks) async {
+        sent.add(picks);
+        return ChooseAnswer.taken;
+      },
+      onKeep: keeps.add,
+      hour: hour,
+      onStill: () => stills++,
+      offline: offline,
+    );
+  }
+
+  /// The board up, every picture of it unpacked and drawn.
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(411, 915),
+    double ratio = 1,
+  }) async {
+    tester.view.physicalSize = size * ratio;
+    tester.view.devicePixelRatio = ratio;
+    addTearDown(tester.view.reset);
+    addTearDown(container.dispose);
+    // One an earlier test left behind never comes back from its zone.
+    PictureReader.underway.clear();
+    await tester.pumpWidget(build());
+    await unpack(tester);
+  }
+
+  /// Lets pictures be read for real: the test clock never waits for a file. It
+  /// goes on until the board is up and nothing is on its way.
+  Future<void> unpack(WidgetTester tester) async {
+    bool reading() => PictureReader.underway.length > asked.waiting;
+    bool up() => find.byType(BoardTitle).evaluate().isNotEmpty;
+    for (var i = 0; i < 12 || reading() || !up(); i++) {
+      if (i == _patience) {
+        fail(
+          up() ? 'A picture is still on its way' : 'The board never came up',
+        );
+      }
+      await _read(tester);
+    }
+  }
+
+  /// Dusk to night, to the end of the lantern's swing: until the night says it
+  /// stands still ([BoldNight.onStill]). A board that waits never says so.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    for (var i = 0; !waiting && stills == 0; i++) {
+      if (i == _patience) fail('The night never stood still');
+      await _read(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Until every picture asked for has landed, but for those held back
+  /// ([HeardBundle.late]).
+  Future<void> landed(WidgetTester tester) async {
+    for (var i = 0; PictureReader.underway.length > asked.waiting; i++) {
+      if (i == _patience) fail('A picture is still on its way');
+      await _read(tester);
+    }
+  }
+
+  static const _patience = 250;
+
+  static Future<void> _read(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+  }
+}
+
+/// Every file a widget asks for, in order.
+class HeardBundle extends CachingAssetBundle {
+  HeardBundle({this.lost, this.losses = 1});
+
+  /// A picture whose path has this in it does not come the first [losses]
+  /// times it is asked for.
+  final String? lost;
+  int losses;
+
+  final paths = <String>[];
+
+  /// Pictures whose path has this in it wait until [letCome].
+  String? late;
+  var waiting = 0;
+  final _come = Completer<void>();
+  void letCome() {
+    late = null;
+    waiting = 0;
+    _come.complete();
+  }
+
+  /// How often the lost one was asked for.
+  int get askedAgain =>
+      paths.where((path) => lost != null && path.contains(lost!)).length;
+
+  /// The board's own, by their file's name.
+  Set<String> get board => {
+    for (final path in paths)
+      if (path.contains('/board/')) path.split('/').last,
+  };
+
+  /// The app's file that is read for [key].
+  String file(String key) => key;
+
+  @override
+  Future<ByteData> load(String key) async {
+    paths.add(key);
+    if (lost != null && key.contains(lost!) && losses-- > 0) {
+      throw FlutterError('lost: $key');
+    }
+    if (late != null && key.contains(late!)) {
+      waiting++;
+      await _come.future;
+    }
+    return rootBundle.load(file(key));
+  }
+}
+
+/// The whole screen as pixels.
+Future<ui.Image> screenshot(WidgetTester tester) async =>
+    (await tester.runAsync(() => captureImage(tester.binding.rootElement!)))!;

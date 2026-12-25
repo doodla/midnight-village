@@ -4,14 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/logging/app_logger.dart';
-import '../../../../core/wakelock/wakelock_service.dart';
 import '../../../../core/healing/healing.dart';
-import '../../../../design_system/copy/copy.dart';
+import '../../../../core/wakelock/wakelock_service.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_board.dart' show BoardKeep;
 import '../../../../design_system/primitives/art_precache.dart';
-import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/scene_switcher.dart';
 import '../../../../design_system/primitives/layered_art.dart' show SceneLead;
 import '../../../../design_system/primitives/sky_stage.dart';
@@ -36,6 +34,7 @@ import 'board_turn.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
+import 'offline_banner.dart';
 import 'table_changes.dart';
 import 'table_homes.dart';
 import 'table_sound.dart';
@@ -290,6 +289,12 @@ class _TableShellState extends ConsumerState<TableShell>
       }
     }
 
+    // Offline: a screen is shown and the fetches that keep it true fail (a
+    // socket refused while fetches work changes nothing on the screen, and
+    // a fetch that fails with the socket up is no less a phone the server
+    // cannot reach). The waits below say it in their own frame.
+    final offline =
+        shown != null && ((game?.fetchFailing ?? false) || tableFailing);
     _turn.named(
       shown?.screen,
       game?.me,
@@ -309,6 +314,8 @@ class _TableShellState extends ConsumerState<TableShell>
           game: game,
           kept: kept,
           onKeep: _keep,
+          offline: offline,
+          onRetry: readNow,
           link: _turn.link,
         ),
         false,
@@ -326,24 +333,28 @@ class _TableShellState extends ConsumerState<TableShell>
         ),
         false,
       ),
-      _ => _screen(shown, game, failing: failing, onRetry: readNow),
+      _ => _screen(
+        shown,
+        game,
+        failing: failing,
+        offline: offline,
+        onRetry: readNow,
+      ),
     };
     if (shown != null && kept == null) _turn.shown(shown, game?.me, key);
     final stage = (
       key: key,
       screen: kept != null ? _turn.screen : shown?.screen,
+      onBoard: NightScreen.bold && screen is NightScreen,
     );
-    // Offline: a screen is shown and the fetches that keep it true fail (a
-    // socket refused while fetches work changes nothing on the screen, and
-    // a fetch that fails with the socket up is no less a phone the server
-    // cannot reach). The waits above say it in their own frame.
-    final offline =
-        shown != null && ((game?.fetchFailing ?? false) || tableFailing);
     // A night well on as this phone comes back to it does not fall again.
-    PhaseChange changeBetween(_Stage from, _Stage to) =>
-        to.screen == AppScreen.nightBoard &&
-            _fromTable(from.screen) &&
-            _missedDeal(gameId)
+    PhaseChange changeBetween(_Stage from, _Stage to) => to.onBoard
+        ? TableChanges.ontoBoard
+        : from.onBoard
+        ? PhaseChange.crossfade
+        : to.screen == AppScreen.nightBoard &&
+              _fromTable(from.screen) &&
+              _missedDeal(gameId)
         ? PhaseChange.crossfade
         : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
@@ -388,7 +399,7 @@ class _TableShellState extends ConsumerState<TableShell>
             ),
           ),
         ),
-        if (offline) const _OfflineBanner(),
+        if (offline && !stage.onBoard) const OfflineBanner(),
       ],
     );
   }
@@ -449,6 +460,7 @@ class _TableShellState extends ConsumerState<TableShell>
     TableScreen shown,
     LiveGame? game, {
     required bool failing,
+    required bool offline,
     required VoidCallback onRetry,
   }) {
     final gameId = shown.gameId;
@@ -478,6 +490,24 @@ class _TableShellState extends ConsumerState<TableShell>
         YourCardScreen(game: night, gameId: gameId!),
         false,
       ),
+      // The painted board is one screen from before its `/me/` on: it waits
+      // itself, and what comes lands on it.
+      AppScreen.yourCard || AppScreen.nightBoard
+          when NightScreen.bold &&
+              gameId != null &&
+              (shown.screen == AppScreen.nightBoard || night != null) =>
+        (
+          key,
+          NightScreen(
+            gameId: gameId,
+            game: night,
+            onKeep: _keep,
+            failing: failing,
+            offline: offline,
+            onRetry: onRetry,
+          ),
+          false,
+        ),
       // 04 while its `/me/` loads: its own frame, village and headline, so
       // the card arrives onto the screen it belongs to (a scene lands on it),
       // in place. The board's: 05's key, which the night most often opens
@@ -548,20 +578,6 @@ class _TableShellState extends ConsumerState<TableShell>
 }
 
 /// Which screen the shell shows: its key (it changes with the screen, the
-/// game and the player) and the screen the table names.
-typedef _Stage = ({String key, AppScreen? screen});
-
-/// This phone cannot reach the server: said by the screen's own lantern
-/// going out (`LostSign`, `ScreenLantern`), which takes no room, so the seat
-/// and the screen stay exactly as they are; it heals by itself when it is
-/// back.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner();
-
-  @override
-  Widget build(BuildContext context) => const Positioned(
-    left: 0,
-    top: 0,
-    child: LostSign(spoken: BannerCopy.offline),
-  );
-}
+/// game and the player), the screen the table names, and whether it lies on the
+/// painted board (`BoardStage`).
+typedef _Stage = ({String key, AppScreen? screen, bool onBoard});
