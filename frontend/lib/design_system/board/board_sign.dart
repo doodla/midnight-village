@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/countdown.dart';
@@ -37,24 +38,20 @@ class BoardName {
   /// A single word too long for a line is parted inside it.
   factory BoardName.of(String name, Skin skin, NameFit fit) {
     final style = _style(skin, fit.size);
-    (double, int) lay(String words) {
-      final text =
-          TextPainter(
-            text: TextSpan(text: words, style: style),
-            textDirection: TextDirection.ltr,
-          )..layout(
-            maxWidth: fit.lines == 1
-                ? double.infinity
-                : fit.line + NameFit.give,
+    final room = fit.lines == 1 ? double.infinity : fit.line + NameFit.give;
+    (double, int) lay(String words) =>
+        SetWords(
+          TextSpan(text: words, style: style),
+          scaler: TextScaler.noScaling,
+          direction: TextDirection.ltr,
+        ).ask((#widestLine, room), (painter) {
+          painter.layout(maxWidth: room);
+          final lines = painter.computeLineMetrics();
+          return (
+            lines.fold(0.0, (most, line) => math.max(most, line.width)),
+            lines.length,
           );
-      final lines = text.computeLineMetrics();
-      final took = (
-        lines.fold(0.0, (most, line) => math.max(most, line.width)),
-        lines.length,
-      );
-      text.dispose();
-      return took;
-    }
+        });
 
     var written = name;
     var (width, lines) = lay(written);
@@ -97,6 +94,14 @@ class BoardName {
   }
 }
 
+/// How wide [words] are on one line, whatever the phone's text size.
+double _across(String words, TextStyle style) => SetWords.line(
+  words,
+  style,
+  scaler: TextScaler.noScaling,
+  direction: TextDirection.ltr,
+).width;
+
 /// How wide [words] are in text sizes: on one line, and the wider line of two,
 /// broken between the words where that is narrowest.
 ({double whole, double line}) _wide(
@@ -104,15 +109,7 @@ class BoardName {
   TextStyle Function(double size) style,
 ) {
   const size = 100.0;
-  double width(String part) {
-    final text = TextPainter(
-      text: TextSpan(text: part, style: style(size)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final width = text.width / size;
-    text.dispose();
-    return width;
-  }
+  double width(String part) => _across(part, style(size)) / size;
 
   final whole = width(words);
   var line = whole;
@@ -246,19 +243,9 @@ class BoardTitle extends StatelessWidget {
 
   /// The number's place: the widest a clock reads short of ten minutes. A
   /// longer time is written a little smaller in it.
-  static double _slot(TextStyle style) {
-    double width(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    return math.max(width('0:00'), width(ClockBanner.format(48))) + 1;
-  }
+  static double _slot(TextStyle style) =>
+      math.max(_across('0:00', style), _across(ClockBanner.format(48), style)) +
+      1;
 
   @override
   Widget build(BuildContext context) {

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../faces/face_content.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
@@ -206,11 +207,12 @@ class CardFront extends StatelessWidget {
     final asked = MediaQuery.textScalerOf(context).scale(1);
     for (var scale = asked; scale > 1; scale -= 0.1) {
       final words = written(scale);
-      final text = TextPainter(text: words, textDirection: TextDirection.ltr)
-        ..layout(maxWidth: width - _round.horizontal);
-      final height = text.height + _round.vertical;
-      text.dispose();
-      if (height <= most) return words;
+      final set = SetWords(
+        words,
+        scaler: TextScaler.noScaling,
+        direction: TextDirection.ltr,
+      ).sizeIn(width - _round.horizontal);
+      if (set.height + _round.vertical <= most) return words;
     }
     return written(math.min(asked, 1));
   }

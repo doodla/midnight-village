@@ -7,6 +7,7 @@ import 'package:midnight_village/design_system/board/bold_night.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/shell_setup.dart';
 
 /// The painted board's switch: off in every build that does not name it, read
@@ -14,41 +15,40 @@ import '../../helpers/shell_setup.dart';
 const _screen = 'lib/features/game/presentation/shell/night_screen.dart';
 const _switch = 'lib/core/config/bold_board.dart';
 
-Iterable<File> _filesUnder(String folder, bool Function(String path) wanted) =>
-    Directory(folder)
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((file) => wanted(file.path));
+/// Where a build is made or named: the workflows, and what lies at the head of
+/// each part of the repository (their folders hold no recipe).
+List<File> _recipes() => [
+  ...Directory('../.github').listSync(recursive: true),
+  for (final file in [
+    ...Directory('..').listSync(),
+    ...Directory('../frontend').listSync(),
+    ...Directory('../frontend/tool').listSync(),
+    ...Directory('../backend').listSync(),
+    ...Directory('../tool').listSync(),
+  ])
+    if (RegExp(
+      r'(justfile|vercel\.json|Dockerfile|\.sh|\.ya?ml|\.toml)$',
+    ).hasMatch(file.path))
+      file,
+].whereType<File>().toList();
 
 void main() {
   test('it is off, and read in one place', () {
     expect(boldBoard, isFalse, reason: 'a build that does not name it');
-    final readers = [
-      for (final file in _filesUnder('lib', (path) => path.endsWith('.dart')))
-        if (RegExp(r'\bboldBoard;').hasMatch(file.readAsStringSync()))
-          file.path,
+    List<String> having(Pattern words) => [
+      for (final file in libFiles())
+        if (file.text.contains(words)) file.path,
     ];
-    expect(readers, [_screen]);
-    final namers = [
-      for (final file in _filesUnder('lib', (path) => path.endsWith('.dart')))
-        if (file.readAsStringSync().contains('config/bold_board.dart'))
-          file.path,
-    ];
-    expect(namers, [_screen]);
+    expect(having(RegExp(r'\bboldBoard;')), [_screen]);
+    expect(having('config/bold_board.dart'), [_screen]);
   });
 
   test('no workflow, recipe or deploy file turns it on', () {
-    final files = [
-      ..._filesUnder('../.github', (_) => true),
-      ..._filesUnder(
-        '..',
-        (path) => RegExp(
-          r'^\.\./(frontend/|backend/|scripts/|tool/)?'
-          r'[^/]*(justfile|vercel\.json|Dockerfile|\.sh|\.ya?ml|\.toml)$',
-        ).hasMatch(path),
-      ),
-    ];
-    expect(files, isNotEmpty);
+    final files = _recipes();
+    expect(
+      files.map((file) => file.path),
+      containsAll(['../justfile', '../frontend/tool/vercel_build.sh']),
+    );
     for (final file in files) {
       expect(
         file.readAsStringSync(),
