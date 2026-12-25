@@ -142,6 +142,10 @@ abstract final class Motion {
   /// the sun rises and rests behind the talk's board. It never waits for the
   /// talk's data, and a touch ends it.
   static const dawn = Duration(milliseconds: _dawn);
+
+  /// A knock's two beats.
+  static const knock = Duration(milliseconds: 700);
+
   static const _dawn = 2200;
 
   /// The dawn's sky, each a stretch of [dawn]: the moon sets in clear sky

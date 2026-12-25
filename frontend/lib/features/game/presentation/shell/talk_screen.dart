@@ -390,6 +390,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         most: context.skin.typography.name.fontSize!,
         width: width - 2 * _tagsGap,
         room: left,
+        least: Sizes.finger,
       );
       if (smaller.height <= left) {
         return (low: true, tags: smaller, deck: portraits);
@@ -410,6 +411,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
       room.height * _tagsShare,
       room.height - _deckLeast - _tagsGap,
     ),
+    least: Sizes.finger,
   );
 
   static double _boardWidthOf(BuildContext context) =>
@@ -424,6 +426,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
         most: ReadingFloor.act,
         width: _boardWidthOf(context) - 2 * _tagsGap,
         room: 0,
+        least: Sizes.finger,
       )
       .height;
 

@@ -1,10 +1,14 @@
 import 'package:flutter/widgets.dart';
 
+import 'teach_once.dart';
+
 /// One step of a single wave across a row of things (the `night_choose` cue
 /// across the board as it opens, `vote_lock` across the vote rows): when
 /// [play] is true as it is built, or turns true, [child] lifts [distance] and
 /// settles, [index] steps of [stagger] after the first (first-time play
-/// spec, section 2). It runs once, and not at all with reduced motion.
+/// spec, section 2). It runs once, and again when the cue round it is replayed
+/// ([CueReplay], also while it is still being taught); not at all with reduced
+/// motion.
 class CueWave extends StatefulWidget {
   const CueWave({
     super.key,
@@ -45,6 +49,17 @@ class _CueWaveState extends State<CueWave> with SingleTickerProviderStateMixin {
     if (widget.play) _start();
   }
 
+  CueReplay? _replay;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final replay = CueReplay.of(context);
+    if (replay == _replay) return;
+    _replay?.removeListener(_start);
+    _replay = replay?..addListener(_start);
+  }
+
   @override
   void didUpdateWidget(CueWave old) {
     super.didUpdateWidget(old);
@@ -61,6 +76,7 @@ class _CueWaveState extends State<CueWave> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _replay?.removeListener(_start);
     _wave.dispose();
     super.dispose();
   }

@@ -269,6 +269,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         // It may come just after they were done: then nobody waits for them.
         final pending = state.requireValue.server.progress?.pending;
         if (!(pending?.contains(playerId) ?? false)) return;
+        _knockHeard = ref.read(phoneStopwatchProvider)();
         _update(
           (s) => s.copyWith(knock: Knock(playerId, (s.knock?.count ?? 0) + 1)),
         );

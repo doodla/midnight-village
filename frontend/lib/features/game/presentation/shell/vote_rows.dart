@@ -43,6 +43,7 @@ class VoteRows extends StatefulWidget {
     required this.onPick,
     this.practice = const {},
     this.states = const {},
+    this.onTag,
     this.accepts = defaultAccepts,
     this.onFits,
   });
@@ -58,6 +59,9 @@ class VoteRows extends StatefulWidget {
   /// Where each of [seats] is in the vote, by id: the hourglass or "Left" at
   /// the row's end. A row is laid out the same in every state.
   final Map<int, TagState> states;
+
+  /// The one whose hourglass is on a tag that takes the tap, not on the row.
+  final int? onTag;
 
   /// The row lifted as picked.
   final VoteChoice? pick;
@@ -321,6 +325,7 @@ class _VoteRowsState extends State<VoteRows> {
             stretch: stretch,
             practice: widget.practice.contains(seat.id),
             state: widget.states[seat.id] ?? TagState.plain,
+            unsigned: seat.id == widget.onTag,
             picked: picked,
             sealed: sealed,
             stamped: stamped,

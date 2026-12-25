@@ -42,7 +42,7 @@ something that happens on every phone at the same instant. Never at night, and n
 neighbour who acted or what role someone holds.
 
 - Three strengths only: `tick` (a vote pick moving, taking back Ready), `light` (Ready to vote, giving a vote,
-  nobody hanged), `thud` (each HANGED stamp, and a knock; the only mediums). No `heavyImpact`, no long vibrate.
+  knocking, nobody hanged), `thud` (each HANGED stamp, and a knock; the only mediums). No `heavyImpact`, no long vibrate.
 - Nothing vibrates when a card is held, turned or revealed. The owner, 23 November 2026: the vibration
   after a reveal was disliked and went.
 - Never: at night (04's Ready included); on 01 to 03; on a banner, error, disabled tap, timer, reconnect or a

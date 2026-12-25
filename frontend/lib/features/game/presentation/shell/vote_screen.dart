@@ -255,6 +255,7 @@ class _VoteViewState extends State<VoteView> {
       SquareFoot.widthOf(context),
       // One alone is there to be tapped: as large as in the talk.
       most: last ? context.skin.typography.name.fontSize! : ReadingFloor.act,
+      least: widget.onKnock == null ? 0 : Sizes.finger,
     );
     return _tags = plan.rows.length <= _lines ? plan : null;
   }
@@ -395,13 +396,10 @@ class _VoteViewState extends State<VoteView> {
                             seats: others,
                             practice: me.practiceIds,
                             states: {
-                              // One hourglass for who can be knocked for:
-                              // on the tag that takes the tap.
                               for (final seat in others)
-                                seat.id: seat.id == onTag
-                                    ? TagState.done
-                                    : Waiting.stateOf(me, seat.id),
+                                seat.id: Waiting.stateOf(me, seat.id),
                             },
+                            onTag: onTag,
                             pick: pick,
                             sealed: given,
                             sent: widget.tap.held ? widget.pick : null,

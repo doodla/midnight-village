@@ -62,6 +62,7 @@ class VoteSlip extends StatefulWidget {
     this.dimmed = false,
     this.practice = false,
     this.state = TagState.plain,
+    this.unsigned = false,
     this.onTap,
   }) : noOne = false,
        stamped = stamped ?? sealed;
@@ -79,6 +80,7 @@ class VoteSlip extends StatefulWidget {
        name = VoteCopy.noOne,
        practice = false,
        state = TagState.plain,
+       unsigned = false,
        noOne = true,
        stamped = stamped ?? sealed;
 
@@ -96,6 +98,9 @@ class VoteSlip extends StatefulWidget {
   final bool dimmed;
   final bool practice;
   final TagState state;
+
+  /// The hourglass is not drawn: another piece on the screen has it.
+  final bool unsigned;
   final bool noOne;
   final VoidCallback? onTap;
 
@@ -180,7 +185,9 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
             style: VoteSlip._leftStyle(context).copyWith(color: ink),
           ),
           TagState.pending || TagState.done => AnimatedOpacity(
-            opacity: widget.state == TagState.pending ? 1 : 0,
+            opacity: widget.state == TagState.pending && !widget.unsigned
+                ? 1
+                : 0,
             duration: Motion.within(context, Motion.settle),
             curve: Motion.curve,
             child: WaitingMark(size: VoteSlip._signOf(size)),

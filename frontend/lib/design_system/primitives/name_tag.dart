@@ -65,8 +65,8 @@ class NameTag extends StatelessWidget {
   /// This phone's own player.
   final bool you;
 
-  /// How often the table has knocked for them: the hourglass turns over each
-  /// time it grows.
+  /// How often the table has knocked for them: the tag jumps twice each time
+  /// it grows.
   final int knocks;
 
   /// A screen reader's way to knock for them; null when none can.
@@ -199,27 +199,30 @@ class NameTag extends StatelessWidget {
       onTap: onKnock,
       onTapHint: onKnock != null ? SpokenCopy.knock : null,
       excludeSemantics: true,
-      // [size] already has the phone's text size in it.
-      child: MediaQuery.withNoTextScaling(
-        child: !paper
-            ? content
-            : PaperPiece(
-                // Torn off in one frame: bone never fades through grey.
-                key: ValueKey(gone),
-                part: PaperPart.scrap,
-                id: name,
-                level: true,
-                torn: gone,
-                fill: switch (state) {
-                  TagState.gone => skin.parts.gonePaper,
-                  TagState.done => skin.parts.donePaper,
-                  TagState.plain || TagState.pending => null,
-                },
-                flat: state == TagState.done || gone,
-                lifted: state == TagState.pending,
-                duration: duration,
-                child: content,
-              ),
+      child: KnockTag(
+        knocks: knocks,
+        // [size] already has the phone's text size in it.
+        child: MediaQuery.withNoTextScaling(
+          child: !paper
+              ? content
+              : PaperPiece(
+                  // Torn off in one frame: bone never fades through grey.
+                  key: ValueKey(gone),
+                  part: PaperPart.scrap,
+                  id: name,
+                  level: true,
+                  torn: gone,
+                  fill: switch (state) {
+                    TagState.gone => skin.parts.gonePaper,
+                    TagState.done => skin.parts.donePaper,
+                    TagState.plain || TagState.pending => null,
+                  },
+                  flat: state == TagState.done || gone,
+                  lifted: state == TagState.pending,
+                  duration: duration,
+                  child: content,
+                ),
+        ),
       ),
     );
   }
@@ -241,10 +244,7 @@ class NameTag extends StatelessWidget {
             opacity: state == TagState.pending ? 1 : 0,
             duration: duration,
             curve: Motion.curve,
-            child: KnockTurn(
-              knocks: knocks,
-              child: WaitingMark(size: size * _sign),
-            ),
+            child: WaitingMark(size: size * _sign),
           ),
   );
 

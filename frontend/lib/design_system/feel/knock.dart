@@ -90,9 +90,13 @@ class _OnceAKnockState extends State<_OnceAKnock>
   }
 }
 
-/// The hourglass of the player who is knocked for turns over, once a knock.
-class KnockTurn extends StatelessWidget {
-  const KnockTurn({super.key, required this.knocks, required this.child});
+/// Two beats, the second a little less: how far from rest, 0 to 1, at [t].
+double _twice(double t) => (1 - t / 3) * math.sin(2 * math.pi * t).abs();
+
+/// The name tag of the player who is knocked for: the whole of it jumps
+/// twice, once a knock.
+class KnockTag extends StatelessWidget {
+  const KnockTag({super.key, required this.knocks, required this.child});
 
   final int knocks;
   final Widget child;
@@ -100,11 +104,15 @@ class KnockTurn extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _OnceAKnock(
     knocks: knocks,
-    over: Motion.scene,
-    draw: (t) => Matrix4.rotationZ(math.pi * Curves.easeInOutBack.transform(t)),
-    still: Matrix4.rotationZ(math.pi / 2),
+    over: Motion.knock,
+    draw: (t) => _up(_twice(t)),
+    still: _up(1),
     child: child,
   );
+
+  static Matrix4 _up(double share) =>
+      Matrix4.translationValues(0, -Space.xs * share, 0)
+        ..scaleByDouble(1 + share / 5, 1 + share / 5, 1, 1);
 }
 
 /// The phone of the player who is knocked for: one buzz, and its button nods
@@ -124,7 +132,7 @@ class KnockNod extends StatelessWidget {
   final bool cardOpen;
   final Widget child;
 
-  static const _deep = Space.sm;
+  static const _deep = Space.xl;
 
   @override
   Widget build(BuildContext context) => OpenDay(
@@ -133,13 +141,9 @@ class KnockNod extends StatelessWidget {
       silent: cardOpen,
       child: _OnceAKnock(
         knocks: knocks,
-        over: Motion.scene,
+        over: Motion.knock,
         unlessTouched: true,
-        draw: (t) => Matrix4.translationValues(
-          0,
-          -_deep * (1 - t) * math.sin(2 * math.pi * t).abs(),
-          0,
-        ),
+        draw: (t) => Matrix4.translationValues(0, -_deep * _twice(t), 0),
         still: Matrix4.translationValues(0, -_deep, 0),
         child: child,
       ),

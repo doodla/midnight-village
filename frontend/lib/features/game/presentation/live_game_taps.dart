@@ -101,6 +101,15 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
     final server = _game.server;
     final last = Knock.askable(server), stage = server.stage;
     if (last == null || stage == null || _knocking) return;
+    final heard = _knockHeard, knock = _game.knock;
+    if (heard != null && knock?.seat == last) {
+      if (ref.read(phoneStopwatchProvider)() - heard < Knock.apart) {
+        // Their phone has just had one: the tag answers here, nobody is
+        // knocked for again.
+        _update((s) => s.copyWith(knock: Knock(last, knock!.count + 1)));
+        return;
+      }
+    }
     _knocking = true;
     try {
       final answer = await playerRequest(
@@ -113,6 +122,9 @@ mixin _LiveGameTaps on _$LiveGameNotifier, _LiveGameSending {
   }
 
   bool _knocking = false;
+
+  /// When the table last heard a knock.
+  Duration? _knockHeard;
 
   /// My night held for the first time this game: acknowledge every night
   /// result `/me/` lists. Every phone sends it once, results or not; whether

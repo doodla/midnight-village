@@ -11,6 +11,9 @@ class Knock {
   final int seat;
   final int count;
 
+  /// The server lets one through in this time, whoever knocks.
+  static const apart = Duration(seconds: 5);
+
   /// The one player the table still waits for, whom this phone may knock for:
   /// in the talk and the vote, once this phone's own part is done. Null
   /// otherwise.

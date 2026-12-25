@@ -23,7 +23,8 @@ abstract final class Haptics {
       _day(context, HapticFeedback.selectionClick);
 
   /// "Ready to vote" tapped; "Vote for {name}" tapped, on the tap and not on
-  /// the answer; the result landing.
+  /// the answer; the result landing; a tap
+  /// that knocks for the last player waited for.
   static void light(BuildContext context) =>
       _day(context, HapticFeedback.lightImpact);
 

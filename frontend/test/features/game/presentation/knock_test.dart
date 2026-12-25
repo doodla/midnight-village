@@ -12,7 +12,7 @@ import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
-import 'package:midnight_village/features/game/presentation/shell/vote_rows.dart';
+import 'package:midnight_village/features/game/domain/knock.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
@@ -104,8 +104,8 @@ void main() {
   for (final vote in [false, true]) {
     final at = vote ? '09' : '08';
 
-    testWidgets('$at: a tap on the last name knocks, and the hourglass turns '
-        'once the table hears it', (tester) async {
+    testWidgets('$at: a tap on the last name knocks, and the tag jumps once '
+        'the table hears it', (tester) async {
       final felt = _buzzes(tester);
       final shell = await ShellSetup.pump(
         tester,
@@ -123,7 +123,9 @@ void main() {
       shell.ws.addServerEvent(_heard(_esme));
       expect(await _movedSoon(tester, _tag('Esme')), isTrue);
       expect(_moves(tester, _tag('Esme')), isFalse, reason: 'and rests');
-      expect(felt, isEmpty, reason: 'only the one knocked for feels it');
+      expect(felt, [
+        'HapticFeedbackType.lightImpact',
+      ], reason: 'the tap, not the answer');
     });
 
     testWidgets('$at: two still to go, or this phone the last: no knock', (
@@ -212,23 +214,54 @@ void main() {
     });
   }
 
-  testWidgets('09: knocked for with no name picked, the names wave once more', (
-    tester,
-  ) async {
-    final shell = await ShellSetup.pump(
-      tester,
-      _waitsFor([_ana], vote: true, mineGiven: false),
-      learned: Cue.values.toSet(),
-    );
-    await tester.pump(const Duration(seconds: 5));
-    bool waves() => tester.widget<VoteRows>(find.byType(VoteRows)).nudge;
-    expect(waves(), isFalse);
-    shell.ws.addServerEvent(_heard(_ana));
-    await tester.pump(_frame);
-    await tester.pump(_frame);
-    expect(waves(), isTrue);
-    await tester.pump(const Duration(seconds: 5));
-    expect(waves(), isFalse);
+  for (final knows in [true, false]) {
+    testWidgets('09: knocked for with no name picked, the names wave once '
+        'more, ${knows ? 'the vote learned' : 'a first vote'}', (tester) async {
+      final shell = await ShellSetup.pump(
+        tester,
+        _waitsFor([_ana], vote: true, mineGiven: false),
+        learned: knows ? Cue.values.toSet() : const {},
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      double top() => tester.getTopLeft(find.byType(VoteSlip).first).dy;
+      Future<bool> waves() async {
+        final rest = top();
+        var moved = false;
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(_frame);
+          moved = moved || (top() - rest).abs() > 3;
+        }
+        return moved;
+      }
+
+      expect(await waves(), isFalse);
+      shell.ws.addServerEvent(_heard(_ana));
+      expect(await waves(), isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      expect(await waves(), isFalse);
+      await pressLikeAFinger(tester, find.byType(PrimaryButton));
+      expect(await waves(), isTrue, reason: 'as after a tap on the button');
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('a tap within 5 s of a knock is answered here, and nobody is '
+      'knocked for again', (tester) async {
+    final shell = await ShellSetup.pump(tester, _waitsFor([_esme]));
+    await tester.pump(const Duration(seconds: 1));
+    shell.answerPost('/knock/', 'game/knock');
+    shell.ws.addServerEvent(_heard(_esme));
+    expect(await _movedSoon(tester, _tag('Esme')), isTrue);
+    await pressLikeAFinger(tester, _tag('Esme'));
+    expect(await _movedSoon(tester, _tag('Esme')), isTrue);
+    expect(_knocks(shell), isEmpty);
+    shell.waited += Knock.apart;
+    await pressLikeAFinger(tester, _tag('Esme'));
+    await tester.pump();
+    expect(_knocks(shell), hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('09: the last one has one hourglass, on the tag that knocks', (
@@ -239,7 +272,8 @@ void main() {
     final row = tester.widget<VoteSlip>(
       find.byWidgetPredicate((w) => w is VoteSlip && w.name == 'Esme'),
     );
-    expect(row.state, TagState.done);
+    expect(row.unsigned, isTrue);
+    expect(row.state, TagState.pending, reason: 'a screen reader hears it');
     expect(tester.widget<NameTag>(_tag('Esme')).state, TagState.pending);
   });
 
@@ -255,7 +289,7 @@ void main() {
   });
 
   testWidgets('reduce motion: the button stands raised for a moment, the '
-      'hourglass lies down, and nothing travels', (tester) async {
+      'tag too, and nothing travels', (tester) async {
     for (final (last, sign) in [
       (_ana, find.byType(KnockNod)),
       (_esme, _tag('Esme')),

@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
@@ -72,6 +73,18 @@ void main() {
             await tester.pumpAndSettle();
             expect(heard, ['knock'], reason: '$at of $tag');
           }
+          final reach = tester.getSize(
+            find
+                .ancestor(
+                  of: find.descendant(
+                    of: find.byType(SquareFoot),
+                    matching: find.byType(NameTag),
+                  ),
+                  matching: find.byType(PressSettle),
+                )
+                .first,
+          );
+          expect(reach.height, greaterThanOrEqualTo(48));
           // A finger that lands above the name: still on no row.
           var clear = 0.0;
           while (clear < 60 &&

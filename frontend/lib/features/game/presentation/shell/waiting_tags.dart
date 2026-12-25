@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/feel/foot_guard.dart';
+import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/feel/press_paint.dart';
 import '../../../../design_system/layout/space.dart';
@@ -38,7 +39,7 @@ abstract final class Waiting {
 /// never on who is done, so no tag moves when one turns.
 @immutable
 class TagPlan {
-  const TagPlan._(this.size, this.rows, this.widths);
+  const TagPlan._(this.size, this.rows, this.widths, this.least);
 
   factory TagPlan.of(
     Skin skin,
@@ -46,13 +47,19 @@ class TagPlan {
     required double most,
     required double width,
     required double room,
+    double least = 0,
   }) {
     TagPlan at(double size) {
       final widths = {
         for (final seat in seats)
           seat.id: NameTag.widthOf(skin, seat.name, size: size),
       };
-      return TagPlan._(size, _evenly(seats, widths, size, width), widths);
+      return TagPlan._(
+        size,
+        _evenly(seats, widths, size, width),
+        widths,
+        least,
+      );
     }
 
     var plan = at(math.max(most, ReadingFloor.act));
@@ -82,9 +89,43 @@ class TagPlan {
   /// How far a row's top is under the last one's.
   double get step => NameTag.heightOf(size) + size * _down;
 
-  /// The height all its tags take.
-  double get height =>
+  /// The least [height]: a finger's, where one of the tags can be tapped.
+  final double least;
+
+  /// The height all its tags take, in the middle of it where it is [least].
+  double get height => math.max(least, _tall);
+
+  double get _tall =>
       rows.isEmpty ? 0 : (rows.length - 1) * step + NameTag.heightOf(size);
+
+  /// Where each tag of [rows] is, the rows in the middle of [width].
+  Map<int, Offset> placesOf(List<List<NightSeat>> rows, double width) {
+    final top = (height - _tall) / 2;
+    final places = <int, Offset>{};
+    for (final (i, row) in rows.indexed) {
+      var left = (width - rowWidth(row)) / 2;
+      for (final seat in row) {
+        places[seat.id] = Offset(left, top + i * step);
+        left += widths[seat.id]! + gap;
+      }
+    }
+    return places;
+  }
+
+  /// How far round a tag at [top] its taps reach: a finger's height, inside
+  /// [height].
+  EdgeInsets reachOf(double top) {
+    final tag = NameTag.heightOf(size);
+    if (tag >= Sizes.finger || least == 0) return EdgeInsets.zero;
+    final from = (top + tag / 2 - Sizes.finger / 2).clamp(
+      0.0,
+      height - Sizes.finger,
+    );
+    return EdgeInsets.only(
+      top: math.max(0, top - from),
+      bottom: math.max(0, from + Sizes.finger - top - tag),
+    );
+  }
 
   double get _widest => widths.values.fold(0, math.max);
 
@@ -133,7 +174,8 @@ class TagPlan {
 /// A [TagPlan] kept while what it was made for is the same: a `progress` event
 /// measures no name again.
 class TagPlanner {
-  (List<String>, List<int>, List<TextStyle>, double, double, double)? _for;
+  (List<String>, List<int>, List<TextStyle>, double, double, double, double)?
+  _for;
   late TagPlan _plan;
 
   /// [seats]' tags with names at most [most] tall (the phone's text size not
@@ -144,6 +186,7 @@ class TagPlanner {
     required double most,
     required double width,
     required double room,
+    double least = 0,
   }) {
     final drawn = MediaQuery.textScalerOf(context).scale(most);
     final names = [for (final seat in seats) seat.name];
@@ -156,35 +199,41 @@ class TagPlanner {
         listEquals(last.$3, styles) &&
         last.$4 == drawn &&
         last.$5 == width &&
-        last.$6 == room) {
+        last.$6 == room &&
+        last.$7 == least) {
       return _plan;
     }
-    _for = (names, ids, styles, drawn, width, room);
+    _for = (names, ids, styles, drawn, width, room, least);
     return _plan = TagPlan.of(
       context.skin,
       seats,
       most: drawn,
       width: width,
       room: room,
+      least: least,
     );
   }
 }
 
 /// The [tag] of [seat]: once the table waits for them alone, a tap on it
-/// knocks ([Knock.askable]). It goes down under the finger at once; the
-/// hourglass turns when the table hears the knock. It looks no different.
+/// knocks ([Knock.askable]). It goes down under the finger with a light buzz at
+/// once, and jumps when the table hears the knock. It looks no different.
 class KnockableTag extends StatefulWidget {
   const KnockableTag({
     super.key,
     required this.me,
     required this.seat,
     required this.onKnock,
+    this.reach = EdgeInsets.zero,
     required this.tag,
   });
 
   final GameMe me;
   final int seat;
   final VoidCallback? onKnock;
+
+  /// How far round the tag a tap is on it ([TagPlan.reachOf]).
+  final EdgeInsets reach;
 
   /// The tag, given the way to knock when there is one.
   final NameTag Function(VoidCallback? knock) tag;
@@ -210,11 +259,23 @@ class _KnockableTagState extends State<KnockableTag> {
         enabled: knocks,
         builder: (context, press, child) =>
             PressSettle(press: press, child: child!),
-        child: GestureDetector(
-          behavior: knocks ? HitTestBehavior.opaque : null,
-          excludeFromSemantics: true,
-          onTap: knocks ? onKnock : null,
-          child: widget.tag(knocks ? onKnock : null),
+        child: OpenDay(
+          child: Builder(
+            builder: (context) => GestureDetector(
+              behavior: knocks ? HitTestBehavior.opaque : null,
+              excludeFromSemantics: true,
+              onTap: !knocks
+                  ? null
+                  : () {
+                      Haptics.light(context);
+                      onKnock();
+                    },
+              child: Padding(
+                padding: widget.reach,
+                child: widget.tag(knocks ? onKnock : null),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -240,35 +301,50 @@ class BoardTags extends StatelessWidget {
   final VoidCallback? onKnock;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    spacing: plan.step - NameTag.heightOf(plan.size),
-    children: [
-      for (final row in plan.rows)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: plan.gap,
-          children: [
-            for (final seat in row)
-              KnockableTag(
-                key: ValueKey(seat.id),
-                me: me,
-                seat: seat.id,
-                onKnock: onKnock,
-                tag: (onKnock) => NameTag(
-                  name: seat.name,
-                  token: seat.token,
-                  size: plan.size,
-                  you: seat.id == me.playerId,
-                  state: Waiting.stateOf(me, seat.id),
-                  knocks: knock.on(seat.id),
-                  onKnock: onKnock,
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final width = plan.rows.map(plan.rowWidth).fold(0.0, math.max);
+    final places = plan.placesOf(plan.rows, width);
+    final last = Knock.askable(me);
+    final seats = plan.rows.expand((row) => row);
+    return SizedBox(
+      width: width,
+      height: plan.height,
+      child: Stack(
+        children: [
+          // Over the others: its taps reach a little past it.
+          for (final seat in [
+            ...seats.where((seat) => seat.id != last),
+            ...seats.where((seat) => seat.id == last),
+          ])
+            _at(seat, places[seat.id]!),
+        ],
+      ),
+    );
+  }
+
+  Widget _at(NightSeat seat, Offset at) {
+    final reach = plan.reachOf(at.dy);
+    return Positioned(
+      key: ValueKey(seat.id),
+      left: at.dx,
+      top: at.dy - reach.top,
+      child: KnockableTag(
+        me: me,
+        seat: seat.id,
+        onKnock: onKnock,
+        reach: reach,
+        tag: (onKnock) => NameTag(
+          name: seat.name,
+          token: seat.token,
+          size: plan.size,
+          you: seat.id == me.playerId,
+          state: Waiting.stateOf(me, seat.id),
+          knocks: knock.on(seat.id),
+          onKnock: onKnock,
         ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
 /// 04: under the count, a small tag for each player still to look, yours too
@@ -296,12 +372,14 @@ class WaitingTags extends StatelessWidget {
     TagPlanner planner,
     double width, {
     double most = ReadingFloor.act,
+    double least = 0,
   }) => planner.plan(
     context,
     seats,
     most: most,
     width: width,
     room: MediaQuery.sizeOf(context).height * _share,
+    least: least,
   );
 
   /// The height they take in [width], whoever is done.
@@ -383,13 +461,14 @@ class _TagsToGoState extends State<TagsToGo> {
                 duration: still ? Duration.zero : fade,
                 curve: Motion.curve,
                 left: at.dx,
-                top: at.dy,
+                top: at.dy - plan.reachOf(at.dy).top,
                 child: _FadingTag(
                   shown: waiting.contains(seat.id),
                   child: KnockableTag(
                     me: me,
                     seat: seat.id,
                     onKnock: widget.onKnock,
+                    reach: plan.reachOf(at.dy),
                     tag: (onKnock) => NameTag(
                       name: seat.name,
                       token: seat.token,
@@ -418,13 +497,7 @@ class _TagsToGoState extends State<TagsToGo> {
             if (widget.inPlace || _toGo(seat)) seat,
         ],
     ]..removeWhere((row) => row.isEmpty);
-    for (final (i, row) in rows.indexed) {
-      var left = (widget.width - plan.rowWidth(row)) / 2;
-      for (final seat in row) {
-        _places[seat.id] = Offset(left, i * plan.step);
-        left += plan.widths[seat.id]! + plan.gap;
-      }
-    }
+    _places.addAll(plan.placesOf(rows, widget.width));
     return {
       for (final seat in rows.expand((row) => row))
         if (_toGo(seat)) seat.id,
