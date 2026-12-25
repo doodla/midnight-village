@@ -42,7 +42,7 @@ FRAME_RULES = (
     "Reading floor:",
     "No uppercase micro-labels",
     "One amber fill per screen",
-    "Secrets are held, not tapped",
+    "Secrets show on a tap or a hold",
     "Information a player asks for opens as a sheet from the bottom edge",
 )
 FEEL = ("4", "5", "6", "7")

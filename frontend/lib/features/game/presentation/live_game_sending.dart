@@ -18,9 +18,41 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// (`_countOnItsWay`): its answer settles it ([_settleHeard]).
   StageProgress? _heldProgress;
 
+  ServerClock get _serverClock;
+  Duration _untilServer(DateTime time);
+
   /// How many `/me/` this phone has applied (read or told): a tap's answer
   /// counts for the held count only if none was applied since it left.
   int _viewsApplied = 0;
+
+  /// This phone was not there as the stage it is at opened: it slept, showed
+  /// another app or was offline, and heard of the stage once it had stood a
+  /// while. One failed or slow read at the table is no absence.
+  bool get missedOpening => _missedOpening;
+  var _missedOpening = false;
+  var _asleep = false;
+
+  void wentAway() => _asleep = true;
+
+  /// Told before anything heard since is read: the clock counts the sleep.
+  void cameBack() {
+    _asleep = false;
+    _serverClock.cameBack();
+  }
+
+  /// [me] is taken in, after [last] (null: the first). [told]: on the socket.
+  void _viewTaken(GameMe me, LiveGame? last, {bool told = false}) {
+    _viewsApplied++;
+    if (last == null || me.phase == last.server.phase) return;
+    final opened = me.stageStartedAt;
+    _missedOpening =
+        _asleep ||
+        (opened == null
+            // Untimed, the server says no time: heard by a read after a
+            // failed one, it was found, not seen.
+            ? last.fetchFailing && !told
+            : _untilServer(opened) < -GameMe.missesOpening);
+  }
 
   /// The sending of each lane's current tap, while it has no answer.
   final _sendings = <OutboxLane, TapSending>{};

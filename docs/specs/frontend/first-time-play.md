@@ -57,7 +57,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      `BannerCopy.tryAgain` over what it tries ("Vote for Cleo", `TalkCopy.notReady`) until it lands.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
-   text"). No "!", "please", "Are you sure" or "you can". The only question is "Who dies today?", and on the role
+   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and
+   `NightCopy.whoIsWithYou`, and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
@@ -79,7 +80,8 @@ that screen's cue for 3 s, also on a phone that has learned it (a newcomer on a 
 
 **Holding.** The face shows 120 ms after the press and hides on release, with no cap (section 8), once drawn. A reveal counts
 the moment the face shows, with no minimum time (owner, 8 December 2026: once a player has seen it, they may ready
-up). A tap is never a reveal. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
+up). A tap shows it too, for its reading time or until the next tap: one gesture for 04's card, "You" on 06 and 08's My night.
+Only while "You" can still be picked is a tap on it a pick. A held face (04, "You" on 06, 08's My night) is drawn above the touch point, never
 under the thumb, but for a role's card (24 December 2026): 04's turns over where it lies, and on 06 on a short phone it
 reaches down under the finger, the same for every role, where its words would else be under 14 px. Every phone has a face at the same moment, so a held
 thumb only means "looking".
@@ -264,7 +266,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Opens by holding any role card (03, the 02 strip, the 08 deck). Pass: "Read, then Close."
 
 **04 Your card**
-- Hold the card. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
+- Hold the card, or tap it. `CardCopy.ready` unlocks the moment the card has turned over; until then it says
   `CardCopy.readyLocked` (23 November 2026: a locked button says what unlocks it). Under its words stands
   `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
   After Ready the count alone stands there, with a check (rule 8). The tags' room is the whole table's from the first frame, so
@@ -303,8 +305,16 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
 - **Opening (owner, 29 November 2026: hidden until held):** every phone opens the talk with My night SEALED,
-  every role alike; the seal stirs until the first hold (taught once by doing it; no words).
-- **My night** is one picture, the same shape on every phone. It shows on the board ONLY WHILE HELD, in one place
+  every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
+  a tap shows it for its reading time, then it covers.
+- **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
+  the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
+  its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
+  keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
+  behind it. The last one to choose pressed for it, so it goes the same way; what nobody pressed for (the Insomniac's
+  look) stays until the first touch anywhere, which still does its own thing. While the card goes, its place takes late taps. Ready answers
+  all the while. A phone that slept or was offline as 08 opened plays no card.
+- **My night** is one picture, the same shape on every phone. It shows on the board only while held or tapped open, in one place
   (owner, 23 November 2026: it floated, showing in a different spot
   by where the finger fell). Nothing about it vibrates. The board keeps room for its words' slip whole beside the night
   order: where the picture is taller than the board it scrolls under the finger, and its end shows the slip whole.
@@ -317,7 +327,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - **Deck:** in columns, sized to the room under My night (two at the acting size, then the caption size, then three;
   then the names alone): every chip whole at 320 wide, never under a fade. Holding a deck portrait opens 03b.
 - Never paused; no host button; no dropped-player copy.
-- Pass: "Talk; hold My night."
+- Pass: "Talk; tap or hold My night."
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
@@ -383,7 +393,8 @@ nothing. Where the server then acts for the player (a late Drunk), the board lif
   night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
   card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
-  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch.
+  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch;
+  the night's end keeps no board (section 8).
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows
@@ -402,12 +413,19 @@ the Doppelganger; no sound or vibration at night.
 
 **Relaxed:**
 
-- **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it).
+- **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it); once the turn is over, only what it did.
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked nothing (playtest, 20 November 2026: "Choose a card" contradicted
-  "Night: Sleep."): its board says the village sleeps, a tap lifts a card and lets it settle, nothing is sent, no
-  button. A window waits only for phones WITH a choice.
+- **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.whoIsWithYou`
+  (December 2026: Werewolves met their partner only in the morning). It names the news, never the card, which they have
+  read; where nobody is, the card says `RoleCopy.sleep`. The card lifts its lower
+  edge once, once more if nobody looks, then never. A tap on the card or the button shows it (a press under 0.3 s
+  is a tap, though the face showed): one height for every sleeper, covered at a tap or after its reading time, kept by
+  a resting finger, open again at will. The foot is empty
+  meanwhile, then `NightCopy.nothingToDo`. While the Doppelganger looks (window 1) nobody has been told who is with
+  them, so nobody is asked: the title is
+  `NightCopy.nightFalls`, the hourglass stands in the button's place (no words, no paper), and a look then does not count. Nothing is sent and nobody waits for it: a window waits only for phones
+  WITH a choice.
 - **One choose per window;** only the Doppelganger gets a second in window 1.
 - **A held face has no cap;** it hides on release. A face is as tall as what is on it; do not police its content.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
