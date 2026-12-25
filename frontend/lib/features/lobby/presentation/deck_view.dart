@@ -195,12 +195,6 @@ class DeckViewState extends State<DeckView> {
         ),
       ),
       actions: [
-        if (shows.notSent)
-          Notice(
-            message: BannerCopy.notSent,
-            action: BannerCopy.tryAgain,
-            onAction: () => widget.onRetry?.call(),
-          ),
         // Over "Done", never above the cards: it comes with the first card
         // changed, and a card that moved then is missed by the next tap.
         if (shows.counted)
@@ -211,10 +205,15 @@ class DeckViewState extends State<DeckView> {
                 picked: page.lobby.pickedCards,
                 need: page.lobby.cardsNeeded ?? 0,
               ),
-              build: (context, count) =>
-                  DeckCount(picked: count.picked, need: count.need),
+              build: (context, count) => DeckCount(
+                picked: count.picked,
+                need: count.need,
+                sign: shows.notSent ? _notSent : null,
+              ),
             ),
-          ),
+          )
+        else if (shows.notSent)
+          _notSent,
         // An action, always "Done": a host who only changed a timer leaves
         // at once. With the wrong number of cards the first tap shows the
         // count (the page is not left to a table that cannot start by
@@ -222,6 +221,12 @@ class DeckViewState extends State<DeckView> {
         PrimaryButton(label: DeckCopy.done, onPressed: leave),
       ],
     ),
+  );
+
+  Widget get _notSent => Notice(
+    message: BannerCopy.notSent,
+    action: BannerCopy.tryAgain,
+    onAction: () => widget.onRetry?.call(),
   );
 
   Widget _players(BuildContext context, _PlayersRead shows) => _Players(

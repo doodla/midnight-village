@@ -3,12 +3,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
 import 'package:midnight_village/design_system/primitives/dots.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/notes_line.dart';
 
 import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/drawn_place.dart';
@@ -320,6 +323,86 @@ void main() {
     expect(count(tester, RoleId.hunter), 1);
     expect(count(tester, RoleId.tanner), 1);
     expect(tops(), before, reason: 'and when the server has answered');
+    await setup.close(tester);
+  });
+
+  testWidgets('03: a card tapped twice where the count comes up over it: the '
+      'second tap does nothing, and the last row scrolls clear of the count', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester, sample: 'detail_auto_deck_5');
+    // Not a card's: the grid has a scroller of its own.
+    final page = Scrollable.of(
+      tester.element(find.text(DeckCopy.talk)),
+    ).position;
+    final done = tester.getRect(find.byType(PrimaryButton));
+    final low = Offset(
+      tester.getCenter(_card(RoleId.hunter)).dx,
+      done.top - 24,
+    );
+    page.jumpTo(
+      page.pixels + tester.getCenter(_card(RoleId.hunter)).dy - low.dy,
+    );
+    await setup.settle(tester);
+    final before = {
+      for (final card in tester.widgetList<RoleCard>(find.byType(RoleCard)))
+        card.role: card.count,
+    };
+
+    for (var tap = 0; tap < 2; tap++) {
+      final finger = await tester.startGesture(low);
+      for (var i = 0; i < fingerFrames; i++) {
+        await tester.pump(fingerFrame);
+      }
+      await finger.up();
+      await tester.pump();
+      expect(tester.getRect(find.byType(DeckCount)).contains(low), isTrue);
+    }
+    await setup.settle(tester);
+    expect(find.text(DeckCopy.headline), findsOneWidget, reason: 'still 03');
+    expect(
+      {
+        for (final card in tester.widgetList<RoleCard>(find.byType(RoleCard)))
+          if (card.count != before[card.role]) card.role,
+      },
+      {RoleId.hunter},
+    );
+
+    page.jumpTo(page.maxScrollExtent);
+    await setup.settle(tester);
+    expect(
+      tester.getRect(find.byType(NotesLine)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(DeckCount)).top),
+    );
+    await setup.close(tester);
+  });
+
+  testWidgets('03 on a low phone with a change not sent: the count and "Try '
+      'again" share one line, and a whole row of cards still shows', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640);
+    addTearDown(tester.view.reset);
+    final setup = await open(tester);
+    setup.http.answerEach(
+      method: 'PATCH',
+      path: '/lobbies/${setup.code}/',
+      answer: (_) => setup.answerPatch(const {}, status: 503),
+    );
+    await pressLikeAFinger(tester, _card(RoleId.hunter));
+    await setup.settle(tester);
+    final sign = tester.getRect(find.text(BannerCopy.tryAgain));
+    final count = tester.getRect(find.byType(DeckCount));
+    expect(count.top, lessThanOrEqualTo(sign.top));
+    expect(count.height, lessThanOrEqualTo(64));
+    final card = tester.getRect(_card(RoleId.hunter));
+    expect(count.top, greaterThan(card.height + Space.xl));
     await setup.close(tester);
   });
 

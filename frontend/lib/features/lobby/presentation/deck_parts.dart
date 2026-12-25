@@ -131,10 +131,28 @@ Words deckFixWords(int off) => off > 0
 /// danger ink, so a deck too big reads at a glance. No gap between them: the
 /// count is what is said, the pips only show it.
 class DeckCount extends StatelessWidget {
-  const DeckCount({super.key, required this.picked, required this.need});
+  const DeckCount({
+    super.key,
+    required this.picked,
+    required this.need,
+    this.sign,
+  });
 
   final int picked;
   final int need;
+
+  /// "Try again", when a change was not sent: over the count, or beside its
+  /// words on a [low] phone (at large letters they have no room there).
+  final Widget? sign;
+
+  /// A phone so low that the count is its words alone: the marks say the same
+  /// again, and the cards need the room.
+  static bool low(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
+    return height / MediaQuery.textScalerOf(context).scale(1) < _low;
+  }
+
+  static const _low = 700.0;
 
   @override
   Widget build(BuildContext context) {
@@ -154,33 +172,56 @@ class DeckCount extends StatelessWidget {
     }
 
     final off = picked - need;
+    final words = off == 0
+        ? DeckCopy.count.fill({'picked': picked, 'need': need})
+        : DeckCopy.countFix.fill({
+            'picked': picked,
+            'need': need,
+            'fix': deckFixWords(off),
+          });
+    final style = skin.typography.title.copyWith(
+      color: off == 0 ? ground.text : ground.dangerText,
+    );
+    final sign = this.sign;
+    final low = DeckCount.low(context);
+    if (low &&
+        sign != null &&
+        MediaQuery.textScalerOf(context).scale(1) < 1.2) {
+      return Row(
+        spacing: Space.sm,
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              // What to do on a line of its own, never cut in two.
+              child: Text('$words'.replaceFirst('· ', '·\n'), style: style),
+            ),
+          ),
+          sign,
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Space.xs,
       children: [
+        ?sign,
         Semantics(
           liveRegion: true,
           child: FitLine(
-            off == 0
-                ? DeckCopy.count.fill({'picked': picked, 'need': need})
-                : DeckCopy.countFix.fill({
-                    'picked': picked,
-                    'need': need,
-                    'fix': deckFixWords(off),
-                  }),
+            words,
             alignment: AlignmentDirectional.centerStart,
-            style: skin.typography.title.copyWith(
-              color: off == 0 ? ground.text : ground.dangerText,
+            style: style,
+          ),
+        ),
+        if (!low)
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: Space.xxs,
+              runSpacing: Space.xxs,
+              children: [for (var i = 0; i < slots; i++) slot(i)],
             ),
           ),
-        ),
-        ExcludeSemantics(
-          child: Wrap(
-            spacing: Space.xxs,
-            runSpacing: Space.xxs,
-            children: [for (var i = 0; i < slots; i++) slot(i)],
-          ),
-        ),
       ],
     );
   }
