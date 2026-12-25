@@ -313,7 +313,7 @@ class NightStory {
       }),
       RobbedResult(:final name, role: final taken) => StoryLine._(
         NightStoryCopy.copiedTook,
-        {'start': start, 'name': name, 'taken': taken.displayName},
+        {'start': start, 'name': name, 'taken': RoleText.theOne(taken)},
       ),
       SwappedResult(:final a, :final b) => StoryLine._(
         NightStoryCopy.copiedSwapped,
@@ -473,7 +473,7 @@ class _Piece {
         each(StoryLinkKind.swap, 1),
         StoryLine._(NightStoryCopy.robbed, {
           'name': name,
-          'role': role.displayName,
+          'role': RoleText.theOne(role),
         }),
       ),
       NewCardResult(:final role) => _Piece(

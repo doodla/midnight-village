@@ -40,10 +40,8 @@ bool _mayStillMove(NightRecord r, Set<RoleId> set) {
 /// Why nobody can move the card of the night [r] any more, by what its player
 /// did last.
 String _settled(NightRecord r) => switch (r.copiedRole ?? r.dealt) {
-  'Insomniac' => "It can't change now.",
-  'Drunk' => 'Nobody swapped it after you.',
-  'Robber' when r.acts.any((e) => e.type == 'swap_with_player') =>
-    'Nobody swapped it after you.',
+  'Insomniac' => "Your card can't change now.",
+  'Drunk' || 'Robber' => 'Nobody swapped it after you.',
   _ => 'Nobody could swap your card.',
 };
 

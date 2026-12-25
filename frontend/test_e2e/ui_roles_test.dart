@@ -4,6 +4,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/debug/debug_models.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/copy/role_text.dart';
+import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -285,6 +287,10 @@ Map<String, Object> _wire(LiveTable t, ReferenceGame g, _Pick pick) =>
 String? _ownCard(List<ExpectedView> views) =>
     views.where((v) => v.kind == 'own_card').firstOrNull?.value as String?;
 
+/// The role of a card the Robber took, by the game's name for it.
+String _taken(String role) =>
+    RoleText.theOne(RoleId.values.byName(role.toLowerCase()));
+
 /// The words My night's story shows for what [seat] did and saw in the
 /// game: its one sentence and the cards it shows face up (never what was done
 /// to the seat).
@@ -310,7 +316,7 @@ List<String> _learned(ReferenceGame g, int seat) {
           ...c,
           'name': picks.single.$1!,
           // She acts before every other: his card is still the dealt one.
-          'taken': g.dealt[g.choices['doppel_follow'] as int],
+          'taken': _taken(g.dealt[g.choices['doppel_follow'] as int]),
         }),
       'Troublemaker' when picks.length == 2 =>
         NightStoryCopy.copiedSwapped.fill({
@@ -349,7 +355,7 @@ List<String> _learned(ReferenceGame g, int seat) {
         ('took', final String role) => [
           NightStoryCopy.robbed.fill({
             'name': g.players[g.choices['robber'] as int],
-            'role': role,
+            'role': _taken(role),
           }),
         ],
         ('own_card', final String role) => [

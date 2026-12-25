@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/copy/role_text.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/night/night_story.dart';
+import 'package:midnight_village/features/lobby/domain/role_config.dart';
 
 import '../../helpers/contract/contract_samples.dart';
 import '../../helpers/sheet/became_samples.dart';
@@ -399,6 +401,34 @@ void main() {
     test('a Seer\'s story says nothing of a swap made on their cards', () {
       for (final night in _nights((r) => _own(r, 'peek_player'))) {
         expect(_story(night).line.text, isNot(contains('swap')), reason: night);
+      }
+    });
+
+    test('a taken card is what the player became: "the" for a role no set '
+        'holds twice, else "a"', () {
+      for (final role in RoleId.values) {
+        expect(
+          RoleText.theOne(role),
+          RoleConfig.maxCount(role) > 1
+              ? _one(role.displayName)
+              : 'the ${role.displayName}',
+        );
+      }
+      for (final night in _nights((r) => _acts(r, 'swap_with_player'))) {
+        final info = _record(
+          night,
+        ).entries.firstWhere((e) => e.type == 'swap_with_player').info;
+        final role = RoleId.values.singleWhere(
+          (r) => r.canonical == info['new_role'],
+        );
+        expect(
+          _story(night).line.text,
+          endsWith(
+            "took ${info['target_name']}'s card and became "
+            '${RoleText.theOne(role)}.',
+          ),
+          reason: night,
+        );
       }
     });
 

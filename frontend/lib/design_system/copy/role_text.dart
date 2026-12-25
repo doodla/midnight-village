@@ -212,8 +212,9 @@ class RoleText {
 
   /// What My night, and the card after the night, say of the card since that
   /// turn, by [maySwapAfter]: to ask around, or why there is no need to. Of a
-  /// Robber's new card only that nobody moved it after him: a Doppelganger who
-  /// copied the Robber may have taken it before.
+  /// Robber's card only that nobody moved it after him: one he kept he could
+  /// have swapped himself, and one he took a Doppelganger who copied the Robber
+  /// may have moved before.
   static String since({
     required RoleId by,
     bool copy = false,
@@ -223,8 +224,7 @@ class RoleText {
       ? RoleCopy.askAround
       : switch (by) {
           RoleId.insomniac => RoleCopy.lookedLast,
-          RoleId.drunk => RoleCopy.nobodyAfter,
-          RoleId.robber when took => RoleCopy.nobodyAfter,
+          RoleId.drunk || RoleId.robber => RoleCopy.nobodyAfter,
           _ => RoleCopy.nobodySwapped,
         };
 
@@ -292,6 +292,13 @@ class RoleText {
   static String one(RoleId role) =>
       (role == RoleId.insomniac ? NightStoryCopy.oneVowel : NightStoryCopy.one)
           .fill({'role': role.displayName});
+
+  /// The role a taken card is: "the Seer", but "a Werewolf", since a set may
+  /// hold more than one Werewolf, Mason or Villager.
+  static String theOne(RoleId role) => switch (role) {
+    RoleId.werewolf || RoleId.mason || RoleId.villager => one(role),
+    _ => NightStoryCopy.only.fill({'role': role.displayName}),
+  };
 
   /// A role with nothing to do at night: its card says so large, under a moon.
   bool get sleeps => night.lines.firstOrNull == RoleCopy.sleep;

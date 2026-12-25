@@ -216,6 +216,11 @@ void main() {
             if (said == RoleCopy.nobodySwapped) {
               expect(rivals, isEmpty, reason: reason);
               expect(
+                by,
+                isNot(anyOf(RoleId.robber, RoleId.drunk)),
+                reason: '$reason: that turn could move the card itself',
+              );
+              expect(
                 swappers.contains(by) && set.contains(RoleId.doppelganger),
                 isFalse,
                 reason: reason,
@@ -229,6 +234,9 @@ void main() {
                     : 'Nobody swapped it after you.',
                 reason: reason,
               );
+            }
+            if (by == RoleId.robber && said != RoleCopy.askAround) {
+              expect(said, 'Nobody swapped it after you.', reason: reason);
             }
             if (by == RoleId.drunk) {
               expect(

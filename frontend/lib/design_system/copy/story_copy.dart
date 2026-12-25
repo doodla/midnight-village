@@ -11,7 +11,7 @@ abstract final class NightStoryCopy {
   static const and = Words._('and');
   static const seerPlayer = Template("{name}'s card was the {role}.");
   static const seerCenter = Words._('You saw 2 center cards.');
-  static const robbed = Template("You took {name}'s card, the {role}.");
+  static const robbed = Template("You took {name}'s card and became {role}.");
   static const drunk = Template('You took the {pos} card, unseen.');
 
   /// The Insomniac's, by the card she was dealt: she looks last.
@@ -57,7 +57,7 @@ abstract final class NightStoryCopy {
   static const copiedSaw = Template("{start}, then saw {name}'s card.");
   static const copiedCenter = Template('{start}, then saw 2 center cards.');
   static const copiedTook = Template(
-    "{start}, then took {name}'s card, the {taken}.",
+    "{start}, then took {name}'s card and became {taken}.",
   );
   static const copiedSwapped = Template('{start}, then swapped {a} and {b}.');
   static const copiedDrunk = Template('{start}, then took the {pos} card.');
@@ -71,6 +71,9 @@ abstract final class NightStoryCopy {
   /// One of a role that more than one may hold: "a Seer", "an Insomniac".
   static const one = Template('a {role}');
   static const oneVowel = Template('an {role}');
+
+  /// The one card of a role that no set holds twice: "the Seer".
+  static const only = Template('the {role}');
 
   /// A screen reader's picture: each card, by who held it.
   static const cardUp = Template('{who}: {role}.');

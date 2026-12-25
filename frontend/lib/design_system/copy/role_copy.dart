@@ -164,7 +164,7 @@ abstract final class RoleCopy {
   );
 
   // Where it cannot have, in its place.
-  static const lookedLast = Words._("It can't change now.");
+  static const lookedLast = Words._("Your card can't change now.");
   static const nobodyAfter = Words._('Nobody swapped it after you.');
   static const nobodySwapped = Words._('Nobody could swap your card.');
 

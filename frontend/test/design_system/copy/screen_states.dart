@@ -335,7 +335,6 @@ final _myNight = <String, List<Object>>{
     SawCopy.noWerewolves,
     NightStoryCopy.seerPlayer,
     NightStoryCopy.seerCenter,
-    NightStoryCopy.robbed,
     NightStoryCopy.drunk,
     NightStoryCopy.stayed,
     NightStoryCopy.changed,
@@ -347,7 +346,6 @@ final _myNight = <String, List<Object>>{
     NightStoryCopy.startBrief,
     NightStoryCopy.copiedSaw,
     NightStoryCopy.copiedCenter,
-    NightStoryCopy.copiedTook,
     NightStoryCopy.copiedSwapped,
     NightStoryCopy.copiedDrunk,
     NightStoryCopy.copiedMinion,
@@ -365,6 +363,8 @@ final _myNight = <String, List<Object>>{
   for (final (line, one) in [
     (NightStoryCopy.copied, NightStoryCopy.one),
     (NightStoryCopy.copiedStill, NightStoryCopy.oneVowel),
+    (NightStoryCopy.robbed, NightStoryCopy.only),
+    (NightStoryCopy.copiedTook, NightStoryCopy.only),
   ])
     '$line': [line, one],
   // Two sentences as one line.
