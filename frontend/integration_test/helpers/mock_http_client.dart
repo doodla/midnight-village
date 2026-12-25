@@ -75,7 +75,16 @@ class MockHttpClient {
         (data) => served?.call(data) ?? data,
       ),
     );
+    onMade?.call(this);
   }
+
+  /// Told of every client made, so a test that opens a state it did not write
+  /// (the catalogue's) can stand between the app and its server.
+  static void Function(MockHttpClient client)? onMade;
+
+  /// The status registered for [method] [path], or null: no answer is.
+  int? statusFor(String method, String path) =>
+      _registry['${method.toUpperCase()}:$path']?.statusCode;
 
   final Dio dio;
 
