@@ -109,10 +109,10 @@ never before the minimum, else when the table's extra night time (`night_extra_s
 its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
 host may close any window.
 
-**The first phone back.** When a phone comes back (its socket, or a read if it never opened one) and everyone else is
-gone past the grace, everyone gone who had opened the game gets the grace once more, whatever cards they or it hold.
+**The first phone back.** When a phone comes back (its socket, or a read if it never opened one) and everyone else's
+is away, everyone gone past the grace who had opened the game gets it once more, whatever cards they or it hold.
 The look, both windows and the vote then wait for those who still owe their part, never past the stage's own end. The
-next one back gives nobody more. The look and the vote send `progress`; the night sends nothing.
+next one back, with the first still here, gives nobody more. The look and the vote send `progress`; the night sends nothing.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,

@@ -265,13 +265,10 @@ def _back_at_a_stage(
 
 
 def _nobody_else_here(game: Game, user_id: int, prs: list[PlayerRole]) -> bool:
-    """Whether every other person at the table is gone past the grace period."""
-    grace = readiness._grace_seconds(game)
-    now = timezone.now()
+    """Whether every other person's phone is away, one that left a moment ago too: a
+    table lays its phones down one after another."""
     others = [pr for pr in prs if pr.user_id != user_id and not is_practice(pr.user)]
-    return bool(others) and all(
-        readiness._is_gone(game, pr, grace, now) for pr in others
-    )
+    return bool(others) and all(readiness.was_away(game, pr) for pr in others)
 
 
 def _back_at_the_talk(game: Game) -> None:
