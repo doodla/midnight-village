@@ -247,6 +247,9 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
         if (state.requireValue.server.place < place) unawaited(refresh());
         if (type == 'game_results') _results(results);
       case KnockEvent(:final playerId):
+        // It may come just after they were done: then nobody waits for them.
+        final pending = state.requireValue.server.progress?.pending;
+        if (!(pending?.contains(playerId) ?? false)) return;
         _update(
           (s) => s.copyWith(knock: Knock(playerId, (s.knock?.count ?? 0) + 1)),
         );

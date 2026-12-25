@@ -247,6 +247,7 @@ class Table:
     STAGE_ENDPOINTS = (
         "/action/",
         "/ready/",
+        "/knock/",
         "/vote/",
         "/advance-wave/",
         "/end-discussion/",

@@ -185,8 +185,8 @@ ROLES: tuple[Break, ...] = (
         "      child: TalkView(\n      me: me,\n      tap: tap,",
         Edit(
             TALK,
-            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    );\n",
-            "      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),\n    ));\n",
+            "      onKnock: () => unawaited(_notifier.knock()),\n    );\n",
+            "      onKnock: () => unawaited(_notifier.knock()),\n    ));\n",
         ),
     ),
     _tag_leak(

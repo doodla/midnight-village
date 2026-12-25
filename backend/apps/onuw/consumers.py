@@ -171,6 +171,10 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
             }
         )
 
+    async def knock(self, event):
+        """Broadcast: the last one missing is knocked on (``knock.py``); never by whom."""
+        await self.send_json({"type": "knock", "player_id": event["player_id"]})
+
     async def host_changed(self, event):
         """Broadcast: the host role passed on, or went back to the owner."""
         await self.send_json(

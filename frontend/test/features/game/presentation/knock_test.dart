@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/feel/knock.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 
+import '../../../helpers/contract/contract_samples.dart';
 import '../../../helpers/contract/server_json.dart' show withValues;
 import '../../../helpers/finger.dart';
 import '../../../helpers/sheet/sheet_data.dart' as sheet;
@@ -44,8 +45,18 @@ Map<String, dynamic> _waitsFor(
   });
 }
 
+/// The table hears a knock for [seat].
+Map<String, dynamic> _heard(int seat) =>
+    withValues(ContractSamples.map('ws/game/knock'), {'player_id': seat});
+
 Finder _tag(String name) =>
     find.byWidgetPredicate((w) => w is NameTag && w.name == name);
+
+List<String?> _said(WidgetTester tester) => [
+  for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+    // But for the clock.
+    text.text.toPlainText().replaceAll(RegExp(r'\d+:\d\d'), ''),
+];
 
 List<Map<String, dynamic>> _knocks(ShellSetup shell) => [
   for (final request in shell.http.requests)
@@ -96,8 +107,7 @@ void main() {
         _waitsFor([_esme], vote: vote),
       );
       await tester.pump(const Duration(seconds: 1));
-      // Not answered: a knock that is lost is over, no error.
-      shell.failPost('/knock/');
+      shell.answerPost('/knock/', 'game/knock');
       await pressLikeAFinger(tester, _tag('Esme'));
       await tester.pump();
       expect(_knocks(shell), [
@@ -105,7 +115,7 @@ void main() {
       ]);
       expect(_moves(tester, _tag('Esme')), isFalse);
 
-      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _esme});
+      shell.ws.addServerEvent(_heard(_esme));
       expect(await _movedSoon(tester, _tag('Esme')), isTrue);
       expect(_moves(tester, _tag('Esme')), isFalse, reason: 'and rests');
       expect(felt, isEmpty, reason: 'only the one knocked for feels it');
@@ -136,20 +146,54 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final nod = find.byType(KnockNod);
       final place = tester.getRect(find.byType(PrimaryButton));
-      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
+      shell.ws.addServerEvent(_heard(_ana));
       expect(await _movedSoon(tester, nod), isTrue);
       expect(felt, ['HapticFeedbackType.mediumImpact']);
       expect(tester.getRect(find.byType(PrimaryButton)), place);
 
       final finger = await tester.startGesture(place.center);
       await tester.pump(_frame);
-      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': _ana});
+      shell.ws.addServerEvent(_heard(_ana));
       expect(await _movedSoon(tester, nod), isFalse);
       expect(felt, hasLength(2));
       await finger.cancel();
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  for (final (sample, status) in [
+    ('game/knock_not_sent', 200),
+    ('game/knock_not_ready', 409),
+    ('game/knock_wrong_stage', 409),
+    ('game/knock_nobody', 400),
+  ]) {
+    testWidgets('$sample: nothing moves, no word of it, and the name can be '
+        'tapped again', (tester) async {
+      final shell = await ShellSetup.pump(tester, _waitsFor([_esme]));
+      await tester.pump(const Duration(seconds: 1));
+      shell.answerPost('/knock/', sample, status: status);
+      await tester.pump(const Duration(seconds: 1));
+      final said = _said(tester);
+      await pressLikeAFinger(tester, _tag('Esme'));
+      expect(await _movedSoon(tester, _tag('Esme')), isFalse);
+      expect(_said(tester), said);
+      await pressLikeAFinger(tester, _tag('Esme'));
+      await tester.pump();
+      expect(_knocks(shell), hasLength(2));
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('a knock that comes after they were done moves nothing', (
+    tester,
+  ) async {
+    final felt = _buzzes(tester);
+    final shell = await ShellSetup.pump(tester, _waitsFor([_esme]));
+    await tester.pump(const Duration(seconds: 1));
+    shell.ws.addServerEvent(_heard(_ana));
+    expect(await _movedSoon(tester, find.byType(KnockNod)), isFalse);
+    expect(felt, isEmpty);
+  });
 
   testWidgets('reduce motion: the button stands raised for a moment, the '
       'hourglass lies down, and nothing travels', (tester) async {
@@ -164,7 +208,7 @@ void main() {
         disableAnimations: true,
       );
       await tester.pump(const Duration(seconds: 1));
-      shell.ws.addOffContractEvent({'type': 'knock', 'player_id': last});
+      shell.ws.addServerEvent(_heard(last));
       final drawn = <Matrix4>{};
       for (var i = 0; i < 60; i++) {
         await tester.pump(_frame);

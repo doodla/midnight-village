@@ -123,6 +123,14 @@ revealed when every present player has given one, at the deadline, or on the hos
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
 
+**Knock.** When exactly one name is still missing in the talk or the vote (`progress.pending` is that one id), anyone
+who is done may knock on that phone: `POST .../knock/` with `player_id` and `stage`. `{"knocked": true}` when it went
+out. `{"knocked": false}`, and nothing is sent, when that phone was knocked on less than 5 s ago (whoever did it),
+when they are done meanwhile or not the only one missing, or when their phone has no open line. Refused: `409
+wrong_stage`; `409 not_ready` for someone not done themselves; `400` for oneself, a practice player or someone not in
+this game. A knock is nobody's ready or vote, no sign of life, and moves no clock. No answer, event or page says who
+knocked.
+
 ## 7. Results and history
 
 `GET .../results/` answers only in the results phase (`403` before, and for someone who did not play): everything
@@ -171,6 +179,8 @@ never on a card (`test_game_socket_at.py`, `test_lobby_socket_at.py`, the two-de
 read anew every 15), the same bytes for every socket of one table, nothing about anyone
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
+
+**`knock`:** `player_id`, who is knocked on, to the whole table (section 6).
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
