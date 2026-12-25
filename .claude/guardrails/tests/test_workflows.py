@@ -116,7 +116,9 @@ def needed_parts(text):
         m = re.search(r"^    needs:\s*\[([^\]]*)\]", body, re.M)
         if m:
             for part in (p.strip() for p in m.group(1).split(",")):
-                if part:
+                # `proof` is no part: it says whether the round is skipped
+                # (test_main_round_wiring.py)
+                if part and part != "proof":
                     parts[part] = gate
     return parts
 
@@ -130,7 +132,7 @@ def job_names():
     for wf in WORKFLOWS:
         parts = needed_parts(wf.read_text())
         for job_id, text in jobs_of(wf.read_text()).items():
-            if job_id in parts:
+            if job_id in parts or job_id == "proof":
                 continue
             m = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
             if not m:
@@ -210,7 +212,8 @@ class Gates(unittest.TestCase):
             body = "\n".join(line.split("#", 1)[0] for line in jobs[gate].splitlines())
             self.assertRegex(
                 body,
-                r"(?m)^    if:\s*\$\{\{\s*always\(\)\s*\}\}\s*$",
+                r"(?m)^    if: \$\{\{ always\(\) && \(needs\.proof\.result != 'success'"
+                r" \|\| needs\.proof\.outputs\.proved != 'true'\) \}\}\s*$",
                 f"{name}: {gate}",
             )
             # the parts' combined result is read, and only "success" passes:
@@ -270,6 +273,18 @@ on:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
 """
+    # Only on main, after a merge, may a round of the very same files stand for this one: on
+    # a pull request `proof` is skipped, so what needs it runs (test_main_round_wiring.py).
+    ONLY_MAIN = """
+    name: Backend files already passed
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 }}
+"""
+    UNLESS_PROVED = """
+    name: Backend privacy cases
+    needs: [proof]
+    if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    runs-on: ubuntu-latest
+"""
     PLAYED = """\
       - name: Install dependencies
         run: just install
@@ -283,8 +298,8 @@ on:
 """
     DEMANDED = """\
     name: Backend Checks
-    needs: [backend, privacy-wide]
-    if: ${{ always() }}
+    needs: [proof, backend, privacy-wide]
+    if: ${{ always() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -308,17 +323,30 @@ on:
         bare = re.sub(r"[ \t]*\n\s*\n", "\n", bare)
         jobs = jobs_of(bare)
         games = jobs.get("privacy-wide", "")
-        before = games.removesuffix(self.PLAYED)
+        before = games.removeprefix(self.UNLESS_PROVED).removesuffix(self.PLAYED)
         keys = re.findall(r"(?m)^    ([\w-]+):", games)
         env = re.search(r"(?m)^    env:\n((?:      .*\n)*)", games)
         found = {
             "when it starts": self.STARTS not in bare,
             "a setting of the whole workflow": set(re.findall(r"(?m)^([\w-]+):", bare))
             != {"name", "on", "concurrency", "jobs"},
-            "how the games are played": before == games
+            "when they may be skipped": not (
+                jobs.get("proof", "").startswith(self.ONLY_MAIN)
+                and games.startswith(self.UNLESS_PROVED)
+            ),
+            "how the games are played": not games.endswith(self.PLAYED)
             or re.search(r"\bif:|continue-on-error|GITHUB_ENV", before)
             or keys
-            != ["name", "runs-on", "timeout-minutes", "services", "env", "steps"]
+            != [
+                "name",
+                "needs",
+                "if",
+                "runs-on",
+                "timeout-minutes",
+                "services",
+                "env",
+                "steps",
+            ]
             or not env
             or not all(line.startswith("      DB_") for line in env[1].splitlines()),
             "what the required check demands": jobs.get("backend-checks")
@@ -333,7 +361,9 @@ on:
     def test_each_way_to_lose_them_is_seen(self):
         start, played = "when it starts", "how the games are played"
         demanded, recipe = "what the required check demands", "the recipe"
-        on, name = "  pull_request:", "    name: Backend privacy cases\n"
+        skipped, on = "when they may be skipped", "  pull_request:"
+        games = "    name: Backend privacy cases\n    needs: [proof]\n    if: ${{ "
+        minutes = "    timeout-minutes: 25\n    services:\n      postgres:\n"
         game, run = (
             "      - name: The viewers' two-deal games\n",
             "run: just test-privacy-wide\n",
@@ -346,13 +376,22 @@ on:
             (start, on, "  workflow_call:"),
             (start, "types: [opened, synchronize, reopened]", "types: [opened]"),
             ("a setting of the whole workflow", "\njobs:", "\nenv:\n  A: b\njobs:"),
-            (played, name, f"{name}    if: github.actor == 'x'\n"),
-            (played, name, f"{name}    continue-on-error: true\n"),
+            (
+                skipped,
+                "github.event_name == 'push' && github.ref == 'refs/heads/main' && ",
+                "",
+            ),
+            (skipped, games, f"{games}github.event_name == 'push' && "),
+            (played, minutes, f"    continue-on-error: true\n{minutes}"),
             (played, game, f"{game}        if: failure()\n"),
             (played, run, "run: just check\n"),
             (played, run, "run: just test-privacy-wide || true\n"),
             (played, run, f"{run}        continue-on-error: true\n"),
-            (demanded, "needs: [backend, privacy-wide]", "needs: [backend]"),
+            (
+                demanded,
+                "needs: [proof, backend, privacy-wide]",
+                "needs: [proof, backend]",
+            ),
             (demanded, gate, f"{gate}        if: github.event_name == 'push'\n"),
             (demanded, success, ""),
             (demanded, success, success.replace('= "success"', '!= "failure"')),
@@ -369,9 +408,11 @@ on:
             with self.subTest(new):
                 texts = [self.TEXT, self.RECIPES]
                 at = 1 if what == recipe else 0
-                self.assertEqual(texts[at].count(old), 1, old)
-                texts[at] = texts[at].replace(old, new)
-                self.assertEqual(self.holes(*texts), [what])
+                cut = texts[at].index("\n  privacy-wide:") if old == minutes else 0
+                head, rest = texts[at][:cut], texts[at][cut:]
+                self.assertEqual(rest.count(old), 1, old)
+                texts[at] = head + rest.replace(old, new)
+                self.assertIn(what, self.holes(*texts))
         some = self.TEXT.rindex("PYTEST_ADDOPTS: ")
         text = self.TEXT[:some] + "PYTEST_ADDOPTS: --collect-only " + self.TEXT[some:]
         self.assertEqual(self.holes(text, self.RECIPES), [played])
@@ -1460,7 +1501,8 @@ class WorkflowMainIsRed(unittest.TestCase):
             },
             {"status": "completed", "conclusion": "success", "event": "push"},
         ]
-        self.tool.gh = lambda *_a: json.dumps(runs)
+        runs[1].update(databaseId=1)
+        self.tool.gh = lambda *a: json.dumps({"jobs": []} if a[1] == "view" else runs)
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
         self.assertTrue(self.tool.newest_passed("Flutter Tests"))
         runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again

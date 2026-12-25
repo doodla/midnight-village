@@ -12,6 +12,7 @@ import os
 import sys
 import time
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -463,6 +464,16 @@ class Groups(ReleaseRepo):
         checks[1]["conclusion"] = "cancelled"
         self.github.check("0" * 40, "push", "main")  # green, on something not live
         self.refuses("not finished checking", "1", "2", step=release.finish)
+
+    def test_a_full_round_that_is_due_refuses_no_group_and_a_red_main_does(self):
+        """Waiting would never clear it: only a merge makes main check in full again."""
+        self.two()
+        self.day = datetime(2026, 1, 2, 0, 1, tzinfo=UTC)
+        checks = [r for r in self.github.runs if r["head_sha"] == self.first]
+        with mock.patch.dict(checks[1], conclusion="failure"):
+            self.refuses("main is red", "1", "2", step=release.finish)
+        release.finish(["1", "2"], say=self.said.append)
+        self.assertNotEqual(self.main(), self.first)
 
     def test_a_merge_that_slips_in_between_stops_the_rest(self):
         self.two()
