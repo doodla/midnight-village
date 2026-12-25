@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui'
     show
         FramePhase,
@@ -6,6 +7,7 @@ import 'dart:ui'
         PointerChange,
         PointerDataPacket;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -58,6 +60,7 @@ class FootGuard with WidgetsBindingObserver {
   }
 
   void dispose() {
+    _arrivals++;
     SchedulerBinding.instance.removeTimingsCallback(_drawn);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -74,9 +77,17 @@ class FootGuard with WidgetsBindingObserver {
   Duration? _sleeps;
 
   /// The first frame that shows the arriving screen, and how long after it was
-  /// built the phone had it on the glass.
+  /// built the phone had it on the glass; null, it was not told of it yet.
   int? _frame;
-  var _glass = Duration.zero;
+  Duration? _glass;
+
+  /// A browser draws behind the app, seconds behind on a slow phone, and says
+  /// of each picture when it is there: until it does, nobody has seen it.
+  @visibleForTesting
+  static var drawsBehind = kIsWeb;
+
+  /// Longer than this no browser is waited for.
+  static const _noWord = Duration(seconds: 5);
   var _arrivals = 0;
   static int? _dropped;
 
@@ -131,7 +142,7 @@ class FootGuard with WidgetsBindingObserver {
     _acted = null;
     _seen = null;
     _frame = null;
-    _glass = Duration.zero;
+    _glass = null;
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
       false => Motion.footWakes,
@@ -153,11 +164,32 @@ class FootGuard with WidgetsBindingObserver {
     if (arrival != _arrivals) return;
     _seen = _start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    if (drawsBehind) unawaited(_askForWord(arrival));
+  }
+
+  /// The browser tells of its pictures in batches, and a batch goes out only
+  /// with a later one.
+  Future<void> _askForWord(int arrival) async {
+    while (true) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (arrival != _arrivals || _glass != null) return;
+      if (_seen!.elapsed > _noWord) return;
+      SchedulerBinding.instance.scheduleFrame();
+    }
   }
 
   void _drawn(List<FrameTiming> frames) {
+    final wanted = _frame;
+    final seen = _seen;
+    if (wanted == null || seen == null || _glass != null) return;
     for (final frame in frames) {
-      if (frame.frameNumber == _frame) _glass = frame.toGlass;
+      if (frame.frameNumber < wanted) continue;
+      // A browser that is behind leaves pictures out, and never tells of them:
+      // the next one it draws is the first to show the screen.
+      _glass = frame.frameNumber == wanted
+          ? frame.toGlass
+          : seen.elapsed - frames.last.after(frame);
+      return;
     }
   }
 
@@ -165,8 +197,12 @@ class FootGuard with WidgetsBindingObserver {
     final sleeps = _sleeps;
     if (sleeps == null) return false;
     final seen = _seen;
+    if (seen == null) return true;
     // What counts is when the finger landed on a picture that was there.
-    return seen == null || seen.elapsed - _glass - _Fingers.late < sleeps;
+    final landed = seen.elapsed - _Fingers.late;
+    final glass = _glass;
+    if (glass == null && drawsBehind) return landed < _noWord;
+    return landed - (glass ?? Duration.zero) < sleeps;
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
@@ -181,6 +217,13 @@ extension on FrameTiming {
     microseconds:
         timestampInMicroseconds(FramePhase.rasterFinish) -
         timestampInMicroseconds(FramePhase.buildFinish),
+  );
+
+  /// How long after [other] it was on the glass.
+  Duration after(FrameTiming other) => Duration(
+    microseconds:
+        timestampInMicroseconds(FramePhase.rasterFinish) -
+        other.timestampInMicroseconds(FramePhase.rasterFinish),
   );
 }
 
