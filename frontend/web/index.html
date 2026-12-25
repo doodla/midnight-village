@@ -137,7 +137,15 @@
           if (name !== field.value) field.value = name;
         }
         form.classList.toggle('bare', !clean(field.value).trim());
+        fit();
       }
+      // A long name is written smaller, never cut (large text, a narrow phone).
+      function fit() {
+        field.style.fontSize = '';
+        var full = parseFloat(getComputedStyle(field).fontSize), size = full;
+        while (field.scrollWidth > field.clientWidth && size > full / 3) field.style.fontSize = --size + 'px';
+      }
+      window.addEventListener('resize', fit);
       field.addEventListener('input', typed);
       field.addEventListener('compositionend', function () { typed(); });
       var give, asked = false;
