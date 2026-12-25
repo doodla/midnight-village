@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The step's first two words: the required checks that run at least what it runs.
 CHECKS = {
     ("just", "test-fast"): ("Backend Checks",),
+    ("just", "test-backend"): ("Backend Checks",),
     ("just", "test-privacy-wide"): ("Backend Checks",),
     ("just", "test-migrations"): ("Backend Checks",),
     ("just", "test-guardrails"): ("Backend Checks",),

@@ -199,8 +199,11 @@ class FrontendTests(unittest.TestCase):
                     f"import 'helpers/samples.dart';\n{line}",
                 )
                 choice = app_tests.choose(self.root, ["contract_samples/http/me.json"])
-                self.assertEqual(choice.tests, ["test/samples_test.dart"])
-                self.assertEqual(choice.left, ["test/seals_test.dart"])
+                self.assertEqual(choice.tests, [])
+                self.assertEqual(
+                    sorted(choice.left),
+                    ["test/samples_test.dart", "test/seals_test.dart"],
+                )
 
     def test_the_sweeps_left_and_the_files_no_test_sees_are_said(self):
         self.chain()
@@ -280,11 +283,20 @@ class FrontendTests(unittest.TestCase):
             [],
         )
 
-    def test_a_recorded_sample_reaches_the_tests_that_read_samples(self):
-        self.assertEqual(
-            self.picked("contract_samples/http/game/me.json"),
-            ["test/samples_test.dart"],
-        )
+    def test_a_recorded_sample_runs_the_tests_of_all_samples_and_of_its_own(self):
+        """Half the suite reads samples through one shared helper: that is GitHub's."""
+        for name, text in {
+            "all": "final all = Directory('../contract_samples');",
+            "its_own": "import 'helpers/samples.dart';\nfinal me = load('http/game/me');",
+            "another": "import 'helpers/samples.dart';\n"
+            "final x = File('../contract_samples/http/game/x.json');",
+            "helper": "import 'helpers/contract/contract_samples.dart';",
+        }.items():
+            self.put(f"frontend/test/{name}_test.dart", text)
+        choice = app_tests.choose(self.root, ["contract_samples/http/game/me.json"])
+        self.assertEqual(choice.tests, ["test/all_test.dart", "test/its_own_test.dart"])
+        self.assertIn("test/samples_test.dart", choice.left)
+        self.assertIn("test/another_test.dart", choice.left)
 
     def far_from_the_band(self) -> None:
         """app -> a -> b -> c -> band; three tests see the band only through the app,
@@ -313,15 +325,15 @@ class FrontendTests(unittest.TestCase):
             "final other = load('me_other');\n",
         )
 
-    def test_a_test_that_builds_a_changed_payload_is_nearest_whatever_its_imports(self):
-        # t407-sealed (#409): a widget test built its game from the changed samples
-        # through the contract helpers, but sat 5 imports from the changed screen
+    def test_a_test_that_names_a_changed_sample_is_nearest_whatever_its_imports(self):
+        # t407-sealed (#409): a widget test built its game from the changed samples but
+        # sat 5 imports from the changed screen
         self.far_from_the_band()
         picked = self.picked(
             "frontend/lib/kit/band.dart", "contract_samples/http/game/me_told.json"
         )
-        self.assertIn("test/builds_test.dart", picked)
         self.assertIn("test/names_test.dart", picked)
+        self.assertNotIn("test/builds_test.dart", picked, "it names none: GitHub's")
         self.assertNotIn("test/other_test.dart", picked)
 
     def test_a_change_that_touches_no_sample_picks_as_before(self):
@@ -435,41 +447,82 @@ class Plan(unittest.TestCase):
     def names(self, *changed: str) -> list[str]:
         return [what for what, _, _ in load(REPO).plan(list(changed))]
 
-    def test_a_backend_change_runs_every_backend_test(self):
-        steps = self.names("backend/apps/onuw/voting.py")
-        self.assertTrue(any("all backend tests" in s for s in steps), steps)
-        self.assertFalse(any("frontend" in s or s == "analyze" for s in steps), steps)
+    WHOLE = (
+        ("all backend tests, in parallel", "backend", ["just", "test-fast"]),
+        ("the privacy cases", "backend", ["just", "test-privacy-wide"]),
+    )
 
-    def test_a_change_that_can_reach_what_a_seat_is_told_runs_the_privacy_cases(self):
-        """The viewers' games leave a plain run (backend/tests/tiers.py); a change that
-        can weaken hidden information or that every backend test runs through brings
-        them back."""
+    def test_a_backend_change_runs_the_nearest_tests_and_github_the_rest(self):
+        for path in ("backend/apps/onuw/voting.py", "backend/tests/conftest.py"):
+            plan = load(REPO).plan([path])
+            self.assertEqual([s for s in plan if s in self.WHOLE], [], path)
+            self.assertFalse(any(folder == "frontend" for _, folder, _ in plan), plan)
+            [command] = [c for what, _, c in plan if "server test files" in what]
+            for name in app_tests.WATCH_THE_SERVER:
+                self.assertIn(name, command)
+
+    def test_a_change_of_githubs_own_jobs_runs_the_whole_suite_and_the_privacy_cases(
+        self,
+    ):
+        """A job emptied there would be green: what GitHub would run is run here too."""
         for path in (
             "backend/apps/onuw/serializers.py",
-            "backend/apps/core/consumers.py",
-            "backend/apps/onuw/night_results.py",
-            "backend/apps/onuw/engine/behaviors.py",
             "backend/tests/privacy/cases.py",
-            "backend/tests/contract/recorder.py",
             "backend/tests/conftest.py",
-            "backend/tests/tiers.py",
             "backend/pyproject.toml",
             "contract_samples/http/game/me_x.json",
         ):
-            plan = load(REPO).plan([path])
-            self.assertIn(
-                ("the privacy cases", "backend", ["just", "test-privacy-wide"]),
-                plan,
-                path,
-            )
+            plan = load(REPO).plan([path, ".github/workflows/backend-tests.yml"])
+            for step in self.WHOLE:
+                self.assertIn(step, plan, path)
 
-    def test_a_test_elsewhere_leaves_the_privacy_cases_out(self):
-        for path in ("backend/tests/onuw/test_voting_api.py", "tool/x.py", "docs/x.md"):
-            self.assertNotIn("the privacy cases", self.names(path), path)
+    def test_github_runs_what_is_left_to_it_for_every_change(self):
+        """Its jobs of the server have no condition on what changed."""
+        text = (REPO / ".github/workflows/backend-tests.yml").read_text()
+        self.assertNotRegex(text, r"(?m)^\s+paths(-ignore)?:")
+        for recipe in ("just test-privacy-wide", "just test\n"):
+            self.assertIn(recipe, text)
 
     def test_a_migration_adds_the_migration_tests(self):
         steps = self.names("backend/apps/core/migrations/0099_x.py")
         self.assertIn("the migration tests", steps)
+
+    def test_which_server_tests_are_near_a_change(self):
+        files = {
+            "apps/onuw/voting.py": "",
+            "tests/conftest.py": "",
+            "tests/onuw/test_edited.py": "",
+            "tests/onuw/test_voting_ties.py": "",
+            "tests/onuw/test_by_name.py": "from apps.onuw.voting import tally",
+            "tests/onuw/test_from_folder.py": "from apps.onuw import (\n    hooks,\n    voting,\n)",
+            "tests/onuw/test_other.py": "from apps.onuw.voting_table import x",
+            "tests/privacy/test_games.py": "from apps.onuw.voting import x\n@pytest.mark.privacy_wide",
+            **dict.fromkeys(app_tests.WATCH_THE_SERVER, ""),
+            **{
+                f"tests/core/test_wide{n}.py": "import apps.core.lobbies"
+                for n in range(app_tests.NEAR_TO + 1)
+            },
+        }
+        watch = [Path(name).name for name in app_tests.WATCH_THE_SERVER]
+        named = ["test_by_name.py", "test_from_folder.py", "test_voting_ties.py"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in files.items():
+                path = Path(tmp) / "backend" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            for changed, near in (
+                (["backend/apps/onuw/voting.py"], [*watch, *named]),
+                (["backend/tests/onuw/test_edited.py"], [*watch, "test_edited.py"]),
+                (["backend/tests/conftest.py"], watch),
+                (["backend/apps/core/lobbies.py"], watch),
+                (["backend/tests/privacy/test_games.py"], watch),
+                (["backend/tests/onuw/test_deleted.py"], watch),
+                (["docs/x.md"], []),
+            ):
+                found = app_tests.server_near(Path(tmp), changed)
+                self.assertEqual(
+                    sorted(Path(f).name for f in found), sorted(near), changed
+                )
 
     def test_a_docs_change_runs_only_the_checks(self):
         self.assertEqual(len(self.names("docs/dev/status.md")), 1)
@@ -485,7 +538,7 @@ class Plan(unittest.TestCase):
 
     def test_a_sample_reaches_both_sides(self):
         steps = self.names("contract_samples/http/game/me_x.json")
-        self.assertTrue(any("backend" in s for s in steps), steps)
+        self.assertTrue(any("server test files" in s for s in steps), steps)
         self.assertTrue(any("frontend test files" in s for s in steps), steps)
 
     def test_the_app_tests_run_a_file_per_core(self):
@@ -502,17 +555,17 @@ class Plan(unittest.TestCase):
             self.assertFalse(any("frontend test" in s for s in steps), steps)
             self.assertTrue(any("screen states" in s for s in steps), steps)
 
-    def test_a_changed_payload_or_harness_runs_the_end_to_end_harness(self):
-        """The real app against the real server compares events exactly, and no
-        import leads there: a server payload change went red on GitHub only."""
-        for path in (
-            "contract_samples/ws/host_changed.json",
-            "frontend/test_e2e/api_lifecycle_test.dart",
-            "frontend/tool/run_harness.sh",
+    def test_a_changed_harness_runs_the_end_to_end_harness(self):
+        """GitHub runs it for every change; here it proves a change of its own."""
+        sample = "contract_samples/ws/host_changed.json"
+        for paths, runs in (
+            (["frontend/test_e2e/api_lifecycle_test.dart"], True),
+            (["frontend/tool/run_harness.sh"], True),
+            ([sample, ".github/workflows/flutter-tests.yml"], True),
+            ([sample], False),
         ):
-            self.assertTrue(
-                any("end-to-end harness" in s for s in self.names(path)), path
-            )
+            steps = self.names(*paths)
+            self.assertEqual(any("end-to-end harness" in s for s in steps), runs, paths)
 
     def test_a_change_that_reaches_a_hold_runs_the_tap_hold_check(self):
         """A quick touch taken for a hold shows only in a real browser: no widget
@@ -821,7 +874,7 @@ class NeverSilent(unittest.TestCase):
             "tool/piece_check.py",
         ]
         for what, _, command in tool.plan(changed):
-            known = "frontend test files" in what or any(
+            known = " test files nearest" in what or any(
                 what.startswith(words) for words, _ in tool.GUESSES
             )
             self.assertTrue(known, f"no time guess for the step: {what}")
