@@ -10,7 +10,10 @@ import '../game/domain/game_outcome.dart';
 /// practice players).
 @immutable
 class KeptGame {
-  const KeptGame({required this.day, required this.friends});
+  const KeptGame({required this.day, required this.me, required this.friends});
+
+  /// A game after midnight still belongs to the evening before.
+  static const _evenings = Duration(hours: 6);
 
   /// [outcome] on the phone of [me]. Null while the game still runs, for a
   /// phone that did not play it, and for a game with practice players only.
@@ -35,8 +38,10 @@ class KeptGame {
           ),
     ];
     if (friends.length < 2 || !friends.any((f) => f.id == me)) return null;
+    final evening = now.subtract(_evenings);
     return KeptGame(
-      day: DateTime(now.year, now.month, now.day),
+      day: DateTime(evening.year, evening.month, evening.day),
+      me: me,
       friends: friends,
     );
   }
@@ -47,6 +52,7 @@ class KeptGame {
       final data = jsonDecode(text) as Map<String, dynamic>;
       return KeptGame(
         day: DateTime.parse(data['day'] as String),
+        me: data['me'] as int,
         friends: [
           for (final f
               in (data['friends'] as List).cast<Map<String, dynamic>>())
@@ -66,11 +72,16 @@ class KeptGame {
     }
   }
 
+  /// The evening it was played.
   final DateTime day;
+
+  /// Whose phone this is, among [friends].
+  final int me;
   final List<KeptFriend> friends;
 
   String toJson() => jsonEncode({
     'day': day.toIso8601String().substring(0, 10),
+    'me': me,
     'friends': [
       for (final f in friends)
         {

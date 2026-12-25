@@ -56,6 +56,22 @@ class Evenings {
       ?KeptGame.fromJson(text),
   ]..sort((a, b) => b.day.compareTo(a.day));
 
+  /// The last evening played: who else was there, those of its last game
+  /// first. Null when nothing is kept.
+  Future<({DateTime day, List<String> friends})?> last() async {
+    final all = await games();
+    if (all.isEmpty) return null;
+    final day = all.first.day;
+    return (
+      day: day,
+      friends: {
+        for (final game in all.where((g) => g.day == day))
+          for (final friend in game.friends)
+            if (friend.id != game.me) friend.name,
+      }.toList(),
+    );
+  }
+
   /// Forgets everything. The answer brings it back for as long as it is
   /// held ("Undo"): nothing else does.
   Future<Forgotten> forget() async {

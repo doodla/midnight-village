@@ -80,6 +80,22 @@ void main() {
     ], people.length < 2 ? isEmpty : people);
   });
 
+  test('the last evening: who else was there, also past midnight', () async {
+    expect(await open().last(), isNull);
+    now = DateTime(2026, 12, 10, 21);
+    await keep(open(), 'before');
+    now = DateTime(2026, 12, 24, 23);
+    await keep(open(), 'g1');
+    now = DateTime(2026, 12, 25, 1);
+    await keep(open(), 'g2');
+    final last = (await open().last())!;
+    expect(last.day, DateTime(2026, 12, 24));
+    expect(last.friends, hasLength(4));
+    expect(last.friends, isNot(contains('Ana')));
+    await open().forget();
+    expect(await open().last(), isNull);
+  });
+
   test('forget takes everything; an end board still open, here or in another '
       'tab, cannot write it back; the next game is kept', () async {
     final here = open();
