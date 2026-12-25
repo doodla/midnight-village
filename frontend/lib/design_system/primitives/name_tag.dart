@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -126,16 +127,12 @@ class NameTag extends StatelessWidget {
   static TextStyle _at(TextStyle role, double size) =>
       role.copyWith(fontSize: size);
 
-  static double _across(String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  static double _across(String text, TextStyle style) => SetWords.line(
+    text,
+    style,
+    direction: TextDirection.ltr,
+    scaler: TextScaler.noScaling,
+  ).width;
 
   /// What is said after the name: that it is yours, and where its player is.
   String? get _spoken {

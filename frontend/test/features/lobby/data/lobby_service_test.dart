@@ -196,6 +196,42 @@ void main() {
       );
     });
 
+    test('rename sends the new name and reads the table back', () async {
+      http.answer(
+        'POST',
+        '/lobbies/N2RA5C/rename/',
+        ContractSamples.load('http/lobby/renamed'),
+      );
+
+      final lobby = await service.rename(Door.forTest(), 'N2RA5C', 'Ana');
+
+      expect(sent().$1, 'POST');
+      expect(sent().$2, '/lobbies/N2RA5C/rename/');
+      expect(sent().$3, {'display_name': 'Ana'});
+      expect(lobby.nameOf(133), 'Ana');
+      expect(lobby.nameOf(1), isNull);
+    });
+
+    test('a refused rename carries the server\'s code', () async {
+      http.answer(
+        'POST',
+        '/lobbies/N2RA5C/rename/',
+        ContractSamples.load('http/lobby/rename_in_game'),
+        status: 409,
+      );
+
+      await expectLater(
+        service.rename(Door.forTest(), 'N2RA5C', 'Ana'),
+        throwsA(
+          isA<UnhandledHttpException>().having(
+            (e) => e.code,
+            'code',
+            'lobby_in_game',
+          ),
+        ),
+      );
+    });
+
     test('fetchLobby reads the table', () async {
       http.answer('GET', '/lobbies/ABC123/', _lobby());
 

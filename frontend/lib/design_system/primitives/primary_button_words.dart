@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/skin.dart';
@@ -54,17 +55,8 @@ class ButtonWords extends StatelessWidget {
   }
 
   /// The height of one line in [style] on this phone.
-  static double _lineOf(BuildContext context, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: SpokenCopy.working, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final height = painter.height;
-    painter.dispose();
-    return height;
-  }
+  static double _lineOf(BuildContext context, TextStyle style) =>
+      SetWords.of(context, SpokenCopy.working, style).height;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +106,7 @@ class ButtonWords extends StatelessWidget {
                 context,
                 words,
                 style: style,
+                textAlign: TextAlign.center,
                 width: width,
                 maxLines: lines,
               );
@@ -176,17 +169,12 @@ class ButtonLabel extends StatelessWidget {
       math.min(_mostHung, ButtonWords.markOf(context, style)),
       ButtonWords._lineOf(context, style),
     );
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: DefaultTextStyle.of(context).style.merge(style),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final free = ((room - painter.width) / 2).floorToDouble() - Space.xs;
-    painter.dispose();
+    final words = SetWords.of(
+      context,
+      text,
+      DefaultTextStyle.of(context).style.merge(style),
+    );
+    final free = ((room - words.width) / 2).floorToDouble() - Space.xs;
     return (free < _leastHung ? hung : math.min(hung, free)) + Space.xs;
   }
 
