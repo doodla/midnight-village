@@ -12,6 +12,8 @@ copy_page.py's parser, the one that makes the copy page.
   its words before the first gap (a prefix: "Vote for "). `Class.key[i]`: a list's item.
 - `starts(key, **values)`: a pattern for a control whose label begins with the words;
   `whole(...)`: one whose label is them.
+- `worded(*keys)`: the first of the keys that frontend's copy has (the last if none), for
+  a control an older build, measured beside this one, does not have yet.
 - `check(frontend)`: every key the bench names (the first argument of say/starts/whole,
   written as a string in tool/phone_frames/), with the gaps it fills, is in that
   frontend's copy; else one line each: where the bench names it, the key, the copy file.
@@ -157,6 +159,14 @@ def starts(key, **values):
 
 def whole(key, **values):
     return words().whole(key, **values)
+
+
+def worded(*keys):
+    for key in keys[:-1]:
+        with contextlib.suppress(Unworded):
+            say(key)
+            return key
+    return keys[-1]
 
 
 def ready_shows(table):

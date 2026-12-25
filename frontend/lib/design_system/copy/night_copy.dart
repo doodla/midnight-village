@@ -53,6 +53,13 @@ abstract final class NightCopy {
   /// spec section 8); quiet, with the done tick, never a thing to press.
   static const nothingToDo = Words._('Nothing to do');
 
+  /// The button under a result still up when the table has moved on, by where
+  /// the touch leads: the talk, or the night's second turn, which asks nothing
+  /// of this phone or is its own.
+  static const joinTheTalk = Words._('Join the talk');
+  static const backToSleep = Words._('Back to sleep');
+  static const takeMyTurn = Words._('Take my turn');
+
   // The face of "You": what this prompt asks of the player.
   static const noChoice = Words._('Nothing to do tonight.');
 

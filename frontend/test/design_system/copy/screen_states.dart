@@ -145,7 +145,8 @@ final _you = <String, (NightPrompt, List<Object>)>{
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
 /// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
-/// carries the plain fallback words no board shows).
+/// carries the plain fallback words no board shows). Under a result still up
+/// when the table has moved on, where its touch leads.
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
     NightCopy.nothingToDo,
@@ -156,6 +157,9 @@ List<Object> _buttons(NightPrompt prompt) => [
   ],
   prompt.go,
   prompt.pass,
+  NightCopy.joinTheTalk,
+  NightCopy.backToSleep,
+  NightCopy.takeMyTurn,
 ];
 
 /// My night held (08): the picture story's one sentence, each kind (a

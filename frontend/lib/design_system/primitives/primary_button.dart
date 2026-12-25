@@ -58,12 +58,12 @@ class PrimaryButton extends StatefulWidget {
     this.detail,
     this.roomForDetail = false,
     this.roomForMark = false,
+    this.roomFor,
     this.againNames = false,
     this.tap = ButtonTap.rest,
   }) : onLockedTap = null,
        reason = null,
        slot = false,
-       roomFor = null,
        tries = null,
        _phase = ButtonPhase.ready;
 

@@ -14,6 +14,29 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
 
+  final _foot = GlobalKey();
+
+  /// The foot keeps a finger meant for its last button off the card that came
+  /// up ([cameUp], by the player's own Choose: the second half of a double
+  /// tap) and off the button the table's move brought ([cameOnward]).
+  void _guardFoot({required bool cameOnward, required bool cameUp}) {
+    final guard = FootGuardScope.of(context);
+    if (cameOnward && widget.onward != null) {
+      guard?.arrive(byHand: false);
+    } else if (cameUp && _opened) {
+      guard?.arrive(byHand: true);
+    }
+  }
+
+  /// The button, while a touch on it is its own and not the layer's: it leads
+  /// onward, or it lets the touch go.
+  RenderBox? _footTakes() {
+    final takes =
+        widget.onward != null || (FootGuardScope.of(context)?.asleep ?? false);
+    final foot = takes ? _foot.currentContext?.findRenderObject() : null;
+    return foot is RenderBox ? foot : null;
+  }
+
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
   /// place in the tree either way, so opening rebuilds nothing of it.
@@ -27,14 +50,18 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         if (_opened)
           Positioned.fill(
             child: UntilTouched(
-              child: Semantics(
-                button: true,
-                label: RoleSheetCopy.close,
-                onTap: _putAway,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTapDown: (_) => _putAway(),
+              except: _footTakes,
+              child: ExcludeSemantics(
+                excluding: widget.onward != null,
+                child: Semantics(
+                  button: true,
+                  label: RoleSheetCopy.close,
+                  onTap: _putAway,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTapDown: (_) => _putAway(),
+                  ),
                 ),
               ),
             ),
