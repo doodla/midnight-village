@@ -16,6 +16,7 @@ import sys
 import time
 import traceback
 
+import alone  # noqa: F401 (its evenings)
 import big_tables  # noqa: F401 (its evenings)
 import evenings
 import gone_home  # noqa: F401 (its evenings)
@@ -24,6 +25,8 @@ import night_ends  # noqa: F401 (its evenings)
 import own_taps
 import play_again  # noqa: F401 (its evenings)
 import reckon
+import stones  # noqa: F401 (its evening)
+import stories  # noqa: F401 (its evenings)
 import through_dawn  # noqa: F401 (its evenings)
 from line import Line
 from lost import all_gone, gone, just_before, landed, last, still_open, table_taps
@@ -465,6 +468,8 @@ async def evening(chromium, name, n, args):
             for p in phones:
                 p.round = i + 1
             await game(t, g)
+            if act := g.get("then"):
+                await own_taps.ACTS[act[0]](t, *act[1:])
         if (again := e.get("table_taps")) is not None:
             await table_taps(t, again)
         if act := e.get("tables"):

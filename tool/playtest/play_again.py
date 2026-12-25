@@ -370,15 +370,6 @@ for deal in (False, True):
         }
 
 
-TICKS = """
-window.__ticks = [];
-(function tick() {
-  __ticks.push((performance.timeOrigin + performance.now()) / 1000);
-  requestAnimationFrame(tick);
-})();
-"""
-
-
 async def host_twice(t, answer, then):
     """The host presses Play again on the end board, the server answers `answer` s late,
     and the finger presses the same spot `then` s after the lobby is on the glass. Up to
@@ -408,7 +399,7 @@ async def host_twice(t, answer, then):
     said = guard_lines(page)
     if answer:
         await page.route("**/play-again/", slowly)
-    await page.add_init_script(BUSY + TICKS)
+    await page.add_init_script(BUSY)
     await page.goto(host.app, wait_until="commit")
     for p in t.phones:  # one page a phone: this machine is small
         await p.page.goto("about:blank")
@@ -447,10 +438,7 @@ async def host_twice(t, answer, then):
         await asyncio.sleep(5)
         later = await dealt()
         await page.screenshot(path=f"{file}-3-control.png")
-    ticks = [tick - first for tick in await page.evaluate("__ticks")]
-    ticks = [round(tick, 2) for tick in ticks if 0 < tick < lobby - first + 0.3]
     after = {
-        "the app's frames": ticks,
         "the lobby's news on the open line": [round(n - first, 2) for n in news[:2]],
         "the answer": [round(n - first, 2) for n in heard],
         "the lobby on the glass": round(lobby - first, 2),
@@ -472,7 +460,7 @@ async def host_twice(t, answer, then):
 
 ACTS["host_twice"] = host_twice
 TWICE = [(0.35, 0.02), (0.35, 0.2), (0.45, 0.02), (0.45, 0.2), (0.7, 0.1), (1.5, 0.1)]
-TWICE += [(0.45, 0.65), (0, 0.65)]
+TWICE += [(0.45, 0.65), (0, 0.65), (0, 0.1)]
 for i, (answer, then) in enumerate(TWICE):
     EVENINGS[f"host_twice_{i}"] = {
         "players": FIVE[:4],

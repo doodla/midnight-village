@@ -2,7 +2,7 @@
 
 Each `Phone` opens the app, reads its screen by the app's semantics (what a screen reader is
 told) and touches what a player would. The server's DEBUG oracle says what is true; `Table`
-compares. Nothing but the deal and the table's lengths goes through the API.
+compares. Only the deal and the table's lengths go through the API.
 
 With semantics on, the app thinks a screen reader is in use: a hold is a tap, and the end
 board skips its reveal. Holds and motion are phone_frames' to film, not this bench's.
@@ -14,6 +14,8 @@ import re
 import time
 
 import httpx
+from door import by_link
+from playwright.async_api import Error as Gone
 
 # A node's own words: its label, or its text when no other node is inside it.
 WORDS = r"""
@@ -225,7 +227,11 @@ class Phone:
         size = self.page.viewport_size or {"width": 411, "height": 915}
         end = time.time() + 90
         while time.time() < end:
-            if await self.text():
+            try:
+                said = await self.text()
+            except Gone:  # a first visit may load the page a second time
+                continue
+            if said:
                 return
             if await self.page.evaluate(PLACEHOLDER):
                 await self.touch(size["width"] / 2, size["height"] / 2)
@@ -329,17 +335,13 @@ class Phone:
         await self.wait("^Scan to join|Need 3 players")
 
     async def join(self, code):
-        await self.open(f"/join/{code}")
-        await self.type_name()
-        await self.tap("^Join$")
+        await by_link(self, code)
         await self.wait("^Leave$")
         self.absent, self.code = False, code
 
     async def knock(self, code):
         """Tries a table by its link while its game is on; what they are told."""
-        await self.open(f"/join/{code}")
-        await self.type_name()
-        await self.tap("^Join$")
+        await by_link(self, code)
         await asyncio.sleep(4)
         await self.shot("knocked")
         return await self.text()
@@ -568,12 +570,8 @@ class Table:
         deck = {}
         for r in [*roles.values(), *centre]:
             deck[r] = deck.get(r, 0) + 1
-        await self.call(
-            self.host,
-            "PATCH",
-            f"/lobbies/{self.host.code}/",
-            {"settings": {"deck": "custom", "roles": deck, **lengths}},
-        )
+        asked = {"settings": {"deck": "custom", "roles": deck, **lengths}}
+        await self.call(self.host, "PATCH", f"/lobbies/{self.host.code}/", asked)
         forced = {
             "player_roles": {str(self.by[n].user): r for n, r in roles.items()},
             "center": centre,
