@@ -34,6 +34,7 @@ class PaperScrap extends StatelessWidget {
     this.width,
     this.sends = false,
     this.busy = false,
+    this.snug = false,
   }) : assert(!busy || sends, 'a scrap that can be busy is one that sends');
 
   /// The words. A break the caller wants is a newline.
@@ -49,6 +50,10 @@ class PaperScrap extends StatelessWidget {
   /// button's); bare words on the ground are lit at their edge
   /// ([BusyGlow.around]). A tap does nothing.
   final bool busy;
+
+  /// No room kept at its end for a scrap that [sends]: on paper its words
+  /// breathe in their place, so in a full row it needs none.
+  final bool snug;
 
   /// The least of their ink busy words breathe down to: still past 7:1 on
   /// bone.
@@ -83,7 +88,7 @@ class PaperScrap extends StatelessWidget {
       _Words(
         label,
         pinned: pinned && context.dress.isPaper,
-        endRoom: sends ? busyRoom : Space.md,
+        endRoom: sends && !snug ? busyRoom : Space.md,
         lit: busy,
       ),
     );

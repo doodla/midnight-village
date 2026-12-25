@@ -4,10 +4,14 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/bold_board.dart';
 import '../../../core/router/back_policy.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
+import '../../../design_system/board/board_foot.dart';
+import '../../../design_system/board/lobby_board.dart';
+import '../../../design_system/board/lobby_friend.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/sounds.dart';
@@ -20,6 +24,7 @@ import '../../../design_system/primitives/mood.dart';
 import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/panels.dart';
 import '../../../design_system/primitives/paper_card.dart';
+import '../../../design_system/primitives/paper_scrap.dart';
 import '../../../design_system/primitives/player_row.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/qr_picture.dart';
@@ -48,6 +53,7 @@ import '../../../design_system/primitives/icon_action.dart';
 import '../../../design_system/primitives/rule.dart';
 import '../../../design_system/primitives/scrap_label.dart';
 
+part 'at_table_bold.dart';
 part 'at_table_view.dart';
 part 'at_table_parts.dart';
 

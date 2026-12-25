@@ -28,14 +28,19 @@ class QrPicture extends StatelessWidget {
   /// the paper it sits on gives the rest).
   static const quietModules = 2;
 
+  static QrImage _read(String data) => QrImage(
+    QrCode(
+      payload: QrPayload.fromString(data),
+      errorCorrectLevel: QrErrorCorrectLevel.medium,
+    ),
+  );
+
+  /// How many squares a side the code for [data] has, its border not counted.
+  static int modulesOf(String data) => _read(data).moduleCount;
+
   @override
   Widget build(BuildContext context) {
-    final image = QrImage(
-      QrCode(
-        payload: QrPayload.fromString(data),
-        errorCorrectLevel: QrErrorCorrectLevel.medium,
-      ),
-    );
+    final image = _read(data);
     return Semantics(
       image: true,
       label: semanticLabel,

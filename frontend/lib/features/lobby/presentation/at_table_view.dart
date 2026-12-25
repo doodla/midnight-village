@@ -27,7 +27,11 @@ class AtTableView extends StatelessWidget {
     this.onLeave,
     this.onGoHome,
     this.dress,
+    this.bold = boldBoard,
   });
+
+  /// On the painted village board (`at_table_bold.dart`).
+  final bool bold;
 
   /// How the screen is dressed (`ScreenFrame.dress`; null: as the screen
   /// above it).
@@ -61,24 +65,79 @@ class AtTableView extends StatelessWidget {
   bool get _host => lobby.hostId == viewerId;
 
   @override
-  Widget build(BuildContext context) => DressScope(
-    dress: dress ?? AtTableView.defaultDress,
-    child: Builder(builder: _view),
-  );
+  Widget build(BuildContext context) => bold
+      ? _onBoard()
+      : DressScope(
+          dress: dress ?? AtTableView.defaultDress,
+          child: Builder(builder: _view),
+        );
+
+  /// Back at the table asks first, for host and guest alike, with the host's
+  /// own "Stay" / "Leave"; a table that is gone goes home. Nothing is asked
+  /// while a deal or a leave is on its way.
+  void _back(BuildContext context) {
+    if (lobby.tableClosed) {
+      onGoHome?.call();
+    } else if (!leaving &&
+        !dealing &&
+        lobby.startedGameId == null &&
+        onLeave != null) {
+      unawaited(_confirmLeave(context));
+    }
+  }
+
+  /// What went wrong, or that the link was copied; null: nothing to say.
+  Widget? _notice() {
+    final refused = lobby.dealRefused;
+    if (lobby.tableClosed) {
+      return Notice(
+        message: BannerCopy.tableClosed,
+        action: BannerCopy.goHome,
+        onAction: onGoHome,
+      );
+    }
+    if (leaveFailure case final failure?) {
+      return Notice(
+        message: failure.words,
+        action: failure.canRetry ? BannerCopy.tryAgain : null,
+        onAction: failure.canRetry ? onRetry : null,
+      );
+    }
+    if (notSent) {
+      return Notice(
+        message: BannerCopy.notSent,
+        action: BannerCopy.tryAgain,
+        onAction: onRetry,
+      );
+    }
+    // The button already says it when the table's new verdict agrees.
+    if (_host &&
+        refused != null &&
+        refused != _dealWords() &&
+        DealState.of(lobby) is! DeckDoesNotFit) {
+      return Notice(message: refused);
+    }
+    return copied ? const Notice(message: BannerCopy.copied) : null;
+  }
+
+  /// How many the host may play with instead of the number set: fewer came.
+  int? get _playWith {
+    final seats = lobby.table.seats;
+    final present = lobby.seatedCount;
+    return _host && seats != null && present >= minSeats && present < seats
+        ? present
+        : null;
+  }
 
   Widget _view(BuildContext context) {
     final skin = context.skin;
     final host = _host;
-    final refused = lobby.dealRefused;
     // A table nearly empty is about getting the others in: the picture and
     // the large code. Past that, who is here, the deck and Deal come first.
     final roomy = lobby.players.length <= Sizes.nearlyEmptyTable;
     // Who sits, practice changes of the host's on their way included.
     final present = lobby.seatedCount;
     final seats = lobby.table.seats;
-    // Back at the table asks first, for host and guest alike, with the
-    // host's own "Stay" / "Leave"; a table that is gone goes home. Nothing
-    // is asked while a deal or a leave is on its way.
     return ScreenFrame(
       ground: GroundKind.night,
       // Dressed up the village is the mood behind the whole screen, a
@@ -91,16 +150,7 @@ class AtTableView extends StatelessWidget {
         // Back asks from a context UNDER the frame (the sheet is lit as the
         // table is: `showSkinSheet` asserts it).
         builder: (context) => BackHandler(
-          onBack: () {
-            if (lobby.tableClosed) {
-              onGoHome?.call();
-            } else if (!leaving &&
-                !dealing &&
-                lobby.startedGameId == null &&
-                onLeave != null) {
-              unawaited(_confirmLeave(context));
-            }
-          },
+          onBack: () => _back(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: roomy ? Space.md : Space.sm,
@@ -152,15 +202,12 @@ class AtTableView extends StatelessWidget {
                 spacing: roomy ? Space.md : Space.sm,
               ),
               // Fewer came: one tap sets the number to who is here.
-              if (host &&
-                  seats != null &&
-                  present >= minSeats &&
-                  present < seats)
+              if (_playWith case final here?)
                 Align(
                   child: SecondaryButton(
-                    label: TableCopy.playWith.fill({'n': present}),
+                    label: TableCopy.playWith.fill({'n': here}),
                     size: ButtonSize.compact,
-                    onPressed: () => onPlayWith?.call(present),
+                    onPressed: () => onPlayWith?.call(here),
                   ),
                 ),
               // The game as set up, face up for everyone; the host's opens 03.
@@ -180,32 +227,7 @@ class AtTableView extends StatelessWidget {
         ),
       ),
       actions: [
-        if (lobby.tableClosed)
-          Notice(
-            message: BannerCopy.tableClosed,
-            action: BannerCopy.goHome,
-            onAction: onGoHome,
-          )
-        else if (leaveFailure case final failure?)
-          Notice(
-            message: failure.words,
-            action: failure.canRetry ? BannerCopy.tryAgain : null,
-            onAction: failure.canRetry ? onRetry : null,
-          )
-        else if (notSent)
-          Notice(
-            message: BannerCopy.notSent,
-            action: BannerCopy.tryAgain,
-            onAction: onRetry,
-          )
-        // The button already says it when the table's new verdict agrees.
-        else if (host &&
-            refused != null &&
-            refused != _dealWords() &&
-            DealState.of(lobby) is! DeckDoesNotFit)
-          Notice(message: refused)
-        else if (copied)
-          const Notice(message: BannerCopy.copied),
+        ?_notice(),
         // The host's Leave is a quiet word at the main button's side (it
         // asks first), so it never floats alone in the empty middle of the
         // screen.
