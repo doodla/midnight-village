@@ -10,5 +10,10 @@ final _pages03b = <ScreenEntry>[
     '-werewolf-no-game': const _NoMain(_sheet, pumpDeckRoleWerewolf),
     // The other longest name: whole on the sheet at every phone and text size.
     '-doppelganger': const _NoMain(_sheet, pumpDeckRoleDoppelganger),
+    // The longest words on a role's card.
+    '-minion': _NoMain(
+      _sheet,
+      (tester) => pumpDeckRoleOf(tester, RoleId.minion),
+    ),
   }),
 ];
