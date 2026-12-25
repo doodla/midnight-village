@@ -190,6 +190,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
 - The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
   Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
+- Its last line, small and quiet, always there (every phone passes 01 before its first game, a guest from a link
+  too): notes are kept (`NotesCopy.line`). A tap opens a slip with what is in them and what never is.
+  On a link's page the keyboard comes up over it.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
@@ -221,6 +224,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
   Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
   explained). No length the page offers can freeze a game (the server's ranges).
+- The page's last line, small and quiet, tells players that notes are kept on their games (`NotesCopy.line`), as on 01.
 - **Practice players** (owner, 22 November 2026: a hidden switch, not visible to everyone): holding the word
   `DeckCopy.players` switches them on; nothing on any screen names the gesture; a hold with some seated does nothing,
   so a resting thumb never removes everyone. What to tell the owner: "On the set-up page, press and hold the word
