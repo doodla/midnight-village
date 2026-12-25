@@ -72,7 +72,7 @@ self.addEventListener("install", (event) => {
 // Chrome drops the compiled code it saved with the old one (`browsersOwn`).
 async function takeOwn(cache, file) {
   try {
-    const own = await browsersOwn(new Request(file), file);
+    const own = await browsersOwn(new Request(file), file, 1000);
     if (own) await cache.put(file, own);
     return Boolean(own);
   } catch (e) {
@@ -169,35 +169,32 @@ self.addEventListener("fetch", (event) => {
         refused.add(key + '.br');
         await cache.delete(key + '.br');
       }
-      const own = await browsersOwn(event.request, key);
-      if (own) {
-        event.waitUntil(keep([key]).catch(() => {}));
-        return own;
-      }
-      return cache.match(event.request).then((response) => response || heldSmall(cache, event.request, key)).then((response) => {
-        // Either respond with the cached resource, or perform a fetch and
-        // lazily populate the cache only if the resource was successfully fetched.
-        return response || fetch(event.request).then((response) => {
-          if (response && Boolean(response.ok)) {
-            // waitUntil: the keeping outlives a page closed at once; the answer never waits for it.
-            event.waitUntil(cache.put(event.request, response.clone())
-              .then(() => refused.has(key) && cache.delete(event.request)).catch(() => {}));
-          }
-          return response;
-        });
-      })
+      const held = await cache.match(event.request) || await heldSmall(cache, event.request, key);
+      const own = await browsersOwn(event.request, key, held ? 250 : 1000);
+      if (own && !held) event.waitUntil(keep([key]).catch(() => {}));
+      // Either respond with the copy held, or perform a fetch and
+      // lazily populate the cache only if the resource was successfully fetched.
+      return own || held || fetch(event.request).then((response) => {
+        if (response && Boolean(response.ok)) {
+          // waitUntil: the keeping outlives a page closed at once; the answer never waits for it.
+          event.waitUntil(cache.put(event.request, response.clone())
+            .then(() => refused.has(key) && cache.delete(event.request)).catch(() => {}));
+        }
+        return response;
+      });
     })
   );
 });
 // Chrome saves WebAssembly's compiled code whole only beside the copy in its own cache; beside one
 // in Cache Storage, just the first part. That copy may be of another build, so only one whose ETag
 // is this build's MD5 (see `keep`) is used.
-async function browsersOwn(request, key) {
+async function browsersOwn(request, key, most) {
   if (!/\.wasm(\.br)?$/.test(key) || request.cache !== 'default' || refused.has(key)) return;
   try {
-    // Behind a download of the same file that is stuck, Chrome lets this wait 20 s.
+    // While the same file is still being downloaded Chrome lets this wait, up to 20 s, headers too:
+    // once they are here, so is the whole file.
     const limit = new AbortController();
-    const late = setTimeout(() => limit.abort(), 1000);
+    const late = setTimeout(() => limit.abort(), most);
     const own = await fetch(request, {cache: 'only-if-cached', mode: 'same-origin', signal: limit.signal})
       .finally(() => clearTimeout(late));
     const tag = (own.headers.get('ETag') || '').replace(/^W\//, '');

@@ -161,9 +161,10 @@ test('the rest of the shell is always in, and a file the phone holds unchanged i
 // (`held`: name to text). A copy's ETag is its MD5, as on our host.
 const ORIGIN = 'https://x.test';
 const notHeld = () => { throw new TypeError('Failed to fetch'); };
-function phone({ held = {}, untagged = [], strong = [], cut = [], unheld = notHeld, server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
+function phone({ held = {}, untagged = [], strong = [], cut = [], damaged = [], unheld = notHeld, server = {}, stores = new Map(), full = [], noCaches = false, writing = null } = {}) {
   const asked = [];
   const signals = [];
+  const limits = [];
   const at = (key) => new URL(typeof key === 'string' ? key : key.url, `${ORIGIN}/`).href;
   const answer = (text, tag = `W/"${md5(text)}"`) => ({ ok: true, text, headers: { get: (h) => (h === 'ETag' ? tag : null) }, clone: () => answer(text, tag), json: async () => JSON.parse(text) });
   const cacheOf = (kept) => ({
@@ -198,7 +199,7 @@ function phone({ held = {}, untagged = [], strong = [], cut = [], unheld = notHe
       signals.push(init.signal);
       if (!(name in held)) return unheld(init);
       const tag = untagged.includes(name) ? null : `${strong.includes(name) ? '' : 'W/'}"${md5(held[name])}"`;
-      return { ...answer(held[name], tag), cut: cut.includes(name) };
+      return { ...answer(damaged.includes(name) ? 'damaged' : held[name], tag), cut: cut.includes(name) };
     }
     asked.push(name);
     if (!(name in server)) throw new TypeError('Failed to fetch');
@@ -209,7 +210,7 @@ function phone({ held = {}, untagged = [], strong = [], cut = [], unheld = notHe
     const self = { addEventListener: (name, does) => { handlers[name] = does; }, skipWaiting() {}, location: { origin: ORIGIN }, clients: { claim() {} } };
     class Response { constructor(body) { return answer(body); } }
     class Request { constructor(url, init = {}) { this.url = url; this.cache = init.cache ?? 'default'; } }
-    vm.runInNewContext(text, { self, caches, fetch, Request, Response, AbortController, clearTimeout, setTimeout: (run, ms) => setTimeout(run, ms / 100), console: { error() {} } });
+    vm.runInNewContext(text, { self, caches, fetch, Request, Response, AbortController, clearTimeout, setTimeout: (run, ms) => { limits.push(ms); return setTimeout(run, ms / 100); }, console: { error() {} } });
     const fire = async (name, event) => {
       let work;
       handlers[name]({ ...event, waitUntil: (w) => { work = w; }, respondWith: (w) => { work = w; } });
@@ -234,7 +235,7 @@ function phone({ held = {}, untagged = [], strong = [], cut = [], unheld = notHe
     };
   };
   const kept = () => Object.fromEntries([...(stores.get('flutter-app-cache') ?? [])].map(([url, r]) => [url.slice(ORIGIN.length + 1) || '/', r.text]));
-  return { run, kept, asked, stores, signals };
+  return { run, kept, asked, stores, signals, limits };
 }
 
 const ART = { 'assets/a.webp': 'a', 'assets/b.webp': 'b', 'assets/c.webp': 'c' };
@@ -454,6 +455,18 @@ test("the browser's cache stuck behind another request for the file: today's way
   assert.deepEqual((await installed({ unheld, server: SERVER })).kept(), WHOLE);
 });
 
+test("the browser's cache is waited for a moment where Cache Storage has the file, longer where only the network has", async () => {
+  const limitsOf = async (name, stored) => {
+    const { p, w } = await opened({ server: PACKED }, stored);
+    await w.open(name);
+    return p.limits;
+  };
+  assert.deepEqual(await limitsOf('main.dart.wasm.br', STORED), [250]);
+  assert.deepEqual(await limitsOf('main.dart.wasm', STORED), [250], 'held compressed');
+  assert.deepEqual(await limitsOf('main.dart.wasm.br', {}), [1000]);
+  assert.deepEqual((await installed({ server: SERVER })).limits, [1000]);
+});
+
 test("the time limit ends with the browser's answer: it never cuts the file off", async () => {
   const { p, w } = await opened({ held: PACKED });
   assert.equal((await w.open('main.dart.wasm.br')).text, 'small');
@@ -485,6 +498,31 @@ test("a page that asks past us goes past the browser's copy too, and a refused f
   assert.equal((await w.open('main.dart.wasm.br')).text, 'sent again');
   await settled();
   assert.deepEqual(p.kept(), { 'main.dart.mjs': 'stored', 'main.dart.wasm': 'plain' });
+});
+
+test("the browser's copy damaged, its ETag right: the page's own script gets the plain file in the same opening", async () => {
+  const { p, w } = await opened({ held: PACKED, damaged: ['main.dart.wasm.br'], server: PACKED });
+  const boot = fs.readFileSync(path.join(__dirname, '../web/flutter_bootstrap.js'), 'utf8');
+  const asks = boot.slice(boot.indexOf('var MV_PACKED'), boot.indexOf('})();') + '})();'.length);
+  const window = {
+    fetch: async (name, { cache } = {}) => ({
+      ...await w.open(name, cache), url: `${ORIGIN}/${name.replace(`${ORIGIN}/`, '')}`, headers: { get: () => 'application/wasm' },
+    }),
+  };
+  const WebAssembly = {
+    compileStreaming: async (source) => {
+      const { text } = await source;
+      if (text === 'damaged') throw new Error('CompileError');
+      return text;
+    },
+  };
+  const caches = { match: async (name) => p.kept()[name] };
+  const navigator = { serviceWorker: { controller: {} } };
+  vm.runInNewContext(asks, { window, WebAssembly, caches, navigator, console: { warn() {} } });
+  assert.equal(await WebAssembly.compileStreaming(window.fetch('main.dart.wasm')), 'plain');
+  assert.deepEqual(p.asked, ['main.dart.wasm']);
+  await settled();
+  assert.deepEqual(p.kept(), { 'main.dart.mjs': 'stored', 'main.dart.wasm': 'plain' }, 'the next opening uses the plain one');
 });
 
 const installed = async (has) => {
