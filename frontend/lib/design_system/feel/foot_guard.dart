@@ -40,8 +40,9 @@ import '../layout/space.dart';
 /// keyboard aim at a named button, never at a place: they are not held back.
 class FootGuard with WidgetsBindingObserver {
   /// How soon a change must follow the tap that made it to be its answer.
-  /// After a longer wait the player may be pressing again.
-  static const _answers = Duration(milliseconds: 500);
+  /// After a longer wait the player may be pressing again: it starts where the
+  /// double tap ends.
+  static const _answers = kDoubleTapTimeout;
 
   /// The feet on the screen now.
   final feet = <RenderBox>{};
