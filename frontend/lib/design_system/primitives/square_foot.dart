@@ -14,10 +14,9 @@ import 'screen_frame.dart';
 /// it a failed send's quiet line ([notice], a `Notice`) and what the screen lays
 /// over its button ([over], the whole width between the gutters), so the button
 /// is in one place in every state. What stands beside the button ([beside]) is a
-/// finger wide and as far from the page's right edge as the settings' cog is
-/// from its left: a miss on one is not a tap on the other ([_apart]). It keeps
-/// clear of the system bar itself. Plain, it is the same column with no cobbles
-/// under it.
+/// finger wide, in the corner across from the settings' cog: a miss on one is
+/// not a tap on the other ([_apart]). It keeps clear of the system bar itself.
+/// Plain, it is the same column with no cobbles under it.
 class SquareFoot extends StatelessWidget {
   const SquareFoot({
     super.key,
@@ -42,7 +41,9 @@ class SquareFoot extends StatelessWidget {
   /// Over the cobbles' first row and under the button.
   static const edge = Space.xl;
 
-  /// The least between the button and [beside].
+  /// The least between the button and [beside], and from [beside] to the page's
+  /// edge, which the horn's mouth nears as it is raised; a page too narrow for
+  /// both gives way at the edge.
   static const _apart = Space.md;
 
   /// Between the rows on the cobbles.
@@ -100,7 +101,7 @@ class SquareFoot extends StatelessWidget {
         Positioned(
           top: 0,
           bottom: 0,
-          right: math.min(FootRow.edge, room - Sizes.finger - _apart),
+          right: math.min(_apart, room - Sizes.finger - _apart),
           width: Sizes.finger,
           child: UntilFootTaken(child: beside),
         ),

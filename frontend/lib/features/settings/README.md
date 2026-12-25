@@ -33,3 +33,5 @@ phone's, never the table's or the game's: nothing here is sent, and nothing of t
   (`OverHeads`), is dimmed from the top.
 - **The cog and "Close" are outside every screen's foot**, so what holds a foot for a moment after a change never holds them.
 - The corner is kept free by `FootRow` (`frontend/lib/design_system/primitives/foot_row.dart`), which every screen's foot is laid out by.
+- **On 08 the soundboard's horn stands at the right as the cog does at the left** (`SquareFoot.beside`). Its strip closes as the sheet opens,
+  also when a screen reader opens it. The horn is away while "Sound" is off, and hangs still with "Less movement" on.

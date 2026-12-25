@@ -16,6 +16,7 @@ import '../skin/skin.dart';
 import '../teach/learned_store.dart';
 import 'art_picture.dart';
 import 'deckle.dart';
+import 'foot_row.dart';
 import 'sound_shapes.dart';
 import 'torn_paper.dart';
 
@@ -92,9 +93,12 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
     // The page turned or resized, or its words did.
     MediaQuery.sizeOf(context);
     MediaQuery.textScalerOf(context);
+    // The settings opened without a touch (a screen reader's way).
+    final taken = FootTaken.of(context);
     if (!_strip.isShowing) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _strip.isShowing) _measure();
+      if (!mounted || !_strip.isShowing) return;
+      taken ? _close() : _measure();
     });
   }
 
