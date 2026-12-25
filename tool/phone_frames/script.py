@@ -176,7 +176,7 @@ async def host_leg(run, t, table, games):
     await run.tap(
         "Start a table -> 02",
         whole("JoinCopy.startTable"),
-        [say("TableCopy.needPlayers"), say("TableCopy.scan")],
+        [say("TableCopy.scan")],
         screen=True,
     )
     await run.rest("02 table, alone")
@@ -191,7 +191,7 @@ async def host_leg(run, t, table, games):
     else:
         # Names are not in the semantics; the button says what the table needs.
         # Dan is the fourth: "Start the game" already shows from the third on.
-        joined = {"Bea": "~", "Cal": "!" + say("TableCopy.needPlayers"), "Dan": "~"}
+        joined = {"Bea": "~", "Cal": "!" + say("TableCopy.needMore", n=0), "Dan": "~"}
         for n in bots:
             await run.event(
                 f"02 {n} joins (socket)", lambda n=n: t.join(n), [joined.get(n, "~")]

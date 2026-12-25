@@ -416,7 +416,7 @@ async def play(args, measuring, boxes):
                 await run.tap(
                     START,
                     whole("JoinCopy.startTable"),
-                    [say("TableCopy.needPlayers"), say("TableCopy.scan")],
+                    [say("TableCopy.scan")],
                     screen=True,
                 )
                 return None
