@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -75,13 +76,7 @@ class SkinField extends StatelessWidget {
     final style = context.skin.typography.name;
     final scaler = MediaQuery.textScalerOf(context);
     final line = scaler.scale((style.fontSize ?? 0) * (style.height ?? 1));
-    final set = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final drawn = set.height;
-    set.dispose();
+    final drawn = SetWords.of(context, ' ', style).height;
     return math.max(paperHeight, drawn + math.max(0, paperHeight - line));
   }
 
@@ -123,15 +118,18 @@ class SkinField extends StatelessWidget {
           // Set smaller on a narrow field with large text, never cut short.
           hint: hint == null
               ? null
-              : Padding(
-                  // The cursor of an empty name stands clear of the hint.
-                  padding: EdgeInsetsDirectional.only(
-                    start: _paper ? Space.xxs : 0,
-                  ),
-                  child: FitLine(
-                    hint!,
-                    style: style.copyWith(color: hintColor),
-                    alignment: AlignmentDirectional.centerStart,
+              : ExcludeSemantics(
+                  excluding: semanticLabel != null,
+                  child: Padding(
+                    // The cursor of an empty name stands clear of the hint.
+                    padding: EdgeInsetsDirectional.only(
+                      start: _paper ? Space.xxs : 0,
+                    ),
+                    child: FitLine(
+                      hint!,
+                      style: style.copyWith(color: hintColor),
+                      alignment: AlignmentDirectional.centerStart,
+                    ),
                   ),
                 ),
           counterText: '',
@@ -159,37 +157,39 @@ class SkinField extends StatelessWidget {
     // that lands anywhere else, and the field must not drop as that part
     // sinks (the owner, 28 November 2026).
     final dressed = context.dress.isPaper;
-    final body = Semantics(
-      textField: true,
-      label: semanticLabel,
-      child: dressed
-          ? ConstrainedBox(
-              constraints: constraints,
-              child: PaperPiece(
-                part: _paper ? PaperPart.scrap : PaperPart.panel,
-                id: (semanticLabel, #field),
-                child: Align(alignment: Alignment.centerLeft, child: field),
-              ),
-            )
-          : Container(
-              constraints: constraints,
-              alignment: Alignment.centerLeft,
-              decoration: _paper
-                  ? deckledPaper(
-                      context,
-                      fill: ground.paper,
-                      id: (semanticLabel, #field),
-                      elevation: ground.elevation.raised,
-                    )
-                  : BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(
-                        color: ground.outline,
-                        width: skin.shape.stroke,
+    // One field to a screen reader: its name and what is typed in it together.
+    final body = MergeSemantics(
+      child: Semantics(
+        label: semanticLabel,
+        child: dressed
+            ? ConstrainedBox(
+                constraints: constraints,
+                child: PaperPiece(
+                  part: _paper ? PaperPart.scrap : PaperPart.panel,
+                  id: (semanticLabel, #field),
+                  child: Align(alignment: Alignment.centerLeft, child: field),
+                ),
+              )
+            : Container(
+                constraints: constraints,
+                alignment: Alignment.centerLeft,
+                decoration: _paper
+                    ? deckledPaper(
+                        context,
+                        fill: ground.paper,
+                        id: (semanticLabel, #field),
+                        elevation: ground.elevation.raised,
+                      )
+                    : BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: ground.outline,
+                          width: skin.shape.stroke,
+                        ),
                       ),
-                    ),
-              child: field,
-            ),
+                child: field,
+              ),
+      ),
     );
     if (!_paper) return body;
     return TextSelectionTheme(

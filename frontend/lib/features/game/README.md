@@ -13,7 +13,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Screen | `frontend/lib/features/game/domain/screen_table.dart` (`screenFor`, `backRuleFor`) | the one server-state to screen table, and each screen's Back rule |
 | Shown screen | `frontend/lib/features/game/presentation/table_screen.dart` (`tableScreenProvider`) | applies the table; the seat kept on the device (`LastSeat`) |
 | State in | `frontend/lib/features/game/presentation/live_game.dart` (`LiveGameNotifier`) | `/me/` one fetch at a time, the socket's own views and events, healing (`frontend/lib/core/healing/healing.dart`) |
-| Taps out | `frontend/lib/features/game/presentation/outbox.dart` (`Outbox`) | one lane per kind (choose, vote, ready, ack), items keyed to their stage; `LiveGame.tapOf(lane)` says where the lane's tap stands (none, sending, lost, landed) and is all the night board shows of a choose (`NightBoard.choose`), `settledMe` is `/me/` with only the landed ones |
+| Taps out | `frontend/lib/features/game/presentation/outbox.dart` (`Outbox`) | one lane per kind (choose, vote, ready, ack), items keyed to their stage; `LiveGame.tapOf(lane)` says where the lane's tap stands (none, sending, lost, landed, notStored) and is all the night board shows of a choose (`NightBoard.choose`), `settledMe` is `/me/` with only the landed ones |
 | Sending them | `frontend/lib/features/game/presentation/tap_sending.dart` (`TapSending`) | one tap, sent until the server has it: at once when the line is back, else on a backoff of at most 10 s, with no last try while its stage or turn lasts; "lost" is only what the player is told. When it goes again: `frontend/lib/core/requests/resending.dart`, shared with `TableSendings` (the lobby's README). There too `CountedTap` tells the recorder of a lost tap: one loss when it is told lost, one landing if the server has it later; the kind only |
 | Requests | `frontend/lib/features/game/data/game_service.dart`, `frontend/lib/features/game/data/stage_requests.dart` | every stage request echoes its `stage`; a choose its prompt's `chosen` |
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
@@ -58,6 +58,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - The next screen's art is decoded while the screen before it is up, never waited for:
   each change of screen in `TableChanges` (`frontend/lib/features/game/presentation/shell/table_changes.dart`)
   names what it brings, and `ArtAhead` (`art_ahead.dart` beside it) decodes it, one a frame;
+  02 and 03 decode every emblem a friend may come with (`ArtAhead.table`, `friend_emblem_test.dart`),
+  their files asked for at once so that a silent one holds up no other (`precacheArt`'s `together`);
   09's is `EndBoardArt.warm`; `end_board_art_test.dart` fails a file 10 paints at rest that 09 left cold.
 
 A ready and a vote say when they were tapped (`asked`, always rising), so the server refuses a late

@@ -46,6 +46,8 @@ class Part:
 
 # kind "shows": a semantics node says exactly the words while or after the finger
 # is down (a held face's label is its target's, without "hidden").
+# kind "opens" (a tap's): the cover saying the words is gone after the touch: the
+# face stays up, where a hold's goes with the finger. Put down again after each touch.
 # kind "flips": the words are there after the touch if they were not, and gone if they were.
 # kind "count": the words show more or fewer times after the touch (a stepper comes or goes).
 PARTS = [
@@ -74,7 +76,7 @@ PARTS = [
         "TeachingHold",
         ("design_system/primitives/hold_to_reveal.dart", "holdDelay"),
         "^Your card, hidden",
-        None,
+        ("opens", "Your card, hidden"),
         ("shows", "Your card"),
         while_held=True,
         most=2,  # every row within the look's 120 s, the most a table may set
@@ -97,8 +99,8 @@ PARTS = [
         "features/game/presentation/shell/talk_screen.dart",
         "HoldToReveal",
         ("design_system/primitives/hold_to_reveal.dart", "holdDelay"),
-        "My night",
-        None,
+        "^My night, hidden",
+        ("opens", "My night, hidden"),
         ("shows", "My night"),
         while_held=True,
     ),

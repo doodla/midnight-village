@@ -1,6 +1,7 @@
 // Art decoded ahead (`precacheArt(paced: true)`, `ArtAhead`) costs the
 // screen up now no frame: it waits for the pictures that screen is decoding,
-// then decodes one picture a frame.
+// then decodes one picture a frame. Those read `together` are decoded one a
+// frame too, in the order their files come.
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -8,9 +9,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/load_once_bundle.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/art_precache.dart';
+import 'package:midnight_village/design_system/skin/art_set.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
+
+import '../../helpers/real_wait.dart';
 
 /// The app's bundle, noting each picture read, in the frame it was read in;
 /// a read of [held] waits until the test lets it go.
@@ -48,6 +53,19 @@ class _Held extends AssetBundle {
     String key,
     Future<T> Function(String value) parser,
   ) => rootBundle.loadStructuredData(key, parser);
+}
+
+/// A file comes when the test completes it in [come].
+class _Later extends CachingAssetBundle {
+  final asked = <String>[];
+  final come = <String, Completer<ByteData>>{};
+
+  @override
+  Future<ByteData> load(String key) {
+    if (!key.contains('/skins/')) return rootBundle.load(key);
+    asked.add(key);
+    return come.putIfAbsent(key, Completer.new).future;
+  }
 }
 
 void main() {
@@ -104,5 +122,53 @@ void main() {
     final [_, (one, oneAt), (two, twoAt)] = bundle.asked;
     expect([one, two], [first.path, second.path]);
     expect(twoAt, greaterThan(oneAt), reason: 'two decodes in one frame');
+  });
+
+  testWidgets('files asked for at once are decoded in the order they come, '
+      'one a frame, each read once', (tester) async {
+    const box = Size.square(26);
+    final art = SkinId.fallback.skin.art;
+    final emblems = [for (final token in TokenId.people) art.token(token)];
+    final files = _Later();
+    final bundle = LoadOnceBundle(files);
+    final config = ImageConfiguration(bundle: bundle, devicePixelRatio: 3);
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    await tester.pumpWidget(const SizedBox());
+
+    var frame = 0;
+    final decoded = <(Object, int)>[];
+    debugPacedDecode = (key) => decoded.add((key, frame));
+    addTearDown(() => debugPacedDecode = null);
+    var done = false;
+    precacheArt(
+      [for (final emblem in emblems) (emblem, box)],
+      devicePixelRatio: 3,
+      bundle: bundle,
+      paced: true,
+      together: true,
+    ).whenComplete(() => done = true).ignore();
+    expect(files.asked, [for (final emblem in emblems) emblem.path]);
+    expect(imageCache.pendingImageCount, 0);
+
+    for (final emblem in emblems.reversed) {
+      final bytes = await tester.runAsync(() => rootBundle.load(emblem.path));
+      files.come[emblem.path]!.complete(bytes);
+    }
+    await untilReal(tester, () {
+      frame++;
+      return done;
+    }, what: 'every file to be decoded');
+    expect(
+      [for (final (key, _) in decoded) key],
+      [
+        for (final emblem in emblems.reversed)
+          await emblem.decodedFor(box, 3).obtainKey(config),
+      ],
+    );
+    final frames = {for (final (_, frame) in decoded) frame};
+    expect(frames, hasLength(emblems.length), reason: 'two in one frame');
+    expect(files.asked, hasLength(emblems.length));
   });
 }
