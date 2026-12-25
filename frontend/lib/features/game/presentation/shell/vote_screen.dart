@@ -121,9 +121,10 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// whatever its sky).
 ///
 /// A vote on its way keeps the plaque down under its words and the name
-/// lifted; the seal, the check and the count come once the server has it. Lost,
-/// the plaque says "Try again" ([tap]) while its name is picked; any other
-/// name can be picked and given in its place.
+/// lifted, with the one seal pressed on it; the red, the check and the count
+/// come once the server has it. Lost, the seal lifts off (back to the vote the
+/// server has) and the plaque says "Try again" ([tap]) while its name is
+/// picked; any other name can be picked and given in its place.
 ///
 /// It takes plain data and callbacks: [me] is what the server has (this
 /// phone's own given [GameMe.myVote] too), [pick] and [tap] what this phone
@@ -354,31 +355,24 @@ class _VoteViewState extends State<VoteView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                            Space.md,
-                          ),
-                          child: TeachOnce(
-                            cue: Cue.voteLock,
-                            replay: _replay,
-                            builder: (context, teaching) => VoteRows(
-                              seats: others,
-                              practice: me.practiceIds,
-                              states: {
-                                for (final seat in others)
-                                  seat.id: Waiting.stateOf(me, seat.id),
-                              },
-                              pick: pick,
-                              sealed: given,
-                              nudge: teaching && given == null,
-                              onPick: _picked,
-                              accepts: _accepts,
-                              // A line that comes and goes is no reason.
-                              onFits: widget.notSent ? null : _fits,
-                            ),
+                        child: TeachOnce(
+                          cue: Cue.voteLock,
+                          replay: _replay,
+                          builder: (context, teaching) => VoteRows(
+                            seats: others,
+                            practice: me.practiceIds,
+                            states: {
+                              for (final seat in others)
+                                seat.id: Waiting.stateOf(me, seat.id),
+                            },
+                            pick: pick,
+                            sealed: given,
+                            sent: widget.tap.held ? widget.pick : null,
+                            nudge: teaching && given == null,
+                            onPick: _picked,
+                            accepts: _accepts,
+                            // A line that comes and goes is no reason.
+                            onFits: widget.notSent ? null : _fits,
                           ),
                         ),
                       ),

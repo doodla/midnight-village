@@ -104,15 +104,22 @@ quote in this section that repeats a key's words. Words with no key (a pass line
   and answer is the same for every role.
 - **Look stage** (04): Ready sends `ready`; when everyone present is ready, or the backstop fires, every phone goes
   to 06 in the same broadcast, a phone still unrevealed too (its role text is on its `NightCopy.you` face).
-- **Window 1** runs only when the Doppelganger card is in the deck, dealt or in the center, at a fixed length, and
+- **Window 1** runs, at a fixed length, only with the Doppelganger card in the deck, dealt or in the center;
   every phone sees a board in it. Her board re-arms when her look's answer arrives, under the face that opens
   by itself (section 7).
 - **Window 2** always runs; it closes when every present phone with a choice has chosen once (never before the
-  table's minimum), else at the deadline; a timeout's Drunk gets the seeded swap. Then every phone goes to 08.
-- **Drops and missed closes.** A lost socket puts out that phone's lantern; nothing changes on any other phone and
-  no name is shown; the server waits the grace period whatever the role. Back in the same window: the same screen,
-  picks kept. Back after a close: the current phase (08 sealed; the end board settled). A phone that missed a close
-  fetches 2 s after its local deadline.
+  table's minimum), else when the table's extra night time after the deadline is over (the clock stays at zero); a
+  timeout's Drunk gets the seeded swap. Then every phone goes to 08.
+- **Extra time** (`DeckCopy.nightExtra`, the host's length on 03): at window 2's deadline those who still owe a choice
+  get it, and the window closes as soon as the last has chosen. The deadline does not move: the clock stays at 0, taps
+  and Choose go on. The title of a phone that owes a choice becomes `NightCopy.momentLeft` with what is missing
+  (`NightCopy.momentNone`, `NightCopy.momentMore`; nothing after a whole pick), the same for every role; every other
+  phone stays as it is. The phone reads the length from its own `/me/` (`night_extra_seconds`, always sent): at 0
+  no line shows and the window closes at the deadline. A server without this length has no row on 03.
+- **Drops and missed closes.** A lost socket puts out that phone's lantern; no other phone changes or
+  names it; a stage waits the grace period only for a phone that still owes it something. Back in the same
+  window: the same screen, picks kept. Back after a close: the current phase (08 sealed; the end board settled).
+  A phone fetches 2 s after its local deadline, then every 5 s until the stage changes.
 
 **How the server reads a `choose`.** It takes the first valid action in tap order. `NightCopy.you` is never a valid target.
 
@@ -132,7 +139,8 @@ A Drunk who keeps their card is still swapped, and a Doppelganger still copies, 
 
 **The board's title** is the prompt's: the role's night line in a few words on a phone with a choice,
 `CommonCopy.nightTitle` on a sleeper's. Each passes rule 11. It has room for two lines on every board, the same
-height whatever the role, and is set smaller only past two lines (never under 0.8 at 360 wide).
+height whatever the role, and is set smaller only past two lines (never under 0.8 at 360 wide). At window 2's 0 it
+changes for those who still owe a choice (`DeckCopy.nightExtra`, above).
 
 **The Seer's board names her two kinds of pick where they are** (the owner's choice, 22 November 2026):
 `NightCopy.seerSeats` over the seats, a rule with `NightCopy.seerOr`, `NightCopy.seerCenter` on the strip. Every
@@ -190,6 +198,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
 - The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
   Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
+- Its last line, small and quiet, always there (every phone passes 01 before its first game, a guest from a link
+  too): notes are kept (`NotesCopy.line`). A tap opens a slip with what is in them and what never is.
+  On a link's page the keyboard comes up over it.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
@@ -221,6 +232,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
   Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
   explained). No length the page offers can freeze a game (the server's ranges).
+- The page's last line, small and quiet, tells players that notes are kept on their games (`NotesCopy.line`), as on 01.
 - **Practice players** (owner, 22 November 2026: a hidden switch, not visible to everyone): holding the word
   `DeckCopy.players` switches them on; nothing on any screen names the gesture; a hold with some seated does nothing,
   so a resting thumb never removes everyone. What to tell the owner: "On the set-up page, press and hold the word
@@ -247,7 +259,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Pass: "Hold the card."
 
 **05 Night, between**
-- Shown only while `/me` loads (section 7). Pass: "Wait."
+- Shown only while `/me` loads (section 7): 06 with no cards. Pass: "Wait."
 
 **06 Night board**
 - Hold `NightCopy.you`, tap a card, then Choose. Choose needs a whole pick by the server's prompt (section 8).
@@ -263,6 +275,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back (a double tap is one tap); the count is on it (rule 8).
+- **Soundboard:** a horn beside the button opens a strip of pictures over the board's foot, no words; each plays its
+  sound on this phone alone. A touch elsewhere closes it and still does what it does. No horn with this phone's sound off.
+  Until a phone has opened it, its horn swings once when the talk has opened.
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
@@ -285,9 +300,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
-- **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
+- **A given vote**: the seal is pressed on the row at the tap;
+  the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
+  A change takes seal and red off the old row at once.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-  A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
+  One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
@@ -375,8 +392,8 @@ the Doppelganger; no sound or vibration at night.
 - **The only gates** are 04's Ready and buttons waiting for a valid pick; a tap on one replays its cue.
 - **The night board's LAYOUT and motion are the same for every role**; button text follows the player's own picks.
 
-**Pace.** Each stage ends the moment everyone present has done their part; the timers are backstops. No animation
-blocks input.
+**Pace.** Each stage ends the moment everyone present is done; the timers (window 2's plus the extra night time)
+are backstops. No animation blocks input.
 
 **Accepted tells** (the card game has them too): an actor may take a little longer than a sleeper; a neighbour who
 reads your button sees how many cards you pick; the Doppelganger taps twice; who taps at night (only a phone with a

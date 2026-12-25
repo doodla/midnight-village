@@ -48,7 +48,7 @@ durable timers: the parts any game uses. What each request and event carries:
 - **The live `Server-Timing` header says only the connection time and a rounded total**:
   round-trip and message counts can depend on other players' hidden moves
   (`backend/tests/perf/test_header_hides_play.py`; full detail only with `SERVER_TIMING_DETAIL`).
-- **Sign-in**: a rotated refresh token is not blacklisted (`BLACKLIST_AFTER_ROTATION = False`),
+- **Sign-in**: a phone unused for up to 90 days is still signed in; each renewal starts them again. A rotated refresh token is not blacklisted (`BLACKLIST_AFTER_ROTATION = False`),
   so a renewal whose answer was lost works when sent again; an account that is gone is 401
   everywhere, the refresh included (`backend/tests/core/test_auth.py`).
 - **Practice players** are accounts whose username starts with `practice-` (no phone can sign in

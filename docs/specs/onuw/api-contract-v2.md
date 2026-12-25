@@ -31,7 +31,8 @@ commit.
 - **Sending a request twice leaves the game as sending it once did** (section 9).
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
-  deadline; window 2 never closes before `night_min_window_seconds`.
+  deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
+  A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
   group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
   (section 8); a tap's answer carries what was stored. A phone reads `/me/`
@@ -79,7 +80,8 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
 alone: the dealt role (the final role and the night's data only at the results), its own prompt, its own night
 results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
-a prompt. `404` for an unknown game, `403` for someone who does not play in it.
+a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
+for someone who does not play in it.
 
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
@@ -103,8 +105,9 @@ its `chooses_left`. `chosen` names the prompt it answers: lower than the server'
 nothing stored), equal a new choose, higher `400`.
 
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
-never before the minimum, else at its deadline. A phone with nothing to choose is never waited for. Window 1 keeps
-its fixed length. The host may close any window.
+never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
+its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
+host may close any window.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
@@ -217,13 +220,13 @@ make a second one: `backend/apps/core/too_late.py`.
 
 ## 10. Accepted tells and limits
 
-- Who taps at night: only a phone with a choice sends a `choose` (product owner, 20 November 2026: a friendly game;
-  a sleeper is never asked to act or waited for). Someone watching can tell who had something to choose, never what.
-- An armed Doppelganger's phone is the only one that sends a second choose in window 1, and reads `/me/` after her look.
+- Who taps at night: only a phone with a choice sends a `choose` (product owner, 20 November 2026: a friendly game).
+  It shows who had something to choose, never what.
+- Window 2 still open after its deadline: somebody still has a choice, never who or what.
+- Only an armed Doppelganger's phone sends a second choose in window 1, and reads `/me/` after her look.
 - A choose's answer and a `me` carry the caller's own results, so their size varies with what they learned; the
   `Server-Timing` does not (`backend/tests/perf/test_header_hides_play.py`). Everyone gets a view at the same moments.
-- Human tells (thinking time) are out of the server's reach; phones keep sound and haptics identical.
+- Human tells (thinking time) stay; phones keep sound and haptics identical.
 - With practice players, the request that opens a stage waits while the server plays them, one request each
   whatever their cards: its time says how many there are, never what they hold.
-- The timeline assumes every card move is logged; a future role that moves cards outside the log must log its
-  moves, or `night_timeline` is null.
+- Every card move must be logged, a future role's too, or `night_timeline` is null.
