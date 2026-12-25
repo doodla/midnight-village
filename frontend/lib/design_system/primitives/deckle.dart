@@ -82,10 +82,10 @@ class DeckleBorder extends ShapeBorder {
     final parts = cut.parts[reach] ??= () {
       if (cut.parts.length >= _readings) cut.parts.clear();
       final middle = plainMiddle(cut.rect);
-      if (middle == null) return DeckleParts.whole(cut.path);
+      if (middle == null) return DeckleParts.whole(() => cut.path);
       return DeckleParts.round(
-        cut.path,
-        _points(cut.rect),
+        () => cut.path,
+        cut.points,
         middle,
         reach - depth,
         smoothing,
@@ -167,8 +167,8 @@ class DeckleBorder extends ShapeBorder {
     ];
   }
 
-  Path _path(Rect rect) {
-    final points = _points(rect);
+  /// The closed edge through [points].
+  Path _path(List<Offset> points) {
     final path = Path();
     if (!blob) return path..addPolygon(points, true);
     // Wax: the rim runs through the midpoints, the points pulling it.
@@ -187,9 +187,9 @@ class DeckleBorder extends ShapeBorder {
   /// ever read after it is built; a caller that moves one ([Path.shift]) gets
   /// a copy. Oldest out first.
   ///
-  /// What one keeps is its points about three times over (the edge, the
-  /// bands' outlines and their lines), 8 bytes a point: a phone-sized sheet
-  /// at the finest step about 20 KB, a card about 8 KB; at most [_cutMost].
+  /// What one keeps is its points and the bands' outlines, and once drawn
+  /// the bands' lines and the whole edge: for a phone-sized sheet at the
+  /// finest step about 20 KB, for a card about 8 KB; at most [_cutMost].
   static final _cut = <(int, double, double, bool, bool, bool, Rect), _Cut>{};
   static const _cutMost = 512;
 
@@ -239,7 +239,7 @@ class DeckleBorder extends ShapeBorder {
     // At rest: cut where it lies and kept, as before a press could move it;
     // only where it lies is noted for one.
     tornCount++;
-    final cut = _Cut(rect, _path(rect));
+    final cut = _Cut(rect, this);
     if (_cut.length >= _cutMost) _cut.remove(_cut.keys.first);
     final size = (seed, depth, step, torn, round, blob, rect.size);
     _restAt.remove(size);
@@ -263,7 +263,7 @@ class DeckleBorder extends ShapeBorder {
       } else {
         tornCount++;
         final origin = Offset.zero & rect.size;
-        shape = (_Cut(origin, _path(origin)), Offset.zero);
+        shape = (_Cut(origin, this), Offset.zero);
       }
       if (_shapes.length >= _cutMost) _shapes.remove(_shapes.keys.first);
     }
@@ -312,11 +312,12 @@ class DeckleBorder extends ShapeBorder {
     if (!grain && !line) return;
     final parts = _parts(rect);
     if (grain) {
+      final within = PaperGrain.within(rect);
       parts.paint(
         canvas,
         (fill, _) => fill == null
             ? PaperGrain.paintOver(canvas, rect)
-            : PaperGrain.paintIn(canvas, rect, fill),
+            : within(canvas, fill),
       );
     }
     if (!line) return;
@@ -326,7 +327,7 @@ class DeckleBorder extends ShapeBorder {
       ..strokeWidth = side.width
       ..color = side.color;
     parts.paint(canvas, (_, outline) {
-      if (outline != null) canvas.drawPath(outline, stroke);
+      if (outline != null) canvas.drawPath(outline(), stroke);
     });
   }
 
@@ -420,13 +421,16 @@ class DeckleMiddle extends CustomClipper<Rect> {
   bool shouldReclip(DeckleMiddle oldClipper) => oldClipper.shape != shape;
 }
 
-/// An edge cut at [rect] ([path]) and its parts, by how far its line
-/// reaches ([DeckleBorder._readings] of them).
+/// An edge cut at [rect]: its [points], the [path] through them (made when
+/// first asked for: a piece drawn in parts never is) and its parts, by how
+/// far its line reaches ([DeckleBorder._readings] of them).
 class _Cut {
-  _Cut(this.rect, this.path);
+  _Cut(this.rect, this._shape) : points = _shape._points(rect);
 
+  final DeckleBorder _shape;
   final Rect rect;
-  final Path path;
+  final List<Offset> points;
+  late final Path path = _shape._path(points);
   final parts = <double, DeckleParts>{};
 }
 

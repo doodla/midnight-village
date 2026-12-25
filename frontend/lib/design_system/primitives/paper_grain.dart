@@ -57,14 +57,15 @@ abstract final class PaperGrain {
     );
   }
 
-  /// The grain [paintOver] gives over [rect], only within [shape], with no
-  /// clip to [shape]: [shape] filled once with the tile, laid and repeated
-  /// as [paintOver] lays its tiles. A torn band paints its grain so, one
-  /// draw as cheap as its fill on every frame, however many tiles it crosses.
+  /// Paints the grain [paintOver] gives over [rect], only within a shape,
+  /// with no clip to it: the shape filled once with the tile, laid and
+  /// repeated as [paintOver] lays its tiles. A torn band paints its grain so,
+  /// one draw as cheap as its fill on every frame, however many tiles it
+  /// crosses, and all of a piece's bands share the one shader made here.
   /// Where two tiles meet, a smoothed grain at a ratio that is not the
   /// tile's own blends across the seam instead of stopping at it.
-  static void paintIn(Canvas canvas, Rect rect, Path shape) {
-    if (rect.isEmpty) return;
+  static void Function(Canvas canvas, Path shape) within(Rect rect) {
+    if (rect.isEmpty) return (_, _) {};
     final grain = image;
     final tile = tileImage;
     final input = Size(tile.width.toDouble(), tile.height.toDouble());
@@ -87,22 +88,22 @@ abstract final class PaperGrain {
       at.left - source.left * sx, at.top - source.top * sy, 0, 1,
     ]);
     final mode = repeat ? TileMode.repeated : TileMode.clamp;
-    canvas.save();
-    canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
-    canvas.drawPath(
-      shape,
-      Paint()
-        ..color = Color.fromRGBO(0, 0, 0, grain.opacity)
-        ..filterQuality = grain.filterQuality
-        ..shader = ImageShader(
-          tile,
-          mode,
-          mode,
-          place,
-          filterQuality: grain.filterQuality,
-        ),
-    );
-    canvas.restore();
+    final paint = Paint()
+      ..color = Color.fromRGBO(0, 0, 0, grain.opacity)
+      ..filterQuality = grain.filterQuality
+      ..shader = ImageShader(
+        tile,
+        mode,
+        mode,
+        place,
+        filterQuality: grain.filterQuality,
+      );
+    return (canvas, shape) {
+      canvas.save();
+      canvas.clipRect(repeat ? rect : at, doAntiAlias: repeat);
+      canvas.drawPath(shape, paint);
+      canvas.restore();
+    };
   }
 
   static ui.Image _make() {

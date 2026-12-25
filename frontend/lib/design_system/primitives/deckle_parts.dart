@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 /// A torn piece cut at one rect, in the parts it is painted in: its plain
@@ -15,17 +16,17 @@ import 'dart:ui';
 /// other corners would round otherwise and leave a speck); a rectangle clip
 /// costs the graphics card nothing.
 class DeckleParts {
-  const DeckleParts._(this.whole, this.middle, this.bands, [this._by]);
+  DeckleParts._(this._whole, this.middle, this.bands, [this._by]);
 
   /// A piece drawn whole: too thin for a middle, or wax.
-  const DeckleParts.whole(Path whole) : this._(whole, null, const []);
+  DeckleParts.whole(Path Function() whole) : this._(whole, null, const []);
 
-  /// The parts of the torn edge [points] (in order, closed; [whole] is that
-  /// polygon) round the plain [middle]. [margin] is how far past a band its
-  /// edge and line still reach its pixels; [gap] how far past that a band's
-  /// outline is closed.
+  /// The parts of the torn edge [points] (in order, closed; [whole] makes
+  /// that polygon) round the plain [middle]. [margin] is how far past a band
+  /// its edge and line still reach its pixels; [gap] how far past that a
+  /// band's outline is closed.
   factory DeckleParts.round(
-    Path whole,
+    Path Function() whole,
     List<Offset> points,
     Rect middle,
     double margin,
@@ -62,7 +63,7 @@ class DeckleParts {
       end(ends[2]),
     ];
     if (outlines.contains(null)) return DeckleParts.whole(whole);
-    final f = whole.getBounds().inflate(margin + gap);
+    final f = _bounds(points).inflate(margin + gap);
     final by = Rect.fromLTRB(f.left, middle.top, f.right, middle.bottom);
     final clips = [
       (Rect.fromLTRB(f.left, f.top, f.right, middle.top), null),
@@ -75,14 +76,17 @@ class DeckleParts {
         DeckleBand(
           clips[i].$1,
           _closed(outlines[i]!),
-          Path()..addPolygon(outlines[i]!.first, false),
+          () => Path()..addPolygon(outlines[i]!.first, false),
           clips[i].$2,
         ),
     ], Rect.fromLTRB(middle.left, f.top, middle.right, f.bottom));
   }
 
-  /// The whole edge, for what is not drawn in parts (a soft shadow, a clip).
-  final Path whole;
+  /// The whole edge, for what is not drawn in parts (a soft shadow, a clip):
+  /// made when first asked for, as most pieces never draw it, and on the web
+  /// even asking a path for its bounds builds it in the engine.
+  late final Path whole = _whole();
+  final Path Function() _whole;
 
   /// Whole paper, a rectangle; null for a piece drawn whole.
   final Rect? middle;
@@ -95,7 +99,7 @@ class DeckleParts {
 
   /// These parts moved by [offset] (a piece on its way between two places).
   DeckleParts shift(Offset offset) => DeckleParts._(
-    whole.shift(offset),
+    () => whole.shift(offset),
     middle?.shift(offset),
     [for (final band in bands) band.shift(offset)],
     _by?.shift(offset),
@@ -106,11 +110,14 @@ class DeckleParts {
   /// (`fill` closed, `line` open, the edge line's). A piece drawn whole is
   /// one part, its outline [whole] for both. The canvas is saved round each,
   /// so [draw] may clip.
-  void paint(Canvas canvas, void Function(Path? fill, Path? line) draw) {
+  void paint(
+    Canvas canvas,
+    void Function(Path? fill, Path Function()? line) draw,
+  ) {
     final middle = this.middle;
     canvas.save();
     if (middle == null) {
-      draw(whole, whole);
+      draw(whole, () => whole);
       canvas.restore();
       return;
     }
@@ -124,7 +131,7 @@ class DeckleParts {
         canvas.clipRect(within, doAntiAlias: false);
       }
       canvas.clipRect(band.clip, doAntiAlias: false);
-      draw(band.fill, band.line);
+      draw(band.fill, () => band.line);
       canvas.restore();
     }
   }
@@ -160,6 +167,21 @@ class DeckleParts {
     return runs;
   }
 
+  /// What `Path.getBounds` says of the polygon, without making the path: in
+  /// single precision, as a path keeps its points.
+  static Rect _bounds(List<Offset> points) {
+    var (left, top) = (points.first.dx, points.first.dy);
+    var (right, bottom) = (left, top);
+    for (final p in points) {
+      left = math.min(left, p.dx);
+      top = math.min(top, p.dy);
+      right = math.max(right, p.dx);
+      bottom = math.max(bottom, p.dy);
+    }
+    final f = Float32List.fromList([left, top, right, bottom]);
+    return Rect.fromLTRB(f[0], f[1], f[2], f[3]);
+  }
+
   static double _meanX(List<Offset> run) =>
       run.fold(0.0, (sum, p) => sum + p.dx) / run.length;
 
@@ -169,19 +191,21 @@ class DeckleParts {
 
 /// One band of a torn piece ([DeckleParts]): the strip it is clipped to
 /// ([clip], and [within] for a side: the strip across by the middle), the
-/// paper's outline there ([fill], closed) and the edge line's ([line], open).
+/// paper's outline there ([fill], closed) and the edge line's ([line], open;
+/// made when first asked for: a shadow's copy of the edge has no line).
 class DeckleBand {
-  const DeckleBand(this.clip, this.fill, this.line, [this.within]);
+  DeckleBand(this.clip, this.fill, this._line, [this.within]);
 
   final Rect clip;
   final Path fill;
-  final Path line;
+  late final Path line = _line();
+  final Path Function() _line;
   final Rect? within;
 
   DeckleBand shift(Offset offset) => DeckleBand(
     clip.shift(offset),
     fill.shift(offset),
-    line.shift(offset),
+    () => line.shift(offset),
     within?.shift(offset),
   );
 }

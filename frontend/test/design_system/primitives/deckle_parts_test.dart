@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/feel/press_paint.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
+import 'package:midnight_village/design_system/primitives/deckle_parts.dart';
 import 'package:midnight_village/design_system/primitives/paper_grain.dart';
 import 'package:midnight_village/design_system/skin/elevation.dart';
 
@@ -80,6 +81,46 @@ void main() {
       ),
     ]);
     expect(faults, isNotEmpty);
+  });
+
+  test('an edge drawn in parts never makes its whole path', () {
+    const rect = Rect.fromLTWH(0, 0, 40, 40);
+    final parts = DeckleParts.round(
+      () => fail('the whole path was made'),
+      [
+        for (var i = 0; i < 8; i++) Offset(5.0 * i, 0),
+        for (var i = 0; i < 8; i++) Offset(40, 5.0 * i),
+        for (var i = 0; i < 8; i++) Offset(40 - 5.0 * i, 40),
+        for (var i = 0; i < 8; i++) Offset(0, 40 - 5.0 * i),
+      ],
+      rect.deflate(4),
+      1.6,
+      1,
+    );
+    expect(parts.bands, hasLength(4));
+    parts.paint(TestRecordingCanvas(), (fill, line) => line?.call());
+    expect(() => parts.whole, throwsA(isA<TestFailure>()));
+  });
+
+  test('the grain of a piece is one shader, whatever its bands', () {
+    final canvas = TestRecordingCanvas();
+    final painter = const ShapeDecoration(
+      color: _paper,
+      shape: DeckleBorder(seed: 5, grain: true),
+    ).createBoxPainter(() {});
+    addTearDown(painter.dispose);
+    painter.paint(
+      canvas,
+      Offset.zero,
+      const ImageConfiguration(size: Size(120, 44)),
+    );
+    final shaders = [
+      for (final call in canvas.invocations)
+        if (call.invocation.memberName == #drawPath)
+          ?(call.invocation.positionalArguments[1] as Paint).shader,
+    ];
+    expect(shaders, hasLength(4));
+    expect(shaders.toSet(), hasLength(1));
   });
 }
 
