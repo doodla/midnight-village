@@ -24,7 +24,7 @@ import 'tree_look.dart';
 ///   scrolled text is not cut, it is further down).
 List<String> truncatedText(WidgetTester tester) {
   final cut = <String>[];
-  for (final element in find.byType(RichText).evaluate()) {
+  for (final element in everyDrawn(RichText)) {
     final paragraph = element.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
     if (paragraph.size.isEmpty || isUnseen(element, paragraph)) continue;

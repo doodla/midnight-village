@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
 
 import 'drawn_straight.dart';
+import 'tree_look.dart';
 
 // The amber rule (docs/specs/frontend/first-time-play.md, copy rule 10): one
 // amber fill per screen, and it is the primary button; nothing else is amber
@@ -135,7 +136,7 @@ bool inAmberPlaque(Element element) {
 /// The labels of the acting primary buttons in the front route: each is an
 /// amber plaque, in either dress.
 List<String> amberPlaques() => [
-  for (final e in find.byType(PrimaryButton).evaluate())
+  for (final e in everyDrawn(PrimaryButton))
     if (e.widget case final PrimaryButton b
         when b.phase == ButtonPhase.ready &&
             (ModalRoute.of(e)?.isCurrent ?? true))

@@ -12,6 +12,7 @@ import 'finger.dart';
 import 'lantern_rules.dart';
 import 'name_pieces.dart';
 import 'reach.dart';
+import 'tree_look.dart';
 import 'truncated_text.dart';
 
 export 'reach.dart' show reachProblems;
@@ -180,10 +181,10 @@ List<String> apartProblems(Apart apart) {
 List<Element> actingMainButtons({bool faded = false}) {
   bool front(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
   List<Element> acting(Type type) => [
-    for (final e in find.byType(type).evaluate())
+    for (final e in everyDrawn(type))
       if (isAction(e.widget) && front(e) && fadedOut(e) == faded) e,
   ];
-  final amber = find.byType(PrimaryButton).evaluate().where(front);
+  final amber = everyDrawn(PrimaryButton).where(front);
   return amber.isNotEmpty ? acting(PrimaryButton) : acting(SecondaryButton);
 }
 
@@ -274,7 +275,10 @@ class SweepPlan {
 }
 
 /// What is wrong at one size and text size, one line each.
-List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
+List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) =>
+    oneLook(() => _checkDrawn(tester, plan, screen));
+
+List<String> _checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   final problems = [for (final cut in truncatedText(tester)) 'cut short: $cut'];
   problems.addAll(nameProblems(tester, screen));
   problems.addAll(reachProblems(tester));
@@ -283,7 +287,7 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   final buttons = actingMainButtons();
   if (plan.main.required && buttons.isEmpty) {
     final shown = [
-      for (final e in find.byType(PrimaryButton).evaluate())
+      for (final e in everyDrawn(PrimaryButton))
         if (e.widget case final PrimaryButton b)
           '"${b.label}" ${b.phase.name}${b.busy ? ' busy' : ''}'
               '${ModalRoute.of(e)?.isCurrent ?? true ? '' : ' under a sheet'}',
@@ -309,7 +313,7 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
   }
   // The cobbles' plaque (08, 09: `SquareFoot`) lies in their middle on every
   // phone, as the mocks have it.
-  for (final foot in find.byType(SquareFoot).evaluate()) {
+  for (final foot in everyDrawn(SquareFoot)) {
     final cobbles = ownRect(foot).center.dx;
     final plaque = find.descendant(
       of: find.byElementPredicate((e) => identical(e, foot)),
@@ -353,7 +357,7 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
 /// point), or null when there is none.
 double? drawnTextScale() {
   double? most;
-  for (final e in find.byType(RichText).evaluate()) {
+  for (final e in everyDrawn(RichText)) {
     final p = e.renderObject;
     if (p is! RenderParagraph || !p.hasSize || p.size.isEmpty) continue;
     if (p.text.toPlainText().trim().isEmpty || isUnseen(e, p)) continue;

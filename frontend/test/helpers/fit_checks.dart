@@ -5,6 +5,7 @@ import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 
+import 'tree_look.dart';
 import 'truncated_text.dart';
 
 // What the fit sweep (test/design_system/skin/fit_sweep_test.dart), the
@@ -24,7 +25,7 @@ List<String> brokenWordProblems(WidgetTester tester, Size screen) => [
 /// those a player sees (`isUnseen`).
 List<String> brokenWords(WidgetTester tester, {bool seenOnly = false}) {
   final broken = <String>[];
-  for (final element in find.byType(RichText).evaluate()) {
+  for (final element in everyDrawn(RichText)) {
     final paragraph = element.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
     if (seenOnly && isUnseen(element, paragraph)) continue;

@@ -12,6 +12,7 @@ import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 
 import 'name_pieces.dart';
 import 'settled_parts.dart';
+import 'tree_look.dart';
 import 'truncated_text.dart';
 
 // The screen's one lantern (`HangingLantern`), wherever a state shows it:
@@ -93,7 +94,7 @@ bool _current(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
 
 List<_Shown> _lanterns(Size screen) {
   final out = <_Shown>[];
-  for (final e in find.byType(HangingLantern).evaluate()) {
+  for (final e in everyDrawn(HangingLantern)) {
     final slide = _below<SlideTransition>(e);
     final paper = _belowElement<PaperLantern>(e);
     final box = paper?.renderObject;
@@ -205,7 +206,7 @@ List<(Element, Rect, String)> _keepOff(WidgetTester tester, _Shown lantern) {
   }
 
   tester.binding.rootElement?.visitChildren(walk);
-  for (final e in find.byType(RichText).evaluate()) {
+  for (final e in everyDrawn(RichText)) {
     final p = e.renderObject;
     if (p is! RenderParagraph || !_seen(e) || own(e)) continue;
     final text = p.text.toPlainText().trim();
@@ -310,20 +311,15 @@ double _topIn(Offset a, Offset b, double left, double right) {
 /// pass under it.
 List<String> _inBand() {
   final out = <String>[];
-  for (final screen in find.byType(ScreenLantern).evaluate()) {
+  for (final screen in everyDrawn(ScreenLantern)) {
     if (!_current(screen)) continue;
     if (_keyboardUp(screen)) continue;
     final (home, inset) = _home(screen);
     final band = home.dy + inset + _band;
     final left = home.dx - _column / 2;
     final right = home.dx + _column / 2;
-    for (final e
-        in find
-            .descendant(
-              of: find.byWidget(screen.widget),
-              matching: find.byType(RichText),
-            )
-            .evaluate()) {
+    for (final e in everyDrawn(RichText)) {
+      if (!_holds(screen, e)) continue;
       final p = e.renderObject;
       if (p is! RenderParagraph || !_seen(e) || _scrolled(e)) continue;
       final text = p.text.toPlainText();
@@ -422,7 +418,7 @@ List<String> lanternProblems(WidgetTester tester, Size screen) {
       }
     }
   }
-  for (final e in find.byType(PaperScrap).evaluate()) {
+  for (final e in everyDrawn(PaperScrap)) {
     final scrap = e.widget as PaperScrap;
     if (scrap.label != BannerCopy.tryAgain || !_seen(e)) continue;
     final rect = _rectOf(e.renderObject! as RenderBox);

@@ -46,6 +46,8 @@ drawn, no face is up but an opened result). What a finger checks is a `TouchRule
 on every night board state, on every phone and at its own text size, the board draws its own
 card, held it shows the board's face and let go hides it (`ownCardProblems`). A check that
 holds for every screen is a rule here, not a test of the one state its author remembered.
+A rule finds what is drawn with `everyDrawn(Type)` (`frontend/test/helpers/tree_look.dart`),
+which walks the tree once for all of them, and pumps no frame.
 Every state is also held to the stage clock
 (`frontend/test/helpers/stage_clock.dart`) and watched at rest
 (`frontend/test/helpers/still_screen.dart`: no frame but from a source on `restSources`). A

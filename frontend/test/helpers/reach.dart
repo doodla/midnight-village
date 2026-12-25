@@ -82,7 +82,7 @@ List<Reach> reaches(WidgetTester tester) {
   ];
   final spoken = _spoken({for (final e in takers) e: _drawn(e)});
   final away = [
-    for (final e in find.byType(UntilTouched).evaluate())
+    for (final e in everyDrawn(UntilTouched))
       if (e.renderObject case final RenderBox box) box,
   ];
   return [

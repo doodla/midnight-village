@@ -13,6 +13,7 @@ import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 
 import 'contract/contract_samples.dart';
+import 'tree_look.dart';
 import 'truncated_text.dart';
 
 export 'package:midnight_village/design_system/primitives/kit_pieces.dart'
@@ -139,7 +140,7 @@ bool heldOpen(Element e) {
 List<String> heldFaceProblems(Size screen) {
   final all = (Offset.zero & screen).inflate(0.5);
   return [
-    for (final e in find.byType(HeldFace).evaluate())
+    for (final e in everyDrawn(HeldFace))
       if (_own(e) case final r
           when !all.contains(r.topLeft) || !all.contains(r.bottomRight))
         'the held face is not whole on the screen: $r',
@@ -163,7 +164,7 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
   walk(root);
   // Every name drawn, in the order painted.
   final drawn = <(Element, RenderParagraph, String, Rect)>[];
-  for (final e in find.byType(RichText).evaluate()) {
+  for (final e in everyDrawn(RichText)) {
     final paragraph = e.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
     if (paragraph.size.isEmpty || isUnseen(e, paragraph) || !_current(e)) {

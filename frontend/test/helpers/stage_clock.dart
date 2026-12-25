@@ -12,6 +12,7 @@ import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/domain/lobby_state.dart';
 
 import 'screen_sweep.dart';
+import 'tree_look.dart';
 
 // A stage the server times is a stage the phone counts down (the owner, 24
 // November 2026: "there's no timer in some stages, even though there's one
@@ -75,7 +76,7 @@ GamePhase? _phaseOf(AppScreen screen) => switch (screen) {
 
 /// The clocks drawn: (the widget, the seconds it shows).
 Iterable<(Element, int?)> _clocks() sync* {
-  for (final e in find.byType(ClockBanner).evaluate()) {
+  for (final e in everyDrawn(ClockBanner)) {
     yield (e, (e.widget as ClockBanner).countdown?.secondsNow);
   }
 }
@@ -85,7 +86,7 @@ Iterable<(Element, int?)> _clocks() sync* {
 /// untimed stage). The waits while `/me/` loads have none: there is no
 /// deadline to count from, and none is assumed.
 DateTime? shownDeadline() {
-  final shells = find.byType(TableShell).evaluate();
+  final shells = everyDrawn(TableShell);
   if (shells.isEmpty) return null;
   final container = ProviderScope.containerOf(shells.first);
   final shown = container.read(tableScreenProvider).value;
