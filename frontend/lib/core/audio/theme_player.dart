@@ -12,7 +12,7 @@ import 'sound_set.dart';
 /// it sounds it keeps the audio clock ([_t0]: when it was at 0). Every variant
 /// is the same length, so a switch starts the new one at the place the old one
 /// has reached and the two crossfade in phase. Only a heart ([Tone.pulse]) has
-/// a place of its own: the file's first beat, its strongest.
+/// a place of its own: the file's first beat, a firm one (some are far weaker).
 ///
 /// Memory is bounded: at most [keptVariants] variants are decoded at once
 /// (a 60 s stereo variant is about 20 MB decoded), counting the one being
