@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../primitives/asked_again.dart';
 import '../skin/art_set.dart';
 import '../skin/card_back.dart';
-import 'board_host.dart' show BoardHost, BoardView;
+import 'board_host.dart' show BoardStage, BoardView;
 
 /// The shapes the board's paper pieces are drawn in ahead, as files: each with
 /// its rim or torn edge, its grain and its shadow in the picture. A piece takes
@@ -57,129 +57,135 @@ enum PieceShape {
       });
 }
 
-/// Which pictures the night needs beside the board's own ([BoardPictures.stock]).
-/// Nothing here says who holds which card but the viewer's own [portrait], which
-/// every phone reads for its own.
-@immutable
-class PictureOrder {
-  const PictureOrder({
-    required this.art,
-    required this.back,
-    required this.tokens,
-    required this.portrait,
-  });
+/// The board's papers, by what they are for. A stage names what it needs of
+/// them ([BoardStage.pictures]) and asks the board for each where it draws it
+/// ([BoardView]). The app makes none itself: a picture made while it runs is
+/// dear, most of all on an iPhone.
+abstract final class BoardPictures {
+  /// Any card face down.
+  static ArtImage back(ArtSet art, CardBack back) =>
+      PieceShape.card.art(art, back.fileName);
 
-  final ArtSet art;
-  final CardBack back;
+  /// The blank front of the viewer's own card.
+  static ArtImage front(ArtSet art) => PieceShape.card.art(art, 'front');
 
-  /// Everyone's token, in the order of the board's friends.
-  final List<ArtImage?> tokens;
-  final ArtImage portrait;
+  /// The paper of the viewer's own sign, and of a friend's in [shape].
+  static ArtImage own(ArtSet art) => PieceShape.signs.first.art(art, 'own');
+  static ArtImage sign(ArtSet art, PieceShape shape) => shape.art(art, 'sign');
 
-  ArtImage get _back => PieceShape.card.art(art, back.fileName);
-
-  List<ArtImage> get all => [_back, ...tokens.nonNulls, portrait];
-
-  @override
-  bool operator ==(Object other) =>
-      other is PictureOrder &&
-      identical(other.art, art) &&
-      other.back == back &&
-      listEquals(other.tokens, tokens) &&
-      other.portrait == portrait;
-
-  @override
-  int get hashCode => Object.hash(back, portrait, Object.hashAll(tokens));
-}
-
-/// The night's cards, signs and tokens, as the board holds them ([BoardHost]):
-/// read once, together, and never disposed here. The app makes none of them
-/// itself: a picture made while it runs is dear, most of all on an iPhone.
-class BoardPictures {
-  const BoardPictures._({
-    required this.back,
-    required this.front,
-    required this.own,
-    required this.signs,
-    required this.tokens,
-    required this.portrait,
-  });
-
-  /// Any card face down, and the blank front of the viewer's own.
-  final ui.Image back;
-  final ui.Image front;
-
-  /// The paper of the viewer's own sign, and of a friend's in each of
-  /// [PieceShape.signs].
-  final ui.Image own;
-  final List<ui.Image> signs;
-  final List<ui.Image?> tokens;
-  final ui.Image? portrait;
-
-  static ArtImage _front(ArtSet art) => PieceShape.card.art(art, 'front');
-  static ArtImage _own(ArtSet art) => PieceShape.signs.first.art(art, 'own');
-  static List<ArtImage> _signs(ArtSet art) => [
-    for (final shape in PieceShape.signs) shape.art(art, 'sign'),
-  ];
-
-  /// The board's own pieces, the same on every evening and every stage.
+  /// The board's own pieces, the same on every evening and every stage: always
+  /// there, no stage names them.
   static List<ArtImage> stock(ArtSet art) => [
-    _front(art),
-    _own(art),
-    ..._signs(art),
+    front(art),
+    own(art),
+    for (final shape in PieceShape.signs) sign(art, shape),
   ];
+}
 
-  /// What [board] has of [order]; null while any of it is on its way, or where
-  /// a piece of the board's own cannot be read.
-  static BoardPictures? of(PictureOrder order, BoardView board) {
-    if (!board.has(stock(order.art).followedBy(order.all))) return null;
-    final signs = [for (final art in _signs(order.art)) ?board[art]];
-    return switch ((
-      board[order._back],
-      board[_front(order.art)],
-      board[_own(order.art)],
-    )) {
-      (final back?, final front?, final own?)
-          when signs.length == PieceShape.signs.length =>
-        BoardPictures._(
-          back: back,
-          front: front,
-          own: own,
-          signs: signs,
-          tokens: [
-            for (final art in order.tokens) art == null ? null : board[art],
-          ],
-          portrait: board[order.portrait],
-        ),
-      _ => null,
-    };
+/// The two pictures of one hour's light, unpacked.
+class LightPictures {
+  const LightPictures(this.plate, this.roofs);
+
+  final ui.Image? plate;
+  final ui.Image? roofs;
+
+  void dispose() {
+    plate?.dispose();
+    roofs?.dispose();
   }
 }
 
-/// The picture [art] as it is in its file, its own copy to dispose; null where
-/// it cannot be read. [keep] leaves it in the app's picture cache too.
-Future<ui.Image?> readPicture(
-  ArtImage art,
-  ImageConfiguration configuration, {
-  bool keep = true,
-}) {
-  final provider = AssetImage(art.path);
-  final done = Completer<ui.Image?>();
-  final stream = provider.resolve(configuration);
-  late final ImageStreamListener listener;
-  void finish(ui.Image? image) {
-    if (done.isCompleted) return image?.dispose();
-    done.complete(image);
-    scheduleMicrotask(() {
-      stream.removeListener(listener);
-      if (!keep) unawaited(provider.evict(configuration: configuration));
-    });
+/// A picture as its first try left it: there, or lost and still asked for
+/// ([later] is null once nobody waits for it any more).
+typedef PictureRead = ({ui.Image? image, Future<ui.Image?>? later});
+
+extension LatePicture on PictureRead {
+  /// Hands over a lost picture once it is there.
+  void whenLate(ValueSetter<ui.Image> take) {
+    final later = this.later;
+    if (later == null) return;
+    unawaited(
+      later.then((image) {
+        if (image != null) take(image);
+      }),
+    );
+  }
+}
+
+/// Reads pictures for one widget, for as long as it lives: one that does not
+/// come is asked for again ([AskingAgain]) until it does.
+class PictureReader {
+  final _lost = <AskingAgain, Completer<ui.Image?>>{};
+  var _closed = false;
+
+  /// The reads on their way, for a test to wait for.
+  @visibleForTesting
+  static final underway = <Object>{};
+
+  Future<PictureRead> read(ArtImage art, AssetBundle bundle) async {
+    try {
+      return (image: await _once(art, bundle), later: null);
+    } on Object catch (error) {
+      return (image: null, later: _later(art, bundle, error));
+    }
   }
 
-  listener = ImageStreamListener((info, _) {
-    finish(info.image.clone());
-    info.dispose();
-  }, onError: (_, _) => finish(null));
-  stream.addListener(listener);
-  return done.future;
+  Future<ui.Image?> _later(ArtImage art, AssetBundle bundle, Object error) {
+    final come = Completer<ui.Image?>();
+    if (_closed) return Future.value();
+    final asking = AskingAgain();
+    _lost[asking] = come;
+
+    late final VoidCallback again;
+    void lost(Object error) => asking.lost(art.path, bundle, error, again);
+    Future<void> ask() async {
+      final ui.Image image;
+      try {
+        image = await _once(art, bundle);
+      } on Object catch (error) {
+        if (!come.isCompleted) lost(error);
+        return;
+      }
+      _lost.remove(asking);
+      come.isCompleted ? image.dispose() : come.complete(image);
+    }
+
+    again = () => unawaited(ask());
+    lost(error);
+    return come.future;
+  }
+
+  /// Nobody waits any more: what is still lost is told as never come.
+  void close() {
+    _closed = true;
+    _lost.forEach((asking, come) {
+      asking.stop();
+      come.complete();
+    });
+    _lost.clear();
+  }
+
+  static Future<ui.Image> _once(ArtImage art, AssetBundle bundle) async {
+    final read = Object();
+    underway.add(read);
+    try {
+      return await readPicture(art, bundle);
+    } finally {
+      underway.remove(read);
+    }
+  }
+}
+
+/// The picture [art] as it is in its file, the caller's to dispose. It never
+/// enters Flutter's picture cache, which would hold one that is let go of until
+/// the next frame, and on a still screen none comes.
+Future<ui.Image> readPicture(ArtImage art, AssetBundle bundle) async {
+  final codec = await PaintingBinding.instance.instantiateImageCodecWithSize(
+    await bundle.loadBuffer(art.path),
+  );
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
 }

@@ -30,30 +30,50 @@ class AskedAgain extends StatefulWidget {
 }
 
 class _AskedAgainState extends State<AskedAgain> {
+  final _asking = AskingAgain();
   var _asked = 0;
-  Timer? _again;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
-    if (_again == null) {
-      // What came may not be a picture: the bundle must not keep it.
-      DefaultAssetBundle.of(context).evict(widget.path);
-      // A page where a picture should be: the build may be out of date.
-      StaleSmell.report();
-      AskedAgain.debugOnError?.call(widget.path, error);
-      _again = Timer(const HealTiming().retryAfter(_asked), () {
-        _again = null;
-        setState(() => _asked++);
-      });
-    }
+    _asking.lost(
+      widget.path,
+      DefaultAssetBundle.of(context),
+      error,
+      () => setState(() => _asked++),
+    );
     return const SizedBox.expand();
   }
 
   @override
   void dispose() {
-    _again?.cancel();
+    _asking.stop();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(ValueKey(_asked), _lost);
+}
+
+/// When one lost picture is asked for again, for whoever reads it: [AskedAgain]
+/// for an [Image], the painted board for the pictures it paints itself.
+class AskingAgain {
+  var _asked = 0;
+  Timer? _again;
+
+  /// The file at [path] did not come: [again] is called when it is time. Told
+  /// a second time before that, nothing changes.
+  void lost(String path, AssetBundle bundle, Object error, VoidCallback again) {
+    if (_again != null) return;
+    // What came may not be a picture: the bundle must not keep it.
+    bundle.evict(path);
+    // A page where a picture should be: the build may be out of date.
+    StaleSmell.report();
+    AskedAgain.debugOnError?.call(path, error);
+    _again = Timer(const HealTiming().retryAfter(_asked), () {
+      _again = null;
+      _asked++;
+      again();
+    });
+  }
+
+  void stop() => _again?.cancel();
 }

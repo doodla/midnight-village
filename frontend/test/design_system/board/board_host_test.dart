@@ -83,7 +83,7 @@ void main() {
       'read twice, and the hour changes once', (tester) async {
     _phone(tester, const Size(411, 915));
     const token = ArtImage(
-      'assets/skins/shadow_paper/board/card_80x100.webp',
+      'assets/skins/shadow_paper/board/moon_80x100.webp',
       pixels: Size(605, 717),
     );
     final evening = _Evening();

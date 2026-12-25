@@ -132,13 +132,13 @@ class BoardSign extends StatelessWidget {
     super.key,
     required this.name,
     required this.paper,
-    required this.shape,
     required this.token,
   });
 
   final BoardName name;
-  final ui.Image paper;
-  final PieceShape shape;
+  final PieceImage paper;
+
+  /// Null while it is not here: the disc alone.
   final ui.Image? token;
 
   @override
@@ -146,7 +146,7 @@ class BoardSign extends StatelessWidget {
     clipBehavior: Clip.none,
     fit: StackFit.expand,
     children: [
-      PieceImage(paper, shape: shape),
+      paper,
       Positioned(
         left: BoardPlaces.signBefore,
         width: name.token,
@@ -193,22 +193,19 @@ class BoardSign extends StatelessWidget {
 /// "Center", once for the three center cards. The cards themselves are read out
 /// one by one, so this is only seen.
 class CenterSign extends StatelessWidget {
-  const CenterSign({super.key, required this.places, required this.papers});
+  const CenterSign({super.key, required this.places, required this.paper});
 
   final BoardPlaces places;
-
-  /// The papers of [PieceShape.signs].
-  final List<ui.Image> papers;
+  final PieceImage paper;
 
   @override
   Widget build(BuildContext context) {
-    final shape = PieceShape.nearest(PieceShape.signs, places.centerSign.size);
     return ExcludeSemantics(
       child: Stack(
         clipBehavior: Clip.none,
         fit: StackFit.expand,
         children: [
-          PieceImage(papers[PieceShape.signs.indexOf(shape)], shape: shape),
+          paper,
           Center(
             child: Text(
               NightCopy.centerLabel,

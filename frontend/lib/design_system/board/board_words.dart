@@ -1,46 +1,174 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
+import '../../core/perf/perf.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../layout/space.dart';
+import '../primitives/hanging_lantern.dart';
 import '../primitives/hold_press.dart';
 import '../primitives/paper_scrap.dart';
+import '../primitives/screen_lantern.dart';
 import '../skin/skin.dart';
 import 'board_places.dart';
 
-/// On the cloth while the night's data is on its way: nothing to see, or a
-/// scrap that tries again where the read is [failing].
-class BoardComing extends StatelessWidget {
-  const BoardComing({
+/// What the lamp of the board says, to a screen reader and with a scrap where a
+/// tap can help: lit, it waits for something; out ([lost]), that did not come,
+/// or this phone is offline. The lamp itself is the board's
+/// (`BoardStage.lampOut`).
+class LampWords extends StatefulWidget {
+  const LampWords({
     super.key,
     required this.places,
-    required this.failing,
-    required this.onRetry,
+    required this.lost,
+    this.waits = false,
+    this.onRetry,
   });
 
   final BoardPlaces places;
-  final bool failing;
+  final bool lost;
+
+  /// The screen has nothing to show until it comes.
+  final bool waits;
+
+  /// Asks for what is lost now; null: it is only asked for by itself.
   final VoidCallback? onRetry;
 
   @override
+  State<LampWords> createState() => _LampWordsState();
+}
+
+class _LampWordsState extends State<LampWords>
+    with LostRegistration, WaitCounted {
+  @override
+  bool get ownsLantern => true;
+
+  @override
+  bool get waits => widget.waits;
+
+  @override
   Widget build(BuildContext context) {
-    final retry = onRetry;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: places.top,
-      bottom: places.size.height - places.bottom,
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        liveRegion: true,
-        label: failing ? BannerCopy.offline : SpokenCopy.working,
-        child: Center(
-          child: failing && retry != null
-              ? PaperScrap(label: BannerCopy.tryAgain, onTap: retry)
-              : null,
+    final places = widget.places;
+    final lamp = BoardShape.lampOn(places.size);
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: lamp,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            label: widget.lost ? BannerCopy.offline : SpokenCopy.working,
+          ),
         ),
-      ),
+        if (widget.onRetry case final retry? when widget.lost)
+          Positioned(
+            left: lamp.right + Space.sm,
+            right: Space.sm,
+            top: math.max(
+              places.titleFoot,
+              lamp.center.dy - PaperScrap.touchHeight / 2,
+            ),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: PaperScrap(label: BannerCopy.tryAgain, onTap: retry),
+            ),
+          ),
+      ],
     );
+  }
+}
+
+/// The lamp of a board whose own pictures are still on their way: drawn, where
+/// the board's will hang, once the wait is long enough to see.
+class LampAhead extends StatefulWidget {
+  const LampAhead({super.key, required this.lit});
+
+  final bool lit;
+
+  @override
+  State<LampAhead> createState() => _LampAheadState();
+}
+
+class _LampAheadState extends State<LampAhead>
+    with LostRegistration, WaitCounted {
+  late final Timer _sign = Timer(
+    Motion.signAfter,
+    () => setState(() => _signed = true),
+  );
+  var _signed = false;
+
+  @override
+  bool get ownsLantern => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _sign;
+  }
+
+  @override
+  void dispose() {
+    _sign.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      final lamp = BoardShape.lampOn(room.biggest);
+      return Stack(
+        children: [
+          if (_signed)
+            Positioned(
+              left: lamp.left,
+              top: lamp.top,
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                label: widget.lit ? SpokenCopy.working : BannerCopy.offline,
+                child: HangingLantern(
+                  lit: widget.lit,
+                  cord: 0,
+                  size: lamp.width,
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// Counted as a wait by the app's measurements while it is mounted and [waits].
+mixin WaitCounted<T extends StatefulWidget> on State<T> {
+  var _counted = false;
+
+  bool get waits => true;
+
+  void _count({required bool on}) {
+    if (on == _counted) return;
+    _counted = on;
+    on ? Perf.recorder.waitingShown() : Perf.recorder.waitingGone();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _count(on: waits);
+  }
+
+  @override
+  void didUpdateWidget(T oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _count(on: waits);
+  }
+
+  @override
+  void dispose() {
+    _count(on: false);
+    super.dispose();
   }
 }
 

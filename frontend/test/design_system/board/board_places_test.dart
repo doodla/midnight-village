@@ -141,7 +141,7 @@ List<String> problems(BoardPlaces p, [List<double>? written]) {
   );
   if (p.centerAt(1).width < 20) out.add('center card ${p.centerAt(1).size}');
   if (p.hand.top < p.titleFoot) out.add('the open card covers the title');
-  if (p.names.size < 14) out.add('name ${p.names.size}');
+  if (p.names.size < BoardPlaces.leastWhole) out.add('name ${p.names.size}');
   if (p.card.width < 28) out.add('card ${p.card.width}');
   final touches = {
     for (var i = 0; i < n; i++) 'touch $i': p.touchAt(i),
@@ -202,14 +202,22 @@ void main() {
     });
   }
 
-  test('a name keeps 14, and grows with the text, before it is parted', () {
+  test('a name keeps 14, goes down to 12 only to stay whole, and grows with '
+      'the text', () {
     for (final (size, text) in _phones) {
       for (var n = 3; n <= 10; n++) {
         for (final name in _names) {
           final plain = placed(size, 1, n, name);
           final places = placed(size, text, n, name);
           final why = '$n friends, $name, $size, text x$text';
-          expect(places.names.size, greaterThanOrEqualTo(14), reason: why);
+          // Under 14, and never under 12, only where that keeps a word whole.
+          final word = name.$2 * BoardPlaces.letter;
+          final whole = places.names.widest >= word * places.names.size - 0.01;
+          expect(
+            places.names.size,
+            greaterThanOrEqualTo(whole ? BoardPlaces.leastWhole : 14),
+            reason: why,
+          );
           expect(
             places.names.size,
             greaterThanOrEqualTo(plain.names.size),

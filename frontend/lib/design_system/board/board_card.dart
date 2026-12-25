@@ -5,30 +5,45 @@ import 'package:flutter/widgets.dart';
 
 import '../faces/face_content.dart';
 import '../layout/space.dart';
+import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'board_host.dart' show BoardView;
 import 'board_pictures.dart';
 import 'board_sign.dart';
 import 'board_type.dart';
 
 /// A paper piece at its place: its picture stretched over the box this is
-/// given, its shadow round it.
+/// given, its shadow round it. One that is [lost] is plain paper until it comes.
 class PieceImage extends StatelessWidget {
-  const PieceImage(this.image, {super.key, required this.shape, this.opacity});
+  const PieceImage(
+    this.image, {
+    super.key,
+    required this.shape,
+    this.lost = false,
+  });
+
+  /// The board's own piece [art].
+  PieceImage.of(BoardView board, ArtImage art, {super.key, required this.shape})
+    : image = board[art],
+      lost = board.lost(art);
 
   final ui.Image? image;
   final PieceShape shape;
-  final Animation<double>? opacity;
+  final bool lost;
+
+  static const plain = Color(0xFFE8E2D0);
 
   @override
-  Widget build(BuildContext context) => CustomSingleChildLayout(
-    delegate: _Round(shape),
-    child: RawImage(
-      image: image,
-      fit: BoxFit.fill,
-      opacity: opacity,
-      filterQuality: FilterQuality.medium,
-    ),
-  );
+  Widget build(BuildContext context) => lost
+      ? const ColoredBox(color: plain)
+      : CustomSingleChildLayout(
+          delegate: _Round(shape),
+          child: RawImage(
+            image: image,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+          ),
+        );
 }
 
 /// Pictures the phone takes in now for a movement that comes later: drawn, but
@@ -99,7 +114,10 @@ class PieceAsset extends StatefulWidget {
 }
 
 class _PieceAssetState extends State<PieceAsset> {
+  final _reader = PictureReader();
   ui.Image? _image;
+
+  var _lost = false;
   PieceShape? _shape;
   String? _wanted;
 
@@ -120,14 +138,20 @@ class _PieceAssetState extends State<PieceAsset> {
     final art = shape.art(context.skin.art, widget.name);
     if (_wanted == art.path) return;
     _wanted = art.path;
-    final image = await readPicture(
+    final (:image, :later) = await _reader.read(
       art,
-      createLocalImageConfiguration(context),
+      DefaultAssetBundle.of(context),
     );
+    _take(art, shape, image);
+    if (later != null) _take(art, shape, await later);
+  }
+
+  void _take(ArtImage art, PieceShape shape, ui.Image? image) {
     if (!mounted || _wanted != art.path) return image?.dispose();
     final old = _image;
     setState(() {
       _image = image;
+      _lost = image == null;
       _shape = shape;
     });
     old?.dispose();
@@ -135,13 +159,14 @@ class _PieceAssetState extends State<PieceAsset> {
 
   @override
   void dispose() {
+    _reader.close();
     _image?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) =>
-      PieceImage(_image, shape: _shape ?? widget.shape);
+      PieceImage(_image, shape: _shape ?? widget.shape, lost: _lost);
 }
 
 /// The front of the viewer's own card: the portrait, and under it on paper the
@@ -158,7 +183,9 @@ class CardFront extends StatelessWidget {
   });
 
   final FaceContent content;
-  final ui.Image paper;
+
+  /// Its blank front, in [shape].
+  final PieceImage paper;
   final PieceShape shape;
   final ui.Image? portrait;
   final Alignment focus;
@@ -228,7 +255,7 @@ class CardFront extends StatelessWidget {
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            PieceImage(paper, shape: shape),
+            paper,
             Padding(
               padding: EdgeInsets.all(4 * unit),
               child: Column(

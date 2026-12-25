@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/board/board_card.dart';
 import 'package:midnight_village/design_system/board/board_ground.dart';
 import 'package:midnight_village/design_system/board/board_hour.dart';
+import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';
 import 'package:midnight_village/design_system/board/board_sign.dart';
 import 'package:midnight_village/design_system/board/bold_night.dart';
@@ -18,7 +19,10 @@ import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_board.dart'
     show BoardKeep;
 import 'package:midnight_village/design_system/primitives/countdown.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
+import 'package:midnight_village/design_system/primitives/hanging_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
+import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 import 'package:flutter/widgets.dart';
 
@@ -236,14 +240,7 @@ void main() {
 
   testWidgets('every picture of the board is freed when the night is over, '
       'one still being read as well', (tester) async {
-    final live = <ui.Image>{};
-    final (created, gone) = (ui.Image.onCreate, ui.Image.onDispose);
-    ui.Image.onCreate = live.add;
-    ui.Image.onDispose = live.remove;
-    addTearDown(() {
-      ui.Image.onCreate = created;
-      ui.Image.onDispose = gone;
-    });
+    final live = _livePictures();
     for (final steps in [0, 1, 2, 4, 40]) {
       final board = BoldHarness(_seer());
       tester.view.physicalSize = const Size(411, 915);
@@ -260,26 +257,53 @@ void main() {
         expect(live.where((image) => image.width == 822), hasLength(4));
       }
       await tester.pumpWidget(const SizedBox());
-      // What may be left is the picture cache's own copy of a piece, for the
-      // next night; of the large grounds it keeps none.
-      List<ui.Image> held() => [
-        for (final image in live)
-          if (image.width >= BoardShape.short.size.width * 2 ||
-              image.debugGetOpenHandleStackTraces()!.any(
-                (from) => '$from'.contains('/design_system/board/'),
-              ))
-            image,
-      ];
-      for (var i = 0; i < 8 || (i < 200 && held().isNotEmpty); i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 40)),
-        );
-        await _away(tester);
-      }
-      expect(held(), isEmpty, reason: 'gone after $steps steps');
+      await board.landed(tester);
+      await _away(tester);
+      expect(live, isEmpty, reason: 'gone after $steps steps');
       board.container.dispose();
     }
   });
+
+  for (final late in const [
+    '/dusk_',
+    '/moon.',
+    '/lantern.',
+    '/night_',
+    '/front_',
+    '/own_',
+  ]) {
+    testWidgets('$late lands when the board is gone and nothing asks for a '
+        'frame: it is let go of at once', (tester) async {
+      final live = _livePictures();
+      PictureReader.underway.clear();
+      final board = BoldHarness(_seer())..asked.late = late;
+      tester.view.physicalSize = const Size(411, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(board.container.dispose);
+      await tester.pumpWidget(board.build());
+      for (var i = 0; board.asked.waiting == 0; i++) {
+        if (i == 60) fail('$late was never asked for');
+        await board.landed(tester);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await board.landed(tester);
+      await tester.pumpWidget(const SizedBox());
+      await _away(tester);
+
+      var landed = 0;
+      final heard = ui.Image.onCreate;
+      ui.Image.onCreate = (image) {
+        landed++;
+        heard?.call(image);
+      };
+      final held = board.asked.waiting;
+      board.asked.letCome();
+      await board.landed(tester);
+      expect(landed, greaterThanOrEqualTo(held));
+      expect(live, isEmpty);
+    });
+  }
 
   testWidgets('the phone turned just as the hour changes: the new hour comes, '
       'in the new shape\'s pictures', (tester) async {
@@ -380,6 +404,93 @@ void main() {
     handle.dispose();
   });
 
+  for (final size in const [Size(320, 454), Size(360, 640), Size(411, 915)]) {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('what the night needs did not come: the lamp is out, and '
+          '"Try again" stands beside it, on $size, text x$scale', (
+        tester,
+      ) async {
+        final board = BoldHarness(
+          _seer(),
+          waiting: true,
+          failing: true,
+          textScale: scale,
+        );
+        await board.pump(tester, size: size);
+        final ground = tester.widget<BoardGround>(find.byType(BoardGround));
+        expect(ground.lampOut, isTrue);
+        final scrap = tester.getRect(find.byType(PaperScrap));
+        final lamp = BoardShape.lampOn(size);
+        expect(scrap.overlaps(lamp), isFalse);
+        expect(scrap.left - lamp.right, lessThan(16));
+        expect(scrap.top, lessThan(lamp.bottom));
+        expect(scrap.top, greaterThanOrEqualTo(ground.places.titleFoot));
+        expect(scrap.right, lessThanOrEqualTo(size.width));
+        expect(scrap.height, greaterThanOrEqualTo(48));
+        expect(find.byType(HangingLantern), findsNothing, reason: 'one lamp');
+        await tester.pumpWidget(const SizedBox());
+        await _away(tester);
+      });
+    }
+  }
+
+  testWidgets('offline in the night: the lamp is out and says so, nothing '
+      'else changes, and it burns again', (tester) async {
+    final handle = tester.ensureSemantics();
+    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    await board.pump(tester);
+    BoardGround ground() => tester.widget(find.byType(BoardGround));
+    final places = ground().places;
+    expect(ground().lampOut, isFalse);
+    expect(find.bySemanticsLabel(BannerCopy.offline), findsNothing);
+
+    board.offline = true;
+    await tester.pumpWidget(board.build());
+    await tester.pump();
+    expect(ground().lampOut, isTrue);
+    expect(ground().places, same(places));
+    expect(find.bySemanticsLabel(BannerCopy.offline), findsOneWidget);
+    expect(find.byType(PaperScrap), findsNothing, reason: 'it heals itself');
+    expect(ScreenLantern.owned.value, 1, reason: 'the screen hangs no other');
+
+    board.offline = false;
+    await tester.pumpWidget(board.build());
+    await tester.pump();
+    expect(ground().lampOut, isFalse);
+    expect(ScreenLantern.owned.value, 0);
+    handle.dispose();
+  });
+
+  testWidgets('while the pictures are on their way a lamp is drawn where the '
+      'board hangs its own, after a moment', (tester) async {
+    const size = Size(411, 915);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final board = BoldHarness(_seer());
+    addTearDown(board.container.dispose);
+    await tester.pumpWidget(board.build());
+    await tester.pump();
+    expect(find.byType(HangingLantern), findsNothing);
+    await tester.pump(Motion.signAfter);
+    final lamp = BoardShape.lampOn(size);
+    final drawn = tester.getRect(find.byType(HangingLantern));
+    expect(drawn.topLeft, lamp.topLeft);
+    expect(drawn.width, lamp.width);
+    await board.unpack(tester);
+    expect(find.byType(HangingLantern), findsNothing);
+    expect(ScreenLantern.owned.value, 0);
+  });
+
+  testWidgets('a rebuild from above works nothing out again', (tester) async {
+    final board = BoldHarness(_seer(), hour: BoardHour.night);
+    await board.pump(tester);
+    BoardTitle title() => tester.widget(find.byType(BoardTitle));
+    final places = title().places;
+    await tester.pumpWidget(board.build());
+    expect(title().places, same(places));
+  });
+
   testWidgets('one paper says Center, on the middle card', (tester) async {
     for (final size in const [Size(320, 454), Size(411, 915)]) {
       final board = BoldHarness(_seer(), hour: BoardHour.night);
@@ -468,6 +579,19 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
   });
+}
+
+/// The pictures in memory from here on.
+Set<ui.Image> _livePictures() {
+  final live = <ui.Image>{};
+  final (created, gone) = (ui.Image.onCreate, ui.Image.onDispose);
+  ui.Image.onCreate = live.add;
+  ui.Image.onDispose = live.remove;
+  addTearDown(() {
+    ui.Image.onCreate = created;
+    ui.Image.onDispose = gone;
+  });
+  return live;
 }
 
 /// Frames enough for pictures that have left to be let go of.

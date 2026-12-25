@@ -15,9 +15,9 @@ class NameFit {
   });
 
   /// One line at the size wanted; or two, broken between words; or the larger
-  /// of the two where neither fits whole. Never under `leastName`: a single
-  /// word too long for that is parted, and only one that two lines cannot hold
-  /// either is written smaller.
+  /// of the two where neither fits whole. Under `leastName` only so that no
+  /// word is parted, and down to `leastWhole`: a word too long for that too is
+  /// parted, and written smaller still where two lines cannot hold it.
   factory NameFit.of({
     required Size size,
     required int friends,
@@ -35,10 +35,10 @@ class NameFit {
     final one = room / (whole + 1);
     if (one >= liked) return NameFit._at(liked, 1, size.width, whole);
     final two = math.min(liked, room / (broken + 1));
-    if (one >= two && one >= BoardPlaces.leastName) {
+    if (one >= two && one >= BoardPlaces.leastWhole) {
       return NameFit._at(one, 1, size.width, whole);
     }
-    if (two >= BoardPlaces.leastName) {
+    if (two >= BoardPlaces.leastWhole) {
       return NameFit._at(two, 2, size.width, broken);
     }
     // Half a letter is lost where a word is parted.

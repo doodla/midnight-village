@@ -4,17 +4,23 @@ import 'package:flutter/scheduler.dart';
 /// phone have the pictures that are new in it. Two are asked for before it
 /// listens, since the first may be dropped for the second, and then more until
 /// one is told of, for the browser tells only with a later frame. Where nobody
-/// tells, [_enough] frames are taken as shown.
+/// tells, [_enough] frames are taken as shown. Each is asked for: on a still
+/// screen none comes by itself.
 Future<void> frameShown() async {
   final binding = SchedulerBinding.instance;
-  await binding.endOfFrame;
-  await binding.endOfFrame;
+  Future<void> frame() {
+    binding.ensureVisualUpdate();
+    return binding.endOfFrame;
+  }
+
+  await frame();
+  await frame();
   var shown = false;
   void told(List<FrameTiming> _) => shown = true;
 
   binding.addTimingsCallback(told);
   for (var asked = 0; !shown && asked < _enough; asked++) {
-    await binding.endOfFrame;
+    await frame();
   }
   binding.removeTimingsCallback(told);
 }

@@ -34,6 +34,7 @@ class NightScreen extends ConsumerWidget {
     this.kept,
     this.onKeep,
     this.failing = false,
+    this.offline = false,
     this.onRetry,
   });
 
@@ -55,6 +56,9 @@ class NightScreen extends ConsumerWidget {
   final bool failing;
   final VoidCallback? onRetry;
 
+  /// The painted board's: this phone does not reach the server.
+  final bool offline;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = kept ?? game?.me;
@@ -66,6 +70,7 @@ class NightScreen extends ConsumerWidget {
         return BoldNight.waiting(
           countdown: stageCountdown(notifier, deadline: deadline),
           failing: failing,
+          offline: offline,
           onRetry: onRetry,
         );
       }
@@ -104,6 +109,7 @@ class NightScreen extends ConsumerWidget {
         onChoose: onChoose,
         choose: choose,
         onKeep: onKeep,
+        offline: offline,
       );
     }
     return NightBoard(

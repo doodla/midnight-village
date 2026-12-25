@@ -13,6 +13,7 @@ import 'board_ground.dart';
 import 'board_hour.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
+import 'board_words.dart';
 import 'frame_shown.dart';
 
 /// The one painted board of the whole evening, under everything in [child]:
@@ -42,18 +43,24 @@ class BoardHost extends StatefulWidget {
 
 /// What the board has for the stages on it.
 class BoardView {
-  const BoardView._(this.up, this._pictures);
+  const BoardView._(this.up, this._held, this._lost);
 
-  /// It is there to be seen: the ground, and all the first stage asked for.
+  /// It is there to be seen: the ground, and the board's own papers.
   final bool up;
-  final Map<ArtImage, ui.Image?> _pictures;
+  final Map<ArtImage, ui.Image> _held;
+  final Set<ArtImage> _lost;
 
-  /// Whether each of [pictures] has been read, or could not be.
+  /// The picture [art], the board's own: nobody else lets it go. Null while it
+  /// is not here: the stage draws what it can without, and is built again when
+  /// it comes.
+  ui.Image? operator [](ArtImage? art) => _held[art];
+
+  /// [art] did not come and is asked for again: its place needs a stand-in.
+  bool lost(ArtImage art) => _lost.contains(art);
+
+  /// Nothing of [pictures] is on its way for the first time any more.
   bool has(Iterable<ArtImage> pictures) =>
-      pictures.every(_pictures.containsKey);
-
-  /// The picture [art], the board's own: nobody else lets it go.
-  ui.Image? operator [](ArtImage art) => _pictures[art];
+      pictures.every((art) => _held.containsKey(art) || lost(art));
 }
 
 /// One screen's layer on the evening's board ([BoardHost]). It hands over the
@@ -73,8 +80,8 @@ class BoardStage extends StatefulWidget {
   /// a board that comes up).
   final BoardHour? hour;
 
-  /// What this stage draws beside [BoardPictures.stock], kept for as long as a
-  /// stage names it.
+  /// What this stage draws beside [BoardPictures.stock]: read now, and kept for
+  /// as long as a stage names it.
   final List<ArtImage> pictures;
 
   /// The lantern does not burn while this stage is on the board: what the phone
@@ -147,9 +154,13 @@ class _BoardHostState extends State<BoardHost> {
   var _grounded = false;
   var _laid = false;
 
-  final _held = <ArtImage, ui.Image?>{};
+  final _held = <ArtImage, ui.Image>{};
+
+  /// On their way for the first time; and those that did not come then.
   final _reading = <ArtImage>{};
-  late var _view = BoardView._(false, _held);
+  final _lost = <ArtImage>{};
+  final _reader = PictureReader();
+  late var _view = BoardView._(false, _held, _lost);
 
   void _came(_BoardStageState stage) {
     _stages.add(stage);
@@ -189,7 +200,7 @@ class _BoardHostState extends State<BoardHost> {
     }
     if (!laid) return;
     _wanted.forEach(_read);
-    if (_reading.isEmpty) _sweep();
+    _sweep();
     _tell();
   }
 
@@ -207,22 +218,34 @@ class _BoardHostState extends State<BoardHost> {
   };
 
   Future<void> _read(ArtImage art) async {
-    if (_held.containsKey(art) || !_reading.add(art)) return;
-    final image = await readPicture(
+    if (_held.containsKey(art) || _lost.contains(art) || !_reading.add(art)) {
+      return;
+    }
+    final (:image, :later) = await _reader.read(
       art,
-      createLocalImageConfiguration(context),
+      DefaultAssetBundle.of(context),
     );
     _reading.remove(art);
     if (!mounted) return image?.dispose();
-    _held[art] = image;
-    if (_reading.isNotEmpty) return;
+    if (image != null) return _take(art, image);
+    _lost.add(art);
     _show();
-    _sweep();
+    final late = await later;
+    _lost.remove(art);
+    if (late == null) return;
+    mounted ? _take(art, late) : late.dispose();
+  }
+
+  void _take(ArtImage art, ui.Image image) {
+    // The stage that asked for it is gone.
+    if (!_wanted.contains(art)) return image.dispose();
+    _held[art] = image;
+    _show();
   }
 
   void _show() => setState(() {
-    final up = _view.up || _grounded && _reading.isEmpty;
-    _view = BoardView._(up, _held);
+    final up = _grounded && _view.has(BoardPictures.stock(context.skin.art));
+    _view = BoardView._(_view.up || up, _held, _lost);
   });
 
   /// Lets go of what no stage names any more.
@@ -245,7 +268,8 @@ class _BoardHostState extends State<BoardHost> {
 
   @override
   void dispose() {
-    _letGo(_held.values.nonNulls.toList());
+    _reader.close();
+    _letGo(_held.values.toList());
     super.dispose();
   }
 
@@ -270,7 +294,7 @@ class _BoardHostState extends State<BoardHost> {
                     lampOut: _lampOut,
                     onReady: () {
                       _grounded = true;
-                      if (_reading.isEmpty) _show();
+                      _show();
                     },
                     onStill: (hour) {
                       _still = hour;
@@ -285,6 +309,11 @@ class _BoardHostState extends State<BoardHost> {
         else
           const SizedBox.shrink(),
         widget.child,
+        if (_laid && !_view.up)
+          GroundScope(
+            ground: GroundKind.night,
+            child: IgnorePointer(child: LampAhead(lit: !_lampOut)),
+          ),
       ],
     ),
   );

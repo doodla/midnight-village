@@ -29,7 +29,10 @@ void main() {
     ('text-2', Size(360, 640), 10, 2.0, 0.0),
     ('text-2', Size(320, 454), 10, 2.0, 0.0),
     ('waiting', Size(390, 844), 10, 1.0, 47.0),
+    ('failing', Size(411, 915), 10, 1.0, 0.0),
     ('failing', Size(360, 640), 10, 1.0, 0.0),
+    ('failing-text-2', Size(411, 915), 10, 2.0, 0.0),
+    ('failing-text-2', Size(360, 640), 10, 2.0, 0.0),
   ]) {
     final name = '${size.width.round()}x${size.height.round()}-$state';
     testWidgets(name, (tester) async {
@@ -39,8 +42,8 @@ void main() {
         friends: friends,
         textScale: text,
         inset: inset,
-        waiting: state == 'waiting' || state == 'failing',
-        failing: state == 'failing',
+        waiting: state == 'waiting' || state.startsWith('failing'),
+        failing: state.startsWith('failing'),
       );
       await board.pump(tester, size: size, ratio: 2);
       await board.settle(tester);

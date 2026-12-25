@@ -227,6 +227,9 @@ class BoardPlaces {
   /// No name is written smaller than this at the plain text size, and at a
   /// larger one it grows along, up to [leastNameGrown].
   static const leastName = 14.0;
+
+  /// As small as a name may be written to keep a word of it whole.
+  static const leastWhole = 12.0;
   static const leastNameGrown = 18.0;
 
   /// No friend's card is narrower than this, and no center card than that.

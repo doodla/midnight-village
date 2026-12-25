@@ -36,6 +36,17 @@ class NightSeat {
   /// The seat number (join order, from 0).
   final int seat;
   final TokenId? token;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NightSeat &&
+      other.id == id &&
+      other.name == name &&
+      other.seat == seat &&
+      other.token == token;
+
+  @override
+  int get hashCode => Object.hash(id, name, seat, token);
 }
 
 /// One pick on the night board, in the order tapped: another player's card,
