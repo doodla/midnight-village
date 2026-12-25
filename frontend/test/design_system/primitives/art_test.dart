@@ -134,13 +134,20 @@ void main() {
 
     expect(find.byType(HeldFace), findsOneWidget);
     expect(bundle.asked, isEmpty, reason: 'nothing fetched at reveal time');
-    final drawn = tester.widget<RawImage>(
+    final drawn = tester.widgetList<RawImage>(
       find.descendant(
         of: find.byType(HeldFace),
         matching: find.byType(RawImage),
       ),
     );
-    expect(drawn.image, isNotNull, reason: 'the face is never empty');
+    // The own card, a player's, two of the three in the center and the back of
+    // the third, and the win's.
+    expect(drawn.length, greaterThanOrEqualTo(6));
+    expect(
+      drawn.map((picture) => picture.image),
+      everyElement(isNotNull),
+      reason: 'the face is never empty',
+    );
   });
 
   test('every card back ships at a phone size', () async {

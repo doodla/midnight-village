@@ -151,7 +151,7 @@ const inventory = <PartEntry>[
     part: PaperPart.tag,
     plain: 'flat fill in ink (danger for the Werewolf team)',
     paper:
-        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner umber',
+        'a cut-paper tag; a team\'s tag (`TagChip.team`) is paper of the team\'s own colour on every surface: the Werewolf team red, the Village blue, the Tanner and the Doppelganger a neutral dark grey (`PaperParts.neutralTag`)',
   ),
   PartEntry(
     'YouTag',
@@ -230,16 +230,15 @@ const inventory = <PartEntry>[
     'HeldFace',
     'faces/held_face.dart',
     plain:
-        'the role card: portrait with a hairline frame, a rule above the text',
+        'the role card (`RoleStepsCard`), or a result: a portrait with a hairline frame, a rule above the text',
     paper:
-        'the role card on paper, no frame and no rule; the same name, tag and rows as the sheet (`RoleHead`, `RoleRules`); the art of each role whole, in a window of its own shape',
+        'the role card on paper, no frame and no rule: the player\'s own card and the act pictured beside it, the same as on the sheet (`RoleStepsCard`); the art of each role whole, in a window of its own shape',
   ),
   PartEntry(
     'RoleSheetBody',
     'primitives/role_sheet_body.dart',
-    plain: 'portrait, tags and the role\'s words on paper',
-    paper:
-        'the same on paper: the team tag above the name (`RoleHead`), the rows of small labels and short lines (`RoleRules`), the portrait a deckled picture',
+    plain: 'the role card (`RoleStepsCard`) on the sheet\'s paper',
+    paper: 'the same, without the held card\'s torn edge',
   ),
   PartEntry(
     'PeekBox',

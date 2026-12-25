@@ -10,6 +10,9 @@ const notAComponent = <String, String>{
   'primitives/pending.dart':
       'what a tapped control is doing (busy, done, its own words): the control '
       'draws it with BusyGlow, it draws nothing of its own',
+  'primitives/hold_press.dart':
+      'what a held cover tells the cue and the face over it (held, how far it '
+      'has slid): HoldToReveal draws, it draws nothing of its own',
   'primitives/countdown.dart':
       'what a clock counts and its tick (Countdown and the tick that reads it): the clock '
       'primitives draw it, it draws nothing of its own',
@@ -52,6 +55,8 @@ const notAComponent = <String, String>{
   'primitives/screen_lantern.dart':
       'where the screen\'s own lantern hangs, over the screen; what it lets down is HangingLantern',
   'primitives/layered_art.dart': 'the layered village art',
+  'primitives/balanced_text.dart':
+      'a paragraph that never ends on one word alone; draws only words',
   'primitives/mood.dart': 'the dressed screen\'s light behind everything',
   'primitives/nudge.dart': 'a short shake; draws nothing',
   'primitives/one_light.dart':
@@ -60,8 +65,6 @@ const notAComponent = <String, String>{
   'primitives/paper_grain.dart': 'the paper\'s grain tile',
   'primitives/paper_light.dart': 'the screen\'s one light',
   'primitives/paper_piece.dart': 'the body of every paper component',
-  'primitives/role_rules.dart':
-      'the role text\'s rows, part of `HeldFace` and `RoleSheetBody`; draws only words',
   'primitives/scene_switcher.dart': 'a scene change',
   'primitives/until_touched.dart':
       'a mark, nothing drawn: a layer up until one touch puts it away',
