@@ -188,18 +188,24 @@ class DeckCount extends StatelessWidget {
 
     final sign = this.sign;
     final scaler = MediaQuery.textScalerOf(context);
-    // Two lines of its words: the room of one line and the pips, or the sign.
-    final two = TextPainter(
-      text: TextSpan(text: '0\n0', style: style),
-      textScaler: scaler,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final least = math.max(two.height, PaperScrap.touchHeight);
-    two.dispose();
+    // Two lines of its words and no less than the sign: the room of one line
+    // and the pips, or of the words beside the sign.
+    Widget room(Widget child) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: PaperScrap.touchHeight),
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          Visibility.maintain(
+            visible: false,
+            child: ExcludeSemantics(child: Text('\n', style: style)),
+          ),
+          child,
+        ],
+      ),
+    );
     if (sign != null && scaler.scale(1) < _besideUpTo) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(minHeight: least),
-        child: Row(
+      return room(
+        Row(
           spacing: Space.sm,
           children: [
             // What to do has a line of its own.
@@ -216,9 +222,8 @@ class DeckCount extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?sign,
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: least),
-          child: said([
+        room(
+          said([
             line(words),
             Wrap(
               spacing: Space.xxs,
@@ -244,7 +249,9 @@ typedef _LengthRow = ({Length length, int seconds, (int, int) range});
 
 /// Every length the server has, each a row: its name and a stepper over its
 /// value, within the range the server takes now, in [Length] order; the
-/// Doppelganger's only while the deck holds one. The rows stay even: every
+/// Doppelganger's from the first one in the deck on, until the page is left (a
+/// row that went with the card moved the cards at the end of the page). The
+/// rows stay even: every
 /// stepper as wide as the widest value any row can show (each row's own
 /// range, not the most any length could be), so the glyphs line up, and
 /// every name beside its stepper, or every name over it. A server that
@@ -254,10 +261,9 @@ class _Lengths extends StatelessWidget {
 
   static List<_LengthRow> read(DeckViewState page) {
     final lobby = page.lobby;
-    final doppelganger = lobby.tableCards.containsKey(RoleId.doppelganger);
     return [
       for (final length in Length.values)
-        if (length != Length.doppelganger || doppelganger)
+        if (length != Length.doppelganger || page._doppelganger)
           if (lobby.secondsOf(length) case final seconds?)
             (length: length, seconds: seconds, range: lobby.rangeOf(length)),
     ];

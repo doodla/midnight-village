@@ -64,9 +64,16 @@ class DeckViewState extends State<DeckView> {
   /// with that same count again goes. Null while the count is right.
   int? _shownAt;
 
+  /// The deck has held a Doppelganger since the page was opened: its length
+  /// has a row.
+  late bool _doppelganger = _holdsDoppelganger;
+  bool get _holdsDoppelganger =>
+      lobby.tableCards.containsKey(RoleId.doppelganger);
+
   @override
   void didUpdateWidget(DeckView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _doppelganger |= _holdsDoppelganger;
     if ((lobby.deckOff ?? 0) == 0) _shownAt = null;
   }
 

@@ -371,6 +371,44 @@ void main() {
     });
   }
 
+  for (final (wide, high) in [(360, 640), (390, 844), (411, 915), (430, 932)]) {
+    testWidgets('03: every role put in and taken out again, at the end of the '
+        'page, leaves the cards where they are, at $wide', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(wide.toDouble(), high.toDouble());
+      addTearDown(tester.view.reset);
+      final setup = await open(tester);
+      final page = Scrollable.of(
+        tester.element(find.text(DeckCopy.talk)),
+      ).position;
+      final moved = <String>[];
+      for (final role in RoleId.values) {
+        final minus = find.descendant(
+          of: _card(role),
+          matching: find.byIcon(Icons.remove),
+        );
+        while (count(tester, role) < 1) {
+          await tester.ensureVisible(_card(role));
+          await setup.settle(tester);
+          await pressLikeAFinger(tester, _card(role));
+          await setup.settle(tester);
+        }
+        page.jumpTo(page.maxScrollExtent);
+        await setup.settle(tester);
+        final at = tester.getCenter(minus);
+        if (at.dy < 0) continue;
+        final before = drawnPlace(tester, _card(role)).top;
+        await pressLikeAFinger(tester, minus);
+        await setup.settle(tester);
+        final after = drawnPlace(tester, _card(role)).top;
+        if (after != before) moved.add('${role.name} out: ${after - before}');
+      }
+      expect(moved, isEmpty);
+      await setup.close(tester);
+    });
+  }
+
   testWidgets('03: "Try again" comes and goes, and no card moves for it, also '
       'at the end of the page', (tester) async {
     tester.view
