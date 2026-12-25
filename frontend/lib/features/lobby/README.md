@@ -27,6 +27,9 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   (the start's or join's answer opens 02 with its own seat and does not go through it). Another
   player is host: 03 closes at once and 02 names them. Only a phone whose own part changed reads
   `/me/table/`, in place of a read asked before the change.
+- **The table handed over moves nothing on 02**: a guest who becomes the host keeps the title's room, empty, until
+  02 is opened again (`_HostTitle` in `at_table_view.dart`). A host who becomes a guest there gets a title, and the page
+  under it moves down.
 - **01 can never cost a seat**: `AuthRepository.createGuest` refuses while a saved account is
   kept (unless the player, signed in with it and at no table, asks for another name; that name may
   be tried again as often as it fails). What the server says of a sign-in another has replaced
