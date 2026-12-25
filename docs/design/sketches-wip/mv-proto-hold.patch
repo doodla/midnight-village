@@ -1,0 +1,119 @@
+diff --git a/frontend/lib/design_system/primitives/finger_hold.dart b/frontend/lib/design_system/primitives/finger_hold.dart
+index 992f55a9c..717e1d5e6 100644
+--- a/frontend/lib/design_system/primitives/finger_hold.dart
++++ b/frontend/lib/design_system/primitives/finger_hold.dart
+@@ -53,6 +53,8 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
+ 
+   @override
+   void addAllowedPointer(PointerDownEvent event) {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} down ${event.pointer} state $state');
+     if (state == GestureRecognizerState.ready) {
+       _landed = event.timeStamp;
+       _accepted = false;
+@@ -64,6 +66,8 @@ class FingerTimedLongPress extends LongPressGestureRecognizer {
+ 
+   @override
+   void didExceedDeadline() {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} timer ran ${_sinceLanding?.elapsedMilliseconds} state $state');
+     if (_accepted || _nextFrame != null) return;
+     if (_inTheTimer) return _hold();
+     final ran = _sinceLanding?.elapsed;
+diff --git a/frontend/lib/design_system/primitives/hold_to_reveal.dart b/frontend/lib/design_system/primitives/hold_to_reveal.dart
+index f0b09752a..27133fe45 100644
+--- a/frontend/lib/design_system/primitives/hold_to_reveal.dart
++++ b/frontend/lib/design_system/primitives/hold_to_reveal.dart
+@@ -210,6 +210,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+   @override
+   void dispose() {
+     WidgetsBinding.instance.removeObserver(this);
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} disposed, shown $_shown');
+     super.dispose();
+   }
+ 
+@@ -221,6 +223,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+   bool get _covered => ModalRoute.of(context)?.isCurrent == false;
+ 
+   void _show(_Shown how, Offset anchor) {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} show $how covered $_covered');
+     if (_covered) return;
+     widget.onRevealed?.call();
+     final wasVisible = _visible;
+@@ -237,6 +241,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+ 
+   void _hide() {
+     if (!mounted || !_visible) return;
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} hide');
+     setState(() => _shown = null);
+     _closePortal();
+     widget.onRevealChanged?.call(false);
+@@ -244,6 +250,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+ 
+   /// Hides while this widget is being rebuilt, without calling setState.
+   void _hideQuietly() {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} hideQuietly');
+     _shown = null;
+     final changed = widget.onRevealChanged;
+     scheduleMicrotask(() {
+@@ -294,6 +302,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+   var _gaveUp = false;
+ 
+   void _cancelled() {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} cancelled finger $_finger shown $_shown');
+     if (widget.inPlace &&
+         _finger != null &&
+         _shown != _Shown.held &&
+@@ -304,6 +314,8 @@ class _HoldToRevealState extends State<HoldToReveal>
+   }
+ 
+   void _fingerOn(PointerDownEvent event) {
++    // ignore: avoid_print
++    print('th: ${DateTime.now().millisecondsSinceEpoch} ${widget.target} finger ${event.pointer} on, had $_finger shown $_shown');
+     if (_finger != null && _shown == _Shown.held) return;
+     _finger = event.pointer;
+   }
+diff --git a/tool/tap_hold/check.py b/tool/tap_hold/check.py
+index 6a5f0dd87..7052906ac 100644
+--- a/tool/tap_hold/check.py
++++ b/tool/tap_hold/check.py
+@@ -73,7 +73,7 @@ START = (
+     "() => { "
+     + NAME
+     + " const T = window.__th; T.downs = []; T.ups = []; T.muts = []; T.on = true;"
+-    " for (const e of document.querySelectorAll('flt-semantics')) e.__th = name(e);"
++    " T.had = []; for (const e of document.querySelectorAll('flt-semantics')) { e.__th = name(e); if (/^You/.test(e.__th)) T.had.push(e.__th); }"
+     " return window.__pf.frames.length; }"
+ )
+ # Every name a node took during the touch other than the one it had (a node
+@@ -96,7 +96,8 @@ SETTLED = (
+   }
+   const shown = [];
+   for (const [e, vs] of took) for (const v of vs) if (v && v !== (e.__th || '')) shown.push(v);
+-  return {downs: T.downs, ups: T.ups, shown, frames: window.__pf.frames.slice(from).map(f => f[0])};
++  const now = [...document.querySelectorAll('flt-semantics')].map(name).filter(n => /^You/.test(n));
++  return {had: T.had, now, downs: T.downs, ups: T.ups, shown, frames: window.__pf.frames.slice(from).map(f => f[0])};
+ }"""
+ )
+ # Since `mark` (page time; null: the lift's arrival): the frames the app began, and
+@@ -222,6 +223,7 @@ class Toucher:
+             "spell": spell,
+             "frames": got["frames"],
+         }
++        print(f'     {time.time():.3f} had {got["had"]} shown {got["shown"]} now {got["now"]}', flush=True)
+ 
+         def flipped(words):
+             return (before[words] > 0) != (words in text)
+@@ -251,6 +253,7 @@ class Toucher:
+                 for _ in range(min(self.args.touches, part.most or self.args.touches))
+             ]
+             plan += [("long", None)] * min(LONG, part.most or LONG)
++            plan = plan * 6
+             long = None
+             for kind, ms in plan:
+                 if ms is None:

@@ -1,0 +1,1006 @@
+diff --git a/frontend/lib/features/game/domain/end_board.dart b/frontend/lib/features/game/domain/end_board.dart
+index 08262628c..9e463a5c4 100644
+--- a/frontend/lib/features/game/domain/end_board.dart
++++ b/frontend/lib/features/game/domain/end_board.dart
+@@ -16,6 +16,7 @@ import 'end_board_slip.dart';
+ import 'end_story.dart';
+ import 'game_outcome.dart';
+ import 'my_card.dart';
++import 'sketch_story.dart';
+ import 'outcome_view.dart';
+ 
+ export 'end_board_cards.dart';
+@@ -78,7 +79,7 @@ EndBoardPlan planEndBoard({
+   final story = endStoryOf(outcome);
+   final names = {for (final s in seats) s.seat.id: s.seat.name};
+   final boardWidth = screen.width - EndMetrics.boardMargin;
+-  final head = story == null || !names.containsKey(viewerId)
++  final head = story == null || !names.containsKey(viewerId) || viewerId != -99
+       ? null
+       : endHeadOf(
+           myCardOf(story, viewerId),
+@@ -184,6 +185,27 @@ EndBoardPlan planEndBoard({
+   // lets it (the first stops at the lantern), then all of them less until the
+   // board fits its window. Never smaller.
+   final headDown = head?.bottom ?? 0.0;
++  SketchStory? sketch;
++  SketchBox? box;
++  if (sketchMode == 'B' && story != null) {
++    final mine = myCardOf(story, viewerId);
++    sketch = sketchStoryOf(
++      mine,
++      token: seats.firstWhere((s) => s.seat.id == viewerId).seat.token,
++      names: (id) => names[id] ?? '',
++      viewerId: viewerId,
++      room: mine.moves.isEmpty ? slot : boardWidth - 2 * EndMetrics.insetX,
++      nameLine: nameLine,
++      roleLine: roleLine,
++      measure: measure,
++    );
++    box = SketchBox(
++      order.indexWhere((s) => s?.seat.id == viewerId),
++      sketch.width,
++      sketch.height,
++      wide: mine.moves.isNotEmpty,
++    );
++  }
+   _Laid layout(EndFit fit) {
+     wide.clear();
+     final growths = List.filled(order.length, 1.0);
+@@ -239,6 +261,7 @@ EndBoardPlan planEndBoard({
+               boardWidth,
+               fit: fit,
+               head: headDown,
++              sketch: box,
+             ).contentHeight <=
+             view) {
+           growths.setAll(0, trial);
+@@ -255,6 +278,7 @@ EndBoardPlan planEndBoard({
+       fit: fit,
+       slides: slides,
+       head: headDown,
++      sketch: box,
+     );
+     return (
+       cards: cards,
+@@ -362,6 +386,14 @@ EndBoardPlan planEndBoard({
+     // Back in the order of [order] (rows are in it already, left to right).
+     final byId = {for (final c in placed) c.id: c};
+     final cardsInOrder = [for (final s in order) byId[idOf(s)]!];
++    final sketchRect = box == null
++        ? null
++        : Rect.fromLTWH(
++            box.left,
++            tops[byId[viewerId]!.row] + box.down,
++            box.width,
++            box.height,
++          );
+ 
+     final picks = [
+       for (final (hunter, chosen) in hunters)
+@@ -390,7 +422,7 @@ EndBoardPlan planEndBoard({
+         : view;
+ 
+     var opening = scrolls
+-        ? openingOf(cardsInOrder, viewerId, view, boardHeight)
++        ? openingOf(cardsInOrder, viewerId, view, boardHeight, sketchRect)
+         : 0.0;
+     // A head that tells how the card moved pushes the cards down: the hanged
+     // may hang under the lip on a board too short to scroll to them.
+@@ -454,6 +486,8 @@ EndBoardPlan planEndBoard({
+           refused: refused,
+           nightOnly: nightOnly,
+           head: head?.shift(headAt),
++          sketch: sketch,
++          sketchRect: sketchRect,
+         );
+     if (!noOne) return planOf(cardsInOrder);
+     // The night replays the players' cards only; No one's place stays empty.
+diff --git a/frontend/lib/features/game/domain/end_board_cards.dart b/frontend/lib/features/game/domain/end_board_cards.dart
+index b2a94c862..b553de4c6 100644
+--- a/frontend/lib/features/game/domain/end_board_cards.dart
++++ b/frontend/lib/features/game/domain/end_board_cards.dart
+@@ -6,6 +6,7 @@ import '../../../design_system/skin/art_set.dart' show TokenId;
+ import 'end_banner.dart';
+ import 'end_board_head.dart';
+ import 'end_board_metrics.dart';
++import 'sketch_story.dart';
+ 
+ // What the end board's plan is made of (`planEndBoard` in `end_board.dart`):
+ // the cards, their tags, the Hunter's picks, the foot, the whole plan. Plain
+@@ -304,8 +305,13 @@ class EndBoardPlan {
+     this.refused = const [],
+     this.nightOnly,
+     this.head,
++    this.sketch,
++    this.sketchRect,
+   });
+ 
++  final SketchStory? sketch;
++  final Rect? sketchRect;
++
+   final EndBanner banner;
+ 
+   /// What the night did to the viewer's own card, over the cards; null when
+diff --git a/frontend/lib/features/game/domain/end_board_open.dart b/frontend/lib/features/game/domain/end_board_open.dart
+index 6ec2acac2..f1f743f79 100644
+--- a/frontend/lib/features/game/domain/end_board_open.dart
++++ b/frontend/lib/features/game/domain/end_board_open.dart
+@@ -3,6 +3,7 @@ import 'dart:ui';
+ 
+ import 'end_board_cards.dart';
+ import 'end_board_metrics.dart';
++import 'sketch_story.dart';
+ 
+ // Where a board that scrolls opens (docs/specs/frontend/end-board.md, section
+ // 3, rule 9), once every card is placed. Pure arithmetic on rectangles.
+@@ -19,8 +20,9 @@ double openingOf(
+   List<EndCard> cards,
+   int? viewerId,
+   double view,
+-  double boardHeight,
+-) {
++  double boardHeight, [
++  Rect? story,
++]) {
+   final hanged = [
+     for (final c in cards)
+       if (c.hanged) c,
+@@ -62,18 +64,24 @@ double openingOf(
+   // dead with their tags; the vote's dead's cards.
+   final voted = hanged.where((c) => !c.pickedByHunter);
+   final ranges = [
++    if (story != null) range([...hanged.map((c) => c.reach), ...you, story]),
+     range([...hanged.map((c) => c.reach), ...you]),
+     range(hanged.map((c) => c.reach)),
+     range(hanged.map((c) => c.leaned)),
+     range(voted.map((c) => c.reach)),
+     range(voted.map((c) => c.leaned)),
+   ];
+-  for (final (:lo, :hi) in ranges) {
++  // SKETCH: cards alone in view: as many of their votes as fit under them.
++  final whole = ranges.length - 4;
++  for (final (n, (:lo, :hi)) in ranges.indexed) {
+     final from = math.max(0.0, lo), to = math.min(hi, most);
+     if (from > to + 1e-9) continue;
+     // In view at the top: nothing above.
+     if (from <= 0) return 0;
+-    if (cutFrom(from, to) case final s?) return s;
++    final low = sketchMode != 'main' && (n == whole + 1 || n == whole + 3);
++    if (cutFrom(from, to, last: low) case final s?) return s;
++    // SKETCH: the votes in view matter more than a card cut by the eave.
++    if (sketchMode != 'main' && (n == whole || n == whole + 2)) return from;
+   }
+   // Nothing shows them whole with a card cut above: the vote's first dead as
+   // high as a cut lets them stand (or the top).
+diff --git a/frontend/lib/features/game/domain/end_board_rows.dart b/frontend/lib/features/game/domain/end_board_rows.dart
+index e0118bc0a..879171b72 100644
+--- a/frontend/lib/features/game/domain/end_board_rows.dart
++++ b/frontend/lib/features/game/domain/end_board_rows.dart
+@@ -2,6 +2,7 @@ import 'dart:math' as math;
+ import 'dart:ui';
+ 
+ import 'end_board_metrics.dart';
++import 'sketch_story.dart';
+ 
+ part 'end_board_card_size.dart';
+ 
+@@ -178,6 +179,7 @@ RowTops rowTopsOf(
+   EndFit fit = EndFit.loose,
+   Map<int, double>? slides,
+   double head = 0,
++  SketchBox? sketch,
+ }) {
+   final slid = slides ?? <int, double>{};
+   final tops = <double>[];
+@@ -330,6 +332,16 @@ RowTops rowTopsOf(
+         ));
+       }
+     }
++    if (sketch != null && row.contains(sketch.index)) {
++      final i = row.indexOf(sketch.index);
++      final w = sketch.width;
++      final x = sketch.xFor(at.columns[i], boardWidth);
++      final y = floorUnder(x, x + w) + EndMetrics.tagFirst + EndMetrics.jitter;
++      sketch
++        ..left = x
++        ..down = y - top;
++      floors.add((x, x + w, y + sketch.height));
++    }
+   }
+   final bottom = floors.map((f) => f.$3).fold(0.0, math.max);
+   // The last row's cards may sit lower by their jitter.
+diff --git a/frontend/lib/features/game/domain/sketch_story.dart b/frontend/lib/features/game/domain/sketch_story.dart
+new file mode 100644
+index 000000000..6c19e0b14
+--- /dev/null
++++ b/frontend/lib/features/game/domain/sketch_story.dart
+@@ -0,0 +1,230 @@
++import 'dart:math' as math;
++import 'dart:ui';
++
++import '../../../design_system/copy/copy.dart';
++import '../../../design_system/models/role.dart';
++import '../../../design_system/skin/art_set.dart' show TokenId;
++import 'end_board_metrics.dart';
++import 'my_card.dart';
++import 'night_timeline.dart';
++
++// THROWAWAY SKETCH: which placement, and how "you" is written.
++String sketchMode = 'main';
++bool sketchYouWord = false;
++
++class SketchLine {
++  SketchLine({
++    required this.role,
++    required this.doer,
++    required this.youDid,
++    required this.otherDid,
++    required this.other,
++    required this.dealt,
++    required this.got,
++    required this.last,
++  });
++  final RoleId? role;
++  final String? doer;
++  final bool youDid;
++  final bool otherDid;
++  final String? other;
++  final RoleId? dealt;
++  final RoleId? got;
++  final bool last;
++
++  List<String> otherLines = const [];
++  bool tiers = false;
++  bool cardUp = false;
++  bool arrow = true;
++  double youW = 0;
++  Size cardSize = Size.zero;
++  double cardPortrait = 0;
++  double strip = 17;
++  double width = 0;
++  double height = 0;
++}
++
++class SketchStory {
++  SketchStory(this.lines, this.token);
++  final List<SketchLine> lines;
++  final TokenId? token;
++  static const gap = 3.0;
++  double get height =>
++      lines.fold(0.0, (a, l) => a + l.height) + gap * (lines.length - 1);
++  double get width => lines.fold(0.0, (a, l) => math.max(a, l.width));
++}
++
++const skFace = Size(26, 34);
++const skPadX = 7.0;
++const skPadY = 2.0;
++const skSeal = 26.0;
++const skArrows = 14.0;
++const skAir = 5.0;
++const skTie = 3.0;
++const skAcross = 12.0;
++
++SketchStory sketchStoryOf(
++  MyCard card, {
++  required TokenId? token,
++  required String Function(int id) names,
++  required int viewerId,
++  required double room,
++  required double nameLine,
++  required double roleLine,
++  required EndMeasure measure,
++}) {
++  double name(String t) => measure(EndText.name, t);
++  double label(String t) => measure(EndText.role, t);
++  List<String> broken(String text, double width) {
++    final lines = <String>[];
++    for (final word in text.split(' ')) {
++      final longer = lines.isEmpty ? word : '${lines.last} $word';
++      if (lines.isNotEmpty && name(longer) <= width) {
++        lines.last = longer;
++      } else {
++        lines.add(word);
++      }
++    }
++    return lines;
++  }
++
++  double widest(List<String> l) => l.map(name).fold(0.0, math.max);
++  final you = PlayerPlace(viewerId);
++  final youWord = name(NightCopy.you);
++
++  if (card.moves.isEmpty) {
++    final l = SketchLine(
++      role: null,
++      doer: null,
++      youDid: false,
++      otherDid: false,
++      other: null,
++      dealt: null,
++      got: null,
++      last: true,
++    );
++    l.youW = sketchYouWord ? 0 : 22;
++    final lead = sketchYouWord ? 0 : l.youW + skAir;
++    l.otherLines = broken(EndCopy.cardStayed, room - 2 * skPadX - lead - 1);
++    l.width = 2 * skPadX + lead + widest(l.otherLines) + 1;
++    l.height = math.max(l.youW, l.otherLines.length * nameLine) + 2 * skPadY;
++    return SketchStory([l], token);
++  }
++
++  final out = <SketchLine>[];
++  for (final (i, m) in card.moves.indexed) {
++    final otherPlace = m.first == you ? m.second : m.first;
++    final other = switch (otherPlace) {
++      PlayerPlace(:final playerId) => names(playerId),
++      CenterPlace() => EndCopy.middleCard,
++    };
++    final youDid = m.doer == viewerId;
++    final otherDid = !youDid && otherPlace == PlayerPlace(m.doer);
++    final last = i == card.moves.length - 1;
++    final showDealt = i == 0 && !(youDid && m.role == card.dealt.strip);
++    final l = SketchLine(
++      role: m.role,
++      doer: youDid || otherDid ? null : names(m.doer),
++      youDid: youDid,
++      otherDid: otherDid,
++      other: other,
++      dealt: showDealt ? card.dealt.strip : null,
++      got: m.held.strip,
++      last: last,
++    );
++    l.strip = math.max(last ? 17.0 : 15.0, roleLine + (last ? 2 : 0));
++    l.cardPortrait = last ? 44 : 32;
++    l.cardSize = Size(
++      math.max(l.cardPortrait + 8, label(m.held.strip.displayName) + 12),
++      4 + l.cardPortrait * 3 / 4 - (last ? 8 : 5) + l.strip + 1,
++    );
++    // "You": the word, or the seal pressed over the corner of the card you
++    // held (the one dealt, or the face you acted with), or alone.
++    final onCard = showDealt || youDid;
++    l.youW = sketchYouWord
++        ? youWord + (onCard ? skFace.width + skTie : 0)
++        : onCard
++        ? skFace.width + skSeal * 0.5
++        : skSeal;
++    if (youDid && showDealt) l.youW += skFace.width + skTie;
++    final doerW = l.doer == null
++        ? 0.0
++        : 2 * skTie + skFace.width + skTie + label(l.doer!) + skAir;
++    final otherLead = otherDid ? 3 * skTie + skFace.width : 0.0;
++    final core = l.youW + skAir + skArrows + skAir + otherLead;
++    final inner = room - 2 * skPadX;
++    double words() => widest(l.otherLines);
++    double end() => (l.arrow ? skAcross : 0) + skAir + l.cardSize.width;
++    bool one() {
++      final left = inner - doerW - core - end() - 1;
++      l.otherLines = broken(other, left);
++      return words() <= left && l.otherLines.length <= 2;
++    }
++
++    var fits = one();
++    if (!fits) {
++      l.arrow = false;
++      fits = one();
++    }
++    final rowH = math.max(
++      math.max(l.cardSize.height, skFace.height + 2 * skTie),
++      l.otherLines.length * nameLine + (otherDid ? 2 * skTie : 0),
++    );
++    if (fits) {
++      l.width = 2 * skPadX + doerW + core + words() + 1 + end();
++      l.height = rowH + 2 * skPadY;
++    } else {
++      l.tiers = true;
++      l.arrow = true;
++      final doerH = math.max(skFace.height + 2 * skTie, roleLine);
++      var left = inner - core - end() - 1;
++      l.otherLines = broken(other, left);
++      if (words() > left && l.doer != null) {
++        // The card goes up beside the doer.
++        l.cardUp = true;
++        left = inner - core - 1;
++        l.otherLines = broken(other, left);
++      } else if (words() > left) {
++        l.arrow = false;
++        left = inner - core - end() - 1;
++        l.otherLines = broken(other, left);
++      }
++      final w = math.min(words(), left);
++      l.width =
++          2 * skPadX +
++          math.max(
++            doerW + (l.cardUp ? end() : 0),
++            core + w + 1 + (l.cardUp ? 0 : end()),
++          );
++      l.width = math.min(l.width, room);
++      final tail = math.max(
++        math.max(l.cardUp ? 0.0 : l.cardSize.height, skFace.height + 2 * skTie),
++        l.otherLines.length * nameLine + (otherDid ? 2 * skTie : 0),
++      );
++      l.height =
++          (l.doer == null
++              ? 0
++              : math.max(doerH, l.cardUp ? l.cardSize.height : 0.0) + 2) +
++          tail +
++          2 * skPadY;
++    }
++    out.add(l);
++  }
++  return SketchStory(out, token);
++}
++
++/// B: where the story hangs, under the card at [index] in the order.
++class SketchBox {
++  SketchBox(this.index, this.width, this.height, {required this.wide});
++  final int index;
++  final double width;
++  final double height;
++  final bool wide;
++  double left = 0;
++  double down = 0;
++  double xFor(Rect column, double boardWidth) {
++    final want = column.center.dx - width / 2;
++    final most = boardWidth - EndMetrics.insetX - width;
++    return want.clamp(EndMetrics.insetX, math.max(EndMetrics.insetX, most));
++  }
++}
+diff --git a/frontend/lib/features/game/presentation/end/end_board_view.dart b/frontend/lib/features/game/presentation/end/end_board_view.dart
+index 00046e238..816cd86dd 100644
+--- a/frontend/lib/features/game/presentation/end/end_board_view.dart
++++ b/frontend/lib/features/game/presentation/end/end_board_view.dart
+@@ -39,6 +39,8 @@ import 'end_words.dart';
+ import 'end_night.dart';
+ import 'end_night_foot.dart';
+ import 'end_reveal.dart';
++import '../../domain/my_card.dart';
++import '../../domain/sketch_story.dart';
+ import '../shell/table_changes.dart' show TableChanges;
+ 
+ part 'end_board_sky.dart';
+@@ -416,6 +418,21 @@ class _EndBoardViewState extends State<EndBoardView>
+       least: least,
+     );
+     final windowTop = boardTop - EndMetrics.roof;
++    SketchStory? sketch;
++    if (sketchMode == 'A') {
++      final words = EndWords.of(context);
++      final seats = {for (final s in endSeatsOf(outcome)) s.seat.id: s.seat};
++      sketch = sketchStoryOf(
++        myCardOf(_night.story!, widget.viewerId),
++        token: seats[widget.viewerId]!.token,
++        names: (id) => seats[id]!.name,
++        viewerId: widget.viewerId,
++        room: screen.width - 2 * Space.sm,
++        nameLine: words.line(type.name),
++        roleLine: words.line(type.tag),
++        measure: words.measure,
++      );
++    }
+     final page = Stack(
+       children: [
+         Positioned.fill(
+@@ -441,6 +458,7 @@ class _EndBoardViewState extends State<EndBoardView>
+               ChangePart(
+                 name: ScreenPart.foot,
+                 child: EndFootBand(
++                  sketch: sketch,
+                   foot: EndFoot(
+                     host: widget.isHost,
+                     whatHappened: outcome.timeline != null,
+diff --git a/frontend/lib/features/game/presentation/end/end_board_window.dart b/frontend/lib/features/game/presentation/end/end_board_window.dart
+index 1ee4f5d9c..1aacef186 100644
+--- a/frontend/lib/features/game/presentation/end/end_board_window.dart
++++ b/frontend/lib/features/game/presentation/end/end_board_window.dart
+@@ -20,6 +20,8 @@ import 'end_head.dart';
+ import 'end_night.dart';
+ import 'end_night_links.dart';
+ import 'end_reveal.dart';
++import 'sketch_story_view.dart';
++import '../../../../design_system/primitives/twine.dart';
+ 
+ // The end board's window (split from end_board_view.dart): the board itself,
+ // between the fixed eave and the fixed foot.
+@@ -298,12 +300,44 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
+     Widget still(Widget piece) => RepaintBoundary(child: piece);
+     return [
+       if (plan.head case final head?) EndHeadView(head: head, origin: origin),
++      if (plan.sketchRect case final r?)
++        Positioned.fill(
++          child: Transform.translate(
++            offset: origin,
++            child: Builder(
++              builder: (_) {
++                final me = plan.cards.firstWhere((c) => c.you).rect;
++                final from = Offset(me.right - 14, me.bottom - 4);
++                final to = Offset(
++                  from.dx.clamp(r.left + 8, r.right - 8),
++                  r.top + 6,
++                );
++                return Twine(
++                  route: TwineRoute(
++                    from,
++                    Offset.lerp(from, to, 0.5)! + const Offset(6, 0),
++                    to,
++                  ),
++                );
++              },
++            ),
++          ),
++        ),
+       StrandTwines(plan: plan, origin: origin),
+       for (final pick in plan.picks)
+         HunterTwine(plan: plan, pick: pick, origin: origin),
+       for (final c in plan.cards)
+         EndCardView(card: c, plan: plan, origin: origin),
+       for (final c in plan.cards) EndTagsView(card: c, origin: origin),
++      if (plan.sketchRect case final r?)
++        Positioned(
++          left: r.left + origin.dx,
++          top: r.top + origin.dy,
++          child: LitAt(
++            rect: r,
++            child: SketchStoryView(story: plan.sketch!),
++          ),
++        ),
+       for (final pick in plan.picks) _slip(pick, origin),
+       Positioned(
+         left: _side,
+diff --git a/frontend/lib/features/game/presentation/end/end_foot.dart b/frontend/lib/features/game/presentation/end/end_foot.dart
+index 97bb7373b..7d30f849c 100644
+--- a/frontend/lib/features/game/presentation/end/end_foot.dart
++++ b/frontend/lib/features/game/presentation/end/end_foot.dart
+@@ -22,6 +22,8 @@ import '../../domain/night_timeline.dart';
+ import 'end_night.dart';
+ import 'end_night_foot.dart';
+ import 'end_reveal.dart';
++import '../../domain/sketch_story.dart';
++import 'sketch_story_view.dart';
+ 
+ // The foot of the end board, on the cobbles, under the board's window: "What
+ // happened" and the three cards nobody held on a row; then "Leave" and "Play
+@@ -62,8 +64,11 @@ class EndFootBand extends StatelessWidget {
+     this.newGame = false,
+     this.failure,
+     this.onTryAgain,
++    this.sketch,
+   });
+ 
++  final SketchStory? sketch;
++
+   final EndFoot foot;
+   final List<RoleId> centre;
+   final double screenHeight;
+@@ -95,7 +100,7 @@ class EndFootBand extends StatelessWidget {
+     final tall = EndMetrics.tallness(screenHeight);
+     double air(double short, double tallAir) =>
+         lerpDouble(short, tallAir, tall)!;
+-    final top = air(Space.sm, Space.lgPlus);
++    final top = sketch != null ? Space.xs : air(Space.sm, Space.lgPlus);
+     final between = air(Space.sm, Space.md);
+     final bottom =
+         air(Space.sm, Space.lgPlus) + MediaQuery.paddingOf(context).bottom;
+@@ -115,6 +120,13 @@ class EndFootBand extends StatelessWidget {
+             mainAxisSize: MainAxisSize.min,
+             crossAxisAlignment: CrossAxisAlignment.stretch,
+             children: [
++              if (sketch case final s?) ...[
++                Align(
++                  alignment: Alignment.centerLeft,
++                  child: SketchStoryView(story: s),
++                ),
++                const SizedBox(height: Space.sm),
++              ],
+               if (failure case final failure?) ...[
+                 Notice(
+                   message: failure.words,
+diff --git a/frontend/lib/features/game/presentation/end/sketch_story_view.dart b/frontend/lib/features/game/presentation/end/sketch_story_view.dart
+new file mode 100644
+index 000000000..db38c1281
+--- /dev/null
++++ b/frontend/lib/features/game/presentation/end/sketch_story_view.dart
+@@ -0,0 +1,182 @@
++import 'package:flutter/widgets.dart';
++
++import '../../../../design_system/copy/copy.dart';
++import '../../../../design_system/models/role.dart';
++import '../../../../design_system/primitives/art_picture.dart';
++import '../../../../design_system/primitives/board_pieces.dart';
++import '../../../../design_system/primitives/fit_line.dart';
++import '../../../../design_system/primitives/paper_piece.dart';
++import '../../../../design_system/primitives/swap_slip.dart';
++import '../../../../design_system/primitives/you_seal.dart';
++import '../../../../design_system/skin/dress_style.dart';
++import '../../../../design_system/skin/skin.dart';
++import '../../../../design_system/skin/werewolf_portrait.dart';
++import '../../domain/sketch_story.dart';
++
++/// THROWAWAY SKETCH.
++class SketchStoryView extends StatelessWidget {
++  const SketchStoryView({super.key, required this.story});
++  final SketchStory story;
++
++  @override
++  Widget build(BuildContext context) => Column(
++    mainAxisSize: MainAxisSize.min,
++    crossAxisAlignment: CrossAxisAlignment.start,
++    children: [
++      for (final (i, l) in story.lines.indexed) ...[
++        if (i > 0) const SizedBox(height: SketchStory.gap),
++        _line(context, l),
++      ],
++    ],
++  );
++
++  Widget _line(BuildContext context, SketchLine l) {
++    final skin = context.skin;
++    const part = PaperPart.scrap;
++    final ink = PaperPiece.inkOf(context, part);
++    final nameStyle = skin.typography.name.copyWith(color: ink);
++    final small = skin.typography.tag.copyWith(color: ink);
++    Widget words(List<String> lines) => Column(
++      mainAxisSize: MainAxisSize.min,
++      crossAxisAlignment: CrossAxisAlignment.start,
++      children: [
++        for (final t in lines)
++          FitLine(t, style: nameStyle, alignment: Alignment.centerLeft),
++      ],
++    );
++    Widget face(RoleId role) => SizedBox.fromSize(
++      size: skFace,
++      child: ClipRRect(
++        borderRadius: BorderRadius.circular(skin.shape.radiusTiny),
++        child: ArtPicture(
++          context.roleArt(role),
++          focus: BoardCard.portraitFocus,
++        ),
++      ),
++    );
++    Widget tab(List<Widget> children) => DecoratedBox(
++      decoration: BoxDecoration(
++        color: ink.withValues(alpha: 0.13),
++        borderRadius: BorderRadius.circular(skin.shape.radiusTiny + 2),
++      ),
++      child: Padding(
++        padding: const EdgeInsets.all(skTie),
++        child: Row(mainAxisSize: MainAxisSize.min, children: children),
++      ),
++    );
++    const tie = SizedBox(width: skTie);
++    const air = SizedBox(width: skAir);
++    Widget paper(Widget child) => SizedBox(
++      width: l.width,
++      height: l.height,
++      child: PaperPiece(
++        part: part,
++        id: '${l.role}${l.other}${l.got}',
++        level: true,
++        child: Padding(
++          padding: const EdgeInsets.symmetric(
++            horizontal: skPadX,
++            vertical: skPadY,
++          ),
++          child: child,
++        ),
++      ),
++    );
++    if (l.role == null) {
++      return paper(
++        Row(
++          children: [
++            if (l.youW > 0) ...[YouSeal(token: story.token, size: l.youW), air],
++            Flexible(child: words(l.otherLines)),
++          ],
++        ),
++      );
++    }
++    final held = l.dealt ?? (l.youDid ? l.role : null);
++    final Widget you = SizedBox(
++      width: l.youW,
++      child: sketchYouWord
++          ? Row(
++              children: [
++                if (held != null) ...[face(held), tie],
++                Flexible(
++                  child: FitLine(NightCopy.you.toString(), style: nameStyle),
++                ),
++              ],
++            )
++          : held == null
++          ? Center(
++              child: YouSeal(token: story.token, size: skSeal),
++            )
++          : SizedBox(
++              height: skFace.height,
++              child: Stack(
++                clipBehavior: Clip.none,
++                children: [
++                  if (l.youDid && l.dealt != null)
++                    Positioned(left: 0, top: 0, child: face(l.role!)),
++                  Positioned(right: skSeal * 0.5, top: 0, child: face(held)),
++                  Positioned(
++                    right: 0,
++                    bottom: -1,
++                    child: YouSeal(token: story.token, size: skSeal),
++                  ),
++                ],
++              ),
++            ),
++    );
++    final card = BoardCard(
++      role: l.got!,
++      strip: l.got!.displayName,
++      paper: l.last ? BoardPaper.winner : BoardPaper.loser,
++      size: l.cardSize,
++      portraitWidth: l.cardPortrait,
++      stripHeight: l.strip,
++      rect: Offset.zero & l.cardSize,
++    );
++    final end = [
++      air,
++      if (l.arrow)
++        CustomPaint(
++          size: const Size(skAcross, 20),
++          painter: SwapArrows(ink, across: true),
++        ),
++      card,
++    ];
++    final other = l.otherDid
++        ? tab([face(l.role!), tie, Flexible(child: words(l.otherLines))])
++        : words(l.otherLines);
++    final doer = l.doer == null
++        ? null
++        : tab([face(l.role!), tie, Text(l.doer!, style: small, maxLines: 1)]);
++    final core = [
++      you,
++      air,
++      CustomPaint(size: const Size(skArrows, 28), painter: SwapArrows(ink)),
++      air,
++      Flexible(child: other),
++    ];
++    if (!l.tiers) {
++      return paper(
++        Row(
++          children: [
++            if (doer != null) ...[doer, air],
++            ...core,
++            ...end,
++          ],
++        ),
++      );
++    }
++    return paper(
++      Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        mainAxisAlignment: MainAxisAlignment.center,
++        children: [
++          if (doer != null) Row(children: [doer, if (l.cardUp) ...end]),
++          if (doer != null) const SizedBox(height: 2),
++          Row(children: [...core, if (!l.cardUp) ...end]),
++        ],
++      ),
++    );
++  }
++}
+diff --git a/frontend/test_screens/zz_census_test.dart b/frontend/test_screens/zz_census_test.dart
+new file mode 100644
+index 000000000..d0bf5a06e
+--- /dev/null
++++ b/frontend/test_screens/zz_census_test.dart
+@@ -0,0 +1,47 @@
++// ignore_for_file: avoid_print
++import 'package:flutter_test/flutter_test.dart';
++import 'package:midnight_village/features/game/domain/end_story.dart';
++import 'package:midnight_village/features/game/domain/my_card.dart';
++import '../test/helpers/outcome_samples.dart';
++
++const all = [
++  'results_three_players',
++  'results_practice',
++  'results_five',
++  'results',
++  'results_moved_dead_card',
++  'results_nobody_dies',
++  'results_tie',
++  'results_tanner_alone',
++  'results_no_one_ties',
++  'results_no_one_wins',
++  'results_hunter_chain',
++  'results_left',
++  'results_marked',
++  'results_werewolves_win',
++  'results_doppelganger_drunk',
++  'results_doppelganger_insomniac',
++  'results_doppelganger_robber',
++  'results_doppelganger_troublemaker',
++  'results_minion_no_werewolves',
++  'results_doppelganger',
++  'results_tanner',
++  'results_ten_moved',
++  'results_ten_none_moved',
++];
++void main() {
++  test('census', () {
++    for (final n in all) {
++      final o = outcomeOf(recordedResults(n));
++      final s = endStoryOf(o);
++      print('$n (${o.seats.length}) story=${s != null}');
++      if (s == null) continue;
++      for (var i = 0; i < o.seats.length; i++) {
++        final c = myCardOf(s, o.seats[i].id);
++        print(
++          '   $i ${o.seats[i].name}: ${c.dealt.strip.name} ${c.moves.map((m) => '${m.role.name}/${o.seats.firstWhere((x) => x.id == m.doer).name}${m.byOneOfTheTwo ? '*' : ''}->${m.held.strip.name} [${m.line}]').join('; ')}',
++        );
++      }
++    }
++  });
++}
+diff --git a/frontend/test_screens/zz_sketch_test.dart b/frontend/test_screens/zz_sketch_test.dart
+new file mode 100644
+index 000000000..86f941485
+--- /dev/null
++++ b/frontend/test_screens/zz_sketch_test.dart
+@@ -0,0 +1,162 @@
++// ignore_for_file: avoid_print
++import 'dart:io';
++import 'dart:math' as math;
++import 'dart:ui' as ui;
++import 'package:material_ui/material_ui.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:midnight_village/features/game/domain/sketch_story.dart';
++import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
++import 'package:midnight_village/features/game/presentation/end/end_board_window.dart';
++import '../test/helpers/outcome_samples.dart';
++import 'end_board_pages.dart';
++
++const _dir = String.fromEnvironment('D');
++const _modes = String.fromEnvironment('MODES', defaultValue: 'main,A,B');
++const s360 = Size(360, 780), s412 = Size(412, 915), s640 = Size(360, 640);
++Map<String, dynamic> wide(int add, {bool long = false}) => widened(
++  recordedResults('results'),
++  add: add,
++  rename: long ? longEndNames : const {},
++);
++final games = <String, (Map<String, dynamic> Function(), int)>{
++  '03-none': (() => recordedResults('results_three_players'), 1),
++  '03-one': (() => recordedResults('results_practice'), 0),
++  '03-two': (() => recordedResults('results_five'), 0),
++  '07-none': (() => recordedResults('results_minion_no_werewolves'), 1),
++  '07-one': (() => recordedResults('results_doppelganger_troublemaker'), 2),
++  '07-two': (() => wide(1), 1),
++  '10-none': (() => recordedResults('results_ten_none_moved'), 1),
++  '10-one': (() => recordedResults('results_ten_moved'), 0),
++  '10-two': (() => wide(4, long: true), 1),
++  '10-three': (() => recordedResults('results_ten_moved'), 1),
++  '10-longdoer': (() => recordedResults('results_ten_moved'), 3),
++};
++Future<void> save(WidgetTester t, String name) async {
++  await t.runAsync(
++    () => Future.wait([
++      for (final e in find.byType(Image).evaluate())
++        precacheImage((e.widget as Image).image, e),
++    ]),
++  );
++  await t.pump();
++  debugDisableShadows = false;
++  final png = await t.runAsync(() async {
++    final image = await captureImage(t.binding.rootElement!);
++    final b = await image.toByteData(format: ui.ImageByteFormat.png);
++    image.dispose();
++    return b!.buffer.asUint8List();
++  });
++  debugDisableShadows = true;
++  Directory(_dir).createSync(recursive: true);
++  File('$_dir/$name.png').writeAsBytesSync(png!);
++}
++
++String facts(WidgetTester t) {
++  final p = t.widget<EndBoardWindow>(find.byType(EndBoardWindow)).plan;
++  final lo = p.scrolls ? p.initialScroll : 0.0;
++  final hi = lo + p.viewHeight - EndMetrics.lip;
++  double share(Rect r) =>
++      math.max(0.0, math.min(r.bottom, hi) - math.max(r.top, lo)) / r.height;
++  String s(Rect r) => '${(share(r) * 100).round()}%';
++  bool whole(Rect r) => share(r) > 0.985;
++  final hanged = p.cards.where((c) => c.hanged).toList();
++  final you = p.cards.firstWhere((c) => c.you);
++  final story = sketchMode == 'A'
++      ? 'fixed'
++      : p.sketchRect == null
++      ? '-'
++      : s(p.sketchRect!);
++  return 'view=${p.viewHeight.toStringAsFixed(1)} board=${p.boardHeight.round()} scrolls=${p.scrolls} at=${lo.round()} fit=${p.fit} '
++      'cardsWhole=${p.cards.where((c) => whole(c.rect)).length}/${p.cards.length} '
++      'hanged=[${hanged.map((c) => '${c.name.split(' ').first} ${s(c.rect)} votes ${c.tags.where((g) => whole(g.rect)).length}/${c.tags.length}').join(', ')}] '
++      'you=${s(you.rect)}${you.hanged ? '(hanged)' : ''} story=$story'
++      '${p.sketchRect == null ? '' : ' storyH=${p.sketchRect!.height.round()}'}';
++}
++
++void main() {
++  final cases = <(String, String, Size, double)>[
++    for (final g in games.keys) ...[(g, '360', s360, 1), (g, '412', s412, 1)],
++    ('07-one', '360t16', s360, 1.6),
++    ('10-two', '360t16', s360, 1.6),
++    ('10-none', '360t16', s360, 1.6),
++    ('10-three', '360t16', s360, 1.6),
++    for (final g in ['07-one', '10-two', '10-three']) (g, '640', s640, 1),
++  ];
++  for (final (g, tag, size, scale) in cases) {
++    for (final m in _modes.split(',')) {
++      testWidgets('$g $tag $m', (t) async {
++        t.view.devicePixelRatio = 2;
++        addTearDown(t.view.reset);
++        sketchMode = m.startsWith('A')
++            ? 'A'
++            : m.startsWith('B')
++            ? 'B'
++            : 'main';
++        sketchYouWord = m.endsWith('you');
++        final (r, v) = games[g]!;
++        await pumpEndBoard(t, r(), viewer: v, screen: size, textScale: scale);
++        print('FACT $g $tag $m ${facts(t)}');
++        final e = t.takeException();
++        if (e != null) print('OVERFLOW $g $tag $m $e');
++        await save(t, '$g-$tag-$m');
++      });
++    }
++  }
++
++  testWidgets('CENSUS', (t) async {
++    t.view.devicePixelRatio = 2;
++    addTearDown(t.view.reset);
++    final all = <String, Map<String, dynamic> Function()>{
++      for (final n in [
++        'results_three_players',
++        'results_practice',
++        'results_five',
++        'results',
++        'results_moved_dead_card',
++        'results_nobody_dies',
++        'results_tie',
++        'results_tanner_alone',
++        'results_no_one_ties',
++        'results_no_one_wins',
++        'results_hunter_chain',
++        'results_left',
++        'results_marked',
++        'results_werewolves_win',
++        'results_doppelganger_drunk',
++        'results_doppelganger_insomniac',
++        'results_doppelganger_robber',
++        'results_doppelganger_troublemaker',
++        'results_minion_no_werewolves',
++        'results_doppelganger',
++        'results_tanner',
++        'results_ten_moved',
++        'results_ten_none_moved',
++      ])
++        n: () => recordedResults(n),
++      'widened_seven': () => wide(1),
++      'widened_ten': () => wide(4, long: true),
++    };
++    for (final MapEntry(key: n, value: r) in all.entries) {
++      final seats = outcomeOf(r()).seats;
++      for (var v = 0; v < seats.length; v++) {
++        for (final (tag, size) in [
++          ('640', s640),
++          ('360', s360),
++          ('412', s412),
++        ]) {
++          for (final m in ['main', 'A', 'B']) {
++            sketchMode = m;
++            sketchYouWord = false;
++            await t.pumpWidget(const SizedBox());
++            await pumpEndBoard(t, r(), viewer: v, screen: size);
++            final e = t.takeException();
++            if (e != null) print('OVERFLOW $n $v $tag $m $e');
++            print(
++              'CEN|$n|${seats.length}|$v|${seats[v].name}|$tag|$m|${facts(t)}',
++            );
++          }
++        }
++      }
++    }
++  });
++}

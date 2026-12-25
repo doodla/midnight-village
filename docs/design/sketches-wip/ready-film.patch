@@ -1,0 +1,502 @@
+diff --git a/frontend/lib/design_system/primitives/primary_button.dart b/frontend/lib/design_system/primitives/primary_button.dart
+index 5ac0de157..ec2694218 100644
+--- a/frontend/lib/design_system/primitives/primary_button.dart
++++ b/frontend/lib/design_system/primitives/primary_button.dart
+@@ -496,9 +496,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+                                         (_lost || widget.againNames
+                                             ? widget.label
+                                             : null),
+-                                    sides: stays
+-                                        ? ButtonLabel.sideOf(context, style)
+-                                        : 0,
++                                    hangs: stays,
+                                     child: ButtonLabel(
+                                       _lost
+                                           ? BannerCopy.tryAgain
+@@ -589,7 +587,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+           pressed: pressed,
+           press: press,
+           sink: context.ground.elevation.primary.edge,
+-          lifted: _focused && !pressed,
++          // One that stays down shows the focus by its shade ([DownShade]).
++          lifted: _focused && !pressed && !_staysDown(widget),
+           locked: locked,
+           enabled: widget.phase != ButtonPhase.waiting,
+           // A finger on it once more is dark in its first frame.
+diff --git a/frontend/lib/design_system/primitives/primary_button_words.dart b/frontend/lib/design_system/primitives/primary_button_words.dart
+index 5d2e1d647..bb002efab 100644
+--- a/frontend/lib/design_system/primitives/primary_button_words.dart
++++ b/frontend/lib/design_system/primitives/primary_button_words.dart
+@@ -24,7 +24,7 @@ class ButtonWords extends StatelessWidget {
+     required this.roomForMark,
+     required this.roomForAgain,
+     required this.roomFor,
+-    this.sides = 0,
++    this.hangs = false,
+     required this.child,
+   });
+ 
+@@ -36,8 +36,9 @@ class ButtonWords extends StatelessWidget {
+   final bool roomForAgain;
+   final String? roomFor;
+ 
+-  /// The room the label keeps clear at each side ([ButtonLabel.sideOf]).
+-  final double sides;
++  /// The label's check hangs beside it, and the label keeps its room clear at
++  /// each side ([ButtonLabel.sideOf]).
++  final bool hangs;
+   final Widget child;
+ 
+   /// The most lines a label takes.
+@@ -104,7 +105,10 @@ class ButtonWords extends StatelessWidget {
+     if (roomFor case final words?) {
+       return LayoutBuilder(
+         builder: (context, room) {
+-          final label = math.max(0.0, room.maxWidth - 2 * sides);
++          final side = hangs
++              ? ButtonLabel.sideOf(context, words, style, room.maxWidth)
++              : 0.0;
++          final label = math.max(0.0, room.maxWidth - 2 * side);
+           double tall(String words, TextStyle style, double width) =>
+               FitWords.heightOf(
+                 context,
+@@ -153,18 +157,38 @@ class ButtonLabel extends StatelessWidget {
+ 
+   /// The largest a check hung beside the words is, whatever the text size.
+   static const _mostHung = 28.0;
+-  static const _landsFrom = 0.8;
+ 
+-  /// No taller than its line, so it never leans on the count under it.
+-  static double _hungOf(BuildContext context, TextStyle style) => math.min(
+-    math.min(_mostHung, ButtonWords.markOf(context, style)),
+-    ButtonWords._lineOf(context, style),
+-  );
++  /// The least it is made for [text] to stay on one line.
++  static const _leastHung = 16.0;
++  static const _landsFrom = 0.8;
+ 
+-  /// What a hung check takes at the side of the words, and leaves free at the
+-  /// other.
+-  static double sideOf(BuildContext context, TextStyle style) =>
+-      _hungOf(context, style) + Space.xs;
++  /// What a check hung beside [text] takes at its side, with the gap, and
++  /// leaves free at the other, in [room]. It is no taller than its line, so it
++  /// never leans on the count under it, and rather a little smaller than that
++  /// [text] breaks in two for it.
++  static double sideOf(
++    BuildContext context,
++    String text,
++    TextStyle style,
++    double room,
++  ) {
++    final hung = math.min(
++      math.min(_mostHung, ButtonWords.markOf(context, style)),
++      ButtonWords._lineOf(context, style),
++    );
++    final painter = TextPainter(
++      text: TextSpan(
++        text: text,
++        style: DefaultTextStyle.of(context).style.merge(style),
++      ),
++      textDirection: Directionality.of(context),
++      textScaler: MediaQuery.textScalerOf(context),
++      maxLines: 1,
++    )..layout();
++    final free = ((room - painter.width) / 2).floorToDouble() - Space.xs;
++    painter.dispose();
++    return (free < _leastHung ? hung : math.min(hung, free)) + Space.xs;
++  }
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -180,27 +204,46 @@ class ButtonLabel extends StatelessWidget {
+     final checked = this.checked || marked;
+     final hangs = this.hangs;
+     if (!checked && hangs == null) return words;
+-    final size = hangs == null
+-        ? ButtonWords.markOf(context, style)
+-        : _hungOf(context, style);
+-    final check = context.dress.isPaper
+-        ? PaperMark(
+-            size: size,
+-            color: hangs == null ? null : style.color,
+-            onColor: hangs?.fill,
+-          )
+-        : Icon(Icons.check, color: style.color, size: size);
+-    if (hangs == null) {
+-      return Row(
+-        mainAxisSize: MainAxisSize.min,
+-        spacing: Space.xs,
+-        children: [
+-          check,
+-          Flexible(child: words),
+-        ],
++    if (hangs != null) {
++      return LayoutBuilder(
++        builder: (context, room) => _hung(
++          context,
++          words,
++          checked,
++          hangs,
++          sideOf(context, text, style, room.maxWidth),
++        ),
+       );
+     }
+-    final side = sideOf(context, style);
++    return Row(
++      mainAxisSize: MainAxisSize.min,
++      spacing: Space.xs,
++      children: [
++        _check(context, ButtonWords.markOf(context, style), null),
++        Flexible(child: words),
++      ],
++    );
++  }
++
++  Widget _check(BuildContext context, double size, DownShade? hangs) =>
++      context.dress.isPaper
++      ? PaperMark(
++          size: size,
++          color: hangs == null ? null : style.color,
++          onColor: hangs?.fill,
++        )
++      : Icon(Icons.check, color: style.color, size: size);
++
++  /// [words] with the check in the [side] left of them, once [checked].
++  Widget _hung(
++    BuildContext context,
++    Widget words,
++    bool checked,
++    DownShade hangs,
++    double side,
++  ) {
++    final size = side - Space.xs;
++    final check = _check(context, size, hangs);
+     return Row(
+       mainAxisSize: MainAxisSize.min,
+       children: [
+diff --git a/frontend/test/features/game/presentation/zz_measure_test.dart b/frontend/test/features/game/presentation/zz_measure_test.dart
+new file mode 100644
+index 000000000..b56309ce4
+--- /dev/null
++++ b/frontend/test/features/game/presentation/zz_measure_test.dart
+@@ -0,0 +1,121 @@
++import 'package:flutter/widgets.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:midnight_village/design_system/copy/copy.dart';
++import 'package:midnight_village/design_system/faces/held_face.dart';
++import 'package:midnight_village/design_system/feel/phase_change.dart';
++import 'package:midnight_village/design_system/layout/space.dart';
++import 'package:midnight_village/design_system/primitives/deck_pile.dart';
++import 'package:midnight_village/design_system/primitives/face_down_card.dart';
++import 'package:midnight_village/design_system/primitives/name_tag.dart';
++import 'package:midnight_village/design_system/primitives/paper_mark.dart';
++import 'package:midnight_village/design_system/primitives/primary_button.dart';
++import 'package:midnight_village/design_system/primitives/sealed_note.dart';
++import 'package:midnight_village/design_system/primitives/square_foot.dart';
++import 'package:midnight_village/design_system/primitives/vote_slip.dart';
++import 'package:midnight_village/design_system/skin/skin_id.dart';
++import 'package:midnight_village/design_system/primitives/paper_piece.dart';
++import 'package:midnight_village/design_system/primitives/text_backing.dart';
++import 'package:midnight_village/design_system/teach/learned_store.dart';
++import 'package:midnight_village/features/game/domain/game_me.dart';
++import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
++import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
++import 'package:midnight_village/features/game/presentation/shell/vote_screen.dart';
++import 'package:midnight_village/features/game/presentation/shell/waiting_tags.dart';
++
++import '../../../../test_screens/shell_fixtures.dart';
++import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
++import '../../../helpers/contract/contract_samples.dart';
++import '../../../helpers/contract/server_json.dart' show withValues;
++import '../../../helpers/pump_skinned.dart';
++import '../../../helpers/sheet/sheet_data.dart' as sheet;
++import '../../../helpers/shell_setup.dart';
++import '../../../helpers/truncated_text.dart';
++
++const _small = Size(360, 640);
++
++/// [sample] at ten with long names and [count] of them still to go: none;
++/// one other; or everyone but one other, this phone's player among them.
++Map<String, dynamic> _withPending(String sample, int count) {
++  final me = sheet.tenLong(sheet.recordedMe(sample));
++  final names = [for (final (name, _) in sheet.tenNames) name];
++  final pending = switch (count) {
++    0 => <String>{},
++    1 => {names[1]},
++    _ => {names.first, ...names.skip(2).take(count - 1)},
++  };
++  return sheet.pendingOnly(me, pending);
++}
++
++void _phone(WidgetTester tester, Size size) {
++  tester.view.physicalSize = size;
++  tester.view.devicePixelRatio = 1;
++  addTearDown(tester.view.reset);
++}
++
++Rect _part(WidgetTester tester, Object name) => tester.getRect(
++  find.byWidgetPredicate((w) => w is ChangePart && w.name == name).first,
++);
++
++List<NameTag> _tags(WidgetTester tester) =>
++    tester.widgetList<NameTag>(find.byType(NameTag)).toList();
++
++Rect _rectOf(WidgetTester tester, Widget widget) =>
++    tester.getRect(find.byWidget(widget));
++
++/// The hourglass on [tag], whatever its state.
++Rect _signOn(WidgetTester tester, NameTag tag) => tester.getRect(
++  find.descendant(of: find.byWidget(tag), matching: find.byType(WaitingMark)),
++);
++
++Rect _nameOn(WidgetTester tester, NameTag tag) => tester.getRect(
++  find.descendant(of: find.byWidget(tag), matching: find.text(tag.name)),
++);
++
++Future<(Rect, Rect)> _placesOf(
++  WidgetTester tester,
++  Map<String, dynamic> me,
++  double textScale,
++) async {
++  final shell = await ShellSetup.pump(tester, me, textScale: textScale);
++  await shell.settle(tester);
++  final places = (
++    _part(tester, ScreenPart.board),
++    tester.getRect(find.byType(PrimaryButton)),
++  );
++  await shell.close(tester);
++  return places;
++}
++
++/// Every clip above [piece] that takes some of it away.
++List<String> _cutOff(WidgetTester tester, Finder piece) {
++  final box = tester.renderObject<RenderBox>(piece);
++  final cuts = <String>[];
++  RenderObject child = box;
++  for (var up = child.parent; up != null; up = up.parent) {
++    final clip = up.describeApproximatePaintClip(child);
++    if (clip != null) {
++      final drawn = MatrixUtils.transformRect(
++        box.getTransformTo(up),
++        Offset.zero & box.size,
++      );
++      if (clip.intersect(drawn) != drawn) cuts.add('${up.runtimeType} $clip');
++    }
++    child = up;
++  }
++  return cuts;
++}
++
++void main() {
++  for (final s in ['me_discussion_choose_seer','me_talk_ready']) for (final x in [1.0,1.3,1.5,1.6,1.8,2.0]) for (final z in [const Size(360,640), const Size(411,915)]) {
++    testWidgets('$s $x $z', (tester) async {
++      _phone(tester, z);
++      final shell = await ShellSetup.pump(tester, _withPending(s, 9), textScale: x);
++      await shell.settle(tester);
++      final b = tester.getRect(find.byType(PrimaryButton));
++      final t = find.descendant(of: find.byType(PrimaryButton), matching: find.byType(RichText));
++      final o = [for (final e in t.evaluate()) if ((e.widget as RichText).text.toPlainText().length > 2) '${(e.widget as RichText).text.toPlainText()} ${(e.renderObject! as RenderBox).size}'];
++      print('MM ${z.width} x$x $s button $b $o');
++    });
++  }
++}
+diff --git a/frontend/test_screens/zz_film_test.dart b/frontend/test_screens/zz_film_test.dart
+new file mode 100644
+index 000000000..2f40535a1
+--- /dev/null
++++ b/frontend/test_screens/zz_film_test.dart
+@@ -0,0 +1,192 @@
++import 'dart:io';
++import 'dart:ui' as ui;
++
++import 'package:flutter/widgets.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:midnight_village/design_system/copy/copy.dart';
++import 'package:midnight_village/design_system/primitives/face_down_card.dart';
++import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
++import 'package:midnight_village/design_system/primitives/primary_button.dart';
++import 'package:midnight_village/design_system/teach/learned_store.dart';
++
++import '../test/helpers/component_sheet.dart' show holdDown;
++import '../test/helpers/finger.dart';
++import '../test/helpers/sheet/sheet_data.dart' as sheet;
++import '../test/helpers/shell_setup.dart';
++
++const _out = String.fromEnvironment('OUT');
++const _film = bool.fromEnvironment('FILM');
++
++Map<String, dynamic> ten(String sample) => sheet.tenLong(sheet.recordedMe(sample));
++
++Future<ShellSetup> open(WidgetTester tester, Map<String, dynamic> me) async {
++  final s = await ShellSetup.pump(
++    tester,
++    me,
++    learned: Cue.values.toSet(),
++    before: (s) => s.answerNightResultsSeen(),
++  );
++  await s.settle(tester);
++  return s;
++}
++
++Future<void> seen(WidgetTester tester) async {
++  final hold = await holdDown(tester, find.byType(FaceDownCard));
++  await hold.up();
++  await tester.pump();
++  await tester.pump(HoldToReveal.flip);
++  await tester.pump(HoldToReveal.flip);
++}
++
++void held(WidgetTester tester, ShellSetup s) {
++  s.tapsStayOnTheirWay(tester);
++  final answers = s.http.hold(method: 'POST', path: '/onuw/games/${s.gameId}/ready/');
++  addTearDown(answers.releaseAll);
++}
++
++Future<void> tap(WidgetTester tester, ShellSetup s, {bool lost = false}) async {
++  s.failPost('/ready/');
++  if (!lost) held(tester, s);
++  await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
++  await s.settle(tester);
++  await tester.pump(const Duration(milliseconds: 400));
++}
++
++Map<String, dynamic> done(String sample, Set<String> names) => sheet.doneOnly(ten(sample), names);
++
++const me0 = 'Christopher';
++
++final states = <String, Future<void> Function(WidgetTester)>{
++  '04-1-up': (t) async {
++    await open(t, done('me_look_stage', {'Jo'}));
++    await seen(t);
++  },
++  '04-2-on-its-way': (t) async {
++    final s = await open(t, done('me_look_stage', {'Jo'}));
++    await seen(t);
++    await tap(t, s);
++  },
++  '04-3-down': (t) => open(t, done('me_look_ready', {me0, 'Jo'})),
++  '04-4-try-again': (t) async {
++    final s = await open(t, done('me_look_stage', {'Jo'}));
++    await seen(t);
++    await tap(t, s, lost: true);
++  },
++  '08-1-up': (t) => open(t, done('me_discussion_choose_seer', {'Jo'})),
++  '08-2-on-its-way': (t) async => tap(t, await open(t, done('me_discussion_choose_seer', {'Jo'}))),
++  '08-3-down': (t) => open(t, done('me_talk_ready', {me0, 'Jo'})),
++  '08-4-pressed-again': (t) async => tap(t, await open(t, done('me_talk_ready', {me0, 'Jo'}))),
++  '08-5-try-again': (t) async => tap(t, await open(t, done('me_discussion_choose_seer', {'Jo'})), lost: true),
++  '08-6-try-again-not-ready': (t) async => tap(t, await open(t, done('me_talk_ready', {me0, 'Jo'})), lost: true),
++  '09-1-nobody-picked': (t) => open(t, ten('me_voting_unpicked')),
++  '09-2-no-one-picked': (t) async {
++    (await open(t, ten('me_voting_unpicked'))).answerPost('/vote/', 'game/vote_picked_no_one');
++    final row = voteRow(VoteCopy.noOne);
++    await t.ensureVisible(row);
++    await t.pump();
++    await pressLikeAFinger(t, row);
++    await t.pump(const Duration(milliseconds: 400));
++  },
++  '09-3-nine-voted': (t) => open(t, sheet.pendingOnly(ten('me_voting_unpicked'), {me0})),
++};
++
++Future<void> save(WidgetTester tester, String path) async {
++  final png = await tester.runAsync(() async {
++    final image = await captureImage(tester.binding.rootElement!);
++    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
++    image.dispose();
++    return bytes!.buffer.asUint8List();
++  });
++  File(path)
++    ..parent.createSync(recursive: true)
++    ..writeAsBytesSync(png!);
++}
++
++Future<void> images(WidgetTester tester) async {
++  await tester.runAsync(
++    () => Future.wait([
++      for (final e in find.byType(Image).evaluate()) precacheImage((e.widget as Image).image, e),
++      for (final e in find.byType(DecoratedBox).evaluate())
++        if ((e.widget as DecoratedBox).decoration case BoxDecoration(image: final image?))
++          precacheImage(image.image, e),
++    ]),
++  );
++  await tester.pump();
++}
++
++void setUpPhone(WidgetTester tester, Size size, double scale) {
++  tester.view.physicalSize = size * 2;
++  tester.view.devicePixelRatio = 2;
++  tester.platformDispatcher.textScaleFactorTestValue = scale;
++  addTearDown(tester.view.reset);
++  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
++}
++
++void main() {
++  WidgetsApp.debugAllowBannerOverride = false;
++  if (_film) {
++    for (final (name, sample) in const [('04', 'me_look_stage'), ('08', 'me_discussion_choose_seer')]) {
++      testWidgets('film $name', (tester) async {
++        setUpPhone(tester, const Size(411, 915), 1);
++        debugDisableShadows = false;
++        try {
++          final s = await open(tester, sheet.recordedMe(sample));
++          if (name == '04') await seen(tester);
++          await tester.pump(const Duration(seconds: 1));
++          await images(tester);
++          var n = 0;
++          Future<void> frames(int count) async {
++            for (var i = 0; i < count; i++) {
++              await tester.pump(const Duration(microseconds: 33333));
++              await save(tester, '$_out/$name/${(n++).toString().padLeft(4, '0')}.png');
++            }
++          }
++
++          final answers = s.http.hold(method: 'POST', path: '/onuw/games/${s.gameId}/ready/');
++          s.answerPost('/ready/', name == '04' ? 'game/ready_look' : 'game/ready_talk');
++          await frames(25);
++          final at = tester.getCenter(find.byType(PrimaryButton).last);
++          final finger = await tester.startGesture(at);
++          await frames(4);
++          await finger.up();
++          await frames(6);
++          answers.releaseAll();
++          s.http.stopHolding(method: 'POST', path: '/onuw/games/${s.gameId}/ready/');
++          await frames(name == '08' ? 55 : 115);
++          if (name == '08') {
++            s.answerPost('/ready/', 'game/ready_talk_off');
++            final again = await tester.startGesture(tester.getCenter(find.byType(PrimaryButton).last));
++            await frames(4);
++            await again.up();
++            await frames(56);
++          }
++          await s.close(tester);
++        } finally {
++          debugDisableShadows = true;
++        }
++      });
++    }
++    return;
++  }
++  for (final size in const [Size(360, 640), Size(411, 915)]) {
++    for (final scale in const [1.0, 2.0]) {
++      for (final MapEntry(:key, :value) in states.entries) {
++        testWidgets('$key $size $scale', (tester) async {
++          setUpPhone(tester, size, scale);
++          final report = FlutterError.onError;
++          FlutterError.onError = (d) => print('$key $size $scale: ${d.exceptionAsString().split('\n').first}');
++          debugDisableShadows = false;
++          try {
++            await value(tester);
++            await tester.pump(const Duration(seconds: 1));
++            await images(tester);
++            await save(tester, '$_out/${size.width.toInt()}x${size.height.toInt()}-x$scale/$key.png');
++          } finally {
++            debugDisableShadows = true;
++            FlutterError.onError = report;
++          }
++        });
++      }
++    }
++  }
++}

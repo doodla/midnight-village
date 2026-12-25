@@ -1,0 +1,995 @@
+diff --git a/frontend/lib/design_system/feel/press.dart b/frontend/lib/design_system/feel/press.dart
+index efdfb684f..45cfe6f11 100644
+--- a/frontend/lib/design_system/feel/press.dart
++++ b/frontend/lib/design_system/feel/press.dart
+@@ -56,6 +56,7 @@ class Pressable extends StatefulWidget {
+     this.child,
+     this.enabled = true,
+     this.holds = false,
++    this.held = false,
+   });
+ 
+   /// The part drawn with its press; [child] is passed through untouched.
+@@ -74,6 +75,9 @@ class Pressable extends StatefulWidget {
+   /// stays down.
+   final bool holds;
+ 
++  /// SKETCH: stays down after the lift until this ends, then springs up.
++  final bool held;
++
+   @override
+   State<Pressable> createState() => _PressableState();
+ }
+@@ -128,7 +132,7 @@ class _PressableState extends State<Pressable>
+   // A pointer handler can outlive the part: the finger that pressed it is
+   // still routed to its listener after a rebuild took it away.
+   void _down(PointerDownEvent event) {
+-    if (!mounted || !widget.enabled) return;
++    if (!mounted || !widget.enabled || widget.held) return;
+     if (event.buttons & kPrimaryButton == 0) return;
+     // Each listener hears its own transformed copy of the one down.
+     final down = event.original ?? event;
+@@ -174,7 +178,7 @@ class _PressableState extends State<Pressable>
+ 
+   void _release() {
+     _pointer = null;
+-    if (!mounted) return;
++    if (!mounted || widget.held) return;
+     if (_reduced) {
+       // Down and up before a frame: the frame still draws it down.
+       if (_drawn) {
+@@ -201,6 +205,21 @@ class _PressableState extends State<Pressable>
+   void didUpdateWidget(Pressable oldWidget) {
+     super.didUpdateWidget(oldWidget);
+     if (!widget.enabled && _pointer != null) _release();
++    if (widget.held && !oldWidget.held) {
++      _pointer = null;
++      _liftKept = false;
++      if (_reduced) {
++        _press.value = 1;
++      } else {
++        _press.animateTo(1, duration: Motion.press, curve: Motion.curve);
++      }
++    } else if (!widget.held && oldWidget.held && _pointer == null) {
++      if (_reduced) {
++        _press.value = 0;
++      } else {
++        _press.animateTo(0, duration: Motion.quick, curve: Motion.land);
++      }
++    }
+   }
+ 
+   @override
+diff --git a/frontend/lib/design_system/primitives/primary_button.dart b/frontend/lib/design_system/primitives/primary_button.dart
+index 229172a81..6ed8e3d5b 100644
+--- a/frontend/lib/design_system/primitives/primary_button.dart
++++ b/frontend/lib/design_system/primitives/primary_button.dart
+@@ -55,6 +55,9 @@ class PrimaryButton extends StatefulWidget {
+     this.detail,
+     this.roomForDetail = false,
+     this.roomForMark = false,
++    this.held = false,
++    this.paperId,
++    this.roomFor,
+   }) : onLockedTap = null,
+        reason = null,
+        slot = false,
+@@ -69,6 +72,9 @@ class PrimaryButton extends StatefulWidget {
+     this.detail,
+     this.roomForDetail = false,
+     this.roomForMark = false,
++    this.held = false,
++    this.paperId,
++    this.roomFor,
+   }) : onLockedTap = null,
+        reason = null,
+        icon = null,
+@@ -95,6 +101,9 @@ class PrimaryButton extends StatefulWidget {
+        detail = null,
+        roomForDetail = false,
+        roomForMark = false,
++       held = false,
++       paperId = null,
++       roomFor = null,
+        _phase = ButtonPhase.waiting;
+ 
+   /// A gate, locked: a tap calls [onLockedTap] (replay the cue) and does not
+@@ -113,6 +122,9 @@ class PrimaryButton extends StatefulWidget {
+        reason = null,
+        busy = false,
+        rises = false,
++       held = false,
++       paperId = null,
++       roomFor = null,
+        _phase = ButtonPhase.locked;
+ 
+   /// It acts, outlined: never the screen's amber.
+@@ -130,6 +142,9 @@ class PrimaryButton extends StatefulWidget {
+        detail = null,
+        roomForDetail = false,
+        roomForMark = false,
++       held = false,
++       paperId = null,
++       roomFor = null,
+        _phase = ButtonPhase.quiet;
+ 
+   /// After the action: [label] says the state, and it stays disabled.
+@@ -140,6 +155,9 @@ class PrimaryButton extends StatefulWidget {
+     this.detail,
+     this.roomForDetail = false,
+     this.roomForMark = false,
++    this.held = false,
++    this.paperId,
++    this.roomFor,
+   }) : onPressed = null,
+        icon = null,
+        onLockedTap = null,
+@@ -222,6 +240,15 @@ class PrimaryButton extends StatefulWidget {
+   /// above does not move when the mark comes and goes (08 and 09 while the
+   /// seals say the count).
+   final bool roomForMark;
++
++  /// SKETCH: down and staying down (a tap on its way); more taps are ignored.
++  final bool held;
++
++  /// SKETCH: the paper's tear, when the words change on the same button.
++  final Words? paperId;
++
++  /// SKETCH: words whose room is kept, whatever the label says.
++  final Words? roomFor;
+   final ButtonPhase _phase;
+ 
+   ButtonPhase get phase => _phase;
+@@ -238,6 +265,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+   /// drawn down in the slot, and the next build lets it rise.
+   var _rising = false;
+ 
++  /// SKETCH: the tick has just landed: it is not a finger's dimming.
++  var _landing = false;
++
+   /// Counts the rises: a rise is a new paper, amber from its first frame
+   /// (the container is built afresh, so the slot's colour is never blended
+   /// into the amber), drawn down in the slot and easing up.
+@@ -249,6 +279,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+   @override
+   void didUpdateWidget(PrimaryButton old) {
+     super.didUpdateWidget(old);
++    if (old.phase != widget.phase) {
++      _landing = widget.phase == ButtonPhase.on;
++    }
+     final rise =
+         widget.rises &&
+         widget.phase == ButtonPhase.ready &&
+@@ -272,12 +305,12 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+     }
+   }
+ 
+-  bool get _acts =>
+-      (widget.phase == ButtonPhase.ready && !widget.busy) ||
++  bool get _acts => !widget.held &&
++      ((widget.phase == ButtonPhase.ready && !widget.busy) ||
+       widget.phase == ButtonPhase.quiet ||
+-      widget.phase == ButtonPhase.on;
++      widget.phase == ButtonPhase.on);
+ 
+-  VoidCallback? get _onTap => switch (widget.phase) {
++  VoidCallback? get _onTap => widget.held ? null : switch (widget.phase) {
+     ButtonPhase.ready => widget.busy ? null : widget.onPressed,
+     ButtonPhase.quiet || ButtonPhase.on => widget.onPressed,
+     ButtonPhase.locked => widget.onLockedTap,
+@@ -285,6 +318,29 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+   };
+ 
+   Widget _label(TextStyle style) {
++    final room = widget.roomFor;
++    if (room == null) return _bareLabel(style);
++    return Stack(
++      alignment: Alignment.center,
++      children: [
++        Visibility(
++          visible: false,
++          maintainSize: true,
++          maintainAnimation: true,
++          maintainState: true,
++          child: FitWords(
++            room,
++            textAlign: TextAlign.center,
++            maxLines: 2,
++            style: style,
++          ),
++        ),
++        _bareLabel(style),
++      ],
++    );
++  }
++
++  Widget _bareLabel(TextStyle style) {
+     final label = widget.label;
+     Widget words(String text) =>
+         FitWords(text, textAlign: TextAlign.center, maxLines: 2, style: style);
+@@ -381,13 +437,14 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+       enabled: _acts,
+       label: widget.label,
+       hint: widget.reason,
+-      value: widget.busy ? SpokenCopy.working : widget.detail,
++      value: widget.busy || widget.held ? SpokenCopy.working : widget.detail,
+       // The words are this node's own, and so is the tap (the ink's tap is
+       // left out with its words): a screen reader can press it.
+       onTap: _onTap,
+       excludeSemantics: true,
+       child: Pressable(
+         enabled: widget.phase != ButtonPhase.done,
++        held: widget.held,
+         builder: (context, press, _) {
+           final duration = Motion.within(context, _duration);
+           final body = _paper(
+@@ -399,6 +456,9 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+               type: MaterialType.transparency,
+               child: InkWell(
+                 onTap: _onTap,
++                onTapDown: _landing
++                    ? (_) => setState(() => _landing = false)
++                    : null,
+                 focusColor: onPaper ? Colors.transparent : null,
+                 hoverColor: onPaper ? Colors.transparent : null,
+                 onFocusChange: (value) => setState(() => _focused = value),
+@@ -494,7 +554,13 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+                       rest: decorated(down),
+                       down: decorated(true),
+                       duration: duration,
+-                      child: body,
++                      child: widget.phase == ButtonPhase.on
++                          ? PressFade(
++                              press: press,
++                              to: _landing ? 1 : 0.6,
++                              child: body,
++                            )
++                          : body,
+                     ),
+                   ),
+           );
+@@ -561,7 +627,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
+       ? child
+       : PaperPiece(
+           part: part,
+-          id: widget.label,
++          id: widget.paperId ?? widget.label,
+           pressed: pressed,
+           press: press,
+           lifted: _focused && !pressed,
+diff --git a/frontend/lib/features/game/presentation/shell/pending_names.dart b/frontend/lib/features/game/presentation/shell/pending_names.dart
+index 3958aa94f..f41fb69c7 100644
+--- a/frontend/lib/features/game/presentation/shell/pending_names.dart
++++ b/frontend/lib/features/game/presentation/shell/pending_names.dart
+@@ -32,7 +32,15 @@ import '../../domain/game_me.dart';
+ /// the first frame of the stage to the last and nothing on the screen moves
+ /// as seals turn.
+ class PendingNames extends StatefulWidget {
+-  const PendingNames(this.me, {super.key, this.always = false});
++  const PendingNames(
++    this.me, {
++    super.key,
++    this.always = false,
++    this.settled = false,
++  });
++
++  /// SKETCH (version 2): this phone's own seal lies flat, waiting for its wax.
++  final bool settled;
+ 
+   final GameMe me;
+ 
+@@ -130,7 +138,11 @@ class _PendingNamesState extends State<PendingNames> {
+                 child: PlayerSeal(
+                   name: seat.name,
+                   token: seat.token,
+-                  state: PendingNames.stateOf(me, seat.id),
++                  state: widget.settled &&
++                          seat.id == me.playerId &&
++                          PendingNames.stateOf(me, seat.id) == TagState.pending
++                      ? TagState.plain
++                      : PendingNames.stateOf(me, seat.id),
+                   onTap: () => _tap(seat.id),
+                 ),
+               ),
+diff --git a/frontend/lib/features/game/presentation/shell/sketch_sent.dart b/frontend/lib/features/game/presentation/shell/sketch_sent.dart
+new file mode 100644
+index 000000000..6c02a8485
+--- /dev/null
++++ b/frontend/lib/features/game/presentation/shell/sketch_sent.dart
+@@ -0,0 +1,64 @@
++// SKETCH ONLY. What a screen may say of this phone's last tap.
++import '../../data/stage_requests.dart';
++import '../../domain/game_me.dart';
++import '../live_game.dart';
++
++enum SentLook { today, one, two }
++
++SentLook sentLook = SentLook.one;
++
++enum TapAt { settled, sending, lost }
++
++bool _counted(GameMe server) {
++  final pending = server.progress?.pending;
++  return pending != null && !pending.contains(server.playerId);
++}
++
++({GameMe me, TapAt at}) readySent(LiveGame game) {
++  final server = game.server;
++  final item = game.outbox.shown(OutboxLane.ready);
++  final request = item?.request;
++  if (sentLook == SentLook.today ||
++      item == null ||
++      item.key != laneKey(OutboxLane.ready, server) ||
++      request is! ReadyRequest) {
++    return (me: game.me, at: TapAt.settled);
++  }
++  final has = server.ready ?? false;
++  if (item.leg == Leg.confirming ||
++      has == request.ready ||
++      _counted(server) == request.ready && server.progress?.pending != null) {
++    return (me: game.me, at: TapAt.settled);
++  }
++  return (
++    me: game.me.withReady(has),
++    at: item.leg == Leg.unsent ? TapAt.lost : TapAt.sending,
++  );
++}
++
++({GameMe me, TapAt at, VoteChoice? tried}) voteSent(LiveGame game) {
++  final server = game.server;
++  final item = game.outbox.shown(OutboxLane.vote);
++  final request = item?.request;
++  if (sentLook == SentLook.today ||
++      item == null ||
++      item.key != laneKey(OutboxLane.vote, server) ||
++      request is! VoteRequest ||
++      !request.lock) {
++    return (me: game.me, at: TapAt.settled, tried: null);
++  }
++  final had = server.myVote;
++  final tried = MyVote.local(request.targetId, locked: false).choice;
++  if (item.leg == Leg.confirming ||
++      (had != null && had.locked && had.choice == tried)) {
++    return (me: game.me, at: TapAt.settled, tried: null);
++  }
++  final given = had != null && had.locked;
++  return (
++    me: game.me.withVote(
++      given ? had : MyVote.local(request.targetId, locked: false),
++    ),
++    at: item.leg == Leg.unsent ? TapAt.lost : TapAt.sending,
++    tried: tried,
++  );
++}
+diff --git a/frontend/lib/features/game/presentation/shell/tag_shelf.dart b/frontend/lib/features/game/presentation/shell/tag_shelf.dart
+index 340bdffc1..dd5f55dd9 100644
+--- a/frontend/lib/features/game/presentation/shell/tag_shelf.dart
++++ b/frontend/lib/features/game/presentation/shell/tag_shelf.dart
+@@ -10,7 +10,14 @@ import 'pending_names.dart';
+ /// table's seals take, so the card is one size all through the stage and
+ /// nothing moves as seals turn.
+ class TagShelf extends StatelessWidget {
+-  const TagShelf(this.me, {super.key, required this.button});
++  const TagShelf(
++    this.me, {
++    super.key,
++    required this.button,
++    this.settled = false,
++  });
++
++  final bool settled;
+ 
+   final GameMe me;
+   final Widget button;
+@@ -26,6 +33,6 @@ class TagShelf extends StatelessWidget {
+     mainAxisSize: MainAxisSize.min,
+     crossAxisAlignment: CrossAxisAlignment.stretch,
+     spacing: overButton,
+-    children: [PendingNames(me), button],
++    children: [PendingNames(me, settled: settled), button],
+   );
+ }
+diff --git a/frontend/lib/features/game/presentation/shell/talk_screen.dart b/frontend/lib/features/game/presentation/shell/talk_screen.dart
+index bd33fe364..21e772ec9 100644
+--- a/frontend/lib/features/game/presentation/shell/talk_screen.dart
++++ b/frontend/lib/features/game/presentation/shell/talk_screen.dart
+@@ -26,6 +26,7 @@ import '../../domain/game_me.dart';
+ import '../live_game.dart';
+ import '../stage_seconds.dart';
+ import 'pending_names.dart';
++import 'sketch_sent.dart';
+ import 'talk_square.dart';
+ 
+ /// 08 Talk, wired to the server: [TalkView] fed from `/me/` (with this
+@@ -51,20 +52,34 @@ class _TalkScreenState extends ConsumerState<TalkScreen> {
+   LiveGameNotifier get _notifier =>
+       ref.read(liveGameProvider(widget.gameId).notifier);
+ 
++  var _trying = false;
++
++  Future<void> _tryAgain() async {
++    setState(() => _trying = true);
++    await _notifier.retry(OutboxLane.ready);
++    if (mounted) setState(() => _trying = false);
++  }
++
+   @override
+   Widget build(BuildContext context) {
+-    final me = widget.game.me;
++    final (:me, :at) = readySent(widget.game);
++    final on = me.ready ?? false;
++    final lost = at == TapAt.lost;
+     return TalkView(
+       me: me,
++      held: at == TapAt.sending || _trying,
++      again: !on && (lost || (_trying && at != TapAt.settled)),
+       clock: stageCountdown(
+         _notifier,
+         deadline: me.deadline,
+         startedAt: me.stageStartedAt,
+       ),
+       // A toggle; taps in a row go out in order, the latest last.
+-      onReady: () => unawaited(_notifier.setReady(!(me.ready ?? false))),
++      onReady: () =>
++          unawaited(lost ? _tryAgain() : _notifier.setReady(!on)),
+       onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
+-      notSent: widget.game.unsent.contains(OutboxLane.ready),
++      notSent: sentLook == SentLook.today &&
++          widget.game.unsent.contains(OutboxLane.ready),
+       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.ready)),
+     );
+   }
+@@ -95,8 +110,13 @@ class TalkView extends ConsumerStatefulWidget {
+     this.onMyNightSeen,
+     this.notSent = false,
+     this.onTryAgain,
++    this.held = false,
++    this.again = false,
+   });
+ 
++  final bool held;
++  final bool again;
++
+   final GameMe me;
+ 
+   /// What the clock counts down; null: the talk has no deadline (no number).
+@@ -292,13 +312,20 @@ class _TalkViewState extends ConsumerState<TalkView> {
+     final button = ready
+         ? PrimaryButton.on(
+             label: _label(me),
++            held: widget.held,
++            roomFor: sentLook == SentLook.today
++                ? null
++                : TalkCopy.readyToVote,
+             detail: count,
+             roomForDetail: !PendingNames.shows(me),
+             roomForMark: true,
+             onPressed: widget.onReady,
+           )
+         : PrimaryButton(
+-            label: _label(me),
++            label: widget.again ? BannerCopy.tryAgain : _label(me),
++            held: widget.held,
++            paperId: _label(me),
++            roomFor: _label(me),
+             detail: count,
+             roomForDetail: !PendingNames.shows(me),
+             roomForMark: true,
+@@ -312,7 +339,11 @@ class _TalkViewState extends ConsumerState<TalkView> {
+               onAction: widget.onTryAgain,
+             )
+           : null,
+-      tags: PendingNames(me, always: true),
++      tags: PendingNames(
++        me,
++        always: true,
++        settled: sentLook == SentLook.two && widget.held,
++      ),
+       action: button,
+     );
+   }
+diff --git a/frontend/lib/features/game/presentation/shell/vote_screen.dart b/frontend/lib/features/game/presentation/shell/vote_screen.dart
+index 2340ba2ff..e1d1ac921 100644
+--- a/frontend/lib/features/game/presentation/shell/vote_screen.dart
++++ b/frontend/lib/features/game/presentation/shell/vote_screen.dart
+@@ -27,6 +27,8 @@ import '../stage_seconds.dart';
+ import 'pending_names.dart';
+ import 'vote_rows.dart';
+ 
++import 'sketch_sent.dart';
++
+ export 'vote_rows.dart';
+ 
+ /// 09 Vote, wired to the server: [VoteView] fed from `/me/` (with this
+@@ -64,6 +66,14 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
+     return answered || (game.server.myVote?.locked ?? false);
+   }
+ 
++  var _trying = false;
++
++  Future<void> _tryAgain() async {
++    setState(() => _trying = true);
++    await _notifier.retry(OutboxLane.vote);
++    if (mounted) setState(() => _trying = false);
++  }
++
+   @override
+   Widget build(BuildContext context) {
+     // The first vote the server takes teaches the rows' nudge away (it can
+@@ -74,18 +84,27 @@ class _VoteScreenState extends ConsumerState<VoteScreen> {
+         ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
+       }
+     });
+-    final me = widget.game.me;
++    final (:me, :at, :tried) = voteSent(widget.game);
++    final trying = _trying && at != TapAt.settled;
+     return VoteView(
+       me: me,
++      held: at == TapAt.sending || trying,
++      tried: tried,
++      again: at == TapAt.lost || trying,
+       clock: stageCountdown(
+         _notifier,
+         deadline: me.deadline,
+         startedAt: me.stageStartedAt,
+       ),
+       onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
+-      onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
++      onLock: (choice) => unawaited(
++        at == TapAt.lost && choice == tried
++            ? _tryAgain()
++            : _notifier.lockVote(choice.playerId),
++      ),
+       accepts: () => _notifier.voteDeclined == null,
+-      notSent: widget.game.unsent.contains(OutboxLane.vote),
++      notSent: sentLook == SentLook.today &&
++          widget.game.unsent.contains(OutboxLane.vote),
+       onTryAgain: () => unawaited(_notifier.retry(OutboxLane.vote)),
+     );
+   }
+@@ -122,8 +141,15 @@ class VoteView extends StatefulWidget {
+     this.accepts = VoteRows.defaultAccepts,
+     this.notSent = false,
+     this.onTryAgain,
++    this.held = false,
++    this.again = false,
++    this.tried,
+   });
+ 
++  final bool held;
++  final bool again;
++  final VoteChoice? tried;
++
+   final GameMe me;
+ 
+   /// What the clock counts down; null: the vote has no deadline (no number).
+@@ -174,11 +200,12 @@ class _VoteViewState extends State<VoteView> {
+ 
+   void _picked(VoteChoice choice) {
+     final vote = widget.me.myVote;
+-    if (vote == null || !vote.locked) {
++    if (widget.held) return;
++    if (widget.tried == null && (vote == null || !vote.locked)) {
+       widget.onPick(choice);
+       return;
+     }
+-    setState(() => _changing = choice == vote.choice ? null : choice);
++    setState(() => _changing = choice == vote?.choice ? null : choice);
+   }
+ 
+   @override
+@@ -229,7 +256,12 @@ class _VoteViewState extends State<VoteView> {
+                     onAction: widget.onTryAgain,
+                   )
+                 : null,
+-            tags: PendingNames.shows(me) ? PendingNames(me) : null,
++            tags: PendingNames.shows(me)
++                ? PendingNames(
++                    me,
++                    settled: sentLook == SentLook.two && widget.held,
++                  )
++                : null,
+             action: _plaque(count, others, pick, given),
+           ),
+         ),
+@@ -289,6 +321,15 @@ class _VoteViewState extends State<VoteView> {
+     if (given != null && (pick == null || pick == given)) {
+       return PrimaryButton.done(
+         label: count ?? VoteCopy.voted,
++        roomFor: sentLook == SentLook.today
++            ? null
++            : (given.playerId == null
++                  ? VoteCopy.voteFor.fill({'name': VoteCopy.noOneInLine})
++                  : VoteCopy.voteFor.fill({
++                      'name': others
++                          .firstWhere((s) => s.id == given.playerId)
++                          .name,
++                    })),
+         roomForDetail: !PendingNames.shows(widget.me),
+         roomForMark: true,
+       );
+@@ -306,10 +347,15 @@ class _VoteViewState extends State<VoteView> {
+         ? VoteCopy.noOneInLine
+         : others.firstWhere((s) => s.id == pick.playerId).name;
+     final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
++    final own = words.fill({'name': name});
++    final mine = pick == widget.tried;
+     // Under the frame (and [OpenDay]), where a knock is allowed.
+     return Builder(
+       builder: (context) => PrimaryButton(
+-        label: words.fill({'name': name}),
++        label: mine && widget.again ? BannerCopy.tryAgain : own,
++        paperId: own,
++        roomFor: own,
++        held: mine && widget.held,
+         detail: count,
+         roomForDetail: !PendingNames.shows(widget.me),
+         roomForMark: true,
+diff --git a/frontend/lib/features/game/presentation/shell/your_card_screen.dart b/frontend/lib/features/game/presentation/shell/your_card_screen.dart
+index 61eb27784..e3ef378d0 100644
+--- a/frontend/lib/features/game/presentation/shell/your_card_screen.dart
++++ b/frontend/lib/features/game/presentation/shell/your_card_screen.dart
+@@ -25,6 +25,7 @@ import '../../domain/game_me.dart';
+ import '../live_game.dart';
+ import '../stage_seconds.dart';
+ import 'pending_names.dart';
++import 'sketch_sent.dart';
+ import 'tag_shelf.dart';
+ 
+ /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
+@@ -79,6 +80,16 @@ class YourCardScreen extends ConsumerStatefulWidget {
+ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
+   final _replay = CueReplay();
+ 
++  /// SKETCH: "Try again" was tapped and has no answer yet.
++  var _trying = false;
++  var _at = TapAt.settled;
++
++  Future<void> _tryAgain() async {
++    setState(() => _trying = true);
++    await _notifier.retry(OutboxLane.ready);
++    if (mounted) setState(() => _trying = false);
++  }
++
+   /// The stage in which this phone held its card for a reveal that counts.
+   String? _revealedIn;
+ 
+@@ -128,9 +139,11 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
+   );
+ 
+   Widget _screen(BuildContext context) {
+-    final me = widget.game.me;
++    final (:me, :at) = readySent(widget.game);
++    _at = at;
+     final progress = me.progress;
+-    final unsent = widget.game.unsent.contains(OutboxLane.ready);
++    final unsent = sentLook == SentLook.today &&
++        widget.game.unsent.contains(OutboxLane.ready);
+     final tagged = PendingNames.shows(me);
+     return ScreenFrame(
+       ground: GroundKind.night,
+@@ -203,7 +216,13 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
+   );
+ 
+   /// The seals over the button ([TagShelf]).
+-  Widget _foot(GameMe me) => TagShelf(me, button: _button(me));
++  Widget _foot(GameMe me) => TagShelf(
++    me,
++    button: _button(me),
++    settled: sentLook == SentLook.two && _held,
++  );
++
++  bool get _held => _at == TapAt.sending || _trying;
+ 
+   /// The card the night board's "You" is carried from (`CardFlight`), face
+   /// down whatever is up as it goes.
+@@ -241,9 +260,14 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
+         size: ButtonSize.large,
+       );
+     }
++    final again = _at == TapAt.lost || (_trying && _at != TapAt.settled);
+     return PrimaryButton(
+-      label: CardCopy.ready,
+-      onPressed: () => unawaited(_notifier.setReady(true)),
++      label: again ? BannerCopy.tryAgain : CardCopy.ready,
++      paperId: CardCopy.ready,
++      held: _held,
++      onPressed: () => again
++          ? unawaited(_tryAgain())
++          : unawaited(_notifier.setReady(true)),
+       size: ButtonSize.large,
+     );
+   }
+diff --git a/frontend/test_screens/sent_sketch_test.dart b/frontend/test_screens/sent_sketch_test.dart
+new file mode 100644
+index 000000000..cb64dc6c6
+--- /dev/null
++++ b/frontend/test_screens/sent_sketch_test.dart
+@@ -0,0 +1,287 @@
++// SKETCH ONLY: the moments of a tap on its way, for a choice.
++import 'dart:convert';
++import 'dart:io';
++import 'dart:ui' as ui;
++
++import 'package:flutter/widgets.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:midnight_village/design_system/feel/press.dart';
++import 'package:midnight_village/design_system/primitives/face_down_card.dart';
++import 'package:midnight_village/design_system/primitives/player_seal.dart';
++import 'package:midnight_village/design_system/primitives/primary_button.dart';
++import 'package:midnight_village/design_system/teach/learned_store.dart';
++import 'package:midnight_village/features/game/presentation/shell/sketch_sent.dart';
++
++import '../test/helpers/component_sheet.dart' show holdDown;
++import '../test/helpers/finger.dart';
++import '../test/helpers/mock_http_client.dart';
++import '../test/helpers/sheet/sheet_data.dart' as sheet;
++import '../test/helpers/shell_setup.dart';
++
++const _out = String.fromEnvironment('LOOK_OUT', defaultValue: 'build/sent');
++const _only = String.fromEnvironment('SENT_ONLY');
++
++typedef _Json = Map<String, dynamic>;
++
++class _Case {
++  const _Case(this.id, this.me, {this.scale = 1, this.vote, this.takeBack = false});
++  final String id;
++  final _Json Function() me;
++  final double scale;
++  final String? vote;
++  final bool takeBack;
++  bool get card => id.startsWith('04');
++  String get end => vote == null ? '/ready/' : '/vote/';
++}
++
++final _cases = [
++  _Case('04', () => sheet.doneOnly(sheet.recordedMe('me_look_stage'), {'Ben', 'Dev'})),
++  _Case('08', () => sheet.doneOnly(sheet.recordedMe('me_discussion_choose_seer'), {'Ben', 'Dev'})),
++  _Case('09', () => sheet.doneOnly(sheet.recordedMe('me_voting_unpicked'), {'Ben', 'Dev'}), vote: 'Cleo'),
++  _Case('08ten', () => sheet.doneOnly(sheet.tenLong(sheet.recordedMe('me_discussion_choose_drunk')), {'Jo', 'Gus', 'Ida', 'Penelope'})),
++  _Case('08big', () => sheet.doneOnly(sheet.recordedMe('me_discussion_choose_seer'), {'Ben', 'Dev'}), scale: 1.6),
++  _Case('09long', () => sheet.doneOnly(sheet.tenLong(sheet.recordedMe('me_voting_unpicked')), {'Jo', 'Gus'}), vote: 'Rosalind Fairweather'),
++  _Case('08back', () {
++    final me = sheet.doneOnly(sheet.recordedMe('me_talk_ready'), {'Ana', 'Ben', 'Dev'});
++    return me;
++  }, takeBack: true),
++];
++
++_Json _copy(_Json me) => jsonDecode(jsonEncode(me)) as _Json;
++
++class _Phone {
++  _Phone(this.t, this.c, this.s, this.me);
++  final WidgetTester t;
++  final _Case c;
++  final ShellSetup s;
++  final _Json me;
++  late HeldReplies held;
++
++  Finder get button => find.byType(PrimaryButton).last;
++
++  static Future<_Phone> open(WidgetTester t, _Case c) async {
++    final me = c.me();
++    if (c.vote case final name?) {
++      me['my_vote'] = {
++        'target_player_id': (me['players'] as List).cast<_Json>().firstWhere(
++          (p) => p['display_name'] == name,
++        )['player_id'],
++        'locked': false,
++      };
++    }
++    if (c.scale != 1) t.platformDispatcher.textScaleFactorTestValue = c.scale;
++    final s = await ShellSetup.pump(
++      t,
++      me,
++      learned: Cue.values.toSet(),
++      textScale: c.scale,
++      clock: switch (me['deadline']) {
++        final String d => DateTime.parse(d).subtract(const Duration(seconds: 74)),
++        _ => null,
++      },
++      before: me['phase'] == 'discussion' ? (s) => s.answerNightResultsSeen() : null,
++    );
++    await s.settle(t);
++    final p = _Phone(t, c, s, me);
++    if (c.card) {
++      final hold = await holdDown(t, find.byType(FaceDownCard));
++      await hold.up();
++      await t.pump();
++      await p.go(600);
++    }
++    return p;
++  }
++
++  Future<void> go(int ms) async {
++    for (var at = 0; at < ms; at += 20) {
++      await t.pump(const Duration(milliseconds: 20));
++    }
++  }
++
++  /// The server's answer to the tap, held until released.
++  void arm() {
++    final after = _copy(me);
++    final mine = me['player_id'];
++    final progress = after['progress'] as _Json;
++    final pending = (progress['pending'] as List);
++    if (c.takeBack) {
++      pending.insert(0, mine);
++    } else {
++      pending.remove(mine);
++    }
++    progress['done'] = (progress['needed'] as int) - pending.length;
++    final int? target = c.vote == null
++        ? null
++        : (me['players'] as List).cast<_Json>().firstWhere(
++                (p) => p['display_name'] == c.vote,
++              )['player_id']
++              as int;
++    if (c.vote == null) {
++      after['ready'] = !c.takeBack;
++    } else {
++      after['my_vote'] = {'target_player_id': target, 'locked': true};
++    }
++    s.answerMe(after);
++    final path = '/onuw/games/${s.gameId}${c.end}';
++    s.http.answer('POST', path, {
++      'status': c.vote == null ? 'ok' : 'submitted',
++      if (c.vote == null) 'ready': !c.takeBack,
++      if (c.vote != null) ...{'target_player_id': target, 'locked': true},
++      'progress': progress,
++    });
++    held = s.http.hold(method: 'POST', path: path);
++  }
++
++  Future<ui.Image> image() => captureImage(t.binding.rootElement!);
++
++  Future<void> shot(String name) async {
++    await _loadImages(t);
++    if (!name.startsWith('film')) {
++      await t.pump();
++      await go(100);
++    }
++    final png = await t.runAsync(() async {
++      final i = await image();
++      final b = await i.toByteData(format: ui.ImageByteFormat.png);
++      i.dispose();
++      return b!.buffer.asUint8List();
++    });
++    File('$_out/$name.png')
++      ..parent.createSync(recursive: true)
++      ..writeAsBytesSync(png!);
++    rects(name);
++  }
++
++  void rects(String name) {
++    String r(Rect r) =>
++        '${r.left.toStringAsFixed(1)},${r.top.toStringAsFixed(1)} '
++        '${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)}';
++    // ignore: avoid_print
++    print(
++      'RECT $name button ${r(t.getRect(button))} '
++      'seal ${r(t.getRect(find.byType(PlayerSeal).first))}',
++    );
++  }
++}
++
++void main() {
++  void phone(WidgetTester t, double ratio) {
++    t.view.physicalSize = Size(360 * ratio, 780 * ratio);
++    t.view.devicePixelRatio = ratio;
++    addTearDown(t.view.reset);
++    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
++    WidgetsApp.debugAllowBannerOverride = false;
++    addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
++    addTearDown(() => sentLook = SentLook.one);
++  }
++
++  Future<void> shown(Future<void> Function() body) async {
++    debugDisableShadows = false;
++    try {
++      await body();
++    } finally {
++      debugDisableShadows = true;
++    }
++  }
++
++  for (final c in _cases) {
++    if (_only.isNotEmpty && !_only.split(',').contains(c.id)) continue;
++    for (final look in SentLook.values) {
++      testWidgets('${c.id} ${look.name}', (t) async {
++        phone(t, 3);
++        sentLook = look;
++        await shown(() async {
++          final p = await _Phone.open(t, c);
++          if (look == SentLook.one) await p.shot('${c.id}-before');
++          if (look != SentLook.today) {
++            p.arm();
++            await pressLikeAFinger(t, p.button);
++            await p.go(400);
++            await p.shot('${c.id}-${look.name}-sending');
++            p.held.releaseAll();
++            await p.go(700);
++            if (look == SentLook.one) await p.shot('${c.id}-${look.name}-landed');
++          }
++        });
++      });
++      if (look == SentLook.two) continue;
++      testWidgets('${c.id} ${look.name} lost', (t) async {
++        phone(t, 3);
++        sentLook = look;
++        await shown(() async {
++          final p = await _Phone.open(t, c);
++          p.s.failPost(c.end);
++          await pressLikeAFinger(t, p.button);
++          await p.go(700);
++          await p.shot('${c.id}-${look.name}-lost');
++          if (look == SentLook.one && !c.takeBack) {
++            p.arm();
++            p.s.answerMe(p.me);
++            await pressLikeAFinger(t, p.button);
++            await p.go(400);
++            await p.shot('${c.id}-${look.name}-again');
++            p.held.releaseAll();
++            await p.go(700);
++          }
++        });
++      });
++    }
++  }
++
++  // Every 20 ms of a 0.7 s trip: the finger lands at 0, lifts at 80.
++  for (final c in _cases.take(3)) {
++    if (_only.isNotEmpty && !_only.split(',').contains('film')) continue;
++    for (final look in [SentLook.one, SentLook.two]) {
++      testWidgets('film ${c.id} ${look.name}', (t) async {
++        phone(t, 2);
++        sentLook = look;
++        await shown(() async {
++          final p = await _Phone.open(t, c);
++          p.arm();
++          await _loadImages(t);
++          final finger = await t.startGesture(t.getCenter(p.button));
++          for (var at = 0; at <= 1200; at += 20) {
++            if (at == 80) await finger.up();
++            if (at == 700) p.held.releaseAll();
++            t.binding.scheduleFrame();
++            await t.pump(Duration(milliseconds: at == 0 ? 16 : 20));
++            await p.shot('film/${c.id}-${look.name}-${'$at'.padLeft(4, '0')}');
++            if (at <= 200 || (at >= 680 && at <= 900)) {
++              final press = t
++                  .widgetList<PressLayer>(
++                    find.descendant(
++                      of: p.button,
++                      matching: find.byType(PressLayer),
++                    ),
++                  )
++                  .first
++                  .press
++                  .value;
++              // ignore: avoid_print
++              print('PRESS ${c.id} ${look.name} $at ${press.toStringAsFixed(3)}');
++            }
++          }
++        });
++      });
++    }
++  }
++}
++
++Future<void> _loadImages(WidgetTester tester) async {
++  final images = [
++    for (final element in find.byType(Image).evaluate())
++      ((element.widget as Image).image, element),
++    for (final element in find.byType(DecoratedBox).evaluate())
++      if ((element.widget as DecoratedBox).decoration case BoxDecoration(
++        image: final image?,
++      ))
++        (image.image, element),
++  ];
++  if (images.isEmpty) return;
++  await tester.runAsync(
++    () => Future.wait([
++      for (final (provider, context) in images)
++        precacheImage(provider, context),
++    ]),
++  );
++}

@@ -1,0 +1,365 @@
+diff --git a/frontend/lib/design_system/primitives/name_tag.dart b/frontend/lib/design_system/primitives/name_tag.dart
+index 49b2d793e..32e315811 100644
+--- a/frontend/lib/design_system/primitives/name_tag.dart
++++ b/frontend/lib/design_system/primitives/name_tag.dart
+@@ -15,6 +15,8 @@ import 'paper_piece.dart';
+ import 'you_seal.dart';
+ import 'you_tag.dart';
+ 
++const kYou = String.fromEnvironment('YOU');
++
+ /// Where a player is in a stage the table waits on (04, 08, 09).
+ enum TagState {
+   /// No stage waits, or the server did not say who is done.
+@@ -102,7 +104,7 @@ class NameTag extends StatelessWidget {
+   }
+ 
+   /// How wide a tag for [name] is, in any state, on [skin].
+-  static double widthOf(Skin skin, String name, {required double size}) {
++  static double widthOf(Skin skin, String name, {required double size, bool you = false}) {
+     final type = skin.typography;
+     final words = _across(name, _at(type.name, size));
+     final waiting =
+@@ -114,7 +116,7 @@ class NameTag extends StatelessWidget {
+         size * (_start + _gap + _start) +
+         words +
+         _across(CommonCopy.left, _at(type.tag, _wordSize(size)));
+-    return math.max(waiting, left).ceilToDouble() + 1;
++    return math.max(waiting + (you && kYou == '1' ? _across('you', _at(type.tag, _wordSize(size))) + size * .4 : 0), left).ceilToDouble() + 1;
+   }
+ 
+   /// The room before the name, a sigil's or "You"'s: the same on every tag.
+@@ -159,7 +161,7 @@ class NameTag extends StatelessWidget {
+         : PaperPiece.inkOf(context, PaperPart.scrap);
+     final duration = Motion.within(context, Motion.settle);
+     final content = SizedBox(
+-      width: widthOf(skin, name, size: size),
++      width: widthOf(skin, name, size: size, you: you),
+       height: heightOf(size),
+       child: Padding(
+         padding: EdgeInsets.only(
+@@ -171,15 +173,23 @@ class NameTag extends StatelessWidget {
+             if (!gone)
+               SizedBox(
+                 width: _headOf(skin, size),
+-                child: you ? _youOf(skin, ink) : _sigilOf(context, ink),
++                child: you && kYou.isEmpty ? _youOf(skin, ink) : _sigilOf(context, ink),
+               ),
+             if (!gone) SizedBox(width: size * _gap),
+-            Text(
+-              name,
+-              maxLines: 1,
+-              softWrap: false,
+-              style: _at(skin.typography.name, size).copyWith(color: ink),
++            CustomPaint(
++              painter: you && kYou == '2' ? _Stroke(ink) : null,
++              child: Text(
++                name,
++                maxLines: 1,
++                softWrap: false,
++                style: _at(skin.typography.name, size).copyWith(color: ink),
++              ),
+             ),
++            if (you && kYou == '1') ...[
++              SizedBox(width: size * .4),
++              Text('you', maxLines: 1, softWrap: false,
++                style: _at(skin.typography.tag, _wordSize(size)).copyWith(color: ink)),
++            ],
+             Expanded(child: _endOf(skin, ink, duration)),
+           ],
+         ),
+@@ -193,7 +203,7 @@ class NameTag extends StatelessWidget {
+       child: MediaQuery.withNoTextScaling(
+         child: !paper
+             ? content
+-            : PaperPiece(
++            : _mine(context, skin, PaperPiece(
+                 // Torn off in one frame: bone never fades through grey.
+                 key: ValueKey(gone),
+                 part: PaperPart.scrap,
+@@ -209,11 +219,42 @@ class NameTag extends StatelessWidget {
+                 lifted: state == TagState.pending,
+                 duration: duration,
+                 child: content,
+-              ),
++              )),
+       ),
+     );
+   }
+ 
++  Widget _mine(BuildContext context, Skin skin, Widget paper) {
++    if (!you || (kYou != '3' && kYou != '4')) return paper;
++    final word = _at(skin.typography.tag, math.max(11, size * .6));
++    return Stack(
++      clipBehavior: Clip.none,
++      children: [
++        if (kYou == '3')
++          Positioned(
++            left: -3, top: -3, right: -3, bottom: -3,
++            child: PaperPiece(
++              part: PaperPart.scrap, id: name, level: true, flat: true,
++              fill: const Color(0xffe3a13a), child: const SizedBox.expand()),
++          ),
++        paper,
++        Positioned(
++          left: size * _start - size * .15,
++          width: size * _sigil + size * .3,
++          bottom: -size * .42,
++          child: Center(
++            child: Container(
++              color: const Color(0xff14172f),
++              padding: EdgeInsets.symmetric(horizontal: size * .22, vertical: size * .04),
++              child: Text(NightCopy.you, maxLines: 1, softWrap: false,
++                style: word.copyWith(color: const Color(0xfff6efdc), height: 1.1)),
++            ),
++          ),
++        ),
++      ],
++    );
++  }
++
+   /// The tag's end: the hourglass, fading as its player finishes, or "Left".
+   Widget _endOf(Skin skin, Color ink, Duration duration) => Align(
+     alignment: Alignment.centerRight,
+@@ -268,3 +309,25 @@ class NameTag extends StatelessWidget {
+     );
+   }
+ }
++
++class _Stroke extends CustomPainter {
++  _Stroke(this.ink);
++  final Color ink;
++  @override
++  void paint(Canvas canvas, Size size) {
++    final h = size.height;
++    final y = h * .97;
++    canvas.drawPath(
++      Path()
++        ..moveTo(-h * .05, y)
++        ..quadraticBezierTo(size.width * .5, y - h * .07, size.width + h * .08, y - h * .03)
++        ..lineTo(size.width + h * .02, y + h * .05)
++        ..quadraticBezierTo(size.width * .5, y + h * .03, 0, y + h * .1)
++        ..close(),
++      Paint()..color = ink,
++    );
++  }
++
++  @override
++  bool shouldRepaint(_Stroke old) => old.ink != ink;
++}
+diff --git a/frontend/lib/features/game/presentation/shell/center_three.dart b/frontend/lib/features/game/presentation/shell/center_three.dart
+new file mode 100644
+index 000000000..bdfdf89cb
+--- /dev/null
++++ b/frontend/lib/features/game/presentation/shell/center_three.dart
+@@ -0,0 +1,101 @@
++import 'package:flutter/widgets.dart';
++import '../../../../design_system/layout/space.dart';
++import '../../../../design_system/primitives/art_picture.dart';
++import '../../../../design_system/skin/card_back_scope.dart';
++import '../../../../design_system/skin/skin.dart';
++
++const kCenter = String.fromEnvironment('CENTER');
++const kCenterWords = String.fromEnvironment(
++  'CENTER_WORDS',
++  defaultValue: '3 in the center',
++);
++
++/// A drawing: the three center cards on 08.
++class CenterThree extends StatelessWidget {
++  const CenterThree({super.key, required this.tag, required this.width});
++  final double tag;
++  final double width;
++
++  static double heightOf(double tag) => switch (kCenter) {
++    'A' => (tag * 2.1).ceilToDouble(),
++    'B' => (tag * 3.6).ceilToDouble(),
++    _ => 0,
++  };
++
++  @override
++  Widget build(BuildContext context) {
++    final tall = heightOf(tag);
++    final fan = kCenter == 'A';
++    final cardH = tall - 2;
++    final cardW = (cardH * .74).roundToDouble();
++    final step = fan ? cardW * .62 : cardW + 4;
++    final style = context.skin.typography.name.copyWith(
++      fontSize: tag,
++      color: context.skin.paper.paper,
++    );
++    return SizedBox(
++      width: width,
++      height: tall,
++      child: FittedBox(
++        fit: BoxFit.scaleDown,
++        child: Row(
++          mainAxisSize: MainAxisSize.min,
++          children: [
++            SizedBox(
++              width: cardW + 2 * step,
++              height: cardH,
++              child: Stack(
++                clipBehavior: Clip.none,
++                children: [
++                  for (var i = 0; i < 3; i++)
++                    Positioned(
++                      left: i * step,
++                      top: 0,
++                      child: _Back(size: Size(cardW, cardH)),
++                    ),
++                ],
++              ),
++            ),
++            const SizedBox(width: Space.sm),
++            Text(
++              kCenterWords,
++              style: style,
++              textScaler: TextScaler.noScaling,
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++class _Back extends StatelessWidget {
++  const _Back({required this.size});
++  final Size size;
++  @override
++  Widget build(BuildContext context) {
++    final radius = BorderRadius.circular(size.width * .07);
++    return DecoratedBox(
++      decoration: BoxDecoration(
++        color: context.skin.paper.paper,
++        borderRadius: radius,
++        boxShadow: const [
++          BoxShadow(color: Color(0x99000010), blurRadius: 3, offset: Offset(1, 2)),
++        ],
++      ),
++      child: SizedBox.fromSize(
++        size: size,
++        child: Padding(
++          padding: EdgeInsets.all(size.height > 60 ? 2 : 1.5),
++          child: ClipRRect(
++            borderRadius: radius,
++            child: ArtPicture(
++              context.cardBack,
++              inset: CardBackScope.of(context).frameInset,
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/frontend/lib/features/game/presentation/shell/talk_screen.dart b/frontend/lib/features/game/presentation/shell/talk_screen.dart
+index 93dd27f02..1db0de409 100644
+--- a/frontend/lib/features/game/presentation/shell/talk_screen.dart
++++ b/frontend/lib/features/game/presentation/shell/talk_screen.dart
+@@ -27,6 +27,7 @@ import '../../../../design_system/teach/learned_store.dart';
+ import '../../domain/game_me.dart';
+ import '../live_game.dart';
+ import '../stage_seconds.dart';
++import 'center_three.dart';
+ import 'lane_tap.dart';
+ import 'talk_square.dart';
+ import 'waiting_tags.dart';
+@@ -173,6 +174,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
+   @override
+   Widget build(BuildContext context) {
+     final me = widget.me;
++    sketchYou = me.playerId;
+     final least = math.max(
+       context.skin.parts.squareLeastBoard,
+       [
+@@ -253,7 +255,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
+     final tags = _tagsPlanOf(context, me, Size(width, over(low: false)));
+     final portraits = SquareBoard.leastPortraitsOf(context, me.deck, width);
+     for (final low in [false, true]) {
+-      if (over(low: low) - _tagsGap - tags.height >= portraits) {
++      if (over(low: low) - _tagsGap - _tall(tags) >= portraits) {
+         return (low: low, tags: tags, deck: portraits);
+       }
+     }
+@@ -266,7 +268,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
+         width: width - 2 * _tagsGap,
+         room: left,
+       );
+-      if (smaller.height <= left) {
++      if (_tall(smaller) <= left) {
+         return (low: true, tags: smaller, deck: portraits);
+       }
+     }
+@@ -292,6 +294,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
+       BoardFrame.ends.horizontal;
+ 
+   /// The height the tags take at their smallest.
++  static double _tall(TagPlan plan) => kCenter.isEmpty ? plan.height
++      : plan.height + _tagsGap + CenterThree.heightOf(plan.size);
++
+   double _tagsLeastOf(BuildContext context, GameMe me) => _leastTags
+       .plan(
+         context,
+@@ -300,7 +305,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
+         width: _boardWidthOf(context) - 2 * _tagsGap,
+         room: 0,
+       )
+-      .height;
++      .height + CenterThree.heightOf(ReadingFloor.act) + _tagsGap;
+ 
+   /// The least room held My night takes: its slip whole, at the width it
+   /// has beside the night order, so scrolled to its end the slip is all in
+@@ -331,13 +336,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
+       final plan = layout.tags;
+       // The gap under the tags is what the whole deck leaves.
+       final under = clampDouble(
+-        box.maxHeight - _tagsGap - plan.height - layout.deck,
++        box.maxHeight - _tagsGap - _tall(plan) - layout.deck,
+         0,
+         Space.md,
+       );
+       final deck = Size(
+         box.maxWidth,
+-        box.maxHeight - _tagsGap - plan.height - under,
++        box.maxHeight - _tagsGap - _tall(plan) - under,
+       );
+       final rail = _railAtRest(context, me, deck);
+       if (_held) {
+@@ -363,10 +368,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
+                 : square,
+           ),
+           const SizedBox(height: _tagsGap),
++          if (kCenter == 'B') ...[CenterThree(tag: plan.size, width: box.maxWidth - 2 * _tagsGap), const SizedBox(height: _tagsGap)],
+           ChangePart(
+             name: ScreenPart.tag,
+             child: BoardTags(me: me, plan: plan),
+           ),
++          if (kCenter == 'A') ...[const SizedBox(height: _tagsGap), CenterThree(tag: plan.size, width: box.maxWidth - 2 * _tagsGap)],
+           SizedBox(height: under),
+         ],
+       );
+diff --git a/frontend/lib/features/game/presentation/shell/waiting_tags.dart b/frontend/lib/features/game/presentation/shell/waiting_tags.dart
+index 5666a2abf..5e4704923 100644
+--- a/frontend/lib/features/game/presentation/shell/waiting_tags.dart
++++ b/frontend/lib/features/game/presentation/shell/waiting_tags.dart
+@@ -13,6 +13,9 @@ import '../../domain/game_me.dart';
+ /// on every phone, from `/me/`'s `progress`, kept current by the `progress`
+ /// event. It says nothing of what anyone chose. A practice player is done at
+ /// once (the server plays them).
++/// Sketch only: whose phone.
++int? sketchYou;
++
+ abstract final class Waiting {
+   /// Where the player in [seat] is; plain when the server did not say who is
+   /// done.
+@@ -46,7 +49,7 @@ class TagPlan {
+     TagPlan at(double size) {
+       final widths = {
+         for (final seat in seats)
+-          seat.id: NameTag.widthOf(skin, seat.name, size: size),
++          seat.id: NameTag.widthOf(skin, seat.name, size: size, you: seat.id == sketchYou),
+       };
+       return TagPlan._(size, _evenly(seats, widths, size, width), widths);
+     }
