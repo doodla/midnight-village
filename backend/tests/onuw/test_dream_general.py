@@ -747,7 +747,11 @@ def test_an_evening_with_real_phones(
     seed, settings, django_capture_on_commit_callbacks
 ):
     settings.ONUW_ALLOW_UNTIMED_NIGHT = False
-    with recording(django_capture_on_commit_callbacks) as run:
+    with (
+        recording(django_capture_on_commit_callbacks) as run,
+        # the recorder's half hour is for its samples; these games count on the real one
+        override_settings(ONUW_PRESENCE_STALE_SECONDS=STALE),
+    ):
         evening = Evening(
             run.recorder,
             run.clock,
