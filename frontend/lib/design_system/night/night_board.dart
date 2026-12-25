@@ -36,12 +36,13 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
-import 'night_card.dart';
+import 'night_card_link.dart';
 import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
 
 part 'night_board_button.dart';
+part 'night_board_keep.dart';
 part 'night_board_pieces.dart';
 
 /// The night (06), sections 3, 7 and 8 of the first-time play spec.
@@ -212,7 +213,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   var _taps = 0;
 
   /// A tap or Choose was made here this turn: the picks are this board's.
-  var _touched = false;
+  var _picked = false;
 
   /// Choose was pressed here this turn, its result still to come.
   var _awaiting = false;
@@ -251,10 +252,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
-  /// A sleeper, or who has chosen, looks at their own card after a tap on it
-  /// (a sleeper's button does it too):
-  /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
-  /// finger resting on it keeps it. It keeps no board up, and nobody waits
+  /// A sleeper, or who has chosen, looks at their own card after a tap on it (a
+  /// sleeper's button does it too): it covers by itself once it was read
+  /// ([ReadingTime]) or at a tap; a finger resting on it keeps it. Nobody waits
   /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
@@ -270,7 +270,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    if (!shown) _putAway();
+    shown ? widget.link?.finger.opened() : _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
@@ -326,21 +326,21 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void initState() {
     super.initState();
     _picks = _given;
-    widget.link?.taken.addListener(_putAway);
+    widget.link?.taken.addListener(_handedOver);
   }
 
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
     if (widget.link != old.link) {
-      old.link?.taken.removeListener(_putAway);
-      widget.link?.taken.addListener(_putAway);
+      old.link?.taken.removeListener(_handedOver);
+      widget.link?.taken.addListener(_handedOver);
     }
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
       _done = null;
       _picks = _given;
-      _looked = _touched = _awaiting = _heard = false;
+      _looked = _picked = _awaiting = _heard = false;
       // Her look's answer and her follow-up's turn come one after the other:
       // the new turn arms the board under the face she is reading.
       if (old.prompt.stage != widget.prompt.stage) _opened = false;
@@ -351,8 +351,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _covers?.cancel();
         _peeked = false;
         _opened = _heard = true;
+        widget.link?.finger.told();
         _awaiting = false;
-      } else if (!_touched && _counts) {
+      } else if (!_picked && _counts) {
         _picks = _given;
       }
     }
@@ -360,6 +361,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _covers?.cancel();
       _peeked = false;
       _opened = _heard = true;
+      widget.link?.finger.told();
       _awaiting = false;
     }
   }
@@ -388,7 +390,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         ? BoardKeep.open
         : _lifting
         ? BoardKeep.lifting
-        : _peeked
+        : _peeked || (_showing && widget.link?.finger.value != null)
         ? (coming ? BoardKeep.looksComing : BoardKeep.looks)
         : coming
         ? BoardKeep.coming
@@ -408,12 +410,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
     }
   }
 
-  void _fingerDown() {
+  void _fingerDown(PointerDownEvent event) {
+    _touches(event);
     if (_opened) _lifting = true;
     if (_peeked) _resting = true;
   }
 
-  void _fingerUp() {
+  void _fingerUp(PointerEvent event) {
+    _leaves(event);
     if (_lifting && mounted) setState(() => _lifting = false);
     if (_resting) {
       _resting = false;
@@ -423,7 +427,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void dispose() {
-    widget.link?.taken.removeListener(_putAway);
+    widget.link?.taken.removeListener(_handedOver);
     _covers?.cancel();
     _late?.cancel();
     _replay.dispose();
@@ -449,7 +453,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     if (listEquals(picks, _picks)) return;
     setState(() {
       _picks = picks;
-      _touched = true;
+      _picked = true;
     });
     widget.onPick?.call(widget.prompt.stage, picks);
   }
@@ -469,7 +473,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   Future<void> _send() async {
-    setState(() => _awaiting = _touched = true);
+    setState(() => _awaiting = _picked = true);
     final answer = await widget.onChoose(widget.prompt.stage, _picks);
     if (answer != ChooseAnswer.taken || !mounted) return;
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.nightChoose));
@@ -483,9 +487,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
       child: Builder(builder: _screen),
     );
     return Listener(
-      onPointerDown: (_) => _fingerDown(),
-      onPointerUp: (_) => _fingerUp(),
-      onPointerCancel: (_) => _fingerUp(),
+      onPointerDown: _fingerDown,
+      onPointerUp: _fingerUp,
+      onPointerCancel: _fingerUp,
       child: _withResult(board),
     );
   }
@@ -566,29 +570,4 @@ class _NightBoardState extends ConsumerState<NightBoard>
       },
     );
   }
-}
-
-/// What a night board has for its player past its turn's window.
-enum BoardKeep {
-  nothing,
-
-  /// Choose was pressed and its result has not come. The view of the window's
-  /// close brings it, or shows that there is none (a pass).
-  coming,
-
-  /// A card is open.
-  open,
-
-  /// The finger that put the card away is still down.
-  lifting,
-
-  /// The player looks at their own card after a tap: the board does not wait
-  /// for it, the talk takes it over.
-  looks,
-
-  /// The same, and [coming].
-  looksComing;
-
-  /// A card is up, for the talk to take over.
-  bool get shows => this == open || this == looks || this == looksComing;
 }
