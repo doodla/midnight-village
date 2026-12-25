@@ -125,7 +125,9 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     pulls = [p for p in every if p["state"] == "open"]
     ended = [p["number"] for p in every if p["head"]["sha"] == head]
     if not pulls and ended:
-        raise Doubt(f"#{ended[0]} had this commit and is closed. Fix: reopen it")
+        raise Doubt(
+            f"#{ended[0]} had this commit and is closed. Fix: reopen it (merged? it is in main)"
+        )
     if not pulls:
         raise NoPull("this branch has no open pull request")
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
