@@ -20,7 +20,7 @@ pytestmark = pytest.mark.integration
 
 # Between them: every copied role, every way to win, a Minion with no Werewolf, ties, a shot, nobody dead, votes given
 # or only picked, choices the server made.
-KEPT = (18, 32, 39, 102, 152, 159, 259, 263, 284, 316, 332, 336, 346, 355)
+KEPT = (2, 3, 22, 32, 164, 196, 224, 259, 265, 352, 355, 428, 570, 599)
 FIRST = int(os.environ.get("REFEREE_SEED", "1"))
 GAMES = int(os.environ.get("REFEREE_GAMES", "1"))
 CHOSEN = {"REFEREE_SEED", "REFEREE_GAMES"} & set(os.environ)
@@ -116,6 +116,7 @@ class Table:
             [card.capitalize() for card in self.center],
             seed=seed,
             night_wave_seconds=30,
+            night_doppelganger_window_seconds=10,
             discussion_seconds=60,
             voting_seconds=60,
         )
@@ -202,11 +203,15 @@ class Table:
         while (asked := self.who_is_asked(1)) and rng.random() < 0.88:
             ((seat, role),) = asked.items()
             looks.append(self.choose(seat, role))
+        if rules.DO in self.dealt + self.center:
+            self.same("her window lasts until its clock ends", self.window(), 1)
         self.close(1)
         asked = self.who_is_asked(2)
         for seat, role in rng.sample(sorted(asked.items()), len(asked)):
             if rng.random() < 0.88:
                 picks[seat] = self.choose(seat, role)
+        still_open = self.window() == 2
+        self.same("the night waits for a choice", still_open, len(picks) < len(asked))
         self.close(2)
         self.read_phones()
         return looks, picks
@@ -248,13 +253,16 @@ class Table:
         lean = [rng.randrange(self.size) for _ in range(rng.randint(1, 3))]
         giving = rng.choice([0, 0.5, 1])
         for i in rng.sample(range(self.size), self.size):
-            for _ in range(rng.choice([1, 1, 1, 2]) if rng.random() < 0.95 else 0):
-                if i in given:
+            for _ in range(rng.choice([1, 1, 1, 2, 3]) if rng.random() < 0.95 else 0):
+                if len(given) == self.size:
                     break
                 at = rng.choice([*lean, *lean, rng.randrange(self.size)])
                 at = rules.NO_ONE if at == i or rng.random() < 0.12 else at
                 target = None if at == rules.NO_ONE else self.ids[at]
-                body = {"target_player_id": target, "lock": rng.random() < giving}
+                body = {
+                    "target_player_id": target,
+                    "lock": i in given or rng.random() < giving,
+                }
                 answer = self.post(self.night.users[self.names[i]], "vote", body)
                 self.same(f"seat {i}'s vote is taken", answer.status_code, 200)
                 votes[i] = at
