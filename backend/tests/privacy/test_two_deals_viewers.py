@@ -241,6 +241,9 @@ NO_CARD = {
     "GET api/onuw/games/<str:game_id>/debug-state/": "DEBUG only: 403 on the live server",
     "POST api/onuw/games/<str:game_id>/debug-fire-timer/": "DEBUG only: 403 live",
     "POST api/lobbies/<code:code>/practice/": "refused once dealt; before, no card is",
+    # no game here knocks: tests/onuw/test_knock.py asks it with every pair of cards
+    "POST api/onuw/games/<str:game_id>/knock/": "whether it went out: from who is done",
+    "game.knock": "who is knocked: an id, the one the count already names",
     # sent when the host's phone drops, which no game here plays (core/host._announce)
     "lobby.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
     "game.host_changed": "who hosts now: an id, a name, why, from the lobby's seats",
@@ -253,6 +256,7 @@ AFTER_THE_END = {
     "POST api/lobbies/<code:code>/play-again/": "the table's next game",
     "POST api/onuw/lobbies/<code:code>/play-again/": "the table's next game",
     "POST api/lobbies/<code:code>/again/": "a mark on the end board",
+    "POST api/lobbies/<code:code>/take-off/": "the game is over: all is public",
     "game.vote_reveal": "the votes, at the reveal",
     "game.game_results": "the results",
     "game.play_again": "the table's next game",

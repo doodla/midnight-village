@@ -174,11 +174,9 @@ def register_connection(
         game, pr = _lock_game_and_player(game_id, user_id)
         if game is None or pr is None:
             return False
-        was_connected = presence.fresh_rows(game_id=game.id, user_id=user_id).exists()
-        # Stale rows of this player are dead sockets: drop them.
-        SocketPresence.objects.filter(game=game, user_id=user_id).exclude(
-            last_seen__gte=presence.cutoff()
-        ).delete()
+        was_connected = presence.sweep(
+            SocketPresence.objects.filter(game=game, user_id=user_id)
+        )
         SocketPresence.objects.update_or_create(
             channel_name=channel_name,
             defaults={
@@ -339,22 +337,21 @@ def unregister_connection(
         if game is None or pr is None:
             return False
         rows = SocketPresence.objects.filter(game=game, user_id=user_id)
-        if channel_name is not None:
-            rows = rows.filter(channel_name=channel_name)
-        else:
-            newest = rows.order_by("-connected_at", "-id").first()
-            rows = rows.filter(pk=newest.pk) if newest else rows.none()
-        if not rows.delete()[0]:
-            return False  # not counted (rejected, or already cleaned up)
-        left = SocketPresence.objects.filter(game=game, user_id=user_id)
-        age = presence.seconds_since_newest(left)
-        if age is not None and age <= presence.stale_seconds():
+        counted, age = presence.take_out(rows, channel_name)
+        if not counted:
+            return False  # rejected, or already cleaned up
+        if age is not None:
             presence.look_again("game", game.id, user_id, age)
             return False
-        left.delete()
         basics._cancel_after_commit(presence.check_key("game", game.id, user_id))
         _game_went_offline(game, pr, user_id)
         return True
+
+
+def forget_connection(channel_name: str) -> None:
+    """The socket of a player taken off the table closed: no drop to stamp or tell. Its
+    row went with the take-off, unless a beat wrote it again meanwhile."""
+    SocketPresence.objects.filter(channel_name=channel_name).delete()
 
 
 def refresh_connection(game_id: Any, user_id: int, channel_name: str) -> bool:
@@ -397,7 +394,7 @@ def check_game_presence(game_id: Any, user_id: int) -> bool:
         if game is None or pr is None:
             return False
         rows = SocketPresence.objects.filter(game=game, user_id=user_id)
-        age = presence.seconds_since_newest(rows)
+        age = min((row.age for row in presence.locked(rows)), default=None)
         if age is None:
             return False
         if age <= presence.stale_seconds():  # reconnected meanwhile

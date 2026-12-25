@@ -206,6 +206,9 @@ ORDINARY: dict[str, At] = {
     "/api/lobbies/<code>/": At(WAITING, {"settings": EVERY_SETTING, "asked": 5}),
     "/api/lobbies/<code>/join/": At(WAITING, {}),
     "/api/lobbies/<code>/leave/": At(WAITING, {}),
+    "/api/lobbies/<code>/take-off/": At(
+        WAITING, {"user_id": "<guest>", "joined_at": "<joined>"}
+    ),
     "/api/lobbies/<code>/rename/": At(WAITING, {"display_name": "Ann"}),
     "/api/lobbies/<code>/play-again/": At(Phase.RESULTS, {}),
     "/api/lobbies/<code>/again/": At(Phase.RESULTS, {"again": True}),
@@ -225,6 +228,9 @@ ORDINARY: dict[str, At] = {
     "/api/onuw/games/<game_id>/ready/": At(
         Phase.DISCUSSION, {"ready": True, "stage": "<stage>", "asked": 5}
     ),
+    "/api/onuw/games/<game_id>/knock/": At(
+        Phase.DISCUSSION, {"player_id": "<guest>", "stage": "<stage>"}
+    ),
     "/api/onuw/games/<game_id>/vote/": At(
         Phase.VOTING,
         {"target_player_id": "<guest>", "lock": True, "stage": "<stage>", "asked": 5},
@@ -237,6 +243,7 @@ ORDINARY: dict[str, At] = {
 NOT_FOR_THE_HOST = {
     "/api/lobbies/<code>/join/": 400,  # at the table already
     "/api/onuw/internal/sweep-timers/": 403,  # the platform's cron only
+    "/api/onuw/games/<game_id>/knock/": 409,  # the host is not ready itself
     "/api/onuw/games/<game_id>/debug-fire-timer/": 403,  # a DEBUG server only
 }
 
@@ -349,6 +356,8 @@ class Asked:
             **users,
             "stranger": User.objects.create_user(username="nw_stranger"),
         }
+        guest = lobby.players.get(user=self.users["guest"])
+        self.joined = guest.joined_at.isoformat()
         self.pieces = {"code": lobby.code, "game_id": str(game.id)}
 
     def path(self, route: str, **odd: str) -> str:
@@ -359,6 +368,7 @@ class Asked:
         known = {
             "<stage>": stage_token(self.game),
             "<guest>": self.users["guest"].id,
+            "<joined>": self.joined,
             "<refresh>": str(RefreshToken.for_user(self.users["host"])),
         }
         return {

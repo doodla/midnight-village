@@ -112,6 +112,45 @@ def check_params(scope: str, scope_id: Any, user_id: int) -> dict[str, Any]:
     return {"scope": scope, "scope_id": str(scope_id), "user_id": user_id}
 
 
+def locked(rows: Any) -> list[Any]:
+    """One user's socket rows, locked lowest id first, each with its ``age`` in seconds
+    (database clock). Who takes more than one takes them in this order: two that took
+    the same rows in opposite orders would each wait for the other. ``rows`` joins no
+    other table: its rows would be locked too."""
+    seen = rows.annotate(unseen=Now() - F("last_seen"))
+    taken = list(seen.order_by("pk").select_for_update())
+    for row in taken:
+        row.age = row.unseen.total_seconds()
+    return taken
+
+
+def sweep(rows: Any) -> bool:
+    """Delete the user's dead sockets; returns whether a live one is left."""
+    taken = locked(rows)
+    dead = [row.pk for row in taken if row.age > stale_seconds()]
+    if dead:
+        rows.filter(pk__in=dead).delete()
+    return len(dead) < len(taken)
+
+
+def take_out(rows: Any, channel_name: str | None) -> tuple[bool, float | None]:
+    """A socket closed: delete its row (with no name, the newest one's) and, when no
+    live one is left, the dead ones with it. Returns whether it had a row, and the age
+    of the newest live row left (None: the user has gone offline)."""
+    taken = locked(rows)
+    if channel_name is None:
+        newest = sorted(taken, key=lambda row: (row.connected_at, row.pk))
+        closed = newest[-1:]
+    else:
+        closed = [row for row in taken if row.channel_name == channel_name]
+    if not closed:
+        return False, None
+    live = [r.age for r in taken if r not in closed and r.age <= stale_seconds()]
+    gone = closed if live else taken
+    rows.filter(pk__in=[row.pk for row in gone]).delete()
+    return True, min(live, default=None)
+
+
 # ── Lobby sockets ───────────────────────────────────────────────────────────
 
 

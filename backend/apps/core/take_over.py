@@ -32,7 +32,7 @@ from django.utils import timezone
 from . import again, games, host, keeps_nothing, presence
 from .effects import send_after_commit
 from .lobbies import touch
-from .models import Lobby, LobbyMember, LobbySocket, User
+from .models import Lobby, LobbyMember, User
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def take_seat(lobby: Lobby, newcomer: User) -> int | None:
     if place + 1 < len(seats):
         later = min(later, (seats[place + 1].joined_at - seat.joined_at) / 2)
 
-    LobbySocket.objects.filter(lobby=lobby, user_id=old).delete()
+    host.forget_sockets(lobby, old)
     seat.user = newcomer
     seat.joined_at += later
     seat.disconnected_at = None

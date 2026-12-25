@@ -55,6 +55,7 @@ void main() {
   for (final (turn, first, last) in [
     (SkyTurn.nightfall, 1.0, 0.0),
     (SkyTurn.dawn, 0.0, 1.0),
+    (SkyTurn.evening, 0.0, 1.0),
   ]) {
     testWidgets('at the ${turn.name} the windows change one after another, in '
         'seat order, before the arriving screen stands over them', (
@@ -65,9 +66,13 @@ void main() {
       await _pump(tester, clock, turn);
       expect(_lights(tester), List.filled(5, first));
       final changed = <int>[];
-      final stands = turn == SkyTurn.dawn
-          ? Motion.dawnStand.inMilliseconds / Motion.dawn.inMilliseconds
-          : Motion.nightStand.inMilliseconds / Motion.nightfall.inMilliseconds;
+      final stands = switch (turn) {
+        SkyTurn.dawn =>
+          Motion.dawnStand.inMilliseconds / Motion.dawn.inMilliseconds,
+        SkyTurn.evening =>
+          Motion.homeStand.inMilliseconds / Motion.playAgain.inMilliseconds,
+        _ => Motion.nightStand.inMilliseconds / Motion.nightfall.inMilliseconds,
+      };
       for (var t = 0.0; t < stands; t += 0.005) {
         clock.value = t;
         for (final (seat, shown) in _lights(tester).indexed) {
@@ -77,6 +82,25 @@ void main() {
       expect(changed, [0, 1, 2, 3, 4]);
     });
   }
+
+  testWidgets('in the evening all ten windows are lit before the houses go, '
+      'and they go wholly: never two villages', (tester) async {
+    final clock = AnimationController(vsync: tester);
+    addTearDown(clock.dispose);
+    await _pump(tester, clock, SkyTurn.evening, friends: 10);
+    clock.value =
+        Motion.homeStand.inMilliseconds / Motion.playAgain.inMilliseconds;
+    expect(_lights(tester), List.filled(10, 1.0));
+    clock.value = Motion.fold.inMilliseconds / Motion.playAgain.inMilliseconds;
+    expect(_lights(tester), everyElement(lessThan(1)), reason: 'board falls');
+    clock.value = Motion.homesGo.begin;
+    expect(_lights(tester), List.filled(10, 1.0));
+    expect(_houses(tester), List.filled(10, 1.0));
+    clock.value = Motion.homesGo.end;
+    expect(_lights(tester), List.filled(10, 0.0));
+    expect(_houses(tester), List.filled(10, 0.0));
+    expect(_pictures('hill'), findsOneWidget);
+  });
 
   testWidgets('the houses are drawn whole through every change but the one '
       'they go out in', (tester) async {

@@ -21,7 +21,7 @@ Three phones: `d` the Doppelganger, `r` the Robber (also the host), `v` a Villag
 - The Doppelganger may resend her look once as if its answer was lost, then send her follow-up.
 - A given vote (or one for no one) may move until the reveal.
 
-Left out: other roles, the picks' meaning, card movements and the win; resends of anything but
+Left out: other roles, the picks' meaning, a `pick` (it moves no stage: `backend/tests/onuw/test_pick_races.py`), card movements and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
 backend's retries, the sweep, host handover, play again, more than one dropped phone (so not a whole
 table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`); the note that a drop is

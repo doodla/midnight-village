@@ -13,7 +13,7 @@ from apps.core.games import EndBoard, GameHooks
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
 from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
-from .models import Game, Phase, PlayerRole
+from .models import Game, Phase, PlayerRole, SocketPresence
 
 # What a lobby made with ``defaults: "v2"`` (the app's name for its starting set)
 # starts with: a look at the cards and the automatic Simple deck. It writes no timer
@@ -141,6 +141,13 @@ class OnuwHooks(GameHooks):
             for seat in seats
             if seat.user.username.startswith(username_prefix)
         }
+
+    def forget_sockets(self, lobby, user_id: int) -> list[str]:
+        its_games = Game.objects.filter(lobby=lobby)
+        rows = SocketPresence.objects.filter(game__in=its_games, user_id=user_id)
+        taken = presence.locked(rows)
+        rows.filter(pk__in=[row.pk for row in taken]).delete()
+        return [groups.game_group(row.game_id) for row in taken]
 
     def in_running_game(self, user_id: int, since: datetime) -> bool:
         return (

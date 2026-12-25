@@ -28,6 +28,7 @@ TidyStep = Callable[[], Awaitable[None]]
 AT_LENGTH = 32
 
 NO_SEAT = 4004
+TAKEN_OFF = 4010
 
 
 class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
@@ -52,6 +53,8 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
 
     _tidying: asyncio.Future[None] | None = None
     _heartbeat_task: asyncio.Future[None] | None = None
+    # The host took this player off the table: the end of this line is no drop.
+    _taken_off = False
 
     def tidy_steps(self) -> list[TidyStep]:
         """What undoes this connection, in order. Each step may find nothing to undo
@@ -125,6 +128,17 @@ class TolerantJsonWebsocketConsumer(AsyncJsonWebsocketConsumer):
             return
         if not await self._is_seated(event["lobby_code"], user.id):
             await self._end(NO_SEAT)
+
+    async def player_taken_off(self, event):
+        """The host took a player off the table (``apps.core.leaving``): their own lines
+        there close. One who has sat down again since keeps theirs."""
+        user = self.scope["user"]
+        if user.id != event["player_id"]:
+            return
+        if await self._is_seated(event["lobby_code"], user.id):
+            return
+        self._taken_off = True
+        await self._end(TAKEN_OFF)
 
     @database_sync_to_async
     def _is_seated(self, code: str, user_id: int) -> bool:
@@ -334,6 +348,7 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
         import logging
 
         from apps.core import host, presence, timers
+        from apps.core.models import Lobby
 
         try:
             beat = presence.lobby_beat(self.channel_name)
@@ -344,7 +359,8 @@ class LobbyConsumer(TolerantJsonWebsocketConsumer):
                 host.register_lobby_connection(
                     self.lobby_code, self.scope["user"].id, self.channel_name
                 )
-                self._rev, _status, _seated = self._read_table()
+                table = Lobby.objects.filter(code=self.lobby_code)
+                self._rev = table.values_list("rev", flat=True).first()
         except Exception:
             logging.getLogger(__name__).exception(
                 "Lobby presence heartbeat failed for %s", self.lobby_code
