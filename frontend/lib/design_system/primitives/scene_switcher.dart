@@ -176,6 +176,7 @@ class _SceneSwitcherState<T> extends State<SceneSwitcher<T>>
 
   @override
   void dispose() {
+    _foot.dispose();
     if (_run != null) Perf.recorder.moving(_moves, null);
     _run?.dispose();
     super.dispose();
@@ -402,7 +403,7 @@ class _Layer extends StatelessWidget {
           onPointerDown: onTouch == null
               ? null
               : (down) => FootGuard.dropped(down) ? null : onTouch!(),
-          onPointerUp: foot.lifted,
+          onPointerUp: (_) => foot.lifted(),
           child: FadeTransition(
             opacity: ink,
             alwaysIncludeSemantics: true,

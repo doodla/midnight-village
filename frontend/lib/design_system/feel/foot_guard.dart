@@ -1,4 +1,10 @@
-import 'dart:ui' show PlatformDispatcher, PointerChange, PointerDataPacket;
+import 'dart:ui'
+    show
+        FramePhase,
+        FrameTiming,
+        PlatformDispatcher,
+        PointerChange,
+        PointerDataPacket;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -28,30 +34,25 @@ class FootGuard {
   /// own way to the server and back.
   static const _answers = Duration(seconds: 2);
 
-  /// How late a finger may be heard and still count from when it landed: past
-  /// this the button answers, whatever a phone's clock says of the finger.
-  static const _hearsBy = Duration(seconds: 3);
-
   /// The feet on the screen now.
   var feet = 0;
 
   FootGuard() {
-    _Landed.listen();
+    _Fingers.listen();
+    SchedulerBinding.instance.addTimingsCallback(_drawn);
   }
+
+  void dispose() => SchedulerBinding.instance.removeTimingsCallback(_drawn);
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
   Stopwatch? _seen;
   Duration? _sleeps;
 
-  /// When the foot wakes, by the clock that stamps frames and fingers.
-  Duration? _wakes;
-
-  final _clock = _start();
-
-  /// What that clock is ahead of [_clock]. A stamp is never later than the
-  /// moment it is read, so the furthest seen is the nearest to the truth.
-  Duration? _ahead;
+  /// The arriving screen's first frame, and how long after it was built the
+  /// phone had it on the glass.
+  int? _frame;
+  var _glass = Duration.zero;
   var _arrivals = 0;
   static int? _dropped;
 
@@ -62,16 +63,7 @@ class FootGuard {
   void acted() => _acted = _start();
 
   /// A finger left the screen, wherever it was.
-  void lifted(PointerUpEvent event) {
-    _lifted = _start();
-    _read(event.timeStamp);
-  }
-
-  void _read(Duration stamp) {
-    final ahead = stamp - _clock.elapsed;
-    if (_ahead case final known? when known >= ahead) return;
-    _ahead = ahead;
-  }
+  void lifted() => _lifted = _start();
 
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
@@ -88,7 +80,8 @@ class FootGuard {
     final lifted = _lifted?.elapsed;
     _acted = null;
     _seen = null;
-    _wakes = null;
+    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    _glass = Duration.zero;
     final own = byHand ?? (acted != null && acted < _answers);
     _sleeps = switch (own) {
       false => Motion.footWakes,
@@ -96,28 +89,25 @@ class FootGuard {
         kDoubleTapTimeout - lifted,
       true => null,
     };
-    final sleeps = _sleeps;
-    if (sleeps == null) return;
-    _read(SchedulerBinding.instance.currentSystemFrameTimeStamp);
+    if (_sleeps == null) return;
     // However long its first frame takes to draw, its time starts after it.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (arrival != _arrivals) return;
-      _seen = _start();
-      _wakes = _clock.elapsed + _ahead! + sleeps;
+      if (arrival == _arrivals) _seen = _start();
     });
+  }
+
+  void _drawn(List<FrameTiming> frames) {
+    for (final frame in frames) {
+      if (frame.frameNumber == _frame) _glass = frame.toGlass;
+    }
   }
 
   bool get asleep {
     final sleeps = _sleeps;
     if (sleeps == null) return false;
     final seen = _seen;
-    final wakes = _wakes;
-    if (seen == null || wakes == null || seen.elapsed < sleeps) return true;
-    // A phone busy drawing hands a finger over when it is done: what counts is
-    // when it landed.
-    if (seen.elapsed >= _hearsBy) return false;
-    final landed = _Landed.at;
-    return landed != null && landed < wakes;
+    // What counts is when the finger landed on a picture that was there.
+    return seen == null || seen.elapsed - _glass - _Fingers.late < sleeps;
   }
 
   void drop(PointerDownEvent event) => _dropped = event.pointer;
@@ -127,12 +117,33 @@ class FootGuard {
   static bool dropped(PointerDownEvent event) => event.pointer == _dropped;
 }
 
-/// When the finger being handed over landed, read from the phone's own word
-/// before its hit test (which is not told of the event).
-abstract final class _Landed {
-  static Duration? at;
+extension on FrameTiming {
+  Duration get toGlass => Duration(
+    microseconds:
+        timestampInMicroseconds(FramePhase.rasterFinish) -
+        timestampInMicroseconds(FramePhase.buildFinish),
+  );
+}
+
+/// How late the finger being handed over is: a phone busy drawing hands it
+/// over when it is done. Read before its hit test, which is not told of it.
+abstract final class _Fingers {
+  /// Later than this is no finger but a clock gone wrong: the button answers.
+  static const _latest = Duration(seconds: 3);
+
+  static var late = Duration.zero;
+
+  static var _clock = FootGuard._start();
+
+  /// What the clock that stamps fingers is ahead of [_clock]. A stamp is never
+  /// later than the moment it is heard: the furthest came the soonest.
+  static Duration? _ahead;
+
+  static void Function(PointerDataPacket)? _next;
 
   static void listen() {
+    _clock = FootGuard._start();
+    _ahead = null;
     final phone = PlatformDispatcher.instance;
     final hears = phone.onPointerDataPacket;
     if (hears == null || hears == _hears) return;
@@ -140,14 +151,17 @@ abstract final class _Landed {
     phone.onPointerDataPacket = _hears;
   }
 
-  static void Function(PointerDataPacket)? _next;
-
   static void _hears(PointerDataPacket packet) {
-    for (final data in packet.data) {
-      if (data.change == PointerChange.down) at = data.timeStamp;
+    for (final finger in packet.data) {
+      final ahead = finger.timeStamp - _clock.elapsed;
+      final most = _ahead;
+      if (most == null || most < ahead) _ahead = ahead;
+      if (finger.change != PointerChange.down) continue;
+      final behind = _ahead! - ahead;
+      late = behind < _latest ? behind : Duration.zero;
     }
     _next?.call(packet);
-    at = null;
+    late = Duration.zero;
   }
 }
 
