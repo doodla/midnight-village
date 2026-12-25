@@ -103,19 +103,20 @@ def skipped(jobs: list[dict]) -> bool:
     return [j.get("conclusion") for j in first] == ["success"] and rest == {"skipped"}
 
 
+def red_on_purpose(job: dict) -> bool:
+    """Red by the step that fails on a draft alone: nothing in it went wrong."""
+    steps = job.get("steps") or []
+    ends = [s.get("conclusion") for s in steps if s.get("name") == DRAFT_STEP]
+    return ends == ["failure"]
+
+
 def drafts(run: dict, jobs: list[dict]) -> bool:
     """The run of a draft pull request, for certain: each job a draft leaves out was skipped
-    (GitHub keeps the draft expression in its name), and the one red job is the sum's, by the
-    step that fails on a draft alone. Anything less may be a full round that went wrong."""
+    (GitHub keeps the draft expression in its name), and the one red job is the sum's, red on
+    purpose. Anything less may be a full round that went wrong."""
     left_out = {j.get("conclusion") for j in jobs if IF_DRAFT in _text(j, "name")}
     fine = ("success", "skipped", "cancelled")
     red = [j for j in jobs if j.get("conclusion") not in fine]
-    ends = [
-        s.get("conclusion")
-        for job in red
-        for s in job.get("steps") or []
-        if s.get("name") == DRAFT_STEP
-    ]
     return (
         run.get("event") == "pull_request"
         and run.get("status") == "completed"
@@ -123,7 +124,7 @@ def drafts(run: dict, jobs: list[dict]) -> bool:
         and run.get("run_attempt") == 1
         and left_out == {"skipped"}
         and len(red) == 1
-        and ends == ["failure"]
+        and red_on_purpose(red[0])
     )
 
 
