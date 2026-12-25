@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +20,8 @@ import 'paper_piece.dart';
 /// glyphs never move as it changes. A glyph with nothing to do (the value at
 /// its end of the range: [onLower] or [onHigher] null) is drawn off. The
 /// glyphs are spoken as [lowerLabel] and [higherLabel]; the value as itself.
+/// With [onRunning] a glyph held down runs on, a step every [Motion.again],
+/// until the finger lifts or slides off or the range ends.
 class ValueStepper extends StatelessWidget {
   const ValueStepper({
     super.key,
@@ -27,6 +31,7 @@ class ValueStepper extends StatelessWidget {
     required this.higherLabel,
     this.onLower,
     this.onHigher,
+    this.onRunning,
     this.quiet = false,
     this.small = false,
   });
@@ -39,6 +44,11 @@ class ValueStepper extends StatelessWidget {
   final String higherLabel;
   final VoidCallback? onLower;
   final VoidCallback? onHigher;
+
+  /// True before the first step of a held glyph, false after its last: the
+  /// steps between are one change, settled then. Null: a hold does nothing
+  /// more than a tap.
+  final ValueChanged<bool>? onRunning;
 
   /// The value drawn in the quiet ink (a setting that does nothing tonight).
   final bool quiet;
@@ -90,7 +100,12 @@ class ValueStepper extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: Space.xs,
         children: [
-          _Glyph(icon: Icons.remove, label: lowerLabel, onTap: onLower),
+          _Glyph(
+            icon: Icons.remove,
+            label: lowerLabel,
+            onTap: onLower,
+            onRunning: onRunning,
+          ),
           // Dressed up, on a backing of the ground, so the value stays readable
           // over the village behind (the moon passes under it on some phones).
           _backed(
@@ -100,7 +115,12 @@ class ValueStepper extends StatelessWidget {
               child: FitLine(value, style: _style(context)),
             ),
           ),
-          _Glyph(icon: Icons.add, label: higherLabel, onTap: onHigher),
+          _Glyph(
+            icon: Icons.add,
+            label: higherLabel,
+            onTap: onHigher,
+            onRunning: onRunning,
+          ),
         ],
       );
     },
@@ -219,19 +239,79 @@ class LabelledStepper extends StatelessWidget {
 /// A stepper's sign: pressed from the frame a finger lands ([Pressable], by
 /// paint alone), at the end of its range too (the value says why nothing
 /// changed): the outline fills with a hairline; dressed up, the disc sinks
-/// into its shadow.
-class _Glyph extends StatelessWidget {
-  const _Glyph({required this.icon, required this.label, this.onTap});
+/// into its shadow. Held, it runs on ([ValueStepper.onRunning]).
+class _Glyph extends StatefulWidget {
+  const _Glyph({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.onRunning,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final ValueChanged<bool>? onRunning;
+
+  @override
+  State<_Glyph> createState() => _GlyphState();
+}
+
+class _GlyphState extends State<_Glyph> {
+  Timer? _run;
+
+  void _start() {
+    final step = widget.onTap;
+    if (step == null) return;
+    widget.onRunning?.call(true);
+    step();
+    // Each step is the one the value now allows; none: the range has ended.
+    _run = Timer.periodic(Motion.again, (_) {
+      final step = widget.onTap;
+      step == null ? _stop() : step();
+    });
+  }
+
+  void _stop() {
+    if (_run == null) return;
+    _run?.cancel();
+    _run = null;
+    widget.onRunning?.call(false);
+  }
+
+  @override
+  void dispose() {
+    _run?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.onRunning == null) return _sign(context);
+    return RawGestureDetector(
+      excludeFromSemantics: true,
+      gestures: {
+        FingerTimedLongPress:
+            GestureRecognizerFactoryWithHandlers<FingerTimedLongPress>(
+              () => FingerTimedLongPress(duration: kLongPressTimeout),
+              (hold) => hold
+                ..onLongPress = _start
+                ..onLongPressUp = _stop
+                ..onLongPressCancel = _stop
+                // Off the sign, as far as its press comes back up.
+                ..onLongPressMoveUpdate = (move) {
+                  if (move.offsetFromOrigin.distance > kTouchSlop) _stop();
+                },
+            ),
+      },
+      child: _sign(context),
+    );
+  }
+
+  Widget _sign(BuildContext context) {
+    final _Glyph(:icon, :label, :onTap) = widget;
     final skin = context.skin;
     final ground = context.ground;
-    final onTap = this.onTap;
     final on = onTap != null;
     final ink = on ? ground.text : ground.faintText;
     // Dressed up: a bone paper disc with the sign on it (a [PaperPiece]),

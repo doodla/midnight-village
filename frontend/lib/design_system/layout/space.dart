@@ -116,6 +116,9 @@ abstract final class Motion {
   /// Small state changes: a pick, a ring, a count.
   static const quick = Duration(milliseconds: 160);
 
+  /// Between one step and the next of a stepper's sign held down.
+  static const again = Duration(milliseconds: 200);
+
   /// A part of the screen arriving or leaving.
   static const settle = Duration(milliseconds: 260);
 

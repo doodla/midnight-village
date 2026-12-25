@@ -42,12 +42,14 @@ enum Length {
   final String key;
 
   /// The stepper's step at [seconds]: fine where a few seconds matter,
-  /// whole minutes from five on.
-  static int stepAt(int seconds) => seconds < 60
-      ? 5
-      : seconds < 300
-      ? 15
-      : 60;
+  /// whole minutes from three on, five at a time from ten on.
+  static int stepAt(int seconds) => switch (seconds) {
+    < 60 => 5,
+    < 120 => 15,
+    < 180 => 30,
+    < 600 => 60,
+    _ => 300,
+  };
 
   /// Whether 0 means no clock at all for this length (the talk and the vote
   /// then end when everyone is ready), rather than the thing being off.

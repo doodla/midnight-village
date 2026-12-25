@@ -255,8 +255,10 @@ typedef _LengthRow = ({Length length, int seconds, (int, int) range});
 /// stepper as wide as the widest value any row can show (each row's own
 /// range, not the most any length could be), so the glyphs line up, and
 /// every name beside its stepper, or every name over it. A server that
-/// sends no lengths: none.
-class _Lengths extends StatelessWidget {
+/// sends no lengths: none. While a sign is held its length runs here alone;
+/// [onLength] is told where it stopped (every change is a request of its own,
+/// sent after the ones before it).
+class _Lengths extends StatefulWidget {
   const _Lengths({required this.rows, required this.onLength});
 
   static List<_LengthRow> read(DeckViewState page) {
@@ -271,6 +273,29 @@ class _Lengths extends StatelessWidget {
 
   final List<_LengthRow> rows;
   final void Function(Length length, int seconds) onLength;
+
+  @override
+  State<_Lengths> createState() => _LengthsState();
+}
+
+class _LengthsState extends State<_Lengths> {
+  /// The length whose sign is held, and how far it has run.
+  ({Length length, int seconds})? _running;
+
+  void _runs(_LengthRow row, bool running) {
+    final ran = _running;
+    setState(
+      () => _running = running
+          ? (length: row.length, seconds: row.seconds)
+          : null,
+    );
+    if (!running && ran != null) widget.onLength(ran.length, ran.seconds);
+  }
+
+  void _step(Length length, int seconds) {
+    if (_running?.length != length) return widget.onLength(length, seconds);
+    setState(() => _running = (length: length, seconds: seconds));
+  }
 
   /// The widest text a length shows anywhere in its range (by characters:
   /// the steps from [least] to [most]).
@@ -288,17 +313,17 @@ class _Lengths extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final ground = context.ground;
-    if (this.rows.isEmpty) return const SizedBox.shrink();
+    if (widget.rows.isEmpty) return const SizedBox.shrink();
     final style = skin.typography.action;
     double width(String text) => SetWords.of(context, text, style).width;
 
     var widest = '';
-    for (final (:length, seconds: _, range: (least, most)) in this.rows) {
+    for (final (:length, seconds: _, range: (least, most)) in widget.rows) {
       final own = _widest(length, least, most);
       if (width(own) > width(widest)) widest = own;
     }
     final rows = [
-      for (final row in this.rows) _row(row, widest, style, ground.text),
+      for (final row in widget.rows) _row(row, widest, style, ground.text),
     ];
     return OutlinePanel(
       child: LayoutBuilder(
@@ -331,7 +356,9 @@ class _Lengths extends StatelessWidget {
     TextStyle type,
     Color ink,
   ) {
-    final (:length, :seconds, range: (least, most)) = row;
+    final (:length, seconds: set, range: (least, most)) = row;
+    final running = _running;
+    final seconds = running?.length == length ? running!.seconds : set;
     return LabelledStepper(
       label: lengthLabel(length),
       caption: lengthCaption(length),
@@ -343,11 +370,12 @@ class _Lengths extends StatelessWidget {
         higherLabel: SpokenCopy.higher,
         small: true,
         onLower: seconds > least
-            ? () => onLength(length, Length.down(seconds, least))
+            ? () => _step(length, Length.down(seconds, least))
             : null,
         onHigher: seconds < most
-            ? () => onLength(length, Length.up(seconds, most))
+            ? () => _step(length, Length.up(seconds, most))
             : null,
+        onRunning: (running) => _runs(row, running),
       ),
     );
   }
