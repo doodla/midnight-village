@@ -256,91 +256,125 @@ class Gates(unittest.TestCase):
 
 class ThePrivacyGames(unittest.TestCase):
     """The viewers' two-deal games run on GitHub alone (tool/piece_check.py leaves them
-    out): every change runs them there, and "Backend Checks" passes only on their success."""
+    out): every change runs them there, and "Backend Checks" passes only on their success.
+    What decides that is held word for word, as a list of forbidden words has holes."""
 
     TEXT = (ROOT / ".github" / "workflows" / "backend-tests.yml").read_text()
+    RECIPES = (ROOT / "backend" / "justfile").read_text()
+    STARTS = """\
+on:
+  push:
+    branches: ["main", "spec/**", "release/**"]
+  pull_request:
+    branches: ["main", "spec/**"]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+"""
+    PLAYED = """\
+      - name: Install dependencies
+        run: just install
+      - name: The viewers' two-deal games
+        env:
+          PYTEST_ADDOPTS: --junitxml=build/junit.xml
+        run: just test-privacy-wide
+      - name: What failed
+        if: failure()
+        run: tool/failed_tests.py junit backend/build/junit.xml
+"""
+    DEMANDED = """\
+    name: Backend Checks
+    needs: [backend, privacy-wide]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both parts ran and passed
+        env:
+          CHECKS: ${{ needs.backend.result }}
+          PRIVACY: ${{ needs.privacy-wide.result }}
+        run: |
+          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
+          [ "$CHECKS" = "success" ]
+          [ "$PRIVACY" = "success" ]
+"""
+    RECIPE = (
+        "\ntest-privacy-wide: _env\n"
+        "    @../tool/jobs.py front test-privacy-wide -- ../tool/heavy.py --"
+        " uv run pytest -n auto --no-cov -q -p no:cacheprovider -m privacy_wide\n\n"
+    )
 
-    def holes(self, text: str) -> list[str]:
-        bare = re.sub(r"(?m)(^|\s)#.*$", "", text)
+    def holes(self, text: str, recipes: str) -> list[str]:
+        bare = re.sub(r"(?m)(^|[ \t])#.*$", "", text)
+        bare = re.sub(r"[ \t]*\n\s*\n", "\n", bare)
         jobs = jobs_of(bare)
-        games, gate = jobs.get("privacy-wide", ""), jobs.get("backend-checks", "")
-        needs = re.search(r"(?m)^    needs: \[(.*)\]$", gate)
-        result = re.search(
-            r"(?m)^          (\w+): \$\{\{ needs\.privacy-wide\.result \}\}$", gate
-        )
-        demands = result and re.search(
-            rf'(?m)^          \[ "\${result[1]}" = "success" \]$', gate
-        )
-        started = bare.split("\njobs:")[0]
+        games = jobs.get("privacy-wide", "")
+        before = games.removesuffix(self.PLAYED)
+        keys = re.findall(r"(?m)^    ([\w-]+):", games)
+        env = re.search(r"(?m)^    env:\n((?:      .*\n)*)", games)
         found = {
-            "a filter by path": re.search(r"\bpaths(-ignore)?\b", started),
-            "not on every pull request": not re.search(
-                r"(?m)^  pull_request:", started
-            ),
-            "the games run by no job": not re.search(
-                r"(?m)^ +(- )?run: just test-privacy-wide$", games
-            ),
-            "a condition or a pass by default": re.search(
-                r"(?m)^ +(- )?(if: (?!failure\(\)$)|continue-on-error:)|\|\|", games
-            ),
-            "not needed by the required check": not needs
-            or "privacy-wide" not in needs[1].split(", "),
-            "its success not demanded": not demands
-            or re.search(r"\|\||set \+e|continue-on-error", gate),
+            "when it starts": self.STARTS not in bare,
+            "a setting of the whole workflow": set(re.findall(r"(?m)^([\w-]+):", bare))
+            != {"name", "on", "concurrency", "jobs"},
+            "how the games are played": before == games
+            or re.search(r"\bif:|continue-on-error|GITHUB_ENV", before)
+            or keys
+            != ["name", "runs-on", "timeout-minutes", "services", "env", "steps"]
+            or not env
+            or not all(line.startswith("      DB_") for line in env[1].splitlines()),
+            "what the required check demands": jobs.get("backend-checks")
+            != "\n" + self.DEMANDED,
+            "the recipe": recipes.count(self.RECIPE) != 1,
         }
         return [what for what, wrong in found.items() if wrong]
 
     def test_github_runs_them_for_every_change_and_the_merge_needs_them(self):
-        self.assertEqual(self.holes(self.TEXT), [])
+        self.assertEqual(self.holes(self.TEXT, self.RECIPES), [])
 
     def test_each_way_to_lose_them_is_seen(self):
+        start, played = "when it starts", "how the games are played"
+        demanded, recipe = "what the required check demands", "the recipe"
+        on, name = "  pull_request:", "    name: Backend privacy cases\n"
+        game, run = (
+            "      - name: The viewers' two-deal games\n",
+            "run: just test-privacy-wide\n",
+        )
+        gate = "      - name: Both parts ran and passed\n"
+        success = '          [ "$PRIVACY" = "success" ]\n'
         for what, old, new in (
+            (start, on, f"{on}\n    paths: [backend/**]"),
+            (start, on, f"{on}\n    paths-ignore: [docs/**]"),
+            (start, on, "  workflow_call:"),
+            (start, "types: [opened, synchronize, reopened]", "types: [opened]"),
+            ("a setting of the whole workflow", "\njobs:", "\nenv:\n  A: b\njobs:"),
+            (played, name, f"{name}    if: github.actor == 'x'\n"),
+            (played, name, f"{name}    continue-on-error: true\n"),
+            (played, game, f"{game}        if: failure()\n"),
+            (played, run, "run: just check\n"),
+            (played, run, "run: just test-privacy-wide || true\n"),
+            (played, run, f"{run}        continue-on-error: true\n"),
+            (demanded, "needs: [backend, privacy-wide]", "needs: [backend]"),
+            (demanded, gate, f"{gate}        if: github.event_name == 'push'\n"),
+            (demanded, success, ""),
+            (demanded, success, success.replace('= "success"', '!= "failure"')),
+            (demanded, success, success.replace("]\n", "] || true\n")),
+            (demanded, success, f"          exit 0\n{success}"),
+            (demanded, success, f"          PRIVACY=success\n{success}"),
             (
-                "a filter by path",
-                "  pull_request:",
-                "  pull_request:\n    paths: [backend/**]",
+                recipe,
+                "    @../tool/jobs.py front test-privacy",
+                "    -@../tool/jobs.py front test-privacy",
             ),
-            (
-                "a filter by path",
-                "  pull_request:",
-                "  pull_request:\n    paths-ignore: [docs/**]",
-            ),
-            ("not on every pull request", "  pull_request:", "  workflow_dispatch:"),
-            (
-                "the games run by no job",
-                "run: just test-privacy-wide",
-                "run: just check",
-            ),
-            (
-                "a condition or a pass by default",
-                "    name: Backend privacy cases\n",
-                "    name: Backend privacy cases\n    if: github.actor == 'x'\n",
-            ),
-            (
-                "a condition or a pass by default",
-                "run: just test-privacy-wide",
-                "run: just test-privacy-wide\n        continue-on-error: true",
-            ),
-            (
-                "not needed by the required check",
-                "needs: [backend, privacy-wide]",
-                "needs: [backend]",
-            ),
-            ("its success not demanded", '          [ "$PRIVACY" = "success" ]\n', ""),
-            (
-                "its success not demanded",
-                '[ "$PRIVACY" = "success" ]',
-                '[ "$PRIVACY" != "failure" ]',
-            ),
-            (
-                "its success not demanded",
-                '[ "$PRIVACY" = "success" ]',
-                '[ "$PRIVACY" = "success" ] || true',
-            ),
+            (recipe, "-m privacy_wide\n", "-m privacy_wide --collect-only\n"),
         ):
             with self.subTest(new):
-                self.assertEqual(self.TEXT.count(old), 1, old)
-                self.assertIn(what, self.holes(self.TEXT.replace(old, new)))
+                texts = [self.TEXT, self.RECIPES]
+                at = 1 if what == recipe else 0
+                self.assertEqual(texts[at].count(old), 1, old)
+                texts[at] = texts[at].replace(old, new)
+                self.assertEqual(self.holes(*texts), [what])
+        some = self.TEXT.rindex("PYTEST_ADDOPTS: ")
+        text = self.TEXT[:some] + "PYTEST_ADDOPTS: --collect-only " + self.TEXT[some:]
+        self.assertEqual(self.holes(text, self.RECIPES), [played])
 
 
 class FlutterPin(unittest.TestCase):

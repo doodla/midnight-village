@@ -148,7 +148,7 @@ def plan(changed: list[str], screens: bool = True) -> list[tuple[str, str, list[
         ("checks (lint, format, types, links, file sizes)", ".", ["just", "check"])
     )
     # GitHub's jobs changed: a job emptied there would be green, so all of it runs here too
-    whole = any(c.startswith(".github/") for c in changed)
+    whole = app_tests.runs_all(changed)
     if whole and (backend or samples):
         steps.append(
             ("all backend tests, in parallel", "backend", ["just", "test-fast"])
@@ -268,7 +268,9 @@ HEARTBEAT = 30
 
 def guess(what: str, command: list[str]) -> int:
     if "server test files" in what:
-        return 30 + 4 * sum(1 for part in command if part.startswith("tests/"))
+        files = [part for part in command if part.startswith("tests/")]
+        # the two that watch the whole server, and tests/privacy, are the long ones
+        return 4 * len(files) + (90 if app_tests.NO_LEAK in files else 40)
     if "frontend test files" in what:
         files = sum(1 for part in command if part.endswith("_test.dart"))
         return FRONTEND_START + FRONTEND_FILE * files

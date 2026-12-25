@@ -476,9 +476,12 @@ class Plan(unittest.TestCase):
             "backend/pyproject.toml",
             "contract_samples/http/game/me_x.json",
         ):
-            plan = load(REPO).plan([path, ".github/workflows/backend-tests.yml"])
+            changed = [path, ".github/workflows/backend-tests.yml"]
+            plan = load(REPO).plan(changed)
             for step in self.WHOLE:
                 self.assertIn(step, plan, path)
+            said = " ".join(app_tests.left_out(REPO, changed))
+            self.assertNotIn("server tests left to GitHub", said)
 
     def test_github_runs_what_is_left_to_it_for_every_change(self):
         """Its jobs of the server have no condition on what changed."""
@@ -501,6 +504,8 @@ class Plan(unittest.TestCase):
             "tests/onuw/test_from_folder.py": "from apps.onuw import (\n    hooks,\n    voting,\n)",
             "tests/onuw/test_other.py": "from apps.onuw.voting_table import x",
             "tests/privacy/test_quick.py": "",
+            "tests/onuw/test_live.py": 'settings = "config.settings.vercel"',
+            app_tests.NO_LEAK: "",
             "tests/privacy/test_games.py": "from apps.onuw.voting import x\n@pytest.mark.privacy_wide",
             **dict.fromkeys(app_tests.WATCH_THE_SERVER, ""),
             **{
@@ -509,6 +514,7 @@ class Plan(unittest.TestCase):
             },
         }
         watch = [Path(name).name for name in app_tests.WATCH_THE_SERVER]
+        hidden = ["test_quick.py", Path(app_tests.NO_LEAK).name]
         named = ["test_by_name.py", "test_from_folder.py", "test_voting_ties.py"]
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in files.items():
@@ -516,13 +522,14 @@ class Plan(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             for changed, near in (
-                (["backend/apps/onuw/voting.py"], [*watch, *named, "test_quick.py"]),
+                (["backend/apps/onuw/voting.py"], [*watch, *named, *hidden]),
+                (["backend/config/settings/vercel.py"], [*watch, "test_live.py"]),
                 (["backend/apps/onuw/migrations/0009_x.py"], watch),
                 (["backend/tests/onuw/test_edited.py"], [*watch, "test_edited.py"]),
                 (["backend/tests/conftest.py"], watch),
-                (["backend/apps/core/lobbies.py"], [*watch, "test_quick.py"]),
-                (["backend/tests/privacy/cases.py"], [*watch, "test_quick.py"]),
-                (["backend/tests/privacy/test_games.py"], [*watch, "test_quick.py"]),
+                (["backend/apps/core/lobbies.py"], [*watch, *hidden]),
+                (["backend/tests/privacy/cases.py"], [*watch, *hidden]),
+                (["backend/tests/privacy/test_games.py"], [*watch, *hidden]),
                 (["backend/tests/onuw/test_deleted.py"], watch),
                 (["docs/x.md"], []),
             ):

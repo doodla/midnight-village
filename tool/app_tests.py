@@ -96,13 +96,21 @@ WATCH_THE_SERVER = (
     "tests/contract/test_contract_samples.py",
     "tests/perf/test_tap_query_budget.py",
 )
-# The games of tests/privacy that take a minute, for any change of the game's code: all of
-# it can change what a seat is told.
+SERVER_CODE = ("backend/apps/", "backend/config/")
+# The sweep that no payload holds a secret, and the games of tests/privacy that take a
+# minute: for any change of the game's code, as all of it can change what a seat is told.
+NO_LEAK = "tests/onuw/test_payloads_no_leak.py"
 PRIVACY = ("backend/apps/core/", "backend/apps/onuw/", "backend/tests/privacy/")
 # A module that more test files import than this is near to none of them.
 NEAR_TO = 5
 # Named by its file it would run 95 long games (backend/tests/tiers.py): GitHub's own job.
 LONG_TIER = "@pytest.mark.privacy_wide"
+
+
+def runs_all(changed: list[str]) -> bool:
+    """GitHub's jobs changed: a job emptied there would be green, so nothing of the
+    server's is left to it."""
+    return any(c.startswith(".github/") for c in changed)
 
 
 def server_near(root: Path, changed: list[str]) -> list[str]:
@@ -117,13 +125,15 @@ def server_near(root: Path, changed: list[str]) -> list[str]:
     found = {f for f in texts if str(f.relative_to(root)) in changed}
     for name in changed:
         path = Path(name)
-        if not name.startswith("backend/apps/") or path.suffix != ".py":
+        if not name.startswith(SERVER_CODE) or path.suffix != ".py":
             continue
         *package, module = path.with_suffix("").parts[1:]
         inside = re.escape(".".join(package))
+        # a settings module is named in words, never imported
+        named = rf"|\b{inside}\.{module}\b" if inside == r"config\.settings" else ""
         imports = re.compile(
             rf"^\s*(?:(?:from|import) {inside}\.{module}\b"
-            rf"|from {inside} import (?:\([^)]*|[^(\n]*)\b{module}\b)",
+            rf"|from {inside} import (?:\([^)]*|[^(\n]*)\b{module}\b)" + named,
             re.M,
         )
         near = {f for f, text in texts.items() if imports.search(text)}
@@ -131,6 +141,7 @@ def server_near(root: Path, changed: list[str]) -> list[str]:
         found |= {f for f in texts if f.stem.startswith(f"test_{module}")}
     if any(c.startswith(PRIVACY) and "/migrations/" not in c for c in changed):
         found |= set((backend / "tests" / "privacy").glob("test_*.py")) & set(texts)
+        found |= {backend / NO_LEAK} & set(texts)
     found = {f for f in found if LONG_TIER not in texts[f]}
     watch = {backend / name for name in WATCH_THE_SERVER} & set(texts)
     return sorted(str(f.relative_to(backend)) for f in found | watch)
@@ -365,7 +376,8 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if choice.left:
         tests = [Path(t).stem for t in choice.left]
         lines.append(f"app tests left to GitHub ({len(tests)}): {few(tests)}")
-    if near := server_near(root, changed):
+    near = [] if runs_all(changed) else server_near(root, changed)
+    if near:
         every = sum(1 for _ in (root / "backend" / "tests").rglob("test_*.py"))
         lines.append(
             f"server tests left to GitHub: {every - len(near)} of {every} files; the"
