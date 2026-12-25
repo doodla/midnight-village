@@ -73,7 +73,10 @@ class NightFootLinks extends StatelessWidget {
       if (at == null || box == null || !box.attached || !box.hasSize) {
         return null;
       }
-      final rect = box.localToGlobal(Offset.zero, ancestor: page) & box.size;
+      final rect = MatrixUtils.transformRect(
+        box.getTransformTo(page),
+        Offset.zero & box.size,
+      );
       // A player's card scrolled out of the window is not there.
       if (place is PlayerPlace && !(rect.intersect(window).height > 1)) {
         return null;
