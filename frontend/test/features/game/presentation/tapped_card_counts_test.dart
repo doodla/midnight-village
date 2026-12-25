@@ -95,7 +95,6 @@ void main() {
     expect(_title(NightCopy.cardCounts), findsOneWidget);
     expect(_button(tester).onPressed, isNotNull);
     expect(_lifted(tester), ['Ana']);
-    // Put back like any other tap.
     s.http.stopHolding(method: 'POST', path: picksPath(s));
     await _tap(tester, 'Ana');
     await s.settle(tester);
@@ -223,8 +222,8 @@ void main() {
     await s.close(tester);
   });
 
-  // With the app's own times: what the phone reads meanwhile is the reads
-  // past a deadline, as before, and nothing of the tapped card's.
+  // With the app's own times: the phone still reads past a deadline, and sends
+  // nothing of the tapped card.
   group('a phone forgotten on the night board for hours', () {
     const timing = HealTiming();
 
