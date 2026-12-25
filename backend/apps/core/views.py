@@ -19,6 +19,7 @@ from . import (
     keeps_nothing,
     leaving,
     practice,
+    same_name,
     take_over,
     too_late,
 )
@@ -231,6 +232,7 @@ class LobbyJoinView(APIView):
         # holds the Lobby row may write a row that points at this user, which a
         # plain FOR UPDATE stops; each would then wait for the other (a deadlock).
         keeps = keeps_nothing.said(request)
+        apart = same_name.said(request)
         with transaction.atomic():
             me = (
                 User.objects.select_for_update(no_key=True)
@@ -282,6 +284,9 @@ class LobbyJoinView(APIView):
 
             old = take_over.take_seat(lobby, me) if keeps and me else None
             if old is None:
+                name = me.display_name if me else ""
+                if apart and same_name.taken(lobby, request.user.id, name):
+                    return Response(same_name.TAKEN, status=status.HTTP_409_CONFLICT)
                 try:
                     seat = self._new_seat(lobby, request.user.id)
                 except LobbyFullError:

@@ -2066,6 +2066,14 @@
       "description": "Joining a table with every seat it is set for taken."
     },
     {
+      "name": "http/lobby/join_name_taken",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/join/",
+      "status": 409,
+      "description": "Joining under the name of somebody at the table: nothing changes."
+    },
+    {
       "name": "http/lobby/join_not_found",
       "kind": "http",
       "method": "POST",
@@ -2344,6 +2352,14 @@
       "path": "/lobbies/{code}/rename/",
       "status": 409,
       "description": "A rename once the game is dealt: nothing changes."
+    },
+    {
+      "name": "http/lobby/rename_name_taken",
+      "kind": "http",
+      "method": "POST",
+      "path": "/lobbies/{code}/rename/",
+      "status": 409,
+      "description": "A rename to the name of somebody else at this table: nothing changes."
     },
     {
       "name": "http/lobby/rename_no_name",

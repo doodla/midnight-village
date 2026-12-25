@@ -61,6 +61,9 @@ commit.
   join's (`host_changed` too if the host's seat moved, `player_left` on an end board still open). The old account is
   treated as one that left: its lines at this table (the lobby's, the newest game's) close with **4004**, and the code
   gives it a seat of its own. A phone that never said the word keeps its seat and role however long it sleeps.
+- **No two under one name.** With `"names_apart": true` a join or a rename is `409 name_taken`, and nothing changes,
+  when somebody else at the table has that name (whatever its case and spaces): a practice player, or a phone that is
+  here or sat down within 40 s. An empty chair keeps nobody out. The app always says it; without the word nothing is asked.
 - **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby
   body; the table and the caller's other waiting tables hear `lobby_update`. The same name again is a `200` at any
   time and tells nobody. `400 bad_request` (no name, or a bad one), `403 not_in_lobby`, `404 lobby_not_found`, `409

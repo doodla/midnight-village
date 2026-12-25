@@ -23,7 +23,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import games
+from . import games, same_name
 from .lobbies import announce_lobby, resume_cutoff, touch
 from .models import Lobby, LobbyMember, User
 from .serializers import GuestCreateSerializer, LobbySerializer
@@ -51,13 +51,17 @@ def read_name(data: Any) -> str:
     return name
 
 
-def rename(code: str, user_id: int, name: str) -> dict[str, Any]:
+def rename(
+    code: str, user_id: int, name: str, *, apart: bool = False
+) -> dict[str, Any]:
     """Give the caller, a member of the waiting table ``code``, the name ``name`` and
     return the table's body: the told one, or a plain read when the name is the same.
 
     Raises RenameError: 404 ``lobby_not_found``; 403 ``not_in_lobby``; 409
     ``lobby_in_game`` from the deal until the host reopens the table; 409
-    ``in_another_game`` while the caller plays in a running game elsewhere.
+    ``in_another_game`` while the caller plays in a running game elsewhere; 409
+    ``name_taken`` when somebody else at this table has it (``apart``:
+    ``apps.core.same_name``).
     """
     with transaction.atomic():
         user = User.objects.select_for_update(no_key=True).filter(pk=user_id).first()
@@ -91,6 +95,9 @@ def rename(code: str, user_id: int, name: str) -> dict[str, Any]:
                 "Your name cannot change while you play at another table.",
             )
 
+        if apart and same_name.taken(lobby, user_id, name):
+            raise RenameError(409, same_name.TAKEN["code"], same_name.TAKEN["detail"])
+
         user.display_name = name
         user.save(update_fields=["display_name"])
         touch(lobby.pk)
@@ -114,7 +121,9 @@ class LobbyRenameView(APIView):
 
     def post(self, request: Request, code: str) -> Response:
         try:
-            data = rename(code, cast(int, request.user.id), read_name(request.data))
+            name = read_name(request.data)
+            apart = same_name.said(request)
+            data = rename(code, cast(int, request.user.id), name, apart=apart)
         except RenameError as refused:
             return Response(
                 {"detail": refused.detail, "code": refused.code},

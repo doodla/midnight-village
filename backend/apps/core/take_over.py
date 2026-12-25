@@ -33,26 +33,23 @@ from . import again, games, host, keeps_nothing, presence
 from .effects import send_after_commit
 from .lobbies import touch
 from .models import Lobby, LobbyMember, User
+from .same_name import plain
 
 logger = logging.getLogger(__name__)
 
 A_NEW_STAY = timedelta(milliseconds=1)
 
 
-def _plain(user: User) -> str:
-    return " ".join(user.display_name.split()).casefold()
-
-
 def _seat_of(newcomer: User, lobby: Lobby, seats: list[LobbyMember]) -> int | None:
     """The place in ``seats`` of the one that is the newcomer's own, if any."""
-    name = _plain(newcomer)
+    name = plain(newcomer.display_name)
     alike = [
         (place, since)
         for place, seat in enumerate(seats)
         if (since := keeps_nothing.noted_since(lobby, seat)) is not None
         and seat.user.is_guest
         and name
-        and _plain(seat.user) == name
+        and plain(seat.user.display_name) == name
     ]
     if not alike:
         return None

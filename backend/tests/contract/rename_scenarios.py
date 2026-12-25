@@ -7,7 +7,7 @@ One three-player table, a stranger and a second table, recorded after every othe
 from __future__ import annotations
 
 from .recorder import Recording
-from .scenarios import CREATE, _deal_table, _join, _sign_in
+from .scenarios import CREATE, JOIN, _deal_table, _join, _sign_in
 
 RENAME = "/lobbies/{code}/rename/"
 THREE = ["Ana", "Bne", "Cleo"]
@@ -16,7 +16,7 @@ THREE = ["Ana", "Bne", "Cleo"]
 def rename_table(run: Recording) -> None:
     """The lobby code is taken from the create's answer (as the pass table's)."""
     t = run.table()
-    _sign_in(t, [*THREE, "Zoe"])
+    _sign_in(t, [*THREE, "Zoe", "ANA"])
     created = t.call("POST", "Ana", CREATE, {"game_type": "onuw", "defaults": "v2"})
     t.code = created["code"]
     _join(t, THREE[1:])
@@ -39,6 +39,24 @@ def rename_table(run: Recording) -> None:
         {"display_name": ""},
         status=400,
         about="A rename with no name (or one a new guest could not have).",
+    )
+    t.record(
+        "lobby/rename_name_taken",
+        "POST",
+        "Bne",
+        RENAME,
+        {"display_name": "ana", "names_apart": True},
+        status=409,
+        about="A rename to the name of somebody else at this table: nothing changes.",
+    )
+    t.record(
+        "lobby/join_name_taken",
+        "POST",
+        "ANA",
+        JOIN,
+        {"names_apart": True},
+        status=409,
+        about="Joining under the name of somebody at the table: nothing changes.",
     )
     t.record(
         "lobby/rename_not_member",
