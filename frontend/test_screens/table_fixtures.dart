@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../test/helpers/finger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,12 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/role_card.dart';
 import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/design_system/primitives/viewfinder.dart';
-import 'package:midnight_village/features/lobby/presentation/rename_sheet.dart';
 import 'package:midnight_village/features/lobby/presentation/where_am_i_provider.dart';
 import 'package:midnight_village/features/game/presentation/table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
@@ -455,19 +453,13 @@ Future<TableSetup> _rename(WidgetTester tester, {String name = 'Ana'}) async {
     tester,
     lobby: v2Lobby('detail_auto_deck_5', rename: {'Ana': name}),
     viewer: name,
-    keyboard: 336,
     realAuth: true,
   );
-  // The player's touch opens the sheet, so its way up is their doing
-  // (settled_parts.dart): here on the bare edge, which has nothing to press.
-  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-  await pressAtLikeAFinger(tester, Offset(4, height / 2));
-  unawaited(
-    showRenameSheet(
-      tester.element(find.text(TableCopy.start)),
-      code: setup.code,
-    ),
+  await pressLikeAFinger(
+    tester,
+    find.byWidgetPredicate((w) => w is PlayerRow && w.own),
   );
+  setup.keyboard.value = 336;
   await setup.settle(tester);
   return setup;
 }

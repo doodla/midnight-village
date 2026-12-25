@@ -120,8 +120,9 @@ const banned = [
 ];
 
 /// Lines that use a banned word and stay, each by a decision in the spec:
-/// 09's change of a given vote (issue #339), not 02's removed "Change".
-const bannedKept = <String>{'Change to {name}'};
+/// 09's change of a given vote (issue #339) and what a screen reader says for
+/// your own name on 02 (issue #34), not 02's removed "Change".
+const bannedKept = <String>{'Change to {name}', 'Change your name'};
 
 /// Rule 9: the one question.
 const onlyQuestion = 'Who dies today?';
