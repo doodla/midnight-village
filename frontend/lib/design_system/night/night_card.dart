@@ -17,6 +17,7 @@ import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
+import 'night_card_link.dart';
 import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
@@ -24,7 +25,12 @@ import 'night_frame.dart';
 /// open (null: it was still to come).
 @immutable
 class NightCard {
-  const NightCard({required this.face, this.place, this.waits = false});
+  const NightCard({
+    required this.face,
+    this.place,
+    this.waits = false,
+    this.finger,
+  });
 
   final FaceContent face;
   final Rect? place;
@@ -32,39 +38,30 @@ class NightCard {
   /// News nobody pressed anything for (the Insomniac's look): whoever it is
   /// for may not be looking, so it lies there until the first touch anywhere.
   final bool waits;
-}
 
-/// The night board's open card, as it is taken over by the talk: where it is
-/// drawn ([face]), and that the talk draws it now ([taken]).
-class NightCardLink {
-  final face = GlobalKey();
-  final taken = ValueNotifier(false);
-
-  Rect? get place {
-    final box = face.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
+  /// The finger that was on the own card as the talk came
+  /// ([NightCardLink.finger]): the card stays under it until it lifts.
+  final NightFinger? finger;
 }
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
 /// It stays where the board had it, with no cut, while the day comes up round
-/// it (a taller one draws in to end above the talk's button, [foot]); one
-/// still to come opens as the day begins to, over the middle of the board (24
-/// December 2026: who chose last took the sunrise for having missed it), and
-/// on a short board over the envelope too, so its words are whole. Once the
-/// talk stands and it has been up for its reading time
-/// ([FaceContent.readingTime], from when the day began to come: its words are
-/// the morning's, not those the board had), it goes into the
-/// envelope by itself, unless it [NightCard.waits] for the first touch
-/// anywhere; the lift of a finger on it, or Back, does it at once.
-/// A finger resting on it keeps it, and slides one taller than its room,
-/// whose lift then leaves it where it was slid to; a screen reader keeps it
-/// too. A touch that comes down before the talk has stood for [firstMoment] was meant for the
-/// screen before and does nothing to it. Everything beside it takes its own
-/// touches all the while: nothing waits for it. While it goes ([goesIn]) the
-/// place it lay on takes the touch still meant for it: nothing under it opens.
+/// it (a taller one draws in to end above the talk's button, [foot]); one still
+/// to come opens as the day begins to, over the middle of the board (24
+/// December 2026: who chose last took the sunrise for having missed it), and on
+/// a short board over the envelope too, so its words are whole. Once the talk
+/// stands and it has been up for its reading time ([FaceContent.readingTime],
+/// from when the day began to come: its words are the morning's, not those the
+/// board had), it goes into the envelope by itself, unless it [NightCard.waits]
+/// for the first touch anywhere; the lift of a finger on it, or Back, does it
+/// at once. A finger resting on it keeps it, and slides one taller than its
+/// room, whose lift then leaves it where it was slid to; a screen reader keeps
+/// it too. A touch that comes down before the talk has stood for [firstMoment]
+/// was meant for the screen before and does nothing to it. Everything beside it
+/// takes its own touches all the while: nothing waits for it. While it goes
+/// ([goesIn]) the place it lay on takes the touch still meant for it: nothing
+/// under it opens.
 ///
 /// It shrinks to a little less than the envelope and slides behind its front
 /// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
@@ -149,6 +146,9 @@ class _NightCardOverState extends State<NightCardOver>
   /// Where [_finger] came down, and what it slides.
   var _from = 0.0;
   final _slide = HoldSlide();
+
+  /// [NightCard.finger] is still down.
+  var _held = false;
   var _due = false;
   var _done = false;
   late DateTime _opened;
@@ -175,6 +175,8 @@ class _NightCardOverState extends State<NightCardOver>
     if (card == null) return;
     _opened = widget.now();
     _portal.show();
+    _held = card.finger?.value != null;
+    if (_held) card.finger!.addListener(_letGo);
     if (card.place != null) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted && _card != null) widget.onOut();
@@ -271,6 +273,7 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _own?.finger?.removeListener(_letGo);
     _change?.removeStatusListener(_changed);
     _read?.cancel();
     _first?.cancel();
@@ -278,6 +281,14 @@ class _NightCardOverState extends State<NightCardOver>
     _in.dispose();
     _slide.dispose();
     super.dispose();
+  }
+
+  /// The night's finger lifted ([NightFinger.putAway]): a tap is read.
+  void _letGo() {
+    if (!_held || _own!.finger!.value != null) return;
+    _held = false;
+    if (_finger != null || !(_own.finger!.putAway || _due)) return;
+    _stands ? _tuck() : _gone();
   }
 
   void _down(PointerDownEvent event) {
@@ -310,7 +321,7 @@ class _NightCardOverState extends State<NightCardOver>
     if (MediaQuery.accessibleNavigationOf(context)) return;
     _read = Timer(left.isNegative ? Duration.zero : left, () {
       _due = true;
-      if (_finger == null) _tuck();
+      if (_finger == null && !_held) _tuck();
     });
   }
 
@@ -320,8 +331,7 @@ class _NightCardOverState extends State<NightCardOver>
   }
 
   /// A finger lifted beside a card that waits: the touch does its own thing
-  /// first (Ready is Ready, the envelope calls the card in), then the card
-  /// goes.
+  /// first (Ready is Ready, the envelope calls the card in), then it goes.
   void _beside(PointerUpEvent event) {
     if (!_besides.remove(event.pointer) || _finger != null) return;
     scheduleMicrotask(() {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/dress_style.dart';
@@ -69,13 +70,7 @@ class SkinField extends StatelessWidget {
     final style = context.skin.typography.name;
     final scaler = MediaQuery.textScalerOf(context);
     final line = scaler.scale((style.fontSize ?? 0) * (style.height ?? 1));
-    final set = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout();
-    final drawn = set.height;
-    set.dispose();
+    final drawn = SetWords.of(context, ' ', style).height;
     return math.max(paperHeight, drawn + math.max(0, paperHeight - line));
   }
 

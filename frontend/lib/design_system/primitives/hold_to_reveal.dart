@@ -537,7 +537,7 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// The face, in the overlay, above the touch point, or below it, clear of the
   /// thumb, with more room there. Placed at layout, always whole on screen.
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
-    if (!_visible) return const SizedBox.shrink();
+    if (!_visible || widget.face == null) return const SizedBox.shrink();
     final screen = info.overlaySize;
     final padding = MediaQuery.paddingOf(context);
     final width = HeldFace.widthFor(screen.width);
@@ -555,9 +555,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     final bottom = screen.height - padding.bottom - Space.sm;
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // A role's card over the night board is one height. No finger is on a card
-    // that opened by itself: short of room it reaches down over the held one,
-    // and a role's into the gap under that, never over the button.
+    // A role's card over the night board: one height, in the middle. One that
+    // opened by itself, under no finger, ends short of the button.
     final board = widget.clearOf == null
         ? null
         : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
@@ -577,7 +576,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
     final above = board != null || roomAbove >= roomBelow;
-    final double x = (touch.dx - width / 2).clamp(
+    final middle = widget.clearOf == null ? touch.dx : screen.width / 2;
+    final double x = (middle - width / 2).clamp(
       Space.gutter,
       math.max(Space.gutter, screen.width - Space.gutter - width),
     );

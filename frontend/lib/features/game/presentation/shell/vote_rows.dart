@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
@@ -127,14 +128,13 @@ class VoteRows extends StatefulWidget {
     ];
     for (final (name, room) in names) {
       measured++;
-      final painter = TextPainter(
-        text: TextSpan(text: name, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
+      final set = SetWords(
+        TextSpan(text: name, style: style),
+        direction: TextDirection.ltr,
+        scaler: scaler,
         maxLines: 2,
-      )..layout(maxWidth: math.max(1, room));
-      final content = math.max(size.token.size, painter.height);
-      painter.dispose();
+      ).sizeIn(math.max(1, room));
+      final content = math.max(size.token.size, set.height);
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
     }
     return total + (gap - _lift) * math.max(0, names.length - 1) + overNoOne;

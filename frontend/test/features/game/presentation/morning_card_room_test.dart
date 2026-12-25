@@ -11,6 +11,7 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_card.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/feel/double_press.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -21,8 +22,10 @@ import 'package:midnight_village/features/game/presentation/shell/talk_screen.da
 
 import '../../../helpers/component_sheet.dart' show holdDown, learnedOverrides;
 import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/pump_skinned.dart';
 import '../../../helpers/sheet/story_samples.dart';
+import '../../../helpers/shell_setup.dart';
 
 final _nights = {...allNights, ...worstNights};
 
@@ -199,5 +202,55 @@ void main() {
         expect(base, lessThan(tester.getRect(note).bottom));
       },
     );
+  }
+
+  for (final byDay in [false, true]) {
+    testWidgets('slid on the night board and let go of '
+        '${byDay ? 'after' : 'before'} the talk came, it is still to be read '
+        'there', (tester) async {
+      const ms = Duration(milliseconds: 1);
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_minion'),
+        learned: Cue.values.toSet(),
+        textScale: 2,
+      );
+      Future<void> runs(int time) async {
+        for (var t = 0; t < time; t += 20) {
+          s.waited += ms * 20;
+          await tester.pump(ms * 20);
+        }
+      }
+
+      await s.settle(tester);
+      s.answerPost('/night-results/seen/', 'game/night_results_seen');
+      await pressLikeAFinger(tester, find.byType(OwnNightCard));
+      await runs(400);
+      expect(_more(tester), greaterThan(0));
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(HeldFace)),
+      );
+      for (var i = 0; i < 5; i++) {
+        await finger.moveBy(const Offset(0, -20));
+        await runs(20);
+      }
+      if (!byDay) await finger.up(timeStamp: ms * 600);
+      await runs(100);
+      final talk = recordedMe('me_discussion_choose_minion');
+      s.answerMe(talk);
+      s.ws.addServerEvent(GameEvents.ownView(talk));
+      s.ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+      await runs(700);
+      if (byDay) await finger.up(timeStamp: ms * 1500);
+      await runs(2000);
+      expect(find.byType(TalkScreen), findsOneWidget);
+      expect(find.byType(HeldFace), findsOneWidget);
+      await runs(30000);
+      expect(find.byType(HeldFace), findsNothing, reason: 'read, it covers');
+      await s.close(tester);
+    });
   }
 }

@@ -37,12 +37,13 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
-import 'night_card.dart';
+import 'night_card_link.dart';
 import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
 
 part 'night_board_button.dart';
+part 'night_board_keep.dart';
 part 'night_board_pieces.dart';
 
 /// The night (06), sections 3, 7 and 8 of the first-time play spec.
@@ -62,10 +63,11 @@ part 'night_board_pieces.dart';
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
 ///   are always that, one of the rule's shapes or the start of one, so a
 ///   slip cannot waste the turn.
-/// - The button: "Choose a card" and "Choose 1 more" are locked (a tap
-///   replays the wave over the cards), then "Choose {cards}", or "Keep my
-///   card" for "You" alone; pressed, it stays down under those words, the
-///   picks lifted, and is "Chosen" once the server has them.
+/// - The button: "Choose a card" ("Choose 2 cards", "Choose cards") and
+///   "Choose 1 more" are locked (a tap replays the wave over the cards), then
+///   "Choose {cards}", or "Keep my card" for "You" alone; pressed, it stays
+///   down under those words, the picks lifted, and is "Chosen" once the
+///   server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
@@ -225,10 +227,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   var _opened = false;
 
-  /// A sleeper, or who has chosen, looks at their own card after a tap on it
-  /// (a sleeper's button does it too):
-  /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
-  /// finger resting on it keeps it. It keeps no board up, and nobody waits
+  /// A sleeper, or who has chosen, looks at their own card after a tap on it (a
+  /// sleeper's button does it too): it covers by itself once it was read
+  /// ([ReadingTime]) or at a tap; a finger resting on it keeps it. Nobody waits
   /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
@@ -243,7 +244,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _shows(bool shown) {
-    if (!shown) _putAway();
+    shown ? widget.link?.finger.opened() : _putAway();
     void show() {
       if (mounted && shown != _showing) setState(() => _showing = shown);
     }
@@ -299,15 +300,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
   @override
   void initState() {
     super.initState();
-    widget.link?.taken.addListener(_putAway);
+    widget.link?.taken.addListener(_handedOver);
   }
 
   @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
     if (widget.link != old.link) {
-      old.link?.taken.removeListener(_putAway);
-      widget.link?.taken.addListener(_putAway);
+      old.link?.taken.removeListener(_handedOver);
+      widget.link?.taken.addListener(_handedOver);
     }
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
@@ -325,6 +326,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _covers?.cancel();
         _peeked = false;
         _opened = true;
+        widget.link?.finger.told();
         _awaiting = false;
       }
     }
@@ -332,6 +334,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _covers?.cancel();
       _peeked = false;
       _opened = true;
+      widget.link?.finger.told();
       _awaiting = false;
     }
   }
@@ -356,7 +359,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         ? BoardKeep.open
         : _lifting
         ? BoardKeep.lifting
-        : _peeked
+        : _peeked || (_showing && widget.link?.finger.value != null)
         ? (coming ? BoardKeep.looksComing : BoardKeep.looks)
         : coming
         ? BoardKeep.coming
@@ -378,7 +381,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void dispose() {
-    widget.link?.taken.removeListener(_putAway);
+    widget.link?.taken.removeListener(_handedOver);
     _covers?.cancel();
     _late?.cancel();
     _replay.dispose();
@@ -525,63 +528,4 @@ class _NightBoardState extends ConsumerState<NightBoard>
       NightBoard.stripMost,
     );
   }
-}
-
-/// What a night board has for its player past its turn's window.
-enum BoardKeep {
-  nothing,
-
-  /// Choose was pressed and its result has not come. The view of the window's
-  /// close brings it, or shows that there is none (a pass).
-  coming,
-
-  /// A card is open.
-  open,
-
-  /// The finger that put the card away is still down.
-  lifting,
-
-  /// The player looks at their own card after a tap: the board does not wait
-  /// for it, the talk takes it over.
-  looks,
-
-  /// The same, and [coming].
-  looksComing;
-
-  /// A card is up, for the talk to take over.
-  bool get shows => this == open || this == looks || this == looksComing;
-}
-
-/// What a [BoardLayout] is worked out from.
-@immutable
-class _LayoutKey {
-  const _LayoutKey({
-    required this.names,
-    required this.room,
-    required this.scale,
-    required this.type,
-    required this.tilt,
-    required this.plate,
-  });
-
-  final List<String> names;
-  final Size room;
-  final double scale;
-  final SkinType type;
-  final double tilt;
-  final double plate;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _LayoutKey &&
-      other.plate == plate &&
-      listEquals(other.names, names) &&
-      other.room == room &&
-      other.scale == scale &&
-      identical(other.type, type) &&
-      other.tilt == tilt;
-
-  @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(names), room, scale, tilt, plate);
 }

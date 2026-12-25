@@ -290,18 +290,7 @@ class _Lengths extends StatelessWidget {
     final ground = context.ground;
     if (this.rows.isEmpty) return const SizedBox.shrink();
     final style = skin.typography.action;
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String text) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    }
+    double width(String text) => SetWords.of(context, text, style).width;
 
     var widest = '';
     for (final (:length, seconds: _, range: (least, most)) in this.rows) {
@@ -408,22 +397,11 @@ class _Grid extends StatelessWidget {
       .tableCards;
 
   /// The widest role name as the grid sets it.
-  static double _widestName(BuildContext context) {
-    final style = context.skin.typography.badge;
-    final scaler = MediaQuery.textScalerOf(context);
-    var widest = 0.0;
-    for (final role in deckOrder) {
-      final painter = TextPainter(
-        text: TextSpan(text: role.displayName, style: style),
-        textScaler: scaler,
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      if (painter.width > widest) widest = painter.width;
-      painter.dispose();
-    }
-    return widest;
-  }
+  static double _widestName(BuildContext context) => SetWords.widestOf(
+    context,
+    deckOrder.map((role) => role.displayName),
+    context.skin.typography.badge,
+  );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

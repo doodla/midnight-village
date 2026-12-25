@@ -118,7 +118,7 @@ void main() {
     });
 
     test('every line keeps rules 6 and 9: sentences of 8 words at most, no '
-        '"!", two questions, nothing banned, no gesture explained; only a role '
+        '"!", one question, nothing banned, no gesture explained; only a role '
         'card\'s sentences may be longer', () {
       expect([
         for (final line in copy.strings)
@@ -138,7 +138,7 @@ void main() {
       ], isEmpty);
     });
 
-    test('the only questions are the sleeper\'s, the vote\'s and the three a '
+    test('the only questions are the vote\'s and the three a '
         'role card asks', () {
       expect(copy.strings.where((s) => s.contains('?')).toSet(), {
         ...questions,

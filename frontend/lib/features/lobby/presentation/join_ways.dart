@@ -241,24 +241,10 @@ class _Numbers extends StatelessWidget {
   ];
 
   double _room(BuildContext context) {
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
     final base = DefaultTextStyle.of(context).style.merge(style);
-    var room = Space.md;
-    for (final either in _widest) {
-      var width = 0.0;
-      for (final words in either) {
-        painter
-          ..text = TextSpan(text: words, style: base)
-          ..layout();
-        width = math.max(width, painter.width);
-      }
-      room += width;
-    }
-    painter.dispose();
-    return room;
+    return [
+      for (final either in _widest) SetWords.widestOf(context, either, base),
+    ].fold(Space.md, (room, width) => room + width);
   }
 
   @override

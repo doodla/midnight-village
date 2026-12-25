@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/press.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -92,14 +93,7 @@ class SealedNote extends StatefulWidget {
     bool low = false,
     bool slim = false,
   }) {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final line = painter.height;
-    painter.dispose();
+    final line = SetWords.of(context, ' ', style).height;
     if (low && slim) {
       return math.max(seal, _slimOver + line) + 2 * Space.hairline;
     }

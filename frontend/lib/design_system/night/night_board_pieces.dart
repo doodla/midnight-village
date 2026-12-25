@@ -39,6 +39,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   HoldSlide? _slide;
 
   void _fingerDown(PointerDownEvent event) {
+    _touches(event);
     if (_opened) _lifting = true;
     if (_peeked) _resting = true;
     if (_slider != null || !(_opened || _peeked)) return;
@@ -57,9 +58,11 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _fingerMove(PointerMoveEvent event) {
     if (event.pointer != _slider || !(_opened || _peeked)) return;
     _slide?.follow(event.position.dy - _from);
+    if (_slide?.slid ?? false) _touched?.finger.told();
   }
 
   void _fingerUp(PointerEvent event) {
+    _leaves(event);
     if (_slider != null && event.pointer != _slider) return;
     final slider = _slider != null;
     _slider = null;
@@ -73,6 +76,39 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
       return;
     }
     if (slider || rested) _putAway();
+  }
+
+  /// The own card's place on the board.
+  final _mine = GlobalKey();
+
+  /// The card a finger is on, as it found it: the talk may hold the next one
+  /// by the time it lifts.
+  NightCardLink? _touched;
+
+  /// The talk draws the card now.
+  var _handed = false;
+
+  void _touches(PointerDownEvent event) {
+    final link = widget.link;
+    if (link == null) return;
+    final box = _mine.currentContext?.findRenderObject();
+    final onMine =
+        box is RenderBox &&
+        box.hasSize &&
+        box.size.contains(box.globalToLocal(event.position));
+    final open = _opened || _peeked;
+    if (!onMine && !(open && (link.place?.contains(event.position) ?? false))) {
+      return;
+    }
+    (_touched = link).finger.down(event, open: open);
+  }
+
+  /// Told though the board may be gone under the finger.
+  void _leaves(PointerEvent event) => _touched?.finger.up(event);
+
+  void _handedOver() {
+    _putAway();
+    if (mounted) setState(() => _handed = true);
   }
 
   /// The board with, over it while a result is up by itself, the layer that
@@ -367,7 +403,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     void pick() => _tap(const SelfPick());
     final hold = TeachingHold(
       target: NightCopy.you,
-      face: widget.face,
+      face: _handed ? null : widget.face,
       // Under the clock and in one place, whoever looks: the talk draws it
       // there too, under its own.
       clearOf: _clock,
@@ -415,6 +451,9 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         ),
       ),
     );
-    return ChangePart(name: _bandPart(layout), child: hold);
+    return ChangePart(
+      name: _bandPart(layout),
+      child: KeyedSubtree(key: _mine, child: hold),
+    );
   }
 }

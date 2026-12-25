@@ -121,7 +121,7 @@ class _TableShellState extends ConsumerState<TableShell>
     if (!mounted || keeps == _turn.keeps || _last?.screen == AppScreen.talk) {
       return;
     }
-    setState(() => _turn.keeps = keeps);
+    if (_turn.keep(keeps)) setState(() {});
   }
 
   @override

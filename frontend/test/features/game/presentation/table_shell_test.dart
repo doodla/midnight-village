@@ -827,7 +827,7 @@ void main() {
       await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
       await s.settle(tester);
       // Her follow-up turn: armed, nothing picked.
-      expect(_button(tester), NightCopy.chooseNone);
+      expect(_button(tester), NightCopy.chooseCards);
       expect(tester.widget<NightBoard>(find.byType(NightBoard)).prompt.turn, 1);
       await s.close(tester);
     });

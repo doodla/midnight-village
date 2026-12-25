@@ -178,7 +178,7 @@ void main() {
             r.board.prompt.turn == 1 && r.button.phase != ButtonPhase.done,
       );
       await r.becomes('Seer');
-      expect(r.button.label, NightCopy.chooseNone);
+      expect(r.button.label, NightCopy.chooseCards);
       await r.shoot('follow-up');
       await r.holdThen(r.you, () async {
         expect(r.text(NightCopy.youAreNow), isTrue);
