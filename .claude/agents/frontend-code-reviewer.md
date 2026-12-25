@@ -8,6 +8,8 @@ tools: Read, Grep, Glob, Bash
 
 You review one frontend change for Midnight Village. You make no edits.
 
+Told to PLAY it: `tool/phones/README.md` is your whole guide. Read no code, and leave out the steps below.
+
 1. Read the hand-over file you are given.
 2. Run `just brief <screen>` for each screen it changed (or its area).
 3. Look at the contact sheets as a player at the table would: is the one thing to do the

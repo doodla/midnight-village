@@ -206,6 +206,11 @@ play-exam *args:
 speed-verdict *args:
     @tool/jobs.py front speed-verdict -- uv run --quiet tool/phone_frames/speed_verdict.py "$@"
 
+# Several real phones (Chromium, touch) and bots at one table, to PLAY a branch: its own worktree, release web build, server and database. Guide: tool/phones/README.md. Usage: just phones up <branch|sha> [main] | just phones [<run>] <command ...> | just phones (what is up) | just phones down [<run>]
+[positional-arguments]
+phones *args:
+    @{{ if args =~ '^up ' { "tool/jobs.py front phones -- " } else { "" } }}tool/phones/phones.py "$@"
+
 # On the real game in Chrome, CPU 1x and 4x, idle and busy: quick touches tap, held ones hold, on every part with a hold (tool/tap_hold/parts.py); own backend. Usage: just tap-hold [part,...] [--touches n]; TAP_HOLD_BREAK=1 builds the break
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
