@@ -1,14 +1,8 @@
 // Draws the paper pieces of the painted board (cards with their backs, the
-// blank front, the name and title signs) from the app's own paper, rim, torn
-// edge, grain and shadow in the picture, so the app only loads them. Run after
-// a card back changes; not part of `just flutter-test`:
-//
-//   flutter test test_screens/board_pieces_test.dart \
-//     --dart-define=PIECES_DIR=/some/folder
-//   uv run --with pillow python -c "import glob; from PIL import Image
-//   for f in glob.glob('/some/folder/*.png'): Image.open(f).save(
-//   'assets/skins/shadow_paper/board/' + f.split('/')[-1][:-3] + 'webp',
-//   quality=84, method=6)"
+// blank front, the papers of `tool/board_papers.py`) from the app's own paper,
+// rim, torn edge, grain and shadow in the picture, so the app only loads them.
+// That script says what is drawn, runs this and packs the files.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -19,35 +13,36 @@ import 'package:midnight_village/design_system/board/board_pictures.dart';
 import 'package:midnight_village/design_system/primitives/deckle.dart';
 import 'package:midnight_village/design_system/skin/card_back.dart';
 
-const _dir = String.fromEnvironment(
-  'PIECES_DIR',
-  defaultValue: 'build/board_pieces',
-);
+const _order = String.fromEnvironment('PIECES');
+final _dir = File(_order).parent.path;
 
 const _bone = Color(0xFFECE4D0);
 const _sign = Color(0xFFE9E2D0);
-const _own = Color(0xFFE3A13A);
 const _line = Color(0xFF8C281F);
 
 Future<void> _save(
-  PieceShape shape,
-  String name,
-  void Function(Canvas) paint,
-) async {
-  final whole = shape.pixels;
+  String file,
+  Size size,
+  void Function(Canvas) paint, {
+  required double margin,
+  required double sharp,
+}) async {
+  final whole = Size(size.width + 2 * margin, size.height + 2 * margin);
+  final (wide, high) = (
+    (whole.width * sharp).round(),
+    (whole.height * sharp).round(),
+  );
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)
-    ..scale(whole.width / shape.whole.width, whole.height / shape.whole.height)
-    ..translate(shape.margin, shape.margin);
+    ..scale(wide / whole.width, high / whole.height)
+    ..translate(margin, margin);
   paint(canvas);
-  final image = await recorder.endRecording().toImage(
-    whole.width.round(),
-    whole.height.round(),
-  );
+  await _write(file, await recorder.endRecording().toImage(wide, high));
+}
+
+Future<void> _write(String file, ui.Image image) async {
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
-  File('$_dir/$name.png')
-    ..parent.createSync(recursive: true)
-    ..writeAsBytesSync(png!.buffer.asUint8List());
+  File('$_dir/$file.png').writeAsBytesSync(png!.buffer.asUint8List());
 }
 
 void _cast(Canvas canvas, Path shape, double down, double blur, Color colour) =>
@@ -101,41 +96,89 @@ void _strip(Canvas canvas, Size size, int seed, Color colour) {
   edge.paint(canvas, box);
 }
 
+/// The app's own shapes among [papers], each with the margin and the pixels it
+/// is loaded with.
+void _agree(List<Map<String, dynamic>> papers) {
+  for (final (name, shapes) in [
+    ('sign', PieceShape.signs),
+    ('own', [PieceShape.sign66, PieceShape.sign150, PieceShape.strip330]),
+    (
+      'bone',
+      [
+        PieceShape.sheet200,
+        PieceShape.strip330,
+        PieceShape.chip106,
+        PieceShape.strip166,
+      ],
+    ),
+    ('dusk', [PieceShape.tab84low, PieceShape.chip106]),
+    ('navy', [PieceShape.sheet125, PieceShape.sheet176, PieceShape.strip330]),
+    ('red', [PieceShape.strip330low]),
+    ('title', PieceShape.titles),
+  ]) {
+    for (final shape in shapes) {
+      expect(
+        papers,
+        contains(
+          allOf(
+            containsPair('name', name),
+            containsPair('width', shape.size.width),
+            containsPair('height', shape.size.height),
+            containsPair('margin', shape.margin),
+            containsPair('sharp', shape.sharp),
+          ),
+        ),
+        reason: 'PieceShape.${shape.name} has no such paper',
+      );
+    }
+  }
+}
+
 void main() {
   testWidgets('the board\'s pieces', (tester) async {
+    final order =
+        jsonDecode(File(_order).readAsStringSync()) as Map<String, dynamic>;
+    final only = (order['only'] as List).cast<String>();
+    final papers = (order['papers'] as List).cast<Map<String, dynamic>>();
+    _agree(papers);
     await tester.runAsync(() async {
-      {
+      for (final back in [
+        if (only.contains('cards')) ...[null, ...CardBack.values],
+      ]) {
         const shape = PieceShape.card;
-        for (final back in [null, ...CardBack.values]) {
-          ui.Image? art;
-          if (back != null) {
-            final codec = await ui.instantiateImageCodec(
-              File(
-                'assets/skins/shadow_paper/scenes/'
-                'card_back_${back.fileName}.webp',
-              ).readAsBytesSync(),
-            );
-            art = (await codec.getNextFrame()).image;
-          }
-          await _save(
-            shape,
-            shape.file(back?.fileName ?? 'front'),
-            (canvas) => _card(canvas, shape.size, art),
+        ui.Image? art;
+        if (back != null) {
+          final codec = await ui.instantiateImageCodec(
+            File(
+              'assets/skins/shadow_paper/scenes/'
+              'card_back_${back.fileName}.webp',
+            ).readAsBytesSync(),
           );
+          art = (await codec.getNextFrame()).image;
         }
-      }
-      for (final (i, shape) in PieceShape.signs.indexed) {
         await _save(
-          shape,
-          shape.file('sign'),
-          (canvas) => _strip(canvas, shape.size, 31 + i, _sign),
+          shape.file(back?.fileName ?? 'front'),
+          shape.size,
+          (canvas) => _card(canvas, shape.size, art),
+          margin: shape.margin,
+          sharp: shape.sharp,
         );
       }
-      await _save(
-        PieceShape.signs.first,
-        PieceShape.signs.first.file('own'),
-        (canvas) => _strip(canvas, PieceShape.signs.first.size, 40, _own),
-      );
+      for (final paper in papers) {
+        final name = paper['name'] as String;
+        if (!only.contains(name)) continue;
+        double number(String key) => (paper[key] as num).toDouble();
+        final size = Size(number('width'), number('height'));
+        final colour = int.parse('FF${paper['paper']}', radix: 16);
+        await _save(
+          '${name}_${size.width.round()}x${size.height.round()}',
+          size,
+          (canvas) => _strip(canvas, size, paper['tear'] as int, Color(colour)),
+          margin: number('margin'),
+          sharp: number('sharp'),
+        );
+      }
+      if (!only.contains('glow')) return;
       const box = Rect.fromLTWH(0, 0, 240, 240);
       final light = ui.PictureRecorder();
       Canvas(light).drawRect(
@@ -146,19 +189,7 @@ void main() {
             stops: [0, 0.4, 0.68],
           ).createShader(box),
       );
-      final glow = await light.endRecording().toImage(240, 240);
-      File('$_dir/glow.png').writeAsBytesSync(
-        (await glow.toByteData(
-          format: ui.ImageByteFormat.png,
-        ))!.buffer.asUint8List(),
-      );
-      for (final (i, shape) in PieceShape.titles.indexed) {
-        await _save(
-          shape,
-          shape.file('title'),
-          (canvas) => _strip(canvas, shape.size, 50 + i, _sign),
-        );
-      }
+      await _write('glow', await light.endRecording().toImage(240, 240));
     });
   });
 }

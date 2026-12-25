@@ -10,6 +10,7 @@ import '../../../core/requests/player_request.dart';
 import '../../../design_system/primitives/waiting_sign.dart';
 import '../../../design_system/primitives/pending.dart';
 import '../../../design_system/board/board_foot.dart';
+import '../../../design_system/board/board_said.dart';
 import '../../../design_system/board/lobby_board.dart';
 import '../../../design_system/board/lobby_friend.dart';
 import '../../../design_system/copy/copy.dart';

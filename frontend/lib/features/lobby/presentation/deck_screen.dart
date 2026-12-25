@@ -4,7 +4,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/bold_board.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../design_system/board/board_foot.dart';
+import '../../../design_system/board/board_said.dart';
+import '../../../design_system/board/setup_board.dart';
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/feel/control_taps.dart';
 import '../../../design_system/feel/glide.dart';
@@ -34,6 +38,7 @@ import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
 
+part 'deck_bold.dart';
 part 'deck_view.dart';
 part 'deck_parts.dart';
 

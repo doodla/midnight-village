@@ -33,7 +33,11 @@ class JoinView extends StatefulWidget {
     required this.onJoin,
     this.onEdited,
     this.dress = defaultDress,
+    this.bold = boldBoard,
   });
+
+  /// On the painted village board (`join_bold.dart`).
+  final bool bold;
 
   /// 01 is dressed in paper; [dress] is for a preview or a test.
   static const defaultDress = Dress.paper;
@@ -169,10 +173,23 @@ class _JoinViewState extends State<JoinView> {
   void _changed() {
     final typed = (_name.text, _code.text);
     if (typed == _typed) return;
+    final whole = typed.$2 != _typed.$2 && _coded;
     _typed = typed;
     widget.onEdited?.call();
     _keep();
     setState(() {});
+    if (widget.bold && whole) _codeWhole();
+  }
+
+  /// On the board the sixth letter is the tap: the join goes. Without a name
+  /// the name is asked for first, and the code stays.
+  void _codeWhole() {
+    if (_scannedIn || widget.busy != null || widget.seated) return;
+    if (_named) {
+      widget.onJoin(_typedName, _code.text);
+    } else {
+      _nameFocus.requestFocus();
+    }
   }
 
   void _open(bool open) {
@@ -310,6 +327,8 @@ class _JoinViewState extends State<JoinView> {
                 joining: busy == JoinWay.join,
               ),
             )
+          : widget.bold
+          ? _onBoard()
           : ScreenFrame(
               ground: GroundKind.night,
               // Its one light is the lantern by the door in the picture.

@@ -43,18 +43,16 @@ void main() {
   test('ten names have their place on every phone, over the foot, and the '
       'code stays large enough to scan', () {
     for (final size in _sizes) {
-      for (final twoLines in [false, true]) {
-        final places = LobbyPlaces(size: size, foot: 72, twoLines: twoLines);
-        final reason = '$size, two lines: $twoLines';
-        expect(places.overflow, lessThan(1), reason: reason);
-        expect(places.codeSide, greaterThanOrEqualTo(112), reason: reason);
-        expect(places.cards.width, greaterThan(100), reason: reason);
-        expect(places.nameSize, greaterThanOrEqualTo(14), reason: reason);
-        for (final (i, a) in places.names.indexed) {
-          expect(a.top, greaterThanOrEqualTo(places.code.bottom));
-          for (final b in places.names.skip(i + 1)) {
-            expect(a.deflate(0.1).overlaps(b.deflate(0.1)), isFalse);
-          }
+      final places = LobbyPlaces(size: size, foot: 72);
+      expect(places.overflow(10), lessThan(1), reason: '$size');
+      expect(places.viewEnd(10), places.bottom, reason: '$size');
+      expect(places.codeSide, greaterThanOrEqualTo(112), reason: '$size');
+      expect(places.cards.width, greaterThan(100), reason: '$size');
+      expect(places.nameSize, greaterThanOrEqualTo(14), reason: '$size');
+      for (final (i, a) in places.names.indexed) {
+        expect(a.top, greaterThanOrEqualTo(places.code.bottom));
+        for (final b in places.names.skip(i + 1)) {
+          expect(a.deflate(0.1).overlaps(b.deflate(0.1)), isFalse);
         }
       }
     }
@@ -184,7 +182,10 @@ void main() {
   ) async {
     final table = LobbyHarness(v2Lobby('detail_seats_8_four_here'));
     await table.pump(tester);
-    expect(find.byType(Nail), findsNWidgets(4));
+    expect(
+      find.descendant(of: find.byType(LobbySigns), matching: find.byType(Nail)),
+      findsNWidgets(4),
+    );
     await pressLikeAFinger(
       tester,
       find.text(TableCopy.playWith.fill({'n': 4})).hitTestable(),

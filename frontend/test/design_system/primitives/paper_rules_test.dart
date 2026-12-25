@@ -36,6 +36,8 @@ import '../../helpers/sheet/night_pages.dart';
 import '../../helpers/sheet/sheet_data.dart';
 import '../../helpers/sheet/table_pages.dart';
 import '../../helpers/finger.dart';
+import '../../helpers/table_setup.dart' show v2Lobby;
+import '../board/deck_harness.dart';
 import '../../helpers/lib_scan.dart';
 
 // The rules that keep paper one material, each over every paper screen and
@@ -226,6 +228,16 @@ paperSheets = {
       await _screen(t, const DeckPage());
       await _settle(t);
       await t.longPress(find.byType(RoleCard).first);
+      await t.pump(const Duration(milliseconds: 600));
+    },
+  ),
+  'deck page on the board: a card\'s sheet': (
+    file: 'features/lobby/presentation/deck_bold.dart',
+    light: MoodKind.lantern,
+    open: (t) async {
+      await _screen(t, DeckHarness(v2Lobby('detail_auto_deck_5')).view());
+      await DeckHarness.drawn(t);
+      await t.longPress(find.text('Seer').hitTestable());
       await t.pump(const Duration(milliseconds: 600));
     },
   ),

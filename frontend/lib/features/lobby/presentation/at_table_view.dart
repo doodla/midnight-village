@@ -87,7 +87,7 @@ class AtTableView extends StatelessWidget {
   }
 
   /// What went wrong, or that the link was copied; null: nothing to say.
-  Widget? _notice() {
+  Notice? _notice() {
     final refused = lobby.dealRefused;
     if (lobby.tableClosed) {
       return Notice(

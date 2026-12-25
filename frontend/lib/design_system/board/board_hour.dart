@@ -40,12 +40,23 @@ enum BoardHour {
     pixels: Size(shape.size.width, shape.roofs) * 2,
   );
 
-  /// The middle of the moon [way] along its path over [places].
+  /// The middle of the moon [way] along its path over [places]. Where it stands
+  /// beside the title at night the path is a longer one, and sets beyond the
+  /// screen's edge.
   static Offset moonAt(BoardPlaces places, double way) {
+    final up = places.moonAtNight;
+    final base = places.sky + 4;
+    if (places.moonBeside) {
+      final on = (way - dusk.moon) / (night.moon - dusk.moon);
+      return Offset(
+        lerpDouble(places.size.width * 0.1, up.dx, on)!,
+        base - math.sin(on * math.pi / 2) * (base - up.dy),
+      );
+    }
     final angle = math.pi * (1 - way);
     return Offset(
       places.size.width / 2 + math.cos(angle) * places.size.width * 0.4,
-      places.sky + 4 - math.sin(angle) * (places.big ? 58 : 17),
+      base - math.sin(angle) * (base - up.dy),
     );
   }
 }

@@ -43,6 +43,10 @@ enum TokenId {
       if (!t.practice) t,
   ];
 
+  /// The street's ten signs, one a house, as they hang when nobody lives there.
+  /// A friend's own is the server's ([fromServer]).
+  static final List<TokenId> street = List.unmodifiable(people);
+
   /// The token the server names, or null for one this app does not know (a
   /// newer server's): `PlayerToken` then draws a plain disc.
   static TokenId? fromServer(String? name) => values.asNameMap()[name];

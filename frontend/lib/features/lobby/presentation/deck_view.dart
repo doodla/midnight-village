@@ -22,7 +22,14 @@ class DeckView extends StatefulWidget {
     this.onPractice,
     this.onRetry,
     this.dress,
+    this.bold = boldBoard,
+    this.startsAtTimes = false,
   });
+
+  /// On the painted village board (`deck_bold.dart`), and there which side of
+  /// the page is up first.
+  final bool bold;
+  final bool startsAtTimes;
 
   /// How the screen is dressed (null: as the live screen, [defaultDress]).
   final Dress? dress;
@@ -55,6 +62,7 @@ class DeckView extends StatefulWidget {
 class DeckViewState extends State<DeckView> {
   final _count = GlobalKey();
   final _nudge = GlobalKey<NudgeState>();
+  final _board = GlobalKey<SetupBoardState>();
 
   /// The wrong count the host has been shown (by "Done" or Back): leaving
   /// with that same count again goes. Null while the count is right.
@@ -93,6 +101,7 @@ class DeckViewState extends State<DeckView> {
       );
     }
     _nudge.currentState?.nudge();
+    _board.currentState?.point();
   }
 
   /// Who sits at the table as this phone shows it (practice changes on
@@ -128,7 +137,7 @@ class DeckViewState extends State<DeckView> {
     dress: widget.dress ?? DeckView.defaultDress,
     // Everything the page reads or opens (the type, a card's sheet) is read
     // from a context UNDER the dress: this State's own is above it.
-    child: Builder(builder: _page),
+    child: widget.bold ? _onBoard() : Builder(builder: _page),
   );
 
   Widget _page(BuildContext context) {

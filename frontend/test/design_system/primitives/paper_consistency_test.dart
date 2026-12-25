@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/board/setup_board.dart';
 import 'package:midnight_village/design_system/primitives/deck_pile.dart';
 import 'package:midnight_village/design_system/primitives/night_rail.dart';
 import 'package:midnight_village/design_system/primitives/story_card.dart';
@@ -97,6 +98,11 @@ void main() {
         says: TableCopy.needPlayers,
         unlocked: null,
         why: 'what the table needs ("Need 3 players", "Add 1 card")',
+      ),
+      'features/lobby/presentation/deck_bold.dart': (
+        says: DeckCopy.addCard,
+        unlocked: DeckCopy.done,
+        why: 'what the deck lacks ("Add 1 card"); a tap points at the cards',
       ),
       'features/game/presentation/shell/vote_screen.dart': (
         says: VoteCopy.pickName,
@@ -222,6 +228,8 @@ void main() {
         // picked or dimmed.
         if (w is TagChip ||
             (w is VoteSlip && w.sealed) ||
+            // And such a card on the board's roles page (03).
+            (w is SetupRoleCard && w.role.role.team == TeamId.werewolf) ||
             (w is DeckPile && w.role.team == TeamId.werewolf) ||
             (w is StoryCardFace && w.role?.team == TeamId.werewolf) ||
             (w is RailFace && w.role.team == TeamId.werewolf)) {

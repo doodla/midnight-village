@@ -432,6 +432,30 @@ final screens = <String, Screen>{
         text(DeckCopy.off),
         button(DeckCopy.done),
       ],
+      // On the painted board (`bold_board.dart`) the page has two sides, one
+      // up at a time; what the deck holds stands over both.
+      'the board, its roles': [
+        headline(DeckCopy.cards),
+        text(DeckCopy.canPlay),
+        button(DeckCopy.roles),
+        button(DeckCopy.times),
+        for (final chip in DeckCopy.chips) button(chip),
+        text(DeckCopy.players),
+        text(DeckCopy.any),
+        button(DeckCopy.done),
+      ],
+      'the board, its times': [
+        headline(DeckCopy.cards),
+        text(DeckCopy.canPlay),
+        button(DeckCopy.roles),
+        button(DeckCopy.times),
+        for (final length in _lengths) text(length),
+        text(CommonCopy.seconds),
+        text(DeckCopy.minutes),
+        text(DeckCopy.noClock),
+        text(DeckCopy.off),
+        button(DeckCopy.done),
+      ],
     },
   ),
   '03b Role sheet': (

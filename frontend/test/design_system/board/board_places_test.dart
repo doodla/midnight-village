@@ -2,43 +2,69 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/board/board_hour.dart';
 import 'package:midnight_village/design_system/board/board_places.dart';
 
-const _phones = [
-  (Size(411, 915), 1.0),
-  (Size(360, 640), 1.0),
-  (Size(360, 560), 1.0),
-  (Size(375, 553), 1.0),
-  (Size(320, 568), 1.0),
-  (Size(320, 454), 1.0),
-  (Size(375, 553), 2.0),
-  (Size(360, 640), 2.0),
+/// The phones a table brings, and every height between.
+final _phones = [
+  for (final size in const [
+    Size(411, 915),
+    Size(430, 932),
+    Size(412, 760),
+    Size(390, 844),
+    Size(390, 664),
+    Size(360, 740),
+    Size(360, 640),
+    Size(360, 560),
+    Size(375, 553),
+    Size(375, 667),
+    Size(320, 721),
+    Size(320, 568),
+    Size(320, 454),
+  ])
+    for (final text in const [1.0, 1.3, 2.0]) (size, text),
+  for (final width in const [320.0, 360.0, 390.0, 412.0, 430.0])
+    for (var height = 640.0; height <= 930; height += 10)
+      (Size(width, height), 1.0),
 ];
 
-List<String> problems(BoardPlaces p, double nameEms) {
+/// The names a table brings, in text sizes: the longest whole, and the widest
+/// line of two.
+const _names = [
+  (6, 6),
+  (11, 11),
+  (11, 6),
+  (14, 14),
+  (14, 8),
+  (17, 9),
+  (20, 20),
+  (20, 12),
+  (20, 10),
+];
+
+List<String> problems(BoardPlaces p) {
   final out = <String>[];
   final screen = Offset.zero & p.size;
   final n = p.friends.length;
   final names = [
     for (var i = 0; i < n; i++)
-      math.min(
-        (i == n - 1 ? 3 * BoardPlaces.letter : nameEms) * p.nameSize,
-        p.nameMost,
-      ),
+      i == n - 1 ? 3 * BoardPlaces.letter * p.names.size : p.names.widest,
   ];
-  if (nameEms * p.nameSize > p.nameMost * (p.nameLines == 1 ? 1.0001 : 1.8)) {
-    out.add('a name does not fit its sign');
-  }
   final cards = {
     for (var i = 0; i < n; i++) 'card $i': p.cardAt(i),
     for (var i = 0; i < 3; i++) 'center $i': p.centerAt(i),
   };
   final signs = {for (var i = 0; i < n; i++) 'sign $i': p.signAt(i, names[i])};
-  void apart(Map<String, Rect> a, Map<String, Rect> b, double most) {
+  void apart(
+    Map<String, Rect> a,
+    Map<String, Rect> b, [
+    double most = 0,
+    double gap = 0,
+  ]) {
     for (final x in a.entries) {
       for (final y in b.entries) {
         if (x.key == y.key || (a == b && x.key.compareTo(y.key) > 0)) continue;
-        final both = x.value.intersect(y.value);
+        final both = x.value.inflate(gap).intersect(y.value);
         if (both.width > 0.01 && both.height > most + 0.01) {
           out.add(
             '${x.key} over ${y.key} by ${both.width.toStringAsFixed(1)}'
@@ -49,41 +75,172 @@ List<String> problems(BoardPlaces p, double nameEms) {
     }
   }
 
-  apart(cards, cards, 0);
-  apart(signs, signs, 0);
+  apart(cards, cards);
+  apart(signs, signs, 0, 5.99);
   apart(signs, cards, p.tuck);
   for (final e in {...cards, ...signs}.entries) {
     if (e.value.intersect(screen) != e.value) out.add('${e.key} leaves');
     if (e.value.bottom > p.size.height - p.foot) out.add('${e.key} on button');
   }
-  if (p.nameSize < 13) out.add('name ${p.nameSize}');
+  for (final e in signs.entries) {
+    final side = math.min(e.value.left, p.size.width - e.value.right);
+    if (side < 7.99) out.add('${e.key} is $side from the side');
+  }
+  apart({'the center paper': p.centerSign}, signs);
+  apart(
+    {'the center paper': p.centerSign},
+    {for (var i = 0; i < n; i++) 'card $i': p.cardAt(i)},
+  );
+  if (p.centerAt(1).width < 20) out.add('center card ${p.centerAt(1).size}');
+  if (p.hand.top < p.titleFoot) out.add('the open card covers the title');
+  if (p.names.size < 14) out.add('name ${p.names.size}');
   if (p.card.width < 28) out.add('card ${p.card.width}');
-  final touches = [
-    for (var i = 0; i < n; i++) p.touchAt(i),
-    for (var i = 0; i < 3; i++) p.touchCenter(i),
-  ];
-  for (final t in touches) {
-    if (t.width < 47.99 || t.height < 47.99) out.add('touch ${t.size}');
+  final touches = {
+    for (var i = 0; i < n; i++) 'touch $i': p.touchAt(i),
+    for (var i = 0; i < 3; i++) 'touch center $i': p.touchCenter(i),
+  };
+  apart(touches, touches);
+  for (final e in touches.entries) {
+    if (e.value.width < 47.99 || e.value.height < 47.99) {
+      out.add('${e.key} ${e.value.size}');
+    }
   }
   return out;
 }
 
 void main() {
-  for (final (size, text) in _phones) {
-    for (var n = 3; n <= 10; n++) {
-      for (final letters in [6, 11, 14, 17, 20]) {
-        test('$n friends, names of $letters letters, at ${size.width}x'
-            '${size.height}, text x$text', () {
-          final name = letters * BoardPlaces.letter;
-          final places = BoardPlaces(
-            size: size,
-            friends: n,
-            textScale: text,
-            longestName: name,
+  BoardPlaces placed(Size size, double text, int friends, (int, int) name) =>
+      BoardPlaces(
+        size: size,
+        friends: friends,
+        textScale: text,
+        longestName: name.$1 * BoardPlaces.letter,
+        longestLine: name.$2 * BoardPlaces.letter,
+      );
+
+  for (var n = 3; n <= 10; n++) {
+    test('nothing touches on the board of $n friends, on any phone', () {
+      final wrong = <String>[];
+      for (final (size, text) in _phones) {
+        for (final name in _names) {
+          final found = problems(placed(size, text, n, name));
+          if (found.isNotEmpty) wrong.add('$size x$text $name: $found');
+        }
+      }
+      expect(wrong.take(12), isEmpty, reason: '${wrong.length} boards');
+    });
+  }
+
+  test('a name keeps 14, and grows with the text, before it is parted', () {
+    for (final (size, text) in _phones) {
+      for (var n = 3; n <= 10; n++) {
+        for (final name in _names) {
+          final plain = placed(size, 1, n, name);
+          final places = placed(size, text, n, name);
+          final why = '$n friends, $name, $size, text x$text';
+          expect(places.names.size, greaterThanOrEqualTo(14), reason: why);
+          expect(
+            places.names.size,
+            greaterThanOrEqualTo(plain.names.size),
+            reason: why,
           );
-          expect(problems(places, name), isEmpty);
-        });
+          // Whole words, unless one alone is too long at the least size.
+          final line = name.$2 * BoardPlaces.letter;
+          if ((line + 1) * 14 < size.width / 2 - 34) {
+            expect(
+              places.names.widest,
+              greaterThanOrEqualTo(line * places.names.size - 0.01),
+              reason: why,
+            );
+          }
+        }
       }
     }
+  });
+
+  test('names of two words grow to 18 with the largest text', () {
+    for (final size in const [Size(360, 640), Size(390, 844), Size(411, 915)]) {
+      final places = placed(size, 2, 10, (13, 7));
+      expect(places.names.size, greaterThanOrEqualTo(18), reason: '$size');
+    }
+  });
+
+  for (final (size, inset) in const [
+    (Size(320, 568), 0.0),
+    (Size(320, 454), 0.0),
+    (Size(360, 560), 0.0),
+    (Size(360, 640), 0.0),
+    (Size(375, 553), 0.0),
+    (Size(390, 664), 0.0),
+    (Size(390, 844), 0.0),
+    (Size(390, 844), 47.0),
+    (Size(411, 731), 0.0),
+    (Size(411, 915), 0.0),
+    (Size(411, 915), 32.0),
+    (Size(430, 932), 59.0),
+    (Size(412, 760), 0.0),
+  ]) {
+    for (final text in [1.0, 2.0]) {
+      test('the night moon stands half clear of the title and the roofs at '
+          '${size.width}x${size.height}, $inset from the top, text x$text', () {
+        final places = BoardPlaces(
+          size: size,
+          friends: 10,
+          textScale: text,
+          inset: inset,
+        );
+        final moon = Rect.fromCenter(
+          center: BoardHour.moonAt(places, BoardHour.night.moon),
+          width: places.moon.width,
+          height: places.moon.height,
+        );
+        final paper = Rect.fromLTRB(
+          (size.width - places.titleWidest) / 2,
+          0,
+          (size.width + places.titleWidest) / 2,
+          places.titleFoot,
+        );
+        expect(
+          moon.top >= paper.bottom || moon.center.dx >= paper.right,
+          isTrue,
+          reason: 'under the title: $moon, $paper',
+        );
+        expect(moon.top, greaterThanOrEqualTo(inset));
+        expect(moon.right, lessThanOrEqualTo(size.width));
+        expect(
+          moon.center.dy,
+          lessThan(_edge(places, moon.center.dx)),
+          reason: 'behind the hills',
+        );
+        expect(moon.height, greaterThanOrEqualTo(24));
+        final rises = BoardHour.moonAt(places, BoardHour.dusk.moon);
+        expect(
+          rises.dy - moon.height / 2,
+          greaterThan(_edge(places, rises.dx)),
+          reason: 'seen at dusk',
+        );
+        expect(places.hand.top, greaterThan(places.titleFoot));
+      });
+    }
   }
+}
+
+/// Where the sky ends at [x]: the upper edge of the painted hills and roofs,
+/// read off the pictures every 15 points of their width.
+double _edge(BoardPlaces places, double x) {
+  const tall = [
+    110, 104, 101, 104, 112, 120, 118, 114, 122, 126, 121, 132, 122, 122, //
+    122, 122, 122, 121, 117, 113, 108, 105, 102, 101, 102, 104, 106, 110,
+  ];
+  const short = [
+    54, 49, 48, 52, 58, 62, 55, 63, 64, 68, 61, 62, 66, 62, 62, 60, 57, 54, //
+    51, 49, 48, 48, 50, 52,
+  ];
+  final edge = places.shape == BoardShape.tall ? tall : short;
+  final lower = places.shape == BoardShape.low ? 10 : 0;
+  final shape = places.shape.size;
+  final at = (x / places.size.width * shape.width / 15).round();
+  return (edge[at.clamp(0, edge.length - 1)] - lower) *
+      places.size.height /
+      shape.height;
 }

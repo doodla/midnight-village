@@ -4,7 +4,7 @@ import '../layout/space.dart';
 import '../primitives/art_picture.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
-import 'board_ground.dart';
+import 'board_card.dart';
 import 'board_places.dart';
 import 'lobby_friend.dart';
 
@@ -73,10 +73,7 @@ class LobbyWindows extends StatelessWidget {
 
   /// The players' ten signs, each its house; the houses fill from the middle
   /// of the street outwards.
-  static final _signs = [
-    for (final token in TokenId.values)
-      if (!token.practice) token,
-  ];
+  static final _signs = TokenId.street;
   static const _houses = [4, 1, 7, 2, 9, 6, 3, 8, 5, 0];
 
   /// Who lives in each of the ten houses.
@@ -123,7 +120,7 @@ class LobbyWindows extends StatelessWidget {
                     homes[house]?.token ?? _signs[_houses.indexOf(house)],
                   ),
                   light: switch (homes[house]) {
-                    null => BoardLight.unseen,
+                    null => TakenIn.unseen,
                     LobbyFriend(away: true) => away,
                     _ => 1,
                   },

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'board_card.dart';
 import 'board_hour.dart';
 import 'board_places.dart';
 import 'board_pictures.dart';
@@ -46,10 +47,6 @@ class BoardLight extends StatelessWidget {
   final LightPictures? coming;
   final Animation<double> change;
   final Widget between;
-
-  /// How strongly a picture is drawn to have the phone take it in before it is
-  /// needed: the least that is drawn at all.
-  static const unseen = 1 / 255;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +140,7 @@ class _BoardGroundState extends State<BoardGround>
   /// The coming light's strength: never nothing, so it is taken in before.
   late final _change = _light.drive(
     Tween(
-      begin: BoardLight.unseen,
+      begin: TakenIn.unseen,
       end: 1.0,
     ).chain(CurveTween(curve: Curves.easeInOutSine)),
   );
@@ -164,6 +161,10 @@ class _BoardGroundState extends State<BoardGround>
   /// Which change is the latest: an older one that comes back from reading or
   /// moving stops there.
   var _turn = 0;
+
+  /// The turn in which the pictures of another shape are being read: an hour
+  /// that comes meanwhile waits for them, or it would come in the old shape's.
+  var _beginning = 0;
   BoardShape? _made;
 
   @override
@@ -185,7 +186,9 @@ class _BoardGroundState extends State<BoardGround>
     if (_made != made) {
       _made = made;
       unawaited(_begin());
-    } else if (widget.hour != _shown && widget.hour.painted) {
+    } else if (_turn != _beginning &&
+        widget.hour != _shown &&
+        widget.hour.painted) {
       unawaited(_go(widget.hour));
     }
   }
@@ -240,7 +243,7 @@ class _BoardGroundState extends State<BoardGround>
   }
 
   Future<void> _begin() async {
-    final turn = ++_turn;
+    final turn = _beginning = ++_turn;
     final folder = '${context.skin.art.folder}/board';
     final (now, [moon, lantern, glow]) = await (
       _pictures(_shown),
@@ -258,8 +261,12 @@ class _BoardGroundState extends State<BoardGround>
       return;
     }
     final first = _now == null;
+    _beginning = 0;
     _drop();
     setState(() {
+      _moon.value = 1;
+      _light.value = 1;
+      _swing.value = 1;
       _now = now;
       _moonPicture = moon;
       _lantern = lantern;
@@ -291,6 +298,7 @@ class _BoardGroundState extends State<BoardGround>
     if (!still) {
       try {
         await _moon.forward().orCancel;
+        if (turn != _turn) return;
         await _light.forward().orCancel;
       } on TickerCanceled {
         return;
@@ -346,7 +354,6 @@ class _BoardGroundState extends State<BoardGround>
     final places = widget.places;
     if (now == null) return const SizedBox.expand();
     final big = places.big;
-    final moon = big ? const Size(54, 61) : const Size(36, 41);
     final lamp = big ? const Size(46, 79) : const Size(27, 46);
     final middle = places.size.width / 2;
     final lampAt = Offset(
@@ -364,14 +371,7 @@ class _BoardGroundState extends State<BoardGround>
             between: Positioned.fill(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: _MoonWay(
-                    _moon,
-                    _moonPicture,
-                    places,
-                    _from,
-                    _shown,
-                    moon,
-                  ),
+                  painter: _MoonWay(_moon, _moonPicture, places, _from, _shown),
                 ),
               ),
             ),
@@ -418,7 +418,7 @@ class _BoardGroundState extends State<BoardGround>
 /// its picture that is over the horizon is drawn, so nothing is cut off as it
 /// moves.
 class _MoonWay extends CustomPainter {
-  _MoonWay(this.way, this.picture, this.places, this.from, this.to, this.moon)
+  _MoonWay(this.way, this.picture, this.places, this.from, this.to)
     : super(repaint: way);
 
   final Animation<double> way;
@@ -426,7 +426,6 @@ class _MoonWay extends CustomPainter {
   final BoardPlaces places;
   final BoardHour from;
   final BoardHour to;
-  final Size moon;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -441,8 +440,8 @@ class _MoonWay extends CustomPainter {
           Curves.easeInOutSine.transform(way.value),
         )!,
       ),
-      width: moon.width,
-      height: moon.height,
+      width: places.moon.width,
+      height: places.moon.height,
     );
     final up = ((places.sky - 2 - at.top) / at.height).clamp(0.0, 1.0);
     if (up == 0) return;

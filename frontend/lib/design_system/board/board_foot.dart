@@ -178,7 +178,14 @@ class BoardWithFoot extends StatelessWidget {
             ),
           ),
         ),
-        LayoutId(id: _Part.foot, child: foot),
+        LayoutId(
+          id: _Part.foot,
+          // On a low phone the names need the room more than the buttons do.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: screen.maxHeight > 720 ? 2 : 1.3,
+            child: foot,
+          ),
+        ),
       ],
     ),
   );

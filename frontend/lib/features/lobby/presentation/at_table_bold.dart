@@ -7,6 +7,7 @@ extension _OnBoard on AtTableView {
   Widget _onBoard() {
     final chip = lobby.table.autoDeck ? lobby.table.deckChip : null;
     final talk = lobby.secondsOf(Length.talk);
+    final said = _notice();
     return LobbyBoard(
       friends: [
         for (final player in lobby.players)
@@ -35,7 +36,7 @@ extension _OnBoard on AtTableView {
         label: TableCopy.editDeck,
       ),
       onDeck: _host ? onEditDeck : null,
-      notice: _notice(),
+      notice: said == null ? null : BoardSaid.of(said),
       foot: Builder(
         builder: (context) =>
             BackHandler(onBack: () => _back(context), child: _foot(context)),

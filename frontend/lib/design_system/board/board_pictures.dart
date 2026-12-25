@@ -18,7 +18,17 @@ enum PieceShape {
   sign210(Size(210, 30), margin: 8, sharp: 2.4),
   title150(Size(150, 54), margin: 8, sharp: 2),
   title240(Size(240, 54), margin: 8, sharp: 2),
-  title340(Size(340, 54), margin: 8, sharp: 2);
+  title340(Size(340, 54), margin: 8, sharp: 2),
+  sheet125(Size(125, 236), margin: 8, sharp: 2),
+  sheet176(Size(176, 180), margin: 8, sharp: 2),
+  sheet200(Size(200, 236), margin: 8, sharp: 2),
+  strip330(Size(330, 74), margin: 8, sharp: 2),
+  strip330low(Size(330, 54), margin: 8, sharp: 2),
+  sheet350(Size(350, 480), margin: 8, sharp: 1.5),
+  tab84(Size(84, 70), margin: 8, sharp: 2),
+  tab84low(Size(84, 54), margin: 8, sharp: 2),
+  chip106(Size(106, 40), margin: 8, sharp: 2),
+  strip166(Size(166, 56), margin: 8, sharp: 2);
 
   const PieceShape(this.size, {required this.margin, required this.sharp});
 
@@ -43,6 +53,19 @@ enum PieceShape {
 
   ArtImage art(ArtSet art, String name) =>
       ArtImage('${art.folder}/board/${file(name)}.webp', pixels: pixels);
+
+  /// The one of [shapes] nearest to [box] in width and height: its edge and
+  /// grain are stretched the least.
+  static PieceShape closest(List<PieceShape> shapes, Size box) =>
+      shapes.reduce((a, b) {
+        double off(PieceShape shape) {
+          double by(double a, double b) => a < b ? b / a : a / b;
+          return by(shape.size.width, box.width) *
+              by(shape.size.height, box.height);
+        }
+
+        return off(b) < off(a) ? b : a;
+      });
 
   /// The one of [shapes] nearest to [box] in its proportions.
   static PieceShape nearest(List<PieceShape> shapes, Size box) =>

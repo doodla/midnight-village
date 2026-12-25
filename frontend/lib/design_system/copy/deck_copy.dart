@@ -35,6 +35,13 @@ abstract final class DeckCopy {
   static const noClock = Words._('No clock');
   static const off = Words._('Off');
 
+  /// The two sides of the page on the painted board, and what its deck holds:
+  /// the cards, and for how many that is.
+  static const roles = Words._('Roles');
+  static const times = Words._('Times');
+  static const cards = Template('{n} cards');
+  static const canPlay = Template('{n} can play');
+
   /// Back to 02: an action, always. With the wrong number of cards the first
   /// "Done" (or Back) stays and nudges the count; the second leaves (the
   /// owner, 23 November 2026, left this page with 12 cards for 8 and found a

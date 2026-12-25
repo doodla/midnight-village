@@ -5,9 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/bold_board.dart';
 import '../../../core/host/app_download.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../design_system/board/board_foot.dart';
+import '../../../design_system/board/board_said.dart';
+import '../../../design_system/board/first_board.dart';
 import '../../../design_system/copy/copy.dart';
+import '../../../design_system/feel/sounds.dart';
 import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/cut_title.dart';
 import '../../../design_system/primitives/fit_line.dart';
@@ -33,7 +38,9 @@ import 'scan/code_scanner.dart';
 import 'scan/scan_session.dart';
 import 'scan/scan_view.dart';
 import '../../../design_system/primitives/rule.dart';
+import 'table_sound_switch.dart';
 
+part 'join_bold.dart';
 part 'join_view.dart';
 part 'join_ways.dart';
 

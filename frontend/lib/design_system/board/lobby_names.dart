@@ -26,38 +26,33 @@ class LobbyNames {
     required double textScale,
     required Skin skin,
   }) {
-    LobbyPlaces lay({required bool twoLines}) => LobbyPlaces(
-      size: size,
-      foot: foot,
-      textScale: textScale,
-      twoLines: twoLines,
-    );
-    var places = lay(twoLines: false);
+    final places = LobbyPlaces(size: size, foot: foot, textScale: textScale);
     const by = 100.0;
     var longest = 0.0;
     for (final friend in friends) {
       longest = math.max(longest, _wide(friend.name, _style(skin, by), 1) / by);
     }
-    final least =
-        LobbyPlaces.leastName * textScale.clamp(1.0, LobbyPlaces.mostScale);
-    double fits(LobbyPlaces places) =>
-        (places.names.first.width - 1 - around - BoardPlaces.tokenMore) /
-        (longest + 1);
-    var written = math.min(places.nameSize, fits(places));
-    if (written < least) {
-      places = lay(twoLines: true);
-      written = math.max(places.nameSize, LobbyPlaces.leastName);
-    }
-    final most =
-        places.names.first.width - 1 - around - BoardPlaces.tokenMore - written;
+    final free = places.names.first.width - 1 - around - BoardPlaces.tokenMore;
+    final one = math.min(places.nameSize, free / (longest + 1));
+    final lines = one < LobbyPlaces.leastName ? 2 : 1;
+    // On two lines: as large as a row holds.
+    final double written = lines == 1
+        ? one
+        : places.nameSize
+              .clamp(
+                LobbyPlaces.leastName,
+                math.max(
+                  LobbyPlaces.leastName,
+                  (places.names.first.height - 1 - (places.big ? 9 : 6)) /
+                      2 /
+                      LobbyPlaces.lineHeight,
+                ),
+              )
+              .toDouble();
+    final most = free - written;
     return LobbyNames._(places, {
       for (final friend in friends)
-        friend.id: _fitted(
-          friend.name,
-          _style(skin, written),
-          most,
-          places.nameLines,
-        ),
+        friend.id: _fitted(friend.name, _style(skin, written), most, lines),
     });
   }
 
@@ -89,8 +84,7 @@ class LobbyNames {
   }
 
   /// [name] whole within [most]: on one line, or parted between its words. A
-  /// word too long for a line has its name written smaller, down to the reading
-  /// floor, and only then goes on inside it on the next.
+  /// word is never parted: its name is written smaller.
   static LobbyName _fitted(
     String name,
     TextStyle style,
@@ -101,27 +95,21 @@ class LobbyNames {
     var fitted = style;
     double word() =>
         name.split(' ').map((word) => _wide(word, fitted, 1)).reduce(math.max);
-    while (word() > most && fitted.fontSize! > LobbyPlaces.leastName) {
-      fitted = fitted.copyWith(
-        fontSize: math.max(LobbyPlaces.leastName, fitted.fontSize! - 0.5),
-      );
+    void smaller() =>
+        fitted = fitted.copyWith(fontSize: fitted.fontSize! - 0.5);
+    while (word() > most) {
+      smaller();
     }
     final whole = _wide(name, fitted, 1);
     if (whole <= most) return LobbyName(name, whole, fitted, 1);
-    var text = name;
-    var width = word() > most
-        ? double.infinity
-        : _wide(text, fitted, lines, most);
-    if (width.isInfinite) {
-      text = name.characters.join('\u200B');
-      width = _wide(text, fitted, lines, most);
+    fitted = fitted.copyWith(height: LobbyPlaces.lineHeight);
+    var width = _wide(name, fitted, lines, most);
+    // More words than two lines hold.
+    while (width.isInfinite) {
+      smaller();
+      width = _wide(name, fitted, lines, most);
     }
-    // Past even that (the widest letters there are): a smaller size, whole.
-    while (width.isInfinite && fitted.fontSize! > 8) {
-      fitted = fitted.copyWith(fontSize: fitted.fontSize! - 0.5);
-      width = _wide(text, fitted, lines, most);
-    }
-    return LobbyName(text, width, fitted, lines);
+    return LobbyName(name, width, fitted, lines);
   }
 }
 
@@ -189,6 +177,7 @@ class LobbySigns extends StatelessWidget {
                   friend: friend,
                   name: names[friend],
                   own: friend.id == self,
+                  big: names.places.big,
                   onTap: friend.id == self ? onOwn : null,
                 ),
               ),
@@ -250,11 +239,13 @@ class LobbySign extends StatelessWidget {
     required this.friend,
     required this.name,
     required this.own,
+    required this.big,
     this.onTap,
   });
 
   final LobbyFriend friend;
   final LobbyName name;
+  final bool big;
   final bool own;
   final VoidCallback? onTap;
 
@@ -268,12 +259,14 @@ class LobbySign extends StatelessWidget {
         final paper = Size(
           math.min(room.maxWidth, LobbyNames.around + name.token + words),
           math.min(
-            room.maxHeight,
-            name.style.fontSize! * name.lines +
-                (practice == null ? 0 : _tagLine) +
-                (name.lines == 1 && practice == null
-                    ? Space.smPlus
-                    : Space.xxs),
+            room.maxHeight - 1,
+            practice == null
+                ? LobbyPlaces.signHeight(
+                    name.style.fontSize!,
+                    name.lines,
+                    big: big,
+                  )
+                : name.style.fontSize! + _tagLine + Space.xs,
           ),
         );
         final sign = SizedBox.fromSize(
@@ -317,7 +310,14 @@ class LobbySign extends StatelessWidget {
                   children: [
                     Text(
                       name.text,
-                      style: name.style,
+                      style: practice == null
+                          ? name.style
+                          : name.style.copyWith(
+                              fontSize: math.min(
+                                name.style.fontSize!,
+                                paper.height - _tagLine - Space.xs,
+                              ),
+                            ),
                       maxLines: name.lines,
                       softWrap: name.lines > 1,
                       textScaler: TextScaler.noScaling,

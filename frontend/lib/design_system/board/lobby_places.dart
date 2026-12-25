@@ -13,9 +13,6 @@ class LobbyPlaces {
     required Size size,
     required double foot,
     double textScale = 1,
-
-    /// Whether some name needs a second line here ([nameMost] at [leastName]).
-    bool twoLines = false,
   }) {
     final shape = BoardShape.nearest(size);
     final (across, down) = (
@@ -29,16 +26,13 @@ class LobbyPlaces {
     final bottom = math.min(shape.bottom * down, size.height - foot);
     final left = (big ? 46.0 : 39.0) * across;
     final right = size.width - (big ? 36.0 : 33.0) * across;
-    final papers = top + (big ? 82 : (low ? 24 : 42)) * down;
-
-    final least = leastName * textScale.clamp(1.0, mostScale);
-    final wanted =
-        (big ? 22.0 : (low ? 15.5 : 17.5)) * math.min(textScale, mostScale);
-    final leastRow =
-        _signHeight(least, twoLines ? 2 : 1) + (big ? 6 : (twoLines ? 0 : 2));
+    final papers = top + (big ? 82 : (low ? 9 : 38)) * down;
+    // Every row takes a name on two lines from the start, so a long one that
+    // comes late moves nobody.
+    final leastRow = signHeight(leastName, 2) + 1;
 
     // The code gives way to the names, never under what a phone reads.
-    final under = big ? 12.0 : 6.0;
+    final under = big ? 12.0 : (low ? 4.0 : 6.0);
     final room = bottom - (big ? 10 : 2) - papers - under - rows * leastRow;
     final most = big ? 160.0 : (low ? 126.0 : 140.0);
     final code = math.min(most, math.max(leastCode, room - codeRound(big)));
@@ -67,10 +61,10 @@ class LobbyPlaces {
       codeSide: code,
       codeQuiet: quiet,
       cards: cardsAt,
-      nameSize: twoLines
-          ? math.min(wanted, (row - 2) / 2)
-          : math.min(wanted, row - (big ? 17 : 13)),
-      nameLines: twoLines ? 2 : 1,
+      nameSize: math.min(
+        (big ? 22.0 : (low ? 15.5 : 17.5)) * math.min(textScale, mostScale),
+        row - (big ? 15 : 12),
+      ),
       names: [
         for (var i = 0; i < 2 * rows; i++)
           Rect.fromLTWH(
@@ -93,7 +87,6 @@ class LobbyPlaces {
     required this.codeQuiet,
     required this.cards,
     required this.nameSize,
-    required this.nameLines,
     required this.names,
     required this.bottom,
   });
@@ -112,9 +105,15 @@ class LobbyPlaces {
   /// points of a camera's picture by a decoder, tilted and soft.
   static const leastCode = 112.0;
 
-  /// As `BoardPlaces` cuts a sign for a name of this size.
-  static double _signHeight(double name, int lines) =>
-      lines == 1 ? name + 11 : name * lines + 2;
+  /// The paper under a name of [size] on so many [lines]: the words, and air
+  /// over and under them.
+  static double signHeight(double size, int lines, {bool big = false}) =>
+      lines == 1
+      ? size + (big ? 14 : 11)
+      : size * lineHeight * lines + (big ? 9 : 6);
+
+  /// Of a name on two lines.
+  static const lineHeight = 0.94;
 
   /// The letters of the code and the paper over and under it.
   static double codeRound(bool big) => big ? 76.0 : 63.0;
@@ -134,18 +133,27 @@ class LobbyPlaces {
   /// The paper with tonight's cards.
   final Rect cards;
 
-  /// The size of every name, and on how many lines the longest stands.
+  /// The size of every name on one line, where the longest allows it.
   final double nameSize;
-  final int nameLines;
 
   /// The ten places, first the viewer's own.
   final List<Rect> names;
 
-  /// The lowest anything may hang; past it the papers are pushed up by hand
-  /// ([overflow]).
+  /// The lowest anything may hang.
   final double bottom;
 
-  /// How much of the names lies under [bottom], at very large text on a low
-  /// phone.
-  double get overflow => math.max(0, names.last.bottom - bottom);
+  /// How far the names of so many [friends] reach under [bottom], at very
+  /// large text on a low phone; and where the view of them then ends, with half
+  /// a row in it, so it is seen that there is more.
+  double overflow(int friends) =>
+      math.max(0, _last(friends).bottom - bottom).toDouble();
+
+  double viewEnd(int friends) {
+    if (overflow(friends) == 0) return bottom;
+    final from = names.first.top;
+    final row = names.first.height;
+    return from + (((bottom - from) / row - 0.5).floor() + 0.5) * row;
+  }
+
+  Rect _last(int friends) => names[(friends - 1).clamp(0, names.length - 1)];
 }

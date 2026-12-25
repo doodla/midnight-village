@@ -42,16 +42,26 @@ class LobbyCardsPaper extends StatelessWidget {
   static const _shape = 0.75;
   static const _gap = 4.0;
 
-  /// The columns the cards stand in largest, and how wide each is then.
-  static (int, double) grid(int cards, Size room) {
-    var best = (1, 0.0);
+  /// Further apart they are no longer one deck.
+  static const _widest = 14.0;
+
+  /// The columns the cards stand in, how wide each card is then and what lies
+  /// between the columns: as large as the paper allows, its whole width filled.
+  static ({int columns, double width, double between}) grid(
+    int cards,
+    Size room,
+  ) {
+    var best = (columns: 1, width: 0.0, between: _gap);
     for (var columns = 2; columns <= 5; columns++) {
       final rows = (cards / columns).ceil();
       final width = math.min(
         (room.width - _gap * (columns - 1)) / columns,
         (room.height - _gap * (rows - 1)) / rows * _shape,
       );
-      if (width > best.$2) best = (columns, width);
+      final between = (room.width - width * columns) / (columns - 1);
+      if (width > best.width && between <= _widest) {
+        best = (columns: columns, width: width, between: between);
+      }
     }
     return best;
   }
@@ -110,16 +120,16 @@ class LobbyCardsPaper extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, room) {
-                final (columns, width) = grid(cards.length, room.biggest);
+                final way = grid(cards.length, room.biggest);
                 return Wrap(
-                  spacing: _gap,
+                  spacing: way.between - 0.01,
                   runSpacing: _gap,
                   children: [
                     for (final MapEntry(key: role, value: count)
                         in cards.entries)
                       SizedBox(
-                        width: width - 0.01,
-                        height: width / _shape,
+                        width: way.width,
+                        height: way.width / _shape,
                         child: _Thumb(role: role, count: count),
                       ),
                   ],
