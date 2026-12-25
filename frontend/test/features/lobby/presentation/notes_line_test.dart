@@ -152,6 +152,7 @@ void main() {
     (360.0, 1.85),
     (375.0, 1.0),
     (375.0, 1.5),
+    (375.0, 1.775),
     (375.0, 1.9),
     (375.0, 1.95),
     (384.0, 1.55),
@@ -162,7 +163,7 @@ void main() {
         'nothing on 01 moves when either number lands, and there is no gap '
         'between the two', (tester) async {
       phone(tester, Size(width, 812));
-      for (final (won, count) in [(true, 888), (false, 23), (true, 7)]) {
+      for (final (won, count) in [(true, 400), (false, 23), (true, 7)]) {
         for (final onlineFirst in [true, false]) {
           late HeldReplies online, last;
           await tester.pumpWidget(const SizedBox());

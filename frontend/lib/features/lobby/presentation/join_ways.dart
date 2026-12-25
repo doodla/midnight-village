@@ -246,8 +246,10 @@ class _Numbers extends StatelessWidget {
 
   /// Three digits each: which digit is the widest is the font's to say.
   static final _onlineWords = [
-    for (var digit = 1; digit <= 9; digit++)
+    for (var digit = 1; digit <= 9; digit++) ...[
+      JoinCopy.online.fill({'n': digit * 100}),
       JoinCopy.online.fill({'n': digit * 111}),
+    ],
   ];
   static const _lastWords = [JoinCopy.lastWon, JoinCopy.lastLost];
 
