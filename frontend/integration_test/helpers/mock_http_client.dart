@@ -70,6 +70,7 @@ class MockHttpClient {
       _MockInterceptor(
         _registry,
         requests,
+        picks,
         _holds,
         _beforeAnswer,
         (data) => served?.call(data) ?? data,
@@ -86,6 +87,13 @@ class MockHttpClient {
   /// Every request that reached the mock, in order (registered or not), so a
   /// test can assert what the app sent (method, path, body).
   final List<RequestOptions> requests = [];
+
+  /// The night's tapped cards, apart from [requests]: they go to the address
+  /// a choose goes to, and are another request. Answered as an older server
+  /// answers them (400) until a test registers, or holds, the address with
+  /// [pickOnly] behind it.
+  final List<RequestOptions> picks = [];
+  static const pickOnly = '#pick';
   final Map<String, _MockResponse> _registry = {};
   final Map<String, HeldReplies> _holds = {};
   final Map<String, void Function(RequestOptions)> _beforeAnswer = {};
@@ -207,6 +215,7 @@ class _MockInterceptor extends Interceptor {
   _MockInterceptor(
     this._registry,
     this._requests,
+    this._picks,
     this._holds,
     this._beforeAnswer,
     this._served,
@@ -215,6 +224,13 @@ class _MockInterceptor extends Interceptor {
   final Map<String, _MockResponse> _registry;
   final dynamic Function(dynamic data) _served;
   final List<RequestOptions> _requests;
+  final List<RequestOptions> _picks;
+
+  /// As recorded (`http/game/choose_not_a_choose`).
+  static const _noSuchAction = _MockResponse(
+    statusCode: 400,
+    data: {'detail': 'Invalid action.', 'code': 'bad_request'},
+  );
   final Map<String, HeldReplies> _holds;
   final Map<String, void Function(RequestOptions)> _beforeAnswer;
 
@@ -222,8 +238,14 @@ class _MockInterceptor extends Interceptor {
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     // Here the request has left the phone: the stand-in server has it.
     requestLeft();
-    _requests.add(options);
-    final key = '${options.method.toUpperCase()}:${options.path}';
+    final pick = switch (options.data) {
+      {'action_type': 'pick'} => true,
+      _ => false,
+    };
+    (pick ? _picks : _requests).add(options);
+    final key =
+        '${options.method.toUpperCase()}:${options.path}'
+        '${pick ? MockHttpClient.pickOnly : ''}';
     try {
       _beforeAnswer[key]?.call(options);
     } catch (error, stack) {
@@ -240,7 +262,7 @@ class _MockInterceptor extends Interceptor {
       );
       return;
     }
-    final mock = _registry[key];
+    final mock = _registry[key] ?? (pick ? _noSuchAction : null);
 
     if (mock != null) {
       final response = Response<dynamic>(

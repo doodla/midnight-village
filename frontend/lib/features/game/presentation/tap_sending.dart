@@ -23,6 +23,8 @@ class TapSending extends Resending<StageReply, TapOutcome> {
   static CountedTap? _countedOf(StageRequest request, TapSending? before) =>
       switch (request) {
         ChooseRequest() => CountedTap(PlayerTap.choose),
+        // Nobody is told of a lost one: Choose says all of it again.
+        PickRequest() => null,
         // A stored pick counts at the reveal, given or not: a pick and the
         // vote for the same name are one vote, lost or landed once.
         VoteRequest(:final stage, :final targetId) => switch (before) {
@@ -41,6 +43,30 @@ class TapSending extends Resending<StageReply, TapOutcome> {
 
   final int id;
   final StageRequest request;
+
+  /// How often one tapped card is sent at most: a table left open all night
+  /// with the line coming and going stops asking.
+  static const mostPicks = 20;
+
+  bool get _spent => request is PickRequest && sent >= mostPicks;
+
+  /// A tapped card the player would have been told is lost goes again only
+  /// when the line is back ([lineIsBack]), never by a timer of its own or for
+  /// every answer to a read: a phone left alone comes to rest.
+  bool get _rests => request is PickRequest && wasLost || _spent;
+
+  @override
+  bool goesAgain(StageReply reply) => !_rests;
+
+  @override
+  void heard() {
+    if (!_rests) super.heard();
+  }
+
+  @override
+  void lineIsBack({required bool sure}) {
+    if (!_spent) super.lineIsBack(sure: sure);
+  }
 
   /// Older taps of its lane that never had an answer: one may still reach the
   /// server.

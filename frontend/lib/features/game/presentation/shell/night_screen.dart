@@ -92,6 +92,8 @@ class NightScreen extends ConsumerWidget {
           : Countdown.over,
       onward: onward,
       extraSeconds: me.nightExtraSeconds,
+      onPick: notifier.pick,
+      held: game?.pickHeld ?? false,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
       choose: switch (game?.tapOf(OutboxLane.choose)) {

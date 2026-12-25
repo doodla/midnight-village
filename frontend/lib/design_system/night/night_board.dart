@@ -63,8 +63,9 @@ part 'night_board_pieces.dart';
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
 /// - At 0 in the night's second turn, a phone that still owes a choice reads
-///   in the title that a moment is left and what is missing; the cards and
-///   the button work on until the server ends the turn.
+///   in the title that a moment is left and what is missing, or that the
+///   tapped cards count ([held]); the cards and the button work on until the
+///   server ends the turn.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -91,6 +92,8 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.countdown,
     this.extraSeconds = 0,
     required this.onChoose,
+    this.onPick,
+    this.held = false,
     this.choose = ChooseState.none,
     this.onKeep,
     this.onward,
@@ -161,6 +164,13 @@ class NightBoard extends ConsumerStatefulWidget {
   final Future<ChooseAnswer> Function(String stage, List<NightPick> picks)
   onChoose;
 
+  /// Told the picks as every tap leaves them, whole or not, with the prompt's
+  /// stage. The caller sends them on, and the board shows nothing of that.
+  final void Function(String stage, List<NightPick> picks)? onPick;
+
+  /// The server has the [prompt]'s own picks ([ChoosePrompt.picks]).
+  final bool held;
+
   /// How far this turn's choose has come, as the caller holds it.
   final ChooseState choose;
 
@@ -218,6 +228,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
     told: widget.told,
     became: widget.became,
     took: widget.took,
+    held: widget.held,
     onward: widget.onward,
     extraSeconds: widget.extraSeconds,
     over: widget.countdown == Countdown.over,
@@ -244,7 +255,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   void _tellKeep() {
     final keep = _opened || _lifting
         ? BoardKeep.open
-        : _turn.result == TurnResult.coming
+        : _turn.result == TurnResult.coming || _turn.plays
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -279,7 +290,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
+    final before = _turn.picks;
     setState(() => _turn = _turn.tap(pick));
+    if (listEquals(_turn.picks, before)) return;
+    widget.onPick?.call(widget.prompt.stage, _turn.picks);
   }
 
   /// [card] bobbing once for its latest idle tap.
@@ -316,6 +330,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// choice; null: the turn's own stays.
   String? get _titleAtZero => !_turn.late(zero: true)
       ? null
+      : _turn.counts
+      ? _turn.picks.length == 1
+            ? NightCopy.cardCounts
+            : NightCopy.cardsCount
       : _turn.complete
       ? NightCopy.momentLeft
       : [
@@ -492,8 +510,8 @@ class _NightBoardState extends ConsumerState<NightBoard>
 enum BoardKeep {
   nothing,
 
-  /// Choose was pressed and its result has not come. The view of the window's
-  /// close brings it, or shows that there is none (a pass).
+  /// Choose was pressed and its result has not come, or the tapped cards are
+  /// played as they lie. The view of the window's close brings it, or shows that there is none (a pass).
   coming,
 
   /// A card is open, or the finger that put it away is still down.

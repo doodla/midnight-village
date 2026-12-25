@@ -66,8 +66,8 @@ class GameService {
   Future<GameOutcome> fetchOutcome(String gameId) async =>
       GameOutcome.fromJson(await fetchResults(gameId));
 
-  /// Sends [request] (choose, ready, vote or the results ack) as it is.
-  /// [asked]: when it was tapped, for a ready or a vote (contract, section
+  /// Sends [request] (choose, pick, ready, vote or the results ack) as it is.
+  /// [asked]: when it was tapped, for a pick, a ready or a vote (contract, section
   /// 9), the same on every copy.
   Future<StageReply> send(
     Door door,
@@ -77,7 +77,7 @@ class GameService {
   }) => _stage(
     door,
     switch (request) {
-      ChooseRequest() => _choose(gameId),
+      ChooseRequest() || PickRequest() => _choose(gameId),
       ReadyRequest() => _ready(gameId),
       VoteRequest() => _vote(gameId),
       AckRequest() => '/onuw/games/$gameId/night-results/seen/',

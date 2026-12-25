@@ -1,11 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
-import 'package:midnight_village/design_system/faces/night_report.dart';
 import 'package:midnight_village/design_system/models/role.dart';
-import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
 import 'package:midnight_village/design_system/night/night_turn.dart';
 
+import '../../helpers/night_turns.dart';
 import '../../helpers/sheet/became_samples.dart';
 import '../../helpers/sheet/sheet_data.dart';
 
@@ -17,37 +16,6 @@ const _left = CenterPick(0);
 const _middle = CenterPick(1);
 const _right = CenterPick(2);
 
-/// What [me] tells this phone's turn, its choose as far as [choose].
-NightNews _news(
-  Map<String, dynamic> me, {
-  ChooseState choose = ChooseState.none,
-  Words? onward,
-  int extraSeconds = 10,
-  bool over = false,
-}) => NightNews.of(
-  NightReport.fromMe(me),
-  ChoosePrompt.fromMe(me),
-  NightSeat.seatsOf(me),
-  choose: choose,
-  onward: onward,
-  extraSeconds: extraSeconds,
-  over: over,
-);
-
-NightTurn _turn(Map<String, dynamic> me) => NightTurn(_news(me));
-
-/// [me] once its choose is stored: the prompt used, [results] its results.
-Map<String, dynamic> _stored(Map<String, dynamic> me, List<dynamic> results) =>
-    {
-      ...me,
-      'action_prompt': {
-        ...me['action_prompt'] as Map<String, dynamic>,
-        'chosen': 1,
-        'chooses_left': 0,
-      },
-      'night_results': results,
-    };
-
 List<dynamic> _results(String sample) =>
     recordedMe(sample)['night_results'] as List;
 
@@ -57,39 +25,6 @@ List<NightPick> _cards(Map<String, dynamic> me) => [
   _left,
   _middle,
   _right,
-];
-
-/// A role's prompt, the picks that fill it, and its results as recorded.
-typedef _Role = ({
-  String name,
-  Map<String, dynamic> Function() me,
-  List<NightPick> Function(Map<String, dynamic> me) picks,
-  String answer,
-});
-
-/// The seat called [name] in [me].
-PlayerPick _seat(Map<String, dynamic> me, String name) =>
-    PlayerPick(NightSeat.seatsOf(me).firstWhere((s) => s.name == name).id);
-
-final _roles = <_Role>[
-  (
-    name: 'seer',
-    me: () => recordedMe('me_choose_prompt_seer'),
-    picks: (me) => [_seat(me, 'Cleo')],
-    answer: 'choose_submitted_seer',
-  ),
-  (
-    name: 'robber',
-    me: () => recordedMe('me_choose_prompt_robber'),
-    picks: (me) => [_seat(me, 'Ana')],
-    answer: 'choose_submitted_robber',
-  ),
-  (
-    name: 'troublemaker',
-    me: () => recordedMe('me_choose_prompt_troublemaker'),
-    picks: (me) => [_seat(me, 'Ana'), _seat(me, 'Ben')],
-    answer: 'choose_submitted_troublemaker',
-  ),
 ];
 
 /// [body] with every role a player learnt of somebody else's card another
@@ -124,7 +59,7 @@ void main() {
     ]) {
       test('$sample: no card is told apart from another', () {
         final me = recordedMe(sample);
-        final turn = _turn(me);
+        final turn = turnOf(me);
         for (final card in _cards(me)) {
           expect(turn.card(card), CardStand.open, reason: '$card');
           expect(turn.dims(card), isFalse, reason: '$card');
@@ -139,8 +74,8 @@ void main() {
 
     test('a pick put back leaves every card open again', () {
       final me = recordedMe('me_choose_prompt_seer');
-      final turn = _turn(me).tap(_left).tap(_left);
-      expect(turn, _turn(me));
+      final turn = turnOf(me).tap(_left).tap(_left);
+      expect(turn, turnOf(me));
       expect(turn.card(_middle), CardStand.open);
     });
   });
@@ -150,17 +85,17 @@ void main() {
 
     test('a card that joins the pick is open, one that would take its place '
         'replaces', () {
-      final turn = _turn(me).tap(_left);
+      final turn = turnOf(me).tap(_left);
       expect(turn.step, TurnStep.picking);
       expect(turn.complete, isFalse);
       expect(turn.card(_left), CardStand.picked);
       expect(turn.card(_middle), CardStand.open);
-      expect(turn.card(_seat(me, 'Ben')), CardStand.replaces);
+      expect(turn.card(seatCalled(me, 'Ben')), CardStand.replaces);
       expect(turn.card(_you), CardStand.replaces);
     });
 
     test('the picks stand in tap order', () {
-      final turn = _turn(me).tap(_right).tap(_left);
+      final turn = turnOf(me).tap(_right).tap(_left);
       expect(turn.picks, [_right, _left]);
       expect(turn.complete, isTrue);
       expect(turn.card(_middle), CardStand.replaces);
@@ -168,13 +103,13 @@ void main() {
 
     test('a card the prompt does not offer is shut once a pick has begun', () {
       final robber = recordedMe('me_choose_prompt_robber');
-      final turn = _turn(robber).tap(_seat(robber, 'Ana'));
+      final turn = turnOf(robber).tap(seatCalled(robber, 'Ana'));
       expect(turn.card(_left), CardStand.shut);
       expect(turn.tap(_left), turn);
     });
 
     test('a sleeper\'s tap picks nothing', () {
-      final turn = _turn(recordedMe('me_choose_prompt_villager'));
+      final turn = turnOf(recordedMe('me_choose_prompt_villager'));
       expect(turn.tap(_left), turn);
       expect(turn.step, TurnStep.idle);
     });
@@ -182,15 +117,15 @@ void main() {
 
   group('the choose', () {
     final me = recordedMe('me_choose_prompt_seer');
-    final chosen = _turn(me).tap(_right).tap(_left).choose();
+    final chosen = turnOf(me).tap(_right).tap(_left).choose();
 
     test('nothing goes out for half a pick', () {
-      final half = _turn(me).tap(_left);
+      final half = turnOf(me).tap(_left);
       expect(half.choose(), half);
     });
 
     test('on its way the picks stand and every other card is shut', () {
-      final turn = chosen.hear(_news(me, choose: ChooseState.sending));
+      final turn = chosen.hear(newsOf(me, choose: ChooseState.sending));
       expect(turn.step, TurnStep.sending);
       expect(turn.result, TurnResult.coming);
       expect(turn.card(_right), CardStand.picked);
@@ -200,19 +135,19 @@ void main() {
     });
 
     test('lost stays lost while it goes again by itself, until it lands', () {
-      var turn = chosen.hear(_news(me, choose: ChooseState.sending));
-      turn = turn.hear(_news(me, choose: ChooseState.lost));
+      var turn = chosen.hear(newsOf(me, choose: ChooseState.sending));
+      turn = turn.hear(newsOf(me, choose: ChooseState.lost));
       expect(turn.step, TurnStep.lost);
       expect(turn.result, TurnResult.none);
-      turn = turn.hear(_news(me, choose: ChooseState.sending));
+      turn = turn.hear(newsOf(me, choose: ChooseState.sending));
       expect(turn.step, TurnStep.lost);
-      turn = turn.hear(_news(me, choose: ChooseState.landed));
+      turn = turn.hear(newsOf(me, choose: ChooseState.landed));
       expect(turn.step, TurnStep.chosen);
       expect(turn.picks, [_right, _left]);
     });
 
     test('"Try again" is on its way until it is known how it went', () {
-      final lost = chosen.hear(_news(me, choose: ChooseState.lost));
+      final lost = chosen.hear(newsOf(me, choose: ChooseState.lost));
       final again = lost.tryAgain();
       expect(again.step, TurnStep.sending);
       expect(again.again, isTrue);
@@ -226,27 +161,27 @@ void main() {
 
     test('refused, the board is armed again with the picks still on it', () {
       final turn = chosen
-          .hear(_news(me, choose: ChooseState.sending))
-          .hear(_news(me));
+          .hear(newsOf(me, choose: ChooseState.sending))
+          .hear(newsOf(me));
       expect(turn.step, TurnStep.picking);
       expect(turn.tap(_right).picks, [_left]);
     });
   });
 
   group('once the server has answered', () {
-    for (final role in _roles) {
+    for (final role in nightRoles) {
       test('${role.name}: told, with the picks and the move it did', () {
         final me = role.me();
         final answer = recordedMe(role.answer)['night_results'] as List;
-        var turn = _turn(me);
+        var turn = turnOf(me);
         for (final pick in role.picks(me)) {
           turn = turn.tap(pick);
         }
-        turn = turn.choose().hear(_news(me, choose: ChooseState.sending));
+        turn = turn.choose().hear(newsOf(me, choose: ChooseState.sending));
         expect(turn.told, isFalse);
         expect(turn.move, isNull);
         turn = turn.hear(
-          _news(_stored(me, answer), choose: ChooseState.landed),
+          newsOf(storedAs(me, answer), choose: ChooseState.landed),
         );
         expect(turn.step, TurnStep.chosen);
         expect(turn.told, isTrue);
@@ -265,16 +200,16 @@ void main() {
 
     test('the way onward is there only while the card is up', () {
       final me = recordedMe('me_choose_prompt_seer');
-      final answer = _stored(me, _results('choose_submitted_seer'));
+      final answer = storedAs(me, _results('choose_submitted_seer'));
       NightTurn on(NightTurn turn) => turn.hear(
-        _news(
+        newsOf(
           answer,
           choose: ChooseState.landed,
           onward: NightCopy.joinTheTalk,
           over: true,
         ),
       );
-      final sent = _turn(me).tap(_seat(me, 'Cleo')).choose();
+      final sent = turnOf(me).tap(seatCalled(me, 'Cleo')).choose();
       expect(sent.onward, isNull);
       final up = on(sent);
       expect(up.onward, NightCopy.joinTheTalk);
@@ -285,11 +220,11 @@ void main() {
     test('the picks are what the server did, not what came too late', () {
       final me = recordedMe('me_choose_prompt_drunk');
       final did = _results('me_discussion_choose_drunk');
-      final turn = _turn(me)
+      final turn = turnOf(me)
           .tap(_right)
           .choose()
-          .hear(_news(me, choose: ChooseState.notStored))
-          .hear(_news({...me, 'night_results': did}));
+          .hear(newsOf(me, choose: ChooseState.notStored))
+          .hear(newsOf({...me, 'night_results': did}));
       expect(turn.step, TurnStep.chosen);
       expect(turn.picks, [_middle]);
       expect(turn.card(_right), CardStand.shut);
@@ -299,11 +234,11 @@ void main() {
     test('a turn the server did nothing for has no pick and no move', () {
       final me = recordedMe('me_choose_prompt_werewolf_lone');
       final did = _results('me_talk_untimed');
-      final turn = _turn(me)
+      final turn = turnOf(me)
           .tap(_left)
           .choose()
-          .hear(_news(me, choose: ChooseState.notStored))
-          .hear(_news({...me, 'night_results': did}));
+          .hear(newsOf(me, choose: ChooseState.notStored))
+          .hear(newsOf({...me, 'night_results': did}));
       expect(turn.picks, isEmpty);
       expect(turn.move, isNull);
     });
@@ -332,11 +267,11 @@ void main() {
     for (final MapEntry(key: name, value: me) in teams.entries) {
       test('$name: it waits for a look, there from the start or come '
           'during the turn', () {
-        final before = _turn(untold(me));
+        final before = turnOf(untold(me));
         expect(before.result, TurnResult.none);
-        final came = before.hear(_news(me));
+        final came = before.hear(newsOf(me));
         expect(came.result, TurnResult.waits);
-        expect(came, _turn(me));
+        expect(came, turnOf(me));
 
         final up = came.look();
         expect(up.result, TurnResult.up);
@@ -345,16 +280,16 @@ void main() {
         expect(away.result, TurnResult.putAway);
         expect(away.look(), away);
         expect(
-          away.hear(_news(me, over: true)).result,
+          away.hear(newsOf(me, over: true)).result,
           TurnResult.putAway,
           reason: 'more news of the turn does not make it wait again',
         );
-        expect(_turn(me).result, TurnResult.waits, reason: 'after a reload');
+        expect(turnOf(me).result, TurnResult.waits, reason: 'after a reload');
       });
     }
 
     test('there is nothing to look at before it is told', () {
-      final turn = _turn(recordedMe('me_choose_prompt_villager'));
+      final turn = turnOf(recordedMe('me_choose_prompt_villager'));
       expect(turn.look(), turn);
     });
 
@@ -364,17 +299,18 @@ void main() {
         ...me,
         'night_results': _results('me_discussion_choose_insomniac'),
       };
-      expect(_turn(me).hear(_news(told)).result, TurnResult.up);
-      expect(_turn(told).result, TurnResult.none);
+      expect(turnOf(me).hear(newsOf(told)).result, TurnResult.up);
+      expect(turnOf(told).result, TurnResult.none);
     });
 
     test('what the Doppelganger\'s own look brought comes up by itself, the '
         'team her new role is told with it', () {
       final look = recordedMe('me_choose_prompt_doppelganger_look');
       final asked = lookAnswered(RoleId.minion);
-      final turn = _turn(
-        {...look, 'stage': asked['stage']},
-      ).tap(_seat(look, copiedName(RoleId.minion))).choose().hear(_news(asked));
+      final turn = turnOf({...look, 'stage': asked['stage']})
+          .tap(seatCalled(look, copiedName(RoleId.minion)))
+          .choose()
+          .hear(newsOf(asked));
       expect(turn.told, isTrue);
       expect(turn.result, TurnResult.up);
       expect(turn.putAway().result, TurnResult.putAway);
@@ -386,9 +322,9 @@ void main() {
         'me_discussion_choose_werewolf_lone',
         'me_talk_untimed',
       ]) {
-        final told = _news({...me, 'night_results': _results(sample)});
+        final told = newsOf({...me, 'night_results': _results(sample)});
         expect(NightTurn(told).result, TurnResult.none, reason: sample);
-        expect(_turn(me).hear(told).result, TurnResult.up, reason: sample);
+        expect(turnOf(me).hear(told).result, TurnResult.up, reason: sample);
       }
     });
   });
@@ -400,10 +336,10 @@ void main() {
         'came up still up', () {
       final name = copiedName(RoleId.seer);
       final asked = afterLook(RoleId.seer);
-      final turn = _turn({
+      final turn = turnOf({
         ...look,
         'stage': asked['stage'],
-      }).tap(_seat(look, name)).choose().hear(_news(asked));
+      }).tap(seatCalled(look, name)).choose().hear(newsOf(asked));
       expect(turn.picks, isEmpty);
       expect(turn.step, TurnStep.idle);
       expect(turn.turn, NightHalf.first);
@@ -413,9 +349,9 @@ void main() {
 
     test('a new stage: nothing of the old one is left', () {
       final me = recordedMe('me_choose_prompt_seer');
-      final before = _turn({...me, 'stage': 'the one before'}).tap(_left);
-      expect(before.hear(_news(me)), _turn(me));
-      expect(_turn(me).turn, NightHalf.second);
+      final before = turnOf({...me, 'stage': 'the one before'}).tap(_left);
+      expect(before.hear(newsOf(me)), turnOf(me));
+      expect(turnOf(me).turn, NightHalf.second);
     });
   });
 
@@ -423,19 +359,19 @@ void main() {
     final me = recordedMe('me_choose_prompt_seer');
 
     test('at 0 with a choice owed, and never before 0', () {
-      final turn = _turn(me);
+      final turn = turnOf(me);
       expect(turn.late(zero: false), isFalse);
       expect(turn.late(zero: true), isTrue);
       expect(turn.tap(_left).late(zero: true), isTrue);
     });
 
     test('a choose on its way is a choice made, a lost one is owed', () {
-      final sent = _turn(me)
-          .tap(_seat(me, 'Ben'))
+      final sent = turnOf(me)
+          .tap(seatCalled(me, 'Ben'))
           .choose()
-          .hear(_news(me, choose: ChooseState.sending));
+          .hear(newsOf(me, choose: ChooseState.sending));
       expect(sent.late(zero: true), isFalse);
-      final lost = sent.hear(_news(me, choose: ChooseState.lost));
+      final lost = sent.hear(newsOf(me, choose: ChooseState.lost));
       expect(lost.late(zero: true), isTrue);
       expect(lost.tryAgain().late(zero: true), isTrue);
     });
@@ -443,10 +379,10 @@ void main() {
     test('a table without extra time, a turn kept past its end, the first '
         'half and a sleeper owe nothing', () {
       for (final news in [
-        _news(me, extraSeconds: 0),
-        _news(me, over: true),
-        _news(recordedMe('me_choose_prompt_doppelganger_look')),
-        _news(recordedMe('me_choose_prompt_villager')),
+        newsOf(me, extraSeconds: 0),
+        newsOf(me, over: true),
+        newsOf(recordedMe('me_choose_prompt_doppelganger_look')),
+        newsOf(recordedMe('me_choose_prompt_villager')),
       ]) {
         expect(NightTurn(news).late(zero: true), isFalse);
       }
@@ -455,7 +391,7 @@ void main() {
 
   group('two games that differ only in the others\' night give the same turn '
       'at every moment', () {
-    for (final role in _roles) {
+    for (final role in nightRoles) {
       test(role.name, () {
         final me = role.me();
         final other = _otherNight(me) as Map<String, dynamic>;
@@ -467,7 +403,7 @@ void main() {
           role.name == 'troublemaker' ? told : isNot(equals(told)),
         );
 
-        var (a, b) = (_turn(me), _turn(other));
+        var (a, b) = (turnOf(me), turnOf(other));
         void both(NightTurn Function(NightTurn turn) act) {
           (a, b) = (act(a), act(b));
           expect(a, b);
@@ -477,9 +413,9 @@ void main() {
         }
 
         void hear(ChooseState choose, {bool done = false}) {
-          a = a.hear(_news(done ? _stored(me, told) : me, choose: choose));
+          a = a.hear(newsOf(done ? storedAs(me, told) : me, choose: choose));
           b = b.hear(
-            _news(done ? _stored(other, toldOther) : other, choose: choose),
+            newsOf(done ? storedAs(other, toldOther) : other, choose: choose),
           );
           both((turn) => turn);
         }
@@ -513,9 +449,9 @@ void main() {
             ...me,
             'night_results': game(me['night_results'] as List),
           };
-          return _turn(
+          return turnOf(
             of(afterLook(role)),
-          ).hear(_news(of(nightOver(role)))).putAway();
+          ).hear(newsOf(of(nightOver(role)))).putAway();
         }
 
         expect(play((results) => results), play(changed));

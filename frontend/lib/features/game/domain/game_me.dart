@@ -351,6 +351,12 @@ class GameMe {
     return open == null ? this : _with(prompt: open.afterChoose);
   }
 
+  /// With [picks] tapped in this turn ([ChoosePrompt.withPicks]).
+  GameMe withPicks(List<NightPick> picks) {
+    final open = prompt;
+    return open == null ? this : _with(prompt: open.withPicks(picks));
+  }
+
   /// With [results] as this phone's `night_results`: what a taken choose
   /// answered (the results `/me/` lists at that moment, a result settled at
   /// the choose among them).
@@ -409,8 +415,7 @@ class GameMe {
       _with(hostId: hostId, isHost: hostId == playerId);
 
   /// The same body, with the same values put on it: the [prompt]'s count
-  /// (the one part of it a tap moves, [ChoosePrompt.afterChoose]), the vote,
-  /// ready, the counts, the results seen and the host.
+  /// and picks (the parts of it a tap moves), the vote, ready, the counts, the results seen and the host.
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -418,6 +423,7 @@ class GameMe {
           other._body == _body &&
           other.prompt?.chosen == prompt?.chosen &&
           other.prompt?.choosesLeft == prompt?.choosesLeft &&
+          listEquals(other.prompt?.picks, prompt?.picks) &&
           other.myVote == myVote &&
           other.ready == ready &&
           other.progress == progress &&
@@ -430,6 +436,7 @@ class GameMe {
     _body,
     prompt?.chosen,
     prompt?.choosesLeft,
+    Object.hashAll(prompt?.picks ?? const []),
     myVote,
     ready,
     progress,

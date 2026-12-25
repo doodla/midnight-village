@@ -99,11 +99,14 @@ abstract final class NightCopy {
 
   /// The board's title once its clock stands at 0 in the night's second turn
   /// while this phone still owes a choice: [momentLeft], then what is
-  /// missing ([momentNone], [momentMore]; a whole pick misses nothing). One
-  /// line for every role.
+  /// missing ([momentNone], [momentMore]; a whole pick misses nothing). A whole
+  /// pick the server has counts as it lies, and the line says that instead
+  /// ([cardCounts], [cardsCount]). One line for every role.
   static const momentLeft = Words._('A moment left.');
   static const momentNone = Words._('Choose a card.');
   static const momentMore = Words._('Choose 1 more.');
+  static const cardCounts = Words._('This card counts.');
+  static const cardsCount = Words._('These cards count.');
 
   /// The tag over the role a Doppelganger copied, on the card it is now.
   static const youAreNow = Words._('You are now');

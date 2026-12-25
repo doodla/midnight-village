@@ -32,6 +32,10 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   /// The newest tap time sent ([_tapTime]).
   int _lastAsked = 0;
 
+  /// The newest tap time the server answered it holds (`newest`): another
+  /// phone of this player's, its clock ahead.
+  int _newestHeld = 0;
+
   /// When a tap was made, by the phone's clock, always above the one before
   /// it (contract, section 9): with it a late copy of an older tap cannot
   /// land over a newer one.
@@ -39,6 +43,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
     ref.read(clockProvider)().millisecondsSinceEpoch,
     _lastAsked + 1,
   );
+
+  /// The turn whose cards the server does not take, or takes no more.
+  String? _picksEnded;
+
+  /// Nothing of the tapped cards is sent or waited for any more.
+  void _dropPicks() {
+    _sendings.remove(OutboxLane.pick)?.drop(DeclineReason.replaced);
+    _setOutbox(_game.outbox.without(OutboxLane.pick));
+  }
 
   /// Sends [request] for [lane] now, or queues it as the latest behind the
   /// one in flight (replacing an older queued tap) until that one is answered
@@ -54,7 +67,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
       key: key,
       request: request,
       asked: switch (request) {
-        ReadyRequest() || VoteRequest() => _tapTime(),
+        PickRequest() || ReadyRequest() || VoteRequest() => _tapTime(),
         ChooseRequest() || AckRequest() => null,
       },
       leg: Leg.queued,
@@ -78,7 +91,8 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           .withoutQueued(lane),
     );
     var asked = tap.asked;
-    var raised = false;
+    var raised = asked != null && asked <= _newestHeld;
+    if (raised) asked = _tapTime();
     var unread = true;
     final sending = TapSending(
       id: tap.id,
@@ -102,11 +116,15 @@ mixin _LiveGameSending on _$LiveGameNotifier {
           // A copy from before the tap time was raised: its stale answer says
           // nothing of the tap, which goes again as raised.
           if (sentAs != asked) continue;
-          if (raised) return reply;
+          _newestHeld = math.max(_newestHeld, newest);
+          _lastAsked = math.max(_lastAsked, newest);
+          // Only the newest tapped cards go again: those waiting, if any.
+          final waits =
+              lane == OutboxLane.pick && _game.outbox.queued(lane) != null;
+          if (raised || waits) return reply;
           // This tap is this phone's newest, so what the server holds came
           // from another phone of this player's, its clock ahead.
           raised = true;
-          _lastAsked = math.max(_lastAsked, newest);
           asked = ++_lastAsked;
         }
       },
@@ -124,6 +142,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   void _answered(OutboxItem item, StageReply reply, {required bool unread}) {
     _sendings.remove(item.lane);
     if (!ref.mounted) return;
+    if (item.lane == OutboxLane.pick) return _pickAnswered(item, reply);
     final box = _game.outbox;
     switch (reply.answer) {
       case ChooseAnswer.taken:
@@ -172,6 +191,21 @@ mixin _LiveGameSending on _$LiveGameNotifier {
         if (_settleHeard(item.lane) != null) unawaited(refresh());
       case ChooseAnswer.notSent:
         assert(false, 'no answer is not an answer');
+    }
+    _next(item.lane);
+  }
+
+  /// The answer to a tapped card. Nothing is said or read for one refused:
+  /// Choose stands as it did. An older server knows no such request, and is
+  /// not asked again in this turn.
+  void _pickAnswered(OutboxItem item, StageReply reply) {
+    if (reply.answer == ChooseAnswer.taken) {
+      _setOutbox(_game.outbox.withCurrent(_confirming(item)));
+    } else if (reply.newest != null) {
+      _setOutbox(_game.outbox.withoutCurrent(item.lane));
+    } else {
+      _picksEnded = item.key;
+      _dropPicks();
     }
     _next(item.lane);
   }
@@ -262,6 +296,10 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   static bool _landed(StageRequest request, GameMe server) => switch (request) {
     ChooseRequest(:final stage, :final chosen) =>
       server.prompt?.stage == stage && server.prompt!.chosen > chosen,
+    PickRequest(:final stage, :final chosen, :final picks) =>
+      server.prompt?.stage == stage &&
+          server.prompt!.chosen == chosen &&
+          listEquals(server.prompt!.picks, picks),
     ReadyRequest(:final ready) => server.ready == ready,
     VoteRequest(:final targetId, :final lock) =>
       server.myVote == MyVote.local(targetId, locked: lock),

@@ -99,6 +99,7 @@ touch the thing its rule is about.
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
+  A night card's tap (`PickRequest`) is the silent one: only the newest matters, it comes to rest, Choose never waits for it.
   A taken choose's answer carries the results and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**

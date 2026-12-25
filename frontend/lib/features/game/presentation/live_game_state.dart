@@ -70,9 +70,19 @@ class LiveGame {
 
   /// The taps whose answer never came and that wait for "Try again"
   /// ([LiveGameNotifier.retry]); the board shows its own for a
-  /// choose. The results ack is retried by itself and is not listed.
+  /// choose. The results ack and a tapped card, which nobody is told of, are
+  /// not listed.
   Set<OutboxLane> get unsent =>
-      outbox.unsent.difference(const {OutboxLane.ack});
+      outbox.unsent.difference(const {OutboxLane.ack, OutboxLane.pick});
+
+  /// The server holds this turn's cards as [me] shows them, so far as this
+  /// phone knows: they count when the turn's time runs out.
+  bool get pickHeld =>
+      me.prompt?.picks != null &&
+      switch (tapOf(OutboxLane.pick)) {
+        TapState.none || TapState.landed => true,
+        _ => false,
+      };
 
   /// The same game as this phone holds it: the same `/me/` ([GameMe.==]),
   /// taps, results, phones and flags. A fetch, a retry or an event that

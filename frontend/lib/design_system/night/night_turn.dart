@@ -61,6 +61,7 @@ class NightNews {
     this.became = false,
     this.took,
     this.move,
+    this.held = false,
     this.onward,
     this.extraSeconds = 0,
     this.over = false,
@@ -72,6 +73,7 @@ class NightNews {
     ChoosePrompt prompt,
     List<NightSeat> seats, {
     ChooseState choose = ChooseState.none,
+    bool held = false,
     Words? onward,
     int extraSeconds = 0,
     bool over = false,
@@ -82,6 +84,7 @@ class NightNews {
     became: report.became,
     took: report.tookOn(prompt, seats),
     move: report.moveOn(prompt, seats),
+    held: held,
     onward: onward,
     extraSeconds: extraSeconds,
     over: over,
@@ -102,6 +105,9 @@ class NightNews {
   /// What the server did (`NightReport.moveOn`); null: not known, or nothing.
   final NightMove? move;
 
+  /// The server has the prompt's own picks (`LiveGame.pickHeld`).
+  final bool held;
+
   /// The table has moved on under the open card: where putting it away leads.
   final Words? onward;
 
@@ -120,6 +126,7 @@ class NightNews {
       other.became == became &&
       setEquals(other.took, took) &&
       other.move == move &&
+      other.held == held &&
       other.onward == onward &&
       other.extraSeconds == extraSeconds &&
       other.over == over;
@@ -132,6 +139,7 @@ class NightNews {
     became,
     took == null ? null : Object.hashAllUnordered(took!),
     move,
+    held,
     onward,
     extraSeconds,
     over,
@@ -147,10 +155,12 @@ class NightNews {
 /// A new stage, or the Doppelganger's second question, is a fresh turn.
 @immutable
 class NightTurn {
-  /// The turn [news] opens on: nothing picked here, no card up.
+  /// The turn [news] opens on: nothing picked but what the server gives back
+  /// ([ChoosePrompt.picks]), no card up.
   NightTurn(this.news)
-    : picks = const [],
+    : picks = _given(news),
       again = false,
+      _tapped = false,
       _awaiting = false,
       _did = null,
       _toldLost = news.choose == ChooseState.lost,
@@ -160,11 +170,13 @@ class NightTurn {
     this.news, {
     required this.picks,
     required this.again,
+    required bool tapped,
     required bool awaiting,
     required bool? did,
     required bool toldLost,
     required TurnResult card,
-  }) : _awaiting = awaiting,
+  }) : _tapped = tapped,
+       _awaiting = awaiting,
        _did = did,
        _toldLost = toldLost,
        _card = card;
@@ -176,6 +188,10 @@ class NightTurn {
 
   /// [TurnStep.sending] by the player's "Try again".
   final bool again;
+
+  /// The player has picked on this board: from then on the picks are theirs,
+  /// whatever a read says. It shows nowhere, so [==] leaves it out.
+  final bool _tapped;
 
   /// Choose was pressed on this board and the result it may bring has not
   /// come: its answer brings it, or the view of the window's close.
@@ -199,6 +215,24 @@ class NightTurn {
 
   /// The picks are whole: Choose can send them.
   bool get complete => prompt.rule.fits(picks);
+
+  static List<NightPick> _given(NightNews news) =>
+      news.prompt.used || news.choose != ChooseState.none
+      ? const []
+      : news.prompt.picks ?? const [];
+
+  /// The picks are whole and sent as tapped, with no Choose pressed: the
+  /// server plays them when the turn's time runs out, and what they show
+  /// opens as after a Choose.
+  bool get plays =>
+      !prompt.sleeps &&
+      !_chosen &&
+      !_onItsWay &&
+      complete &&
+      listEquals(prompt.picks, picks);
+
+  /// [plays], and the server is known to have them.
+  bool get counts => plays && news.held;
 
   /// This player's report holds what the turn showed.
   bool get told => news.told;
@@ -293,11 +327,12 @@ class NightTurn {
   /// A tap on [card].
   NightTurn tap(NightPick card) => prompt.sleeps || _chosen || _onItsWay
       ? this
-      : _with(picks: prompt.rule.tap(picks, card));
+      : _with(picks: prompt.rule.tap(picks, card), tapped: true);
 
   /// Choose: the caller sends [picks].
-  NightTurn choose() =>
-      step == TurnStep.picking && complete ? _with(awaiting: true) : this;
+  NightTurn choose() => step == TurnStep.picking && complete
+      ? _with(awaiting: true, tapped: true)
+      : this;
 
   /// "Try again": the caller sends the choose again, and says when that one
   /// has ended ([triedAgain]).
@@ -335,6 +370,9 @@ class NightTurn {
     };
     final heard = _with(
       news: now,
+      picks: _tapped || _chosen || _onItsWay || now.prompt.used
+          ? picks
+          : now.prompt.picks,
       toldLost: toldLost,
       again: again && toldLost,
     );
@@ -343,12 +381,12 @@ class NightTurn {
         : heard;
   }
 
-  /// The pressed turn's result is here: the picks and the step are what the
-  /// server did, whatever was tapped. "You" alone takes no card, so a result
-  /// that names none agrees with it.
+  /// The result of a turn that was pressed, or played as tapped, is here: the
+  /// picks and the step are what the server did, whatever was tapped. "You"
+  /// alone takes no card, so a result that names none agrees with it.
   NightTurn _followed() {
     final took = news.took;
-    if (took == null || !_awaiting || _onItsWay) return this;
+    if (took == null || !(_awaiting || plays) || _onItsWay) return this;
     final kept = picks.length == 1 && picks.single is SelfPick;
     final stands = took.isEmpty ? kept : took.containsAll(picks);
     return _with(
@@ -361,6 +399,7 @@ class NightTurn {
     NightNews? news,
     List<NightPick>? picks,
     bool? again,
+    bool? tapped,
     bool? awaiting,
     bool? did,
     bool? toldLost,
@@ -369,6 +408,7 @@ class NightTurn {
     news ?? this.news,
     picks: picks ?? this.picks,
     again: again ?? this.again,
+    tapped: tapped ?? _tapped,
     awaiting: awaiting ?? _awaiting,
     did: did ?? _did,
     toldLost: toldLost ?? _toldLost,
