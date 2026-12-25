@@ -18,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_repo import FILES, NAME, REPO, ReleaseRepo, promote_live
+from release_repo import FILES, NAME, REPO, ReleaseRepo, promote_live, release_turn
 
 
 class Release(ReleaseRepo):
@@ -147,6 +147,109 @@ class Release(ReleaseRepo):
             promote_live.wait_for_checks(old, 60, say=said.append)
         self.assertIn("still not done", str(refused.exception))
         self.assertEqual(promote_live.remote_head("live-server"), self.first)
+
+    def overtaken_by(self, commit: str) -> dict:
+        """This release's own run, and a newer one that waits in line behind it."""
+        mine = self.github.live_check(self.first, None, tried=None)
+        mine["status"] = "in_progress"
+        os.environ["GITHUB_RUN_ID"] = str(mine["id"])  # setUp puts the environment back
+        newer = self.github.live_check(commit, None, tried=None)
+        newer["status"] = "pending"
+        return newer
+
+    def test_an_overtaken_release_moves_nothing_is_no_failure_and_says_who_goes_on(
+        self,
+    ):
+        for proved in (True, False):  # ready to go, or waiting for main's checks
+            with self.subTest(proved=proved):
+                self.setUp()
+                old = self.merged()
+                newer = self.overtaken_by(old)
+                self.output.write_text("")
+                code, said = self.release(*([] if proved else ["--no-short-way"]))
+                self.assertEqual((code, self.now), (0, 0.0), said)
+                self.assertIn(newer["html_url"], said)
+                self.assertEqual(self.output.read_text(), "overtaken=true\n")
+                self.assertEqual(promote_live.remote_head("live-server"), self.first)
+
+    def test_a_release_by_hand_without_waits_is_never_passed_over(self):
+        merge = self.merged()
+        self.overtaken_by(merge)
+        code, said = self.release("--skip-waits")
+        self.assertEqual(code, 0, said)
+        self.assertEqual(promote_live.remote_head("live-server"), merge)
+
+    def test_a_release_overtaken_while_it_waits_ends_within_one_look(self):
+        old = self.merged()
+        newer = self.overtaken_by(old)
+        self.github.runs.remove(newer)
+        self.at[100] = lambda: self.github.runs.append(newer)
+        code, said = self.release("--no-short-way")
+        self.assertEqual(code, 0, said)
+        self.assertIn("OVERTAKEN", said)
+        self.assertTrue(100 <= self.now <= 100 + promote_live.POLL, self.now)
+
+    def test_a_release_that_moved_one_branch_moves_the_other_however_new_the_next_is(
+        self,
+    ):
+        merge = self.merged({"backend/apps/a.py": "2\n", "frontend/lib/a.dart": "2\n"})
+        newer = self.overtaken_by(merge)
+        self.github.runs.remove(newer)
+        real, moved = promote_live.push, []
+
+        def push(plan, head, *rest):
+            moved.append(plan.side)
+            if newer not in self.github.runs:
+                self.github.runs.append(newer)
+            return real(plan, head, *rest)
+
+        with mock.patch.object(promote_live, "push", push):
+            code, said = self.release()
+        self.assertEqual((code, moved), (0, ["server", "app"]), said)
+        self.assertEqual(promote_live.remote_head("live-app"), merge)
+        self.assertNotIn("overtaken", self.output.read_text())
+
+    def test_only_a_newer_run_that_has_not_ended_overtakes(self):
+        merge = self.merged()
+        newer = self.overtaken_by(merge)
+        self.assertEqual(promote_live.overtaken(), newer["html_url"])
+        for change in (
+            {"status": "completed", "conclusion": "cancelled"},
+            {"id": 0},
+            {"head_branch": "somewhere-else"},
+            {"path": ".github/workflows/main-red.yml"},
+        ):
+            with self.subTest(change), mock.patch.dict(newer, change):
+                self.assertEqual(promote_live.overtaken(), "")
+        for odd in ((502, None), (200, {}), (200, {"workflow_runs": [{}]})):
+            with self.subTest(odd):
+                self.answers = {"deployed-check.yml/runs": odd}
+                self.assertEqual(promote_live.overtaken(), "")
+        self.answers = {}
+        del os.environ["GITHUB_RUN_ID"]
+        self.assertEqual(promote_live.overtaken(), "")
+
+    def test_the_first_job_says_whether_this_release_is_passed_over(self):
+        newer = self.overtaken_by(self.merged())
+        for here, said in ((True, "true"), (False, "false")):
+            if not here:
+                self.github.runs.remove(newer)
+            self.output.write_text("")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(release_turn.main(), 0)
+            self.assertEqual(self.output.read_text(), f"overtaken={said}\n")
+
+    def test_the_newest_release_carries_what_the_overtaken_ones_left(self):
+        old = self.merged()
+        self.overtaken_by(old)
+        self.release()
+        newest = self.squash(self.pull(2, {"docs/a.md": "2\n"}))  # ships nothing itself
+        os.environ["GITHUB_RUN_ID"] = "99999"
+        code, said = self.release()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(promote_live.remote_head("live-server"), newest)
+        # what the step after it reads the builds of: both, moved now or before
+        self.assertIn(f"server={newest}\napp={self.first}\n", self.output.read_text())
 
     def test_it_asks_again_when_main_was_still_checking_what_is_live(self):
         mine = [r for r in self.github.runs if r["path"] in FILES]

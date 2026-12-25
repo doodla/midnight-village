@@ -113,7 +113,8 @@ def newest_passed(workflow: str) -> bool:
         )
     )
     # the next try of the live game may be ten changes away: one that failed by hand counts,
-    # run again and cut off too (tool/live_proof.py `tries`)
+    # run again and cut off too (tool/live_proof.py `tries`), and one that still waits: the
+    # run it overtook ends green without a try
     own = next(
         (
             r
@@ -122,7 +123,11 @@ def newest_passed(workflow: str) -> bool:
             or (
                 workflow == LIVE
                 and r["conclusion"] != "success"
-                and (r["conclusion"] in ("failure", "timed_out") or r["attempt"] > 1)
+                and (
+                    r["status"] != "completed"
+                    or r["conclusion"] in ("failure", "timed_out")
+                    or r["attempt"] > 1
+                )
             )
         ),
         None,

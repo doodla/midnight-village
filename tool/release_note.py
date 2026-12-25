@@ -1,6 +1,9 @@
-"""What a release carried, in the words the release job's summary shows (tool/promote_live.py)."""
+"""What a release says: what it carried, in the words the release job's summary shows, and
+what the job's next steps read (tool/promote_live.py)."""
 
+import os
 import re
+import time
 
 
 def release_note(mine: list[str], before: list[str], known: bool) -> str:
@@ -22,3 +25,30 @@ def release_note(mine: list[str], before: list[str], known: bool) -> str:
         " (or only the one that broke it), then merge that pull request."
     )
     return "\n".join(words)
+
+
+def tell(**outputs: str) -> None:
+    """To the job's next steps, at once: a step that fails later has still said it."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    with open(path, "a") as handle:
+        for name, text in outputs.items():
+            if "\n" in text:
+                end = f"END_{time.time_ns()}"  # a subject cannot close the block early
+                handle.write(f"{name}<<{end}\n{text}\n{end}\n")
+            else:
+                handle.write(f"{name}={text}\n")
+
+
+def step_aside(newer: str) -> int:
+    """An overtaken release ends without a word of its own on what is live."""
+    said = (
+        f"OVERTAKEN: nothing moved here. The newest release carries this one: {newer}"
+    )
+    print(said)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as handle:
+            handle.write(f"{said}\n")
+    tell(overtaken="true")
+    return 0

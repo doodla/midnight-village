@@ -1066,9 +1066,74 @@ class WorkflowAfterMerge(unittest.TestCase):
                 config["git"]["deploymentEnabled"], {branch: True, "**": False}, folder
             )
 
-    def test_its_two_jobs_have_a_name_a_time_limit_and_run_only_on_main(self):
+    def test_nothing_is_cancelled_and_every_run_waits_its_turn(self):
+        """A run GitHub cancels shows as a red cross, and could stop between the two branches
+        or in the middle of a try of the live game."""
+        (group,) = re.findall(r"(?m)^ *concurrency:\n((?: +\S.*\n)+)", self.code)
+        words = dict(line.strip().split(": ") for line in group.splitlines())
+        self.assertEqual(words, {"group": "deployed-check", "queue": "max"})
+
+    def jobs_run(self, **known) -> dict[str, bool]:
+        """Which of the two later jobs start, from the conditions in the file."""
+        told = {
+            "github.ref": "refs/heads/main",
+            "inputs.skip_waits": False,
+            "cancelled()": False,
+            "needs.turn.outputs.overtaken": "false",
+            "needs.promote.result": "success",
+            "needs.promote.outputs.due": "true",
+            **{k.replace("__", "."): v for k, v in known.items()},
+        }
+        runs = {}
+        for job in ("promote", "live-game"):
+            (asks,) = re.findall(r"(?m)^    if: (.+)$", jobs_of(self.code)[job])
+            for name, value in told.items():
+                asks = asks.replace(name, repr(value))
+            asks = asks.replace("&&", " and ").replace("||", " or ")
+            asks = re.sub(r"!(?!=)", " not ", asks)
+            runs[job] = bool(eval(asks, {"__builtins__": {}}))  # noqa: S307 (our own file)
+        return runs
+
+    def test_an_overtaken_release_shows_as_skipped_and_a_broken_first_job_stops_none(
+        self,
+    ):
+        turn, promote, _ = jobs_of(self.text).values()
+        self.assertIn("run: uv run tool/release_turn.py", turn)
+        self.assertIn("overtaken: ${{ steps.ask.outputs.overtaken }}", turn)
+        rights = re.findall(r"(?m)^      ([a-z-]+: (?:read|write))\b", turn)
+        self.assertEqual(rights, ["contents: read", "actions: read"])
+        self.assertNotRegex(turn, r"uses: (?!\S+@[0-9a-f]{40}\s)")
+        self.assertRegex(promote, r"(?m)^    needs: turn$")
+        over = "needs__turn__outputs__overtaken"
+        self.assertTrue(self.jobs_run()["promote"])
+        self.assertFalse(self.jobs_run(**{over: "true"})["promote"])
+        self.assertTrue(self.jobs_run(**{over: ""})["promote"])  # it failed
+        by_hand = self.jobs_run(**{over: "true"}, inputs__skip_waits=True)
+        self.assertTrue(by_hand["promote"])
+
+    def test_a_release_that_stepped_aside_reads_no_build_and_tries_no_game(self):
+        """The newest does both. What it left unsaid must not start a try either."""
+        promote = jobs_of(self.text)["promote"]
+        for step in ("builds", "due"):
+            (asks,) = re.findall(rf"id: {step}\n(?: +#.*\n)* +if: (.+)\n", promote)
+            self.assertIn("steps.live.outputs.overtaken != 'true'", asks)
+        for result, due, starts in (
+            ("success", "true", True),
+            ("success", "", False),
+            ("success", "false", False),
+            ("failure", "true", False),
+            ("skipped", "", False),
+        ):
+            known = {
+                "needs__promote__result": result,
+                "needs__promote__outputs__due": due,
+            }
+            with self.subTest(known):
+                self.assertIs(self.jobs_run(**known)["live-game"], starts)
+
+    def test_its_jobs_have_a_name_a_time_limit_and_run_only_on_main(self):
         jobs = jobs_of(self.text)
-        self.assertEqual(list(jobs), ["promote", "live-game"])
+        self.assertEqual(list(jobs), ["turn", "promote", "live-game"])
         for job in jobs.values():
             self.assertRegex(job, r"(?m)^    name:\s*\S")
             self.assertRegex(job, r"(?m)^    timeout-minutes:\s*\d+")
@@ -1077,7 +1142,7 @@ class WorkflowAfterMerge(unittest.TestCase):
     def test_the_live_game_is_tried_by_a_job_of_its_own_only_when_it_is_due(self):
         """A try that was not due must show as skipped, never as a passed step: the release
         tools read this job by its name (tool/live_proof.py)."""
-        promote, live = jobs_of(self.text).values()
+        _, promote, live = jobs_of(self.text).values()
         self.assertIn(f"    name: {live_proof.LIVE_JOB}\n", live)
         self.assertRegex(live, r"(?m)^    needs: promote$")
         self.assertRegex(
@@ -1095,7 +1160,7 @@ class WorkflowAfterMerge(unittest.TestCase):
         self.assertIn("BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}", promote)
         self.assertLess(promote.index("id: builds"), promote.index("id: due"))
         # a release that failed names its suspects too
-        self.assertRegex(promote, r"id: due\n +if: \$\{\{ !cancelled\(\) \}\}")
+        self.assertRegex(promote, r"id: due\n +#.*\n +if: \$\{\{ !cancelled\(\) && ")
         # a step out of time fails; a job out of time is only cancelled, and forgotten
         limits = [int(n) for n in re.findall(r"timeout-minutes: (\d+)", live)]
         self.assertGreater(limits[0], limits[1])
@@ -1336,6 +1401,8 @@ class WorkflowMainIsRed(unittest.TestCase):
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
         runs[0].update(attempt=1)  # cut off before it could say anything
         self.assertTrue(self.tool.newest_passed("Deployed Check"))
+        runs[0].update(status="pending", conclusion="")  # it overtook the green one
+        self.assertFalse(self.tool.newest_passed("Deployed Check"))
 
     def test_a_red_live_check_says_where_its_suspects_are(self):
         said: list[tuple] = []

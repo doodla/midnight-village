@@ -10,10 +10,10 @@ failed would go unseen until then. Vercel writes how each build ended on the com
 built (`WRITTEN_BY`); this reads that and asks nothing of the live server.
 
 Run by .github/workflows/deployed-check.yml after the live branches moved, for the commit
-each branch holds, moved now or before: a build whose run a newer merge cut off is read by
-the next. A build that failed is a red run. When Vercel has not said within `WAIT` how it
-ended (silent, still going, not readable), that is no proof of a fault and none of a build:
-the live game is then tried this time, due or not, and decides.
+each branch holds, moved now or by an earlier release. A build that failed is a red run. When
+Vercel has not said within `WAIT` how it ended (silent, still going, not readable), that is no
+proof of a fault and none of a build: the live game is then tried this time, due or not, and
+decides.
 
 usage: tool/live_builds.py <the server's commit> <the app's commit>
 """

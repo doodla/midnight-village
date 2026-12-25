@@ -38,12 +38,14 @@ on:
 permissions:
   contents: read
 
-# A newer merge replaces the build an older run is waiting for: only the newest runs.
-# (A run cancelled before it moved the branches loses nothing: the next one compares
-# with the branches themselves.)
+# One at a time, in order; nothing is cancelled, so a red cross means that something failed.
+# An overtaken run (a newer one waits behind it) ends by itself before it moves a branch: its
+# jobs show as skipped, or it says "OVERTAKEN" while it waits for main's checks. That loses
+# nothing: the newest compares with the branches themselves. Once it moves a branch it goes
+# on to its end, the try of the live game too.
 concurrency:
   group: deployed-check
-  cancel-in-progress: true
+  queue: max
 
 env:
   # The two live addresses (docs/dev/deploy-vercel.md).
@@ -51,13 +53,42 @@ env:
   PUBLIC_ORIGIN: https://midnight-village-app-anthelion.vercel.app
 
 jobs:
+  turn:
+    name: Is this the newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read  # the runs that wait behind this one
+    outputs:
+      overtaken: ${{ steps.ask.outputs.overtaken }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - name: Look for a newer run
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run tool/release_turn.py
+
   promote:
     name: Put main live
+    needs: turn
     runs-on: ubuntu-latest
     # main's checks (up to 45 minutes), the server's build (15), both builds' word (15)
     timeout-minutes: 80
-    # Only main is promoted.
-    if: github.ref == 'refs/heads/main'
+    # Only main is promoted. When the first job itself failed, the release goes on; one by
+    # hand with skip_waits is never passed over.
+    if: github.ref == 'refs/heads/main' && !cancelled() && (inputs.skip_waits || needs.turn.outputs.overtaken != 'true')
     # The release job's key (LIVE_DEPLOY_KEY) lives in this environment, which only main
     # may use: the one actor the live branches' rule lets through (docs/dev/rulesets/).
     environment: live
@@ -109,6 +140,7 @@ jobs:
       # Read from GitHub, where Vercel writes it: seen after every release, tried or not.
       - name: Vercel built what each live branch holds
         id: builds
+        if: steps.live.outputs.overtaken != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PYTHONUNBUFFERED: "1"
@@ -118,7 +150,8 @@ jobs:
 
       - name: Say whether the live game is tried this time
         id: due
-        if: ${{ !cancelled() }}  # a release that failed names its suspects too
+        # a release that failed names its suspects too
+        if: ${{ !cancelled() && steps.live.outputs.overtaken != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_UNSURE: ${{ steps.builds.outputs.unsure }}
@@ -127,7 +160,7 @@ jobs:
   live-game:
     name: Live game works after the merge
     needs: promote
-    if: github.ref == 'refs/heads/main' && needs.promote.outputs.due == 'true'
+    if: github.ref == 'refs/heads/main' && !cancelled() && needs.promote.result == 'success' && needs.promote.outputs.due == 'true'
     runs-on: ubuntu-latest
     # each side's build (15 minutes), the game
     timeout-minutes: 45

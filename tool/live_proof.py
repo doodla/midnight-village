@@ -268,6 +268,15 @@ class Proof:
                 elif ended != ["skipped"]:
                     raise Doubt(f"{LIVE_JOB}: {ended or 'did not run'}")
 
+    def newer_release(self, run_id: str) -> str:
+        """The link of a newer run of the release that waits for `run_id` to end, or ''."""
+        waits = [
+            r
+            for r in self.on_main(LIVE_CHECK)
+            if r["id"] > int(run_id) and r.get("status") != "completed"
+        ]
+        return _text(max(waits, key=lambda r: r["id"]), "html_url") if waits else ""
+
     def since(self, older: str, newer: str) -> int:
         """How many changes main took after `older`, up to `newer`."""
         return int(

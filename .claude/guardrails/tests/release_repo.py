@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 import promote_live  # noqa: E402
+import release_turn  # noqa: E402, F401 (test_short_way.py takes it from here)
 
 NAME = "doodla/midnight-village"
 RULESET = "docs/dev/main-ruleset.json"
@@ -91,6 +92,7 @@ class GitHub:
                 "display_title": f"the merge at {commit[:10]}",
                 "run_started_at": "2026-01-01T00:00:00Z",
                 "updated_at": "2026-01-01T00:10:00Z",
+                "html_url": f"https://github.com/{NAME}/actions/runs/{number}",
                 "repository": {"full_name": NAME},
                 "head_repository": {"full_name": NAME},
                 **over,
@@ -103,7 +105,10 @@ class GitHub:
         return made
 
     def live_check(
-        self, commit: str, conclusion: str = "success", tried: str = "success"
+        self,
+        commit: str,
+        conclusion: str | None = "success",
+        tried: str | None = "success",
     ) -> dict:
         """Deployed Check ran on main at `commit`; `tried`: how its try of the game ended."""
         (run, *others) = self.check(commit, "push", "main")

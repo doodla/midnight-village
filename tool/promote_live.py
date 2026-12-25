@@ -13,7 +13,7 @@ merge that changes only tests, docs or tooling should cost none):
 
 After each merge this moves a branch to the merged commit when the files that side
 ships differ from what the branch holds. It compares with the BRANCH, not with the
-last merge, so a run that was cancelled or failed is made up by the next. What a side
+last merge, so a run that was overtaken or failed is made up by the next. What a side
 ships: everything under its folder except its tests and its Markdown (when in doubt a
 path ships: an extra deployment costs little; a missed one leaves players on old code).
 
@@ -33,9 +33,11 @@ What it promises, each held by a test (.claude/guardrails/tests/test_promote_liv
    older run arriving late leaves it be; a commit off to the side is refused).
 4. **Never below the floor.** It refuses a commit that does not contain `FLOOR` (below).
 
-Every refusal moves nothing further, says why and what fixes it, and exits 1: the gate
-fails closed. If the gate itself is broken, a person runs "Deployed Check" by hand with
-`skip_waits` (`--skip-waits`): 1 and 2 are skipped, loudly; 3 and 4 never are.
+Overtaken by a newer release while it waits for main's checks, it steps aside (exit 0); once
+it moves a branch it goes on to its end. Every refusal moves nothing further, says why and
+what fixes it, and exits 1: the gate fails closed. If the gate itself is broken, a person
+runs "Deployed Check" by hand with `skip_waits` (`--skip-waits`): 1 and 2 are skipped, loudly;
+3 and 4 never are.
 
 usage: tool/promote_live.py [--dry-run] [--api <server origin>] [--skip-waits] [--no-short-way]
                             [--checks-wait <s>] [--health-wait <s>]
@@ -52,12 +54,13 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_base import MAIN
 from live_proof import Doubt, NotYet, Proof
-from release_note import release_note
+from release_note import release_note, step_aside, tell
 
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = {
@@ -94,6 +97,10 @@ clock = time.monotonic
 
 class Refused(Exception):
     """Why nothing (more) moves, and what fixes it."""
+
+
+class Overtaken(Exception):
+    """A newer release waits, and this one has moved nothing: the newer run's link."""
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -203,16 +210,11 @@ def verdict(
             f" ({FLOOR_WHY}). Nothing before it may serve again: roll forward instead"
             " (`just revert-release <PR>` makes a new commit on top of main)."
         )
+    to = partial(Plan, side, branch, holds)
     if rel == "same":
-        return Plan(side, branch, holds, False, f"{branch} is already at {head[:10]}")
+        return to(False, f"{branch} is already at {head[:10]}")
     if rel == "behind":
-        return Plan(
-            side,
-            branch,
-            holds,
-            False,
-            f"{branch} is already past {head[:10]} (at {holds[:10]})",
-        )
+        return to(False, f"{branch} is already past {head[:10]} (at {holds[:10]})")
     if rel == "diverged":
         raise Refused(
             f"{side}: {branch} holds {holds[:10]}, which is not in the history of"
@@ -221,22 +223,11 @@ def verdict(
             f" (`git log -1 {holds[:10]}`); only the release job moves the live branches."
         )
     if rel == "new":
-        return Plan(side, branch, holds, True, "the branch does not exist yet")
+        return to(True, "the branch does not exist yet")
     if not moved:
-        return Plan(
-            side,
-            branch,
-            holds,
-            False,
-            f"nothing it ships changed since {holds[:10]}; {branch} stays",
-        )
-    return Plan(
-        side,
-        branch,
-        holds,
-        True,
-        f"{len(moved)} shipped files changed (first: {moved[0]})",
-    )
+        why = f"nothing it ships changed since {holds[:10]}; {branch} stays"
+        return to(False, why)
+    return to(True, f"{len(moved)} shipped files changed (first: {moved[0]})")
 
 
 def plan(side: str, head: str) -> Plan:
@@ -356,6 +347,14 @@ def proof() -> Proof:
     return Proof(git, get, os.environ.get("GITHUB_REPOSITORY", ""), required_checks())
 
 
+def overtaken() -> str:
+    """The link of a newer release that waits behind this run; '' also when nobody can say."""
+    try:
+        return proof().newer_release(os.environ["GITHUB_RUN_ID"])
+    except (Doubt, Refused, *UNKNOWN_SHAPE):
+        return ""
+
+
 def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
     """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
     try:
@@ -384,10 +383,11 @@ def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
     deadline = clock() + seconds
     asks = 0
     while True:
+        if newer := overtaken():
+            raise Overtaken(newer)
         failed, waiting = check_state(check_runs(sha), required)
         if failed and remote_head(MAIN.split("/", 1)[1]) != sha:
-            # a newer merge cancels this one's checks, which reads as a failure here, and
-            # this run with them: that merge's own run releases both, or says main is red
+            # a newer merge cut these off (they read as failed): its own run releases both
             waiting = failed
         elif failed:
             raise Refused(
@@ -510,20 +510,6 @@ def carried_words(moving: list[Plan], plans: list[Plan], head: str) -> str:
     return release_note(mine, before, bool(proven))
 
 
-def tell(**outputs: str) -> None:
-    """To the job's next steps, at once: a step that fails later has still said it."""
-    path = os.environ.get("GITHUB_OUTPUT")
-    if not path:
-        return
-    with open(path, "a") as handle:
-        for name, text in outputs.items():
-            if "\n" in text:
-                end = f"END_{time.time_ns()}"  # a subject cannot close the block early
-                handle.write(f"{name}<<{end}\n{text}\n{end}\n")
-            else:
-                handle.write(f"{name}={text}\n")
-
-
 def promote(
     head: str,
     api: str,
@@ -589,6 +575,8 @@ def main(argv: list[str]) -> int:
             health_wait=int(value("--health-wait", str(HEALTH_WAIT))),
             may_be_short="--no-short-way" not in argv,
         )
+    except Overtaken as newer:
+        return step_aside(str(newer))
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)
         return 1
