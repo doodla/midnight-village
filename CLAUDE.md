@@ -10,7 +10,8 @@ work stands: `docs/dev/status.md`.
 the spec and the owner's words, its files, tests and who else is in them. A screen:
 `just brief 09`; anything else: `just brief server`, `design-system`, `copy`, `tool`, ...
 (`just brief` lists them). Read what it prints and the files it names, not whole folders.
-Hand over with `just handover <file>`; a reviewer starts from that file.
+**Finished** is GitHub green on your commit, one fresh reading and, if players feel it, one play (`just phones`), all
+three side by side from the first draft. `just handover <file>` draws the pictures they look at; nothing waits for it.
 
 ## Core principles (all code)
 
@@ -43,7 +44,7 @@ Hand over with `just handover <file>`; a reviewer starts from that file.
 ```bash
 just brief [args]        # FIRST: everything a piece needs, copied from the sources (tool/brief.py).
 just piece-check [args]  # While building: the fast checks and only the tests this change can reach.
-just handover [args]     # LAST, and the only way to hand a piece over.
+just handover [args]     # The pictures and facts a reviewer starts from; no gate once GitHub is green.
 just check               # Every fast check GitHub's Backend Checks runs first. Steps: check-backend, lint-tools, copy_page --check-spec, check_instruction_links, check_file_sizes, astral_only, doc_lines, root_recipes, context_budget, gen_docs.
 just test [args]         # Run backend tests, then the .claude/ guardrail tests.
 just gate-full [blocks]  # Every required GitHub check that can run here, on demand (minutes); it ends by naming the ones only ...
