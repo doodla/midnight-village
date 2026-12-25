@@ -12,6 +12,7 @@ import 'board_card.dart';
 import 'board_names.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
+import 'board_type.dart';
 
 /// The colours of the board's paper pieces, as their files are painted.
 abstract final class BoardPaper {
@@ -78,8 +79,8 @@ class BoardName {
   /// How wide the token beside it is.
   final double token;
 
-  static TextStyle _style(Skin skin, double size) => skin.typography.nameSmall
-      .copyWith(color: BoardPaper.ink, fontSize: size, height: 1);
+  static TextStyle _style(Skin skin, double size) =>
+      skin.typography.nameSmall.sized(size, color: BoardPaper.ink, height: 1);
 
   /// The longest of [names] in text sizes, as [BoardPlaces] counts it.
   static ({double whole, double line}) longest(
@@ -211,9 +212,9 @@ class CenterSign extends StatelessWidget {
           Center(
             child: Text(
               NightCopy.centerLabel,
-              style: context.skin.typography.body.copyWith(
+              style: context.skin.typography.body.sized(
+                places.centerSignSize,
                 color: BoardPaper.ink,
-                fontSize: places.centerSignSize,
                 height: 1,
               ),
               maxLines: 1,
@@ -265,14 +266,11 @@ class BoardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.skin.typography;
-    TextStyle written(double size) => type.screenTitle.copyWith(
-      fontSize: size,
-      height: 1.1,
-      color: BoardPaper.ink,
-    );
+    TextStyle written(double size) =>
+        type.screenTitle.sized(size, height: 1.1, color: BoardPaper.ink);
     final before = places.big ? Space.lg : Space.md;
-    TextStyle figures(double scale) => type.timer.copyWith(
-      fontSize: places.titleSize * scale * BoardPlaces.titleFigure,
+    TextStyle figures(double scale) => type.timer.sized(
+      places.titleSize * scale * BoardPlaces.titleFigure,
       height: 1,
       color: BoardPaper.ink,
     );
