@@ -146,6 +146,27 @@ async function rows({ browser, url, check }) {
   check(await soon(joined, UP) && await soon(joined, GONE), "a scanned link asks for the name first, and the page goes when the app has it");
   await joined.close();
 
+  // Join tapped before the page's picture is there: the pulse says it, then the lights start from dark.
+  const bare = await context.newPage();
+  let draws;
+  const drawn = new Promise((resolve) => { draws = resolve; });
+  await bare.route(/name-door\.webp$/, async (r) => { await drawn; await r.fallback(); });
+  await bare.route(/\/main\.dart\.(js|mjs|wasm)$/, () => {});
+  await bare.goto(url + LINK, { waitUntil: 'commit' });
+  await bare.waitForSelector('#mv-name input');
+  await bare.fill('#mv-name input', 'Dora');
+  await bare.click('#mv-name button');
+  await bare.waitForTimeout(1100);
+  const pulse = await bare.evaluate(() => getComputedStyle(document.querySelector('#mv-name [type=submit] span')).animationName);
+  draws();
+  await bare.waitForFunction(() => document.querySelector('#mv-name.lights'));
+  await bare.waitForTimeout(200);
+  const soonLit = await bare.evaluate(lit);
+  await bare.waitForTimeout(1200);
+  const later = await bare.evaluate(lit);
+  check(pulse === 'mv-wait' && soonLit === 0 && later >= 1 && later < 5, `a picture that comes after Join lights up from dark (${pulse}, ${soonLit}, then ${later})`);
+  await bare.close();
+
   up = false;
   const lost = await visit();
   const says = await soon(lost, () => document.querySelector('#mv-name .said').textContent !== '');
