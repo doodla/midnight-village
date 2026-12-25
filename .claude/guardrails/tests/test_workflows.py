@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -423,6 +424,27 @@ on:
         some = self.TEXT.rindex("PYTEST_ADDOPTS: ")
         text = self.TEXT[:some] + "PYTEST_ADDOPTS: --collect-only " + self.TEXT[some:]
         self.assertEqual(self.holes(text, self.RECIPES), [played])
+
+
+class TheServersTestsRun(unittest.TestCase):
+    """What every run of the server's tests is started with (backend/pyproject.toml) is held
+    as written. With `--collect-only` there pytest runs no test at all and prints that the
+    coverage floor is not reached, but ends with 0: "Backend Checks" would be green."""
+
+    HELD = [
+        *("-q", "--strict-markers", "--nomigrations", "--dist=worksteal"),
+        *("--cov=apps", "--cov-report=", "--cov-report=html", "--cov-report=xml"),
+        "--no-cov-on-fail",
+    ]
+
+    def test_nothing_is_added_to_every_run(self):
+        backend = ROOT / "backend"
+        settings = tomllib.loads((backend / "pyproject.toml").read_text())
+        self.assertEqual(
+            settings["tool"]["pytest"]["ini_options"]["addopts"], self.HELD
+        )
+        for name in ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml"):
+            self.assertFalse((backend / name).exists(), f"{name} would win over it")
 
 
 class FlutterPin(unittest.TestCase):
