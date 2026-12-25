@@ -144,11 +144,7 @@ class AtTableView extends StatelessWidget {
                   if (seats != null)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.sm),
-                      child: SeatsLine(
-                        present: present,
-                        seats: seats,
-                        dots: SeatDots.empty,
-                      ),
+                      child: SeatsLine(present: present, seats: seats),
                     ),
                 ],
               ),
