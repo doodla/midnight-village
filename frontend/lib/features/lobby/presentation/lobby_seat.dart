@@ -55,10 +55,7 @@ mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
     if (me == null) return;
     final isHost = lobby.hostId == me;
     if (!isHost) ref.read(localStepsProvider.notifier).closeDeck();
-    final seen = (
-      lobby.hostId,
-      _lane.heldRev(table: LobbyNotifier._tableOf(lobby)),
-    );
+    final seen = (lobby.hostId, _lane.heldRev(table: lobby.tableId));
     if (_hostSeen == seen) return;
     final moved = _hostSeen?.$1 != lobby.hostId;
     _hostSeen = seen;
@@ -95,9 +92,7 @@ mixin _LobbySeat on _$LobbyNotifier, _LobbyOffTable {
   void _onBeat(Map<String, dynamic> beat) {
     final rev = beat['rev'];
     final current = _current;
-    final held = current == null
-        ? null
-        : _lane.heldRev(table: LobbyNotifier._tableOf(current));
+    final held = current == null ? null : _lane.heldRev(table: current.tableId);
     if (rev is! int || held == null || rev <= held || _beatAskedRev == rev) {
       return;
     }
