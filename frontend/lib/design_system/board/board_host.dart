@@ -27,12 +27,23 @@ class BoardHost extends StatefulWidget {
 
   final Widget child;
 
-  /// The board as a stage sees it; [context] is built again when its pictures
-  /// change.
+  /// The board as a stage sees it; [context] is built again when any of its
+  /// pictures changes. A part that draws one asks for that one ([picture]).
   static BoardView of(BuildContext context) => _scope(context).view;
 
-  static _BoardScope _scope(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_BoardScope>();
+  /// The picture [art] as it is now, for the part that draws it: [context] is
+  /// built again when this one changes, and for no other.
+  static ({ui.Image? image, bool lost}) picture(
+    BuildContext context,
+    ArtImage art,
+  ) => _scope(context, art).view._now(art);
+
+  /// [aspect]: the one thing asked for, a picture or [_up]; null: all of it.
+  static _BoardScope _scope(BuildContext context, [Object? aspect]) {
+    final scope = InheritedModel.inheritFrom<_BoardScope>(
+      context,
+      aspect: aspect,
+    );
     assert(scope != null, 'a BoardStage needs a BoardHost over it');
     return scope!;
   }
@@ -54,6 +65,9 @@ class BoardView {
   /// is not here: the stage draws what it can without, and is built again when
   /// it comes.
   ui.Image? operator [](ArtImage? art) => _held[art];
+
+  ({ui.Image? image, bool lost}) _now(ArtImage art) =>
+      (image: _held[art], lost: lost(art));
 
   /// [art] did not come and is asked for again: its place needs a stand-in.
   bool lost(ArtImage art) => _lost.contains(art);
@@ -105,7 +119,7 @@ class _BoardStageState extends State<BoardStage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final host = BoardHost._scope(context).host;
+    final host = BoardHost._scope(context, _up).host;
     if (host == _host) return;
     _host?._left(this);
     _host = host.._came(this);
@@ -129,7 +143,7 @@ class _BoardStageState extends State<BoardStage> {
 
   @override
   Widget build(BuildContext context) => Offstage(
-    offstage: !BoardHost.of(context).up,
+    offstage: !BoardHost._scope(context, _up).view.up,
     child: GroundScope(
       ground: GroundKind.night,
       child: DressScope(dress: Dress.paper, child: widget.child),
@@ -160,7 +174,7 @@ class _BoardHostState extends State<BoardHost> {
   final _reading = <ArtImage>{};
   final _lost = <ArtImage>{};
   final _reader = PictureReader();
-  late var _view = BoardView._(false, _held, _lost);
+  var _view = const BoardView._(false, {}, {});
 
   void _came(_BoardStageState stage) {
     _stages.add(stage);
@@ -244,8 +258,12 @@ class _BoardHostState extends State<BoardHost> {
   }
 
   void _show() => setState(() {
-    final up = _grounded && _view.has(BoardPictures.stock(context.skin.art));
-    _view = BoardView._(_view.up || up, _held, _lost);
+    final up =
+        _grounded &&
+        BoardPictures.stock(
+          context.skin.art,
+        ).every((art) => _held.containsKey(art) || _lost.contains(art));
+    _view = BoardView._(_view.up || up, {..._held}, {..._lost});
   });
 
   /// Lets go of what no stage names any more.
@@ -255,7 +273,9 @@ class _BoardHostState extends State<BoardHost> {
       for (final art in _held.keys)
         if (!wanted.contains(art)) art,
     ].map(_held.remove).nonNulls.toList();
-    if (gone.isNotEmpty) _letGo(gone);
+    if (gone.isEmpty) return;
+    _show();
+    _letGo(gone);
   }
 
   void _letGo(List<ui.Image> gone) => unawaited(
@@ -339,7 +359,10 @@ class _BoardHostState extends State<BoardHost> {
   }
 }
 
-class _BoardScope extends InheritedWidget {
+/// Whether the board is there to be seen, as one thing to listen for.
+const _up = #up;
+
+class _BoardScope extends InheritedModel<Object> {
   const _BoardScope({
     required this.host,
     required this.view,
@@ -352,4 +375,13 @@ class _BoardScope extends InheritedWidget {
   @override
   bool updateShouldNotify(_BoardScope old) =>
       old.host != host || old.view != view;
+
+  @override
+  bool updateShouldNotifyDependent(_BoardScope old, Set<Object> asked) =>
+      old.host != host ||
+      asked.any(
+        (one) => one is ArtImage
+            ? old.view._now(one) != view._now(one)
+            : old.view.up != view.up,
+      );
 }
