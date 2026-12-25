@@ -309,6 +309,7 @@ const apiWords = {
   'current-game',
   'debug-fire-timer',
   'debug-state',
+  'diary',
   'end-discussion',
   'games',
   'guest',

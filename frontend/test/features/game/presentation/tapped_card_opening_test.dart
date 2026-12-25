@@ -409,7 +409,7 @@ void main() {
     await tester.pump();
     expect(guard.turn.early, isTrue);
     await tester.pump(_ms * 400);
-    guard.arrive(byHand: true, footStands: () => true);
+    guard.arrive(byHand: true);
     expect(guard.turn.early, isFalse);
   });
 

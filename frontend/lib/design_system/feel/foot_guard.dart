@@ -147,9 +147,10 @@ class FootGuard with WidgetsBindingObserver {
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
   /// a stage, however soon after their own tap); null: their last tap may have.
-  /// [footStands]: whether its foot is up yet, asked after each frame. A slow
-  /// phone may show the old one half a second into a change that swaps them.
-  void arrive({required bool? byHand, required ValueGetter<bool> footStands}) {
+  /// [footStands]: whether its foot is up yet, asked after each frame; null,
+  /// from the first (a sheet closing over it). A slow phone may show the old
+  /// one half a second into a change that swaps them.
+  void arrive({required bool? byHand, ValueGetter<bool>? footStands}) {
     // No button here to press by mistake; a half second still running is not
     // cut short by the screen between two that have one.
     if (feet.isEmpty) {
@@ -193,7 +194,9 @@ class FootGuard with WidgetsBindingObserver {
         _began = _start();
         _beganFrame = PlatformDispatcher.instance.frameData.frameNumber;
       }
-      footStands() ? _shown() : binding.addPostFrameCallback(drawn);
+      footStands?.call() ?? true
+          ? _shown()
+          : binding.addPostFrameCallback(drawn);
     }
 
     binding.addPostFrameCallback((now) {

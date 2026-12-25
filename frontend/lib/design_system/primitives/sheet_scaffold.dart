@@ -78,7 +78,7 @@ VoidCallback _closesOver(BuildContext context) {
   final guard = FootGuardScope.of(context);
   return () => guard
     ?..lifted()
-    ..arrive(byHand: true, footStands: () => true);
+    ..arrive(byHand: true);
 }
 
 /// A sheet's "Close": the quiet outlined button on a plain screen (as it was),
