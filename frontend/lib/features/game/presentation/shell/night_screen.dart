@@ -5,7 +5,7 @@ import '../../../../core/config/bold_board.dart';
 import '../../../../design_system/board/bold_night.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
-import '../../../../design_system/night/night_card.dart';
+import '../../../../design_system/night/night_card_link.dart';
 import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/dress.dart';

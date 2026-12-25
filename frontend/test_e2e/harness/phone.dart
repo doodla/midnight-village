@@ -183,13 +183,13 @@ class Phone {
     for (final ready in [true, false, true]) {
       await tapButton(
         until: () =>
-            button.label ==
-            (ready
-                ? CommonCopy.progress.fill({
-                    'd': 1,
-                    'n': t.table.players.length,
-                  })
-                : TalkCopy.readyToVote),
+            button.label == TalkCopy.readyToVote &&
+            button.phase == (ready ? ButtonPhase.on : ButtonPhase.ready) &&
+            button.detail ==
+                CommonCopy.progress.fill({
+                  'd': ready ? 1 : 0,
+                  'n': t.table.players.length,
+                }),
       );
       await api(
         () => pollUntil(
@@ -383,7 +383,7 @@ class Phone {
   /// A sleeper's board in window 2 asks once who is with them: the look shows
   /// their own card, and a touch covers it.
   Future<void> looksWhoIsWithThem() async {
-    expect(button.label, NightCopy.whoIsWithYou);
+    expect(button.label, TalkCopy.myNight);
     await tester.tap(find.byType(PrimaryButton).last);
     await ui.pumpUntil(
       () => find.byType(HeldFace).evaluate().isNotEmpty,

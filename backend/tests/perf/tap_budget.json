@@ -258,7 +258,7 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/results/ [results]": {
-      "queries": 5,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -416,6 +416,22 @@
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 10
+    },
+    "POST /onuw/games/{game_id}/knock/ [talk]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/knock/ [vote]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
     },
     "POST /onuw/games/{game_id}/ready/ [look]": {
       "queries": 10,

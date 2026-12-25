@@ -7,7 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/skin_id.dart';
-import 'package:midnight_village/features/lobby/presentation/join_screen.dart';
+import 'package:midnight_village/features/lobby/presentation/name_field.dart';
 import 'package:xml/xml.dart';
 
 // The installed app's surface (docs/design/app-icon.md): the Android icon,
@@ -281,7 +281,7 @@ void main() {
         expect('$words'.runes.every((r) => r < 0x7f), isTrue, reason: '$words');
       }
       expect(own, contains('background: $night'));
-      expect(own, contains('.slice(0, ${JoinView.nameLength})'));
+      expect(own, contains('.slice(0, ${NameField.nameLength})'));
       // The two faces are the app's own, cut to the plain letters, and the
       // picture is 01's street, light: they come before the app. An accented
       // name asks for the whole face (the web build serves its assets under

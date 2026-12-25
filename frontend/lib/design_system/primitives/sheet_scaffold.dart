@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../feel/foot_guard.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/game_scopes.dart';
@@ -34,6 +35,7 @@ Future<T?> showSkinSheet<T>(
 }) {
   assert(FrameMark.under(context));
   final scopes = GameScopes.capture(context);
+  final close = _closesOver(context);
   return showModalBottomSheet<T>(
     context: context,
     builder: (sheetContext) => scopes.wrap(Builder(builder: builder)),
@@ -46,7 +48,7 @@ Future<T?> showSkinSheet<T>(
     elevation: 0,
     clipBehavior: Clip.none,
     constraints: const BoxConstraints(maxWidth: ScreenFrame.maxWidth),
-  );
+  ).whenComplete(close);
 }
 
 /// Opens [builder]'s content as a dialog over the scrim, on the ground of the
@@ -59,12 +61,24 @@ Future<T?> showSkinDialog<T>(
 }) {
   assert(FrameMark.under(context));
   final scopes = GameScopes.capture(context);
+  final close = _closesOver(context);
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierColor: context.skin.scrim,
     builder: (dialogContext) => scopes.wrap(Builder(builder: builder)),
-  );
+  ).whenComplete(close);
+}
+
+/// To be called as a sheet over [context]'s screen begins to close, however
+/// it does: the second tap of a double tap on its button is not a press of
+/// the screen's own under it ([FootGuard]). The screen never hears a finger
+/// on a sheet, so the double tap counts from the close.
+VoidCallback _closesOver(BuildContext context) {
+  final guard = FootGuardScope.of(context);
+  return () => guard
+    ?..lifted()
+    ..arrive(byHand: true);
 }
 
 /// A sheet's "Close": the quiet outlined button on a plain screen (as it was),
@@ -89,12 +103,13 @@ class SheetClose extends StatelessWidget {
 /// A sheet of paper slid up from the bottom, its top edge lit by the
 /// selection colour of the ground it covers: the body, then [actions] in a
 /// row (the mocks use `ButtonSize.compact` buttons here). Its content is on
-/// paper.
+/// paper, or on the night's panel ([navy]).
 class SheetScaffold extends StatelessWidget {
   const SheetScaffold({
     super.key,
     required Widget this.child,
     this.actions = const [],
+    this.navy = false,
   }) : builder = null;
 
   /// A sheet whose body is laid out for the height it has over [actions].
@@ -102,10 +117,15 @@ class SheetScaffold extends StatelessWidget {
     super.key,
     required Widget Function(double room) this.builder,
     this.actions = const [],
-  }) : child = null;
+  }) : child = null,
+       navy = false;
 
   final Widget? child;
   final Widget Function(double room)? builder;
+
+  /// The set-up panel's navy paper instead of bone: for a sheet with a field
+  /// to write in, itself bone, which would not show on bone.
+  final bool navy;
 
   /// Buttons along the bottom; each takes its own width unless wrapped in
   /// [Expanded].
@@ -120,10 +140,12 @@ class SheetScaffold extends StatelessWidget {
     final media = MediaQuery.of(context);
     // The navigation bar's icons are over the paper here.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBarsOver(skin.ground(GroundKind.paper)),
+      value: systemBarsOver(skin.ground(_ground)),
       child: _sheet(context, top, media),
     );
   }
+
+  GroundKind get _ground => navy ? GroundKind.night : GroundKind.paper;
 
   Widget _sheet(BuildContext context, BorderRadius top, MediaQueryData media) {
     final dressed = context.dress.isPaper;
@@ -136,7 +158,7 @@ class SheetScaffold extends StatelessWidget {
           : BoxDecoration(color: context.ground.selection, borderRadius: top),
       child: Container(
         decoration: BoxDecoration(
-          color: context.ground.paper,
+          color: navy ? context.skin.night.panel : context.ground.paper,
           image: dressed ? PaperGrain.image : null,
           borderRadius: top,
         ),
@@ -149,7 +171,7 @@ class SheetScaffold extends StatelessWidget {
               media.viewInsets.bottom,
         ),
         child: GroundScope(
-          ground: GroundKind.paper,
+          ground: _ground,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

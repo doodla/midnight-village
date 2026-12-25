@@ -18,7 +18,8 @@ costing usability; with vibration. What moves and how is the code (`Motion`, `Pr
    breathing become a cut to the end state. A colour or outline change still shows.
 4. **Night is silent and still.** From the deal to the last night window: no vibration, no sound that only some
    phones make (the theme, the same on every phone, may play: section 6), and nothing that differs by role or only
-   on the phone that acted. Same board, same motion on every phone. Secrets show only while held.
+   on the phone that acted. Same board, same motion on every phone. Secrets show on a tap or a
+   hold, for a moment, then cover again.
 5. **Usability never pays.** Tap targets, contrast, reading floor (14 px body, 12 px labels), taps to act and whole
    names stay the same or get better. A name is never cut, also in the middle of a motion.
 6. **Paper, not glass.** Things lift, sink, drop in and turn like cut paper with a shadow. Short moves, one idea at a

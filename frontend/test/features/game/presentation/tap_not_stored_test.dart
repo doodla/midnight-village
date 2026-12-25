@@ -203,7 +203,7 @@ void main() {
       await s.settle(tester);
       await tester.pump(const Duration(milliseconds: 500));
       expect(plaqueOf(tester).phase, ButtonPhase.on);
-      expect(downOf(tester), closeTo(0, 0.001));
+      expect(downOf(tester), 1, reason: 'still ready');
       await s.close(tester);
     });
   }
