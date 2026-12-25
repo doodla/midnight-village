@@ -45,6 +45,10 @@ NAMING = 5
 HEARTBEAT = 30
 
 
+class Stopped(Exception):
+    """Raised by a run's `ask`: nothing more may run, and this says why."""
+
+
 def load(path: Path) -> dict | None:
     try:
         return json.loads(path.read_text())
@@ -336,7 +340,8 @@ def run_steps(
     Each step's `at` is when it began. A step marked `github` is not run: `ask(state)`,
     called while the others run and then until none is left, records its result, or takes
     the mark away and it runs here (`by`: another answered it;
-    tool/handover_github.py)."""
+    tool/handover_github.py). When it raises `Stopped` the run ends there, the step that
+    is running stopped with it."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -445,13 +450,13 @@ def run_steps(
             if why:
                 state["run"]["stopped"] = why
                 break
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, Stopped) as end:
         for step in steps:
             if step["status"] == RUNNING:
                 for key in ("since", "pid", "failing", "last", "pieces"):
                     step.pop(key, None)
                 step["status"] = WAITING
-        state["run"]["stopped"] = stopped["why"] or "interrupted"
+        state["run"]["stopped"] = stopped["why"] or str(end) or "interrupted"
     stop_marked(mark)
     state["run"]["ended"] = time.time()
     publish(state, path)

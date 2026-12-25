@@ -111,7 +111,7 @@ Tools may still be joined and checked once, but never what the required checks o
 run: `tool/checks_reach.py` finds that, and a test holds the list (`ALONE`, `tool/protected.py`) to it.
 A tool none of them runs (filming, timing), a known test of one, a backend test set-up (conftest) and the app's `pubspec` files may ride with
 players' changes: every required check still runs on the exact files. `tool/protected.py` answers this for both.
-A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
+A hand-over waits for GitHub's tests the same way, and on a draft stops before any slow step (`tool/handover_github.py`).
 
 ## Adding a check
 

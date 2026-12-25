@@ -4,7 +4,9 @@ of the named required check on exactly the tip's commit; everything else runs he
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
 import copy
+import io
 import re
 import signal
 import subprocess
@@ -17,6 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path  # noqa: E402
 import github_checks  # noqa: E402
 import handover_file  # noqa: E402
 import handover_github as github  # noqa: E402
@@ -33,6 +36,7 @@ HEAD = subprocess.run(
 BACKEND = ".github/workflows/backend-tests.yml"
 FLUTTER = ".github/workflows/flutter-tests.yml"
 WIDGETS = ["Widget Tests", "Golden Tests"]
+A_DRAFT = "#7 is a draft: mark it ready first: GitHub then runs the full round"
 
 
 def job(name, conclusion="success", status="completed"):
@@ -307,6 +311,28 @@ class TheWaitEnds(Asked):
         self.assertTrue(self.later())
         self.runs_here(step, "not done after 20 minutes")
 
+    def test_turned_back_into_a_draft_it_stops_at_the_next_asking(self):
+        for name, change in {
+            "still running": {"status": "in_progress", "conclusion": None},
+            "cut off": {"status": "completed", "conclusion": "cancelled"},
+            "green in the same moment": {},
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                step = self.step()
+                self.hub.runs[0].update(status="in_progress", conclusion=None)
+                self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
+                self.assertFalse(self.ask(self.state))
+                self.hub.runs[0].update(change or run(1, BACKEND))
+                if not change:
+                    self.hub.jobs[1] = [job("Backend Checks")]
+                self.hub.pulls = [pull(7) | {"draft": True}]
+                with self.assertRaises(github.Stopped) as end:
+                    self.later()
+                self.assertEqual(str(end.exception), A_DRAFT)
+                self.assertEqual(step["status"], handover_file.WAITING)
+                self.assertNotIn("here", step)
+
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
         self.step()
@@ -363,9 +389,9 @@ class WhichSteps(unittest.TestCase):
             [],
             [pull(7, base="spec/x")],
             [pull(7), pull(8)],
+            [pull(7) | {"draft": True}, pull(8)],
             [pull(7), pull(6, state="closed", base="spec/x")],
             [pull(7, state="closed")],
-            [pull(7) | {"draft": True}],
             {"message": "no"},
         ):
             with self.subTest(pulls):
@@ -374,6 +400,33 @@ class WhichSteps(unittest.TestCase):
                 state = self.state(["a.txt"], ["just", "test-fast"])
                 self.assertIn("GitHub was not asked", github.mark(state, hub))
                 self.assertNotIn("github", state["steps"][0])
+                self.assertNotIn("draft", state)
+
+    def test_on_a_draft_no_slow_step_may_start_whatever_it_is(self):
+        hub = FakeGitHub()
+        hub.pulls = [pull(7) | {"draft": True}, pull(6, state="closed")]
+        for changed, command in (
+            ("a.txt", ["just", "test-fast"]),
+            ("a.txt", [PY, "tool/handover_pictures.py"]),
+            ("tool/handover.py", ["just", "test-guardrails"]),
+        ):
+            with self.subTest(command):
+                state = self.state([changed], command)
+                self.assertEqual(github.mark(state, hub), A_DRAFT)
+                self.assertEqual(state["draft"], A_DRAFT)
+                self.assertNotIn("github", state["steps"][0])
+        for state in (self.state(["a.txt"]), self.state(["a.txt"], ["just", "lint"])):
+            for step in state["steps"]:
+                step["part"] = "fast"
+            self.assertEqual(github.mark(state, hub), "")
+            self.assertNotIn("draft", state)
+
+    def test_no_answer_is_no_draft(self):
+        hub = FakeGitHub()
+        hub.down = True
+        state = self.state(["a.txt"], ["just", "test-fast"])
+        self.assertIn("did not answer", github.mark(state, hub))
+        self.assertNotIn("draft", state)
 
     def test_an_older_pull_request_of_another_commit_does_not_matter(self):
         hub = FakeGitHub()
@@ -539,6 +592,56 @@ class InTheRun(Tip):
         self.play(steps, lambda state: self.settle(state, here="it was skipped"))
         self.assertTrue(ran.exists())
         self.assertIn("(run here: it was skipped)", self.target.read_text())
+
+    def test_turned_back_into_a_draft_the_run_ends_and_says_so(self):
+        steps = [
+            ("pictures", ".", [PY, "-c", "import time; time.sleep(300)"]),
+            ("on github", ".", [PY, "-c", "raise SystemExit('never run here')"]),
+        ]
+
+        def answer(state):
+            if state["steps"][0]["status"] == handover_file.RUNNING:
+                raise github.Stopped(A_DRAFT)
+            return False
+
+        began = time.monotonic()
+        done = self.play(steps, answer)
+        self.assertLess(time.monotonic() - began, 60)
+        self.assertEqual(done["run"]["stopped"], A_DRAFT)
+        for step in done["steps"]:
+            self.assertEqual(step["status"], handover_file.WAITING)
+        first = self.target.read_text().splitlines()[0]
+        self.assertIn("NOT READY", first)
+        self.assertIn(A_DRAFT, first)
+
+    def test_on_a_draft_the_fast_steps_run_and_no_slow_one_starts(self):
+        handover = by_path.load(REPO / "tool" / "handover.py")
+        steps = [
+            ("lint", ".", [PY, "-c", "print('fast')"]),
+            ("pictures", ".", [PY, "-c", "print('drawn')"]),
+        ]
+        for draft in (A_DRAFT, ""):
+            with self.subTest(draft=draft):
+                state, path = self.state(steps)
+                state |= {"draft": draft} if draft else {}
+                said = io.StringIO()
+                with (
+                    contextlib.redirect_stdout(said),
+                    unittest.mock.patch.object(handover_run, "start") as start,
+                ):
+                    ended = handover.run(state, path, time.monotonic())
+                    if draft:
+                        self.assertEqual(
+                            handover.report(state, path, self.target, ended), 1
+                        )
+                self.assertEqual(start.called, not draft)
+                self.assertEqual(
+                    [s["status"] for s in state["steps"]],
+                    [handover_file.PASSED, handover_file.WAITING],
+                )
+                if draft:
+                    self.assertIn(A_DRAFT, said.getvalue())
+                    self.assertIn(A_DRAFT, self.target.read_text().splitlines()[0])
 
 
 del Tip  # its own tests run in test_handover_run.py

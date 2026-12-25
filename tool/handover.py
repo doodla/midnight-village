@@ -33,8 +33,8 @@ from facts, not from a summary.
    Open the pull request as a draft; once it is read and played, mark it READY: then the
    slow tests GitHub runs on exactly this commit are waited for, not run here too
    (tool/handover_github.py: only its success passes, its red fails the hand-over at
-   once; no pull request, a draft, no answer, or a change to the checks themselves: they
-   run here).
+   once; no pull request, no answer, or a change to the checks themselves: they run here).
+   While it is a draft no slow step starts: this says so and stops.
 4. Starts the other slow steps ONCE for this commit, in the background through the heavy queue
    (tool/handover_run.py), and returns at once saying what still runs and where. The file
    is rewritten as each step ends; its first line says READY only when every step passed
@@ -171,15 +171,16 @@ def plan_text(state: dict, piece) -> list[str]:
             f" (about {piece.minutes(took)})" if mine else ""
         )
 
+    later = "once it is ready" if state.get("draft") else "in the background"
     out = [
         f"handover: {state['branch']} at {state['head'][:9]}, {len(state['changed'])} changed"
         f" files, {state['behind']} commits behind {state['onto']}.",
         f"handover: {cost('fast')} now, stopping at the first failure; then {cost('slow')}"
-        f" in the background; {len(asked)} on GitHub;"
+        f" {later}; {len(asked)} on GitHub;"
         f" {len(state['steps']) - len(todo) - len(asked)} passed already.",
     ]
     for number, step in enumerate(state["steps"], 1):
-        where = "now" if step["part"] == "fast" else "background"
+        where = "now" if step["part"] == "fast" else later
         took = piece.minutes(guess(step["what"], step["command"], piece))
         how = f"{where}, about {took}" if step in todo else "passed already"
         if step.get("github"):
@@ -284,6 +285,9 @@ def run(state: dict, path: Path, started: float) -> str | None:
     said = handover_run.publish(state, path)
     if fast == "failed":
         fast_failure(state)
+    if said == "RUNNING" and state.get("draft"):
+        state["run"] = {"stopped": state["draft"]}
+        said = handover_run.publish(state, path)
     if said != "RUNNING":
         return said
     handover_run.start(path)
