@@ -24,7 +24,7 @@ class ButtonWords extends StatelessWidget {
     required this.roomForMark,
     required this.roomForAgain,
     required this.roomFor,
-    this.sides = 0,
+    this.hangs = false,
     required this.child,
   });
 
@@ -36,8 +36,9 @@ class ButtonWords extends StatelessWidget {
   final bool roomForAgain;
   final String? roomFor;
 
-  /// The room the label keeps clear at each side ([ButtonLabel.sideOf]).
-  final double sides;
+  /// The label's check hangs beside it, and the label keeps its room clear at
+  /// each side ([ButtonLabel.sideOf]).
+  final bool hangs;
   final Widget child;
 
   /// The most lines a label takes.
@@ -104,7 +105,10 @@ class ButtonWords extends StatelessWidget {
     if (roomFor case final words?) {
       return LayoutBuilder(
         builder: (context, room) {
-          final label = math.max(0.0, room.maxWidth - 2 * sides);
+          final side = hangs
+              ? ButtonLabel.sideOf(context, words, style, room.maxWidth)
+              : 0.0;
+          final label = math.max(0.0, room.maxWidth - 2 * side);
           double tall(String words, TextStyle style, double width) =>
               FitWords.heightOf(
                 context,
@@ -153,18 +157,38 @@ class ButtonLabel extends StatelessWidget {
 
   /// The largest a check hung beside the words is, whatever the text size.
   static const _mostHung = 28.0;
+
+  /// The least it is made for [text] to stay on one line.
+  static const _leastHung = 16.0;
   static const _landsFrom = 0.8;
 
-  /// No taller than its line, so it never leans on the count under it.
-  static double _hungOf(BuildContext context, TextStyle style) => math.min(
-    math.min(_mostHung, ButtonWords.markOf(context, style)),
-    ButtonWords._lineOf(context, style),
-  );
-
-  /// What a hung check takes at the side of the words, and leaves free at the
-  /// other.
-  static double sideOf(BuildContext context, TextStyle style) =>
-      _hungOf(context, style) + Space.xs;
+  /// What a check hung beside [text] takes at its side, with the gap, and
+  /// leaves free at the other, in [room]. It is no taller than its line, so it
+  /// never leans on the count under it, and rather a little smaller than that
+  /// [text] breaks in two for it.
+  static double sideOf(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double room,
+  ) {
+    final hung = math.min(
+      math.min(_mostHung, ButtonWords.markOf(context, style)),
+      ButtonWords._lineOf(context, style),
+    );
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final free = ((room - painter.width) / 2).floorToDouble() - Space.xs;
+    painter.dispose();
+    return (free < _leastHung ? hung : math.min(hung, free)) + Space.xs;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,27 +204,46 @@ class ButtonLabel extends StatelessWidget {
     final checked = this.checked || marked;
     final hangs = this.hangs;
     if (!checked && hangs == null) return words;
-    final size = hangs == null
-        ? ButtonWords.markOf(context, style)
-        : _hungOf(context, style);
-    final check = context.dress.isPaper
-        ? PaperMark(
-            size: size,
-            color: hangs == null ? null : style.color,
-            onColor: hangs?.fill,
-          )
-        : Icon(Icons.check, color: style.color, size: size);
-    if (hangs == null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: Space.xs,
-        children: [
-          check,
-          Flexible(child: words),
-        ],
+    if (hangs != null) {
+      return LayoutBuilder(
+        builder: (context, room) => _hung(
+          context,
+          words,
+          checked,
+          hangs,
+          sideOf(context, text, style, room.maxWidth),
+        ),
       );
     }
-    final side = sideOf(context, style);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: Space.xs,
+      children: [
+        _check(context, ButtonWords.markOf(context, style), null),
+        Flexible(child: words),
+      ],
+    );
+  }
+
+  Widget _check(BuildContext context, double size, DownShade? hangs) =>
+      context.dress.isPaper
+      ? PaperMark(
+          size: size,
+          color: hangs == null ? null : style.color,
+          onColor: hangs?.fill,
+        )
+      : Icon(Icons.check, color: style.color, size: size);
+
+  /// [words] with the check in the [side] left of them, once [checked].
+  Widget _hung(
+    BuildContext context,
+    Widget words,
+    bool checked,
+    DownShade hangs,
+    double side,
+  ) {
+    final size = side - Space.xs;
+    final check = _check(context, size, hangs);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

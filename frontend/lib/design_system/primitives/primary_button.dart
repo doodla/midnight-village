@@ -496,9 +496,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
                                         (_lost || widget.againNames
                                             ? widget.label
                                             : null),
-                                    sides: stays
-                                        ? ButtonLabel.sideOf(context, style)
-                                        : 0,
+                                    hangs: stays,
                                     child: ButtonLabel(
                                       _lost
                                           ? BannerCopy.tryAgain
@@ -589,7 +587,8 @@ class _PrimaryButtonState extends State<PrimaryButton> {
           pressed: pressed,
           press: press,
           sink: context.ground.elevation.primary.edge,
-          lifted: _focused && !pressed,
+          // One that stays down shows the focus by its shade ([DownShade]).
+          lifted: _focused && !pressed && !_staysDown(widget),
           locked: locked,
           enabled: widget.phase != ButtonPhase.waiting,
           // A finger on it once more is dark in its first frame.
