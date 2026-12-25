@@ -258,6 +258,18 @@ class WebAudioBackend implements AudioBackend {
         last = filter;
       }
     }
+    if (tone.pulse case final pulse?) {
+      // Laid out ahead on the audio clock: a busy page never makes it stumble.
+      final beat = context.createGain();
+      final level = beat.gain..value = 0;
+      for (final (at: stroke, :strength) in pulse.strokes) {
+        level
+          ..setTargetAtTime(strength, at + stroke, 0.012)
+          ..setTargetAtTime(0, at + stroke + 0.07, 0.06);
+      }
+      last.connect(beat);
+      last = beat;
+    }
     last.connect(gain);
     source.start(at, offset);
     return Voice((source, gain), variant);

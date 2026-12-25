@@ -56,7 +56,20 @@ abstract final class Sounds {
         const Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4)),
       ),
       ThemeVariant.dawn: _tune(
-        const Tone(level: 0.63, leave: Duration(seconds: 3)),
+        const Tone(
+          turn: Duration(seconds: 1),
+          leave: Duration(milliseconds: 3500),
+        ),
+      ),
+      // Its low strings as a heart, from the tune's own beat (66 a minute).
+      ThemeVariant.heart: _tune(
+        const Tone(
+          lowPass: 1000,
+          level: 2,
+          turn: Duration(milliseconds: 20),
+          leave: Duration(milliseconds: 150),
+          pulse: Pulse(length: heart, slow: 60 / 66, quickest: 0.38),
+        ),
       ),
     },
     board: {
@@ -69,7 +82,10 @@ abstract final class Sounds {
   );
 
   /// How long the tune stays once the talk has begun, before it leaves.
-  static const dawn = Duration(seconds: 6);
+  static const dawn = Duration(seconds: 4);
+
+  /// How long before a talk's clock runs out its heart begins.
+  static const heart = Duration(seconds: 13);
 
   /// The one tune, for every stage.
   static SoundFile _tune(Tone tone) => SoundFile(

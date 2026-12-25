@@ -106,9 +106,8 @@ class ThemePlayer {
   void _switchTo(Clip clip, ThemeVariant variant, SoundFile file) {
     final old = _current;
     final fade = SoundTiming.seconds(
-      old == null
-          ? SoundTiming.themeIn
-          : file.tone.turn ?? SoundTiming.crossfade,
+      file.tone.turn ??
+          (old == null ? SoundTiming.themeIn : SoundTiming.crossfade),
     );
     if (old != null) _cutOutgoing();
     // The start is scheduled from the clock read at the moment of the call,

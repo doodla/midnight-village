@@ -151,6 +151,31 @@ void main() {
     });
   });
 
+  test('a heart: strokes in pairs, ever closer and stronger, within its '
+      'length', () {
+    const pulse = Pulse(
+      length: Duration(seconds: 13),
+      slow: 0.9,
+      quickest: 0.4,
+    );
+    final strokes = pulse.strokes.toList();
+    final beats = [for (var i = 0; i < strokes.length; i += 2) strokes[i]];
+    expect(beats.first.at, 0);
+    for (var i = 1; i < beats.length - 1; i++) {
+      expect(
+        beats[i + 1].at - beats[i].at,
+        lessThan(beats[i].at - beats[i - 1].at),
+      );
+      expect(beats[i].strength, greaterThan(beats[i - 1].strength));
+    }
+    for (var i = 0; i < strokes.length; i += 2) {
+      expect(strokes[i + 1].at, greaterThan(strokes[i].at));
+      expect(strokes[i + 1].strength, lessThan(strokes[i].strength));
+    }
+    expect(beats.last.at, inExclusiveRange(12, 13));
+    expect(beats.last.strength, inInclusiveRange(0.9, 1));
+  });
+
   test('asking for the variant already playing does nothing', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
