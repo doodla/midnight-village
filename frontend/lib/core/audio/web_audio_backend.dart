@@ -232,6 +232,7 @@ class WebAudioBackend implements AudioBackend {
     required double fadeIn,
     LoopPoints? points,
     Tone tone = Tone.open,
+    double into = 0,
   }) {
     final context = _context!;
     final gain = context.createGain();
@@ -262,7 +263,7 @@ class WebAudioBackend implements AudioBackend {
       // Laid out ahead on the audio clock: a busy page never makes it stumble.
       final beat = context.createGain();
       final level = beat.gain..value = 0;
-      for (final (at: stroke, :strength) in pulse.strokes) {
+      for (final (at: stroke, :strength) in pulse.strokes(into: into)) {
         level
           ..setTargetAtTime(strength, at + stroke, 0.012)
           ..setTargetAtTime(0, at + stroke + 0.07, 0.06);

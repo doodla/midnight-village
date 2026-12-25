@@ -146,13 +146,16 @@ class _Talk {
     return talk;
   }
 
-  static Map<String, dynamic> _at(DateTime? end, {String? me}) =>
-      withValues(recordedMe(me ?? _talk), {
-        'deadline': end?.toIso8601String(),
-        'stage_started_at': end == null
-            ? null
-            : sampleClockStart.toIso8601String(),
-      });
+  static Map<String, dynamic> _at(
+    DateTime? end, {
+    DateTime? began,
+    String? me,
+  }) => withValues(recordedMe(me ?? _talk), {
+    'deadline': end?.toIso8601String(),
+    'stage_started_at': end == null
+        ? null
+        : (began ?? sampleClockStart).toIso8601String(),
+  });
 
   static const _night = 'me_choose_prompt_seer';
   static const _talk = 'me_discussion_choose_seer';
@@ -161,6 +164,9 @@ class _Talk {
   final FakeAudioBackend backend;
   late final LiveGameSetup setup;
   late final DateTime Function() _now;
+
+  /// When the talk opened.
+  DateTime? _began;
 
   /// How long the phone slept: its clock went on, its stopwatch did not.
   Duration slept = Duration.zero;
@@ -172,7 +178,11 @@ class _Talk {
 
   /// The server now says that the stage ends in [left].
   Future<void> endsIn(Duration? left, {String? me}) async {
-    setup.answerMe(_at(left == null ? null : _now().add(left), me: me));
+    final now = _now();
+    _began ??= now;
+    setup.answerMe(
+      _at(left == null ? null : now.add(left), began: _began, me: me),
+    );
     unawaited(setup.notifier.refresh());
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 1));
@@ -311,7 +321,8 @@ void main() {
 
   testWidgets('a talk with a clock ends in a heart: silent at 0 while the '
       'host waits', (tester) async {
-    final talk = await _Talk.pump(tester, left: Sounds.heart * 2);
+    final talk = await _Talk.pump(tester, left: Sounds.heart * 5);
+    await tester.pump(Sounds.heart * 3);
     await tester.pump(Sounds.heart - const Duration(seconds: 1));
     expect(talk.hearts, isEmpty);
     await tester.pump(const Duration(seconds: 1));
@@ -324,27 +335,41 @@ void main() {
     expect(talk.hearts, hasLength(1));
   });
 
+  testWidgets('a short talk is a heart for its last quarter at most', (
+    tester,
+  ) async {
+    const talkFor = Duration(seconds: 20);
+    final talk = await _Talk.pump(tester, left: talkFor);
+    await tester.pump(const Duration(seconds: 14));
+    expect(talk.hearts, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(talk.hearts.single.into, closeTo(8, 0.1));
+  });
+
   testWidgets('a new end stops the heart; it begins again before that one', (
     tester,
   ) async {
-    final talk = await _Talk.pump(tester, left: Sounds.heart * 1.5);
-    await tester.pump(Sounds.heart * 0.5);
+    final talk = await _Talk.pump(tester, left: Sounds.heart * 5);
+    await tester.pump(Sounds.heart * 4);
     await tester.pump(const Duration(seconds: 3));
     expect(talk.hearts.single.fadedAt, isNull);
+    expect(talk.hearts.single.into, closeTo(0, 0.1));
     await talk.endsIn(Sounds.heart - const Duration(seconds: 1));
-    expect(talk.hearts.single.fadedAt, isNotNull, reason: 'a little more');
+    expect(talk.hearts.first.fadedAt, isNotNull, reason: 'a little more');
+    expect(talk.hearts.last.into, closeTo(1, 0.1), reason: 'laid out again');
     await talk.endsIn(const Duration(minutes: 1));
-    expect(talk.hearts, hasLength(1));
-    await tester.pump(const Duration(minutes: 1) - Sounds.heart);
     expect(talk.hearts, hasLength(2));
+    expect(talk.hearts.last.fadedAt, isNotNull);
+    await tester.pump(const Duration(minutes: 1) - Sounds.heart);
+    expect(talk.hearts, hasLength(3));
     expect(talk.hearts.last.fadedAt, isNull);
   });
 
   testWidgets('the heart stops at once when the talk ends early', (
     tester,
   ) async {
-    final talk = await _Talk.pump(tester, left: Sounds.heart * 1.5);
-    await tester.pump(Sounds.heart * 0.5);
+    final talk = await _Talk.pump(tester, left: Sounds.heart * 5);
+    await tester.pump(Sounds.heart * 4);
     await tester.pump(const Duration(seconds: 3));
     await talk.endsIn(const Duration(minutes: 1), me: 'me_voting_unpicked');
     expect(talk.hearts.single.fadedAt, isNotNull);
@@ -359,8 +384,8 @@ void main() {
   ) async {
     for (final (left, opened, held) in [
       (null, true, true),
-      (Sounds.heart * 2, false, true),
-      (Sounds.heart * 2, true, false),
+      (Sounds.heart * 5, false, true),
+      (Sounds.heart * 5, true, false),
     ]) {
       final talk = await _Talk.pump(
         tester,
@@ -369,7 +394,7 @@ void main() {
         held: held,
       );
       final fetched = talk.backend.fetches.length;
-      await tester.pump(Sounds.heart * 1.2);
+      await tester.pump(Sounds.heart * 4.2);
       talk.backend.touch();
       await tester.pump(Sounds.heart);
       expect(talk.hearts, isEmpty, reason: '$left $opened $held');
@@ -396,9 +421,13 @@ void main() {
     expect(talk.hearts, hasLength(1), reason: 'the heart is on time too');
     talk.away(true);
     expect(talk.hearts.single.fadedAt, isNotNull);
+    await tester.pump(const Duration(seconds: 5));
     talk.away(false);
+    await tester.pump(TableSound.quiet);
+    expect(talk.hearts, hasLength(2));
+    expect(talk.hearts.last.into, closeTo(6, 0.1), reason: 'where it is');
     await tester.pump(Sounds.heart);
-    expect(talk.hearts, hasLength(1), reason: 'not from the middle');
+    expect(talk.hearts.last.fadedAt, isNotNull);
   });
 
   testWidgets('a stage nobody has named yet changes nothing', (tester) async {

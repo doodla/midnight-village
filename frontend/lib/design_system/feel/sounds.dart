@@ -84,8 +84,11 @@ abstract final class Sounds {
   /// How long the tune stays once the talk has begun, before it leaves.
   static const dawn = Duration(seconds: 4);
 
-  /// How long before a talk's clock runs out its heart begins.
+  /// How long before a talk's clock runs out its heart begins ...
   static const heart = Duration(seconds: 13);
+
+  /// ... and the most of a talk that it beats through.
+  static const heartShare = 0.25;
 
   /// The one tune, for every stage.
   static SoundFile _tune(Tone tone) => SoundFile(
@@ -122,6 +125,7 @@ abstract final class Sounds {
 
   static SoundEngine? _engine;
   static ThemeVariant? _wanted;
+  static Duration Function()? _into;
   static AppLifecycleListener? _lifecycle;
   static ThemeDriver? _driver;
 
@@ -151,7 +155,7 @@ abstract final class Sounds {
       _engine = engine;
       engine
         ..start()
-        ..theme(_tuneHere);
+        ..theme(_tuneHere, into: _into);
       if (watchLifecycle) {
         _lifecycle = AppLifecycleListener(
           onHide: () => engine.visible(false),
@@ -224,9 +228,13 @@ abstract final class Sounds {
   static ThemeVariant? get _tuneHere =>
       settings.value.soundsAt(_table) ? _wanted : null;
 
-  static void _theme(ThemeVariant? variant) {
+  static void _theme(ThemeVariant? variant, Duration Function()? into) {
     _wanted = variant;
-    _engineDo('theme $variant', (engine) => engine.theme(_tuneHere));
+    _into = into;
+    _engineDo(
+      'theme $variant',
+      (engine) => engine.theme(_tuneHere, into: into),
+    );
   }
 
   /// This phone opened [table]: it is the one that plays there (unless it was
@@ -251,7 +259,7 @@ abstract final class Sounds {
       'settings',
       (engine) => engine
         ..setMuted(_mutedAt(level))
-        ..theme(_tuneHere)
+        ..theme(_tuneHere, into: _into)
         ..setVolume(level.volume),
     );
   }
@@ -264,6 +272,7 @@ abstract final class Sounds {
     _lifecycle = null;
     _engine = null;
     _wanted = null;
+    _into = null;
     _driver = null;
     _table = null;
     _boarded.value = false;
@@ -287,9 +296,10 @@ final class ThemeDriver {
 
   /// The stage's piece of the theme; null lets it fade out. Asked before the
   /// first touch, it starts on that touch; the same one again does nothing.
-  /// Never throws, never waits.
-  void set(ThemeVariant? variant) {
-    if (_drives) Sounds._theme(variant);
+  /// Never throws, never waits. [into]: how far into its beat it is joined,
+  /// asked the moment it starts.
+  void set(ThemeVariant? variant, {Duration Function()? into}) {
+    if (_drives) Sounds._theme(variant, into);
   }
 
   /// The piece this phone sounds now, if any.

@@ -95,8 +95,15 @@ final class Pulse {
   final double slow;
   final double quickest;
 
-  /// When each stroke lands (seconds from the start) and how strong (to 1).
-  Iterable<({double at, double strength})> get strokes sync* {
+  /// When each stroke lands (seconds from now) and how strong (to 1), for one
+  /// who joins the beat [into] seconds after its start.
+  Iterable<({double at, double strength})> strokes({double into = 0}) sync* {
+    for (final (:at, :strength) in _all) {
+      if (at >= into) yield (at: at - into, strength: strength);
+    }
+  }
+
+  Iterable<({double at, double strength})> get _all sync* {
     final end = length.inMicroseconds / Duration.microsecondsPerSecond;
     var at = 0.0;
     while (at < end) {

@@ -63,7 +63,7 @@ class _TableSoundState extends ConsumerState<TableSound>
   Timer? _back;
 
   /// The clock the talk counts by, and when it runs out.
-  ProviderSubscription<DateTime?>? _clock;
+  ProviderSubscription<({DateTime? began, DateTime? end})>? _clock;
   LiveGameNotifier? _game;
 
   @override
@@ -100,14 +100,16 @@ class _TableSoundState extends ConsumerState<TableSound>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
+    final wasAway = _away;
     _away = state != AppLifecycleState.resumed;
-    _back?.cancel();
-    _back = _away
-        ? null
-        : Timer(TableSound.quiet, () {
-            _back = null;
-            _stage(_named);
-          });
+    if (_away || wasAway) _back?.cancel();
+    if (_away) _back = null;
+    if (wasAway && !_away) {
+      _back = Timer(TableSound.quiet, () {
+        _back = null;
+        _stage(_named);
+      });
+    }
     _stage(_named);
   }
 
@@ -146,11 +148,11 @@ class _TableSoundState extends ConsumerState<TableSound>
 
   ThemeVariant? _plays;
 
-  void _play(ThemeVariant? piece) {
+  void _play(ThemeVariant? piece, {Duration Function()? into}) {
     _dawn?.cancel();
     _dawn = null;
     _plays = piece;
-    _theme.set(piece);
+    _theme.set(piece, into: into);
   }
 
   void _hush() => _play(null);
@@ -181,33 +183,46 @@ class _TableSoundState extends ConsumerState<TableSound>
     if (gameId == null) return;
     game!.clockMoved.addListener(_armHeart);
     _clock = ref.listenManual(
-      liveGameProvider(gameId).select((game) => game.value?.me.deadline),
+      liveGameProvider(gameId).select((game) {
+        final me = game.value?.me;
+        return (began: me?.stageStartedAt, end: me?.deadline);
+      }),
       (_, _) => _armHeart(),
     );
     _armHeart();
   }
 
   /// Told of a new end, or the clock re-read: the heart is timed again. One
-  /// that beats goes on to its own end; towards another it is silent.
+  /// that beats goes on to its own end; for another it stops. A phone that
+  /// comes when it is on joins it where it is.
   void _armHeart() {
-    final end = _clock?.read();
+    final talk = _clock?.read();
+    final end = talk?.end;
     _heart?.cancel();
     _heart = null;
     if (_plays == ThemeVariant.heart && end != _end) _hush();
     if (end == null) return;
-    final left = _game!.untilServer(end);
-    if (_plays == ThemeVariant.heart) {
-      _heart = Timer(left, _hush);
-    } else if (left > Sounds.heart) {
-      _heart = Timer(left - Sounds.heart, () {
-        // Not in memory (the page was opened in this talk): no heart, rather
-        // than a tune fetched beside a tap.
-        if (!_theme.ready(ThemeVariant.heart)) return;
-        _end = end;
-        _play(ThemeVariant.heart);
-        _heart = Timer(Sounds.heart, _hush);
-      });
+    final game = _game!;
+    final left = game.untilServer(end);
+    if (left <= Duration.zero) {
+      if (_plays == ThemeVariant.heart) _hush();
+      return;
     }
+    final began = talk!.began;
+    final share = began == null
+        ? Sounds.heart
+        : end.difference(began) * Sounds.heartShare;
+    final wait = left - (share < Sounds.heart ? share : Sounds.heart);
+    if (wait > Duration.zero && _plays != ThemeVariant.heart) {
+      _heart = Timer(wait, _armHeart);
+      return;
+    }
+    // Not in memory (the page was opened in this talk): no heart, rather than
+    // a tune fetched beside a tap.
+    if (!_theme.ready(ThemeVariant.heart)) return;
+    _end = end;
+    _play(ThemeVariant.heart, into: () => Sounds.heart - game.untilServer(end));
+    _heart = Timer(left, _hush);
   }
 
   void _touched(PointerEvent event) {

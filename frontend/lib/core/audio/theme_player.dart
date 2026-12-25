@@ -51,6 +51,9 @@ class ThemePlayer {
   /// The variant a stage asked for.
   ThemeVariant? wanted;
 
+  /// How far into its beat [wanted] is joined, asked as it starts.
+  Duration Function()? into;
+
   Voice? _current;
   final _outgoing = <(Voice, double)>[];
   double? _t0;
@@ -136,6 +139,7 @@ class ThemePlayer {
       fadeIn: fade,
       points: file.loop,
       tone: file.tone,
+      into: math.max(0, SoundTiming.seconds(into?.call() ?? Duration.zero)),
     );
     if (old == null) return;
     _audible() ? _fadeOut(old, fade, at: at) : _backend.fadeOut(old, 0);

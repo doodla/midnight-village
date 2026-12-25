@@ -156,6 +156,7 @@ abstract interface class AudioBackend {
     required double fadeIn,
     LoopPoints? points,
     Tone tone = Tone.open,
+    double into = 0,
   });
 
   /// Ramps [voice] to silence over [seconds] from audio time [at] (now when

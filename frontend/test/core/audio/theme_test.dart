@@ -158,7 +158,7 @@ void main() {
       slow: 0.9,
       quickest: 0.4,
     );
-    final strokes = pulse.strokes.toList();
+    final strokes = pulse.strokes().toList();
     final beats = [for (var i = 0; i < strokes.length; i += 2) strokes[i]];
     expect(beats.first.at, 0);
     for (var i = 1; i < beats.length - 1; i++) {
@@ -174,6 +174,11 @@ void main() {
     }
     expect(beats.last.at, inExclusiveRange(12, 13));
     expect(beats.last.strength, inInclusiveRange(0.9, 1));
+    // Joined late, it is the same beat from there on.
+    final late = pulse.strokes(into: 9).toList();
+    expect(late, hasLength(strokes.where((s) => s.at >= 9).length));
+    expect(late.last.at, closeTo(strokes.last.at - 9, 1e-9));
+    expect(late.last.strength, strokes.last.strength);
   });
 
   test('asking for the variant already playing does nothing', () {

@@ -233,10 +233,13 @@ class SoundEngine {
   bool get _awake => _theme.wanted != null || _board.open;
 
   /// Asks for [variant] of the theme (none: the theme fades out). The same
-  /// variant again does nothing.
-  void theme(ThemeVariant? variant) {
+  /// variant again does nothing. [into]: how far into its beat ([Tone.pulse])
+  /// it is joined, asked the moment it starts.
+  void theme(ThemeVariant? variant, {Duration Function()? into}) {
     if (variant == _theme.wanted) return;
-    _theme.wanted = variant;
+    _theme
+      ..wanted = variant
+      ..into = into;
     _guard('theme ${variant?.name}', () {
       _dropIfClosed();
       _openAhead();
