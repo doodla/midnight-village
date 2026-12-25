@@ -42,7 +42,10 @@ game (`PROTECTED` in the script: workflows, tools, justfiles, hooks, libraries, 
     change that lacks part of main is joined the same way;
   - tools go together, players' changes go together, never both in one group. A migration goes alone, and
     so does what the required checks or the release really run (`ALONE` in `tool/train.py`);
-  - when the joined checks are red nothing merges, and `--merge` says who steps out.
+  - when the joined checks are red nothing merges, and `--merge` says who steps out;
+  - a change that merges alone and was not checked with all of main gets the commit gate on both together
+    first (`tool/joined_try.py`, a minute or two): two green changes can break each other without a clash.
+    A way back does not wait for it, nor does anything while main is red.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks
   go on or are about to begin, or the release job still moves the live branches, and says who is first

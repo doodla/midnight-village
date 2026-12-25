@@ -26,6 +26,9 @@ required checks or the release run (it could vouch for itself and for the others
 beside a change that sends players something (tool/train.py). The first two merge one at a
 time with `--merge`; tools go together. All of these wait for main's own checks.
 
+One change that merges by itself, and was not checked with all of main, is first tried
+together with main here (tool/joined_try.py, a minute or two): what breaks merges nothing.
+
 When the joined checks are red nothing merges, and it says who steps out and how to go on.
 
 Merging refuses unless the same join, made again from main and the pull requests as they
@@ -44,6 +47,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 
+import joined_try
 import promote_live
 import train
 from change_base import MAIN
@@ -380,10 +384,43 @@ def is_checked(
     return True
 
 
+def try_on_main(proved: Proof, pull: dict, merged: str, say) -> None:
+    """One change nobody tried together with all of main: the quick checks, joined, first.
+    A way back does not wait for them; nor does anything while main is red, or each half of
+    its mend would be refused for the other's fault. Main's own checks judge those."""
+    if checked_by_itself(proved, pull, merged) or is_way_back(proved, [pull]):
+        return
+    number, again = pull["number"], f"just release --merge {pull['number']}"
+    try:
+        proved.main_is_not_red(merged)
+    except Doubt as red:
+        if str(red).startswith("main is red"):  # a GitHub that did not answer says less
+            say(f"#{number} goes on without the quick checks: {red}.")
+            return
+    say(f"#{number}: the quick checks on it together with main as it is now.")
+    try:
+        broken = joined_try.what_breaks(promote_live.ROOT, f"{merged}^", merged)
+    except joined_try.NotJudged as late:
+        raise Refused(
+            f"the quick checks did not finish, so #{number} was not merged. Unless a fault is"
+            f" named below, nothing is known against it: again when this machine is quieter:"
+            f" {again}\n{late}"
+        ) from late
+    if broken:
+        raise Refused(
+            f"#{number} breaks main as it is now; nothing was merged. Join main into it,"
+            f" mend it and push. The checks said:\n{broken}"
+        )
+    git("fetch", "-q", "origin", MAIN.split("/", 1)[1])
+    if tree(MAIN) != tree(f"{merged}^"):
+        raise Refused(f"main moved during the quick checks: {again}")
+
+
 def finish(numbers: list[str], say=print) -> None:
     proved, pulls, made, branch = joined(numbers, merging=True)
     git("fetch", "-q", "origin", *promote_live_branches())
-    is_checked(proved, pulls, made, branch, say)
+    if not is_checked(proved, pulls, made, branch, say) and len(pulls) == 1:
+        try_on_main(proved, pulls[0], made[0], say)
     if len(pulls) > 1:
         proved.main_is_not_red(made[0])
         live = max(
