@@ -75,6 +75,8 @@ class ScreenFrame extends StatelessWidget {
     this.moodLight = MoodLight.standard,
     this.bleed = false,
     this.actionsFollow = false,
+    this.footAir = 0,
+    this.actionsUnderKeyboard = false,
     this.bodyOver = false,
   }) : assert(
          topScene == null || topArt == null,
@@ -197,6 +199,16 @@ class ScreenFrame extends StatelessWidget {
   /// needs on a short phone or above the keyboard).
   final bool actionsFollow;
 
+  /// The air the last of the [actions] brings under its own words (a line
+  /// with a 48 px reach): with [actionsFollow] it counts as part of the
+  /// margin at the foot, so the reach costs the page no height and the
+  /// picture stands where it did.
+  final double footAir;
+
+  /// With [actionsFollow]: the keyboard comes up over the [actions], which
+  /// are reached by scrolling, and moves the body only when it reaches it.
+  final bool actionsUnderKeyboard;
+
   /// Between the foot of a body that [fitsHeight] and the [actions].
   static const overActions = Space.md + Space.xs;
 
@@ -255,11 +267,12 @@ class ScreenFrame extends StatelessWidget {
     if (art != null && topArtLayout == TopArtLayout.fill) {
       final follow = actionsFollow && actions.isNotEmpty;
       final foot = follow
-          ? Space.screenBottom + MediaQuery.paddingOf(context).bottom
+          ? Space.screenBottom - footAir + MediaQuery.paddingOf(context).bottom
           : bottom;
       // Read above the frame's own scaffold, which takes the keyboard off
       // the height it gives the body: the page is the screen without it.
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      final under = follow && actionsUnderKeyboard;
       return _frame(
         context,
         colors,
@@ -270,7 +283,7 @@ class ScreenFrame extends StatelessWidget {
               _FillArt(
                 art: art,
                 width: box.maxWidth,
-                foot: box.maxHeight + keyboard - foot,
+                foot: box.maxHeight + keyboard - foot - (follow ? footAir : 0),
                 fadeTo: _fade(context, colors),
                 on: onArt,
                 above: artFoot ?? TopArtLayout.fill.artFoot,
@@ -278,8 +291,12 @@ class ScreenFrame extends StatelessWidget {
               _ScrollBody(
                 fadeTo: _fade(context, colors),
                 bottom: foot,
+                // The body stands on the margin: the fade keeps to it.
+                fade: under ? Space.screenBottom : _ScrollBody.fadeMost,
                 child: _AtFoot(
                   minHeight: box.maxHeight - foot,
+                  rest: under ? box.maxHeight + keyboard - foot : null,
+                  bodyMost: box.maxHeight - foot - footAir,
                   top: safeTop,
                   children: [
                     // With lines following it, the body keeps clear of the
@@ -289,7 +306,11 @@ class ScreenFrame extends StatelessWidget {
                           box.maxHeight -
                           safeTop -
                           foot -
-                          (follow ? _ScrollBody.fade : 0),
+                          (under
+                              ? footAir
+                              : follow
+                              ? _ScrollBody.fadeMost
+                              : 0),
                       keyboard: keyboard > 0,
                       child: Padding(padding: padded, child: body),
                     ),

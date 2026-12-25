@@ -197,10 +197,26 @@ def _functions_that_lock() -> dict[str, str]:
     return found
 
 
+# Joins what never changes: a seat's game and its person (``hooks.lock_games``).
+MAY_JOIN = 'FOR UPDATE OF "onuw_game"'
+
+
+def _joined_locks(found: set[str]) -> Any:
+    def look(execute: Any, sql: str, params: Any, many: bool, context: Any) -> Any:
+        locks = "FOR UPDATE" in sql or "FOR NO KEY UPDATE" in sql
+        if locks and " JOIN " in sql and MAY_JOIN not in sql:
+            found.add(sql)
+        return execute(sql, params, many, context)
+
+    return connection.execute_wrapper(look)
+
+
 def test_no_two_things_at_a_table_lock_in_opposite_order(
     django_capture_on_commit_callbacks: Any,
 ) -> None:
+    joined: set[str] = set()
     with (
+        _joined_locks(joined),
         recorded() as seen,
         recording(django_capture_on_commit_callbacks) as run,
     ):
@@ -209,6 +225,11 @@ def test_no_two_things_at_a_table_lock_in_opposite_order(
 
     found = circles(seen.transactions)
     assert not found, "\n\n".join(map(str, found))
+
+    # Such a read finds NO row when the joined column changed while it waited.
+    assert not joined, (
+        "Lock the row by itself, then read the other table: " + "\n".join(joined)
+    )
 
     played = {name.replace(".<locals>", "") for name in seen.functions}
     unplayed = [
