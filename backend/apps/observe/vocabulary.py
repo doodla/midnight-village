@@ -83,6 +83,7 @@ SOCKET_EVENTS = frozenset(
         "game_results",
         "game_started",
         "host_changed",
+        "knock",
         "lobby_update",
         "night_window",
         "phase_change",
