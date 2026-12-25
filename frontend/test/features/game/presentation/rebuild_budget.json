@@ -1,0 +1,21 @@
+{
+  "your card: player_presence": 1960,
+  "your card: tap ready": 293,
+  "your card: progress": 1180,
+  "your card -> night": 155,
+  "night: night_window": 15,
+  "night: tap action": 864,
+  "night -> discussion": 477,
+  "the result put away": 999,
+  "discussion: phase_change": 91,
+  "discussion: progress": 2228,
+  "discussion: tap seen": 490,
+  "discussion: tap ready": 447,
+  "discussion -> voting": 86,
+  "voting: phase_change": 101,
+  "voting: progress": 1370,
+  "voting: tap vote": 503,
+  "voting -> results": 127,
+  "results: vote_reveal": 53,
+  "results: game_results": 661
+}
