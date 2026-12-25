@@ -224,7 +224,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     handover_github.mark(state)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
-        state["clashes"] = clashes.said(ROOT)
+        state["clashes"] = clashes.others(ROOT).clashes
     return state, path
 
 

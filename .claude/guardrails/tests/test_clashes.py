@@ -72,7 +72,7 @@ class Clashes(unittest.TestCase):
                     state,
                     {
                         "number": pull,
-                        "head": {"sha": commit, "ref": branch},
+                        "head": {"sha": commit},
                         "updated_at": "2020-01-01T00:00:00Z",
                     },
                 )
@@ -83,12 +83,10 @@ class Clashes(unittest.TestCase):
         self.commit(**files)
 
     def ask(self, path):
-        if not path.endswith("&page=1"):
-            return []
         return [p for state, p in self.pulls if f"state={state}&" in path]
 
     def said(self):
-        return clashes.lines(self.root, self.ask)
+        return clashes.compare(self.root, self.ask).clashes
 
     def test_an_open_pull_request_and_a_pushed_branch_that_clash_are_named(self):
         self.other("theirs", pull=7, a="2\n", b="2\n")
@@ -155,39 +153,33 @@ class Clashes(unittest.TestCase):
         self.commit(a="2\n")
         self.git("push", "-q", "origin", "alone")
         self.mine(a="3\n")
-        fork = {"sha": "f" * 40, "ref": "main"}
-        self.pulls.append(("open", {"number": 9, "head": fork}))
         self.assertEqual(
-            self.said(), ["not compared, their history is not here: #9, alone"]
-        )
-        self.assertEqual(
-            clashes.changing(self.root, "a", ask=self.ask),
-            {"not compared, their history is not here": ["#9", "alone"]},
+            clashes.compare(self.root, self.ask),
+            (["not compared: alone"], {"not compared: alone": []}),
         )
 
     def test_this_branch_as_it_was_pushed_is_no_other_piece(self):
         self.other("mine", pull=7, a="2\n")
         self.mine(a="3\n")
-        self.assertEqual(self.said(), [])
-        self.assertEqual(clashes.changing(self.root, "a", ask=self.ask), {})
+        self.assertEqual(clashes.compare(self.root, self.ask), ([], {}))
 
-    def test_every_open_pull_request_is_asked_for_and_the_closed_of_a_day(self):
-        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        for state, at, pages in (
-            ("open", "2020", 3),
-            ("closed", now, 3),
-            ("closed", "2020", 1),
-        ):
-            asked = []
-
-            def ask(path, at=at, asked=asked):
-                asked.append(path)
-                return [{"updated_at": at}] * (100 if len(asked) < 3 else 7)
-
-            self.assertEqual(
-                len(list(clashes.listed(state, ask))), {3: 207, 1: 100}[pages]
-            )
-            self.assertEqual(len(asked), pages, (state, at))
+    def test_past_the_newest_hundred_nothing_is_taken_for_granted(self):
+        """A branch older than the oldest closed one read may be closed itself."""
+        self.other("closed_before", at=time.time() - 100, a="2\n")
+        self.other("theirs", pull=7, a="4\n")
+        self.mine(a="3\n")
+        a_minute_ago = time.gmtime(time.time() - 60)
+        closed = {
+            "number": 1,
+            "head": {"sha": "f" * 40},
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", a_minute_ago),
+        }
+        both = ["clashes with #7 theirs in a", "clashes with closed_before in a"]
+        self.assertEqual(self.said(), both)
+        self.pulls.append(("closed", closed))
+        with mock.patch.object(clashes, "ASKED", 1):
+            past = "not compared: open pull requests past the newest 1"
+            self.assertEqual(self.said(), [both[0], past])
 
     def test_a_branch_stacked_on_this_one_is_left_out(self):
         self.mine(a="3\n")
@@ -195,19 +187,15 @@ class Clashes(unittest.TestCase):
         self.git("checkout", "-q", "mine")
         self.assertEqual(self.said(), [])
 
-    def test_documents_come_last_and_long_lists_are_cut(self):
-        self.other("papers", pull=6, notes="2\n")
+    def test_pull_requests_come_first_and_long_lists_are_cut(self):
         self.other("theirs", pull=7, **{f"f{n}": "2\n" for n in range(6)})
-        for n in range(clashes.LOOSE + 2):
-            self.other(f"early{n}", at=time.time() - 100 + n, a=f"{n + 5}\n")
-        self.mine(a="3\n", notes="3\n", **{f"f{n}": "3\n" for n in range(6)})
+        self.other("early", at=time.time() + 100, a="2\n")
+        self.mine(a="3\n", **{f"f{n}": "3\n" for n in range(6)})
         self.assertEqual(
             self.said(),
             [
                 "clashes with #7 theirs in f0, f1, f2, f3 and 2 more",
-                "clashes with #6 papers in notes.md",
-                *(f"clashes with early{n} in a" for n in (4, 3, 2)),
-                "clashes with 2 older branches without one",
+                "clashes with early in a",
             ],
         )
 
@@ -215,8 +203,8 @@ class Clashes(unittest.TestCase):
         self.other("theirs", pull=7, **{"the café.md": "2\n", "gold é.png": "2\n"})
         self.mine(**{"the café.md": "3\n", "gold é.png": "3\n"})
         self.assertEqual(self.said(), ["clashes with #7 theirs in the café.md"])
-        found = clashes.changing(self.root, "the café.md", ask=self.ask)
-        self.assertEqual(found, {"#7 theirs": ["the café.md"]})
+        changed = clashes.compare(self.root, self.ask).changed
+        self.assertEqual(changed, {"#7 theirs": ["gold é.png", "the café.md"]})
 
     def test_no_answer_is_never_said_to_be_no_clash(self):
         self.mine(a="3\n")
@@ -225,17 +213,17 @@ class Clashes(unittest.TestCase):
             raise Doubt("GitHub did not answer (TimeoutExpired)")
 
         with self.assertRaisesRegex(clashes.Silent, "did not answer"):
-            clashes.lines(self.root, silent)
+            clashes.compare(self.root, silent)
         self.git("remote", "set-url", "origin", "/nowhere")
         self.not_compared("git fetch: ")
 
     def not_compared(self, why):
-        """Both answers say so, in one line each."""
-        [line] = clashes.said(self.root)
-        self.assertRegex(line, rf"not compared \({why}[^\n]*\)$")
-        [(who, [reason])] = clashes.touching(self.root, {"a"}).items()
-        self.assertIn("nothing was compared", who)
-        self.assertRegex(reason, rf"^{why}[^\n]*$")
+        """Both answers say so."""
+        lines, changed = clashes.others(self.root)
+        self.assertRegex(lines[0], rf"not compared \({why}[^\n]*\)$")
+        [(who, files)] = changed.items()
+        self.assertRegex(who, rf"not known \({why}[^\n]*\)$")
+        self.assertEqual(files, [])
 
     def test_a_server_that_takes_the_call_and_never_answers_ends_in_time(self):
         self.mine(a="3\n")
@@ -244,20 +232,19 @@ class Clashes(unittest.TestCase):
             self.git("remote", "set-url", "origin", f"git://127.0.0.1:{port}/x")
             with mock.patch.object(clashes, "SECONDS", 1):
                 self.not_compared("it took over 1 s")
-            for _ in ("lines", "changing"):
-                call, _ = deaf.accept()
-                with call:
-                    call.settimeout(5)
-                    while call.recv(1000):
-                        pass  # closed: no git of ours is left waiting
+            call, _ = deaf.accept()
+            with call:
+                call.settimeout(5)
+                while call.recv(1000):
+                    pass  # closed: no git of ours is left waiting
 
     def test_who_else_is_in_a_file(self):
         self.other("theirs", pull=7, a="2\n", b="2\n")
         self.other("early", b="4\n")
         self.git("checkout", "-q", "main")
         self.assertEqual(
-            clashes.changing(self.root, "b", "c", ask=self.ask),
-            {"#7 theirs": ["b"], "early": ["b"]},
+            clashes.compare(self.root, self.ask).changed,
+            {"#7 theirs": ["a", "b"], "early": ["b"]},
         )
 
 

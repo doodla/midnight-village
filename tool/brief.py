@@ -25,6 +25,7 @@ Nothing here is kept by hand: files and parts come from walking each state's
 widget tree (tool/piece_screens.py), the rest from the files named above.
 """
 
+import functools
 import re
 import subprocess
 import sys
@@ -273,16 +274,23 @@ def part_rules(name: str, documents: list[str]) -> list[tuple[str, str]]:
     return found
 
 
+others = functools.cache(clashes.others)
+
+
 def others_in(files: set[str]) -> dict[str, list[str]]:
-    """{piece under way: the files of `files` it changes} (tool/clashes.py)."""
-    return clashes.touching(ROOT, files)
+    """{piece under way: the files of `files` it changes} (tool/clashes.py); one with no
+    file at all says what was not compared."""
+    changed = others(ROOT).changed.items()
+    return {
+        who: sorted(files & {*of}) for who, of in changed if not of or files & {*of}
+    }
 
 
 def clash_part() -> str:
     """What this branch cannot be joined with, once it has commits of its own."""
     own = ["git", "-C", str(ROOT), "rev-list", "--count", f"{MAIN}..HEAD"]
     done = subprocess.run(own, capture_output=True, text=True)
-    said = clashes.said(ROOT) if int(done.stdout or 0) else []
+    said = others(ROOT).clashes if int(done.stdout or 0) else []
     return (
         "\n".join(["\n## Your branch, joined with the others\n", *said]) if said else ""
     )

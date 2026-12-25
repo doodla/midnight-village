@@ -19,8 +19,8 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -30,53 +30,37 @@ from change_base import MAIN
 SECONDS = 10
 RECENT = 24 * 3600
 MADE = re.compile(r"\.(g|freezed)\.dart$|\.png$|^contract_samples/")
-NEWEST = "--sort=-committerdate"
 FILES = 4  # named for one piece
-LOOSE = 3  # branches without a pull request
-PAGES = 5  # of GitHub's list, 100 pull requests each
+ASKED = 100  # pull requests, the newest, open and closed
 
 
-def said(root: Path) -> list[str]:
-    """The clashes of this branch, a line each (`lines`)."""
-    try:
-        return in_time("lines", root)
-    except Silent as why:
-        return [f"clashes with other pieces: not compared ({why})"]
-
-
-def touching(root: Path, files: set[str]) -> dict[str, list[str]]:
-    """{piece under way: the files of `files` it changes} (`changing`)."""
-    try:
-        return in_time("changing", root, *sorted(files))
-    except Silent as why:
-        return {"not known, nothing was compared": [str(why)]}
-
-
-def in_time(what: str, root: Path, *names: str):
-    """The answer of a process of its own: over after SECONDS, whatever does not answer."""
-    command = [sys.executable, str(Path(__file__).resolve()), what, str(root), *names]
-    pipe = subprocess.PIPE
-    with subprocess.Popen(
-        command, stdout=pipe, stderr=pipe, text=True, start_new_session=True
-    ) as run:
-        try:
-            out, wrong = run.communicate(timeout=SECONDS)
-        except subprocess.TimeoutExpired as slow:
-            # its git too, which holds the pipes open
-            os.killpg(run.pid, signal.SIGKILL)
-            raise Silent(f"it took over {SECONDS} s") from slow
-    if run.returncode:
-        raise Silent((wrong.strip().splitlines() or ["no reason given"])[-1][:120])
-    return json.loads(out)
+class Others(NamedTuple):
+    clashes: list[str]  # a line each
+    changed: dict[str, list[str]]  # {"#7 branch" or "branch": its files}
 
 
 class Silent(Exception):
     """GitHub or git gave no answer: nothing was compared."""
 
 
+def others(root: Path) -> Others:
+    """`compare`, by a process of its own that ends by itself after SECONDS, its git too:
+    also when this one is stopped first."""
+    command = [sys.executable, str(Path(__file__).resolve()), str(root), str(SECONDS)]
+    done = subprocess.run(
+        command, capture_output=True, text=True, start_new_session=True
+    )
+    if done.returncode == 0:
+        return Others(*json.loads(done.stdout))
+    why = (done.stderr.strip().splitlines() or [f"it took over {SECONDS} s"])[-1][:120]
+    return Others(
+        [f"clashes with other pieces: not compared ({why})"], {f"not known ({why})": []}
+    )
+
+
 def git(root: Path, *arguments: str, ok=(0,)) -> subprocess.CompletedProcess:
     command = ["git", "-C", str(root), *arguments]
-    done = subprocess.run(command, capture_output=True, text=True)
+    done = subprocess.run(command, capture_output=True, text=True, errors="replace")
     if done.returncode not in ok:
         why = (done.stderr.strip().splitlines() or ["no reason given"])[0]
         raise Silent(f"git {arguments[0]}: {why[:120]}")
@@ -87,58 +71,42 @@ def names(done: subprocess.CompletedProcess) -> list[str]:
     return [name for name in done.stdout.split("\0") if name]
 
 
-def listed(state: str, ask) -> Iterator[Any]:
-    """GitHub's pull requests, newest first: all the open ones, and the closed ones as far
-    back as a branch without one counts."""
-    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - RECENT))
-    for page in range(1, PAGES + 1):
-        asked = f"pulls?state={state}&sort=updated&direction=desc&per_page=100"
-        some: Any = ask(f"{asked}&page={page}")
-        yield from some
-        if len(some) < 100 or (state == "closed" and some[-1]["updated_at"] < since):
-            return
-
-
-class Pieces(NamedTuple):
-    found: dict[str, str]  # {commit: "#7 branch" or "branch"}, the newest first
-    unread: list[str]  # open pull requests with no such commit here (a fork's)
-
-
-def pieces(root: Path, ask) -> Pieces:
-    """Every other piece under way, as origin has it now."""
+def pieces(root: Path, ask) -> tuple[dict[str, str], list[str]]:
+    """({commit: "#7 branch" or "branch"}, the newest first, and what was not read)."""
     git(root, "fetch", "--quiet", "--no-tags", "--prune", "origin")
     mine = git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-    pulls: dict[str, tuple[str, int]] = {}
+    pulls, since = {}, time.time() - RECENT
+    some: Any = []
     try:
         for state in ("closed", "open"):  # an open one counts over a closed one
-            for pull in listed(state, ask):
+            some = ask(
+                f"pulls?state={state}&sort=updated&direction=desc&per_page={ASKED}"
+            )
+            for pull in some:
                 pulls[pull["head"]["sha"]] = (state, pull["number"])
+            if state == "closed" and len(some) == ASKED:
+                # a branch from before it: closed or not, unknown
+                oldest = datetime.fromisoformat(some[-1]["updated_at"])
+                since = max(since, oldest.timestamp())
     except (handover_github.Doubt, KeyError, TypeError) as error:
         raise Silent(str(error)[:120]) from error
-    form = "--format=%(objectname) %(committerdate:unix) %(refname:lstrip=3)"
-    where = f"refs/remotes/{MAIN.split('/', 1)[0]}"
-    refs = git(root, "for-each-ref", "--format=%(objectname)", where).stdout.split()
-    listing = git(root, "for-each-ref", form, "--no-merged", MAIN, NEWEST, where).stdout
+    form = "%(objectname) %(committerdate:unix) %(refname:lstrip=3)"
+    listing = git(
+        *(root, "for-each-ref", f"--format={form}", "--no-merged", MAIN),
+        *("--sort=-committerdate", f"refs/remotes/{MAIN.split('/', 1)[0]}"),
+    )
     found: dict[str, str] = {}
-    for line in listing.splitlines():
+    for line in listing.stdout.splitlines():
         commit, at, branch = line.split(" ", 2)
         state, number = pulls.get(commit, ("", 0))
         if branch == mine:
             continue
         if state == "open":
             found[commit] = f"#{number} {branch}"
-        elif state or branch.startswith("release/"):  # the release's own trains
-            continue
-        elif time.time() - int(at) < RECENT:
+        elif not state and not branch.startswith("release/") and int(at) > since:
             found.setdefault(commit, branch)
-    return Pieces(
-        found,
-        [
-            f"#{number}"
-            for commit, (state, number) in pulls.items()
-            if state == "open" and commit not in refs
-        ],
-    )
+    past = [f"open pull requests past the newest {ASKED}"]
+    return found, past if len(some) == ASKED else []
 
 
 def between(root: Path, one: str, other: str) -> set[str]:
@@ -148,63 +116,41 @@ def between(root: Path, one: str, other: str) -> set[str]:
     return set(names(done)[1:]) if done.returncode else set()
 
 
-def lines(root: Path, ask=handover_github.api) -> list[str]:
-    """One line for each piece this branch clashes with: the open pull requests, those only
-    in documents last, then the newest branches without one."""
-    others, unread = pieces(root, ask)
+def compare(root: Path, ask=handover_github.api) -> Others:
+    """The pieces this branch clashes with, those with a pull request first, and the files
+    each piece changes."""
+    found, unread = pieces(root, ask)
     own = between(root, "HEAD", MAIN)
 
-    def files(commit: str) -> list[str] | None:
+    def one(commit: str) -> tuple[list[str], list[str]] | None:
         if git(root, "merge-base", "HEAD", commit, ok=(0, 1)).returncode:
             return None  # a checkout with only the newest history does not reach theirs
         both = between(root, "HEAD", commit) - own
         both = both and both - between(root, commit, MAIN)
-        return sorted(f for f in both if not MADE.search(f))
+        changed = git(root, "diff", "--name-only", "-z", f"{MAIN}...{commit}")
+        return sorted(f for f in both if not MADE.search(f)), names(changed)
 
     with ThreadPoolExecutor(4) as pool:
-        found = list(zip(others.values(), pool.map(files, others), strict=True))
-    pulls, loose = [], []
-    for piece, clashing in found:
-        if clashing:
+        read = dict(zip(found.values(), pool.map(one, found), strict=True))
+    unread += [piece for piece, known in read.items() if known is None]
+    known = {piece: both for piece, both in read.items() if both}
+    said = []
+    for piece in sorted(known, key=lambda name: name[0] != "#"):
+        if clashing := known[piece][0]:
             left = len(clashing) - FILES
             more = f" and {left} more" if left > 0 else ""
-            text = f"clashes with {piece} in {', '.join(clashing[:FILES])}{more}"
-            (pulls if piece[0] == "#" else loose).append((only_papers(clashing), text))
-        elif clashing is None:
-            unread.append(piece)
-    said = [text for _, text in sorted(pulls)] + [text for _, text in loose[:LOOSE]]
-    if loose[LOOSE:]:
-        said.append(f"clashes with {len(loose) - LOOSE} older branches without one")
+            said.append(f"clashes with {piece} in {', '.join(clashing[:FILES])}{more}")
+    changed = {piece: files for piece, (_, files) in known.items()}
     if unread:
-        said.append(f"not compared, their history is not here: {', '.join(unread)}")
-    return said
-
-
-def only_papers(files: list[str]) -> bool:
-    return all(name.endswith(".md") for name in files)
-
-
-def changing(root: Path, *files: str, ask=handover_github.api) -> dict:
-    """{"#7 branch": the files of `files` it changes}, for every piece under way."""
-    others, unread = pieces(root, ask)
-    found = {}
-    for commit, piece in others.items():
-        asked = ("diff", "--name-only", "-z", f"{MAIN}...{commit}")
-        changed = git(root, *asked, ok=(0, 128))
-        if changed.returncode:
-            unread.append(piece)
-        elif both := sorted(set(files) & set(names(changed))):
-            found[piece] = both
-    if unread:
-        found["not compared, their history is not here"] = unread
-    return found
+        line = f"not compared: {', '.join(unread)}"
+        said, changed = [*said, line], {line: [], **changed}
+    return Others(said, changed)
 
 
 if __name__ == "__main__":
-    what, where, *rest = sys.argv[1:]
+    signal.signal(signal.SIGALRM, lambda *_: os.killpg(0, signal.SIGKILL))
+    signal.alarm(int(sys.argv[2]))
     try:
-        print(
-            json.dumps({"lines": lines, "changing": changing}[what](Path(where), *rest))
-        )
+        print(json.dumps(compare(Path(sys.argv[1]))))
     except Silent as why:
         sys.exit(str(why))

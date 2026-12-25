@@ -163,6 +163,17 @@ class FromTheSources(unittest.TestCase):
             self.assertIn(number, sections, f"no per-screen section for {number}")
 
 
+class WhoElse(unittest.TestCase):
+    def test_one_answer_says_who_is_in_the_files_and_first_what_was_not_compared(self):
+        tool = load()
+        read = tool.clashes.Others(
+            ["x"], {"not compared: a": [], "b": ["f"], "c": ["g"]}
+        )
+        tool.others = lambda root: read
+        found = list(tool.others_in({"f", "h"}).items())
+        self.assertEqual(found, [("not compared: a", []), ("b", ["f"])])
+
+
 class TheScreensBrief(unittest.TestCase):
     def test_a_screens_brief_is_printed_whole_down_to_its_files_and_tests(self):
         tool = load()
