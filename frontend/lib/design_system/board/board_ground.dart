@@ -89,8 +89,11 @@ class BoardLight extends StatelessWidget {
 ///
 /// A new [hour] comes in three movements, one after the other: the moon goes
 /// to its place, the light changes, the lantern swings once and hangs still.
-/// Then nothing here runs. With reduced motion, or for an hour whose pictures
-/// were not there in time, it is one step. An hour not painted yet
+/// Then nothing here runs. An hour says for itself how long its light takes
+/// ([BoardHour.light]) and when it begins, and a moon nobody sees move takes no
+/// time. With reduced motion, or for an hour whose pictures
+/// were not there in time, it is one step; so is an hour that is not the next
+/// one, on a phone that comes late: it finds that hour standing there. An hour not painted yet
 /// ([BoardHour.painted]) changes nothing.
 class BoardGround extends StatefulWidget {
   const BoardGround({
@@ -116,7 +119,6 @@ class BoardGround extends StatefulWidget {
   final ValueChanged<BoardHour>? onStill;
 
   static const moonGoes = Duration(milliseconds: 900);
-  static const lightTurns = Duration(milliseconds: 700);
   static const lanternSwings = Motion.swing;
   static const lampTurns = Motion.settle;
 
@@ -133,7 +135,7 @@ class _BoardGroundState extends State<BoardGround>
   );
   late final _light = AnimationController(
     vsync: this,
-    duration: BoardGround.lightTurns,
+    duration: BoardHour.slowly,
     value: 1,
   );
   late final _swing = AnimationController(
@@ -177,6 +179,15 @@ class _BoardGroundState extends State<BoardGround>
   /// The turn in which the pictures of another shape are being read: an hour
   /// that comes meanwhile waits for them, or it would come in the old shape's.
   var _beginning = 0;
+
+  /// The first dusk is not shown while the hour a late phone came to is read.
+  var _late = false;
+
+  /// An hour was asked for and is still being read.
+  var _asked = false;
+
+  /// Whose pictures [_now] are: not yet [_shown]'s while the light changes.
+  var _lit = BoardHour.dusk;
   BoardShape? _made;
 
   @override
@@ -208,12 +219,25 @@ class _BoardGroundState extends State<BoardGround>
     if (_made != made) {
       _made = made;
       unawaited(_begin());
-    } else if (_turn != _beginning &&
-        widget.hour != _shown &&
-        widget.hour.painted) {
-      unawaited(_go(widget.hour));
+    } else if (_turn == _beginning) {
+      return;
+    } else if (widget.hour != _shown) {
+      if (widget.hour.painted) unawaited(_go(widget.hour));
+    } else if (_asked) {
+      unawaited(_takeBack());
     }
   }
+
+  /// The hour asked for was taken back before it was read: it does not come.
+  Future<void> _takeBack() async {
+    final turn = ++_turn;
+    _asked = _late = false;
+    if (_lit != _shown) return _go(_shown);
+    await frameShown();
+    if (mounted && turn == _turn) await _ahead();
+  }
+
+  bool _isLate(BoardHour hour) => hour != _shown && hour != _shown.next;
 
   Future<ui.Image?> _read(ArtImage art) =>
       readPicture(art, createLocalImageConfiguration(context), keep: false);
@@ -266,6 +290,7 @@ class _BoardGroundState extends State<BoardGround>
 
   Future<void> _begin() async {
     final turn = _beginning = ++_turn;
+    _asked = false;
     final folder = '${context.skin.art.folder}/board';
     final (now, [moon, lantern, glow]) = await (
       _pictures(_shown),
@@ -286,10 +311,12 @@ class _BoardGroundState extends State<BoardGround>
     _beginning = 0;
     _drop();
     setState(() {
+      _late = false;
       _moon.value = 1;
       _light.value = 1;
       _swing.value = 1;
       _now = now;
+      _lit = _shown;
       _moonPicture = moon;
       _lantern = lantern;
       _glow = glow;
@@ -305,23 +332,35 @@ class _BoardGroundState extends State<BoardGround>
     if (_now == null) return;
     final turn = ++_turn;
     final ready = _coming != null && _readingHour == hour;
+    _asked = true;
+    final late = _isLate(hour);
+    _late = late && _shown == BoardHour.dusk;
     final coming = await _readFor(hour);
     if (!mounted || turn != _turn) return;
-    final still = MediaQuery.disableAnimationsOf(context);
+    _asked = false;
+    final still = late || MediaQuery.disableAnimationsOf(context);
+    final moves = !still && _shown.moonGoesTo(hour);
+    final lights = !still && hour.light > Duration.zero;
     setState(() {
+      _late = false;
       _from = _shown;
       _shown = hour;
       _coming = coming;
-      _moon.value = still ? 1 : 0;
-      _light.value = still ? 1 : 0;
+      _moon.value = moves ? 0 : 1;
+      _light
+        ..duration = hour.light
+        ..value = lights ? 0 : 1;
     });
     if (!ready) await frameShown();
     if (!mounted || turn != _turn) return;
     if (!still) {
       try {
-        await _moon.forward().orCancel;
-        if (turn != _turn) return;
-        await _light.forward().orCancel;
+        if (moves) {
+          await _moon.animateTo(hour.lightFrom).orCancel;
+          if (turn != _turn) return;
+          if (hour.lightFrom < 1) unawaited(_moon.forward());
+        }
+        if (lights) await _light.forward().orCancel;
       } on TickerCanceled {
         return;
       }
@@ -330,6 +369,7 @@ class _BoardGroundState extends State<BoardGround>
     final gone = _now;
     setState(() {
       _now = coming;
+      _lit = hour;
       _coming = null;
       _reading = null;
       _readingHour = null;
@@ -375,7 +415,7 @@ class _BoardGroundState extends State<BoardGround>
   Widget build(BuildContext context) {
     final now = _now;
     final places = widget.places;
-    if (now == null) return const SizedBox.expand();
+    if (now == null || _late) return const SizedBox.expand();
     final lamp = BoardShape.lampOn(places.size);
     return ExcludeSemantics(
       child: Stack(
