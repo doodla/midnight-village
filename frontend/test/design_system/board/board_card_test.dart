@@ -90,7 +90,7 @@ void main() {
             style: TextStyle(:final fontSize?),
           ) when line.trim().isNotEmpty) {
             expect(
-              fontSize * scale * shrunk,
+              fontSize * shrunk,
               greaterThanOrEqualTo(13.9),
               reason: '$turn: "${line.trim()}"',
             );

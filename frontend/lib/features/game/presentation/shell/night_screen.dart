@@ -115,6 +115,7 @@ class NightScreen extends ConsumerWidget {
       became: me.report.became,
       took: took,
       countdown: countdown,
+      extraSeconds: me.nightExtraSeconds,
       onChoose: onChoose,
       choose: choose,
       onKeep: onKeep,

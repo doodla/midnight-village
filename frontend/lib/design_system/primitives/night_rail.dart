@@ -299,6 +299,17 @@ class _RingPainter extends CustomPainter {
       old.color != color || old.inner != inner;
 }
 
+/// The rail's moon by itself, in [color], as large as its box: a night slept
+/// through, on a role's card.
+class PaperMoon extends StatelessWidget {
+  const PaperMoon(this.color, {super.key});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => _Cut(_Sky.moon, color);
+}
+
 enum _Sky { moon, sun }
 
 /// The moon or the sun, cut from paper with its shadow.

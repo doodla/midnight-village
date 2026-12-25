@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
-import '../primitives/hold_to_reveal.dart';
+import '../primitives/hold_press.dart';
 import '../primitives/paper_scrap.dart';
 import '../skin/skin.dart';
 import 'board_places.dart';

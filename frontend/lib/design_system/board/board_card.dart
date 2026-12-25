@@ -8,6 +8,7 @@ import '../layout/space.dart';
 import '../skin/skin.dart';
 import 'board_pictures.dart';
 import 'board_sign.dart';
+import 'board_type.dart';
 
 /// A paper piece at its place: its picture stretched over the box this is
 /// given, its shadow round it.
@@ -162,18 +163,59 @@ class CardFront extends StatelessWidget {
   final ui.Image? portrait;
   final Alignment focus;
 
+  static const _round = EdgeInsets.symmetric(
+    horizontal: Space.sm,
+    vertical: Space.xs,
+  );
+
+  /// [written] as large as the phone's text size asks, or as large under that
+  /// as keeps it to its part of the card, [width] by [most]; never under its own.
+  static TextSpan _fitting(
+    BuildContext context,
+    TextSpan Function(double scale) written,
+    double width,
+    double most,
+  ) {
+    final asked = MediaQuery.textScalerOf(context).scale(1);
+    for (var scale = asked; scale > 1; scale -= 0.1) {
+      final words = written(scale);
+      final text = TextPainter(text: words, textDirection: TextDirection.ltr)
+        ..layout(maxWidth: width - _round.horizontal);
+      final height = text.height + _round.vertical;
+      text.dispose();
+      if (height <= most) return words;
+    }
+    return written(math.min(asked, 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     final type = context.skin.typography;
     final first = content.pages.first;
-    final name = first.name ?? first.told?.heading;
+    final name = first.name;
     final told = [
-      ?first.now,
-      if (first.told case final team?) team.spokenOnYou,
-      ?first.mates?.spoken,
-      ...first.notes,
+      if (first.steps case final card?)
+        if (card.told case final team?) team else ...card.text.night.lines
+      else
+        ...first.lines,
       for (final page in content.pages.skip(1)) ...page.lines,
     ];
+    TextSpan written(double scale) {
+      TextStyle at(TextStyle role) =>
+          role.sized(role.fontSize! * scale, color: BoardPaper.ink);
+      return TextSpan(
+        style: at(type.headline),
+        children: [
+          if (name != null) TextSpan(text: name),
+          for (final (i, line) in told.indexed)
+            TextSpan(
+              text: i == 0 && name == null ? line : '\n$line',
+              style: at(type.body),
+            ),
+        ],
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, room) {
         final unit = room.maxWidth / shape.size.width;
@@ -181,6 +223,7 @@ class CardFront extends StatelessWidget {
           room.maxWidth - 8 * unit,
           room.maxHeight - 8 * unit,
         );
+        final most = inside.height * 0.55;
         return Stack(
           clipBehavior: Clip.none,
           fit: StackFit.expand,
@@ -200,36 +243,16 @@ class CardFront extends StatelessWidget {
                     ),
                   ),
                   ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: inside.height * 0.55,
-                    ),
+                    constraints: BoxConstraints(maxHeight: most),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Container(
                         width: inside.width,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.sm,
-                          vertical: Space.xs,
-                        ),
+                        padding: _round,
                         child: Text.rich(
-                          TextSpan(
-                            style: type.headline.copyWith(
-                              color: BoardPaper.ink,
-                            ),
-                            children: [
-                              if (name != null) TextSpan(text: name),
-                              for (final (i, line) in told.indexed)
-                                TextSpan(
-                                  text: i == 0 && name == null
-                                      ? line
-                                      : '\n$line',
-                                  style: type.body.copyWith(
-                                    color: BoardPaper.ink,
-                                  ),
-                                ),
-                            ],
-                          ),
+                          _fitting(context, written, inside.width, most),
                           textAlign: TextAlign.center,
+                          textScaler: TextScaler.noScaling,
                         ),
                       ),
                     ),

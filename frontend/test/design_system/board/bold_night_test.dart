@@ -107,7 +107,10 @@ void main() {
     final finger = await tester.startGesture(tester.getCenter(_own));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(HandCard.way);
-    expect(find.text('Drunk'), findsOneWidget);
+    expect(
+      find.descendant(of: _front, matching: find.textContaining('Drunk\n')),
+      findsOneWidget,
+    );
     await finger.up();
     await tester.pumpAndSettle();
   });
