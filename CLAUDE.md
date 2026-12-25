@@ -55,7 +55,16 @@ More: `just --list`. Setup: `docs/dev/environment.md`.
 
 ## Commits
 
-- `type(scope): description`; types feat, fix, test, refactor, docs, chore. Tests: descriptive names, seeded, several players; coverage 80% minimum.
+- `type(scope): verb what`, at most 65 characters, completing "This change will ...": add, fix, remove, show, reject.
+  Types feat, fix, perf, test, refactor, docs, ci, chore. A pull request's title too: it becomes the commit.
+  Usual software names (request, tab, cache, timeout, lobby); no metaphor, no story, no "never ... again", no second
+  clause after a comma. One title, one change. Issue titles and headings read the same way.
+  - "a sign-in is one player's in each tab, and renewed before it ends": `fix(auth): isolate sign-ins between browser tabs`
+  - "an odd request gets a clear no, never a server error": `fix(core): reject malformed requests instead of crashing`
+  - "a new commit draws only the pictures it can have changed": `perf(tools): cache screenshots between commits`
+  - "a press meant for the last screen's button never lands on the next one's": `fix(ui): ignore taps for 500 ms after an automatic screen change`
+- Body: what was wrong and who noticed, what changes, how it was checked. Short sentences, the same plain names.
+- Tests: descriptive names, seeded, several players; coverage 80% minimum.
 - Git's own hooks (`.claude/hooks/git/`) run the fast checks for what you commit (seconds); never `--no-verify` or any other bypass.
 - GitHub is the wall: nothing merges to main except by pull request with every check green.
 - A change under `.claude/` updates `docs/claude-architecture.md` in the same commit.

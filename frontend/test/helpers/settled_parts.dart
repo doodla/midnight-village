@@ -218,7 +218,9 @@ Future<List<String>> touchProblems(WidgetTester tester) async {
     (Offset(4, screen.height / 2), 'the bare edge of the screen'),
   ];
   final problems = <String>[];
-  for (final (point, what, taker) in _takers(tester, screen)) {
+  // The last built first: what lies open over the screen (08's sounds) goes
+  // away at a touch beside it, so its own parts are asked before that.
+  for (final (point, what, taker) in _takers(tester, screen).reversed) {
     final before = _pressed(tester).toSet();
     final gesture = await tester.startGesture(point);
     await frames();

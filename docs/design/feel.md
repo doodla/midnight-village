@@ -61,7 +61,7 @@ Each moment lives in the code and its tests; these are the rulings a picture doe
 - **Your card (04):** the card dips under the finger the frame it lands and turns over after the hold delay; release
   turns it back at once, from wherever it is.
 - **Night (06):** every card, any role, dips under a finger alike, and so does Choose.
-- **Vote (09):** a pick lifts its row; a given vote is stamped; others giving theirs move the count, and the hourglass leaves their row.
+- **Vote (09):** a pick lifts its row; a vote is stamped at the tap, and the red runs from the seal once the server has it; others giving theirs move the count, and the hourglass leaves their row.
 - **Waiting:** nothing shows for the first `signAfter`, so nothing flashes; it delays the sign, never the loading.
   A failure is calm: no shake, no red, no vibration.
 - **A disabled tap** presses and returns as any does; its words say what is missing.
@@ -93,3 +93,7 @@ One tune, the owner's choice by ear, at the table only today; every cue is still
 softly: the one that opened the table, and any whose player turns the switch on (02); off is remembered. It is fetched
 and decoded at a quiet moment (`TableSound`; the switch's own tap asks at once), and follows the stage the server names, never the screen drawn: a night
 board kept up past the dawn must not be heard.
+
+**The soundboard** (08 only) is the other: any phone whose sound is not turned off plays what its player strikes, from
+that phone, at the finger's landing, one sound at a time. Its files are fetched when it is first opened, never before
+(sources: `docs/design/sounds/SOURCES.md`).

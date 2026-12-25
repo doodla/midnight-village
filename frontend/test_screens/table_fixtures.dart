@@ -340,6 +340,11 @@ Future<void> pumpJoinLinkElsewhere(WidgetTester tester) => TableSetup.pump(
 Future<void> pumpJoinLink(WidgetTester tester) =>
     TableSetup.pump(tester, route: '/join/V9YC2J');
 
+/// 01 from a table's link, the name being typed: the keyboard lies over the
+/// line about the notes.
+Future<void> pumpJoinLinkKeyboard(WidgetTester tester) =>
+    TableSetup.pump(tester, route: '/join/V9YC2J', keyboard: 336);
+
 /// 01 for a player with a name, the scan action tapped: the camera looking
 /// (a picture of a table with a code on it stands in), the light on offer.
 Future<void> pumpScanLooking(
@@ -927,6 +932,17 @@ Future<void> pumpDeckLengths(WidgetTester tester) async {
   final last = find.text(DeckCopy.hostAway);
   await tester.ensureVisible(last);
   await tester.pumpAndSettle();
+}
+
+/// 03 with the slip that says what is in the notes, opened by its line.
+Future<void> pumpDeckNotes(WidgetTester tester) async {
+  await pumpDeckGrid(tester);
+  final line = find.text(NotesCopy.line);
+  await tester.ensureVisible(line);
+  await tester.pumpAndSettle();
+  await pressLikeAFinger(tester, line);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }
 
 /// 03 on the host's own deck, which holds a Doppelganger, scrolled to its

@@ -7,6 +7,7 @@ part 'deck_copy.dart';
 part 'end_copy.dart';
 part 'join_copy.dart';
 part 'night_copy.dart';
+part 'notes_copy.dart';
 part 'role_copy.dart';
 part 'role_sheet_copy.dart';
 part 'saw_copy.dart';
