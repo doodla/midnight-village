@@ -46,6 +46,11 @@ NO_PULL = [
 PROVED = "(needs.proof.result != 'success' || needs.proof.outputs.proved != 'true')"
 BEFORE = {"", f"!cancelled() && {PROVED}", f"always() && {PROVED}"}
 NOT_A_DRAFT = "!github.event.pull_request.draft && "
+# The only recipe a step of the wall runs under a condition of its own, by the step's name:
+# it draws what is already red, and proves nothing. `!cancelled()` leaves nothing out.
+UNDER_A_CONDITION = {
+    "Generate golden diff report": "failure() && steps.golden-tests.outcome == 'failure'"
+}
 
 
 def required() -> set[str]:
@@ -176,6 +181,32 @@ class OffADraft(unittest.TestCase):
                     self.assertEqual(NOT_A_DRAFT in asked, gh.NOT_ON_A_DRAFT in text)
                     self.assertNotIn(gh.IF_DRAFT, gh.job_name(text))
 
+    def test_no_step_that_checks_is_left_out_and_no_red_is_forgiven(self):
+        """A job can run, and be green, with its check left out."""
+        seen = set()
+        for workflow in PULLS:
+            for job_id, text in gh.jobs_of(code_of(workflow)).items():
+                if job_id == "proof":  # its trouble costs main a full round, no more
+                    continue
+                self.assertNotIn("continue-on-error", text, f"{workflow}: {job_id}")
+                for step in gh.steps_of(text):
+                    asked = re.findall(r"(?m)^ *[\"']?if[\"']?:(.*)$", step)
+                    always = re.sub(r"(?m)^ *[\"']?if[\"']?:.*$", "", step)
+                    if not asked or not gh.recipes_of(
+                        f"\n    steps:\n      - {always}", {}
+                    ):
+                        continue
+                    name = step.partition("\n")[0].removeprefix("name: ")
+                    found = [re.sub(r"^\$\{\{ | \}\}$", "", a.strip()) for a in asked]
+                    if found != ["!cancelled()"]:
+                        seen.add(name)
+                        self.assertEqual(
+                            found,
+                            [UNDER_A_CONDITION.get(name)],
+                            f"{workflow}: {job_id}: this step's check can be left out",
+                        )
+        self.assertEqual(seen, set(UNDER_A_CONDITION))
+
     def test_marking_ready_starts_the_round_and_back_to_draft_stops_it(self):
         for workflow in PULLS:
             text = code_of(workflow)
@@ -273,6 +304,24 @@ class AsGitHubRecordedIt(unittest.TestCase):
     def test_a_drafts_run_is_told_for_certain(self):
         self.assertTrue(live_proof.drafts(self.RUN, self.jobs(A_DRAFTS, "failure")))
         self.assertFalse(live_proof.drafts(self.RUN, self.jobs(A_DRAFTS, "skipped")))
+
+    def test_nothing_but_a_pull_requests_first_ended_try_is_a_drafts(self):
+        jobs = self.jobs(A_DRAFTS, "failure")
+        for field, value, told in (
+            ("conclusion", "cancelled", True),
+            ("conclusion", "success", False),
+            ("conclusion", "timed_out", False),
+            ("conclusion", None, False),
+            ("status", "in_progress", False),
+            ("status", None, False),
+            ("event", "push", False),
+            ("event", "workflow_dispatch", False),
+            ("run_attempt", 2, False),
+            ("run_attempt", None, False),
+        ):
+            with self.subTest(field, value=value):
+                run = self.RUN | {field: value}
+                self.assertIs(live_proof.drafts(run, jobs), told)
 
     def test_a_round_that_was_cut_off_is_never_taken_for_a_drafts(self):
         for recorded in CUT_OFF:
