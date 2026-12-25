@@ -772,6 +772,17 @@ final screens = <String, Screen>{
         button(EndCopy.playAgain),
       ],
       'what happened, two lines': [button(EndCopy.backToResultTwoLines)],
+      // The trial's two endings (`end/try_*.dart`).
+      for (final won in [EndCopy.minionWins, EndCopy.tannerAndMinionWin])
+        'trial, no Werewolf, $won': [
+          text(EndCopy.noWerewolf),
+          headline(won),
+          text(EndCopy.inTheCenter),
+        ],
+      'trial, the Seer was right': [
+        headline(EndCopy.youLoseWerewolves),
+        text(EndCopy.sawWerewolf),
+      ],
       'one hanged, two hanged': [
         text(EndCopy.hanged),
         text(EndCopy.andThen),

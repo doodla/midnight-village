@@ -10,6 +10,7 @@ import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/end_art.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board_metrics.dart';
+import 'try_wolves.dart';
 
 /// The art the end board (10) draws at rest and no screen before it does:
 /// the dawn's layers (the scene's own list, as `LayeredArt` draws it), the
@@ -29,6 +30,7 @@ abstract final class EndBoardArt {
         art.layer(LayeredSceneId.dawnGallows, layer).path,
       for (final cut in SliceArt.all) art.end.piece(cut.piece).path,
       for (final piece in EndArt.pictures) art.end.piece(piece).path,
+      if (TryWolves.on) ...[for (final a in TryWolves.art(skin)) a.path],
     ];
   }
 
@@ -71,7 +73,11 @@ abstract final class EndBoardArt {
     }
     unawaited(
       precacheArt(
-        [(skin.art.end.piece(EndPiece.lantern), EndArt.lanternSize)],
+        [
+          (skin.art.end.piece(EndPiece.lantern), EndArt.lanternSize),
+          if (TryWolves.on)
+            for (final a in TryWolves.art(skin)) (a, TryWolves.decodeAt),
+        ],
         devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
         bundle: bundle,
       ),

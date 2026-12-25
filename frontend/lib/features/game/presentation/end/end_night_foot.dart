@@ -12,6 +12,7 @@ import '../../domain/night_timeline.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 import 'end_try_hint.dart';
+export 'try_wolves.dart' show TryCenterCard;
 
 // A step whose middle cards cannot be lifted onto the board with every name
 // clear ([nightInFoot]): the cards stay in the foot, raised there, and the

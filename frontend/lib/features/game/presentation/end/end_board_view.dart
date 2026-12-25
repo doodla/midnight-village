@@ -42,6 +42,7 @@ import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
 import 'end_try_hint.dart';
+import 'try_endings.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
@@ -354,7 +355,7 @@ class _EndBoardViewState extends State<EndBoardView>
     final direction = Directionality.of(context);
     final screen = Size(box.maxWidth, box.maxHeight);
     // The banner first: how tall its words are decides where the board starts.
-    final banner = endBannerOf(outcome, widget.viewerId);
+    final banner = TryEndings.bannerOf(outcome, widget.viewerId);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     // Fitted once for this width and text size, not on every build.
     // Keyed on all it reads: a new payload or viewer is fitted again.
@@ -526,7 +527,7 @@ class _EndBoardViewState extends State<EndBoardView>
         _night.scrolled.value = n.metrics.pixels;
         return false;
       },
-      child: page,
+      child: TryEndings(outcome: outcome, plan: () => _plan?.$2, child: page),
     );
   }
 

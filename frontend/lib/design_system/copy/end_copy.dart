@@ -32,6 +32,15 @@ abstract final class EndCopy {
   /// Line 2 when nobody won.
   static const nobodyWins = Words._('Nobody wins.');
 
+  /// A trial's words (`end/try_*.dart`): no player ends as a Werewolf, and who
+  /// won then; and what the Seer saw.
+  static const noWerewolf = Words._('There is no Werewolf among you.');
+  static const minionWins = Words._('The Minion wins. You lose.');
+  static const tannerAndMinionWin = Words._('The Tanner and the Minion win.');
+  static const inTheCenter = Words._('In the center');
+  static const sawWerewolf = Template("{seer} saw\n{seen}'s Werewolf.");
+  static const saw = Words._('saw');
+
   /// Line 2 shortened, when the sentence will not fit three lines.
   static const youWinShort = Words._('You win.');
   static const youLoseShort = Words._('You lose.');

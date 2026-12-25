@@ -18,6 +18,7 @@ class GameOutcome {
     required this.seats,
     required this.timeline,
     required this.marks,
+    required this.practice,
     required String body,
   }) : _body = body;
 
@@ -28,6 +29,10 @@ class GameOutcome {
       seats: NightSeat.seatsOf(data),
       timeline: timeline == null ? null : NightTimeline.fromJson(timeline),
       marks: EndMarks.fromResults(data),
+      practice: {
+        for (final p in (data['players'] as List).cast<Map<String, dynamic>>())
+          if (p['practice'] == true) p['player_id'] as int,
+      },
       body: jsonEncode(EndMarks.without(data)),
     );
   }
@@ -36,6 +41,9 @@ class GameOutcome {
   /// when their results are. The same results fetched again change nothing,
   /// and a mark or a leave is no new result, so the board is not laid again.
   final String _body;
+
+  /// The practice players, by id.
+  final Set<int> practice;
 
   /// Who wants another game and who has left: as the body said, then as the
   /// game's socket told ([withMarks]).
@@ -47,6 +55,7 @@ class GameOutcome {
     seats: seats,
     timeline: timeline,
     marks: next,
+    practice: practice,
     body: _body,
   );
 

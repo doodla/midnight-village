@@ -36,8 +36,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   final you = seats.where((s) => s.seat.id == viewerId).firstOrNull;
   final teams = outcome.result.winningTeams;
 
-  final first = _hanged(deaths);
-  final count = _count(deaths);
+  final first = hangedWords(deaths);
+  final count = hangedCount(deaths);
   final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
   final second = _you(you, teams, soleWinner: soleWinner);
   final short = you == null
@@ -85,7 +85,8 @@ Deaths deathsOf(List<EndSeat> seats) => Deaths(
   ],
 );
 
-String _hanged(Deaths deaths) {
+/// Who was hanged, by name.
+String hangedWords(Deaths deaths) {
   if (deaths.nobody) return EndCopy.nobodyHanged;
   final names = _join([for (final s in deaths.voted) s.seat.name]);
   if (deaths.voted.isEmpty) {
@@ -98,7 +99,8 @@ String _hanged(Deaths deaths) {
   });
 }
 
-String _count(Deaths deaths) {
+/// The same as a count, where the names will not fit.
+String hangedCount(Deaths deaths) {
   final n = deaths.all.length;
   if (n == 0) return EndCopy.nobodyHanged;
   return EndCopy.hangedCount.fill({'n': n});

@@ -456,14 +456,14 @@ class _MiddleCards extends StatelessWidget {
     }
     final driver = EndRevealScope.maybeOf(context);
     // In the reveal they lie face down and turn with the last row.
-    Widget turning(int i, Widget face) => driver == null
-        ? face
+    Widget turning(int i, BoardCard face) => driver == null
+        ? TryCenterCard(slot: i, card: face)
         : revealMiddleTurn(
             driver,
             size: sizes[i],
             portraitWidth: _middlePortrait.width,
             angle: (i - 1) * _middleTurn,
-            face: face,
+            face: TryCenterCard(slot: i, card: face),
           );
     return Semantics(
       label: EndCopy.middle.fill({
