@@ -137,6 +137,14 @@ revealed when every present player has given one, at the deadline, or on the hos
 counts, given or not. The results body rides on `game_results`, public at the end, so nothing is asked for the end
 board.
 
+**Knock.** When exactly one name is still missing in the talk or the vote (`progress.pending` is that one id), anyone
+who is done may knock on that phone: `POST .../knock/` with `player_id` and `stage`. `{"knocked": true}` when it went
+out. `{"knocked": false}`, and nothing is sent, when that phone was knocked on less than 5 s ago (whoever did it),
+when they are done meanwhile or not the only one missing, or when their phone has no open line. Refused: `409
+wrong_stage`; `409 not_ready` for someone not done themselves; `400` for oneself, a practice player or someone not in
+this game. A knock is nobody's ready or vote, no sign of life, and moves no clock. No answer, event or page says who
+knocked.
+
 ## 7. Results and history
 
 `GET .../results/` answers only in the results phase (`403` before, and for someone who did not play): everything
@@ -192,13 +200,16 @@ read anew every 15), the same bytes for every socket of one table, nothing about
 (`test_contract_privacy.py` pins the keys). A phone behind the token on it reads once, so a frame lost on a live
 socket costs one read, never a stuck screen. The work beside it, every 15 s, also runs the game's lazy repair.
 
+**`knock`:** `player_id`, who is knocked on, to the whole table (section 6).
+
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
+answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).

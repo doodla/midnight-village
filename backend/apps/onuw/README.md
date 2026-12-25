@@ -21,6 +21,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `voting.py` | the talk and the vote, "ready", revealing the votes |
 | `game_presence.py` | phones coming and going during a game, the grace period |
 | `services.py` | the top: the timer jobs (registered from it by name), the game's presence check and the lobby's current game |
+| `knock.py` | a knock on the phone of the only one the talk or the vote still waits for |
 | `night_results.py` | what a player is shown of the night afterwards |
 | `recovery.py` | rebuilding timers that were lost |
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
@@ -30,7 +31,7 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
-| `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
+| `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
 | `views_read.py` | HTTP: pages that only read (players, current and recent games, results) |
 | `view_helpers.py` | what the views share: the common refusals, reading the stage a request names |
 | `consumers.py`, `serializers.py` | sockets (one whose phone says it is behind, `at`, is sent its own view as it opens, and at the end the results after it), payloads |
