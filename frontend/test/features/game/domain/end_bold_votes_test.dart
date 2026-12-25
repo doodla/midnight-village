@@ -61,7 +61,8 @@ Map<String, (int, int)> _midWordOf(List<_Laid> tables) {
   bool inside(List<String> lines, String name) =>
       lines.length == 2 && !name.contains(RegExp('[ -]'));
   final counts = <String, (int, int)>{};
-  for (final (:what, table: _, :seats, deaths: _, :places) in tables) {
+  for (final (:what, table: _, :seats, deaths: _, :places, names: _)
+      in tables) {
     final [_, width, kind, ...] = what.split(' ');
     var (names, arrows) = counts['$width $kind'] ?? (0, 0);
     for (final (i, p) in places.indexed) {
@@ -252,8 +253,34 @@ void main() {
     }
   });
 
+  test('no table takes more work to place than it did', () {
+    // The phone does this on its only thread as the votes arrive.
+    final laid = [for (final t in _tables) t.names.laid];
+    final looked = [for (final t in _tables) t.names.looked];
+    int sum(int a, int b) => a + b;
+    expect(laid.reduce(math.max), lessThanOrEqualTo(15420));
+    expect(looked.reduce(math.max), lessThanOrEqualTo(82899));
+    expect(laid.reduce(sum), lessThanOrEqualTo(4375916));
+    expect(looked.reduce(sum), lessThanOrEqualTo(6484410));
+  });
+
+  test('once the names are measured, the end measures nothing', () {
+    rehearseBoldVotes();
+    for (final (i, t) in _tables.indexed) {
+      if (i % 7 != 0) continue;
+      var ahead = true;
+      final names = BoldNames((text, size) {
+        expect(ahead, isTrue, reason: '${t.what}: $text');
+        return measure(text, size);
+      })..measureAhead(t.seats.map((s) => s.name), noOne: t.table.board.noOne);
+      ahead = false;
+      _place(t.table, t.seats, t.deaths, names);
+    }
+  });
+
   test('an arrow says less only beside another name or a standing card', () {
-    for (final (:what, :table, :seats, deaths: _, :places) in _tables) {
+    for (final (:what, :table, :seats, deaths: _, :places, names: _)
+        in _tables) {
       for (final (i, p) in places.indexed) {
         final arrow = p.arrow;
         if (arrow == null || arrow.says == BoldSays.signAndName) continue;

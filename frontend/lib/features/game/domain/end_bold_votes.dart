@@ -1,13 +1,14 @@
-import 'dart:collection' show HashSet;
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show StringCharacters;
 
 part 'end_bold_heights.dart';
+part 'end_bold_names.dart';
 part 'end_bold_row.dart';
 part 'end_bold_sizes.dart';
+part 'end_bold_ways.dart';
 
 /// The width of [text] drawn at [size]. The reader's text scale is in the
 /// sizes ([BoldBoard.nameSize]), never added here.
@@ -214,23 +215,22 @@ List<BoldPlace> placeBoldVotes(
   BoldBoard board,
   List<BoldSeat> seats, {
   required Set<int> hanged,
-  required MeasureText measure,
+  required BoldNames names,
   Map<int, int> shots = const {},
 }) {
-  final pieces = _keepWordsWhole(board, seats, measure);
+  final stands = _keepWordsWhole(board, seats, names);
   bool red(int seat, BoldVote? vote) {
     final target = vote?.seat;
     if (target == null) return false;
     return hanged.contains(target) || shots[seat] == target;
   }
 
-  final boxes = [for (final p in pieces) ...p.boxes];
   return [
-    for (final (i, p) in pieces.indexed)
-      p.place(
+    for (final (i, s) in stands.indexed)
+      s.place(
         dead: hanged.contains(i) || shots.containsValue(i),
         red: red(i, seats[i].vote),
-        roleUp: _roleUp(p, boxes),
+        roleUp: _roleUp(s.piece, stands),
       ),
   ];
 }
@@ -239,7 +239,11 @@ List<BoldPlace> placeBoldVotes(
 /// the middle.
 List<String> breakName(String name) {
   final letters = name.characters.toList();
-  final cut = _gapIn(letters) ?? (letters.length / 2).ceil();
+  return _cut(letters, _gapIn(letters));
+}
+
+List<String> _cut(List<String> letters, int? gap) {
+  final cut = gap ?? (letters.length / 2).ceil();
   return [
     letters.take(cut).join().trimRight(),
     letters.skip(cut).join().trimLeft(),

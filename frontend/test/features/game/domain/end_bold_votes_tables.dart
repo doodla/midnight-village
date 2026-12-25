@@ -312,14 +312,18 @@ bool _isUnder(BoldPlace p) =>
   );
 }
 
-List<BoldPlace> _place(Table table, List<BoldSeat> seats, Deaths deaths) =>
-    placeBoldVotes(
-      table.board,
-      seats,
-      hanged: deaths.hanged,
-      shots: deaths.shots,
-      measure: measure,
-    );
+List<BoldPlace> _place(
+  Table table,
+  List<BoldSeat> seats,
+  Deaths deaths, [
+  BoldNames? names,
+]) => placeBoldVotes(
+  table.board,
+  seats,
+  hanged: deaths.hanged,
+  shots: deaths.shots,
+  names: names ?? BoldNames(measure),
+);
 
 typedef _Laid = ({
   String what,
@@ -327,6 +331,7 @@ typedef _Laid = ({
   List<BoldSeat> seats,
   Deaths deaths,
   List<BoldPlace> places,
+  BoldNames names,
 });
 
 /// Every table that a text scale makes different, laid once; [twoLines] gives
@@ -352,6 +357,7 @@ List<_Laid> _everyTable({bool twoLines = false}) {
                 for (final one in all) (one, null),
             ]) {
               final seats = _seats(table, names, votes, bows, twoLines: seat);
+              final said = BoldNames(measure);
               laid.add((
                 what:
                     '$n $width $kind '
@@ -359,7 +365,8 @@ List<_Laid> _everyTable({bool twoLines = false}) {
                 table: table,
                 seats: seats,
                 deaths: deaths,
-                places: _place(table, seats, deaths),
+                places: _place(table, seats, deaths, said),
+                names: said,
               ));
             }
           }
