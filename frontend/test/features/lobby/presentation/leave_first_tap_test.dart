@@ -144,9 +144,8 @@ class _Server {
       http.answer(
         'POST',
         _leave,
-        {'detail': 'The table has dealt since that tap.', 'code': 'game_dealt'},
+        ContractSamples.map('http/lobby/leave_game_dealt'),
         status: 409,
-        offContract: true,
       );
     } else {
       seated = false;

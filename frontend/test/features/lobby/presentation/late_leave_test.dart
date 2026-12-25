@@ -52,9 +52,12 @@ List<Object?> _bodies(MockHttpClient http, String path) => [
 void _dealtSince(MockHttpClient http, String path) => http.answer(
   'POST',
   path,
-  {'detail': 'The table has dealt since that tap.', 'code': 'game_dealt'},
+  ContractSamples.map(
+    path.endsWith('/leave/')
+        ? 'http/lobby/leave_game_dealt'
+        : 'http/lobby/play_again_game_dealt',
+  ),
   status: 409,
-  offContract: true,
 );
 
 /// The next game is on, with this phone's player in it.
