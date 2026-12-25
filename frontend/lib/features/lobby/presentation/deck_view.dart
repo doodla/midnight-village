@@ -60,6 +60,10 @@ class DeckView extends StatefulWidget {
 class DeckViewState extends State<DeckView> {
   final _nudge = GlobalKey<NudgeState>();
 
+  /// "Try again" keeps its lantern when the text size moves it from beside the
+  /// count to over it.
+  final _sign = GlobalKey();
+
   /// The wrong count the host has been shown (by "Done" or Back): leaving
   /// with that same count again goes. Null while the count is right.
   int? _shownAt;
@@ -212,7 +216,7 @@ class DeckViewState extends State<DeckView> {
             build: (context, count) => DeckCount(
               picked: count.picked,
               need: count.need,
-              sign: notSent ? _notSent : null,
+              sign: notSent ? KeyedSubtree(key: _sign, child: _notSent) : null,
             ),
           ),
         ),
