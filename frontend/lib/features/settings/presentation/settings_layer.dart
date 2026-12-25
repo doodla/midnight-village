@@ -81,9 +81,14 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   /// out of sight. It has the whole phone; the settings close with it.
   Widget? _page;
   late final _pageIn = AnimationController(vsync: this)
-    ..addStatusListener((status) {
-      if (status.isDismissed) setState(() => _page = null);
-    });
+    ..addStatusListener(
+      (status) => setState(() {
+        if (status.isDismissed) _page = null;
+      }),
+    );
+
+  /// The page is all there: the sheet and the cog under it are not built.
+  bool get _pageAlone => _open && _page != null && _pageIn.isCompleted;
 
   /// Runs while a tap may still be the second of the two that closed it.
   Timer? _closing;
@@ -230,12 +235,13 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
     final sheetTop =
         math.max(_headsEnd, MediaQuery.viewPaddingOf(context).top) + Space.sm;
     final cogInSight = _open || !_faces.any;
-    final code = _open ? widget.codePage?.call(ref, _close) : null;
     final page = _page;
+    final alone = _pageAlone;
+    final code = _open && !alone ? widget.codePage?.call(ref, _close) : null;
     final layer = Stack(
       fit: StackFit.expand,
       children: [
-        if (!_rise.isDismissed)
+        if (!_rise.isDismissed && !alone)
           IgnorePointer(
             ignoring: !_open,
             child: ExcludeSemantics(
@@ -305,7 +311,7 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
               ),
             ),
           ),
-        if (widget.offered || _open)
+        if ((widget.offered || _open) && !alone)
           Positioned(
             left: side + FootRow.edge,
             bottom: foot,
@@ -348,6 +354,8 @@ class _SettingsLayerState extends ConsumerState<SettingsLayer>
   /// All of the phone: nothing under it is seen, heard or touched, and no touch
   /// goes through it on its way out.
   Widget _whole(Widget page) => BlockSemantics(
+    // One page to its last frame, whatever goes or comes under it.
+    key: const ValueKey(#page),
     blocking: _open,
     child: ExcludeSemantics(
       excluding: !_open,

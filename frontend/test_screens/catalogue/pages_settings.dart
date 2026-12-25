@@ -65,6 +65,9 @@ Future<void> _codeShown(WidgetTester tester, {required bool movesOn}) async {
     ..answerMe(recordedMe('me_discussion_choose_seer'))
     ..resume();
   await setup.settle(tester);
+  // The dawn under the page plays to its end.
+  await tester.pump(Motion.dawn);
+  await setup.settle(tester);
 }
 
 Future<void> _soundOn(WidgetTester tester, _Pump pump) async {

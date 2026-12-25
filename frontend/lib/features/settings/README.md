@@ -22,8 +22,9 @@ table its first row opens the table's code, for a friend who comes late.
   (`HomeGate` tells the layer which screens are the night's).
 - **The sheet takes nothing from the screen under it**: it is a layer, not a route or a screen, so `BackPolicy.place` and `mayReloadNow`
   do not know of it. While it is open the screen's foot is away (`FootTaken`) and its answers to Back are muted (`BackMute`).
-- **"Show the code" has the whole phone** and is the layer's too, no route. Closing it closes the settings: the sheet is not
-  seen again. It goes by itself when the table is no longer this phone's.
+- **"Show the code" has the whole phone** and is the layer's too, no route. Once it is all there the sheet and the cog under
+  it are no longer built. Closing it closes the settings: the sheet is not seen again. It goes by itself when the table
+  is no longer this phone's.
 - **Its slip, "The game is moving on", follows `TableStage` alone**: the table's game and the server's place in it, the same on every
   phone. Never let it hear of a turn, a card or a tap: a slip on one phone and not the next would say whose turn it is.
 - **No face is up under it** (`PageOver`, beside `FacesUp`), for the phone is held out to somebody else as it closes: a night result
