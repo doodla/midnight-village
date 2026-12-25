@@ -4,9 +4,9 @@ It is worked out, not listed: a test file can see a change when it, or anything 
 (followed all the way down), is one of the changed files. Each changed file runs the tests
 nearest to it and the test of its own name, and every test file you edited runs. A test
 that reads a file of the other side by its path runs when that file changed: an app test
-by `choose`, a server test by `server_tests`. GitHub
-runs the far ones, and the sweeps (`sweeps`: a test that goes over the screens or several
-phones, minutes a file).
+by `choose`, a server test by `server_tests`. A test that reads the whole app
+(`reads_the_app`) runs for every change of its code. GitHub runs the far ones, and the
+sweeps (`sweeps`: a test that goes over the screens or several phones, minutes a file).
 """
 
 import re
@@ -128,6 +128,15 @@ def is_phone(width: float, height: float) -> bool:
     return 320 <= width <= 430 and 1.6 <= height / width <= 2.3
 
 
+def reads_the_app(test: Path) -> bool:
+    """A test that lists the app's files and holds each to a rule: it sees every change of
+    the app, whatever it imports (about 25 files, a minute in all)."""
+    try:
+        return bool(re.search(r"lib_scan\.dart'|\blistSync\(", test.read_text()))
+    except UnicodeDecodeError, OSError:
+        return False
+
+
 def sweeps(test: Path) -> bool:
     """A test that goes over the screens or several phones, or a part of one: 46 of the app's
     291 test files, and most of their time (24 Dec 2026). GitHub runs them all."""
@@ -150,7 +159,6 @@ class Choice(NamedTuple):
     tests: list[str]  # run here
     nearest: dict[str, list[str]]  # each changed file a test sees: the tests it runs
     left: list[str]  # the sweeps that see the change and are not run, nearest first
-    far: list[str]  # the other tests that see it and are not run, nearest first
     unseen: list[str]  # the changed files no test here is run for
 
 
@@ -241,8 +249,9 @@ def choose(root: Path, changed: list[str]) -> Choice:
     every = {test.resolve() for test in (top / "test").rglob("*_test.dart")}
     swept = {test for test in every if sweeps(test)}
     picked = every & edited
+    if any(re.match(r"frontend/lib/.*\.dart$", c) for c in mine):
+        picked |= {test for test in every if reads_the_app(test)}
     left: dict[Path, int] = {}
-    seeing: dict[Path, int] = {}
     seen_by: dict[Path, dict[Path, int]] = {}
     for test in every:
         found = distances(test, resolved_imports, targets, cache)
@@ -254,8 +263,6 @@ def choose(root: Path, changed: list[str]) -> Choice:
             left[test] = 0 if fed else min(found.values())
         elif fed:
             picked.add(test)
-        elif found:
-            seeing[test] = min(found.values())
     # Each changed file's nearest tests: a central file is seen by half the suite through
     # the app's router, and those far tests say little about this change. A sweep stands
     # in only where nothing else sees the file, or as the test of the file's own name.
@@ -277,7 +284,6 @@ def choose(root: Path, changed: list[str]) -> Choice:
             for target, tests in nearest.items()
         },
         left=named(sorted(left.keys() - picked, key=lambda t: (left[t], t))),
-        far=named(sorted(seeing.keys() - picked, key=lambda t: (seeing[t], t))),
         unseen=[
             c
             for c in sorted(mine)
@@ -292,7 +298,7 @@ def choose(root: Path, changed: list[str]) -> Choice:
 
 def left_out(root: Path, changed: list[str]) -> list[str]:
     """What the plan does not run for this change, a short line each: the changed files
-    no app test here sees, and the tests that see the change and are left to GitHub."""
+    no app test here sees, and the sweeps left to GitHub."""
     choice = choose(root, changed)
 
     def few(names: list[str]) -> str:
@@ -303,8 +309,7 @@ def left_out(root: Path, changed: list[str]) -> list[str]:
     if choice.unseen:
         files = [c.removeprefix("frontend/") for c in choice.unseen]
         lines.append(f"no app test here sees ({len(files)}): {few(files)}")
-    for what, left in (("sweeps", choice.left), ("farther tests", choice.far)):
-        if left:
-            tests = [Path(t).stem for t in left]
-            lines.append(f"{what} left to GitHub ({len(tests)}): {few(tests)}")
+    if choice.left:
+        tests = [Path(t).stem for t in choice.left]
+        lines.append(f"sweeps left to GitHub ({len(tests)}): {few(tests)}")
     return lines

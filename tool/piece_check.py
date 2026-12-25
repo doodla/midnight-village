@@ -10,7 +10,7 @@ runs it all on the pull request. This runs the fast checks, and only the test
 files that can see a file you changed.
 
 For the app, which tests is worked out from the imports (tool/app_tests.py); the plan
-names the changed files no app test here sees and the tests left to GitHub.
+names the changed files no app test here sees and the sweeps left to GitHub.
 
 Steps run cheapest first (`GUESSES`) and it stops at the first failure; a step that passed
 is kept while nothing it can see changes (tool/piece_kept.py). For a helper
@@ -257,7 +257,7 @@ GUESSES = (
     ("analyze", 10),
     ("format", 5),
     ("the screen states", 210),
-    ("the screen sweep", 120),
+    ("GitHub's required checks", 780),
     ("generated code", 20),
     ("guardrail tests", 50),
 )

@@ -1,28 +1,36 @@
-"""What GitHub already answers for a hand-over: the slow tests it runs on the pull request
-are not run a second time here (tool/handover.py marks them, tool/handover_run.py asks while
-the steps only this machine can do run).
+"""GitHub's part of a hand-over: READY means every required check is green there, on exactly
+this commit. The last step of every hand-over (`WALL`) waits for them; it never runs here.
 
-- **A pass is one thing only**: the required check named in `CHECKS` completed with success,
-  in this repository's own pull_request run, on exactly the tip's commit, read through
+- **The pull request** is opened by the hand-over as a DRAFT, once the fast steps passed,
+  from the title and description its author wrote (`--draft <file>`): GitHub runs every
+  check on a draft, and a draft stands in nobody's way to main.
+- **What GitHub runs is not run here too** (`CHECKS`), but for a change to what decides
+  which checks run, how, or what is released (live_proof's `PROTECTED`, all of tool/ and
+  .claude/ in it): that runs whole here as well, since no change vouches for itself.
+- **A pass is one thing only**: each required check completed with success, in this
+  repository's own pull_request run, on exactly the tip's commit, read through
   tool/live_proof.py's `Proof` as a release reads it. Skipped, cancelled, neutral, missing,
-  another commit's: not a pass, and the step runs here.
+  another commit's: not a pass.
 - **A red one fails the hand-over at once**, with its name and the address of its log.
-- **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`:
-  the step runs here, and the file says why.
-- **No change vouches for itself**: one that touches what decides which checks run, how, or
-  what is released (live_proof's `PROTECTED`, all of tool/ and .claude/ in it) runs whole here.
+- **The wait ends**: no run or no answer for `SILENT` seconds, or no result after `LONG`,
+  fails it and says why; `just handover --again` asks again.
 """
 
 import json
 import subprocess
 import time
 from collections.abc import Callable
+from pathlib import Path
 
+import by_path
 import promote_live
-from handover_file import FAILED, GITHUB, PASSED, WAITING
+from handover_file import FAILED, GITHUB, PASSED, WAITING, WALL
 from live_proof import PROTECTED, Doubt, Proof
 from release import REPO
 
+ROOT = Path(__file__).resolve().parents[1]
+# A pull request's title becomes the commit's subject on main, so it keeps that rule.
+TITLE = by_path.load(ROOT / ".claude/hooks/lib/commit_msg.py").SUBJECT
 # The step's first two words: the required checks that run at least what it runs.
 CHECKS = {
     ("just", "test-fast"): ("Backend Checks",),
@@ -31,7 +39,6 @@ CHECKS = {
     ("just", "gen-check"): ("Analyze and Format",),
     ("just", "test-harness"): ("End-to-end Harness",),
     ("flutter", "test"): ("Widget Tests", "Golden Tests"),
-    ("tool/handover_sweep.py",): ("Widget Tests",),
     ("tool/piece_screens.py",): ("Screens strict at 360", "Screens strict at 390"),
 }
 # A check that only sums up other jobs ends after the last of them: a red job whose name
@@ -42,7 +49,7 @@ RED = ("failure", "timed_out")
 EVENT = "pull_request"
 EVERY = 30  # seconds between two askings (about three requests each)
 SILENT = 180  # GitHub lists a run within seconds of the push
-LONG = 20 * 60  # the usual is 11 to 13 minutes
+LONG = 40 * 60  # the usual is 11 to 13 minutes, more when GitHub's machines are busy
 clock: Callable[[], float] = time.monotonic
 
 
@@ -50,15 +57,20 @@ def checks_for(command: list[str]) -> tuple[str, ...]:
     return CHECKS.get(tuple(command[:2])) or CHECKS.get(tuple(command[:1])) or ()
 
 
-def api(path: str) -> object:
-    """A GET of this repository; anything but an answer in JSON is a doubt."""
+class NoPull(Doubt):
+    """This branch has no open pull request yet."""
+
+
+def api(path: str, send: dict | None = None) -> object:
+    """A GET of this repository, or a POST of `send`; anything but an answer in JSON is a
+    doubt."""
     try:
         done = subprocess.run(
-            ["gh", "api", f"repos/{REPO}/{path}"],
+            ["gh", "api", f"repos/{REPO}/{path}", *(["--input", "-"] if send else [])],
             capture_output=True,
             text=True,
             timeout=15,
-            stdin=subprocess.DEVNULL,
+            input=json.dumps(send) if send else "",
         )
         if done.returncode == 0:
             return json.loads(done.stdout)
@@ -87,7 +99,7 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
         raise Doubt("GitHub answered something this does not understand")
     pulls = [p for p in every if p["state"] == "open"]
     if not pulls:
-        raise Doubt("no open pull request for this branch, so the slow tests run here")
+        raise NoPull("this branch has no open pull request")
     if len(pulls) > 1 or pulls[0]["base"]["ref"] != base:
         raise Doubt(f"this branch's pull request is not one, into {base}")
     number = pulls[0]["number"]
@@ -101,30 +113,51 @@ def pull_request(branch: str, base: str, head: str, get=api) -> int:
     return number
 
 
-def mark(state: dict, get=api) -> str:
-    """Marks each slow step GitHub answers (`github`: the checks it waits for); what the
-    file says about it, "" when no step is one GitHub could answer."""
-    mine = [
-        s
-        for s in state["steps"]
-        if s["status"] == WAITING and s["part"] == "slow" and checks_for(s["command"])
-    ]
-    if not mine:
-        return ""
-    itself = next((c for c in state["changed"] if PROTECTED.match(c)), "")
-    if itself:
-        return (
-            f"GitHub was not asked: `{itself}` is part of what checks or releases the"
-            " game, and a change to that runs whole here"
-        )
+def words(file: Path) -> tuple[str, str]:
+    """(title, description) of a pull request to open, from the file its author wrote: the
+    title is its first line. A doubt says what GitHub would refuse, before it is opened."""
     try:
-        base = state["onto"].split("/", 1)[1]
-        number = pull_request(state["branch"], base, state["head"], get)
-    except (Doubt, KeyError, TypeError, AttributeError) as doubt:
-        return f"GitHub was not asked: {in_words(doubt)}"
-    for step in mine:
-        step["github"] = list(checks_for(step["command"]))
-    return f"GitHub answers for {len(mine)} of the steps, on pull request #{number}"
+        title, _, body = file.read_text().partition("\n")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Doubt(f"{file} could not be read ({type(error).__name__})") from error
+    if not TITLE.match(title) or not body.strip():
+        raise Doubt(
+            f"{file}: its first line is the title, `type(scope): what it does`, and what"
+            " a player notices, how it was checked and what could go wrong follow"
+        )
+    asked = subprocess.run(
+        ["just", "description-check", str(file.resolve())],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if asked.returncode:
+        said = (asked.stdout + asked.stderr).strip()
+        raise Doubt(f"{file} lacks a line GitHub asks for:\n{said}")
+    return title, body.strip() + "\n"
+
+
+def open_draft(state: dict, title: str, body: str, ask=api) -> int:
+    base = state["onto"].split("/", 1)[1]
+    sent = {"title": title, "body": body, "head": state["branch"], "base": base}
+    pull = ask("pulls", {**sent, "draft": True})
+    if not isinstance(pull, dict) or not isinstance(pull.get("number"), int):
+        raise Doubt("GitHub did not say the number of the pull request it opened")
+    return pull["number"]
+
+
+def here(steps: list, changed: list[str]) -> list:
+    """The steps [(what, folder, command)] this machine runs, then the wall."""
+    itself = any(PROTECTED.match(c) for c in changed)
+    mine = [s for s in steps if itself or not checks_for(s[2])]
+    return [*mine, (WALL, ".", ["GitHub"])]
+
+
+def mark(state: dict) -> None:
+    """The wall is asked of GitHub, whatever the state says of it: it has no command."""
+    for step in state["steps"]:
+        if step["what"] == WALL:
+            step["github"] = promote_live.required_checks()
 
 
 def read(proved: Proof, commit: str, branch: str, names: set[str]) -> dict:
@@ -216,8 +249,7 @@ class Asking:
                 no = f"GitHub was not done after {LONG // 60} minutes"
             if not no:
                 return False
-            step["here"] = no
-        del step["github"]
+            step.update(status=FAILED, by=GITHUB, seconds=took, first_failure=no)
         return True
 
 
