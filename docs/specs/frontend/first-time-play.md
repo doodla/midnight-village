@@ -198,6 +198,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
 - The table plays now: no refusal but the wait at its door (`DoorScreen`): their name in 01's picture, `JoinCopy.nextGame`,
   Leave. Seated by itself at the next game; asks only while on screen. No answer: `LostSign`; `BannerCopy.tryAgain` once it asks no more.
+- Its last line, small and quiet, always there (every phone passes 01 before its first game, a guest from a link
+  too): notes are kept (`NotesCopy.line`). A tap opens a slip with what is in them and what never is.
+  On a link's page the keyboard comes up over it.
 - Pass: "Type my name."
 
 **01b Scan** (the camera 01's scan opens; Back closes it to 01 as it was)
@@ -229,6 +232,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
   Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
   explained). No length the page offers can freeze a game (the server's ranges).
+- The page's last line, small and quiet, tells players that notes are kept on their games (`NotesCopy.line`), as on 01.
 - **Practice players** (owner, 22 November 2026: a hidden switch, not visible to everyone): holding the word
   `DeckCopy.players` switches them on; nothing on any screen names the gesture; a hold with some seated does nothing,
   so a resting thumb never removes everyone. What to tell the owner: "On the set-up page, press and hold the word
@@ -271,6 +275,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - The square (owner's choice, 23 November 2026), under the clock banner titled `TalkCopy.headline` (28 November
   2026: the banner of the other screens). The night's ground, never the day's.
 - `TalkCopy.readyToVote` is the one amber action, never locked, tapped again to take back (a double tap is one tap); the count is on it (rule 8).
+- **Soundboard:** a horn beside the button opens a strip of pictures over the board's foot, no words; each plays its
+  sound on this phone alone. A touch elsewhere closes it and still does what it does. No horn with this phone's sound off.
+  Until a phone has opened it, its horn swings once when the talk has opened.
 - **Names:** every player's tag (rule 8) lies on the board, between the deck and My night. Where the
   board holds more than the phone leaves (large text on a 360 phone), the band and board scroll together and the
   cobbles stay put.
@@ -293,9 +300,11 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last. The night's ground, never the day's.
-- **A given vote** (owner, 22 November 2026, option B): the row turns dried-blood red with a seal.
+- **A given vote**: the seal is pressed on the row at the tap;
+  the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
+  A change takes seal and red off the old row at once.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-  A lost vote's name stays lifted. Only a lost pick is `BannerCopy.notSent`.
+  One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."
