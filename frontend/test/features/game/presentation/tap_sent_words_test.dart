@@ -81,7 +81,7 @@ final _cases = <_Case>[
     picks: const [],
     path: '/ready/',
     asks: '1 of 5 ready',
-    under: 'Not ready',
+    under: 'Take it back',
   ),
   (
     name: '09, three others in, no one',
