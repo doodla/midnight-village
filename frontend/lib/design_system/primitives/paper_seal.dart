@@ -17,13 +17,21 @@ import '../skin/skin.dart';
 /// reduce motion, or [lands] false (a screen that opens already given), it
 /// is just there. It grows from its lower right corner, so the growth goes up
 /// and to the left, over the token it is stamped on and away from the name
-/// beside it.
+/// beside it. Given a [landing], it comes down (and lifts off) by that.
 class PaperSeal extends StatefulWidget {
-  const PaperSeal({super.key, required this.size, this.lands = true});
+  const PaperSeal({
+    super.key,
+    required this.size,
+    this.lands = true,
+    this.landing,
+  });
 
   /// The disc's width and height.
   final double size;
   final bool lands;
+
+  /// Whoever stamps it runs this from 0 (off the paper) to 1 (pressed on).
+  final Animation<double>? landing;
 
   /// How large it is as it comes down, times its size.
   static const landFrom = 1.4;
@@ -61,7 +69,7 @@ class _PaperSealState extends State<PaperSeal>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started || !widget.lands) return;
+    if (_started || !widget.lands || widget.landing != null) return;
     _started = true;
     if (Motion.within(context, Motion.quick) == Duration.zero) {
       _controller.value = 1;
@@ -82,9 +90,9 @@ class _PaperSealState extends State<PaperSeal>
     final paper = context.dress.isPaper;
     return ExcludeSemantics(
       child: AnimatedBuilder(
-        animation: _controller,
+        animation: widget.landing ?? _controller,
         builder: (context, child) {
-          final t = _controller.value;
+          final t = (widget.landing ?? _controller).value;
           final scale =
               1 + (PaperSeal.landFrom - 1) * (1 - Motion.land.transform(t));
           return Opacity(

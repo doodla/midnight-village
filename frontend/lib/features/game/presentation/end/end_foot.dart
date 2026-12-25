@@ -185,12 +185,12 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// "What happened" and the middle cards, who starts the next game on its
-  /// slip, then the buttons. "What happened" stands at the left of the cards
-  /// when it fits there (on two lines if that makes it fit), else under them;
-  /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
+  /// "What happened" left of the middle cards when it fits there (on two lines
+  /// if that makes it fit), else under them; who starts the next game on its
+  /// slip, beside it on a low phone ([EndMetrics.lowPhone]); then the buttons.
   Widget _rows(BuildContext context, double width, double between) {
-    final cards = _MiddleCards(roles: centre, room: width);
+    final cards = _MiddleCards(roles: centre);
+    final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
@@ -227,7 +227,7 @@ class EndFootBand extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (beside != null) ...[scrap(beside), const Spacer()],
-              cards,
+              Flexible(flex: beside == null ? 1 : 0, child: fitted),
             ],
           ),
         ),
@@ -389,13 +389,12 @@ double _textWidth(BuildContext context, String text, TextStyle style) {
   return w;
 }
 
-/// The three cards nobody held, face up, side by side and level, within
-/// [room]: where the largest text needs more, all three give way alike.
+/// The three cards nobody held, face up, side by side and level; past the
+/// width they have, they wrap to a second row, right-aligned.
 class _MiddleCards extends StatelessWidget {
-  const _MiddleCards({required this.roles, required this.room});
+  const _MiddleCards({required this.roles});
 
   final List<RoleId> roles;
-  final double room;
 
   /// Each card's size at this phone's text size.
   List<Size> _sizes(BuildContext context) {
@@ -419,16 +418,16 @@ class _MiddleCards extends StatelessWidget {
         for (final faces in [story.dealt, ...story.steps.map((s) => s.after)])
           if (i < faces.centre.length) faces.centre[i].strip,
     ];
-    final wide = [
+    return [
       for (var i = 0; i < roles.length; i++)
-        held(i)
-                .map((r) => _textWidth(context, r.displayName, type.tag))
-                .fold(_middleLeast - _middleRoom, math.max) +
-            _middleRoom,
+        Size(
+          held(i)
+                  .map((r) => _textWidth(context, r.displayName, type.tag))
+                  .fold(_middleLeast - _middleRoom, math.max) +
+              _middleRoom,
+          height,
+        ),
     ];
-    final free = room - _middleApart * (wide.length - 1);
-    final fit = math.min(1.0, free / wide.fold(0.0, (a, w) => a + w));
-    return [for (final w in wide) Size(w * fit, height)];
   }
 
   double widthIn(BuildContext context) {
