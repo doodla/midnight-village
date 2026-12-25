@@ -402,7 +402,7 @@ class _Layer extends StatelessWidget {
           onPointerDown: onTouch == null
               ? null
               : (down) => FootGuard.dropped(down) ? null : onTouch!(),
-          onPointerUp: (_) => foot.lifted(),
+          onPointerUp: foot.lifted,
           child: FadeTransition(
             opacity: ink,
             alwaysIncludeSemantics: true,
