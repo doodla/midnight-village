@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../copy/copy.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../models/role.dart';
 import '../skin/dress.dart';
@@ -203,15 +204,9 @@ class _Rail {
   static _Rail of(BuildContext context) {
     final skin = context.skin;
     final parts = skin.parts;
-    final words = TextPainter(
-      text: TextSpan(text: '${NightCopy.you}', style: skin.typography.tag),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
+    final words = SetWords.of(context, NightCopy.you, skin.typography.tag);
     final ring = parts.railHalo + skin.shape.selectedRing;
     final tagRoom = ring + words.height + parts.backingBleed.dy;
-    words.dispose();
     return _Rail(column: parts.railFace + 2 * ring, tagRoom: tagRoom);
   }
 }
