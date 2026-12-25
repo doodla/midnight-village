@@ -148,7 +148,8 @@ class AMissingOrDoubtfulCheck(ARound):
         merge = self.one()
         for run in self.ran("b1"):
             job = self.github.jobs[run["id"]].pop(0)
-            self.closed(merge, job["name"])
+            others = self.github.jobs[run["id"]]
+            self.closed(merge, job["name"] if others else "GitHub lists no job")
             for ended in ("failure", "skipped", "neutral", "cancelled", None):
                 self.github.jobs[run["id"]].append({**job, "conclusion": ended})
                 self.closed(merge, job["name"])
@@ -243,21 +244,114 @@ class AfterASkippedRound(ARound):
 
 
 class ASkippedRoundIsNoPass(ARound):
-    def test_it_is_told_by_every_job_of_the_round(self):
+    def test_it_is_told_by_the_jobs_that_check_whatever_the_first_one_says(self):
         first, real = f"Backend {live_proof.FIRST_JOB}", "Backend Checks"
         for ended, others, told in (
             ("success", ["skipped", "skipped"], True),
             ("success", ["skipped", "success"], False),
             ("success", ["skipped", "failure"], False),
             ("success", ["skipped", None], False),
-            ("success", [], False),
-            ("skipped", ["skipped", "skipped"], False),
-            ("failure", ["skipped", "skipped"], False),
+            ("failure", ["success", "success"], False),
+            ("skipped", ["success", "success"], False),
+            ("skipped", ["skipped", "skipped"], True),
+            ("failure", ["skipped", "skipped"], True),  # it said yes, and then broke
         ):
             with self.subTest(ended, others=others):
                 jobs: list[dict] = [{"name": first, "conclusion": ended}]
                 jobs += [{"name": real, "conclusion": other} for other in others]
                 self.assertIs(live_proof.skipped(jobs), told)
+        for jobs in ([], [{"name": first, "conclusion": "success"}]):
+            with self.assertRaises(live_proof.Doubt):
+                live_proof.skipped(jobs)
+
+    def proof(self) -> live_proof.Proof:
+        return live_proof.Proof(promote_live.git, self.github, NAME, self.required)
+
+    def test_a_red_round_is_not_closed_by_a_skipped_one_whose_first_job_broke(self):
+        """GitHub calls that run a success too: the first job's own trouble is let pass."""
+        for number, name in enumerate(main_red.ROUNDS):
+            with self.subTest(name):
+                self.setUp()
+                self.github.check(self.one(1), "push", "main")[number].update(
+                    conclusion="failure"
+                )
+                newer = self.one(2)
+                skip = self.github.skipped_round(newer)[number]
+                self.github.jobs[skip["id"]][0]["conclusion"] = "failure"
+                issue = ["open"]
+                self.watch(issue, skip, name)
+                self.assertEqual(issue, ["open"])
+                self.checkout()
+                with self.assertRaisesRegex(live_proof.Doubt, "main is red"):
+                    self.proof().main_is_not_red(newer)
+
+    def test_a_round_github_lists_no_job_of_is_a_doubt_and_not_remembered(self):
+        merge = self.one()
+        skip = self.github.skipped_round(merge)[1]
+        kept, self.github.jobs[skip["id"]] = self.github.jobs[skip["id"]], []
+        issue, proof = ["open"], self.proof()
+        self.checkout()
+        self.watch(issue, skip, "Flutter Tests")
+        self.assertEqual(issue, ["open"])
+        with self.assertRaises(live_proof.Doubt):
+            proof.main_is_not_red(merge)
+        self.github.jobs[skip["id"]] = kept
+        proof.main_is_not_red(merge)
+        self.watch(issue, skip, "Flutter Tests")
+        self.assertEqual(issue, [])
+
+    def test_only_what_an_ended_attempt_said_is_remembered(self):
+        merge = self.one()
+        run = self.github.check(merge, "push", "main")[1]
+        proof, right = self.proof(), self.github.jobs[run["id"]]
+        now = [{**right[0], "conclusion": None}]
+        for change, jobs in (
+            ({"status": "in_progress"}, right),  # more of them may come
+            ({"status": "completed"}, now),
+            ({"run_attempt": 1}, right),
+            ({"run_attempt": 2}, now),
+        ):
+            run.update(change)
+            self.github.jobs[run["id"]] = jobs
+            self.assertEqual(proof.jobs_of(run), jobs, change)
+
+    def test_a_green_round_under_24_skipped_ones_still_closes_the_issue(self):
+        """As many as main skips before a round runs in full."""
+        merge = self.one()
+        for _ in range(live_proof.ROUND_DUE_AFTER - 1):
+            skip = self.github.skipped_round(merge)[1]
+        issue = ["open"]
+        self.watch(issue, skip, "Flutter Tests")
+        self.assertEqual(issue, [])
+
+    def test_beside_a_release_that_stepped_aside_the_newest_of_each_decides(self):
+        """Both end green and prove nothing: the issue neither closes on them nor stays."""
+        older = self.one(1)
+        red = self.github.check(older, "push", "main")[1]
+        red.update(conclusion="failure")
+        issue: list[str] = []
+        self.watch(issue, red, "Flutter Tests")
+        refused = self.github.live_check(older, "failure", tried="skipped")
+        self.watch(issue, refused, main_red.LIVE)
+        middle, newest = self.one(2), self.one(3)
+        rounds = self.github.skipped_round(middle)
+        aside = self.github.live_check(middle, tried="skipped")
+        rounds += self.github.skipped_round(newest)
+        last = self.github.live_check(newest, None, tried=None)
+        last.update(status="pending")
+        for run in (*rounds, aside):
+            self.watch(issue, run, "Flutter Tests" if run in rounds else main_red.LIVE)
+            self.assertEqual(issue, ["open"], run["name"])
+        full = self.github.check(newest, "push", "main")[1]
+        self.watch(issue, full, "Flutter Tests")
+        self.assertEqual(issue, ["open"], "the newest release has not ended")
+        last.update(status="completed", conclusion="cancelled")
+        self.watch(issue, last, main_red.LIVE)
+        self.watch(issue, aside, main_red.LIVE)
+        self.assertEqual(issue, ["open"], "nobody released what it carried")
+        last.update(conclusion="success", run_attempt=2)
+        self.watch(issue, last, main_red.LIVE)
+        self.assertEqual(issue, [])
 
     def test_only_main_skips_a_round_a_pull_request_that_did_proves_nothing(self):
         merge = self.one()
@@ -348,6 +442,7 @@ class ASkippedRoundIsNoPass(ARound):
                         [
                             {
                                 "databaseId": r["id"],
+                                "url": r["html_url"],
                                 "conclusion": r["conclusion"] or "",
                                 "status": r["status"],
                                 "event": r["event"],
@@ -457,7 +552,7 @@ class TheReleaseWaitsForRealChecks(ARound):
             with self.subTest(answers), self.assertRaises(promote_live.Refused) as no:
                 self.wait(merge, *answers)
             for word in (
-                "nothing failed",
+                "could not be confirmed now: ",
                 '"Backend Tests"',
                 '"Flutter Tests"',
                 '"Re-run all jobs"',
@@ -480,6 +575,16 @@ class TheReleaseWaitsForRealChecks(ARound):
             60: lambda: [run.update(status="completed") for run in round_]
         }
         self.assertEqual(self.wait(merge, False, True, after=done), 2)
+
+    def test_a_failed_check_among_skipped_ones_is_a_red_main(self):
+        merge = self.one()
+        round_ = self.github.skipped_round(merge)[1]
+        self.github.jobs[round_["id"]] = [
+            {"name": name, "conclusion": "skipped"} for name in self.required
+        ]
+        self.github.jobs[round_["id"]][0]["conclusion"] = "failure"
+        with self.assertRaisesRegex(promote_live.Refused, "main is red"):
+            self.wait(merge)
 
     def test_a_check_that_really_failed_is_not_asked_about_again(self):
         merge = self.one()

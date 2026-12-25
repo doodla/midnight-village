@@ -216,6 +216,14 @@ class Groups(ReleaseRepo):
         run.update(status="completed", conclusion="failure")
         release.finish(["1"], say=self.said.append)  # one that may mend a red main
 
+    def test_the_time_left_is_told_by_the_rounds_that_really_ran(self):
+        self.pull(1, {"backend/apps/a.py": "2\n"})
+        for _ in range(3):
+            for skip in self.github.skipped_round(self.first)[:2]:
+                skip["updated_at"] = "2026-01-01T00:01:00Z"
+        self.running(3, "flutter-tests.yml")
+        self.refuses("about 7 min left", "1", step=release.finish)
+
     def test_a_release_waits_for_the_live_check_only_after_too_many_without_one(self):
         most = mock.patch.object(release, "AT_MOST", 2)
         most.start()

@@ -112,7 +112,8 @@ class TheShortWay(ReleaseRepo):
         for run in self.runs(pull["head"]["sha"]):
             for job in self.required_of(run["id"]):
                 self.github.jobs[run["id"]].remove(job)
-                self.doubt(merge, job["name"])
+                others = self.github.jobs[run["id"]]
+                self.doubt(merge, job["name"] if others else "GitHub lists no job")
                 self.github.jobs[run["id"]].append(job)
 
     def test_only_this_repositorys_own_first_finished_runs_count(self):

@@ -121,10 +121,11 @@ def fetch_json(url: str, headers: dict[str, str]) -> tuple[int, object]:
     """(status, parsed JSON or None) of a GET; no answer at all is status 0."""
     req = urllib.request.Request(url, headers={"Accept": "application/json", **headers})
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            status, raw = resp.status, resp.read()
-    except urllib.error.HTTPError as e:
-        status, raw = e.code, e.read()
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                status, raw = resp.status, resp.read()
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read()  # can be cut off like any other
     except urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException:
         return 0, None
     try:
@@ -350,17 +351,15 @@ def short_way(
     sha: str, plans: dict, say=print, asked: Proof | None = None
 ) -> bool | None:
     """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
+    asked = asked or proof()
     try:
-        asked = asked or proof()
         how = asked.prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
-    except NotYet as doubt:
-        say(f"the short way is not open yet: {doubt}. Waiting for main's checks.")
-        return None
-    except Doubt as doubt:
-        say(f"not the short way: {doubt}. Waiting for main's checks.")
-        return False
-    except UNKNOWN_SHAPE as error:
-        say(f"not the short way: {error!r}. Waiting for main's checks.")
+    except (Doubt, *UNKNOWN_SHAPE) as why:
+        asked.doubt = str(why) if isinstance(why, Doubt) else repr(why)
+        if isinstance(why, NotYet):
+            say(f"the short way is not open yet: {why}. Waiting for main's checks.")
+            return None
+        say(f"not the short way: {asked.doubt}. Waiting for main's checks.")
         return False
     say(
         f"the short way: all {len(required_checks())} required checks already passed on"
@@ -370,8 +369,9 @@ def short_way(
     return True
 
 
-def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
-    """Until main's checks passed on `sha`, or `proved()` is True (None: ask again)."""
+def wait_for_checks(sha: str, seconds: int, say=print, proved=None, why=str) -> None:
+    """Until main's checks passed on `sha`, or `proved()` is True (None: ask again); `why()`
+    is the proof's last doubt."""
     required = required_checks()
     deadline = clock() + seconds
     asks, doubts = 0, 0
@@ -387,7 +387,7 @@ def wait_for_checks(sha: str, seconds: int, say=print, proved=None) -> None:
             # a newer merge cut these off (they read as failed): its own run releases both
             waiting = failed
         elif failed and failed == skips:
-            raise Refused(fix_a_skipped_round(sha))
+            raise Refused(fix_a_skipped_round(sha, why()))
         elif failed:
             raise Refused(
                 f"main is red at {sha[:10]}: {', '.join(failed)}. Nothing moved, so players"
@@ -539,7 +539,7 @@ def promote(
     else:
         asked = proof()  # one for the whole wait: it remembers the rounds that ended
         ask = (lambda: short_way(head, plans, asked=asked)) if may_be_short else None
-        wait_for_checks(head, checks_wait, proved=ask)
+        wait_for_checks(head, checks_wait, proved=ask, why=lambda: asked.doubt)
     try:
         words = carried_words(moving, list(plans.values()), head)
     except Refused as why:  # by hand with skip_waits and no token: a note stops nothing

@@ -65,14 +65,16 @@ def step_aside(newer: str, left: str = "nothing moved here") -> int:
     return 0
 
 
-def fix_a_skipped_round(sha: str) -> str:
-    """Main skipped its checks on a proof that can no longer be read: what to do about it."""
+def fix_a_skipped_round(sha: str, doubt: str) -> str:
+    """Main skipped its checks on a proof that does not hold now: what to do about it. Not
+    that main is green: an older round may be red under the skipped one."""
     return (
         f"main's checks of {sha[:10]} were skipped because the same files had already passed,"
-        " and that could not be confirmed now. Main is not red: nothing failed. Nothing moved,"
-        " so players keep the last green build. To put it live, open Actions on GitHub:"
+        f" and that could not be confirmed now: {doubt}. Nothing moved, so players keep the"
+        " last green build. To put it live, open Actions on GitHub:"
         f'\n  1. "Backend Tests", the run of {sha[:10]}: "Re-run all jobs"'
         f'\n  2. "Flutter Tests", the run of {sha[:10]}: "Re-run all jobs"'
-        f'\n  3. when both are green, "Deployed Check", the run of {sha[:10]}: "Re-run all jobs"'
+        '\n  3. when both are green, the newest "Deployed Check", the top one of its list'
+        ' (an older one steps aside): "Re-run all jobs"'
         "\nThe next merge to main puts it live too."
     )

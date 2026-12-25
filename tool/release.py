@@ -43,11 +43,21 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
+from itertools import islice
 
 import promote_live
 import train
 from change_base import MAIN
-from live_proof import AT_MOST, LIVE_CHECK, MOVE_STEP, RELEASE, Doubt, NotYet, Proof
+from live_proof import (
+    AT_MOST,
+    LIVE_CHECK,
+    MOVE_STEP,
+    RELEASE,
+    Doubt,
+    NotYet,
+    Proof,
+    skipped,
+)
 
 REPO = "doodla/midnight-village"
 MOST = 4
@@ -221,6 +231,23 @@ def moved(proved: Proof, run: dict) -> bool:
     return any(s["name"] == MOVE_STEP and s["status"] == "completed" for s in steps)
 
 
+def usual(proved: Proof, runs: list[dict]) -> float:
+    """How long such a run takes, by the newest few that passed and were not skipped; ten
+    minutes when nobody can say: a guess stops no merge."""
+    try:
+        ran = (
+            r
+            for r in runs
+            if r["conclusion"] == "success" and not skipped(proved.jobs_of(r))
+        )
+        return statistics.median(
+            seconds(r["updated_at"]) - seconds(r["run_started_at"])
+            for r in islice(ran, 5)
+        )
+    except Doubt, statistics.StatisticsError:
+        return 600
+
+
 def in_the_way(proved: Proof) -> list[str]:
     """Main's own runs a merge now would cut off late: whose, and about how long is left."""
     found = []
@@ -232,11 +259,6 @@ def in_the_way(proved: Proof) -> list[str]:
         begun = {r["head_sha"] for r in runs if r["event"] == "push"}
         if clock() - int(merged) <= STARTING and tip not in begun:
             found.append(f"{name} of {tip[:10]}: about to begin")
-        took = [
-            seconds(r["updated_at"]) - seconds(r["run_started_at"])
-            for r in runs
-            if r["conclusion"] == "success"
-        ]
         for run in runs:
             age = clock() - seconds(run["run_started_at"])
             # a pull request from main, or a copy's main, is not main's own run
@@ -248,7 +270,7 @@ def in_the_way(proved: Proof) -> list[str]:
                 continue
             if path == LIVE_CHECK and not must_try and moved(proved, run):
                 continue
-            left = (statistics.median(took) if took else 600) - age
+            left = usual(proved, runs) - age
             found.append(
                 f"{run['name']} of {run['head_sha'][:10]} ({run['display_title']}):"
                 + (

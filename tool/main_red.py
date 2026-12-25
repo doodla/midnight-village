@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 import promote_live
-from live_proof import skipped
+from live_proof import Doubt, skipped
 
 TITLE = "main is red"
 WATCHED = (
@@ -129,15 +129,19 @@ def newest_passed(workflow: str) -> bool:
     # the next try of the live game may be ten changes away, so one by hand that did not pass
     # counts, and so does one that waits or was cancelled: the run it overtook ends green
     # without a try
-    own = next(
-        (
-            r
-            for r in runs
-            if (r["event"] in started and not was_skipped(workflow, r))
-            or (workflow == LIVE and r["conclusion"] != "success")
-        ),
-        None,
-    )
+    try:
+        own = next(
+            (
+                r
+                for r in runs
+                if (r["event"] in started and not was_skipped(workflow, r))
+                or (workflow == LIVE and r["conclusion"] != "success")
+            ),
+            None,
+        )
+    except Doubt as doubt:
+        print(f"{workflow}: {doubt}; the next run on main asks again")
+        return False
     if own is None:
         return not any(r["event"] in started for r in runs)
     return (own["status"], own["conclusion"]) == ("completed", "success")

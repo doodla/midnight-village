@@ -100,11 +100,15 @@ def _text(row: object, *path: str) -> str:
 
 
 def skipped(jobs: list[dict]) -> bool:
-    """A round main skipped: its first job said yes and nothing else ran. Told by every job:
-    GitHub never fills in the name of a skipped matrix job."""
-    first = [j for j in jobs if _text(j, "name").endswith(FIRST_JOB)]
-    rest = {j.get("conclusion") for j in jobs if j not in first}
-    return [j.get("conclusion") for j in first] == ["success"] and rest == {"skipped"}
+    """A round main skipped: no job but the first ran. Not told by the first, which may say
+    yes and then break (the round ends green all the same), nor by the checks' names: GitHub
+    never fills in the name of a skipped matrix job."""
+    rest = [
+        j.get("conclusion") for j in jobs if not _text(j, "name").endswith(FIRST_JOB)
+    ]
+    if not rest:
+        raise Doubt("GitHub lists no check of a round")
+    return set(rest) == {"skipped"}
 
 
 class Proof:
@@ -114,6 +118,7 @@ class Proof:
         self.git, self.api, self.repo = git, api, repo
         self.required = required
         self.jobs: dict[tuple, list[dict]] = {}  # of the runs that ended
+        self.doubt = "nobody asked again"  # the last one, for who must act on it
 
     # ---- git ----
 
@@ -216,8 +221,11 @@ class Proof:
         if this in self.jobs:
             return self.jobs[this]
         jobs = _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
-        if run.get("status") == "completed" and all(j.get("conclusion") for j in jobs):
-            self.jobs[this] = jobs
+        if run.get("status") == "completed":
+            if not jobs:
+                raise Doubt(f"GitHub lists no job of run {run['id']}")
+            if all(j.get("conclusion") for j in jobs):
+                self.jobs[this] = jobs
         return jobs
 
     def green(self, commit: str, event: str, branch: str, first_try: bool) -> list[str]:

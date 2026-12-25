@@ -105,10 +105,11 @@ A hand-over waits for GitHub's tests the same way (`tool/handover_github.py`).
 
 ## Adding a check
 
-A check every agent runs into costs every agent, so a new one is accepted only when it:
+A new check is accepted only when it:
 1. tests the promise, not the shape of the last bug;
 2. was seen to fail on the mistake it is for, put back by hand; a privacy or live-data test also gets a
-   recorded break ("Recorded breaks");
+   recorded break ("Recorded breaks"); one that claims to catch a kind of fault is judged by a
+   blind count, on faults its writer never saw;
 3. prints `file:line: what is wrong. Fix: <command or edit>`;
 4. takes its cases from a registry or the code where one exists, not a list kept by hand;
 5. has no allowlist kept by hand that can grow.

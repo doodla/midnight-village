@@ -383,6 +383,43 @@ class Release(ReleaseRepo):
         # what the step after it reads the builds of: both, moved now or before
         self.assertIn(f"server={newest}\napp={self.first}\n", self.output.read_text())
 
+    def test_the_newest_carries_what_a_skipped_round_and_an_overtaken_release_left(
+        self,
+    ):
+        older = self.merged()
+        self.github.skipped_round(older)
+        newer = self.overtaken_by(older)
+        code, said = self.release()
+        self.assertEqual((code, "OVERTAKEN" in said), (0, True), said)
+        aside = next(r for r in self.github.runs if r["id"] == newer["id"] - 1)
+        aside.update(status="completed", conclusion="success")
+        self.github.jobs[aside["id"]][1]["conclusion"] = "skipped"
+        newest = self.squash(self.pull(2, {"frontend/lib/a.dart": "2\n"}))
+        self.github.skipped_round(newest)
+        newer.update(head_sha=newest, status="in_progress")
+        os.environ["GITHUB_RUN_ID"] = str(newer["id"])
+        code, said = self.release()
+        self.assertEqual((code, self.now), (0, 0.0), said)
+        for side in ("live-server", "live-app"):
+            self.assertEqual(promote_live.remote_head(side), newest)
+        for number in (1, 2):
+            self.assertIn(f"(#{number})", said)
+
+    def test_a_skipped_round_it_cannot_trust_is_refused_with_the_doubt_itself(self):
+        """Main can be red under a skipped round: it must not say that it is not."""
+        older = self.merged()
+        self.github.check(older, "push", "main")[1].update(conclusion="failure")
+        newer = self.squash(self.pull(2, {"backend/apps/b.py": "2\n"}))
+        self.github.skipped_round(newer)
+        code, said = self.release()
+        refusal = said.split("REFUSED: ")[1]
+        self.assertEqual(code, 1, said)
+        self.assertIn(
+            f"main is red ({FILES[1]} ended failure on {older[:10]})", refusal
+        )
+        self.assertNotIn("not red", refusal)
+        self.assertIn('the newest "Deployed Check"', refusal)
+
     def test_it_asks_again_when_main_was_still_checking_what_is_live(self):
         mine = [r for r in self.github.runs if r["path"] in FILES]
         mine[0].update(status="in_progress", conclusion=None)

@@ -1429,7 +1429,8 @@ class WorkflowMainIsRed(unittest.TestCase):
             {"status": "completed", "conclusion": "success", "event": "push"},
         ]
         runs[1].update(databaseId=1)
-        self.tool.gh = lambda *a: json.dumps({"jobs": []} if a[1] == "view" else runs)
+        seen = {"jobs": [{"name": "Widget Tests", "conclusion": "success"}]}
+        self.tool.gh = lambda *a: json.dumps(seen if a[1] == "view" else runs)
         self.assertFalse(self.tool.newest_passed("Deployed Check"))
         self.assertTrue(self.tool.newest_passed("Flutter Tests"))
         runs[0].update(conclusion="cancelled", attempt=2)  # the red one, run again

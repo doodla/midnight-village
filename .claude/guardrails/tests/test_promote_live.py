@@ -19,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
+from email.message import Message
 from pathlib import Path
 from unittest import mock
 
@@ -400,11 +402,27 @@ class PromoteLive(unittest.TestCase):
             head = self.merge({"backend/apps/a.py": f"{answers}"})
             self.assertEqual(self.run_it()["server"], head)
 
+    def test_a_no_is_taken_at_once_and_trouble_asked_three_times(self):
+        self.run_it()
+        for status, times in ((404, 1), (422, 1), (403, 3), (429, 3), (500, 3), (0, 3)):
+            asked = []
+            self.promote.fetch_json = lambda *a, s=status, to=asked: (
+                to.append(a) or (s, None)
+            )
+            self.assertEqual(self.promote.ask_github("x"), (status, None))
+            self.assertEqual(len(asked), times, status)
+
     def test_an_answer_cut_off_midway_is_no_answer(self):
         with mock.patch("urllib.request.urlopen") as asked:
             opened = asked.return_value.__enter__.return_value
             opened.read.side_effect = http.client.IncompleteRead(b"{")
             self.assertEqual(load(self.root).fetch_json("https://x", {}), (0, None))
+        for trouble in (http.client.IncompleteRead(b"{"), TimeoutError(), OSError()):
+            body = mock.Mock(**{"read.side_effect": trouble})
+            error = urllib.error.HTTPError("https://x", 502, "bad", Message(), body)
+            with mock.patch("urllib.request.urlopen", side_effect=error):
+                got = load(self.root).fetch_json("https://x", {})
+            self.assertEqual(got, (0, None), trouble)
 
     def test_by_hand_without_a_token_the_note_stops_nothing(self):
         self.run_it()
