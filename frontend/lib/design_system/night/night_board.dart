@@ -10,6 +10,7 @@ import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
 import '../faces/reading_time.dart';
+import '../feel/foot_guard.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';

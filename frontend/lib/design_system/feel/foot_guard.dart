@@ -35,6 +35,10 @@ import '../layout/space.dart';
 /// its lift, wherever on that screen it was ([gone]). Only a press: a hold
 /// that has the finger keeps it, and so does a sheet over both screens.
 ///
+/// A turn that opens ([turned]) is no new screen, or not only one: a card it
+/// would tick takes no tap that lands within [Motion.turnWakes] of the first
+/// frame that shows the turn, nor one from before it ([ButtonMark.turn]).
+///
 /// Told of a new screen by `SceneSwitcher`, asked by the foot itself where a
 /// finger lands: nothing is rebuilt or drawn for it. A screen reader and the
 /// keyboard aim at a named button, never at a place: they are not held back.
@@ -148,12 +152,43 @@ class FootGuard with WidgetsBindingObserver {
   void _shown(int arrival) {
     if (arrival != _arrivals) return;
     _seen = _start();
-    _frame = PlatformDispatcher.instance.frameData.frameNumber;
+    _turn = Duration.zero;
+    _frame = _turnFrame = PlatformDispatcher.instance.frameData.frameNumber;
+  }
+
+  /// The turns opened here, when on [_seen] the last was first shown (null:
+  /// not yet), and that frame's way to the glass.
+  var _turns = 0;
+  Duration? _turn;
+  int? _turnFrame;
+  var _turnGlass = Duration.zero;
+
+  /// The board shows another turn from the frame being built.
+  void turned() {
+    final turn = ++_turns;
+    _turn = null;
+    _turnGlass = Duration.zero;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      // With a screen on its way in, it is seen when that is ([_shown]).
+      if (turn != _turns || (_seen == null && _sleeps != null)) return;
+      _turn = (_seen ??= _start()).elapsed;
+      _turnFrame = PlatformDispatcher.instance.frameData.frameNumber;
+    });
+  }
+
+  /// Whether a finger landing now was on its way before the turn was there.
+  bool get turning {
+    final turn = _turn;
+    final seen = _seen;
+    if (_turns == 0) return false;
+    if (turn == null || seen == null) return true;
+    return seen.elapsed - turn - _turnGlass - _Fingers.late < Motion.turnWakes;
   }
 
   void _drawn(List<FrameTiming> frames) {
     for (final frame in frames) {
       if (frame.frameNumber == _frame) _glass = frame.toGlass;
+      if (frame.frameNumber == _turnFrame) _turnGlass = frame.toGlass;
     }
   }
 
@@ -256,22 +291,27 @@ class LetGo extends BoxHitTestEntry {
 /// to the last screen's foot ([FootGuard.lastFoot]) presses nothing in
 /// [child]. Only its tap is taken from it: what lies round the button (a hold,
 /// a scroll) has the finger as ever.
+///
+/// [turn]: round a card, for the other reason a tap is let go ([FootGuard.turned]).
+/// A finger already down as the turn opens loses its tap as it lifts.
 class ButtonMark extends SingleChildRenderObjectWidget {
   const ButtonMark({
     super.key,
     required this.guard,
     required this.takes,
+    this.turn = false,
     super.child,
   });
 
   final FootGuard? guard;
+  final bool turn;
 
   /// It is a button a tap presses now.
   final bool takes;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderButtonMark(guard)..takes = takes;
+      _RenderButtonMark(guard, turn: turn)..takes = takes;
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -279,21 +319,26 @@ class ButtonMark extends SingleChildRenderObjectWidget {
 }
 
 class _RenderButtonMark extends RenderProxyBox {
-  _RenderButtonMark(this._guard);
+  _RenderButtonMark(this._guard, {required this.turn});
 
   final FootGuard? _guard;
+  final bool turn;
   var takes = false;
 
   /// Takes the tap, so that nothing round the button hears one either.
-  late final _nothing = TapGestureRecognizer(debugOwner: this)..onTap = () {};
+  late final _nothing = _Nothing(debugOwner: this)..onTap = () {};
+
+  /// The fingers down here, each with the turn it landed in.
+  final _landed = <int, int>{};
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     final guard = _guard;
     if (!takes ||
         guard == null ||
-        !guard.asleep ||
-        !guard.lastFoot(localToGlobal(position))) {
+        !(turn
+            ? guard.turning
+            : guard.asleep && guard.lastFoot(localToGlobal(position)))) {
       return super.hitTest(result, position: position);
     }
     if (!super.hitTest(BoxHitTestResult(), position: position)) return false;
@@ -303,7 +348,16 @@ class _RenderButtonMark extends RenderProxyBox {
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (entry is LetGo && event is PointerDownEvent) _nothing.addPointer(event);
+    final guard = _guard;
+    if (event is PointerDownEvent &&
+        (entry is LetGo || turn && guard != null)) {
+      _nothing.addPointer(event);
+      if (entry is! LetGo) _landed[event.pointer] = guard!._turns;
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      final landed = _landed.remove(event.pointer);
+      // The lift is heard here before any tap: this one's is taken.
+      if (takes && landed != null && landed != guard!._turns) _nothing.take();
+    }
   }
 
   @override
@@ -311,4 +365,11 @@ class _RenderButtonMark extends RenderProxyBox {
     _nothing.dispose();
     super.dispose();
   }
+}
+
+/// A tap that does nothing, and can take the finger's from who would have it.
+class _Nothing extends TapGestureRecognizer {
+  _Nothing({super.debugOwner});
+
+  void take() => resolve(GestureDisposition.accepted);
 }

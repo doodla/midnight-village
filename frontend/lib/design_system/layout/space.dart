@@ -334,6 +334,11 @@ abstract final class Motion {
   /// Nothing waits for it.
   static const footWakes = Duration(milliseconds: 500);
 
+  /// How long a turn that opens ticks no card for a tap (`FootGuard`): the
+  /// finger was on its way before there was a card to choose. Nothing waits
+  /// for it, and nothing looks shut.
+  static const turnWakes = Duration(milliseconds: 300);
+
   /// The talk's board stands from here as one piece over [boardStand], in
   /// front of the resting sun; its cards stand on it from [dawnCards], its
   /// header from [dawnHeader]; each over [cardStand].
