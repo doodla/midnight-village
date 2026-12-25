@@ -34,8 +34,8 @@ table its first row opens the table's code, for a friend who comes late.
 - **The screen under it is not drawn while the page is all there** (`UnderPage`, round `TableShell`), but goes on: one clock is on the phone,
   and both are as the page fades.
 - **No face is up under it** (`PageOver`, beside `FacesUp`), for the phone is held out to somebody else as it closes: a night result
-  that comes meanwhile, or lay under the sheet when the page opened, waits behind "You", as after the background. Under the sheet
-  alone a result stays up.
+  that comes meanwhile, or lay under the sheet when the page opened, waits behind "You", as after the background; the night's card
+  over the morning goes into My night, not sent as seen. Under the sheet alone either stays up.
 - **It asks for nothing and arms nothing**, also at 0: left open for hours it is as quiet as the screen under it.
 - **What lies under the open sheet is out of reach** for a finger and a screen reader. The sweep's rules leave it out by `FootTaken`
   (`inFront`, `frontend/test/helpers/in_front.dart`), and `underSettingsProblems` there holds that it really is.

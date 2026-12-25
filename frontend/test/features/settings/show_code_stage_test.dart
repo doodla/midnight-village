@@ -5,10 +5,13 @@ import 'package:midnight_village/design_system/faces/held_face.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/sealed_note.dart';
 import 'package:midnight_village/design_system/primitives/setting_row.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart'
     show AppScreen;
+import 'package:midnight_village/features/game/presentation/shell/talk_square.dart'
+    show MyNightPanel;
 import 'package:midnight_village/features/lobby/presentation/show_code_page.dart';
 import 'package:midnight_village/features/settings/presentation/settings_opener.dart';
 import 'package:midnight_village/features/settings/presentation/settings_sheet.dart';
@@ -124,6 +127,74 @@ Future<void> _closesOnTheResultHidden(
   await finger.up();
   await _pass(tester, 300);
   expect(_face, findsNothing);
+}
+
+/// The day comes to a phone: its own talk, then everybody's.
+void _dawn(ShellSetup s, String talk) {
+  final me = recordedMe(talk);
+  s
+    ..answerMe(me)
+    ..ws.addServerEvent(GameEvents.ownView(me))
+    ..ws.addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+}
+
+final _note = find.byType(SealedNote);
+
+/// The page closed over the morning: no face from its first frame out until
+/// long after the day stands, nothing sent as seen; then the night is in My
+/// night, and is seen as it is held.
+Future<void> _closesOnTheMorning(
+  WidgetTester tester,
+  ShellSetup s,
+  String night, {
+  void Function()? asItGoes,
+}) async {
+  await pressLikeAFinger(
+    tester,
+    find.descendant(of: _page, matching: find.byType(PrimaryButton)),
+  );
+  await tester.pump(const Duration(milliseconds: 10));
+  expect(_page, findsOneWidget);
+  asItGoes?.call();
+  for (var i = 0; i < 250; i++) {
+    expect(_face, findsNothing, reason: 'frame $i from Close');
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  expect(_page, findsNothing);
+  expect(s.screenOn(tester), AppScreen.talk);
+  expect((tester.widget(_note) as SealedNote).open, isFalse);
+  expect(s.posts('/night-results/seen/'), 0);
+  final finger = await holdDown(tester, _note);
+  expect(
+    find.descendant(
+      of: find.byType(MyNightPanel),
+      matching: find.textContaining(night),
+    ),
+    findsWidgets,
+  );
+  expect(s.posts('/night-results/seen/'), 1);
+  await finger.up();
+  await _pass(tester, 300);
+}
+
+/// A phone in the night, [cues] learned.
+Future<ShellSetup> _night(
+  WidgetTester tester,
+  String sample, {
+  Set<Cue>? cues,
+}) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final s = await ShellSetup.pump(
+    tester,
+    recordedMe(sample),
+    learned: cues ?? {...Cue.values},
+    appRoutes: true,
+    before: (s) => s.answerNightResultsSeen(),
+  );
+  await s.settle(tester);
+  return s;
 }
 
 void main() {
@@ -262,6 +333,108 @@ void main() {
     expect(_page, findsOneWidget);
     expect(_face, findsNothing);
     await _closesOnTheResultHidden(tester, s);
+    await s.close(tester);
+  });
+
+  group('the day comes under the page: no card is face up as it closes, the '
+      'night is in My night, unread', () {
+    const insomniac = 'me_choose_prompt_insomniac';
+    const wakesTo = 'me_discussion_choose_insomniac';
+
+    for (final open in [3000, 60000]) {
+      testWidgets('the Insomniac, closed $open ms later', (tester) async {
+        final s = await _night(tester, insomniac);
+        await _open(tester);
+        _dawn(s, wakesTo);
+        await _pass(tester, open);
+        await _closesOnTheMorning(tester, s, 'Insomniac');
+        await s.close(tester);
+      });
+
+      testWidgets('the Seer who picked and never chose, closed $open ms '
+          'later', (tester) async {
+        final s = await _night(tester, 'me_choose_prompt_seer');
+        await pressLikeAFinger(tester, find.text('Cleo').last);
+        await _pass(tester, 300);
+        await _open(tester);
+        _dawn(s, 'me_discussion_choose_seer');
+        await _pass(tester, open);
+        await _closesOnTheMorning(tester, s, 'Cleo');
+        await s.close(tester);
+      });
+    }
+
+    testWidgets('the Seer who chose, her answer coming with the day', (
+      tester,
+    ) async {
+      final (s, answer) = await _looking(tester);
+      await _open(tester);
+      answer();
+      _dawn(s, 'me_discussion_choose_seer');
+      await _pass(tester, 3000);
+      await _closesOnTheMorning(tester, s, 'Cleo');
+      await s.close(tester);
+    });
+
+    testWidgets('the day comes while the page goes out', (tester) async {
+      final s = await _night(tester, insomniac);
+      await _open(tester);
+      await _closesOnTheMorning(
+        tester,
+        s,
+        'Insomniac',
+        asItGoes: () => _dawn(s, wakesTo),
+      );
+      await s.close(tester);
+    });
+
+    testWidgets('a card already over the talk goes as the page opens', (
+      tester,
+    ) async {
+      final s = await _night(tester, insomniac);
+      _dawn(s, wakesTo);
+      await _pass(tester, 6000);
+      expect(_face, findsOneWidget);
+      await _open(tester);
+      expect(_face, findsNothing);
+      await _closesOnTheMorning(tester, s, 'Insomniac');
+      await s.close(tester);
+    });
+
+    testWidgets('My night stirs once the page is gone where it was never '
+        'opened, with a card and without one', (tester) async {
+      final note = find.byType(SealedNote, skipOffstage: false);
+      int stir() => (tester.widget(note) as SealedNote).stir;
+      for (final role in ['insomniac', 'villager']) {
+        final s = await _night(
+          tester,
+          'me_choose_prompt_$role',
+          cues: {...Cue.values}..remove(Cue.myNight),
+        );
+        await _open(tester);
+        _dawn(s, 'me_discussion_choose_$role');
+        await _pass(tester, 3000);
+        expect(stir(), 0, reason: role);
+        await tester.binding.handlePopRoute();
+        await _pass(tester, 600);
+        expect(_page, findsNothing);
+        expect(stir(), 1, reason: role);
+        await s.close(tester);
+      }
+    });
+  });
+
+  testWidgets('the day comes under the settings alone: the card is up as they '
+      'close', (tester) async {
+    final s = await _night(tester, 'me_choose_prompt_insomniac');
+    await pressLikeAFinger(tester, find.byType(SettingsOpener));
+    await _pass(tester, 600);
+    _dawn(s, 'me_discussion_choose_insomniac');
+    await _pass(tester, 3000);
+    await tester.binding.handlePopRoute();
+    await _pass(tester, 600);
+    expect(find.byType(SettingsSheet), findsNothing);
+    expect(_face, findsOneWidget);
     await s.close(tester);
   });
 

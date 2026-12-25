@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
 
+import '../../helpers/lib_scan.dart';
 import '../../helpers/pump_skinned.dart';
 
 // A page that is no route (`PageOver`) over a card held to be seen: what a
@@ -88,5 +89,25 @@ void main() {
     await tester.pump();
     expect(_face, findsNothing);
     expect(told.revealed, 0);
+  });
+
+  // "Am I covered?" has one answer: a route alone misses a page that is none.
+  test('no file that draws a HeldFace asks the route by itself', () {
+    final draws = [
+      for (final file in libFiles())
+        if (file.code.contains(RegExp(r'\bHeldFace\('))) file,
+    ];
+    expect(
+      draws.map((file) => file.path),
+      contains('lib/design_system/night/night_card.dart'),
+    );
+    expect(
+      [
+        for (final file in draws)
+          if (file.code.contains(RegExp(r'\bisCurrent\b'))) file.path,
+      ],
+      isEmpty,
+      reason: 'Fix: ask PageOver.covers(context).',
+    );
   });
 }

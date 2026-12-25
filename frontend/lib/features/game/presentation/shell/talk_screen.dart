@@ -14,6 +14,7 @@ import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_card.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/story_plan.dart';
+import '../../../../design_system/primitives/face_up.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -150,10 +151,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
-  /// How many times the flap has stirred: once as the talk opens while My
-  /// night was never opened. Never the night: a role that woke and one that
-  /// slept open alike.
-  late final _stirs = _learned || widget.card != null ? 0 : 1;
+  /// How many times the flap has stirred: once as the talk opens, or as what
+  /// lay over it goes, while My night was never opened. Never the night: a
+  /// role that woke and one that slept open alike.
+  var _stirs = 0;
+
+  /// No card showed where the night is kept.
+  late var _untold = widget.card == null;
 
   /// The night's card is out of the envelope.
   late var _out = widget.card?.place != null;
@@ -207,6 +211,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
   void _cover() {
     _covers?.cancel();
     if (mounted && _tapped) setState(() => _tapped = _held = false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = PageOver.covers(context);
+    if (_untold && !covered && !_learned) _stirs = 1;
   }
 
   @override
@@ -322,9 +333,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
       onOut: () => setState(() => _out = true),
       // Read once it is in, not as the day comes: the news of it draws the
       // whole screen again.
-      onIn: () {
-        setState(() => _out = false);
-        widget.onMyNightSeen?.call();
+      onIn: ({required seen}) {
+        setState(() {
+          _out = false;
+          _untold = !seen;
+        });
+        if (seen) widget.onMyNightSeen?.call();
       },
       child: Listener(
         onPointerDown: (_) {

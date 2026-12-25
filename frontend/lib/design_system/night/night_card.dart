@@ -72,8 +72,9 @@ class NightCardLink {
 /// It shrinks to a little less than the envelope and slides behind its front
 /// paper, in front of the open flap; [onIn] then lets the flap fall. Reduce
 /// motion: gone in one frame. It hides at once, as any face does, when
-/// another route covers it, the screen leaves or the app goes to the
-/// background; only one that waits is back when the app is.
+/// another route or a page ([PageOver]) covers it, the screen leaves or the app
+/// goes to the background; only one that waits is back when the app is. Covered,
+/// it is in the envelope unread.
 class NightCardOver extends StatefulWidget {
   const NightCardOver({
     super.key,
@@ -107,8 +108,9 @@ class NightCardOver extends StatefulWidget {
   /// The card is out of the envelope, or on its way.
   final VoidCallback onOut;
 
-  /// It is in.
-  final VoidCallback onIn;
+  /// It is in; not [seen]: something lay over it, and it may never have been
+  /// read.
+  final void Function({required bool seen}) onIn;
   final Widget child;
 
   static const firstMoment = Motion.reveal;
@@ -187,9 +189,9 @@ class _NightCardOverState extends State<NightCardOver>
     super.didChangeDependencies();
     if (_card == null) return;
     final scope = ChangeScope.maybeOf(context);
-    if ((scope?.leaving ?? false) ||
-        ModalRoute.of(context)?.isCurrent == false) {
-      _gone();
+    final covered = PageOver.covers(context);
+    if (covered || (scope?.leaving ?? false)) {
+      _gone(seen: !covered);
       return;
     }
     // One still to come lies clear of the foot, and the cog there answers.
@@ -249,7 +251,7 @@ class _NightCardOverState extends State<NightCardOver>
 
   /// Gone, in this frame or the next when the tree is being built. [guards]:
   /// its place takes touches a moment longer.
-  void _gone({bool guards = false}) {
+  void _gone({bool guards = false, bool seen = true}) {
     if (_done) return;
     _done = true;
     _read?.cancel();
@@ -262,7 +264,7 @@ class _NightCardOverState extends State<NightCardOver>
       if (!mounted) return;
       guards ? _went = Timer(NightCardOver.goesIn, hide) : hide();
       _faces?.tell(this, up: false);
-      widget.onIn();
+      widget.onIn(seen: seen);
     }
 
     SchedulerBinding.instance.schedulerPhase ==
