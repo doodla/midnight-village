@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -42,6 +43,9 @@ class Piece(unittest.TestCase):
         (self.root / "b.txt").write_text("the piece\n")
         self.commit(self.root, "the piece")
         self.tool = load(self.root)
+        joined = mock.patch.object(self.tool.clashes, "said", lambda root: self.clashes)
+        self.clashes: list[str] = []  # GitHub's list of pieces is not asked in a test
+        self.enterContext(joined)
 
     def tearDown(self):
         self.tmp.cleanup()

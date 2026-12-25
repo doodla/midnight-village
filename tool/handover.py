@@ -61,6 +61,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_tests  # noqa: E402
 import by_path  # noqa: E402
+import clashes  # noqa: E402
 import foreground  # noqa: E402
 import handover_file  # noqa: E402
 import handover_github  # noqa: E402
@@ -223,6 +224,7 @@ def tip_state(argv: list[str], piece) -> tuple[dict, Path]:
     handover_github.mark(state)
     if "--plan" not in argv:
         state["found"] = handover_file.facts(changed, base)
+        state["clashes"] = clashes.said(ROOT)
     return state, path
 
 
@@ -230,6 +232,8 @@ def report(state: dict, path: Path, target: Path, said: str) -> int:
     """What the builder reads: the verdict, what still runs and where the answer lands.
     Exit 0 READY, 1 FAILED or STOPPED, 3 still running in the background, 4 REVIEW NOW."""
     print(f"\nhandover: wrote {target}")
+    for line in state.get("clashes") or []:
+        print(f"handover: {line}")
     for sheet in (state.get("pictures") or {}).get("sheets") or []:
         print(f"handover: look at {sheet}")
     if said == "FAILING":

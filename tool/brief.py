@@ -34,9 +34,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_tests
 import by_path
+import clashes
 import owner_words
 from brief_docs import DOCS, app_rules, capped
-from change_base import MAIN, base_ref
+from change_base import MAIN
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = "docs/specs/frontend/first-time-play.md"
@@ -273,53 +274,24 @@ def part_rules(name: str, documents: list[str]) -> list[tuple[str, str]]:
 
 
 def others_in(files: set[str]) -> dict[str, list[str]]:
-    """{remote branch: the files of `files` it changes} for branches not yet merged."""
-    fetch = ["fetch", "--quiet", "--no-tags", "--prune", "origin"]
+    """{piece under way: the files of `files` it changes} (tool/clashes.py)."""
     try:
-        subprocess.run(["git", "-C", ROOT, *fetch], capture_output=True, timeout=20)
-    except subprocess.TimeoutExpired:
-        print("brief: GitHub did not answer: who else is as of before", file=sys.stderr)
-    refs = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(ROOT),
-            "for-each-ref",
-            "--format=%(refname:short)",
-            "--no-merged",
-            MAIN,
-            "refs/remotes/origin",
-        ],
-        capture_output=True,
-        text=True,
-    ).stdout.split()
-    mine = subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    found = {}
-    for ref in refs:
-        if ref in ("origin/HEAD", f"origin/{mine}") or ref.startswith(
-            ("origin/live-",)
-        ):
-            continue
-        changed = subprocess.run(
-            [
-                "git",
-                "-C",
-                str(ROOT),
-                "diff",
-                "--name-only",
-                f"{base_ref(ROOT, ref)}...{ref}",
-            ],
-            capture_output=True,
-            text=True,
-        ).stdout.split()
-        both = sorted(files & set(changed))
-        if both:
-            found[ref.removeprefix("origin/")] = both
-    return found
+        return clashes.touching(ROOT, files)
+    except clashes.Silent as why:
+        print(
+            f"brief: who else is in these files is not known ({why})", file=sys.stderr
+        )
+        return {}
+
+
+def clash_part() -> str:
+    """What this branch cannot be joined with, once it has commits of its own."""
+    own = ["git", "-C", str(ROOT), "rev-list", "--count", f"{MAIN}..HEAD"]
+    done = subprocess.run(own, capture_output=True, text=True)
+    said = clashes.said(ROOT) if int(done.stdout or 0) else []
+    return (
+        "\n".join(["\n## Your branch, joined with the others\n", *said]) if said else ""
+    )
 
 
 # What each list a screen's brief makes from code may cost, in tokens: the budget
@@ -557,7 +529,7 @@ def screen_names() -> list[str]:
 def main(argv: list[str]) -> int:
     areas = tool("brief_areas")
     if len(argv) == 1 and argv[0] in areas.AREAS:
-        print(areas.brief(argv[0], others_in))
+        print(areas.brief(argv[0], others_in) + clash_part())
         return 0
     sections = spec_sections(DOCS.text(SPEC))
 
@@ -587,7 +559,7 @@ def main(argv: list[str]) -> int:
     if not numbers:
         print(f"brief: no screen or area '{argv[0]}'.\n\n{every()}", file=sys.stderr)
         return 1
-    print(screen_brief(argv[0], numbers, widgets))
+    print(screen_brief(argv[0], numbers, widgets) + clash_part())
     return 0
 
 

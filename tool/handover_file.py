@@ -386,6 +386,7 @@ def render(state: dict) -> str:
         "",
         f"- Committed and pushed: `origin/{state['branch']}` is {head}.",
         f"- Merges with main without a conflict ({state['behind']} commits behind it).",
+        *(f"- {line[0].upper()}{line[1:]}." for line in state.get("clashes") or []),
         *([f"- Pull request #{state['pull']}."] if state.get("pull") else []),
         "",
         f"## Checks, run on {head}",

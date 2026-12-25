@@ -6,7 +6,6 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 import contextlib
 import io
 import re
-import subprocess
 import sys
 import unittest
 import unittest.mock
@@ -167,17 +166,11 @@ class FromTheSources(unittest.TestCase):
 
 
 class WhoElse(unittest.TestCase):
-    def test_a_server_that_never_answers_does_not_hold_the_brief(self):
-        tool, real = load(), subprocess.run
-
-        def run(command, **how):
-            if "fetch" in command:
-                raise subprocess.TimeoutExpired(command, how["timeout"])
-            return real(command, **how)
-
-        said = io.StringIO()
+    def test_a_server_that_does_not_answer_does_not_stop_the_brief(self):
+        tool, said = load(), io.StringIO()
+        silent = tool.clashes.Silent("GitHub did not answer (TimeoutExpired)")
         with (
-            unittest.mock.patch.object(tool.subprocess, "run", run),
+            unittest.mock.patch.object(tool.clashes, "touching", side_effect=silent),
             contextlib.redirect_stderr(said),
         ):
             self.assertEqual(tool.others_in(set()), {})

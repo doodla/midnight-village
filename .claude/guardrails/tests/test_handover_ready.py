@@ -109,6 +109,13 @@ class GitHubJudges(Piece):
         self.assertIn("- Pull request #9.", self.file.read_text())
         self.assertRegex(self.first(), r"NOT READY\*\*: ON GITHUB")
 
+    def test_a_clash_with_another_piece_is_said_and_stops_nothing(self):
+        self.clashes = ["clashes with #8 theirs in a.txt"]
+        code, said = self.main(pull=self.none)
+        self.assertEqual(code, 4)
+        self.assertIn("handover: clashes with #8 theirs in a.txt", said)
+        self.assertIn("- Clashes with #8 theirs in a.txt.", self.file.read_text())
+
     def test_no_draft_when_a_step_has_to_run_again_after_review_now(self):
         with self.opening() as opened:
             self.assertEqual(self.main(pull=self.none)[0], 4)
