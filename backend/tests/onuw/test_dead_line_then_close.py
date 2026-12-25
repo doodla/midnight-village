@@ -7,6 +7,7 @@ every stamp back, so what is counted is the seconds a table would sit there."""
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
@@ -82,6 +83,7 @@ class Line:
         self.rows.filter(channel_name=channel).update(
             last_seen=Now() - timedelta(seconds=seconds_ago)
         )
+        self.heard_at = time.monotonic()
 
     def check(self) -> ScheduledTimer:
         return ScheduledTimer.objects.get(key=self.key)
@@ -108,6 +110,15 @@ class Line:
 def later(seconds: float) -> None:
     for model, fields in STAMPS:
         model.objects.update(**{f: F(f) - timedelta(seconds=seconds) for f in fields})
+
+
+def assert_on_time(waited: int, line: Line, due: float) -> None:
+    """The table sat there for ``due`` seconds: those ``later`` moved it, and the real
+    ones since the line was last heard (the test itself takes many on a busy machine).
+    Two timers follow each other, and each is looked at once a step of a second or a
+    little more, so it may be that much late."""
+    sat = waited + time.monotonic() - line.heard_at
+    assert due - 1 <= sat <= due + 3, f"sat {sat:.1f} s, {due} due"
 
 
 def fire_what_is_due() -> None:
@@ -168,14 +179,14 @@ def a_second_passes(table: Seated, *alive: str) -> None:
 
 
 def test_the_vote_opens_a_grace_period_after_the_dead_line_goes_stale(table):
-    play_until_the_new_line_closes(table)
+    line = play_until_the_new_line_closes(table)
     waited = 0
     while table.game.phase == Phase.DISCUSSION and waited < 120:
         a_second_passes(table)
         waited += 1
     assert table.game.phase == Phase.VOTING
     stale_in = presence.stale_seconds() - 22
-    assert waited == pytest.approx(stale_in + GRACE, abs=1), f"waited {waited} s"
+    assert_on_time(waited, line, stale_in + GRACE)
 
 
 def test_a_phone_whose_first_line_lives_is_never_called_gone(table):
@@ -201,7 +212,7 @@ def test_the_host_role_passes_on_a_period_after_the_dead_line_goes_stale(table):
         waited += 1
     assert lobby.acting_host_id == friend.user_id
     due = presence.stale_seconds() - 22 + host.handover_seconds(lobby)
-    assert waited == pytest.approx(due, abs=1), f"waited {waited} s"
+    assert_on_time(waited, hosts, due)
 
 
 def test_a_close_brings_the_check_forward_to_the_line_that_is_left(line):
