@@ -71,7 +71,7 @@ AuthenticatedClient authenticatedClient(Ref ref) {
     tokenStorage: ref.watch(tokenStorageProvider),
     client: ref.watch(apiClientProvider),
     now: ref.watch(clockProvider),
-    quiet: () => sleep.quiet,
+    quiet: () => sleep.asleep,
   );
   sleep.addListener(renewal.look);
   ref.onDispose(() {

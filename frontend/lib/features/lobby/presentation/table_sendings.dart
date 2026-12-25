@@ -95,7 +95,7 @@ class TableSendings extends Notifier<TableSending?> {
     ref.onDispose(() => _now?.drop());
     final sleep = ref.watch(tableSleepProvider);
     void slept() {
-      if (sleep.quiet) _now?.noMore();
+      if (sleep.asleep) _now?.noMore();
     }
 
     sleep.addListener(slept);

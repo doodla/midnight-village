@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
 import 'package:midnight_village/core/sleep/table_sleep.dart';
@@ -7,6 +11,7 @@ import 'package:midnight_village/core/sleep/table_sleep_provider.dart';
 import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../helpers/finger.dart';
 import '../../helpers/sendings_phone.dart';
 
 /// What a table falling asleep does to a tap still on its way, and the rules
@@ -101,7 +106,7 @@ void main() {
     test('a game that starts wakes the phone', () {
       sleep.saidByLine();
       sleep.gameRuns = true;
-      expect(sleep.quiet, isFalse);
+      expect(sleep.asleep, isFalse);
       expect(line.told, ['stand still', 'dial']);
     });
 
@@ -117,5 +122,95 @@ void main() {
       await pumpEventQueue();
       expect(gone, 1);
     });
+
+    test('woken with no line: awake for good once a read does not say it '
+        'sleeps, and a table still asleep takes it back', () {
+      fakeAsync((clock) {
+        sleep.saidByLine();
+        sleep
+          ..wake()
+          ..heard('/me/table/', {'table': <String, Object?>{}});
+        clock.elapse(const Duration(hours: 1));
+        expect(sleep.asleep, isFalse);
+        sleep.saidByLine();
+        sleep
+          ..wake()
+          ..heard('/me/table/', table);
+        expect(sleep.asleep, isFalse);
+        clock.elapse(TableSleep.wishLasts);
+        expect(sleep.asleep, isTrue);
+        expect(clock.pendingTimers, isEmpty);
+      });
+    });
+
+    test('a game that starts as the phone wakes keeps it awake', () {
+      fakeAsync((clock) {
+        sleep.saidByLine();
+        sleep.wake();
+        sleep.gameRuns = true;
+        clock.elapse(const Duration(hours: 1));
+        expect(sleep.asleep, isFalse);
+        sleep.wake();
+        clock.elapse(const Duration(hours: 1));
+        expect(sleep.asleep, isFalse);
+      });
+    });
+
+    test('off the table it is awake; one line giving way to the next is '
+        'not off the table', () async {
+      sleep.saidByLine();
+      final next = _Line();
+      sleep
+        ..remove(line)
+        ..add(next);
+      await pumpEventQueue();
+      expect(sleep.asleep, isTrue);
+      sleep.remove(next);
+      await pumpEventQueue();
+      expect(sleep.asleep, isFalse);
+    });
   });
+
+  for (final spoken in [false, true]) {
+    testWidgets("${spoken ? "a screen reader's press" : 'a tap'} anywhere in "
+        'the app wakes, before what it presses acts', (tester) async {
+      final found = <bool>[];
+      late TableSleep sleep;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: Consumer(
+            builder: (context, ref, _) {
+              sleep = ref.watch(tableSleepProvider);
+              return Semantics(
+                button: true,
+                label: 'send',
+                textDirection: TextDirection.ltr,
+                onTap: () => found.add(sleep.asleep),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => found.add(sleep.asleep),
+                  child: const SizedBox.expand(),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      sleep.saidByLine();
+      if (spoken) {
+        tester.platformDispatcher.onSemanticsActionEvent!(
+          SemanticsActionEvent(
+            type: SemanticsAction.tap,
+            nodeId: tester.getSemantics(find.bySemanticsLabel('send')).id,
+            viewId: tester.view.viewId,
+          ),
+        );
+      } else {
+        await pressAtLikeAFinger(tester, const Offset(100, 100));
+      }
+      await tester.pump();
+      expect(found, [false]);
+      expect(sleep.asleep, isFalse);
+    });
+  }
 }

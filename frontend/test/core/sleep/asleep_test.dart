@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/sleep/table_sleep.dart';
 import 'package:midnight_village/core/sleep/table_sleep_provider.dart';
+import 'package:midnight_village/design_system/primitives/notice.dart';
 import 'package:midnight_village/features/game/presentation/shell/asleep_cover.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
@@ -217,7 +218,9 @@ void main() {
     phone.tableSleeps();
     await phone.pass(const Duration(minutes: 1));
 
-    phone.noNetwork = true;
+    phone
+      ..answerTable(asleep: true)
+      ..noNetwork = true;
     final had = phone.lines.length;
     await pressAtLikeAFinger(tester, const Offset(100, 300));
     await phone.pass(TableSleep.wishLasts + const Duration(seconds: 1));
@@ -226,7 +229,9 @@ void main() {
     expect(phone.sleep.asleep, isTrue);
     await phone.expectQuietFor(_hours);
 
-    phone.noNetwork = false;
+    phone
+      ..answerTable()
+      ..noNetwork = false;
     await pressAtLikeAFinger(tester, const Offset(100, 300));
     await phone.pass(const Duration(seconds: 2));
     expect(phone.sleep.asleep, isFalse);
@@ -285,6 +290,88 @@ void main() {
     expect(phone.up, isNotEmpty);
     expect(phone.sleep.asleep, isFalse);
     expect(phone.wakelock.isEnabled, isTrue);
+    await phone.close();
+  });
+
+  testWidgets('no timer runs on in a phone asleep', (tester) async {
+    final phone = ForgottenPhone(tester, player: 1)..answerTable();
+    await phone.counted(() async {
+      await phone.open();
+      await phone.pass(const Duration(minutes: 1));
+      phone.tableSleeps();
+      await phone.pass(const Duration(minutes: 1));
+      expect(phone.turning, isEmpty);
+      await phone.close();
+    });
+  });
+
+  testWidgets('back on a network where no line opens but reads do: awake at '
+      'the table, and in the game a friend starts', (tester) async {
+    final me = recordedMe('me_discussion_choose_seer');
+    final phone = ForgottenPhone(tester, player: me['player_id'] as int)
+      ..answerTable();
+    await phone.open();
+    phone.tableSleeps();
+    await phone.pass(const Duration(hours: 1));
+
+    phone.noNetwork = true;
+    await pressAtLikeAFinger(tester, const Offset(100, 300));
+    await phone.pass(const Duration(minutes: 2));
+    expect(phone.sleep.asleep, isFalse);
+    expect(find.byType(AtTableView), findsOneWidget);
+
+    phone
+      ..answerGame(me)
+      ..http.answer(
+        'POST',
+        '/onuw/games/${me['game_id']}/night-results/seen/',
+        recordedMe('night_results_seen_in_talk'),
+      );
+    await phone.pass(const Duration(minutes: 2));
+    expect(find.byType(TalkScreen), findsOneWidget);
+    expect(phone.sleep.asleep, isFalse);
+    await phone.close();
+  });
+
+  testWidgets('a tap with no network at all: the page says so as it does '
+      'today, until it sleeps on', (tester) async {
+    final phone = ForgottenPhone(tester, player: 1)..answerTable();
+    await phone.open();
+    phone.tableSleeps();
+    await phone.pass(const Duration(hours: 1));
+    expect(find.byType(LostSign), findsNothing);
+
+    phone
+      ..noNetwork = true
+      ..noAnswers = true;
+    await pressAtLikeAFinger(tester, const Offset(100, 300));
+    await phone.pass(const Duration(seconds: 5));
+    expect(find.byType(LostSign), findsWidgets);
+    expect(phone.sleep.asleep, isFalse);
+    await phone.pass(TableSleep.wishLasts);
+    expect(phone.sleep.asleep, isTrue);
+    await phone.expectQuietFor(_hours);
+    await phone.close();
+  });
+
+  testWidgets('a Leave that never arrived before the table fell asleep: the '
+      'player sees they still sit there', (tester) async {
+    final phone = ForgottenPhone(tester, player: 1)..answerTable();
+    await phone.open();
+    phone.noAnswers = true;
+    tester.widget<AtTableView>(find.byType(AtTableView)).onLeave!();
+    await phone.pass(const Duration(seconds: 20));
+    expect(find.byType(AtTableView), findsOneWidget);
+    phone.tableSleeps();
+    await phone.pass(const Duration(hours: 1));
+
+    phone.noAnswers = false;
+    await pressAtLikeAFinger(tester, const Offset(100, 300));
+    await phone.pass(const Duration(seconds: 5));
+    final table = tester.widget<AtTableView>(find.byType(AtTableView));
+    expect(table.leaving, isFalse);
+    expect(phone.asked.where((r) => r.startsWith('POST')), isEmpty);
+    expect(table.leaveFailure, isNotNull);
     await phone.close();
   });
 }

@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart'
+    show GestureBinding, PointerDownEvent, PointerEvent;
+import 'package:flutter/semantics.dart'
+    show SemanticsAction, SemanticsActionEvent, SemanticsBinding;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +23,9 @@ final unseenUntilProvider = Provider<Future<void>?>(
 
 /// The app's one [TableSleep]. Coming back into sight wakes it: whoever reads
 /// this provider before listening for the app's return finds it woken then.
+/// So does a finger or a screen reader's press anywhere in the app, as it
+/// lands: a request it makes finds the phone awake. (Over the shell it lands on
+/// `AsleepCover`, and makes none.)
 final tableSleepProvider = Provider<TableSleep>((ref) {
   final unseen = ref.watch(unseenUntilProvider);
   final sleep = TableSleep(
@@ -28,11 +35,30 @@ final tableSleepProvider = Provider<TableSleep>((ref) {
   var over = false;
   unawaited(unseen?.then((_) => over ? null : sleep.wake()));
   final sight = AppLifecycleListener(onResume: sleep.wake);
-  void hush() => FieldBeacon.quiet = sleep.quiet;
+  final forget = platform.onReturnFromMemory(sleep.wake);
+  void touched(PointerEvent event) {
+    if (event is PointerDownEvent && sleep.asleep) sleep.wake();
+  }
+
+  void spoken(SemanticsActionEvent event) {
+    final press =
+        event.type == SemanticsAction.tap ||
+        event.type == SemanticsAction.longPress;
+    if (press && sleep.asleep) sleep.wake();
+  }
+
+  final fingers = GestureBinding.instance.pointerRouter;
+  final reader = SemanticsBinding.instance;
+  fingers.addGlobalRoute(touched);
+  reader.addSemanticsActionListener(spoken);
+  void hush() => FieldBeacon.quiet = sleep.asleep;
   sleep.addListener(hush);
   ref.onDispose(() {
     over = true;
     FieldBeacon.quiet = false;
+    fingers.removeGlobalRoute(touched);
+    reader.removeSemanticsActionListener(spoken);
+    forget();
     sight.dispose();
     sleep.dispose();
   });

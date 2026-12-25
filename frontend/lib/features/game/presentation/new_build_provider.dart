@@ -77,8 +77,9 @@ NewBuild? newBuild(Ref ref) {
           halfTyped: _halfDone(ref),
         ),
     now: ref.read(newBuildClockProvider),
-    quiet: () => sleep.quiet,
-  );
+  )..asleep = sleep.asleep;
+  void slept() => watch.asleep = sleep.asleep;
+  sleep.addListener(slept);
   // The tab hidden and coming back (the web reports it as the app's
   // lifecycle): a running game renews itself only at a come-back after a
   // while away.
@@ -106,6 +107,7 @@ NewBuild? newBuild(Ref ref) {
   playerRequestsOut.addListener(requestsChanged);
   final unlisten = StaleSmell.listen(watch.smelled);
   ref.onDispose(() {
+    sleep.removeListener(slept);
     lifecycle.dispose();
     playerRequestsOut.removeListener(requestsChanged);
     unlisten();

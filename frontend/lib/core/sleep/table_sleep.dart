@@ -22,10 +22,11 @@ abstract interface class SleepingLine {
 /// what a phone without a line reads ([heard]). A running game never sleeps,
 /// whatever comes.
 ///
-/// It wakes for a person: a tap, the app coming back into sight ([wake]).
-/// Their line's address has no `auto=1` ([personOpens]), which is what wakes
-/// the table; the phone counts as awake once it is open. When none opens for
-/// [wishLasts] it sleeps on, and the next tap tries again.
+/// It wakes for a person: a tap, the app coming back into sight ([wake]), and
+/// is live from that moment. Their line's address has no `auto=1`
+/// ([personOpens]), which is what wakes the table. When for [wishLasts] no
+/// line opens and nothing read says the table is awake, the phone sleeps on,
+/// and the next tap tries again.
 class TableSleep extends ChangeNotifier {
   TableSleep({
     DateTime Function() now = DateTime.now,
@@ -51,13 +52,13 @@ class TableSleep extends ChangeNotifier {
 
   /// Set while nothing may be sent; completes as someone comes.
   Completer<void>? _gate;
+
+  /// Someone has come, and nothing has said yet that the table is awake.
   bool _waking = false;
+  bool _over = false;
 
-  /// Nothing is sent.
-  bool get quiet => _gate != null;
-
-  /// Asleep, or still being woken: what is on the screen may be old.
-  bool get asleep => quiet || _waking;
+  /// Nothing is sent, and what is on the screen may be old.
+  bool get asleep => _gate != null;
 
   /// Completes once something may be sent again.
   Future<void> get awake => _gate?.future ?? Future.value();
@@ -69,7 +70,9 @@ class TableSleep extends ChangeNotifier {
   bool _gameRuns = false;
   set gameRuns(bool runs) {
     _gameRuns = runs;
-    if (runs && asleep) wake();
+    if (!runs) return;
+    _isAwake();
+    if (asleep) wake();
   }
 
   void add(SleepingLine line) => _lines.add(line);
@@ -77,11 +80,16 @@ class TableSleep extends ChangeNotifier {
   void remove(SleepingLine line) {
     _lines.remove(line);
     _open.remove(line);
+    // Off the table there is nothing to wake for. Not at once: one screen's
+    // line may give way to the next one's.
+    scheduleMicrotask(() {
+      if (!_over && _lines.isEmpty && asleep) wake();
+    });
   }
 
   void lineOpened(SleepingLine line) {
     _open.add(line);
-    if (_waking) _awake();
+    _isAwake();
   }
 
   void lineClosed(SleepingLine line) => _open.remove(line);
@@ -98,8 +106,9 @@ class TableSleep extends ChangeNotifier {
   ///
   /// Its `asleep` counts only for a phone with no line, which would have been
   /// told, and with nobody just come to it: their line is about to wake the
-  /// table this read still found asleep. A table's door says it of someone
-  /// else's table: not read here.
+  /// table this read still found asleep. An answer that does not say it is as
+  /// good as an open line. A table's door says it of someone else's table: not
+  /// read here.
   void heard(String path, Object? body) {
     if (body is! Map) return;
     final bool says;
@@ -107,36 +116,33 @@ class TableSleep extends ChangeNotifier {
       final table = body['table'];
       if (table == null) return notThere();
       says =
-          (body['asleep'] == true || table is Map && table['asleep'] == true) &&
+          body['asleep'] == true &&
           !(table is Map && table['status'] == 'in_game');
     } else if (path.startsWith('/onuw/games/') && path.endsWith('/me/')) {
       says = body['asleep'] == true && body['phase'] == 'results';
     } else {
       return;
     }
+    if (!says) return _isAwake();
     final at = _personAt;
     final justCame = at != null && _now().difference(at) < wishLasts;
-    if (says && !_gameRuns && !asleep && _open.isEmpty && !justCame) {
-      _fallAsleep();
-    }
+    if (_open.isEmpty && !justCame) _fallAsleep();
   }
 
   /// The server knows no such table (any more): there is nothing to wake, and
   /// the screen says so as for any table that closed.
-  void notThere() {
-    if (_waking) _awake();
-  }
+  void notThere() => _isAwake();
 
   /// Someone is at the phone.
   void wake() {
     _unseen = false;
     _personAt = _now();
-    if (!asleep) return;
-    final gate = _gate;
-    _gate = null;
-    _waking = _lines.isNotEmpty;
+    if (!asleep && !_waking) return;
+    _waking = _lines.isNotEmpty && !_gameRuns;
     _wish?.cancel();
     _wish = _waking ? Timer(wishLasts, _fallAsleep) : null;
+    final gate = _gate;
+    _gate = null;
     if (gate != null) {
       notifyListeners();
       gate.complete();
@@ -146,10 +152,14 @@ class TableSleep extends ChangeNotifier {
     }
   }
 
-  void _fallAsleep() {
+  void _isAwake() {
     _wish?.cancel();
     _waking = false;
-    if (quiet) return;
+  }
+
+  void _fallAsleep() {
+    _isAwake();
+    if (asleep || _gameRuns) return;
     _gate = Completer();
     for (final line in [..._lines]) {
       line.standStill();
@@ -157,14 +167,9 @@ class TableSleep extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _awake() {
-    _wish?.cancel();
-    _waking = false;
-    notifyListeners();
-  }
-
   @override
   void dispose() {
+    _over = true;
     _wish?.cancel();
     super.dispose();
   }

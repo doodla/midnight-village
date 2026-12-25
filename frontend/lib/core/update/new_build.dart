@@ -47,7 +47,6 @@ class NewBuild {
     required this.rememberReload,
     required this.safe,
     required this.now,
-    this.quiet,
     this.every = const Duration(minutes: 5),
     this.gap = const Duration(seconds: 10),
     this.awayFor = const Duration(seconds: 5),
@@ -75,9 +74,6 @@ class NewBuild {
   final bool Function(Object? place, Moment moment) safe;
 
   final DateTime Function() now;
-
-  /// Whether nothing may be sent now (the table sleeps): no look is made.
-  final bool Function()? quiet;
 
   /// The slow look.
   final Duration every;
@@ -111,9 +107,23 @@ class NewBuild {
   /// Starts looking: once now, then on the slow timer.
   void start() {
     if (!BuildId.isReal(mine)) return;
-    _timer = Timer.periodic(every, (_) => unawaited(look(slow: true)));
+    if (!_asleep) _turn();
     unawaited(look());
   }
+
+  void _turn() =>
+      _timer = Timer.periodic(every, (_) => unawaited(look(slow: true)));
+
+  /// While the table sleeps nothing may be sent: no look is made, and the
+  /// slow timer rests.
+  set asleep(bool asleep) {
+    if (_asleep == asleep || _disposed) return;
+    _asleep = asleep;
+    _timer?.cancel();
+    if (!asleep && BuildId.isReal(mine)) _turn();
+  }
+
+  var _asleep = false;
 
   void dispose() {
     _disposed = true;
@@ -161,7 +171,7 @@ class NewBuild {
   /// the timer's own look, which no gap holds back.
   Future<void> look({Moment moment = Moment.learned, bool slow = false}) async {
     if (_disposed || _checking || _reloading) return;
-    if (quiet?.call() ?? false) return;
+    if (_asleep) return;
     final last = _lastLook;
     final at = now();
     if (!slow && last != null && at.difference(last) < gap) return;

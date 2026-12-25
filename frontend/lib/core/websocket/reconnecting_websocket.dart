@@ -369,7 +369,7 @@ class ReconnectingWebSocket implements WebSocketChannelInterface, SleepingLine {
     _currentBackoff = _initialBackoff;
     if (_sleep case final sleep?) {
       sleep.add(this);
-      if (sleep.quiet) {
+      if (sleep.asleep) {
         _still = true;
         return;
       }

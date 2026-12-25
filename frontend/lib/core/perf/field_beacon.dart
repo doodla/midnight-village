@@ -64,7 +64,7 @@ class FieldBeacon {
     _atEnd = Timer.periodic(
       Duration(milliseconds: FieldRecorder.busyFor.round()),
       (timer) {
-        if (quiet || !recorder.atRest) return;
+        if (!quiet && !recorder.atRest) return;
         timer.cancel();
         _atEnd = null;
         flush(endOfGame);

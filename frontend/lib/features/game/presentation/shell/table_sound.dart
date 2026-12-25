@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/sleep/table_sleep_provider.dart';
 import '../../../../design_system/feel/sounds.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
 import '../../domain/screen_table.dart';
@@ -27,6 +28,7 @@ import '../table_screen.dart';
 ///
 /// A phone put away gives the tune up, and asks for it again once the server
 /// has said that the table is still waiting: the deal may have come meanwhile.
+/// A table that sleeps is silent.
 class TableSound extends ConsumerStatefulWidget {
   const TableSound({super.key, this.child = const SizedBox.shrink()});
 
@@ -96,7 +98,8 @@ class _TableSoundState extends ConsumerState<TableSound>
         _stage(screen);
         // The soundboard is the talk's: the old screen stands a moment more.
         if (screen != AppScreen.talk) scheduleMicrotask(Sounds.leaveBoard);
-      }, fireImmediately: true);
+      }, fireImmediately: true)
+      ..listenManual(tableAsleepProvider, (_, _) => _stage(_named));
   }
 
   /// What plays for as long as the server names [screen]. The card and the
@@ -140,7 +143,8 @@ class _TableSoundState extends ConsumerState<TableSound>
   }
 
   void _stage(AppScreen? screen) {
-    final piece = _away ? null : _pieceOf(screen);
+    final silent = _away || ref.read(tableAsleepProvider);
+    final piece = silent ? null : _pieceOf(screen);
     final counts = !_away && _back == null && screen == AppScreen.talk;
     _follow(counts ? _gameId : null);
     if (piece == null) {

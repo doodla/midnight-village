@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:web/web.dart' as web;
 
 /// Null when the page was loaded in sight; else completes as it first comes
@@ -9,4 +11,13 @@ Future<void>? unseenUntil() {
       .forTarget(web.document)
       .firstWhere((_) => !web.document.hidden)
       .then((_) {});
+}
+
+/// Calls [then] each time the page comes back from the browser's memory, as
+/// Safari's Back brings it. Returns what stops it.
+void Function() onReturnFromMemory(void Function() then) {
+  final shown = const web.EventStreamProvider<web.PageTransitionEvent>(
+    'pageshow',
+  ).forTarget(web.window).listen((event) => event.persisted ? then() : null);
+  return () => unawaited(shown.cancel());
 }

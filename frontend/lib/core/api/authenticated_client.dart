@@ -96,12 +96,14 @@ class AuthenticatedClient {
   final _readsOut = <RepeatableRead<Object?>>{};
 
   Future<Response<T>> get<T>(String path) {
-    if (_sleep case final sleep? when sleep.quiet) {
-      return (_held[(path, T)] ??= sleep.awake.then((_) {
-            _held.remove((path, T));
-            return get<T>(path);
-          }))
-          as Future<Response<T>>;
+    if (_sleep case final sleep? when sleep.asleep) {
+      if (_held[(path, T)] case final Future<Response<T>> held) return held;
+      final held = sleep.awake.then<Response<T>>((_) {
+        _held.remove((path, T));
+        return get<T>(path);
+      });
+      _held[(path, T)] = held;
+      return held;
     }
     return _readNow(path);
   }
@@ -140,7 +142,7 @@ class AuthenticatedClient {
   /// clock: a phone's timers may not run while it sleeps. Never a write: the
   /// server may have taken it.
   void askAgain() {
-    if (_sleep?.quiet ?? false) return;
+    if (_sleep?.asleep ?? false) return;
     for (final read in [..._readsOut]) {
       if (read.outFor > healthyRead) read.ask();
     }
@@ -160,7 +162,7 @@ class AuthenticatedClient {
   /// is only asked again next time. Refused for a sign-in that ran out, it has
   /// done its work (the browser had its permission first) and renews nothing.
   void askAhead(String path) {
-    if (!_browserAsksFirst || (_sleep?.quiet ?? false)) return;
+    if (!_browserAsksFirst || (_sleep?.asleep ?? false)) return;
     final asked = _askedAhead[path];
     if (asked != null && _now().difference(asked) < askedAheadFor) return;
     _askedAhead[path] = _now();
@@ -216,7 +218,7 @@ class AuthenticatedClient {
     String path,
     Future<Response<T>> Function() send,
   ) {
-    if (_sleep?.quiet ?? false) {
+    if (_sleep?.asleep ?? false) {
       return Future.error(
         DioException.connectionError(
           requestOptions: RequestOptions(path: path),

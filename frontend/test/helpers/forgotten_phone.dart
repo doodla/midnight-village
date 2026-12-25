@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -75,7 +76,37 @@ class ForgottenPhone {
   /// What the server does with a line as it opens: null, it stays open.
   int? Function(Uri address) closesWith = (_) => null;
 
+  /// No line opens.
   var noNetwork = false;
+
+  /// No request arrives either.
+  var noAnswers = false;
+
+  /// The timers now running in the app: what turns by itself.
+  final timers = <Timer>{};
+
+  /// Runs [body] with every timer it starts in [timers].
+  Future<void> counted(Future<void> Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (self, parent, zone, after, fires) {
+        late final Timer timer;
+        timer = parent.createTimer(zone, after, () {
+          timers.remove(timer);
+          fires();
+        });
+        timers.add(timer);
+        return timer;
+      },
+      createPeriodicTimer: (self, parent, zone, every, fires) {
+        final timer = parent.createPeriodicTimer(zone, every, fires);
+        timers.add(timer);
+        return timer;
+      },
+    ),
+  );
+
+  Iterable<Timer> get turning => timers.where((t) => t.isActive);
 
   List<String> get asked => [
     for (final r in http.requests) '${r.method} ${r.path}',
@@ -104,6 +135,19 @@ class ForgottenPhone {
     List<Override> overrides = const [],
   }) async {
     ReconnectingWebSocket.forgetTheBeat();
+    http.dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (request, handler) => noAnswers
+            ? handler.reject(
+                DioException.connectionError(
+                  requestOptions: request,
+                  reason: 'no network',
+                ),
+              )
+            : handler.next(request),
+      ),
+    );
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({});
     forgetRestoredLocalSteps();

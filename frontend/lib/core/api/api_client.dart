@@ -45,7 +45,7 @@ class ApiClient {
   void close() => _dio.close();
 
   Future<Response<T>> get<T>(String path) {
-    if (_sleep case final sleep? when sleep.quiet) {
+    if (_sleep case final sleep? when sleep.asleep) {
       return sleep.awake.then((_) => get<T>(path));
     }
     return inThisTask(() => _dio.get<T>(path));
