@@ -2577,5 +2577,384 @@
    "Ben"
   ],
   "dead and winning": []
+ },
+ {
+  "case": "19 no Werewolf at the end though one was dealt: a swap gave it to the Drunk, who put it in the center",
+  "dealt": {
+   "Ann": "werewolf",
+   "Ben": "troublemaker",
+   "Cat": "drunk",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "robber",
+   "Right": "minion"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ben": [
+     "Ann",
+     "Cat"
+    ],
+    "Cat": [
+     "Left"
+    ],
+    "Eve": [
+     "Dan"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ben": "troublemaker",
+    "Cat": "drunk",
+    "Eve": "seer",
+    "Ann": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "sees no other werewolf"
+   ],
+   "Ben": [
+    "swapped Ann and Cat"
+   ],
+   "Cat": [
+    "took Left, unseen"
+   ],
+   "Eve": [
+    "saw Dan: villager"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2 opens"
+   ],
+   "Ben": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Cat": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Eve": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "sees no other werewolf"
+   ],
+   "Ben": [
+    "swapped Ann and Cat"
+   ],
+   "Cat": [
+    "took Left, unseen"
+   ],
+   "Eve": [
+    "saw Dan: villager"
+   ]
+  },
+  "own card by day": {
+   "Ann": "werewolf",
+   "Ben": "troublemaker",
+   "Cat": "a back",
+   "Dan": "villager",
+   "Eve": "seer"
+  }
+ },
+ {
+  "case": "19a the same night, nobody dies: the village wins",
+  "cards at the end": {
+   "Ann": "drunk",
+   "Ben": "troublemaker",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Dan",
+   "Dan": "Eve",
+   "Eve": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Ben",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "19b the same night, one hanged: nobody wins",
+  "cards at the end": {
+   "Ann": "drunk",
+   "Ben": "troublemaker",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "no one",
+   "Cat": "Ben",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "19c no Werewolf, one vote each at a table with nobody of the village: the village wins, no player does",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "tanner",
+   "Cat": "doppelganger, as minion"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Cat",
+   "Cat": "Ann"
+  },
+  "hanged": [],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "19d no Werewolf, the Minion hanged in a tie with a Villager: the dead Minion wins",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "villager",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "19e no Werewolf, the hanged Hunter shoots the Minion: the dead Minion wins",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "minion",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ben"
+  ]
+ },
+ {
+  "case": "19f no Werewolf, the hanged Hunter shoots the Tanner, no Minion: the Tanner wins alone",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "tanner",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "tanner"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ben"
+  ]
+ },
+ {
+  "case": "19g no Werewolf, the hanged Hunter shoots the Tanner, a Minion at the table: both win",
+  "cards at the end": {
+   "Ann": "hunter",
+   "Ben": "tanner",
+   "Cat": "minion",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [
+   "Ben"
+  ],
+  "teams that win": [
+   "tanner",
+   "werewolf"
+  ],
+  "winners": [
+   "Ben",
+   "Cat"
+  ],
+  "dead and winning": [
+   "Ben"
+  ]
+ },
+ {
+  "case": "19h no Werewolf, both Minions hanged in a tie: nobody wins",
+  "cards at the end": {
+   "Ann": "minion",
+   "Ben": "doppelganger, as minion",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber",
+   "Fay": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one",
+   "Fay": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": "nobody wins",
+  "winners": [],
+  "dead and winning": []
+ },
+ {
+  "case": "19i no Werewolf, two Tanners, one hanged: only that one wins",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "doppelganger, as tanner",
+   "Cat": "seer",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ben",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": [
+   "Ben"
+  ]
+ },
+ {
+  "case": "19j no Werewolf, another player holds her card, copied from the Minion, and an innocent is hanged",
+  "cards at the end": {
+   "Ann": "doppelganger, as minion",
+   "Ben": "robber",
+   "Cat": "minion",
+   "Dan": "villager",
+   "Eve": "seer"
+  },
+  "votes": {
+   "Ann": "Dan",
+   "Ben": "Dan",
+   "Cat": "Dan",
+   "Dan": "no one",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Dan"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ann",
+   "Cat"
+  ],
+  "dead and winning": []
  }
 ]
