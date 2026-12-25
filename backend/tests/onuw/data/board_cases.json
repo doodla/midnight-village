@@ -2956,5 +2956,520 @@
    "Cat"
   ],
   "dead and winning": []
+ },
+ {
+  "case": "20 the Seer saw a Werewolf who still holds that card at the end",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "robber"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "troublemaker",
+   "Right": "drunk"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ],
+    "Eve": [
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "seer",
+    "Eve": "robber",
+    "Ben": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Eve": [
+    "took Cat's card: villager"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Eve": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Eve": [
+    "took Cat's card: villager"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "villager",
+   "Dan": "villager",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "20a the same night, an innocent hanged: the Werewolf wins, the Seer lives",
+  "cards at the end": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "robber",
+   "Dan": "villager",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Cat",
+   "Cat": "Dan",
+   "Dan": "Cat",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Cat"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "20b the same night, the Seer hanged: the Werewolf wins",
+  "cards at the end": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "robber",
+   "Dan": "villager",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "werewolf"
+  ],
+  "winners": [
+   "Ben"
+  ],
+  "dead and winning": []
+ },
+ {
+  "case": "20c the same night, the Seer and that Werewolf hanged in a tie: the village wins, the dead Seer too",
+  "cards at the end": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "robber",
+   "Dan": "villager",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Ben",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ben",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann",
+   "Ben"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "village"
+  ],
+  "winners": [
+   "Ann",
+   "Cat",
+   "Dan",
+   "Eve"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
+ },
+ {
+  "case": "21 the Seer saw the Doppelganger card, copied from a Werewolf: the Seer is told Doppelganger, never Werewolf",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "doppelganger",
+   "Cat": "werewolf",
+   "Dan": "villager",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "troublemaker",
+   "Right": "drunk"
+  },
+  "done": {
+   "window 1": [
+    [
+     "Cat"
+    ]
+   ],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ben": "doppelganger"
+   },
+   {
+    "Ann": "seer"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Ben: doppelganger"
+   ],
+   "Ben": [
+    "copied Cat: werewolf",
+    "sees Cat werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 1, on the choice",
+    "window 2 opens"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "saw Ben: doppelganger"
+   ],
+   "Ben": [
+    "copied Cat: werewolf",
+    "sees Cat werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "doppelganger, now werewolf",
+   "Cat": "werewolf",
+   "Dan": "villager",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "22 the Seer saw a Werewolf, and the Troublemaker swapped it with the other Werewolf: each holds a Werewolf, but not the card that was seen",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "werewolf",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "villager",
+   "Middle": "robber",
+   "Right": "drunk"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ],
+    "Dan": [
+     "Ben",
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "seer",
+    "Dan": "troublemaker"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees Cat werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ],
+   "Dan": [
+    "swapped Ben and Cat"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees Cat werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ],
+   "Dan": [
+    "swapped Ben and Cat"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "werewolf",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "23 the Seer saw a Werewolf, and was then given the Minion card by the Troublemaker: the Seer ends on the Werewolves' side",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "minion",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "robber",
+   "Right": "drunk"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ],
+    "Dan": [
+     "Ann",
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "seer",
+    "Dan": "troublemaker",
+    "Ben": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ],
+   "Dan": [
+    "swapped Ann and Cat"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Cat": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Cat": [
+    "sees Ben werewolf"
+   ],
+   "Dan": [
+    "swapped Ann and Cat"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "minion",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "24 the Seer saw a Werewolf, then the Troublemaker gave the Seer the Tanner card",
+  "dealt": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "tanner",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  },
+  "center": {
+   "Left": "werewolf",
+   "Middle": "robber",
+   "Right": "drunk"
+  },
+  "done": {
+   "window 1": [],
+   "window 2": {
+    "Ann": [
+     "Ben"
+    ],
+    "Dan": [
+     "Ann",
+     "Cat"
+    ]
+   }
+  },
+  "asked to choose, in order": [
+   {
+    "Ann": "seer",
+    "Dan": "troublemaker",
+    "Ben": "werewolf"
+   }
+  ],
+  "told": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Dan": [
+    "swapped Ann and Cat"
+   ]
+  },
+  "told when": {
+   "Ann": [
+    "window 2, on the choice or as it closes"
+   ],
+   "Ben": [
+    "window 2 opens"
+   ],
+   "Dan": [
+    "window 2, on the choice or as it closes"
+   ]
+  },
+  "opened during the night": true,
+  "still to be read all through the talk": {
+   "Ann": [
+    "saw Ben: werewolf"
+   ],
+   "Ben": [
+    "sees no other werewolf"
+   ],
+   "Dan": [
+    "swapped Ann and Cat"
+   ]
+  },
+  "own card by day": {
+   "Ann": "seer",
+   "Ben": "werewolf",
+   "Cat": "tanner",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  }
+ },
+ {
+  "case": "24a the same night, the Seer hanged: the Seer wins, as the Tanner",
+  "cards at the end": {
+   "Ann": "tanner",
+   "Ben": "werewolf",
+   "Cat": "seer",
+   "Dan": "troublemaker",
+   "Eve": "villager"
+  },
+  "votes": {
+   "Ann": "Cat",
+   "Ben": "Ann",
+   "Cat": "Ann",
+   "Dan": "Ann",
+   "Eve": "no one"
+  },
+  "hanged": [
+   "Ann"
+  ],
+  "shot by the Hunter": [],
+  "teams that win": [
+   "tanner"
+  ],
+  "winners": [
+   "Ann"
+  ],
+  "dead and winning": [
+   "Ann"
+  ]
  }
 ]
