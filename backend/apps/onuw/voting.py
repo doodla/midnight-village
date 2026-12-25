@@ -20,7 +20,7 @@ from apps.core import timers
 from apps.core.models import Lobby
 from apps.core.wire import wire_time
 
-from . import basics, night_flow, readiness
+from . import basics, night_asks, night_flow, readiness
 from .engine.voting import apply_hunter, count_votes, determine_elimination
 from .engine.win_conditions import evaluate_winner
 from .models import Game, Phase, PlayerRole
@@ -302,6 +302,8 @@ def set_ready(
     stage: str | None = None,
     asked: int | None = None,
     told: dict[str, Any] | None = None,
+    *,
+    asks: bool = False,
 ) -> list[str]:
     """Mark the caller ready at the stage that asks for it. Returns the list of
     errors (empty = success); ``READY_ERROR_CODES`` maps them to codes. The count
@@ -318,6 +320,8 @@ def set_ready(
     stage that is over raises ``WrongStageError``). ``asked`` (the phone's tap
     time, ``apps.core.asked``) is checked last, under the same locks: a tap made
     before the newest one judged in this stage raises ``StaleRequestError``.
+    ``asks``: the phone will ask "Who's with you?" in the night; kept with a look at
+    the card (``night_asks``), nothing in the talk.
     """
     with transaction.atomic():
         game = Game.objects.select_for_update().get(id=game.id)
@@ -337,11 +341,14 @@ def set_ready(
             raise ask.StaleRequestError(newest)
 
         changed = ["phase_ready"] if pr.phase_ready != ready else []
-        if asked is not None:
+        noted = ask.noted(pr.asked, ["ready"], stage, asked)
+        if looking and asks:
+            noted = night_asks.noted(noted, True)
+        if asked is not None or noted != pr.asked:
             changed.append("asked")
         if changed:
             pr.phase_ready = ready
-            pr.asked = ask.noted(pr.asked, ["ready"], stage, asked)
+            pr.asked = noted
             pr.save(update_fields=[*changed, *readiness.note_life(game, pr)])
         progress = readiness.stage_progress(game)
         if progress is not None:  # looking or in the talk: both have a count

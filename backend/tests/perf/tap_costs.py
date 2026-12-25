@@ -60,6 +60,7 @@ ME = "/onuw/games/{game_id}/me/"
 MY_TABLE = "/me/table/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
+ASKS = "/onuw/games/{game_id}/asks/"
 VOTE = "/onuw/games/{game_id}/vote/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 END_TALK = "/onuw/games/{game_id}/end-discussion/"
@@ -374,10 +375,12 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect(name)
         _reads(t, names)
 
-        # The look stage, then window 2: every phone with a choice taps, then chooses.
-        _everyone(t, names, READY, {"ready": True})
+        # The look stage, then window 2: every phone says its "Who's with you?" is
+        # answered, and every phone with a choice taps, then chooses.
+        _everyone(t, names, READY, {"ready": True, "asks": True})
         _reads(t, names)
         t.clock.advance(5)
+        _everyone(t, names, ASKS, {"open": False})
         for seat, name in enumerate(names):
             if _choose_left(t, name):
                 picks = _picks(t, names, seat, dealt[name])

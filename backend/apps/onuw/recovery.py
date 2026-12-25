@@ -30,6 +30,7 @@ from apps.core import timers
 from . import (
     basics,
     look_stage,
+    night_asks,
     night_flow,
     night_window,
     presence,
@@ -121,10 +122,11 @@ def _night_timer_plan(game: Game) -> tuple[float, dict[str, Any]] | None:
 
     Normally the window's end (``_seconds_to_rebuilt_end``). If everyone it waits
     for is done and the window may close, the close is due at its minimum length
-    instead (that is what the lost "deferred close" timer was for; it re-checks
-    when it fires); a window whose minimum has passed is due at once. Once the
-    shown clock has run out, phones that have just dropped count as dropped: the
-    early close's re-check would put back an end due before they return. A
+    instead, or at the visible zero while a question is open (that is what the lost
+    "deferred close" timer was for; it re-checks when it fires); a window whose
+    minimum has passed is due at once. Once the shown clock has run out, phones that
+    have just dropped count as dropped: the early close's re-check would put back an
+    end due before they return. A
     fixed-length window (Doppelganger) only ever has its deadline. A window with
     no end and nothing to close has no timer: only the host moves it.
     """
@@ -133,10 +135,10 @@ def _night_timer_plan(game: Game) -> tuple[float, dict[str, Any]] | None:
     shown = game.phase_deadline
     ran_out = shown is not None and shown <= timezone.now()
     ready_delay: float | None = None
-    if night_window._fixed_window_seconds(
-        game, window
-    ) == 0 and readiness._night_ready_to_close(game, ignore_recent_drops=not ran_out):
-        ready_delay = night_window._min_close_delay(game)
+    if night_window._fixed_window_seconds(game, window) == 0:
+        prs = readiness._player_roles(game)
+        if readiness._night_ready_to_close(game, prs, ignore_recent_drops=not ran_out):
+            ready_delay = night_asks.early_close_delay(game, prs)
     delays = [d for d in (end_delay, ready_delay) if d is not None]
     if not delays:
         return None
@@ -199,7 +201,7 @@ def _stage_can_end(game: Game, prs: list[PlayerRole]) -> bool:
         return voting._counted_ready(readiness.talk_progress(game, prs))
     return (
         night_window._fixed_window_seconds(game, game.current_wave) == 0
-        and night_window._min_close_delay(game) == 0
+        and night_asks.early_close_delay(game, prs) == 0
         and readiness._night_ready_to_close(game, prs)
     )
 

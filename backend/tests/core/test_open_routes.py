@@ -218,6 +218,7 @@ ORDINARY: dict[str, At] = {
         Phase.NIGHT,
         {"action_type": "choose", "picks": [], "chosen": 0, "stage": "<stage>"},
     ),
+    "/api/onuw/games/<game_id>/asks/": At(Phase.NIGHT, {"open": True}),
     "/api/onuw/games/<game_id>/night-results/seen/": At(Phase.NIGHT, {"seen": 1}),
     "/api/onuw/games/<game_id>/advance-wave/": At(Phase.NIGHT, {"stage": "<stage>"}),
     "/api/onuw/games/<game_id>/end-discussion/": At(

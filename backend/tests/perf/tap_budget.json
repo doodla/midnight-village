@@ -393,6 +393,14 @@
       "publishes": 1,
       "own_views": 10
     },
+    "POST /onuw/games/{game_id}/asks/ [w2]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
+    },
     "POST /onuw/games/{game_id}/end-discussion/ [talk] (Doppelganger hand) closes": {
       "queries": 25,
       "lock_span": 9,

@@ -26,7 +26,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `repair.py`, `beat.py` | the lazy repair (a lost practice move, lost timers, the sweep), run by `GET /me/` and by the socket's heartbeat; the heartbeat's one statement (row, election, the table's token) |
 | `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
+| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt, "Who's with you?"); early results |
+| `night_asks.py` | who is still at "Who's with you?": the word every phone sends, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, ...) |
@@ -49,7 +50,8 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
   phone with a choice has chosen, never sooner than `night_min_window_seconds`, never later than
   `night_extra_seconds` after its shown deadline. Every other stage ends when everyone present
-  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that (a lost
+  is done, or at its deadline. The early end of window 2 also waits for an open "Who's with you?"
+  (`night_asks.asking`), but only to the shown deadline. The real end is `basics.stage_ends_at`, and only that (a lost
   timer, once mended, gives phones 15 s to return).
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
@@ -69,6 +71,9 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
   without picks takes a choose and leaves the pick in the row.
+- **"Who's with you?" is the same work for every card.** Every phone's word is stored and answered alike in
+  `PlayerRole.asked["asks"]`; only `night_asks` reads it. A request that settles nothing never sets the window's
+  timer again (`night_flow._advance_if_ready`, `changed`): a sleeper could tell that from a slow choice.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is

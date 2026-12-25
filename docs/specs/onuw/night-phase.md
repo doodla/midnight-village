@@ -153,6 +153,9 @@ In the physical game, the narrator counts to approximately 10 after each role ca
   state change), except the Drunk, whose swap the server makes (see Action Optionality)
 - The server moves on when all expected actions are received or the timer expires; the app's window 2 then stays open
   for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never
+- Window 2 ends early once every choice is made and nobody with a team (a Mason, the Minion, a werewolf who is not
+  alone, a Doppelganger who became one) is still at "Who's with you?" on their phone. That question never holds the
+  night past the clock's zero (API: `api-contract-v2.md`, section 5)
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn

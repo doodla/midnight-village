@@ -5,7 +5,8 @@ table (``record_all`` calls it last), so no earlier sample's ids, codes or clock
 move. Each refusal is a request carrying ``asked`` (the phone's tap time) older
 than a tap of the same phone the server already applied: the settings PATCH,
 a night pick, ready in the talk, and a vote pick. Each answers ``409 stale_request`` and changes
-nothing. The night pick's other answers are recorded beside its own.
+nothing. The night pick's other answers are recorded beside its own, and after them
+the phone's word on "Who's with you?".
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .scenarios import (
 )
 
 THREE = ["Ana", "Ben", "Cleo"]
+ASKS = "/onuw/games/{game_id}/asks/"
 
 
 def asked_table(run: Recording) -> None:
@@ -58,6 +60,7 @@ def asked_table(run: Recording) -> None:
         again=False,
     )
     _night_picks(t)
+    _night_asks(t)
     _choose_night(t, THREE, {"Ben": [{"center_index": 0}]})
     t.call("POST", "Ana", GAME_READY, {"ready": False, "asked": 2000})
     t.record(
@@ -141,4 +144,36 @@ def _night_picks(t: Table) -> None:
         {**pick, "asked": 3000},
         status=409,
         about="A pick after the confirm: the confirm stands.",
+    )
+
+
+def _night_asks(t: Table) -> None:
+    """Cleo the Villager's phone says what every phone says."""
+    t.record(
+        "game/asks_open",
+        "POST",
+        "Cleo",
+        ASKS,
+        {"open": True},
+        status=200,
+        about="The phone's \"Who's with you?\" is open: every phone says so whatever "
+        "its card, and every one gets this answer.",
+    )
+    t.record(
+        "game/asks_answered",
+        "POST",
+        "Cleo",
+        ASKS,
+        {"open": False},
+        status=200,
+        about="It is answered: the same answer, whoever was waited for.",
+    )
+    t.record(
+        "game/asks_bad_body",
+        "POST",
+        "Cleo",
+        ASKS,
+        {"open": "yes"},
+        status=400,
+        about="A word that is not true or false.",
     )

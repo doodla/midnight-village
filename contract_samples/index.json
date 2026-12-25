@@ -146,6 +146,30 @@
       "description": "The host's advance for a window that is over: nothing happens to the stage the game is in now."
     },
     {
+      "name": "http/game/asks_answered",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 200,
+      "description": "It is answered: the same answer, whoever was waited for."
+    },
+    {
+      "name": "http/game/asks_bad_body",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 400,
+      "description": "A word that is not true or false."
+    },
+    {
+      "name": "http/game/asks_open",
+      "kind": "http",
+      "method": "POST",
+      "path": "/onuw/games/{game_id}/asks/",
+      "status": 200,
+      "description": "The phone's \"Who's with you?\" is open: every phone says so whatever its card, and every one gets this answer."
+    },
+    {
       "name": "http/game/choose_already_chosen",
       "kind": "http",
       "method": "POST",

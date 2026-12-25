@@ -290,7 +290,8 @@ def fire_timer(game: Game, key_suffix: str) -> tuple[bool, str]:
     ``key_suffix`` is one of ``wave:{n}`` / ``discussion`` / ``voting`` /
     ``current``. ``wave:{n}`` is night window ``n`` (1 or 2); firing it closes
     that window now (the same close as the window's own timer, so it ignores
-    ``night_min_window_seconds`` and, for window 1, the fixed length).
+    ``night_min_window_seconds`` and, for window 1, the fixed length); one held only
+    by an open "Who's with you?" is timed again instead (``night_asks``).
     ``current`` resolves to the single phase / window timer under the game's
     prefix (grace timers are ignored) and is rejected if there are zero or more
     than one. A window with no timer

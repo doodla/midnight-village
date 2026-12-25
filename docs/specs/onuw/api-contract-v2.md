@@ -27,7 +27,7 @@ commit.
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the
   taps of the phones with a choice, presence and the clock.
 - **Every request names its stage.** A stage-scoped request carries the `stage` `/me/` returned; one for a stage
-  that is over is `409 wrong_stage` and does nothing.
+  that is over is `409 wrong_stage` and does nothing. `asks` names none (section 5).
 - **Sending a request twice leaves the game as sending it once did** (section 9).
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
@@ -109,6 +109,16 @@ never before the minimum, else when the table's extra night time (`night_extra_s
 its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
 host may close any window.
 
+**"Who's with you?" holds the early end.** `POST .../asks/` with `{"open": true}` says the phone's question is open,
+`{"open": false}`, once, that it is answered. Every phone says both, whatever its card; the answer is always
+`200 {"status": "ok"}` and nothing anywhere says who has a question or is waited for. In the look stage the same word
+is `"asks": true` in `POST .../ready/`; a phone whose look ended by its timer sends `open: true` as window 2 opens.
+Every choice made, window 2 still waits for an open question of a player with a team: a Mason, the Minion, a werewolf
+who is not alone, a Doppelganger who became one. It waits until the answer, the end of that phone's grace, or
+`deadline`, never into the extra night time; with no timer, until the answer. A phone that said nothing is not waited
+for. An answer is final: an `open: true` after it is the same 200. `open: true` is taken in the look stage and the
+night, `open: false` in the night (window 1 too); anywhere else `409 wrong_stage`. Not a bool: `400`.
+
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
 exactly the entry the close then writes: one no earlier step in the window can change (`settled_at_choose`, decided
@@ -185,7 +195,7 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
+(`choose` by `chosen`, `ready` and `asks` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); after its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
 its resend as done and rereads the table. A second `play-again` is 200 and changes nothing (409 once a game runs).
