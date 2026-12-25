@@ -69,6 +69,9 @@ class SealedNote extends StatefulWidget {
   /// The same, [low]: clear of the words beside the seal.
   static const lowFlap = Space.md;
 
+  /// Over the words of a [slim] note: their letters are clear of the open flap.
+  static const _slimOver = Space.sm;
+
   /// The wax seal across.
   static const seal = 28.0;
 
@@ -97,7 +100,9 @@ class SealedNote extends StatefulWidget {
     )..layout();
     final line = painter.height;
     painter.dispose();
-    if (low && slim) return math.max(seal, line) + 2 * Space.hairline;
+    if (low && slim) {
+      return math.max(seal, _slimOver + line) + 2 * Space.hairline;
+    }
     if (low) return math.max(lowSize.height, line + 2 * Space.sm);
     return math.max(
       size.height,
@@ -265,7 +270,11 @@ class _SealedNoteState extends State<SealedNote> with TickerProviderStateMixin {
             Positioned(
               left: side,
               right: side,
-              top: low ? 0 : null,
+              top: widget.slim
+                  ? SealedNote._slimOver
+                  : low
+                  ? 0
+                  : null,
               bottom: low ? 0 : Space.sm,
               child: Center(child: words),
             ),

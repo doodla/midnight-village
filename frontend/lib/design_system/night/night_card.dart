@@ -11,6 +11,7 @@ import '../faces/held_face.dart';
 import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../layout/space.dart';
+import '../primitives/hold_press.dart';
 import '../primitives/sealed_note.dart';
 import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
@@ -55,14 +56,16 @@ class NightCardLink {
 /// [card] over the talk, until it is in My night's envelope ([note]).
 ///
 /// It stays where the board had it, with no cut, while the day comes up round
-/// it (a taller one draws in to end above the talk's button, [foot]); one still to come opens as the day begins to, over the middle of the
-/// board (24 December 2026: who chose last took the sunrise for having missed
-/// it). Once
-/// the talk stands and it has been up for its reading time
+/// it (a taller one draws in to end above the talk's button, [foot]); one
+/// still to come opens as the day begins to, over the middle of the board (24
+/// December 2026: who chose last took the sunrise for having missed it), and
+/// on a short board over the envelope too, so its words are whole. Once the
+/// talk stands and it has been up for its reading time
 /// ([FaceContent.readingTime], from when it opened), it goes into the
 /// envelope by itself, unless it [NightCard.waits] for the first touch
 /// anywhere; the lift of a finger on it, or Back, does it at once.
-/// A finger resting on it keeps it, and so does a screen reader. A touch that
+/// A finger resting on it keeps it, and slides one taller than its room; a
+/// screen reader keeps it too. A touch that
 /// comes down before the talk has stood for [firstMoment] was meant for the
 /// screen before and does nothing to it. Everything beside it takes its own
 /// touches all the while: nothing waits for it. While it goes ([goesIn]) the
@@ -147,6 +150,10 @@ class _NightCardOverState extends State<NightCardOver>
   /// Touches mean this card now ([NightCardOver.firstMoment]).
   var _answers = false;
   int? _finger;
+
+  /// Where [_finger] came down, and what it slides.
+  var _from = 0.0;
+  final _slide = HoldSlide();
   var _due = false;
   var _done = false;
   late DateTime _opened;
@@ -278,11 +285,19 @@ class _NightCardOverState extends State<NightCardOver>
     _first?.cancel();
     _went?.cancel();
     _in.dispose();
+    _slide.dispose();
     super.dispose();
   }
 
   void _down(PointerDownEvent event) {
-    if (_answers) _finger ??= event.pointer;
+    if (!_answers || _finger != null) return;
+    _finger = event.pointer;
+    _from = event.position.dy;
+    _slide.start();
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer == _finger) _slide.follow(event.position.dy - _from);
   }
 
   void _up(PointerEvent event) {
@@ -343,9 +358,19 @@ class _NightCardOverState extends State<NightCardOver>
     final width = place?.width ?? HeldFace.widthFor(screen.width);
     final room = _rectOf(widget.room);
     final top = (room?.top ?? 0) + Space.lg;
-    final bottom = (note?.top ?? screen.height) - Space.md;
+    final foot = [
+      screen.height,
+      ?room?.bottom,
+      ?_rectOf(widget.foot)?.top,
+    ].reduce(math.min);
+    // By the board's room alone, never by what the card tells.
+    final over = (note?.top ?? screen.height) - Space.md;
+    final bottom = over - top < HeldFace.readable(context)
+        ? math.max(over, foot)
+        : over;
     final face = Listener(
       onPointerDown: _down,
+      onPointerMove: _move,
       onPointerUp: _up,
       onPointerCancel: _up,
       child: Stack(
@@ -363,6 +388,7 @@ class _NightCardOverState extends State<NightCardOver>
                 child: HeldFace(
                   content: card.face,
                   page: 0,
+                  slide: _slide,
                   announce: MediaQuery.accessibleNavigationOf(context),
                 ),
               ),
@@ -390,14 +416,7 @@ class _NightCardOverState extends State<NightCardOver>
     final tall = place == null
         ? within.height
         : _stands
-        ? math.min(
-            place.height,
-            [
-                  ?room?.bottom,
-                  ?_rectOf(widget.foot)?.top,
-                ].fold(place.bottom, math.min) -
-                place.top,
-          )
+        ? math.min(place.height, foot - place.top)
         : place.height;
     return ClipRect(
       clipper: _Mouth(_in, note: note),

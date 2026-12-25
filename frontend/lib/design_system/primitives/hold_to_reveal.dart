@@ -552,21 +552,24 @@ class _HoldToRevealState extends State<HoldToReveal>
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
     // A role's card over the night board is one height. No finger is on a card
-    // that opened by itself: short of room it reaches down over the held one.
+    // that opened by itself: short of room it reaches down over the held one,
+    // and a role's into the gap under that, never over the button.
     final board = widget.clearOf == null
         ? null
         : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
-    final reaches =
-        board ??
-        (widget.clearOf == null || _shown == _Shown.held
-            ? aboveEnds
-            : math.min(
-                MatrixUtils.transformPoint(
-                  info.childPaintTransform,
-                  Offset(0, info.childSize.height - Space.xs),
-                ).dy,
-                math.max(aboveEnds, top + width * HeldFace.openShape),
-              ));
+    final held = widget.clearOf == null || _shown == _Shown.held;
+    final cover = MatrixUtils.transformPoint(
+      info.childPaintTransform,
+      Offset(0, info.childSize.height),
+    ).dy;
+    final reaches = board != null
+        ? (held ? board : math.min(board, cover + Space.md))
+        : held
+        ? aboveEnds
+        : math.min(
+            cover - Space.xs,
+            math.max(aboveEnds, top + width * HeldFace.openShape),
+          );
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
     final above = board != null || roomAbove >= roomBelow;
