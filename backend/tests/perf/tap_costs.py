@@ -333,6 +333,13 @@ def _picks(t: Table, names: list[str], seat: int, role: str) -> list[dict[str, A
     return []
 
 
+def _tap(t: MeteredTable, name: str, picks: list[dict[str, Any]]) -> None:
+    """The cards tapped, not confirmed: a line of its own in the ledger."""
+    tag, t.tag = t.tag, " (pick)"
+    t.call("POST", name, ACTION, {"action_type": "pick", "picks": picks, "asked": 1})
+    t.tag = tag
+
+
 def _deck(players: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     for role in [*DEALT[players], *CENTRE[players]]:
@@ -370,13 +377,14 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect(name)
         _reads(t, names)
 
-        # The look stage, then window 2: every phone with a choice chooses.
+        # The look stage, then window 2: every phone with a choice taps, then chooses.
         _everyone(t, names, READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(5)
         for seat, name in enumerate(names):
             if _choose_left(t, name):
                 picks = _picks(t, names, seat, dealt[name])
+                _tap(t, name, picks)
                 t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
         t.clock.advance(10)
         key = f"{t.game_id}:wave:2"
