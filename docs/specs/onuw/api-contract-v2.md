@@ -31,7 +31,8 @@ commit.
 - **Sending a request twice leaves the game as sending it once did** (section 9).
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
-  deadline; window 2 never before `night_min_window_seconds`, and at most `night_extra_seconds` after its deadline.
+  deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
+  A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
   group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens
   (section 8); a tap's answer carries what was stored. A phone reads `/me/`

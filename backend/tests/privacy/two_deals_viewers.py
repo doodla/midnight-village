@@ -59,6 +59,7 @@ TIMING_NOISE = re.compile(r"\b(connect|total);dur=[0-9.]+")
 REFUSED = (
     (ACTION, {"action_type": "choose", "picks": "x"}),
     (ACTION, {"action_type": "choose", "picks": [{"player_id": "x"}]}),
+    (ACTION, {"action_type": "pick", "picks": "x", "asked": 9}),
     (VOTE, {"target_player_id": "x", "lock": False}),
     (READY, {"ready": "x"}),
 )
@@ -302,13 +303,15 @@ def _picks(t: ViewerTable, plan: Plan, seat: int, prompt: dict[str, Any]) -> lis
 
 
 def _act(t: ViewerTable, plan: Plan, seat: int) -> None:
-    """The seat answers each choice its prompt offers; a sleeper sends nothing."""
+    """The seat answers each choice its prompt offers, its cards tapped first and then
+    confirmed, as a phone does; a sleeper sends nothing."""
     who = plan.names[seat]
-    for _ in range(4):
+    for asked in range(1, 5):
         prompt = (t.call("GET", who, ME) or {}).get("action_prompt")
         if not prompt or prompt.get("chooses_left", 0) <= 0:
             return
         body = {"action_type": "choose", "picks": _picks(t, plan, seat, prompt)}
+        t.call("POST", who, ACTION, {**body, "action_type": "pick", "asked": asked})
         t.call("POST", who, ACTION, body)
         if seat == plan.viewer:
             t.chose = body

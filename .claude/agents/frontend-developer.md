@@ -13,6 +13,6 @@ You build one frontend piece for Midnight Village.
    rule is ambiguous, decide, say so, carry on.
 2. Work in your own worktree. Build from the primitives. Keep the README beside the code you change true.
 3. Run `just piece-check` while you work; `just look <state>` shows one state at a phone's size.
-4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push, open the
-   pull request as a draft, then hand over with `just handover <file>`. Look at its contact sheets, not single pictures.
+4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push, then
+   hand over with `just handover <file>`; the pull request comes after. Look at its contact sheets, not single pictures.
    Reply in the shape your brief ends with.

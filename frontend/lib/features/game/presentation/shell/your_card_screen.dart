@@ -7,32 +7,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
-import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/faces/held_face.dart';
-import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
-import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
+import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/skin/art_set.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/skin_choice.dart';
-import '../../../../design_system/skin/ground.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../../../design_system/teach/teaching_hold.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'card_frame.dart';
+import 'lane_tap.dart';
 import 'waiting_tags.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
 /// card face down, as large as the screen allows; holding it shows the role
 /// text ([GameMe.report]'s card) for as long as it is held; "Ready" is locked
 /// until the card has been turned on this phone in this stage (a tap on it
-/// replays the hold cue), then sends `ready` through the game's outbox and
-/// rests as a check and how many are ready. Until then the count is under the
+/// replays the hold cue), then sends `ready` through the game's outbox: it
+/// stays down until the server has it (lost, it says "Try again"), and rests
+/// as a check and how many are ready. Until then the count is under the
 /// button's words; under the button, who the table still waits on: a small tag
 /// with the hourglass for each player still to look ([WaitingTags]; none where
 /// the server did not say who). Their room is kept from the start, so the card
@@ -80,7 +79,8 @@ class YourCardScreen extends ConsumerStatefulWidget {
   ConsumerState<YourCardScreen> createState() => _YourCardScreenState();
 }
 
-class _YourCardScreenState extends ConsumerState<YourCardScreen> {
+class _YourCardScreenState extends ConsumerState<YourCardScreen>
+    with SentTap, LaneTap {
   final _replay = CueReplay();
   final _tags = TagPlanner();
 
@@ -136,66 +136,48 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
   );
 
   Widget _screen(BuildContext context) {
-    final me = widget.game.me;
-    final unsent = widget.game.unsent.contains(OutboxLane.ready);
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topScene: LayeredSceneId.nightVillage,
-      topArtLayout: TopArtLayout.backdrop,
-      fitsHeight: true,
-      bodyOver: true,
-      topSlot: ClockBanner(
-        title: CardCopy.headline,
-        countdown: stageCountdown(
-          _notifier,
-          deadline: me.deadline,
-          startedAt: me.stageStartedAt,
-        ),
+    final me = widget.game.settledMe;
+    return CardFrame(
+      countdown: stageCountdown(
+        _notifier,
+        deadline: me.deadline,
+        startedAt: me.stageStartedAt,
       ),
       // The card takes the whole room between the title and the foot (the
       // face's portrait is as large as that allows); it is the screen's
       // board, which stands first at the nightfall.
-      body: LayoutBuilder(
-        builder: (context, room) => Center(
-          child: ChangePart(
-            name: ScreenPart.board,
-            child: _card(
-              me,
-              math.min(room.maxWidth, HeldFace.maxWidth),
-              room.maxHeight,
-              _reach(context, me, room),
-            ),
-          ),
-        ),
+      board: (context, room) => _card(
+        me,
+        math.min(room.maxWidth, HeldFace.maxWidth),
+        room.maxHeight,
+        _reach(context, me, room),
       ),
-      actions: [_foot(context, me, unsent: unsent)],
+      actions: [_foot(context, me)],
     );
   }
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  Widget _foot(BuildContext context, GameMe me, {required bool unsent}) =>
-      _OutOfReach(
-        when: _held,
-        child: AnimatedOpacity(
-          opacity: _held ? 0 : 1,
-          duration: Motion.within(
-            context,
-            _held ? PaperFlip.turn : PaperFlip.turnBack,
-          ),
-          alwaysIncludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: _actionGap,
-            children: [
-              if (unsent) _notSent(),
-              _button(me),
-              if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
-            ],
-          ),
-        ),
-      );
+  Widget _foot(BuildContext context, GameMe me) => _OutOfReach(
+    when: _held,
+    child: AnimatedOpacity(
+      opacity: _held ? 0 : 1,
+      duration: Motion.within(
+        context,
+        _held ? PaperFlip.turn : PaperFlip.turnBack,
+      ),
+      alwaysIncludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: _actionGap,
+        children: [
+          _button(me),
+          if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
+        ],
+      ),
+    ),
+  );
 
   static const _actionGap = Space.xs;
 
@@ -208,12 +190,6 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
     final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
     return math.min(lacks, toButton + Sizes.finger + _actionGap + tags);
   }
-
-  Widget _notSent() => Notice(
-    message: BannerCopy.notSent,
-    action: BannerCopy.tryAgain,
-    onAction: () => unawaited(_notifier.retry(OutboxLane.ready)),
-  );
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.
@@ -263,11 +239,17 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen> {
         size: ButtonSize.large,
       );
     }
+    final tap = laneTap(widget.game, OutboxLane.ready);
     return PrimaryButton(
       label: CardCopy.ready,
       detail: count,
       roomForDetail: true,
-      onPressed: () => unawaited(_notifier.setReady(true)),
+      tap: tap,
+      onPressed: () => unawaited(
+        tap.again
+            ? tryAgain(() => _notifier.retry(OutboxLane.ready))
+            : _notifier.setReady(true),
+      ),
       size: ButtonSize.large,
     );
   }

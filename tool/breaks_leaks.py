@@ -315,6 +315,7 @@ LEAKS: tuple[Break, ...] = (
                 '            if "center_index" in str(raw_picks):\n'
                 '                return [CHOOSE_BAD_PICKS + " " + game.center_cards[0]]\n'
                 "            return [CHOOSE_BAD_PICKS]\n",
+                within="_take_choose",
             ),
         ),
         tests=(
