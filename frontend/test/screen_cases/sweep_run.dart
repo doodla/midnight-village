@@ -11,6 +11,12 @@
 // frames but its clock's, its field's cursor and its ambient motion, and a
 // clock tick redraws the clock alone.
 //
+// What only the sweep saw on GitHub: a press that did not reach the main button
+// on three night states (#597); the late friend's "Try again" without a lantern,
+// and a page still redrawing (#567); an end board line a screen reader could not
+// press (#519); a held card's face off the bottom at 360x640 (#145). Before one
+// of its rules, phones or text sizes is cut, show what else sees these.
+//
 // The catalogue is swept in [sweepShards] parts, one test file each
 // (`sweep_1of6_test.dart` ...), so `flutter test` runs them side by side.
 // sweep_all.dart is the whole sweep in one file, for a deliberate break to

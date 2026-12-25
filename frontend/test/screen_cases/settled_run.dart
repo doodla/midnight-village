@@ -5,6 +5,11 @@
 // were first drawn across the swap from one screen to the next, and a finger
 // down presses and moves only the part under it.
 //
+// What only this check saw on GitHub: seals that took a tap and showed no press
+// (#409); "Scan to join" and "Code" jumping 19 px (#536); a line that showed no
+// press (#519); the end board jumping on its second frame (#441, after #215).
+// Before one of its rules or phones is cut, show what else sees these.
+//
 // The states and phones are dealt over [settledParts] parts, one test file
 // each (`settled_1of4_test.dart` ...), so they run side by side.
 import 'package:flutter/widgets.dart';
