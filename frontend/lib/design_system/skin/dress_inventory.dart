@@ -560,6 +560,8 @@ const notAComponent = <String, String>{
       "part of the PrimaryButton row: its label and the line under it",
   'primitives/sent_tap.dart':
       'what a tap on its way or lost is to its button (ButtonTap), nothing drawn',
+  'primitives/vote_stamp.dart':
+      "the vote slip's stamp in time, nothing drawn: the slip and its PaperSeal paint it",
   'primitives/deckle.dart': 'the torn-edge shape',
   'primitives/deckle_parts.dart': 'the torn-edge shape, in the parts it paints',
   'primitives/deckled_paper.dart':
