@@ -375,12 +375,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
     }
   }
 
-  void _fingerDown() {
+  void _fingerDown(PointerDownEvent event) {
+    _touches(event);
     if (_opened) _lifting = true;
     if (_peeked) _resting = true;
   }
 
-  void _fingerUp() {
+  void _fingerUp(PointerEvent event) {
+    _leaves(event);
     if (_lifting && mounted) setState(() => _lifting = false);
     if (_resting) {
       _resting = false;
@@ -441,9 +443,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
       child: Builder(builder: _screen),
     );
     return Listener(
-      onPointerDown: (_) => _fingerDown(),
-      onPointerUp: (_) => _fingerUp(),
-      onPointerCancel: (_) => _fingerUp(),
+      onPointerDown: _fingerDown,
+      onPointerUp: _fingerUp,
+      onPointerCancel: _fingerUp,
       child: _withResult(board),
     );
   }

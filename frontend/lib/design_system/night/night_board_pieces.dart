@@ -56,14 +56,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
   /// place in the tree either way, so opening rebuilds nothing of it.
-  Widget _withResult(Widget board) => Listener(
-    onPointerDown: _touches,
-    onPointerUp: _leaves,
-    onPointerCancel: _leaves,
-    child: _result(board),
-  );
-
-  Widget _result(Widget board) => BackHandler(
+  Widget _withResult(Widget board) => BackHandler(
     open: _opened || _peeked,
     onBack: _putAway,
     child: Stack(
