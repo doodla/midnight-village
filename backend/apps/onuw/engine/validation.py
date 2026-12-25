@@ -27,13 +27,22 @@ TIMER_SETTING_KEYS: tuple[str, ...] = (
 # Every key a table's settings may be given (``GameHooks.known_settings``). A new
 # setting is added here, or it is dropped as it arrives.
 SETTING_KEYS = frozenset(
-    {*TIMER_SETTING_KEYS, "deck", "deck_chip", "pace", "roles", "seats"}
+    {
+        *TIMER_SETTING_KEYS,
+        "deck",
+        "deck_chip",
+        "host_moves_on",
+        "pace",
+        "roles",
+        "seats",
+    }
 )
 MAX_TIMER_SECONDS = 3600
 # Per-setting ceilings that are lower than MAX_TIMER_SECONDS. The disconnect
 # grace period is how long the game waits for a dropped phone; 0 turns it off.
 # host_handover_seconds is how long the host's phone may be away before the
-# host role passes on (0 turns it off).
+# host role passes on (0 turns it off). While the host moves the game on, 0 is
+# the default for both (``as_played``).
 TIMER_SETTING_MAX_SECONDS: dict[str, int] = {
     # How long window 2 stays open after its shown clock has run out, while somebody
     # present still has a choice (0 = it closes at zero).
@@ -77,6 +86,34 @@ def validate_pace(settings: dict) -> list[str]:
     if "pace" in settings and settings["pace"] not in PACE_LABELS:
         return [f"'pace' must be one of: {', '.join(PACE_LABELS)}."]
     return []
+
+
+def validate_host_moves_on(settings: dict) -> list[str]:
+    """``host_moves_on`` (if present) must be true or false."""
+    if "host_moves_on" in settings and type(settings["host_moves_on"]) is not bool:
+        return ["'host_moves_on' must be true or false."]
+    return []
+
+
+def host_moves_on(settings: object) -> bool:
+    """The table's switch: no clock ends a stage, the host moves the game on. Absent
+    or spoiled it is off. A game asks ``basics.clock_ends_stages``."""
+    return isinstance(settings, dict) and settings.get("host_moves_on") is True
+
+
+def as_played(settings: object, key: str, seconds: int, default: int) -> int:
+    """The length ``key``, stored as ``seconds``, as a table with ``settings`` plays
+    it. Only while the host moves the game on does it differ: no extra night time
+    (nothing ends, so nothing is lengthened), and a grace period or a handover of 0
+    (never) is the key's ``default``, as no clock would let a lost phone go instead.
+    Every use of a length passes here; what the table stored is never rewritten."""
+    if not host_moves_on(settings):
+        return seconds
+    if key == "night_extra_seconds":
+        return 0
+    if key in (GRACE_KEY, "host_handover_seconds"):
+        return seconds or default
+    return seconds
 
 
 DECK_MODES: tuple[str, ...] = ("auto", "custom")
@@ -293,8 +330,13 @@ def clamp_night_timing(settings: dict, *, allow_untimed: bool = True) -> dict:
 
 def running_lengths(settings: object) -> dict[str, int]:
     """The lengths a game dealt with ``settings`` (already clamped) runs with: the
-    declared ones, the minimum window cut to the window as the night cuts it."""
-    now = declared_lengths(settings)
+    declared ones as they are played (``as_played``), the minimum window cut to the
+    window as the night cuts it. A handover of 0 stays 0 here: its default is
+    ``core.host``'s (``deal.lengths``)."""
+    now = {
+        key: as_played(settings, key, seconds, LENGTH_DEFAULTS.get(key, seconds))
+        for key, seconds in declared_lengths(settings).items()
+    }
     wave = now.get("night_wave_seconds", 0)
     if wave > 0 and now.get("night_min_window_seconds", 0) > wave:
         now["night_min_window_seconds"] = wave
@@ -369,6 +411,7 @@ def validate_onuw_settings(
     errors: list[str] = [
         *length_errors(settings, changed, allow_untimed=allow_untimed),
         *validate_pace(scope),
+        *validate_host_moves_on(scope),
         *validate_deck_choice(scope),
         *(
             validate_seats(scope, player_count, max_players)

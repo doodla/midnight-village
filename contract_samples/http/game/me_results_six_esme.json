@@ -5,6 +5,7 @@
   "current_wave": 0,
   "deadline": null,
   "night_extra_seconds": 10,
+  "host_moves_on": false,
   "your_role": {
     "original_role": "Werewolf",
     "current_role": "Werewolf",

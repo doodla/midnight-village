@@ -23,15 +23,16 @@ commit.
   send one, nor in window 1 does a read before the last one's time is up), is `progress.gone` (player ids in seat order, the same on
   every phone): leaving is seen by the whole table. The night has no `progress`.
 - **A phone with a choice sends one `choose` per window** (only the Doppelganger may send a second in window 1); a
-  phone with nothing to choose (prompt `kind` `none`) sends nothing and is never waited for. Every answer has the
+  phone with nothing to choose (prompt `kind` `none`) sends none and is not waited for to choose. Every answer has the
   same keys and status for every role; only the caller's own part differs. A window's close depends only on the
-  taps of the phones with a choice, presence and the clock.
+  taps of the phones with a choice, on who with a team is still at "Who's with you?" (section 5), presence and the clock.
 - **Every request names its stage.** A stage-scoped request carries the `stage` `/me/` returned; one for a stage
-  that is over is `409 wrong_stage` and does nothing.
+  that is over is `409 wrong_stage` and does nothing. `asks` names none (section 5).
 - **Sending a request twice leaves the game as sending it once did** (section 9).
 - **Refusals never depend on a role.** Generic messages and codes (`bad_request`, `wrong_stage`, `already_chosen`).
 - **Nothing waits beyond the table's settings.** A stage ends when everyone present has done their part, or at its
   deadline; window 2 never before `night_min_window_seconds`, at most `night_extra_seconds` after its deadline.
+  With the table's switch `host_moves_on` no deadline ends anything (below).
   A lost timer, once mended, gives phones 15 s to return.
 - **A phone is told, not asked.** When a stage opens, each person's own `/me/` goes to that person's own socket
   group just before the table's event, and a phone that comes back behind the table is sent its own as its socket opens,
@@ -51,15 +52,44 @@ commit.
   deck-size rule. `players[].connected` stays true through `disconnect_grace_seconds`.
 - **One table at a time.** A member of another waiting table gets `409 already_at_table` with its code; anyone may
   leave a waiting table, so this never traps.
+- **A browser that keeps nothing** is a new guest after every reload. It says `"keeps_nothing": true` in `POST
+  /lobbies/` and `POST /lobbies/<code>/join/`; left out, or anything else, means it keeps things, and is never refused.
+  At a waiting table a guest who joins with the word gets the earliest seat that said it too, of a guest of the same
+  name (whatever its case and spaces), whose phone is gone: its line closed, or silent or never opened for 40 s. Same place in the order,
+  same token, the host role if it was that seat's; its "Play again" mark is cleared. It needs no free seat. Otherwise
+  the join is an ordinary one, as is the second of two at once. The answer and what the table hears are an ordinary
+  join's (`host_changed` too if the host's seat moved, `player_left` on an end board still open). The old account is
+  treated as one that left: its lines at this table (the lobby's, the newest game's) close with **4004**, and the code
+  gives it a seat of its own. A phone that never said the word keeps its seat and role however long it sleeps.
 - **Renaming yourself.** `POST /lobbies/<code>/rename/`, `{"display_name"}`, by a new guest's rules, answers the lobby
   body; the table and the caller's other waiting tables hear `lobby_update`. The same name again is a `200` at any
   time and tells nobody. `400 bad_request` (no name, or a bad one), `403 not_in_lobby`, `404 lobby_not_found`, `409
   lobby_in_game` (this table is dealt), `409 in_another_game` (the caller plays in a running game elsewhere).
+- **The host takes a friend off.** `POST /lobbies/<code>/take-off/`, `{"user_id", "joined_at"}`, in the lobby or on
+  the end board. `joined_at` names that one stay as the lobby body gives it (compared to the millisecond, `Z` or
+  `+00:00`): a stay that is over already is a plain `200`, and a friend who sat down anew keeps the seat. It answers the
+  lobby body and is a leave in all it does (section 9), with one difference: an absent owner taken off passes the
+  table for good to the host who tapped, not to the next in join order. Everyone hears `lobby_update`, then
+  `player_left`, the friend too; then every socket the friend has open at this table, on the lobby and on any of its
+  games, closes with **4010**; a lobby socket caught just opening closes with `4004`. A phone that was asleep hears no
+  `4010`: it learns it from the lobby's `players`, `GET /me/table/` or its lobby socket's `4004`. A game socket opened
+  afterwards is let in, as after a leave. No ban: the code lets them in again once the table waits (on the end board
+  `400 lobby_closed` until Play again). `400 bad_request` (the host, a practice player, a wrong body), `403
+  not_in_lobby`, `403 not_host`, `404 lobby_not_found`, `409 lobby_in_game`.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
+- **The host moves the game on** (`host_moves_on` in the settings, true or false; absent is false). While true, in the
+  look, both windows, the talk and the vote:
+  - The clock runs and is shown, and at `deadline` nothing ends, nothing is sent and no new time is given; taps after
+    it count. A stage ends when everyone present is done, as ever (window 2 not before its minimum), or when the
+    host moves on (`advance-wave`, `end-discussion`, `reveal-votes`), which does all a deadline does.
+  - Window 1 always waits for the host, also with the Doppelganger done, gone or in the center; nobody is told which.
+  - `lengths` and `/me/` show what is played: `night_extra_seconds` 0. "Never" (0) for
+    `disconnect_grace_seconds` or `host_handover_seconds` means that key's default length (25 s, 60 s), so a lost
+    phone never holds the table for good; 1 or more is played as stored. What the table stored stays.
 - **Tokens** come from a permutation seeded by the table code, kept across play again.
 
 ## 3. The deal
@@ -73,7 +103,7 @@ clamps them. Forced deals and seeds are DEBUG only (`403` in production; `docs/d
 The caller's own view, the same keys in every phase (`contract_samples/http/game/`). What it holds of the caller
 alone: the dealt role (the final role and the night's data only at the results), its own prompt (`picks`: its own
 tapped, unconfirmed cards, a key every phone has), its own night results, its own ready flag, its own vote. Of everyone else: names, tokens, seats, and counts. Never a teammate in
-a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
+a prompt. `night_extra_seconds` is the table's, the same for all in every stage; so is `host_moves_on` (section 2). `404` for an unknown game, `403`
 for someone who does not play in it.
 
 **The server's clock.** Every answer the game's own code makes, a refusal too, carries `Server-Now`: the server's time
@@ -114,7 +144,23 @@ life, no earlier close.
 **Closing.** Window 2 closes when every present phone WITH a choice has chosen (one inside its grace holds it),
 never before the minimum, else when the table's extra night time (`night_extra_seconds`: 0 to 60, default 10) after
 its deadline is over; until then `deadline` stays and nothing is sent. Window 1 keeps its fixed length. The
-host may close any window.
+host may close any window. With `host_moves_on` no deadline closes one (section 2).
+
+**"Who's with you?" holds the early end.** `POST .../asks/` with `{"open": true}` says the phone's question is open,
+`{"open": false}`, once, that it is answered. Every phone says both, whatever its card; the answer is always
+`200 {"status": "ok"}` and nothing anywhere says who has a question or is waited for. In the look stage the same word
+is `"asks": true` in `POST .../ready/`; a phone whose look ended by its timer sends `open: true` as window 2 opens.
+Every choice made, window 2 still waits for an open question of a player with a team: a Mason, the Minion, a werewolf
+who is not alone, a Doppelganger who became one. It waits until the answer, the end of that phone's grace, or
+`deadline`, never into the extra night time; with no timer, or with `host_moves_on`, until the answer. A phone that said nothing is not waited
+for. An answer is final for the
+night, one given in window 1 too: an `open: true` after it is the same 200, so a phone answers only for its player. `open: true` is taken in the look stage and the
+night, `open: false` in the night (window 1 too); anywhere else `409 wrong_stage`. Not a bool: `400`.
+
+**The first phone back.** When a phone comes back (its socket, or a read if it never opened one) and everyone else's
+is away, everyone gone past the grace who had opened the game gets it once more, whatever cards they or it hold.
+The look, both windows and the vote then wait for those who still owe their part, never past the stage's own end. The
+next one back, with the first still here, gives nobody more. The look and the vote send `progress`; the night sends nothing.
 
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
@@ -204,11 +250,15 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
+**A socket the server closes** says why by its code: `4001` not signed in and `4004` no seat at this table (lobby),
+`4003` not a player of this game (game), `4010` the host took this player off the table (both; section 2). `4010` spares a player
+who is seated there again by then.
+
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
 (`backend/tests/onuw/test_resend.py`). While the stage is open a resend gets the same answer and stores nothing
-(`choose` by `chosen`, `ready` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
+(`choose` by `chosen`, `ready` and `asks` the same value, a given vote the same 200, the `seen` ack by `GREATEST`); a `knock`
 answers `false`, or knocks again once 5 s have passed. After its
 first copy ended the stage it is `409 wrong_stage`. A second `join` is `400 already_in_lobby` (also at a full or dealt
 table), a `leave` `400 not_in_lobby` (`404` once the table is gone), a `start` `400 lobby_not_waiting`: the app counts
@@ -219,6 +269,10 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 **Past a deal (`after_game`).** A `leave` or `play-again` may carry this table's newest `game_id`, exactly as
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
+
+**Past another stay (`joined_at`).** A `leave` may carry the caller's own `joined_at`, compared as a take-off's is
+(section 2). If they sit there anew since, nothing changes: `400 not_in_lobby`, before `game_dealt` is asked. Left out,
+nothing is asked. Not a time with its zone: `400 bad_request`.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
@@ -238,7 +292,8 @@ make a second one: `backend/apps/core/too_late.py`.
 
 - Who taps at night: only a phone with a choice sends a `choose` or a `pick` (product owner, 20 November 2026: a friendly game).
   It shows who had something to choose, never what.
-- Window 2 still open after its deadline: somebody still has a choice, never who or what.
+- Window 2 still open after its deadline: somebody still has a choice, or with `host_moves_on` is at "Who's with
+  you?" or the host has not moved on; never who or what.
 - Only an armed Doppelganger's phone sends a second choose in window 1, and reads `/me/` after her look.
 - A choose's answer and a `me` carry the caller's own results, so their size varies with what they learned; the
   `Server-Timing` does not (`backend/tests/perf/test_header_hides_play.py`). Everyone gets a view at the same moments.

@@ -31,15 +31,19 @@ The rules this module keeps:
 * ``GET /me/``'s prompt carries ``shapes`` (``engine.choose.pick_shapes``): which picks
   would do something for the caller, as data, so a phone can keep a player from
   wasting a turn without holding any rule. The server's reading stays the authority.
-* A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends nothing:
+* A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends no choose:
   its prompt says ``chooses_left`` 0 from the start. Window 2 closes when every
   present phone WITH a choice has chosen, never before the minimum length, else at
-  its end (``basics.stage_ends_at``); a sleeper is never waited for. Who taps is an
+  its end (``basics.stage_ends_at``); a sleeper is waited for only at "Who's with
+  you?" (below). Who taps is an
   accepted tell (first time play spec, section 8). A choose from a sleeper is still
   taken (the same answer as anyone's) and does nothing.
 * A ``pick`` tells the server what is tapped before it is confirmed (``submit_pick``).
   It is no choose: nothing waits for it or counts it. A window that closes on one
   takes it as the choose it would have been (``night_picks``).
+* A phone's "Who's with you?" is open or answered (``submit_asks``): the same work for
+  every card, and the early end of window 2 waits for those who have a team
+  (``night_asks``).
 * Every request names the stage it was aimed at (``protocol``): a request for a stage
   that is over is refused with ``WrongStageError`` under the Game lock and stores
   nothing.
@@ -59,6 +63,7 @@ from apps.core.wire import public_name
 
 from . import (
     basics,
+    night_asks,
     night_flow,
     night_picks,
     night_results,
@@ -75,7 +80,13 @@ from .engine.choose import (
 )
 from .engine.state import GameState
 from .models import Game, Phase, PlayerRole
-from .protocol import NIGHT_CHOOSE_STAGES, WrongStageError, require_stage
+from .protocol import (
+    LOOK,
+    NIGHT_CHOOSE_STAGES,
+    WrongStageError,
+    require_stage,
+    stage_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -196,8 +207,7 @@ def _take_choose(
         if window == 1 and reads and acting == "Doppelganger":
             night_window._resolve_doppelganger_look(game)
             settled.tell_after_the_look(game)
-        if readiness._night_ready_to_close(game):
-            night_flow._close_or_defer(game)
+        night_flow._advance_if_ready(game, changed=has_turn)
         return []
 
 
@@ -251,6 +261,38 @@ def submit_pick(
         }
         pr.save(update_fields=["asked", "night_action_data"])
         return []
+
+
+def submit_asks(game: Game, user_id: int, is_open: bool) -> None:
+    """A phone's question "Who's with you?" is open, or answered (``night_asks``).
+
+    It names no stage: it is about the whole night, so a late or repeated one does no
+    harm. Open is taken from the look at the card on, answered from the first window
+    on (a Doppelganger who copied the Minion sees her team there); anything else
+    raises ``WrongStageError``.
+
+    The same reads and the same write for every card. Only the answer that ends the
+    last wait does more: it closes the window if nothing else is waited for. No event,
+    and no sign of life, as a choose is none.
+    """
+    stages = (LOOK, *NIGHT_CHOOSE_STAGES) if is_open else NIGHT_CHOOSE_STAGES
+    with transaction.atomic():
+        game = Game.objects.select_for_update().get(id=game.id)
+        if stage_name(game) not in stages:
+            raise WrongStageError
+        pr = PlayerRole.objects.select_for_update().get(game=game, user_id=user_id)
+        prs = readiness._player_roles(game)
+        waited = night_asks.asking(game, prs)
+
+        word = night_asks.noted(pr.asked, is_open)
+        if word != pr.asked:
+            pr.asked = word
+            pr.save(update_fields=["asked"])
+        for row in prs:
+            if row.user_id == user_id:
+                row.asked = word
+        if waited and not night_asks.asking(game, prs):
+            night_flow._advance_if_ready(game, prs)
 
 
 def answer_for(game_id: Any, user_id: int) -> dict[str, Any]:
@@ -313,6 +355,7 @@ __all__ = [
     "WrongStageError",
     "answer_for",
     "prompt_for",
+    "submit_asks",
     "submit_choose",
     "submit_pick",
 ]

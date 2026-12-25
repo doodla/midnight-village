@@ -301,7 +301,9 @@ class GameConsumer(TolerantJsonWebsocketConsumer):
     def _unregister_presence(self):
         from . import game_presence
 
-        if game_presence.unregister_connection(
+        if self._taken_off:
+            game_presence.forget_connection(self.channel_name)
+        elif game_presence.unregister_connection(
             self.game_id, self.user_id, self.channel_name
         ):
             _host_presence(self.game_id, self.user_id, False)

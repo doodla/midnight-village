@@ -54,6 +54,11 @@ urlpatterns = [
         name="night-action",
     ),
     path(
+        "games/<str:game_id>/asks/",
+        views_play.NightAsksView.as_view(),
+        name="asks",
+    ),
+    path(
         "games/<str:game_id>/night-results/seen/",
         views_play.NightResultsSeenView.as_view(),
         name="night-results-seen",

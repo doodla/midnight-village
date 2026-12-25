@@ -49,6 +49,7 @@ ME = "/onuw/games/{game_id}/me/"
 ACTION = "/onuw/games/{game_id}/action/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 READY = "/onuw/games/{game_id}/ready/"
+ASKS = "/onuw/games/{game_id}/asks/"
 VOTE = "/onuw/games/{game_id}/vote/"
 SEEN = "/onuw/games/{game_id}/night-results/seen/"
 RENAME = "/lobbies/{code}/rename/"
@@ -229,7 +230,7 @@ class ViewerTable(Table):
         answered. So the host's own routes (advance the wave, end
         the talk) answer the host at the stage they work in. At every stage the viewer
         also sends the two writes answered at any stage: its own name again, and its
-        night results seen."""
+        night results seen; and both words of "Who's with you?", taken at night."""
         self.beat()
         come_back(self)
         ids = [self.pid(n) for n in self.players]
@@ -244,6 +245,8 @@ class ViewerTable(Table):
         self.undone("POST", RENAME, {"display_name": self.viewer})
         if self.game_id:
             self.undone("POST", SEEN, {"seen": 1})
+            for is_open in (True, False):
+                self.undone("POST", ASKS, {"open": is_open})
             self.refused()
 
     def refusals(self, *, night: bool) -> list[tuple[str, dict[str, Any]]]:

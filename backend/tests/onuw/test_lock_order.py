@@ -35,7 +35,7 @@ from repo_files import checkout_files
 from tests.contract.recorder import Recording, Table, recording
 from tests.lock_order import BACKEND, Circle, circles, recorded
 from tests.onuw.seating import Seated, seat_game
-from tests.perf.tap_costs import ADVANCE, END_TALK, READY, REVEAL, metered, play
+from tests.perf.tap_costs import ADVANCE, END_TALK, ME, READY, REVEAL, metered, play
 from tests.perf.tap_costs import LOBBY as TABLE
 
 pytestmark = [
@@ -146,6 +146,8 @@ def _on_to_a_new_table(run: Recording, seed: int) -> None:
         old.call("POST", "Dev", "/lobbies/", {"game_type": "onuw", "defaults": "v2"})
         old.call("POST", "Dev", "/lobbies/{code}/practice/", {"count": 3})
         old.start_random(seed)
+        old.clock.advance(100)
+        old.call("GET", "Dev", ME)  # gone since the deal, back without a socket
         old.connect("Dev")
         old.call("POST", "Dev", READY, {"ready": True})
         while Game.objects.get(id=old.game_id).phase == Phase.NIGHT:

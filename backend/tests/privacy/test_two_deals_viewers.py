@@ -257,6 +257,7 @@ AFTER_THE_END = {
     "POST api/lobbies/<code:code>/play-again/": "the table's next game",
     "POST api/onuw/lobbies/<code:code>/play-again/": "the table's next game",
     "POST api/lobbies/<code:code>/again/": "a mark on the end board",
+    "POST api/lobbies/<code:code>/take-off/": "the game is over: all is public",
     "game.vote_reveal": "the votes, at the reveal",
     "game.game_results": "the results",
     "game.play_again": "the table's next game",

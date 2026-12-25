@@ -28,7 +28,8 @@ imports only the ones before it (`backend/tests/onuw/test_module_directions.py`)
 | `me.py` | one player's own read, every step of `GET /me/` (who may, the repair, the body): for the endpoint, and for a socket that opens behind the table |
 | `results.py` | the results of a finished game, and who may read them (`refusal`): one answer for the endpoint and for a socket that opens behind the end |
 | `own_view.py`, `groups.py` | each player's own view as a stage opens; the socket group names (the table's, a player's own) |
-| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt); early results |
+| `choose_night.py`, `settled.py` | the night's requests (a tapped card, a choice, the prompt, "Who's with you?"); early results |
+| `night_asks.py` | who is still at "Who's with you?": the word every phone sends, and when window 2 waits for it |
 | `night_picks.py` | cards tapped and not confirmed: how picks are read and kept, and counted at the close |
 | `views.py` | HTTP: dealing a game, a player's own page (`GET /me/`), the timer sweep |
 | `views_play.py` | HTTP: what a player sends during a game (night choice, vote, ready, a knock, ...) |
@@ -51,8 +52,15 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   never rescheduled), so its length says nothing about her. Window 2 closes when every present
   phone with a choice has chosen, never sooner than `night_min_window_seconds`, never later than
   `night_extra_seconds` after its shown deadline. Every other stage ends when everyone present
-  is done, or at its deadline. The real end is `basics.stage_ends_at`, and only that (a lost
+  is done, or at its deadline. The early end of window 2 also waits for an open "Who's with you?"
+  (`night_asks.asking`), but only to the shown deadline. The real end is `basics.stage_ends_at`, and only that (a lost
   timer, once mended, gives phones 15 s to return).
+- **Whether a clock ends a stage at all is asked in one place**, `basics.clock_ends_stages`: not with
+  the table's switch `host_moves_on`. `clock_zero` and `stage_ends_at` are then None, as for a stage
+  with no clock, so nothing sets or rebuilds a timer; the stage jobs ask too (`services._end_stage`),
+  for a timer another build set. Window 1 then waits for the host (`night_window.closes_when_done`).
+  Lengths are read as played (`validation.as_played`: a grace or handover of 0 is then the default).
+  Never test the setting itself anywhere else.
 - **"Gone" starts at the last sign of a phone, and the first one is the deal.** The deal stamps
   every person as away (`readiness.deal_stamp`); opening the game's socket clears it. Someone who
   has not opened the game is gone like a dropped phone: after
@@ -65,12 +73,16 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   ahead (written at most once a beat), and its grace period starts there; `PlayerRole.asked["read"]` holds that
   stamp, which tells it from a drop. A night choice is no such sign: only some cards have one, and the
   table is told who is gone. Nor, in window 1, is a read while that stamp still runs: only the Doppelganger's phone
-  reads after its choice. So a tool whose players open no socket sets the grace period to 0. The
+  reads after its choice. So a tool whose players open no socket sets the grace period to 0 (with
+  `host_moves_on` that means the default length, not never). The
   lobby's socket is asked at the deal only: every phone closes it when the game starts.
 - **A tapped card counts at the close, and nobody can tell before it.** `night_picks.count_at_close` is the
   one reader of a stored pick, and writes every row whoever tapped. A pick sets no `has_acted`, sends
   nothing, logs nothing and is no sign of life. One stored for an earlier `chosen` is never read: a build
   without picks takes a choose and leaves the pick in the row.
+- **"Who's with you?" is the same work for every card.** Every phone's word is stored and answered alike in
+  `PlayerRole.asked["asks"]`; only `night_asks` reads it. A request that settles nothing never sets the window's
+  timer again (`night_flow._advance_if_ready`, `changed`): a sleeper could tell that from a slow choice.
 - **Nothing per player goes on the game's group.** A window opens with one group event; each
   player's own view goes on their own group only (`own_view.py`, `groups.py`). A vote pick sends
   no event (from a player who was gone, the count: they are back); a lock sends the count and who is
@@ -88,10 +100,13 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A talk every phone had left waits for those behind.** Coming back asks again whether the stage can
-  end. In the talk, if it can, everyone still gone who had opened the game, by socket or by reading, gets one
-  more grace period first (`game_presence._count_for_one_back`): the first phone back may be ready with friends
-  seconds behind it. The host's handover still counts from when they left (`readiness.left_at`).
+- **A stage every phone had left waits for those behind.** Coming back asks again whether the stage can
+  end, and the first phone back may owe nothing with friends seconds behind it. So everyone gone who had opened
+  the game, by socket or by reading, first gets one more grace period (`_wait_again_for_those_behind` in
+  `game_presence.py`): in the look, the night and the vote whenever nobody else was here, whoever owes what (at
+  night a wait given only when it is needed would tell a card); in the talk when it would end. One back inside its own
+  grace period gives it once (`readiness.waited_again`), so a phone that comes and goes holds nothing for good.
+  The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and
