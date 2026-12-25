@@ -14,9 +14,11 @@ import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
 import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/features/game/domain/end_story.dart';
+import 'package:midnight_village/features/game/domain/night_timeline.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
+import '../../../../test_screens/end_board_pages.dart' show endTen;
 import '../../../helpers/end_board_pump.dart';
 import '../../../helpers/outcome_samples.dart';
 import '../../../helpers/finger.dart';
@@ -463,6 +465,66 @@ void main() {
     expect(day, isNot(closeTo(there, 1)), reason: 'the step is not the day');
     final (_, turned) = await fourSteps(const Size(390, 844));
     expect(turned, closeTo(there, 0.5));
+  });
+
+  testWidgets('rows that make room for a lifted card slide there and back; '
+      'reduced motion sets them there at once', (tester) async {
+    var slid = 0;
+    for (final (name, results) in [
+      ('ten', endTen()),
+      for (final name in ['results', 'results_doppelganger', 'results_tanner'])
+        (name, recordedResults(name)),
+    ]) {
+      for (final still in [false, true]) {
+        await tester.pumpWidget(const SizedBox());
+        final night = await _open(
+          tester,
+          results,
+          screen: const Size(360, 640),
+          reduceMotion: still,
+        );
+        await _tapScrap(tester, EndCopy.whatHappened);
+        await _done(tester);
+        final plan = night.laidOut.value!;
+        // Against the board, which may scroll as they slide.
+        Map<int, double> stand() {
+          final board = tester.getTopLeft(find.byType(BoardFrame)).dy;
+          return {
+            for (final c in plan.cards)
+              c.id:
+                  tester
+                      .getTopLeft(find.byKey(night.placeKey(PlayerPlace(c.id))))
+                      .dy -
+                  board,
+          };
+        }
+
+        for (final step in night.story!.steps) {
+          final from = stand();
+          night.next();
+          await tester.pump();
+          await tester.pump(Motion.settle ~/ 3);
+          final half = stand();
+          await _done(tester);
+          await tester.pump(Motion.settle);
+          final to = stand();
+          for (final id in from.keys) {
+            if ((to[id]! - from[id]!).abs() < 2) continue;
+            slid++;
+            final why = '$name, ${step.line}, card $id';
+            if (still) {
+              expect(half[id], closeTo(to[id]!, 0.5), reason: why);
+            } else {
+              final (low, high) = from[id]! < to[id]!
+                  ? (from[id]!, to[id]!)
+                  : (to[id]!, from[id]!);
+              expect(half[id], inExclusiveRange(low, high), reason: why);
+            }
+          }
+        }
+      }
+    }
+    expect(slid, greaterThan(0));
   });
 
   testWidgets('a touch on the page where no button lies plays a step as one '

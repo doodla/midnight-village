@@ -12,20 +12,19 @@ import '../../../../design_system/primitives/sliced_art.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_marks.dart';
 import '../../domain/end_board_metrics.dart';
-import '../../domain/end_night_view.dart';
+import '../../domain/end_night_lift.dart';
 import '../../domain/end_reveal.dart';
 import 'end_cards.dart';
 import 'end_light.dart';
 import 'end_night.dart';
-import 'end_night_links.dart';
 import 'end_reveal.dart';
 
 // The end board's window (split from end_board_view.dart): the board itself,
 // between the fixed eave and the fixed foot.
 
 /// The board's window: the frame, the cards and what hangs on them, the
-/// light, the lantern; scrolling when the plan says so, opened where the plan
-/// says ([EndBoardPlan.initialScroll]).
+/// light, the lantern; scrolling when the plan or its night says so, opened
+/// where the plan says ([EndBoardPlan.initialScroll]).
 class EndBoardWindow extends StatefulWidget {
   const EndBoardWindow({super.key, required this.plan, this.scrollController});
 
@@ -98,7 +97,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
     final shown = night?.step;
     if (shown == _shown) return;
     final c = _controller;
-    final scrolled = widget.plan.scrolls && c.hasClients;
+    final scrolled = c.hasClients;
     if (_shown == null && scrolled) _dayOffset = c.offset;
     _shown = shown;
     if (shown == null) {
@@ -126,20 +125,20 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
   }
 
   /// Brings the board where the plan, as it is now, has the step shown
-  /// ([nightViewOf]); nothing when it is there already. A new step glides
+  /// ([nightLayOf]); nothing when it is there already. A new step glides
   /// there; a plan made again jumps, as the board would stand had the night
   /// been opened at this size.
   void _aim({required bool glide}) {
     final night = _night, shown = _shown;
     final c = _controller;
     if (night == null || shown == null) return;
-    if (!widget.plan.scrolls || !c.hasClients) return;
+    if (!c.hasClients) return;
     final position = c.position;
     final plan = widget.plan.atNight;
     final players = nightPlayersOf(plan, night);
     // A step about no player's card (a role in the middle) moves nothing.
     if (players.isEmpty && !night.opening) return;
-    final to = nightStandOf(
+    final to = nightLayOf(
       plan,
       night.current,
       players,
@@ -183,13 +182,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            left: _side,
-            top: EndMetrics.roof,
-            width: plan.boardWidth,
-            height: plan.boardHeight,
-            child: still(const BoardFrame(child: SizedBox.expand())),
-          ),
+          _Frame(plan: plan.atNight, at: frame),
           // The settled board, hidden as it is while the night plays.
           Positioned.fill(
             child: NightHides(
@@ -206,10 +199,13 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
       ),
     );
     final night = EndNightScope.read(context);
+    // A board whole on the screen by day scrolls too where a step of its
+    // night makes it longer; by day there is nothing to scroll there.
+    final scrolls = plan.scrolls || nightGapOf(plan.atNight, night?.story) > 0;
     final window = ClipRect(
       child: OneLightScope(
         light: OneLight(plan.light + origin),
-        child: plan.scrolls
+        child: scrolls
             ? SingleChildScrollView(
                 controller: _controller,
                 physics: const ClampingScrollPhysics(),
@@ -348,15 +344,33 @@ class _OpensAtState extends State<_OpensAt> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// The board's frame, [at] by day; at night it runs on down to the foot at
+/// every scroll ([nightRoomNow], as [_NightRoom] makes room for).
+class _Frame extends StatelessWidget {
+  const _Frame({required this.plan, required this.at});
+
+  final EndBoardPlan plan;
+  final Rect at;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: at.left,
+    top: at.top,
+    width: at.width,
+    height: at.height + nightRoomNow(context, plan),
+    child: const RepaintBoundary(child: BoardFrame(child: SizedBox.expand())),
+  );
+}
+
 /// At night, room under a board that scrolls: its lowest card can stand
-/// whole above the foot's lip. Nothing by day.
+/// whole above the foot's lip, and rows can slide down for a step. Nothing by
+/// day.
 class _NightRoom extends StatelessWidget {
   const _NightRoom({required this.plan});
 
   final EndBoardPlan plan;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: EndNightScope.maybeOf(context)?.on ?? false ? nightRoomOf(plan) : 0,
-  );
+  Widget build(BuildContext context) =>
+      SizedBox(height: nightRoomNow(context, plan));
 }

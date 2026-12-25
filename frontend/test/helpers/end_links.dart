@@ -22,11 +22,18 @@ import 'package:midnight_village/features/game/presentation/end/end_night_links.
 // has a head at both ends, a look a dot at the card seen, a team a dot at
 // each.
 
+/// The night of the end board on screen; null where there is none.
+EndNight? nightNow(WidgetTester tester) {
+  final scope = find.byType(EndNightScope);
+  return scope.evaluate().isEmpty
+      ? null
+      : tester.widget<EndNightScope>(scope).notifier;
+}
+
 /// What is wrong with the links of the step on screen, one line each.
 List<String> nightLinkFaults(WidgetTester tester) {
-  final scope = find.byType(EndNightScope);
-  if (scope.evaluate().isEmpty) return const [];
-  final night = tester.widget<EndNightScope>(scope).notifier!;
+  final night = nightNow(tester);
+  if (night == null) return const [];
   final step = night.current;
   if (step == null) return const [];
   final faults = <String>[];

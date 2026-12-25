@@ -523,7 +523,7 @@ class _MiddleCards extends StatelessWidget {
   ) {
     final before = night.before.centre, after = night.after.centre;
     // The step's middle cards: lifted onto the board, or kept here raised
-    // where no lift leaves every name clear (end_night_foot.dart).
+    // where no place on it is clear (end_night_foot.dart).
     final raised = nightFootRaised(night);
     final lifted = {
       for (final p in night.current?.places ?? const <CardPlace>[])

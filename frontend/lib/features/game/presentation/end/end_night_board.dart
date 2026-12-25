@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/models/role.dart';
+import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/end_lantern.dart';
 import '../../../../design_system/primitives/one_light.dart';
@@ -12,6 +13,8 @@ import '../../../../design_system/skin/paper_parts.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
+import '../../domain/end_night_lift.dart';
+import '../../domain/end_night_view.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
 import 'end_cards.dart';
@@ -54,7 +57,7 @@ class NightBoard extends StatelessWidget {
       origin.dx,
       origin.dy,
       plan.boardWidth,
-      plan.boardHeight,
+      plan.boardHeight + nightRoomNow(context, plan),
     );
     final players = nightPlayersOf(plan, night);
     // Lifted or kept in the foot, as the foot was told (end_night_foot.dart).
@@ -71,6 +74,16 @@ class NightBoard extends StatelessWidget {
     final docked = laid.docked, lifted = laid.lifted, links = laid.links;
     final level = laid.level;
     Rect at(Rect r, int id) => r.shift(origin + (docked[id] ?? Offset.zero));
+    // A card that makes room for the step, or comes back, slides there as the
+    // board does; the thread runs from the one who acted, who stays.
+    Widget glide(Object id, Rect rect, Widget child) =>
+        AnimatedPositioned.fromRect(
+          key: ValueKey((id, plan.screen)),
+          rect: rect,
+          duration: Motion.within(context, Motion.settle),
+          curve: Motion.curve,
+          child: child,
+        );
     // The cards lifted to the window's edge for the step lie in front.
     final cards = [
       for (final c in plan.cards)
@@ -118,9 +131,10 @@ class NightBoard extends StatelessWidget {
               ),
             ),
             for (final c in cards)
-              Positioned.fromRect(
-                rect: at(c.rect, c.id),
-                child: KeyedSubtree(
+              glide(
+                (c.id, false),
+                at(c.rect, c.id),
+                KeyedSubtree(
                   key: night.placeKey(PlayerPlace(c.id)),
                   child: _card(
                     night,
@@ -131,9 +145,10 @@ class NightBoard extends StatelessWidget {
               ),
             for (final c in cards)
               if (c.sealRect case final seal?)
-                Positioned.fromRect(
-                  rect: at(seal, c.id),
-                  child: LitAt(
+                glide(
+                  (c.id, true),
+                  at(seal, c.id),
+                  LitAt(
                     rect: seal,
                     child: YouSeal(token: c.token, size: seal.width),
                   ),
@@ -195,8 +210,9 @@ class NightBoard extends StatelessWidget {
   }
 
   /// A middle card lifted onto the board for the step, at [rect]: as the
-  /// players' cards are (the actor's portrait and strip), with no name,
-  /// turning to its new face as the step moves it.
+  /// players' cards are (the actor's strip, and portrait or a smaller one
+  /// where only that has a clear place), with no name, turning to its new face
+  /// as the step moves it.
   Widget _middle(EndNight night, int i, Rect rect) {
     final before = night.before.centre[i], after = night.after.centre[i];
     final actor = plan.card(night.current!.actors.first);
@@ -205,7 +221,7 @@ class NightBoard extends StatelessWidget {
       strip: f.strip.displayName,
       paper: paperAtNight(f),
       size: rect.size,
-      portraitWidth: actor.portraitWidth,
+      portraitWidth: nightLiftedPortrait(rect.size, actor.portraitWidth),
       rect: rect,
       stripHeight: actor.stripHeight,
       semantics: f.strip.displayName,
@@ -236,6 +252,15 @@ class NightBoard extends StatelessWidget {
       EndCopy.cardRole.fill({'role': f.strip.displayName}),
     ].join(' '),
   );
+}
+
+/// How much further down the board runs while the night plays
+/// ([nightRoomOf]); nothing by day.
+double nightRoomNow(BuildContext context, EndBoardPlan plan) {
+  final night = EndNightScope.maybeOf(context);
+  return night == null || !night.on
+      ? 0
+      : nightRoomOf(plan, gap: nightGapOf(plan, night.story));
 }
 
 /// A card's paper at night: the Werewolf team's red, the night's otherwise.

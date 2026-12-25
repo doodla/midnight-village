@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/features/game/presentation/end/end_night.dart';
 
+import '../test/helpers/end_lifts.dart';
 import '../test/helpers/end_links.dart';
 import '../test/helpers/finger.dart';
 import '../test/helpers/screen_sweep.dart' show SweepPlan;
@@ -190,7 +191,13 @@ final endNightEntries = <ScreenEntry>[
       textScale: scale,
       // The moment is pumped to exactly; no settling frames after it.
       frames: 0,
-      // The step's links keep their rules at every phone and text size.
-      sweep: SweepPlan(rules: [(tester, _) => nightLinkFaults(tester)]),
+      // The step's links and the middle cards lifted for it keep their rules
+      // at every phone and text size.
+      sweep: SweepPlan(
+        rules: [
+          (tester, _) => nightLinkFaults(tester),
+          (tester, _) => nightLiftFaults(tester),
+        ],
+      ),
     ),
 ];

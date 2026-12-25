@@ -1,8 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
-import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/card_link.dart';
 import '../../../../design_system/primitives/one_light.dart';
 import '../../../../design_system/primitives/twine.dart';
@@ -11,6 +8,7 @@ import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_cards.dart';
 import '../../domain/end_board_metrics.dart';
+import '../../domain/end_night_lift.dart';
 import '../../domain/end_night_view.dart';
 import '../../domain/end_story.dart';
 import '../../domain/night_timeline.dart';
@@ -20,183 +18,14 @@ import 'end_night.dart';
 // [CardLink] per thread of the step, tied between the cards as they lie on
 // the night board, turned and lifted as drawn. A middle card the step is
 // about is lifted onto the board beside the one who acted for the step
-// ([nightLiftedOf]), so no thread leaves the board; where no lift leaves
-// every name clear, it stays in the foot, raised there, and its thread runs
-// down to it (end_night_foot.dart).
-
-/// How much of the back card of a fanned pair shows past the front one,
-/// across: its strip all, and this share of its face.
-const _fanShows = 2 / 3;
-
-/// The middle cards [step] is about, each where it lies on the board for
-/// the step (in the board's frame, as [EndBoardPlan]'s rects): beside the
-/// card of the one who acted, clear of every card, seal, name and the
-/// lantern; side by side, or else (two of them) fanned, the second over the
-/// first, each showing its strip and the most of its face. Where neither
-/// leaves every name clear: none (empty), and the cards stay in the foot.
-Map<int, Rect> nightLiftedOf(
-  EndBoardPlan plan,
-  StoryStep? step, {
-  Map<int, Offset> docked = const {},
-  double scroll = 0,
-}) {
-  if (step == null || step.actors.isEmpty) return const {};
-  final middles = [
-    for (final p in step.places)
-      if (p is CenterPlace) p.index,
-  ];
-  if (middles.isEmpty) return const {};
-  final actor = plan.card(step.actors.first);
-  Rect lying(Rect r, int id) => r.shift(docked[id] ?? Offset.zero);
-  final own = {
-    for (final p in step.places)
-      if (p is PlayerPlace) p.playerId,
-  };
-  final widest = plan.cards
-      .map((c) => c.rect.width)
-      .reduce((a, b) => a > b ? a : b);
-  final size = Size(widest, actor.rect.height - actor.header);
-  final names = [
-    for (final c in plan.cards) ...nightKeptOf(c, docked[c.id] ?? Offset.zero),
-  ];
-  final under = [
-    for (final c in plan.cards)
-      if (own.contains(c.id) && c.id != actor.id) lying(c.leaned, c.id),
-  ];
-  // Where the next card of [size] may lie, clear of [taken] (every card and
-  // seal, and the cards lifted before it) and of the step's own ([mine]).
-  Rect? place(Size size, List<Rect> taken, List<Rect> mine) =>
-      nightMiddleClearAt(
-        plan,
-        actor: lying(actor.leaned, actor.id),
-        size: size,
-        taken: taken,
-        step: mine,
-        names: names,
-        under: under,
-        scroll: scroll,
-      );
-  List<Rect> taken() => [
-    plan.lantern,
-    for (final c in plan.cards) ...[
-      lying(c.leaned, c.id),
-      if (c.sealRect case final seal?) lying(seal, c.id),
-    ],
-  ];
-  List<Rect> mine() => [
-    for (final c in plan.cards)
-      if (own.contains(c.id)) ...[
-        lying(c.leaned, c.id),
-        if (c.sealRect case final seal?) lying(seal, c.id),
-      ],
-  ];
-  // Side by side.
-  final apart = <int, Rect>{};
-  final clearOf = taken(), steps = mine();
-  for (final i in middles) {
-    final at = place(size, clearOf, steps);
-    if (at == null) break;
-    apart[i] = at;
-    clearOf.add(at);
-    steps.add(at);
-  }
-  if (apart.length == middles.length) return apart;
-  // Fanned: the second lies over the first's far side, raised by the
-  // first's strip, so its strip and the most of its face show.
-  if (middles.length == 2) {
-    final rise = BoardCard.stripUp + actor.stripHeight + BoardCard.stripUp;
-    final across = size.width * _fanShows;
-    final pair = Size(across + size.width, size.height + rise);
-    if (place(pair, taken(), mine()) case final at?) {
-      return {
-        middles.first: Rect.fromLTWH(
-          at.left,
-          at.top + rise,
-          size.width,
-          size.height,
-        ),
-        middles.last: Rect.fromLTWH(
-          at.left + across,
-          at.top,
-          size.width,
-          size.height,
-        ),
-      };
-    }
-  }
-  return const {};
-}
-
-/// Whether the step's middle cards stay in the foot for [step] (none can be
-/// lifted with every name clear, [nightLiftedOf]): the board then stands
-/// with the one who acted as low in the window as it can, over the foot.
-bool nightInFoot(EndBoardPlan plan, StoryStep? step, List<int> players) {
-  if (!_aboutMiddles(step)) return false;
-  final view = nightViewOf(plan, players);
-  return nightLiftedOf(
-    plan,
-    step,
-    docked: view.docked,
-    scroll: view.scroll,
-  ).isEmpty;
-}
-
-/// Whether [step] is about a middle card, and someone acted for it.
-bool _aboutMiddles(StoryStep? step) =>
-    step != null &&
-    step.actors.isNotEmpty &&
-    step.places.any((p) => p is CenterPlace);
-
-/// Where the board stands for [step] ([nightViewOf]): as low as it can with
-/// the step's cards in view where its middle cards stay in the foot
-/// ([nightInFoot]), so the thread down to them is short.
-({double scroll, Map<int, Offset> docked}) nightStandOf(
-  EndBoardPlan plan,
-  StoryStep? step,
-  List<int> players, {
-  bool deal = false,
-}) => !deal && nightInFoot(plan, step, players)
-    ? _lowView(plan, players)
-    : nightViewOf(plan, players, deal: deal);
-
-/// The board standing for a step whose middle cards stay in the foot: as
-/// low as it can with the step's cards whole in the window, but no lower
-/// than leaves the cards under them hidden under the foot's lip, so the
-/// one who acted is the lowest card in view and its thread runs straight
-/// down.
-({double scroll, Map<int, Offset> docked}) _lowView(
-  EndBoardPlan plan,
-  List<int> players,
-) {
-  final view = nightViewOf(plan, players, deal: true);
-  if (!plan.scrolls || players.isEmpty) return view;
-  final seen = plan.viewHeight - EndMetrics.lip;
-  final step = [
-    for (final id in players)
-      if (plan.card(id).sealRect case final seal?)
-        plan.card(id).leaned.expandToInclude(seal)
-      else
-        plan.card(id).leaned,
-  ];
-  final bottom = step.map((r) => r.bottom).reduce(math.max);
-  final under = [
-    for (final c in plan.cards)
-      if (!players.contains(c.id) && c.leaned.center.dy > bottom) c.leaned.top,
-  ];
-  if (under.isEmpty) return view;
-  final top = step.map((r) => r.top).reduce(math.min);
-  // The cards under them just under the lip: lower than the board stands
-  // for the deal, where their tops would peek over it.
-  final low = under.reduce(math.min) - seen;
-  // Only while the step's cards stay whole in the window.
-  if (low < 0 || low >= view.scroll || top < low) return view;
-  return (scroll: low, docked: view.docked);
-}
+// ([nightLayOf]), so no thread leaves the board; where no place on it is
+// clear, it stays in the foot, raised there, and its thread runs down to it
+// (end_night_foot.dart).
 
 /// The step shown, as the night board lays it: where each card lies
 /// ([docked], [lifted], [level]) and its links. Where a link cannot run
 /// clear of every other card, its far card is lifted beside the near one
-/// for the step, as a middle card is ([nightMiddleAt]), and the links are
+/// for the step ([nightFarAt]), and the links are
 /// tied again. [inFoot]: whether the step's middle cards stay in the foot,
 /// as the foot was told ([EndNight.laidOut]), so the two never both hold a
 /// card; null: as this [plan] has it.
@@ -215,17 +44,17 @@ nightStepOf(
   bool? inFoot,
   double head = TwinePainter.headLength,
 }) {
-  final first = nightViewOf(plan, players, deal: deal);
-  final lifted = inFoot ?? false
-      ? const <int, Rect>{}
-      : nightLiftedOf(plan, step, docked: first.docked, scroll: first.scroll);
-  // In the foot: the board stands low ([nightStandOf]), and the middle
-  // cards' threads are the page's (end_night_foot.dart).
-  final low = inFoot ?? (lifted.isEmpty && _aboutMiddles(step));
-  final view = low ? _lowView(plan, players) : first;
+  final lay = nightLayOf(plan, step, players, deal: deal);
+  // The foot was told first: a card it holds is not lifted here too.
+  final held = inFoot ?? lay.inFoot;
+  final view = held && !lay.inFoot
+      ? nightLowView(plan, players)
+      : (scroll: lay.scroll, docked: lay.docked);
+  final lifted = held ? const <int, Rect>{} : lay.lifted;
   final scroll = view.scroll;
-  final docked = {...view.docked};
-  final level = nightLevel(docked, players.length);
+  final level = nightLevel(view.docked, players.length);
+  // The rows slid down to make room lie there for the step, as a lifted card.
+  final docked = {if (!held) ...lay.slid, ...view.docked};
   List<NightLink> tie() => nightLinksOf(
     plan,
     head: head,
@@ -252,7 +81,7 @@ nightStepOf(
         for (final p in step.places)
           if (p is PlayerPlace && p.playerId != playerId) p.playerId,
       };
-      final at = nightMiddleAt(
+      final at = nightFarAt(
         plan,
         actor: near,
         size: far.leaned.size,

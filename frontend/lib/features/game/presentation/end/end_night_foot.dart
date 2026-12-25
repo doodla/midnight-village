@@ -8,15 +8,16 @@ import '../../../../design_system/primitives/card_link.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board_metrics.dart';
+import '../../domain/end_night_lift.dart';
 import '../../domain/night_timeline.dart';
 import 'end_night.dart';
 import 'end_night_links.dart';
 
-// A step whose middle cards cannot be lifted onto the board with every name
-// clear ([nightInFoot]): the cards stay in the foot, raised there, and the
-// thread runs from the one who acted down over the board's lip to each, on
-// the page over both, the shortest way round every other card. The board
-// stands with the one who acted low in its window ([nightStandOf]).
+// A step whose middle cards have no clear place on the board ([nightLayOf]):
+// the cards stay in the foot, raised there, and the thread runs from the one
+// who acted down over the board's lip to each, on the page over both, the
+// shortest way round every other card. The board stands with the one who acted
+// low in its window ([nightLowView]).
 
 /// The threads of the step shown down to its middle cards in the foot, in
 /// the page's frame ([boardTop]: where the board's window shows the board).
@@ -59,7 +60,9 @@ class NightFootLinks extends StatelessWidget {
     if (step == null || plan == null || page == null || !page.hasSize) {
       return const [];
     }
-    if (!nightInFoot(plan, step, nightPlayersOf(plan, night))) return const [];
+    if (!nightLayOf(plan, step, nightPlayersOf(plan, night)).inFoot) {
+      return const [];
+    }
     // Where the board shows, above the foot's lip.
     final window = Rect.fromLTRB(
       0,
@@ -150,14 +153,15 @@ double _angleIn(BuildContext context) {
 }
 
 /// The middle cards the step shown is about that stay in the foot for it,
-/// raised there ([nightInFoot]), or the cards of the roles nobody woke for
+/// raised there ([nightLayOf]), or the cards of the roles nobody woke for
 /// ([StoryStep.asleep]); none before the board is planned.
 Set<int> nightFootRaised(EndNight night) {
   if (night.current?.asleep case final asleep? when asleep.isNotEmpty) {
     return asleep.toSet();
   }
   final plan = night.laidOut.value, step = night.current;
-  if (plan == null || !nightInFoot(plan, step, nightPlayersOf(plan, night))) {
+  if (plan == null ||
+      !nightLayOf(plan, step, nightPlayersOf(plan, night)).inFoot) {
     return const {};
   }
   return {

@@ -123,6 +123,40 @@ const nightClear = EndMetrics.clear + EndMetrics.clear;
   return (scroll: scroll, docked: docked);
 }
 
+/// The board standing for a step whose middle cards stay in the foot: as
+/// low as it can with the step's cards whole in the window, but no lower
+/// than leaves the cards under them hidden under the foot's lip, so the
+/// one who acted is the lowest card in view and its thread runs straight
+/// down.
+({double scroll, Map<int, Offset> docked}) nightLowView(
+  EndBoardPlan plan,
+  List<int> players,
+) {
+  final view = nightViewOf(plan, players, deal: true);
+  if (!plan.scrolls || players.isEmpty) return view;
+  final seen = plan.viewHeight - EndMetrics.lip;
+  final step = [
+    for (final id in players)
+      if (plan.card(id).sealRect case final seal?)
+        plan.card(id).leaned.expandToInclude(seal)
+      else
+        plan.card(id).leaned,
+  ];
+  final bottom = step.map((r) => r.bottom).reduce(math.max);
+  final under = [
+    for (final c in plan.cards)
+      if (!players.contains(c.id) && c.leaned.center.dy > bottom) c.leaned.top,
+  ];
+  if (under.isEmpty) return view;
+  final top = step.map((r) => r.top).reduce(math.min);
+  // The cards under them just under the lip: lower than the board stands
+  // for the deal, where their tops would peek over it.
+  final low = under.reduce(math.min) - seen;
+  // Only while the step's cards stay whole in the window.
+  if (low < 0 || low >= view.scroll || top < low) return view;
+  return (scroll: low, docked: view.docked);
+}
+
 /// Every card of the step lifted into the window together, where even
 /// lifting the others leaves no room beside the first: in rows across the
 /// board, the first first, a little apart, the rows centred in the window;
@@ -193,32 +227,35 @@ double nightMostScroll(EndBoardPlan plan) {
   return math.max(day, lowest + nightClear - seen);
 }
 
-/// The room a board that scrolls takes under its foot at night, so its
-/// lowest card can stand above the lip.
-double nightRoomOf(EndBoardPlan plan) => plan.scrolls
-    ? nightMostScroll(plan) - (plan.boardHeight - plan.viewHeight)
-    : 0;
+/// How much further down a board that scrolls runs at night, frame and all:
+/// its window is taller then ([EndBoardPlan.nightMore]) and its lowest card
+/// can stand above the lip, and no sky shows between it and the foot.
+/// [gap]: how far a step slides its rows down (`nightGapOf`).
+double nightRoomOf(EndBoardPlan plan, {required double gap}) =>
+    gap +
+    (plan.scrolls
+        ? nightMostScroll(plan) - (plan.boardHeight - plan.viewHeight)
+        : 0);
 
 /// A card lifted into the window for a step is drawn level (no tilt): all
 /// of the step's cards were lifted together ([nightViewOf]'s last resort).
 bool nightLevel(Map<int, Offset> docked, int players) =>
     docked.length == players && players > 1;
 
-/// Where a middle card the step is about lies for the step: lifted onto the
-/// board beside the card of the one who acted ([actor], as it lies for the
-/// step), so its thread is short and stays on the board (never down over
-/// the board's lip to the foot). Clear of every card and seal ([taken], as
-/// they lie) and of the frame's edges, in the window the board stands at
-/// ([scroll]); the first of: right of the actor, left, below, above, then
-/// the free place in the window nearest the actor, the line to it crossing
-/// nothing. Where no place is clear
-/// of every card, it is lifted in front of the cards the step is not about,
-/// as the fit pass lifts a card ([nightViewOf]): clear of the step's own
-/// cards and seals ([step]) and of every player's name and seal ([names],
-/// [nightKeptOf]: never covered); where that leaves no room, over the
-/// picture of a step's player card ([under]), still clear of every name;
-/// only where even that leaves none, clear of the step's own cards alone.
-Rect nightMiddleAt(
+/// Where the far card of a step's thread lies when it is lifted beside the
+/// near one ([actor], as it lies for the step), because the thread cannot run
+/// clear to its seat. Clear of every card and seal ([taken], as they lie) and
+/// of the frame's edges, in the window the board stands at ([scroll]); the
+/// first of: right of the actor, left, below, above, then the free place in
+/// the window nearest the actor, the line to it crossing nothing. Where no
+/// place is clear of every card, it is lifted in front of the cards the step
+/// is not about, as [nightViewOf] lifts a card: clear of the step's own cards
+/// and seals ([step]) and of every player's name and seal ([names],
+/// [nightKeptOf]); where that leaves no room, over the picture of a step's
+/// player card ([under]), still clear of every name; only where even that
+/// leaves none, clear of the step's own cards alone. A middle card is never
+/// lifted over another ([nightClearAt]).
+Rect nightFarAt(
   EndBoardPlan plan, {
   required Rect actor,
   required Size size,
@@ -227,52 +264,6 @@ Rect nightMiddleAt(
   List<Rect> names = const [],
   List<Rect> under = const [],
   double scroll = 0,
-}) => _middleAt(
-  plan,
-  actor: actor,
-  size: size,
-  taken: taken,
-  step: step,
-  names: names,
-  under: under,
-  scroll: scroll,
-  clear: false,
-)!;
-
-/// Where [nightMiddleAt] puts a card, only where it leaves every card it is
-/// not lifted over, every seal and every player's name clear: null where no
-/// such place is in the window (the step's middle cards stay in the foot).
-Rect? nightMiddleClearAt(
-  EndBoardPlan plan, {
-  required Rect actor,
-  required Size size,
-  required List<Rect> taken,
-  List<Rect> step = const [],
-  List<Rect> names = const [],
-  List<Rect> under = const [],
-  double scroll = 0,
-}) => _middleAt(
-  plan,
-  actor: actor,
-  size: size,
-  taken: taken,
-  step: step,
-  names: names,
-  under: under,
-  scroll: scroll,
-  clear: true,
-);
-
-Rect? _middleAt(
-  EndBoardPlan plan, {
-  required Rect actor,
-  required Size size,
-  required List<Rect> taken,
-  required List<Rect> step,
-  required List<Rect> names,
-  required List<Rect> under,
-  required double scroll,
-  required bool clear,
 }) {
   const gap = EndMetrics.clear;
   final seen = math.min(plan.boardHeight, plan.viewHeight - EndMetrics.lip);
@@ -284,49 +275,7 @@ Rect? _middleAt(
   );
   // Room for the thread and its two ends between the actor and the card
   // (less, where the window is small).
-  var room = EndMetrics.clear * 6;
-  var clearOf = taken;
-  var mustReach = true;
-  // The names kept clear of in this tier: to the hair, a name's band being
-  // all a card lifted over the others must leave.
-  var named = const <Rect>[];
-  // A thread can run to it: the line between the two crosses nothing.
-  bool reaches(Rect r) {
-    const steps = 32;
-    for (var i = 1; i < steps; i++) {
-      final p = Offset.lerp(actor.center, r.center, i / steps)!;
-      if (actor.contains(p) || r.contains(p)) continue;
-      if (clearOf.any((t) => t.inflate(gap / 2).contains(p))) return false;
-    }
-    return true;
-  }
-
-  bool free(Rect r) =>
-      window.inflate(0.5).contains(r.topLeft) &&
-      window.inflate(0.5).contains(r.bottomRight) &&
-      !actor.inflate(room - 0.5).overlaps(r) &&
-      !clearOf.any((t) => t.inflate(gap).overlaps(r)) &&
-      !named.any((n) => n.deflate(0.5).overlaps(r)) &&
-      (!mustReach || reaches(r));
-  final w = size.width, h = size.height;
-  List<Rect> beside() => [
-    Rect.fromLTWH(actor.right + room, actor.center.dy - h / 2, w, h),
-    Rect.fromLTWH(actor.left - room - w, actor.center.dy - h / 2, w, h),
-    Rect.fromLTWH(actor.center.dx - w / 2, actor.bottom + room, w, h),
-    Rect.fromLTWH(actor.center.dx - w / 2, actor.top - room - h, w, h),
-  ];
-  Rect slide(Rect r) {
-    // Slid into the window along its side, if it is only a little out.
-    final dy = r.top < window.top
-        ? window.top - r.top
-        : math.min(0.0, window.bottom - r.bottom);
-    final dx = r.left < window.left
-        ? window.left - r.left
-        : math.min(0.0, window.right - r.right);
-    return r.shift(Offset(dx, dy));
-  }
-
-  const stride = EndMetrics.clear / 2;
+  const room = EndMetrics.clear * 6;
   for (final (tier, keepNames, least, reach) in [
     (taken, false, room, true),
     (step, true, room, true),
@@ -344,35 +293,121 @@ Rect? _middleAt(
       EndMetrics.clear,
       false,
     ),
-    // Over a name: never where it must leave every name clear.
-    if (!clear) ...[
-      (step, false, room, true),
-      (step, false, EndMetrics.clear * 3, true),
-      (step, false, EndMetrics.clear, false),
-    ],
+    (step, false, room, true),
+    (step, false, EndMetrics.clear * 3, true),
+    (step, false, EndMetrics.clear, false),
   ]) {
-    clearOf = tier;
-    named = keepNames ? names : const [];
-    room = least;
-    mustReach = reach;
-    for (final r in beside().map(slide)) {
-      if (free(r)) return r;
-    }
-    Rect? best;
-    for (var y = window.top; y + h <= window.bottom + 0.5; y += stride) {
-      for (var x = window.left; x + w <= window.right + 0.5; x += stride) {
-        final r = Rect.fromLTWH(x, y, w, h);
-        if (!free(r)) continue;
-        if (best == null ||
-            (r.center - actor.center).distance <
-                (best.center - actor.center).distance) {
-          best = r;
-        }
-      }
-    }
-    if (best != null) return best;
+    final at = _placeIn(
+      window,
+      actor: actor,
+      size: size,
+      clearOf: tier,
+      names: keepNames ? names : const [],
+      room: least,
+      mustReach: reach,
+    );
+    if (at != null) return at;
   }
-  return clear ? null : slide(beside().first);
+  return _slidIn(window, _beside(actor, size, room).first);
+}
+
+/// Where in [window] a middle card lies for its step, beside [actor] and
+/// clear of all of [taken] (every card, seal and the lantern, as they lie),
+/// the line to it crossing nothing; the first of [rooms] (the air between the
+/// two) that finds a place. Null where none does.
+Rect? nightClearAt({
+  required Rect actor,
+  required Size size,
+  required List<Rect> taken,
+  required Rect window,
+  required List<double> rooms,
+}) {
+  for (final room in rooms) {
+    final at = _placeIn(
+      window,
+      actor: actor,
+      size: size,
+      clearOf: taken,
+      room: room,
+    );
+    if (at != null) return at;
+  }
+  return null;
+}
+
+/// Right of [actor], left, below, above, [room] apart.
+List<Rect> _beside(Rect actor, Size size, double room) {
+  final w = size.width, h = size.height;
+  return [
+    Rect.fromLTWH(actor.right + room, actor.center.dy - h / 2, w, h),
+    Rect.fromLTWH(actor.left - room - w, actor.center.dy - h / 2, w, h),
+    Rect.fromLTWH(actor.center.dx - w / 2, actor.bottom + room, w, h),
+    Rect.fromLTWH(actor.center.dx - w / 2, actor.top - room - h, w, h),
+  ];
+}
+
+/// [r] slid into [window] along its side, if it is only a little out.
+Rect _slidIn(Rect window, Rect r) {
+  final dy = r.top < window.top
+      ? window.top - r.top
+      : math.min(0.0, window.bottom - r.bottom);
+  final dx = r.left < window.left
+      ? window.left - r.left
+      : math.min(0.0, window.right - r.right);
+  return r.shift(Offset(dx, dy));
+}
+
+/// The first place beside [actor] ([_beside]), or else the nearest in
+/// [window], where a card of [size] is clear of [clearOf], and of [names] to
+/// the hair (a name's band is all a card lifted over the others must leave);
+/// [mustReach]: a thread can run to it. Null where there is none.
+Rect? _placeIn(
+  Rect window, {
+  required Rect actor,
+  required Size size,
+  required List<Rect> clearOf,
+  required double room,
+  List<Rect> names = const [],
+  bool mustReach = true,
+}) {
+  const gap = EndMetrics.clear;
+  final edges = window.inflate(0.5);
+  // The line between the two crosses nothing.
+  bool reaches(Rect r) {
+    const steps = 32;
+    for (var i = 1; i < steps; i++) {
+      final p = Offset.lerp(actor.center, r.center, i / steps)!;
+      if (actor.contains(p) || r.contains(p)) continue;
+      if (clearOf.any((t) => t.inflate(gap / 2).contains(p))) return false;
+    }
+    return true;
+  }
+
+  bool free(Rect r) =>
+      edges.contains(r.topLeft) &&
+      edges.contains(r.bottomRight) &&
+      !actor.inflate(room - 0.5).overlaps(r) &&
+      !clearOf.any((t) => t.inflate(gap).overlaps(r)) &&
+      !names.any((n) => n.deflate(0.5).overlaps(r)) &&
+      (!mustReach || reaches(r));
+  for (final r in _beside(actor, size, room)) {
+    final slid = _slidIn(window, r);
+    if (free(slid)) return slid;
+  }
+  const stride = EndMetrics.clear / 2;
+  final w = size.width, h = size.height;
+  Rect? best;
+  var nearest = double.infinity;
+  for (var y = window.top; y + h <= window.bottom + 0.5; y += stride) {
+    for (var x = window.left; x + w <= window.right + 0.5; x += stride) {
+      final r = Rect.fromLTWH(x, y, w, h);
+      final far = (r.center - actor.center).distance;
+      if (far >= nearest || !free(r)) continue;
+      best = r;
+      nearest = far;
+    }
+  }
+  return best;
 }
 
 /// What a card lifted for the step never lies on, of [card] as it lies
@@ -387,7 +422,7 @@ List<Rect> nightKeptOf(EndCard card, [Offset lift = Offset.zero]) => [
 /// Where [card]'s name is drawn as the card lies ([lift]: its offset for the
 /// step): the room its letters have ([EndCard.nameText]), turned with the
 /// card about its middle, as a box. What a card lifted for the step keeps
-/// clear of ([nightMiddleAt]'s names, [nightViewOf]).
+/// clear of ([nightFarAt]'s names, [nightViewOf]).
 Rect nightNameOf(EndCard card, [Offset lift = Offset.zero]) {
   final r = card.rect, letters = card.nameText;
   final d = letters.center - r.center;
