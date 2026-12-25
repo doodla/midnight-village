@@ -163,7 +163,7 @@ TIMED_NIGHT_KEYS: tuple[str, ...] = (
 LENGTH_DEFAULTS: dict[str, int] = {
     "night_wave_seconds": 30,
     "night_min_window_seconds": 8,
-    "night_doppelganger_window_seconds": 10,
+    "night_doppelganger_window_seconds": 20,
     "night_extra_seconds": 10,
     "discussion_seconds": 300,
     "voting_seconds": 120,
