@@ -56,6 +56,17 @@ commit.
   body; the table and the caller's other waiting tables hear `lobby_update`. The same name again is a `200` at any
   time and tells nobody. `400 bad_request` (no name, or a bad one), `403 not_in_lobby`, `404 lobby_not_found`, `409
   lobby_in_game` (this table is dealt), `409 in_another_game` (the caller plays in a running game elsewhere).
+- **The host takes a friend off.** `POST /lobbies/<code>/take-off/`, `{"user_id", "joined_at"}`, in the lobby or on
+  the end board. `joined_at` names that one stay as the lobby body gives it (compared to the millisecond, `Z` or
+  `+00:00`): a stay that is over already is a plain `200`, and a friend who sat down anew keeps the seat. It answers the
+  lobby body and is a leave in all it does (section 9), with one difference: an absent owner taken off passes the
+  table for good to the host who tapped, not to the next in join order. Everyone hears `lobby_update`, then
+  `player_left`, the friend too; then every socket the friend has open at this table, on the lobby and on any of its
+  games, closes with **4010**; a lobby socket caught just opening closes with `4004`. A phone that was asleep hears no
+  `4010`: it learns it from the lobby's `players`, `GET /me/table/` or its lobby socket's `4004`. A game socket opened
+  afterwards is let in, as after a leave. No ban: the code lets them in again once the table waits (on the end board
+  `400 lobby_closed` until Play again). `400 bad_request` (the host, a practice player, a wrong body), `403
+  not_in_lobby`, `403 not_host`, `404 lobby_not_found`, `409 lobby_in_game`.
 - **Practice players** (seats the server plays): host-only, waiting tables only; named for village things; never
   host and never drop; a person has them at one table at a time. In a game the server plays them through the same
   requests a phone sends.
@@ -230,6 +241,10 @@ socket costs one read, never a stuck screen. The work beside it, every 15 s, als
 
 **`player_left`:** on the game socket it carries `player_id`; on the lobby socket nothing.
 
+**A socket the server closes** says why by its code: `4001` not signed in and `4004` no seat at this table (lobby),
+`4003` not a player of this game (game), `4010` the host took this player off the table (both; section 2). `4010` spares a player
+who is seated there again by then.
+
 ## 9. Sending a request twice
 
 A phone whose answer is lost sends the request again; the game ends as if sent once
@@ -245,6 +260,10 @@ Very late is a new tap: after "Play again" a `start` deals (403 if the host role
 **Past a deal (`after_game`).** A `leave` or `play-again` may carry this table's newest `game_id`, exactly as
 given, or null if the player is not in it. If no longer so, nothing changes: `409 game_dealt`. `404`, `not_in_lobby`
 and the host's `403` come first. Left out, nothing is asked. Another type: `400`; an unreadable body: `400`, `415`.
+
+**Past another stay (`joined_at`).** A `leave` may carry the caller's own `joined_at`, compared as a take-off's is
+(section 2). If they sit there anew since, nothing changes: `400 not_in_lobby`, before `game_dealt` is asked. Left out,
+nothing is asked. Not a time with its zone: `400 bad_request`.
 
 **A late request (`asked`).** A settings `PATCH`, `practice`, `vote` and `ready` may, and a night `pick` must, carry `asked`: when the tap was
 made, by that phone's own clock, always rising. The server compares it only with the highest `asked` it judged for the
