@@ -78,9 +78,6 @@ THE_GAMES_LOCK = ("FOR UPDATE", THE_GAME)
 THE_SEAT_GOES = 'DELETE FROM "core_lobbymember"'
 
 
-# -- a table whose timers a test fires ------------------------------------------
-
-
 @pytest.fixture
 def stages(db: Any, django_capture_on_commit_callbacks: Any) -> Any:
     def make(**settings: Any) -> Stages:
@@ -614,9 +611,6 @@ class TestWhoMay:
         assert not [q for q in asked if THE_GAME in q["sql"] and "FOR UPD" in q["sql"]]
 
 
-# -- the lines -------------------------------------------------------------------
-
-
 @in_thread
 def _a_running_game() -> tuple[Table, str, list[User]]:
     table = any_number(5)
@@ -714,9 +708,6 @@ class TestTheirLines:
             return row.has_left, row.disconnected_at is None, rows.count()
 
         assert await in_thread(what_is_left)() == (True, False, 0)
-
-
-# -- at the same moment ----------------------------------------------------------
 
 
 def aside(work: Callable[[], Any]) -> Any:
