@@ -48,7 +48,7 @@ RELEASE = "release/"
 LIVE_CHECK = "deployed-check.yml"
 LIVE_JOB = "Live game works after the merge"  # the job of it that tries the live game
 DUE_AFTER = 10  # changes on main since the last try, and the next is due
-AT_MOST = 20  # changes without one; then a release waits for it
+AT_MOST = 20  # changes without one, said beside "not due"
 ROUND_DUE_AFTER = 25  # changes on main since its last full round: this one runs in full
 FIRST_JOB = (
     "files already passed"  # how the job that may skip main's round ends its name
