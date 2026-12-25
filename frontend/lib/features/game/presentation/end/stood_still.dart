@@ -11,6 +11,12 @@ class StoodStill {
   final List<AnimationController> clocks;
   final _stood = <AnimationController>{};
 
+  /// [clock] is done, by a touch: it does not go on.
+  void done(AnimationController clock) {
+    clock.stop();
+    _stood.remove(clock);
+  }
+
   set leaving(bool leaving) {
     if (leaving) {
       _stood.addAll(clocks.where((clock) => clock.isAnimating));

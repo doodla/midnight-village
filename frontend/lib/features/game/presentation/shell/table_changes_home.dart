@@ -1,6 +1,6 @@
 part of 'table_changes.dart';
 
-/// The end board to the table: the board's parts fall flat as one,
+/// The end board to the table: the board's parts fall flat together,
 /// its foot with the words on it, over the table's own
 /// evening; the table's button stands up as that foot goes flat. Then the
 /// friends' windows on the hill, dark since the nightfall, light again; the

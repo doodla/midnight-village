@@ -262,7 +262,7 @@ class _EndBoardViewState extends State<EndBoardView>
   void _settle() {
     if (_settled || !mounted) return;
     if (_knocked == 0) _knock();
-    _clock.stop();
+    _still.done(_clock);
     setState(() => _settled = true);
   }
 
