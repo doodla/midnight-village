@@ -86,10 +86,13 @@ The engine (`engine/`) is pure Python with no Django; `backend/apps/onuw/engine/
   `voting_deadline`, core's `grace_expired`, `presence_check`, `host_handover`): a job queued by
   the previous build runs here. A new job is scheduled only when its setting is on (the `card_look`
   timer only when `card_look_seconds > 0`), so an old instance never gets one it cannot run.
-- **A talk every phone had left waits for those behind.** Coming back asks again whether the stage can
-  end. In the talk, if it can, everyone still gone who had opened the game, by socket or by reading, gets one
-  more grace period first (`game_presence._count_for_one_back`): the first phone back may be ready with friends
-  seconds behind it. The host's handover still counts from when they left (`readiness.left_at`).
+- **A stage every phone had left waits for those behind.** Coming back asks again whether the stage can
+  end, and the first phone back may owe nothing with friends seconds behind it. So everyone gone who had opened
+  the game, by socket or by reading, first gets one more grace period (`_wait_again_for_those_behind` in
+  `game_presence.py`): in the look, the night and the vote whenever nobody else was here, whoever owes what (at
+  night a wait given only when it is needed would tell a card); in the talk when it would end. One back inside its own
+  grace period gives it once (`readiness.waited_again`), so a phone that comes and goes holds nothing for good.
+  The host's handover still counts from when they left (`readiness.left_at`).
 - **A finished grace period is dealt with once.** After its timer has fired and the count was
   sent, `PlayerRole.asked["gone"]` holds that drop's `disconnected_at`, and `ensure_timers` plans
   no timer for it again; a firing that was lost, failed or could not send leaves no such note and

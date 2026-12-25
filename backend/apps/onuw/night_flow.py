@@ -177,9 +177,10 @@ def advance_wave(game: Game) -> None:
         night_window.transition_to_discussion(game)
 
 
-def _advance_if_ready(game: Game) -> None:
+def _advance_if_ready(game: Game, prs: list[PlayerRole] | None = None) -> None:
     """Close the open night window if there is nothing left to wait for (the
     caller holds the Game row lock and has checked the phase is night). A
-    fixed-length window 1 is never closed from here (``_close_or_defer``)."""
-    if readiness._night_ready_to_close(game):
+    fixed-length window 1 is never closed from here (``_close_or_defer``).
+    ``prs``: the game's rows as ``_player_roles`` read them, when the caller has."""
+    if readiness._night_ready_to_close(game, prs):
         _close_or_defer(game)

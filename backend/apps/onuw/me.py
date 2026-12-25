@@ -41,9 +41,9 @@ def read_me(game_id: Any, user: Any) -> dict[str, Any]:
     except PlayerRole.DoesNotExist as error:
         raise NotAPlayerError from error
 
-    game_presence.opened_by_reading(game, player_role)
-
-    all_player_roles = list(game.player_roles.select_related("user").all())
+    all_player_roles = game_presence.opened_by_reading(game, player_role)
+    if all_player_roles is None:
+        all_player_roles = list(game.player_roles.select_related("user").all())
 
     # The lazy repair (``repair.py``: a lost practice move, a lost or unregistered
     # timer), also run by the game socket's heartbeat; this read shows the game
