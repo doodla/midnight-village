@@ -38,6 +38,24 @@ class FakeLoop {
       !hasEnded && now >= at - 1e-12 && (stopAt == null || now < stopAt!);
 }
 
+/// A sound played once as the fake saw it start.
+class FakeShot {
+  FakeShot(this.path, this.gain, this._ended);
+
+  final String path;
+  final double gain;
+
+  final void Function() _ended;
+  bool cut = false;
+  bool over = false;
+
+  /// It played out, or was cut (the page tells of both).
+  void ended() {
+    over = true;
+    _ended();
+  }
+}
+
 /// An [AudioBackend] that follows Web Audio's rules, with a clock the test
 /// moves and a record of every call, so the engine's logic is checked
 /// without a browser:
@@ -91,6 +109,13 @@ class FakeAudioBackend implements AudioBackend {
   /// inside an activation was on its way (they would sound late, together).
   final lateCues = <String>[];
   final loops = <FakeLoop>[];
+  final shots = <FakeShot>[];
+
+  /// The sounds started once and neither cut nor over.
+  List<String> get on => [
+    for (final shot in shots)
+      if (!shot.cut && !shot.over) shot.path,
+  ];
   final decodes = <String>[];
   final fetches = <String>[];
   final released = <String>[];
@@ -180,6 +205,9 @@ class FakeAudioBackend implements AudioBackend {
   /// The platform closes the context (a lost device, a crashed renderer).
   void close() {
     current = AudioState.closed;
+    for (final shot in shots) {
+      shot.over = true;
+    }
     for (final l in loops) {
       l.hasEnded = true;
     }
@@ -312,6 +340,26 @@ class FakeAudioBackend implements AudioBackend {
     final path = clip.native as String;
     fired.add(path);
     if (current != AudioState.running && !_granted) lateCues.add(path);
+  }
+
+  @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) {
+    _maybeThrow();
+    final path = clip.native as String;
+    if (current != AudioState.running) lateCues.add(path);
+    final shot = FakeShot(path, gain, ended);
+    shots.add(shot);
+    return Shot(shot);
+  }
+
+  @override
+  void cut(Shot shot, double seconds) {
+    _maybeThrow();
+    (shot.native as FakeShot).cut = true;
   }
 
   @override

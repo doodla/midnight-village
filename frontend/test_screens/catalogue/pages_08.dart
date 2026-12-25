@@ -37,6 +37,8 @@ final _pages08 = <ScreenEntry>[
     '-8-roles': pumpTalkEightRoles,
     '-9': pumpTalkNine,
     '-10-long': pumpTalkTenLong,
+    '-10-long-sounds': pumpTalkSounds,
+    '-silenced': pumpTalkSilenced,
     '-ready-three-left': pumpTalkReadyThreeLeft,
     '-you-last': pumpTalkYouLast,
     '-nine-left': pumpTalkNineLeft,
