@@ -46,7 +46,7 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [SawCopy.onlyYou],
+  'Lone Werewolf': [SawCopy.onlyYou, SawCopy.didNothing],
   'Lone Werewolf, looked': [SawCopy.onlyYou, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
@@ -170,10 +170,11 @@ final _you = <String, (NightPrompt, List<Object>)>{
 };
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
-/// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
-/// carries the plain fallback words no board shows).
+/// whole (what will happen), passing, and chosen; a sleeper's asks them
+/// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
+    NightCopy.whoIsWithYou,
     NightCopy.nothingToDo,
   ] else ...[
     NightCopy.chooseNone,
@@ -518,16 +519,21 @@ final screens = <String, Screen>{
         button(CardCopy.readyLocked),
         text(CommonCopy.progress),
       ],
-      'ready': [headline(CardCopy.headline), button(CommonCopy.progress)],
+      'ready': [
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
+        text(CommonCopy.progress),
+      ],
       'ready, the count not known': [
-        headline(CardCopy.headline),
-        button(CommonCopy.readyDone),
+        headline(CardCopy.nightNext),
+        button(CardCopy.ready),
       ],
     },
   ),
   '05 Night, between': (
     states: {
       'between': [headline(CommonCopy.nightTitle)],
+      'the Doppelganger looks': [headline(NightCopy.nightFalls)],
     },
   ),
   '06 Night board': (
@@ -593,18 +599,17 @@ final screens = <String, Screen>{
         text(CommonCopy.progress),
         button(TalkCopy.readyToVote),
       ],
-      for (final ready in [TalkCopy.readyToVote, null])
-        for (final MapEntry(:key, :value) in _myNight.entries)
-          '${ready ?? 'ready'}, $key': [
-            headline(TalkCopy.headline),
-            text(TalkCopy.myNight),
-            text(TalkCopy.deckCount),
-            if (ready != null) text(CommonCopy.progress),
-            button(ready ?? CommonCopy.progress),
-            ..._face(value),
-          ],
+      for (final MapEntry(:key, :value) in _myNight.entries)
+        key: [
+          headline(TalkCopy.headline),
+          text(TalkCopy.myNight),
+          text(TalkCopy.deckCount),
+          text(CommonCopy.progress),
+          button(TalkCopy.readyToVote),
+          ..._face(value),
+        ],
       // The button of a lost tap, over what it tries.
-      for (final tries in [TalkCopy.readyToVote, TalkCopy.notReady])
+      for (final tries in [TalkCopy.readyToVote, TalkCopy.takeBack])
         'lost, $tries': [
           headline(TalkCopy.headline),
           text(TalkCopy.myNight),
@@ -870,6 +875,9 @@ final spoken = [
   SpokenCopy.yourVote,
   // A lost Ready, vote or Choose (04, 06, 08, 09): what "Try again" tries.
   SpokenCopy.tryAgain,
+  // Ready, pressed down (04, 08).
+  SpokenCopy.isPressed,
+  SpokenCopy.pressedWith,
   VoteCopy.noOneInLine,
   SpokenCopy.hidden,
   NightStoryCopy.cardUp,

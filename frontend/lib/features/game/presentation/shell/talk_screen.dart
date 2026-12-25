@@ -5,10 +5,13 @@ import 'dart:ui' show clampDouble;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/healing/healing.dart';
 import '../../../../design_system/copy/copy.dart';
+import '../../../../design_system/faces/reading_time.dart';
 import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/night/night_card.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
@@ -37,14 +40,22 @@ import 'waiting_tags.dart';
 /// deadline ([stageCountdown]: a second going by redraws the clock alone),
 /// "Ready to vote" sent through the game's outbox as a toggle. The talk opens
 /// with My night sealed (owner, 29 November 2026: "Hide it until I hold"); its
-/// results are acknowledged the first time it is held. The talk ends on the
+/// results are acknowledged the first time it is shown. The talk ends on the
 /// server (everyone ready, or its deadline); this screen never decides it.
 class TalkScreen extends ConsumerStatefulWidget {
-  const TalkScreen({super.key, required this.game, required this.gameId});
+  const TalkScreen({
+    super.key,
+    required this.game,
+    required this.gameId,
+    this.card,
+  });
 
   /// The game as the shell has it (`/me/` with this phone's taps on it).
   final LiveGame game;
   final String gameId;
+
+  /// What this phone's night still had to show as the talk came.
+  final NightCard? card;
 
   @override
   ConsumerState<TalkScreen> createState() => _TalkScreenState();
@@ -61,6 +72,7 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
     return TalkView(
       me: me,
       tap: tap,
+      card: widget.card,
       clock: stageCountdown(
         _notifier,
         deadline: me.deadline,
@@ -83,10 +95,11 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
 /// where it must), under it every player's name on a tag
 /// ([BoardTags]: with the hourglass while still to go, flat and dim once
 /// ready, torn and dark for one who left), then "My night" sealed at the
-/// board's foot, its night shown on the board, from the top, only while it is
-/// held ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
-/// how many are ready under its words; once tapped, one line on quiet paper,
-/// a check and the count, tapped again to take it back; never locked.
+/// board's foot, its night shown on the board, from the top, while it is held
+/// or a moment after a tap ([MyNightPanel]); on the cobbles the one amber
+/// "Ready to vote" with how many are ready under its words; once tapped it
+/// stays pressed down, with a check, tapped again to take it back; never
+/// locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck's
@@ -101,6 +114,7 @@ class TalkView extends ConsumerStatefulWidget {
   const TalkView({
     super.key,
     required this.me,
+    this.card,
     required this.clock,
     required this.onReady,
     this.onMyNightSeen,
@@ -108,6 +122,10 @@ class TalkView extends ConsumerStatefulWidget {
   });
 
   final GameMe me;
+
+  /// The night's card, open over the talk until it is in the envelope
+  /// ([NightCardOver]).
+  final NightCard? card;
 
   /// What the clock counts down; null: the talk has no deadline (no number).
   final Countdown? clock;
@@ -133,10 +151,71 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The note is held (or shown to a screen reader).
   var _held = false;
 
-  /// How many times the seal has stirred: once as the talk opens while the
-  /// hold is not learned, then (until learned) on each tap too short to open
-  /// it. Never the night: a role that woke and one that slept open alike.
-  late var _stirs = _learned ? 0 : 1;
+  /// How many times the flap has stirred: once as the talk opens while My
+  /// night was never opened. Never the night: a role that woke and one that
+  /// slept open alike.
+  late final _stirs = _learned || widget.card != null ? 0 : 1;
+
+  /// The night's card is out of the envelope.
+  late var _out = widget.card?.place != null;
+
+  /// How often a tap on the envelope called the card in.
+  var _calls = 0;
+
+  final _noteKey = GlobalKey();
+  final _boardKey = GlobalKey();
+  final _footKey = GlobalKey();
+
+  /// A tap opened My night: it covers itself after its reading time, or at
+  /// the next touch anywhere.
+  var _tapped = false;
+  Timer? _covers;
+
+  /// The touch that is down put it away: its tap on the note opens nothing.
+  var _putAway = false;
+
+  void _tap() {
+    if (_tapped || _putAway) return;
+    // The card is still out: the tap on its envelope puts it in.
+    if (_out) return setState(() => _calls++);
+    setState(() => _tapped = true);
+    unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight));
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(
+      widget.me.report.myNight.readingTime(MediaQuery.textScalerOf(context)),
+      () {
+        _cover();
+        _late(true);
+        _lets = Timer(lateTouch, () => _late(false));
+      },
+    );
+  }
+
+  /// It has just covered itself: a touch on the board now was meant for it
+  /// ([lateTouch]).
+  var _justCovered = false;
+  Timer? _lets;
+
+  void _late(bool late) {
+    if (mounted) setState(() => _justCovered = late);
+  }
+
+  bool _slowTap() {
+    if (!_out) _tap();
+    return _tapped;
+  }
+
+  void _cover() {
+    _covers?.cancel();
+    if (mounted && _tapped) setState(() => _tapped = _held = false);
+  }
+
+  @override
+  void dispose() {
+    _covers?.cancel();
+    _lets?.cancel();
+    super.dispose();
+  }
 
   /// The held night's panel, kept while the night is the same: a new `/me/`
   /// rebuilds this screen, and the very same widget is not built again (nor
@@ -167,7 +246,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
   bool get _learned => ref.read(learnedCuesProvider).contains(Cue.myNight);
 
   void _shown(bool shown) {
+    if (shown == _held) return;
     setState(() => _held = shown);
+    if (!shown) _cover();
     if (shown) widget.onMyNightSeen?.call();
   }
 
@@ -183,7 +264,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
           ].reduce(math.max) +
           _besideOf(context, low: true),
     );
-    return ScreenFrame(
+    final screen = ScreenFrame(
       ground: GroundKind.night,
       dress: Dress.paper,
       bleed: true,
@@ -201,24 +282,28 @@ class _TalkViewState extends ConsumerState<TalkView> {
               Expanded(
                 child: ChangePart(
                   name: ScreenPart.board,
-                  child: BoardFrame(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _boardAndRail(
-                            context,
-                            me,
-                            box.maxHeight,
-                            layout,
+                  child: AbsorbPointer(
+                    absorbing: _justCovered,
+                    child: BoardFrame(
+                      key: _boardKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _boardAndRail(
+                              context,
+                              me,
+                              box.maxHeight,
+                              layout,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: Space.sm),
-                        Center(
-                          child: _note(me, pressed: _held, low: low),
-                        ),
-                        SizedBox(height: _underNote(low)),
-                      ],
+                          const SizedBox(height: Space.sm),
+                          Center(
+                            child: _note(me, pressed: _held, low: low),
+                          ),
+                          SizedBox(height: _underNote(low)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -226,6 +311,28 @@ class _TalkViewState extends ConsumerState<TalkView> {
             ],
           );
         },
+      ),
+    );
+    return NightCardOver(
+      card: widget.card,
+      calls: _calls,
+      now: ref.read(clockProvider),
+      note: _noteKey,
+      room: _boardKey,
+      foot: _footKey,
+      onOut: () => setState(() => _out = true),
+      // Read once it is in, not as the day comes: the news of it draws the
+      // whole screen again.
+      onIn: () {
+        setState(() => _out = false);
+        widget.onMyNightSeen?.call();
+      },
+      child: Listener(
+        onPointerDown: (_) {
+          _putAway = _tapped;
+          _cover();
+        },
+        child: screen,
       ),
     );
   }
@@ -407,28 +514,30 @@ class _TalkViewState extends ConsumerState<TalkView> {
     final mine = me.seats.where((s) => s.id == me.playerId).firstOrNull;
     final note = HoldToReveal(
       away: true,
+      open: _tapped,
+      onSlowTap: _slowTap,
       target: TalkCopy.myNight,
       face: me.report.myNight,
       onRevealChanged: _shown,
       onRevealed: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight)),
       cover: GestureDetector(
-        // A tap too short to open it: until it is learned, the seal stirs.
+        // A tap opens it for a moment, a hold for as long as it lasts.
         // Not a semantic tap: a screen reader shows the night through
         // HoldToReveal's own action, with no second, unnamed target here.
         excludeFromSemantics: true,
         // The whole note takes the finger, its torn edge too: low, it is no
         // taller than a finger needs.
         behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (!_learned) setState(() => _stirs++);
-        },
+        onTap: _tap,
         child: ExcludeSemantics(
           child: SealedNote(
+            key: _noteKey,
             label: TalkCopy.myNight,
             token: mine?.token,
             pressed: pressed,
             stir: _stirs,
+            open: _out || _held,
             low: low,
           ),
         ),
@@ -437,8 +546,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
     return ChangePart(name: ScreenPart.note, child: note);
   }
 
-  /// On the cobbles: the one button, how many are ready under its words, and
-  /// alone on it once this phone is ready.
+  /// On the cobbles: the one button, how many are ready under its words; it
+  /// stays pressed down once this phone is ready.
   Widget _foot(GameMe me) {
     final progress = me.progress;
     final count = progress == null
@@ -446,12 +555,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
         : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
     final button = me.ready ?? false
         ? PrimaryButton.on(
-            label: count ?? CommonCopy.readyDone,
+            label: TalkCopy.readyToVote,
+            detail: count,
             roomForDetail: true,
             roomForMark: true,
-            roomFor: TalkCopy.readyToVote,
             tap: widget.tap,
-            tries: TalkCopy.notReady,
+            tries: TalkCopy.takeBack,
             onPressed: widget.onReady,
           )
         : PrimaryButton(
@@ -460,10 +569,11 @@ class _TalkViewState extends ConsumerState<TalkView> {
             roomForDetail: true,
             roomForMark: true,
             tap: widget.tap,
+            stays: true,
             onPressed: widget.onReady,
           );
     return SquareFoot(
-      action: DoublePressOnce(child: button),
+      action: DoublePressOnce(key: _footKey, child: button),
       beside: const SoundBoard(),
     );
   }

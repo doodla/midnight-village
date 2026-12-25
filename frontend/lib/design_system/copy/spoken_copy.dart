@@ -12,6 +12,12 @@ abstract final class SpokenCopy {
   /// A screen that broke, beside its "Try again".
   static const broke = Words._('Something broke');
 
+  /// Ready, pressed down (04, 08), before the count it carries.
+  static const isPressed = Words._('Pressed');
+  static const pressedWith = Template('Pressed, {count}');
+  static Words pressed(String? count) =>
+      count == null ? isPressed : pressedWith.fill({'count': count});
+
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
   static const tryAgain = Template('Try again, {action}');
@@ -22,6 +28,9 @@ abstract final class SpokenCopy {
   /// After the name of a player the table still waits on (04, 08, 09): the
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
+
+  /// The hourglass in the button's place on 06, while the Doppelganger looks.
+  static const wait = Words._('Wait');
 
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
