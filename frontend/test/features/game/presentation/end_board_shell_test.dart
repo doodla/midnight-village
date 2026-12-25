@@ -552,7 +552,7 @@ void main() {
     );
 
     testWidgets('What happened: the night on the board, "Go on" the first '
-        'time, learned on this device by the first step', (tester) async {
+        'time, learned on this device by the last step', (tester) async {
       final s = await _late(
         tester,
         recordedResults('results'),
@@ -563,10 +563,13 @@ void main() {
       expect(find.text(StoryCopy.dealt), findsOneWidget);
       expect(find.text(StoryCopy.goOn), findsOneWidget);
       final learned = _container(tester).read(learnedCuesProvider.notifier);
-      await pressAtLikeAFinger(tester, const Offset(180, 300));
-      await s.settle(tester);
-      expect(find.text(StoryCopy.goOn), findsNothing);
+      for (var i = 0; i < 20 && !learned.state.contains(Cue.endStep); i++) {
+        expect(find.text(StoryCopy.goOn), findsOneWidget);
+        await pressAtLikeAFinger(tester, const Offset(180, 300));
+        await s.settle(tester);
+      }
       expect(learned.state, contains(Cue.endStep));
+      expect(find.text(StoryCopy.goOn), findsNothing);
       await _press(tester, find.bySemanticsLabel(EndCopy.backToResult));
       await s.settle(tester);
       expect(find.bySemanticsLabel(EndCopy.whatHappened), findsOneWidget);

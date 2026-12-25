@@ -464,8 +464,8 @@ void main() {
     expect(turned, closeTo(there, 0.5));
   });
 
-  testWidgets('the first time, "Go on" until the first tap, and never again '
-      'once taught', (tester) async {
+  testWidgets('the first time, "Go on" through the whole story, a tap on it '
+      'goes on too, and never again once taught', (tester) async {
     var taught = 0;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -475,15 +475,37 @@ void main() {
       recordedResults('results'),
       onStepTaught: () => taught++,
     );
-    expect(find.text(StoryCopy.goOn), findsNothing, reason: 'not by day');
+    final cue = find.text(StoryCopy.goOn);
+    expect(cue, findsNothing, reason: 'not by day');
     await _tapScrap(tester, EndCopy.whatHappened);
     await _done(tester);
-    expect(find.text(StoryCopy.goOn), findsOneWidget);
+    final night = tester
+        .widget<EndNightScope>(find.byType(EndNightScope))
+        .notifier!;
+    final last = night.story!.steps.length;
+    expect(last, greaterThan(1), reason: 'a story of several steps');
+    // Left halfway: nothing is taught, and it is there the next time.
     await _tapBoard(tester);
-    expect(find.text(StoryCopy.goOn), findsNothing);
-    await _tapBoard(tester);
-    await _tapBoard(tester);
+    expect(cue, findsOneWidget);
+    night.close();
+    await tester.pump();
+    expect(cue, findsNothing);
+    expect(taught, 0);
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    for (var step = 0; step < last; step++) {
+      expect(night.step, step);
+      expect(cue, findsOneWidget, reason: 'step $step of $last');
+      expect(taught, 0);
+      await pressAtLikeAFinger(tester, tester.getCenter(cue));
+      await _done(tester);
+    }
+    expect(night.step, last);
+    expect(cue, findsNothing, reason: 'nothing is left to go on to');
     expect(taught, 1);
+    night.back();
+    await tester.pump();
+    expect(cue, findsNothing, reason: 'taught');
     // Taught on this device: never shown.
     await tester.pumpWidget(const SizedBox());
     await pumpEndBoardOn(

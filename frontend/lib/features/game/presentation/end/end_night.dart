@@ -47,12 +47,17 @@ class EndNight extends ChangeNotifier {
   bool cut = false;
 
   /// The first time only: the cue on the board's lower edge that the board
-  /// goes on, until the first tap ([taught] is then told, once).
+  /// goes on. It stays while a step is left, or the story looks finished where
+  /// it is not; the last step takes it away and tells [taught], once. A story
+  /// left before that has taught nothing.
   bool cue = false;
   VoidCallback? taught;
 
+  /// The cue is on the board now.
+  bool get cueShown => cue && on && _step! < story!.steps.length;
+
   void _learned() {
-    if (!cue) return;
+    if (!cue || _step! < story!.steps.length) return;
     cue = false;
     taught?.call();
   }
@@ -145,13 +150,13 @@ class EndNight extends ChangeNotifier {
 
   void next() {
     if (!on) return;
-    _learned();
     if (clock.isAnimating) {
       clock.value = 1;
       return;
     }
     if (_step! >= story!.steps.length) return close();
     _step = _step! + 1;
+    _learned();
     _said = null;
     _play();
     notifyListeners();
@@ -160,7 +165,6 @@ class EndNight extends ChangeNotifier {
   /// The step before, shown done; before the deal, the result.
   void back() {
     if (!on) return;
-    _learned();
     if (_step == 0) return close();
     _step = _step! - 1;
     _said = null;
@@ -323,28 +327,32 @@ class NightMoon extends StatelessWidget {
 }
 
 /// The first time only, while the night plays: "Go on" on a small scrap of
-/// bone paper on the board's lower edge (the foot's lip), until the first
-/// tap. Its middle is where it is put.
+/// bone paper on the board's lower edge (the foot's lip), until the last
+/// step.
 class NightCue extends StatelessWidget {
   const NightCue({super.key});
+
+  /// Its words grow this far: larger, they lie on the middle cards under it
+  /// on a short phone.
+  static const maxScale = 1.3;
 
   @override
   Widget build(BuildContext context) {
     final night = EndNightScope.maybeOf(context);
-    if (night == null || !night.on || !night.cue) {
+    if (night == null || !night.cueShown) {
       return const SizedBox.shrink();
     }
     return IgnorePointer(
-      child: FractionalTranslation(
-        translation: const Offset(0, -0.5),
-        child: PaperPiece(
-          part: PaperPart.scrap,
-          id: StoryCopy.goOn,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.sm,
-              vertical: Space.xxs,
-            ),
+      child: PaperPiece(
+        part: PaperPart.scrap,
+        id: StoryCopy.goOn,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.sm,
+            vertical: Space.xxs,
+          ),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: maxScale,
             child: Text(
               StoryCopy.goOn,
               maxLines: 1,

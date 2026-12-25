@@ -174,12 +174,12 @@ class EndFootBand extends StatelessWidget {
             ],
           ),
         ),
-        // The first time the night plays, the cue that it goes on: on the
-        // board's lower edge, over the lip.
+        // The first time the night plays, the cue that it goes on. It hangs
+        // from the lip: large words grow down, never up over a card.
         const Positioned(
           left: 0,
           right: 0,
-          top: -EndMetrics.lip / 2,
+          top: -EndMetrics.lip - Space.xxs,
           child: Center(child: NightCue()),
         ),
       ],
