@@ -135,11 +135,16 @@ class _NotYet extends StatelessWidget {
       ),
       Center(
         child: Semantics(
+          button: true,
           label: SpokenCopy.wait,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: onTap,
+          onTap: onTap,
+          child: Pressable(
+            builder: (context, press, child) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: onTap,
+              child: PressFade(press: press, to: 0.5, child: child),
+            ),
             child: const SizedBox.square(
               dimension: _target,
               child: Center(child: WaitingMark(size: _size)),

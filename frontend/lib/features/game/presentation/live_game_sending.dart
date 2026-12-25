@@ -32,10 +32,6 @@ mixin _LiveGameSending on _$LiveGameNotifier {
   var _missedOpening = false;
   var _asleep = false;
 
-  /// A stage heard of this long after it opened was not seen opening: more
-  /// than a slow line takes, less than a look at another app.
-  static const _late = Duration(seconds: 5);
-
   void wentAway() => _asleep = true;
 
   /// Told before anything heard since is read: the clock counts the sleep.
@@ -55,7 +51,7 @@ mixin _LiveGameSending on _$LiveGameNotifier {
             // Untimed, the server says no time: heard by a read after a
             // failed one, it was found, not seen.
             ? last.fetchFailing && !told
-            : _untilServer(opened) < -_late);
+            : _untilServer(opened) < -GameMe.missesOpening);
   }
 
   /// The sending of each lane's current tap, while it has no answer.

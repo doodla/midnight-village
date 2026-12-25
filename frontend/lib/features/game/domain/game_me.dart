@@ -227,6 +227,10 @@ class GameMe {
   /// every phone; null whenever [deadline] is.
   final DateTime? stageStartedAt;
 
+  /// A stage heard of this long after it opened was not seen opening: more
+  /// than a slow line takes, less than a look at another app.
+  static const missesOpening = Duration(seconds: 5);
+
   /// The opaque name of the stage the game is in, which every stage-scoped
   /// request echoes; null when no stage takes requests (the results).
   final String? stage;

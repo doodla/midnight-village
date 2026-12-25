@@ -35,6 +35,9 @@ const _becameTold = [
   RoleId.werewolf,
   RoleId.mason,
 ];
+const _tooSoon =
+    'the Doppelganger still looks: the night has told nobody yet who is with '
+    'them, so nobody is asked';
 const _asleep =
     'their card shows, or was looked at: nothing more to do tonight, the board '
     'waits for the day';
@@ -57,7 +60,7 @@ final _pages06 = <ScreenEntry>[
   }),
   ..._rebuilt('06-night-board', '06-night-action.png', {
     '': pumpNightBoard,
-    '-not-yet': pumpNightNotYet,
+    '-not-yet': const _NoMain(_tooSoon, pumpNightNotYet),
     '-sleeper': pumpNightSleeper,
     '-sleeper-x1.6': const _AtText(1.6, pumpNightSleeper),
     '-sleeper-held': const _NoMain(_asleep, pumpNightSleeperHeld),
@@ -83,15 +86,24 @@ final _pages06 = <ScreenEntry>[
     '-robber-chosen': const _NoMain(_done, pumpNightRobberChosen),
     '-follow-up': (tester) => pumpBecame(tester, RoleId.seer),
     for (final role in _becameAsleep)
-      '-became-${role.name}': (tester) => pumpBecame(tester, role),
+      '-became-${role.name}': _NoMain(
+        _tooSoon,
+        (tester) => pumpBecame(tester, role),
+      ),
     '-became-drunk': (tester) => pumpBecame(tester, RoleId.drunk),
     for (final some in ['one', 'none'])
-      '-became-minion-$some': (tester) =>
-          pumpBecameMinion(tester, 'doppelganger-minion-$some'),
-    '-became-werewolf-timed-out': (tester) =>
-        pumpBecameTimedOut(tester, RoleId.werewolf),
-    '-became-minion-10-long': (tester) =>
-        pumpBecameTenLong(tester, RoleId.minion),
+      '-became-minion-$some': _NoMain(
+        _tooSoon,
+        (tester) => pumpBecameMinion(tester, 'doppelganger-minion-$some'),
+      ),
+    '-became-werewolf-timed-out': _NoMain(
+      _tooSoon,
+      (tester) => pumpBecameTimedOut(tester, RoleId.werewolf),
+    ),
+    '-became-minion-10-long': _NoMain(
+      _tooSoon,
+      (tester) => pumpBecameTenLong(tester, RoleId.minion),
+    ),
     for (final role in _becameTold)
       '-became-${role.name}-held': _NoMain(
         _asleep,

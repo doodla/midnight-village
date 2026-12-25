@@ -97,16 +97,15 @@ bool _reaches(WidgetTester tester, Finder found, Offset at) {
   return hit.path.any((entry) => entry.target == box);
 }
 
-/// A Seer who chose nothing; with reduce motion ([still]) a sleeper, since
-/// the Seer's night card stands over the talk from its first frame there
-/// (its own touches: night_result_at_dawn_test.dart).
+/// A sleeper: whom the night told something has their night card over the talk
+/// from its first frame (its own touches: night_result_at_dawn_test.dart).
 Future<ShellSetup> _atNight(WidgetTester tester, {bool still = false}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final s = await ShellSetup.pump(
     tester,
-    recordedMe('me_choose_prompt_${still ? 'villager' : 'seer'}'),
+    recordedMe('me_choose_prompt_villager'),
     learned: const {Cue.hold, Cue.myNight},
     disableAnimations: still,
     before: (s) => s.answerNightResultsSeen(),
@@ -123,16 +122,13 @@ Future<int> _dawn(
   WidgetTester tester,
   ShellSetup s, {
   required Duration late,
-  bool still = false,
 }) async {
   final held = late > Duration.zero
       ? s.http.hold(method: 'GET', path: '/onuw/games/${s.gameId}/me/')
       : null;
   s
     ..answerPost('/ready/', 'game/ready_talk')
-    ..answerMe(
-      recordedMe('me_discussion_choose_${still ? 'villager' : 'seer'}'),
-    )
+    ..answerMe(recordedMe('me_discussion_choose_villager'))
     ..resume();
   final first = held == null ? find.byType(TalkScreen) : find.byType(TalkWait);
   for (var i = 0; i < 40 && first.evaluate().isEmpty; i++) {
@@ -189,12 +185,7 @@ void main() {
         testWidgets('${control.name}, ${path.name}: a touch ${wait}ms after '
             'it is there answers at once', (tester) async {
           final s = await _atNight(tester, still: path.still);
-          final arrived = await _dawn(
-            tester,
-            s,
-            late: _ms * path.late,
-            still: path.still,
-          );
+          final arrived = await _dawn(tester, s, late: _ms * path.late);
           await tester.pump(_ms * wait);
           final found = control.find();
           final at = tester.getCenter(found);
@@ -217,7 +208,7 @@ void main() {
   testWidgets('with reduce motion the dawn is a cut: the talk alone from its '
       'first frame', (tester) async {
     final s = await _atNight(tester, still: true);
-    await _dawn(tester, s, late: Duration.zero, still: true);
+    await _dawn(tester, s, late: Duration.zero);
     expect(find.byType(NightBoard), findsNothing);
     expect(find.byType(SkyStage), findsNothing);
     expect(find.byType(TalkScreen), findsOneWidget);
