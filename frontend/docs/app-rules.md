@@ -100,6 +100,8 @@ touch the thing its rule is about.
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
+  **A Leave or a Play again says which game it was tapped at (`MeantFor`, taken once at the tap, carried by every copy),
+  and one that lands after the next deal is dropped without a word (`game_dealt`).**
   A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
   when a turn follows. A phone with nothing to choose sends none; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
@@ -114,10 +116,10 @@ touch the thing its rule is about.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
-- **Secrets cover themselves again: today by hold (`HoldToReveal`, `HeldFace`), on the painted board by tap or hold** (owner, 24 December 2026, #598);
-  **nothing vibrates on a card** (owner, 23 November 2026).
+- **Secrets show on a tap or a hold, for a moment, then cover again (`HoldToReveal`, `HeldFace`); nothing vibrates on a card**
+  (owner, 24 December 2026). What a player expects, as what their own night just told them, may open by itself.
   Art for secrets is precached at start so a reveal fetches nothing.
-  "My night" on 08 is held too, and shows on the board, from its top, only while held.
+  "My night" on 08 does so on the board, from its top.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,
   the same place whatever was tapped, closed by its button, the scrim or Back; never a popover
   at the touch point, and opened from a context under the screen's `ScreenFrame` (asserted), so it is dressed and lit as its screen is

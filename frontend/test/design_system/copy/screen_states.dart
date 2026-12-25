@@ -46,7 +46,7 @@ final _saw = <String, List<Object>>{
   'Troublemaker': [SawCopy.swapped],
   'Drunk': [SawCopy.drunk],
   'Werewolves': [SawCopy.werewolves],
-  'Lone Werewolf': [SawCopy.onlyYou],
+  'Lone Werewolf': [SawCopy.onlyYou, SawCopy.didNothing],
   'Lone Werewolf, looked': [SawCopy.onlyYou, SawCopy.centerLook],
   'Minion': [SawCopy.werewolves],
   'Minion, none': [SawCopy.noWerewolves],
@@ -170,10 +170,11 @@ final _you = <String, (NightPrompt, List<Object>)>{
 };
 
 /// The buttons a board of [prompt] shows: waiting for a pick, the picks
-/// whole (what will happen), passing, and chosen; a sleeper's is quiet (and
-/// carries the plain fallback words no board shows).
+/// whole (what will happen), passing, and chosen; a sleeper's asks them
+/// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
+    NightCopy.whoIsWithYou,
     NightCopy.nothingToDo,
   ] else ...[
     NightCopy.chooseNone,
@@ -532,6 +533,7 @@ final screens = <String, Screen>{
   '05 Night, between': (
     states: {
       'between': [headline(CommonCopy.nightTitle)],
+      'the Doppelganger looks': [headline(NightCopy.nightFalls)],
     },
   ),
   '06 Night board': (
@@ -735,6 +737,13 @@ final screens = <String, Screen>{
         text(EndCopy.hanged),
         headline(EndCopy.youWinVillage),
         text(EndCopy.hangedStamp),
+        button(EndCopy.whatHappened),
+        button(EndCopy.leave),
+        button(EndCopy.playAgain),
+      ],
+      'hanged by a tie with no one': [
+        text(EndCopy.tieHangs),
+        headline(EndCopy.youLoseWerewolves),
         button(EndCopy.whatHappened),
         button(EndCopy.leave),
         button(EndCopy.playAgain),

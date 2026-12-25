@@ -10,8 +10,9 @@ import 'outcome_view.dart';
 // this only says which sentences, longest first, and which paper.
 //
 // Shortened by rule, never by cutting a name: the whole sentence; the second
-// part short ("You win." / "You lose."); the first part as a count ("Three
-// hanged."), the second whole; both short. A player's name is only ever whole
+// part short ("You win." / "You lose."); a tie's names without the tie, both
+// ways; the first part as a count ("Three hanged."), the second whole; both
+// short. A player's name is only ever whole
 // or left out of the sentence (the tags and ribbons on the board say who).
 
 /// What the banner says, and on which paper.
@@ -36,7 +37,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   final you = seats.where((s) => s.seat.id == viewerId).firstOrNull;
   final teams = outcome.result.winningTeams;
 
-  final first = _hanged(deaths);
+  final first = _hanged(deaths, levelWithNoOne: _levelWithNoOne(seats, deaths));
+  final plain = _hanged(deaths, levelWithNoOne: false);
   final count = _count(deaths);
   final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
   final second = _you(you, teams, soleWinner: soleWinner);
@@ -47,6 +49,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   for (final (a, b) in [
     (first, second),
     (first, short),
+    (plain, second),
+    (plain, short),
     (count, second),
     (count, short),
   ]) {
@@ -85,13 +89,25 @@ Deaths deathsOf(List<EndSeat> seats) => Deaths(
   ],
 );
 
-String _hanged(Deaths deaths) {
+bool _levelWithNoOne(List<EndSeat> seats, Deaths deaths) {
+  final hanged = deaths.voted.firstOrNull?.seat.id;
+  final forNoOne = seats.where((s) => s.votedNoOne).length;
+  return hanged != null &&
+      forNoOne > 0 &&
+      forNoOne == seats.where((s) => s.votedFor == hanged).length;
+}
+
+String _hanged(Deaths deaths, {required bool levelWithNoOne}) {
   if (deaths.nobody) return EndCopy.nobodyHanged;
   final names = _join([for (final s in deaths.voted) s.seat.name]);
   if (deaths.voted.isEmpty) {
     return EndCopy.hanged.fill({'names': names});
   }
-  if (deaths.chosen.isEmpty) return EndCopy.hanged.fill({'names': names});
+  if (deaths.chosen.isEmpty) {
+    return (levelWithNoOne ? EndCopy.tieHangs : EndCopy.hanged).fill({
+      'names': names,
+    });
+  }
   return EndCopy.hangedToo.fill({
     'names': names,
     'chosen': _join([for (final s in deaths.chosen) s.seat.name]),
