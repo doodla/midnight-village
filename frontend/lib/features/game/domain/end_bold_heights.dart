@@ -38,9 +38,14 @@ const _bare = 10;
 
 /// One way to lay a row, with what it costs before its neighbours are looked at.
 class _Way {
-  _Way(this.row, this.spots, {required this.broken, required this.bare})
-    : boxes = [for (final p in row) ...p.boxes],
-      at = [for (final p in row) p.at] {
+  _Way(
+    this.row,
+    this.spots, {
+    required this.boxes,
+    required this.broken,
+    required this.bare,
+    this.fits = true,
+  }) : at = [for (final p in row) p.at] {
     off = _wordsOff(row, boxes);
     final words = row.first.board.middleWords;
     final moved = spots == null
@@ -50,11 +55,6 @@ class _Way {
         off +
         _covered * words.where((w) => boxes.any(w.overlaps)).length +
         _moved * (moved + (bare ? _bare * 4 : 0));
-    lowest = boxes.map((b) => b.bottom).reduce(math.max);
-    highest = [
-      for (final p in row) p.word(_roleUp(p, boxes)).top,
-      for (final b in boxes) b.top,
-    ].reduce(math.min);
   }
 
   final List<_Piece> row;
@@ -64,10 +64,15 @@ class _Way {
 
   /// The names on two lines, by their place in the row; null: the long ones.
   final Set<int>? broken;
-  final bool bare;
+  final bool bare, fits;
   final List<Rect> boxes;
   final List<_At> at;
-  late final double off, cost, lowest, highest;
+  late final double off, cost;
+  late final lowest = boxes.map((b) => b.bottom).reduce(math.max);
+  late final highest = [
+    for (final p in row) p.word(_roleUp(p, boxes)).top,
+    for (final b in boxes) b.top,
+  ].reduce(math.min);
 
   /// The cheapest way down to this one, and what it costs.
   _Way? above;
@@ -90,8 +95,9 @@ class _Way {
 
 /// Lays every row. Where one has no room on one height or stands on a word,
 /// each row takes the way that together cover no word; else cover fewest
-/// middle words, then push role words least far off their cards.
-void _layAll(BoldBoard board, List<_Piece> pieces) {
+/// middle words, then push role words least far off their cards. Returns whether
+/// every row has room; [harmless]: and no word is covered, or it gives up.
+bool _layAll(BoldBoard board, List<_Piece> pieces, {bool harmless = false}) {
   final rows = _rowsOf(pieces);
   double off() => _wordsOff(pieces, [for (final p in pieces) ...p.boxes]);
   final fit = [for (final row in rows) _layRow(board, row, pieces)];
@@ -99,13 +105,18 @@ void _layAll(BoldBoard board, List<_Piece> pieces) {
   if (!fit.contains(false) &&
       !pieces.any((p) => p.boxes.any((b) => words.any(b.overlaps))) &&
       off() == 0) {
-    return;
+    return true;
   }
 
-  var last = _cheapest(board, rows, pieces, everyBreak: false);
-  if (last.total >= _harm) {
-    last = _cheapest(board, rows, pieces, everyBreak: true);
+  final below = harmless ? _harm : double.infinity;
+  _Way? search({required bool everyBreak}) =>
+      _cheapest(board, rows, pieces, everyBreak: everyBreak, below: below);
+  var last = search(everyBreak: false);
+  if ((last == null || last.total >= _harm) &&
+      pieces.any((p) => p.names.length > 1)) {
+    last = search(everyBreak: true);
   }
+  if (last == null) return false;
   final chosen = <_Way>[];
   for (_Way? way = last; way != null; way = way.above) {
     chosen.add(way);
@@ -114,24 +125,24 @@ void _layAll(BoldBoard board, List<_Piece> pieces) {
     }
   }
   _giveBowsBack(board, chosen, pieces);
+  return chosen.every((way) => way.fits);
 }
 
-/// The way of the last row that ends the cheapest way through all [rows].
-_Way _cheapest(
+/// The way of the last row that ends the cheapest way through all [rows]; null
+/// when it does not cost less than [below].
+_Way? _cheapest(
   BoldBoard board,
   List<List<_Piece>> rows,
   List<_Piece> all, {
   required bool everyBreak,
+  required double below,
 }) {
   var above = <_Way>[];
   for (final row in rows) {
-    final ways = _waysFor(board, row, all, everyBreak: everyBreak);
-    for (final way in ways) {
-      if (above.isEmpty) {
-        way.total = way.cost;
-        continue;
-      }
-      way.total = double.infinity;
+    final next = <_Way>[];
+    for (final way in _waysFor(board, row, all, everyBreak: everyBreak)) {
+      if (way.cost >= below) continue;
+      way.total = above.isEmpty ? way.cost : below;
       for (final other in above) {
         if (other.total + way.cost >= way.total) break;
         final total = other.total + way.cost + way.under(other);
@@ -139,29 +150,43 @@ _Way _cheapest(
         way.total = total;
         way.above = other;
       }
+      if (below.isInfinite || way.total < below) next.add(way);
     }
-    above = ways..sort((a, b) => a.total.compareTo(b.total));
+    if (next.isEmpty) return null;
+    above = next..sort((a, b) => a.total.compareTo(b.total));
   }
   return above.first;
 }
 
-void _giveBowsBack(BoldBoard board, List<_Way> chosen, List<_Piece> pieces) {
-  (int, double) harm() {
-    final boxes = [for (final p in pieces) ...p.boxes];
-    var on = boxes.where((b) => board.middleWords.any(b.overlaps)).length;
-    for (final (i, box) in boxes.indexed) {
-      on += boxes.skip(i + 1).where(box.overlaps).length;
+/// How often [pieces] lie on each other or on a middle card's word, and how far
+/// they push role words off their cards.
+(int, double) _harmOf(BoldBoard board, List<_Piece> pieces) {
+  final each = [for (final p in pieces) p.boxes];
+  final boxes = [for (final own in each) ...own];
+  var on = boxes.where((b) => board.middleWords.any(b.overlaps)).length;
+  for (final (i, own) in each.indexed) {
+    for (final other in each.skip(i + 1)) {
+      on += own.where((box) => other.any(box.overlaps)).length;
     }
-    return (on, _wordsOff(pieces, boxes));
   }
+  return (on, _wordsOff(pieces, boxes));
+}
 
+void _giveBowsBack(BoldBoard board, List<_Way> chosen, List<_Piece> pieces) {
   for (final way in chosen.where((w) => w.bare)) {
     for (final p in way.row.where((p) => p.bare)) {
       final before = [for (final q in way.row) q.at];
-      final (on, off) = harm();
+      final (on, off) = _harmOf(board, pieces);
       p.bare = false;
-      final fits = _lay(board, way.row, pieces, way.spots, way.broken);
-      final (nowOn, nowOff) = harm();
+      final fits = _lay(
+        board,
+        way.row,
+        pieces,
+        way.spots,
+        way.broken,
+        _Packs(way.row),
+      );
+      final (nowOn, nowOff) = _harmOf(board, pieces);
       if (fits && nowOn <= on && nowOff <= off) continue;
       for (final (i, q) in way.row.indexed) {
         q.at = before[i];
@@ -203,23 +228,68 @@ List<_Way> _waysFor(
     for (final p in row) {
       p.bare = bare && p.seat.hangings > 0;
     }
+    final packs = _Packs(row);
     for (final spots in [null, ..._spotsFor(row.length)]) {
       if (spots != null &&
           spots.indexed.any((s) => s.$2.stacked && row[s.$1].arrows.isEmpty)) {
         continue;
       }
       for (final broken in [null, if (spots != null) ...breaks]) {
-        if (!_lay(board, row, all, spots, broken)) continue;
-        final way = _Way(row, spots, broken: broken, bare: bare);
-        if (seen.add(way.boxes)) ways.add(way);
+        if (!_lay(board, row, all, spots, broken, packs)) continue;
+        final boxes = [for (final p in row) ...p.boxes];
+        if (!seen.add(boxes)) continue;
+        ways.add(_Way(row, spots, boxes: boxes, broken: broken, bare: bare));
       }
     }
   }
   if (ways.isEmpty) {
-    _lay(board, row, all, null, null);
-    ways.add(_Way(row, null, broken: null, bare: bows));
+    _lay(board, row, all, null, null, _Packs(row));
+    final boxes = [for (final p in row) ...p.boxes];
+    ways.add(
+      _Way(row, null, boxes: boxes, broken: null, bare: bows, fits: false),
+    );
   }
   return ways;
+}
+
+/// What [_pack] made of the names of one row that share a height: most ways to
+/// lay the row differ only in which height that is.
+class _Packs {
+  _Packs(this.row);
+
+  final List<_Piece> row;
+  final _known = <int, List<_At>?>{};
+
+  /// Nothing that moved down or is stacked ends lower than the lowest name.
+  late final floor =
+      row.first.board.seats.map((s) => s.dy).reduce(math.max) +
+      row.first.board.card.height / 2 -
+      BoldMetrics.overCard +
+      BoldMetrics.nameHeight(row.first.board.nameSize, 1);
+
+  bool pack(
+    List<_Piece> level,
+    double lo,
+    double hi, {
+    required bool breakLong,
+  }) {
+    var key = breakLong ? 1 : 0;
+    for (final p in row) {
+      key *= 5;
+      if (level.contains(p)) key += 1 + p.name + (p.stacked ? 2 : 0);
+    }
+    if (!_known.containsKey(key)) {
+      final fits = _pack(level, lo, hi, breakLong: breakLong);
+      _known[key] = fits ? [for (final p in level) p.at] : null;
+      return fits;
+    }
+    final known = _known[key];
+    if (known == null) return false;
+    for (final (i, p) in level.indexed) {
+      p.at = known[i];
+    }
+    return true;
+  }
 }
 
 /// Lays [row] as [spots] say; false when it does not fit.
@@ -229,18 +299,17 @@ bool _lay(
   List<_Piece> all,
   List<_Spot>? spots,
   Set<int>? broken,
+  _Packs packs,
 ) {
   for (final p in row) {
     p.reset();
   }
   if (spots == null) return _layRow(board, row, all);
-  if (!_layWay(board, row, spots, broken)) return false;
-  final lowest =
-      board.seats.map((s) => s.dy).reduce(math.max) +
-      board.card.height / 2 -
-      BoldMetrics.overCard +
-      BoldMetrics.nameHeight(board.nameSize, 1);
-  return !row.any((p) => (p.down > 0 || p.stacked) && p.lowest > lowest);
+  if (!_layWay(board, row, spots, broken, packs)) return false;
+  for (final p in row) {
+    if ((p.down > 0 || p.stacked) && p.lowest > packs.floor) return false;
+  }
+  return true;
 }
 
 /// Lays [row] as [way] says, each height packed as a row of its own and moved
@@ -250,6 +319,7 @@ bool _layWay(
   List<_Piece> row,
   List<_Spot> way,
   Set<int>? broken,
+  _Packs packs,
 ) {
   const lo = BoldMetrics.edge;
   final hi = board.width - BoldMetrics.edge;
@@ -264,14 +334,16 @@ bool _layWay(
         if (way[i].height == height) p,
     ];
     if (level.isEmpty) continue;
-    if (!_pack(level, lo, hi, breakLong: broken == null)) return false;
+    if (!packs.pack(level, lo, hi, breakLong: broken == null)) return false;
     for (final (i, p) in row.indexed) {
       if (way[i].height != height || !way[i].lifted) continue;
       p.down = p.bottom - p.lowest;
     }
     if (height == 0) _clearMiddleWords(board, level);
-    for (final p in level) {
-      _moveClear(p, laid, up: height > 0);
+    if (laid.isNotEmpty) {
+      for (final p in level) {
+        _moveClear(p, laid, up: height > 0);
+      }
     }
     for (final p in level) {
       laid.addAll(p.boxes);
@@ -284,7 +356,8 @@ void _moveClear(_Piece piece, List<Rect> laid, {required bool up}) {
   while (true) {
     var by = 0.0;
     for (final box in piece.boxes) {
-      for (final other in laid.where(box.overlaps)) {
+      for (final other in laid) {
+        if (!box.overlaps(other)) continue;
         by = math.max(by, up ? box.bottom - other.top : other.bottom - box.top);
       }
     }

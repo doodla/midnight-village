@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 
 part 'end_bold_heights.dart';
 part 'end_bold_row.dart';
+part 'end_bold_sizes.dart';
 
 /// The width of [text] drawn at [size]. The reader's text scale is in the
 /// sizes ([BoldBoard.nameSize]), never added here.
@@ -39,6 +40,10 @@ abstract final class BoldMetrics {
   static const nameLine = .92;
   static const arrowLine = .95;
   static const smallest = 12.0;
+
+  /// Below this no name goes to keep a word whole, and how much smaller the
+  /// whole table's names get at a time.
+  static const smallestName = 14.0, smaller = .5;
 
   static const nameLeft = 4.0, nameRight = 8.0, nameUpDown = 7.0;
   static const arrowLeft = 9.0, arrowRight = 17.0, arrowUpDown = 5.2;
@@ -95,6 +100,15 @@ class BoldBoard {
 
   /// What an arrow says of a vote for nobody.
   final String noOne;
+
+  BoldBoard _withNames(double size) => BoldBoard(
+    width: width,
+    card: card,
+    nameSize: size,
+    seats: seats,
+    middleWords: middleWords,
+    noOne: noOne,
+  );
 }
 
 class BoldVote {
@@ -153,6 +167,7 @@ class BoldPlace {
   const BoldPlace({
     required this.paper,
     required this.lines,
+    required this.textSize,
     required this.dead,
     required this.bows,
     required this.roleUp,
@@ -161,6 +176,9 @@ class BoldPlace {
 
   final Rect paper;
   final List<String> lines;
+
+  /// The same for every name on the table, and at most [BoldBoard.nameSize].
+  final double textSize;
 
   /// Hanged, or shot by a Hunter: the paper is red.
   final bool dead;
@@ -188,6 +206,9 @@ class BoldPlace {
 /// 8. where a word would still be covered or off its card, bows are left out;
 /// 9. then an arrow stands under its name's paper.
 ///
+/// Where that breaks a name inside a word, every name on the table gets smaller
+/// until none is ([_keepWordsWhole]).
+///
 /// [shots] has each Hunter who shot, and the seat shot.
 List<BoldPlace> placeBoldVotes(
   BoldBoard board,
@@ -196,11 +217,7 @@ List<BoldPlace> placeBoldVotes(
   required MeasureText measure,
   Map<int, int> shots = const {},
 }) {
-  final pieces = [
-    for (var i = 0; i < seats.length; i++)
-      _Piece(board, seats, i, measure: measure),
-  ];
-  _layAll(board, pieces);
+  final pieces = _keepWordsWhole(board, seats, measure);
   bool red(int seat, BoldVote? vote) {
     final target = vote?.seat;
     if (target == null) return false;
@@ -222,15 +239,21 @@ List<BoldPlace> placeBoldVotes(
 /// the middle.
 List<String> breakName(String name) {
   final letters = name.characters.toList();
-  final middle = letters.length / 2;
-  var cut = 0;
-  for (var i = 1; i < letters.length; i++) {
-    if (letters[i - 1] != ' ' && letters[i - 1] != '-') continue;
-    if (cut == 0 || (i - middle).abs() < (cut - middle).abs()) cut = i;
-  }
-  if (cut == 0) cut = middle.ceil();
+  final cut = _gapIn(letters) ?? (letters.length / 2).ceil();
   return [
     letters.take(cut).join().trimRight(),
     letters.skip(cut).join().trimLeft(),
   ];
+}
+
+/// Where [letters] go on after the space or hyphen nearest their middle; null
+/// for one word.
+int? _gapIn(List<String> letters) {
+  final middle = letters.length / 2;
+  int? cut;
+  for (var i = 1; i < letters.length; i++) {
+    if (letters[i - 1] != ' ' && letters[i - 1] != '-') continue;
+    if (cut == null || (i - middle).abs() < (cut - middle).abs()) cut = i;
+  }
+  return cut;
 }

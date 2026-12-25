@@ -2,6 +2,7 @@ part of 'end_bold_votes.dart';
 
 typedef _ArrowForm = ({
   BoldSays says,
+  String said,
   List<String> lines,
   double textSize,
   double width,
@@ -25,6 +26,8 @@ class _Piece {
     List<BoldSeat> seats,
     int index, {
     required MeasureText measure,
+    required double arrowText,
+    required _Breaks breaks,
   }) : seat = seats[index],
        centre = board.seats[index] {
     final size = board.nameSize;
@@ -37,7 +40,15 @@ class _Piece {
         lines.map((l) => measure(l, size)).reduce(math.max);
 
     names.add((lines: [seat.name], width: beside + wide([seat.name], size)));
-    if (seat.name.characters.length > BoldMetrics.shortName) {
+    bool canBreak(String name, _Breaks where) {
+      final letters = name.characters.toList();
+      return letters.length > BoldMetrics.shortName &&
+          (breaks == where ||
+              breaks == _Breaks.both ||
+              _gapIn(letters) != null);
+    }
+
+    if (canBreak(seat.name, _Breaks.names)) {
       final two = breakName(seat.name);
       names.add((lines: two, width: beside + wide(two, size)));
     }
@@ -58,10 +69,10 @@ class _Piece {
     final said = target == null ? board.noOne : seats[target].name;
     const ends = BoldMetrics.arrowLeft + BoldMetrics.arrowRight;
     final sign = BoldMetrics.arrowSign(size);
-    final full = BoldMetrics.arrowText(size);
     void form(BoldSays says, List<String> lines, double text, double before) {
       arrows.add((
         says: says,
+        said: said,
         lines: lines,
         textSize: text,
         width: ends + before + wide(lines, text),
@@ -70,10 +81,10 @@ class _Piece {
     }
 
     if (target != null) {
-      form(BoldSays.signAndName, [said], full, sign + BoldMetrics.between);
+      form(BoldSays.signAndName, [said], arrowText, sign + BoldMetrics.between);
     }
-    form(BoldSays.nameAlone, [said], full, 0);
-    if (said.characters.length > BoldMetrics.shortName) {
+    form(BoldSays.nameAlone, [said], arrowText, 0);
+    if (canBreak(said, _Breaks.arrows)) {
       final small = BoldMetrics.arrowTwoLines(size);
       form(BoldSays.nameOnTwoLines, breakName(said), small, 0);
     }
@@ -96,6 +107,13 @@ class _Piece {
   /// Its arrow stands under its paper, not at the paper's right end.
   bool stacked = false;
 
+  /// How many of its two names are broken inside a word.
+  int get brokenWords => [
+    if (name == 1) seat.name,
+    if (arrows.isNotEmpty && arrows[arrow].says == BoldSays.nameOnTwoLines)
+      arrows[arrow].said,
+  ].where((name) => _gapIn(name.characters.toList()) == null).length;
+
   double get nameWidth => names[name].width + (bare ? 0 : bows[bow].width);
   double get arrowWidth => arrows.isEmpty ? 0 : arrows[arrow].width;
   double get width => arrows.isEmpty
@@ -103,21 +121,19 @@ class _Piece {
       : stacked
       ? math.max(nameWidth, arrowWidth)
       : nameWidth + arrowWidth - BoldMetrics.tuck;
-  double get height =>
-      BoldMetrics.nameHeight(board.nameSize, names[name].lines.length);
+  double get height => names[name].lines.length == 1
+      ? _oneLine
+      : BoldMetrics.nameHeight(board.nameSize, 2);
+  late final _oneLine = BoldMetrics.nameHeight(board.nameSize, 1);
 
-  Rect get card => Rect.fromCenter(
+  late final card = Rect.fromCenter(
     center: centre,
     width: board.card.width,
     height: board.card.height,
   );
 
   double get home => centre.dx - nameWidth / 2;
-  double get bottom =>
-      card.bottom -
-      BoldMetrics.overCard +
-      BoldMetrics.nameHeight(board.nameSize, 1) +
-      down;
+  double get bottom => card.bottom - BoldMetrics.overCard + _oneLine + down;
 
   /// The lower edge of the paper, or of the arrow under it.
   double get lowest => stacked ? arrowBox!.bottom : bottom;
@@ -187,6 +203,7 @@ class _Piece {
     return BoldPlace(
       paper: paper,
       lines: names[name].lines,
+      textSize: board.nameSize,
       dead: dead,
       bows: bare && seat.hangings > 0 ? BoldBows.leftOut : bows[bow].shown,
       roleUp: roleUp,
@@ -267,7 +284,8 @@ bool _pack(List<_Piece> row, double lo, double hi, {bool breakLong = true}) {
   bool fits() => _fits(row, lo, hi);
   if (breakLong && !fits()) {
     for (final p in row) {
-      if (p.seat.name.characters.length > BoldMetrics.longName) p.name = 1;
+      if (p.seat.name.characters.length <= BoldMetrics.longName) continue;
+      p.name = p.names.length - 1;
     }
   }
   while (!fits()) {
