@@ -34,11 +34,8 @@ enum ThemeVariant {
   /// The last seconds of a talk with a clock.
   heart,
 
-  /// The talk and the vote (08, 09).
+  /// The vote (09), and the end board until its first card is turned.
   vote,
-
-  /// The count and the results (10, 11).
-  reveal,
 }
 
 /// One sound in the bundle, as one or more encodings of the same audio, in
@@ -62,7 +59,14 @@ final class SoundFile {
 /// One way to play a file: what is let through, how loud, and how it comes
 /// and goes.
 final class Tone {
-  const Tone({this.lowPass, this.level = 1, this.turn, this.leave, this.pulse});
+  const Tone({
+    this.lowPass,
+    this.level = 1,
+    this.turn,
+    this.leave,
+    this.pulse,
+    this.tremble,
+  });
 
   /// The file as it is.
   static const open = Tone();
@@ -80,6 +84,9 @@ final class Tone {
 
   /// The beat it is heard through, once from its start; null: it just sounds.
   final Pulse? pulse;
+
+  /// How many times a second it trembles, as a bow does; null: it is steady.
+  final double? tremble;
 }
 
 /// A heart that quickens and grows: over [length] the beat closes up from

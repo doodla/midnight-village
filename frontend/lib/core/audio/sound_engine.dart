@@ -249,6 +249,15 @@ class SoundEngine {
     });
   }
 
+  /// No theme is wanted any more, and the one that plays falls: slower and
+  /// lower until it is gone.
+  void fall() => _guard('fall', () {
+    _theme
+      ..wanted = null
+      ..stop(SoundTiming.seconds(SoundTiming.fall), falls: true);
+    _settle();
+  });
+
   /// Whether [variant] would start now, with nothing to open, fetch or decode.
   bool ready(ThemeVariant variant) =>
       !_muted && !_hidden && _backend.isOpen && _theme.holds(variant);

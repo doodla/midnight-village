@@ -19,9 +19,11 @@ import '../table_screen.dart';
 /// whole night (the same through every window, whoever acts), and at the dawn
 /// comes back to light for [Sounds.dawn], then leaves the talk its quiet. A
 /// talk with a clock ends in a heart ([Sounds.heart]), still at 0 however long
-/// the host then waits. The tune is first asked for at a quiet moment: no
-/// picture on its way and nothing touched for [quiet], so it is never opened,
-/// fetched or decoded beside a tap or a change of screen. Nothing waits for it.
+/// the host then waits. The vote is the strings trembling, until the end board
+/// turns its first card ([Sounds.verdict]). The tune is first asked for at a
+/// quiet moment: no picture on its way and nothing touched for [quiet], so it
+/// is never opened, fetched or decoded beside a tap or a change of screen.
+/// Nothing waits for it.
 ///
 /// A phone put away gives the tune up, and asks for it again once the server
 /// has said that the table is still waiting: the deal may have come meanwhile.
@@ -51,6 +53,9 @@ class _TableSoundState extends ConsumerState<TableSound>
   /// Armed from the dawn until the tune leaves the talk.
   Timer? _dawn;
 
+  /// Armed on the end board, for one that never says its first card is turned.
+  Timer? _verdict;
+
   /// Armed in a talk with a clock: until its heart begins, then until 0.
   Timer? _heart;
 
@@ -70,6 +75,13 @@ class _TableSoundState extends ConsumerState<TableSound>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _theme.verdict = ({required hanged}) {
+      if (_plays != ThemeVariant.vote) return;
+      _verdict?.cancel();
+      _verdict = null;
+      _plays = null;
+      hanged ? _theme.fall() : _theme.set(null);
+    };
     ref
       ..listenManual(
         myTableProvider.select((table) => table.value?.lobbyCode),
@@ -92,6 +104,7 @@ class _TableSoundState extends ConsumerState<TableSound>
   static ThemeVariant? _pieceOf(AppScreen? screen) => switch (screen) {
     AppScreen.table || AppScreen.deck => ThemeVariant.table,
     AppScreen.yourCard || AppScreen.nightBoard => ThemeVariant.night,
+    AppScreen.vote => ThemeVariant.vote,
     _ => null,
   };
 
@@ -133,9 +146,14 @@ class _TableSoundState extends ConsumerState<TableSound>
     if (piece == null) {
       _rest();
       if (!_away && screen == AppScreen.talk) return _talk();
+      if (!_away && screen == AppScreen.end && _plays == ThemeVariant.vote) {
+        // Until the first card is turned: this phone's board says when.
+        _verdict ??= Timer(Sounds.overEnd, _hush);
+        return;
+      }
       _hush();
-    } else if (_plays != null && _quiet == null) {
-      // It plays already: the next stage's piece follows at once.
+    } else if (_quiet == null && (_plays != null || _theme.ready(piece))) {
+      // It plays already, or is in memory: the stage's piece comes at once.
       _play(piece);
     } else if (_quiet == null) {
       GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
@@ -151,6 +169,8 @@ class _TableSoundState extends ConsumerState<TableSound>
   void _play(ThemeVariant? piece, {Duration Function()? into}) {
     _dawn?.cancel();
     _dawn = null;
+    _verdict?.cancel();
+    _verdict = null;
     _plays = piece;
     _theme.set(piece, into: into);
   }
@@ -260,6 +280,7 @@ class _TableSoundState extends ConsumerState<TableSound>
     WidgetsBinding.instance.removeObserver(this);
     _rest();
     _dawn?.cancel();
+    _verdict?.cancel();
     _back?.cancel();
     _follow(null);
     _theme.release();

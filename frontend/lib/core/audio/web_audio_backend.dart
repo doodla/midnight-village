@@ -271,9 +271,27 @@ class WebAudioBackend implements AudioBackend {
       last.connect(beat);
       last = beat;
     }
+    web.OscillatorNode? bow;
+    if (tone.tremble case final times?) {
+      // A square wave with its corners rounded: struck, and let go.
+      final trembling = context.createGain()..gain.value = 0.65;
+      final rounded = context.createBiquadFilter()
+        ..type = 'lowpass'
+        ..frequency.value = 14;
+      final depth = context.createGain()..gain.value = 0.35;
+      bow = context.createOscillator()
+        ..type = 'square'
+        ..frequency.value = times;
+      bow.connect(rounded);
+      rounded.connect(depth);
+      depth.connect(trembling.gain);
+      last.connect(trembling);
+      last = trembling;
+      bow.start(at);
+    }
     last.connect(gain);
     source.start(at, offset);
-    return Voice((source, gain), variant);
+    return Voice((source, gain, bow), variant);
   }
 
   /// Two filters in a row, 24 dB an octave with no bump (Butterworth; a
@@ -304,11 +322,13 @@ class WebAudioBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) {
     final context = _context;
     if (context == null) return;
-    final (source, gain) =
-        voice.native as (web.AudioBufferSourceNode, web.GainNode);
+    final (source, gain, bow) =
+        voice.native
+            as (web.AudioBufferSourceNode, web.GainNode, web.OscillatorNode?);
     final now = context.currentTime;
     final from = at == null || at < now ? now : at;
     _ramp(gain.gain, now, 0, seconds, from: from);
@@ -318,6 +338,13 @@ class WebAudioBackend implements AudioBackend {
       ended?.call();
     }).toJS;
     source.stop(from + seconds);
+    bow?.stop(from + seconds);
+    if (!falls) return;
+    for (final speed in [source.playbackRate, ?bow?.frequency]) {
+      speed
+        ..setValueAtTime(speed.value, from)
+        ..exponentialRampToValueAtTime(speed.value / 4, from + seconds);
+    }
   }
 
   /// Ramps [param] from where it is to [to] over [s] seconds starting at

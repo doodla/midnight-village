@@ -32,6 +32,7 @@ class FakeLoop {
   /// wins, as in Web Audio.
   double? fadedAt;
   double? fadeLength;
+  bool fell = false;
   void Function()? ended;
   bool hasEnded = false;
 
@@ -398,6 +399,7 @@ class FakeAudioBackend implements AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   }) {
     _maybeThrow();
     clock += slowCalls;
@@ -406,6 +408,7 @@ class FakeAudioBackend implements AudioBackend {
     l
       ..fadedAt = from
       ..fadeLength = seconds
+      ..fell = falls
       ..ended = ended;
   }
 

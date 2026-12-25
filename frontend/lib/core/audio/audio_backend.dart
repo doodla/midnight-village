@@ -13,6 +13,9 @@ abstract final class SoundTiming {
   /// The theme going out when no stage asks for it.
   static const themeOut = Duration(milliseconds: 1200);
 
+  /// The theme falling: slower and lower until it is gone.
+  static const fall = Duration(milliseconds: 1600);
+
   /// Mute and unmute: a ramp short enough to feel at once, long enough not
   /// to click.
   static const mute = Duration(milliseconds: 60);
@@ -168,6 +171,7 @@ abstract interface class AudioBackend {
     double seconds, {
     double? at,
     void Function()? ended,
+    bool falls = false,
   });
 
   /// Calls [gesture] on every user gesture (a cheap listener for the life of

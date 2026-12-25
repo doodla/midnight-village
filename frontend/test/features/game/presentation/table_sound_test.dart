@@ -41,7 +41,10 @@ Future<FakeAudioBackend> _sound(
   SoundSet set = _tune,
 }) async {
   imageCache.clear();
-  final backend = FakeAudioBackend()..activated = false;
+  // Chrome: once the page has been touched, a stopped output runs when asked.
+  final backend = FakeAudioBackend()
+    ..activated = false
+    ..resumeNeedsGesture = false;
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   Sounds.reset();
@@ -289,6 +292,8 @@ void main() {
       expect(Sounds.wanted, switch (screen) {
         AppScreen.table || AppScreen.deck => ThemeVariant.table,
         AppScreen.yourCard || AppScreen.nightBoard => ThemeVariant.night,
+        // The end board: until its first card is turned.
+        AppScreen.vote || AppScreen.end => ThemeVariant.vote,
         _ => null,
       }, reason: '$screen');
     }
@@ -373,7 +378,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await talk.endsIn(const Duration(minutes: 1), me: 'me_voting_unpicked');
     expect(talk.hearts.single.fadedAt, isNotNull);
-    expect(talk.hearts.single.fadeLength, lessThan(0.2));
+    expect(talk.hearts.single.fadeLength, inExclusiveRange(0, 0.2));
     await tester.pump(const Duration(minutes: 1));
     expect(talk.hearts, hasLength(1));
   });
@@ -428,6 +433,41 @@ void main() {
     expect(talk.hearts.last.into, closeTo(6, 0.1), reason: 'where it is');
     await tester.pump(Sounds.heart);
     expect(talk.hearts.last.fadedAt, isNotNull);
+  });
+
+  testWidgets('the vote plays on over the end board until its first card '
+      'says: a hanged one makes it fall, anything else lets it fade', (
+    tester,
+  ) async {
+    for (final (what, falls) in [
+      (() => Sounds.verdict(hanged: true), true),
+      (() => Sounds.verdict(hanged: false), false),
+      (null, false),
+    ]) {
+      final (backend, stage) = await _playing(tester);
+      stage.at(AppScreen.vote);
+      await tester.pump();
+      final vote = backend.loops.last;
+      expect(vote.variant, ThemeVariant.vote);
+      stage.at(AppScreen.end);
+      await tester.pump(const Duration(seconds: 2));
+      expect(vote.fadedAt, isNull);
+      what == null ? await tester.pump(Sounds.overEnd) : what();
+      expect(vote.fadedAt, isNotNull);
+      expect(vote.fadeLength, greaterThan(1));
+      expect(vote.fell, falls);
+      // The next game's tune does not wait for the fall.
+      stage.at(AppScreen.table);
+      await tester.pump();
+      await tester.pump();
+      expect(backend.loops.last.variant, ThemeVariant.table);
+      expect(backend.loops.last.fadedAt, isNull);
+      Sounds.verdict(hanged: true);
+      expect(backend.loops.last.fadedAt, isNull, reason: 'a late word');
+      await tester.pumpWidget(const SizedBox());
+      Sounds.reset();
+      await tester.pump(const Duration(seconds: 5));
+    }
   });
 
   testWidgets('a stage nobody has named yet changes nothing', (tester) async {

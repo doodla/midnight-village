@@ -71,6 +71,14 @@ abstract final class Sounds {
           pulse: Pulse(length: heart, slow: 60 / 66, quickest: 0.38),
         ),
       ),
+      // Its strings held under a bow that trembles: four to the beat.
+      ThemeVariant.vote: _tune(
+        const Tone(
+          lowPass: 1000,
+          turn: Duration(seconds: 1),
+          tremble: 4 * 66 / 60,
+        ),
+      ),
     },
     board: {
       for (final sound in board)
@@ -83,6 +91,10 @@ abstract final class Sounds {
 
   /// How long the tune stays once the talk has begun, before it leaves.
   static const dawn = Duration(seconds: 4);
+
+  /// The longest the vote's music goes on over an end board that never says its
+  /// first card is turned.
+  static const overEnd = Duration(seconds: 8);
 
   /// How long before a talk's clock runs out its heart begins ...
   static const heart = Duration(seconds: 13);
@@ -237,6 +249,11 @@ abstract final class Sounds {
     );
   }
 
+  /// The end board's first moment has come: a [hanged] card stamped (the vote's
+  /// music falls), or anything else (it fades). Nothing waits for it.
+  static void verdict({required bool hanged}) =>
+      _driver?.verdict?.call(hanged: hanged);
+
   /// This phone opened [table]: it is the one that plays there (unless it was
   /// turned off on this phone before: that is remembered).
   static void opened(String table) => unawaited(settings.setPlaysAt(table));
@@ -300,6 +317,16 @@ final class ThemeDriver {
   /// asked the moment it starts.
   void set(ThemeVariant? variant, {Duration Function()? into}) {
     if (_drives) Sounds._theme(variant, into);
+  }
+
+  /// Told of the end board's first moment ([Sounds.verdict]).
+  void Function({required bool hanged})? verdict;
+
+  /// No piece is wanted any more, and the one that plays falls.
+  void fall() {
+    if (!_drives) return;
+    Sounds._wanted = null;
+    Sounds._engineDo('fall', (engine) => engine.fall());
   }
 
   /// The piece this phone sounds now, if any.
