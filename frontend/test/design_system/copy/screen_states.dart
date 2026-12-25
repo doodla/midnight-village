@@ -208,6 +208,9 @@ const _lengths = [
   DeckCopy.lookCaption,
   DeckCopy.night,
   DeckCopy.nightCaption,
+  // Under Night, from a server that has the length.
+  DeckCopy.nightExtra,
+  DeckCopy.nightExtraCaption,
   DeckCopy.nightMinimum,
   DeckCopy.nightMinimumCaption,
   DeckCopy.talk,
@@ -512,6 +515,31 @@ final screens = <String, Screen>{
             button(label),
             ..._face(face),
           ],
+      // The second turn at 0, a choice still owed: the title's first sentence
+      // is the headline, what is missing stands after it. A whole pick has
+      // the first alone, over the button as it was.
+      for (final prompt in NightPrompt.values)
+        if (prompt.instruction != NightCopy.noChoice)
+          for (final (missing, label) in [
+            (NightCopy.momentNone, NightCopy.chooseNone),
+            (NightCopy.momentMore, NightCopy.chooseMore),
+            (null, prompt.go),
+          ])
+            'a moment left, ${prompt.name}, $label': [
+              headline(NightCopy.momentLeft),
+              if (missing != null) text(missing),
+              text(CommonCopy.seconds),
+              text(NightCopy.you),
+              if (prompt.seats case final seats?) ...[
+                text(seats),
+                text(NightCopy.seerOr),
+                if (prompt.strip case final strip?) text(strip),
+              ] else
+                text(NightCopy.centerLabel),
+              for (final side in NightCopy.center) text(side),
+              cue(CommonCopy.hold),
+              button(label),
+            ],
     },
   ),
   '08 Talk': (

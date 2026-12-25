@@ -61,6 +61,9 @@ part 'night_board_pieces.dart';
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
+/// - At 0 in the night's second turn, a phone that still owes a choice reads
+///   in the title that a moment is left and what is missing; the cards and
+///   the button work on until the server ends the turn.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -85,6 +88,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.became = false,
     this.took,
     required this.countdown,
+    this.extraSeconds = 0,
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
@@ -140,6 +144,10 @@ class NightBoard extends ConsumerStatefulWidget {
   /// (only the clock reads it: a second going by redraws the clock, not the
   /// board); null in a window with no deadline (no number).
   final Countdown? countdown;
+
+  /// What the table gives, past the second turn's 0, to those who still owe
+  /// a choice (`GameMe.nightExtraSeconds`); 0: nothing, and no word of it.
+  final int extraSeconds;
 
   /// Sends the picks, in tap order, with the prompt's stage; again for "Try
   /// again". It turns [choose] to [ChooseState.sending] at once. Its answer
@@ -330,6 +338,22 @@ class _NightBoardState extends ConsumerState<NightBoard>
       widget.seats.firstWhere((s) => s.id == playerId).name,
   };
 
+  /// The title once the clock stands at 0, on a phone that still owes a
+  /// choice; null: the turn's own stays. A choose on its way is a choice
+  /// made; one the player was told is lost is owed until it lands, as its
+  /// button says "Try again"; a board kept past its turn ([Countdown.over])
+  /// owes nothing any more.
+  String? get _titleAtZero {
+    if (widget.extraSeconds == 0 || !widget.prompt.mayFinishLate) return null;
+    if (_chosen || widget.countdown == Countdown.over) return null;
+    if (_onItsWay && !_sentTap.again) return null;
+    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
+    return [
+      NightCopy.momentLeft,
+      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
+    ].join(' ');
+  }
+
   /// What Choose says it does with the picks.
   Words get _asks {
     final kind = widget.prompt.kind;
@@ -340,6 +364,13 @@ class _NightBoardState extends ConsumerState<NightBoard>
         ? kind.pass
         : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
   }
+
+  ButtonTap get _sentTap => sentTap(
+    (widget.prompt.stage, widget.prompt.turn),
+    sending: widget.choose == ChooseState.sending,
+    lost: widget.choose == ChooseState.lost,
+    notStored: widget.choose == ChooseState.notStored,
+  );
 
   Widget _button() {
     if (widget.prompt.sleeps) {
@@ -355,12 +386,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         roomFor: _picks.isEmpty ? null : _asks,
       );
     }
-    final tap = sentTap(
-      (widget.prompt.stage, widget.prompt.turn),
-      sending: widget.choose == ChooseState.sending,
-      lost: widget.choose == ChooseState.lost,
-      notStored: widget.choose == ChooseState.notStored,
-    );
+    final tap = _sentTap;
     if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
         label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
@@ -421,6 +447,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         return NightFrame(
           clock: _clock,
           title: widget.prompt.kind.title,
+          titleAtZero: _titleAtZero,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
           body: Column(
