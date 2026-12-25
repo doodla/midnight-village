@@ -74,6 +74,19 @@ const inventory = <PartEntry>[
         'a small torn scrap with a loudspeaker cut in it: on = bone paper, navy speaker, two arcs; off = navy paper, bone speaker, no arcs, a strip of paper laid slantwise across it',
   ),
   PartEntry(
+    'SoundHorn',
+    'primitives/sound_board.dart',
+    plain: 'the painted horn on its nail',
+    paper: 'the painted horn on its nail (EndPiece.horn)',
+  ),
+  PartEntry(
+    'SoundKey',
+    'primitives/sound_board.dart',
+    plain: 'the shape alone, in bone',
+    paper:
+        'an uneven shape cut from bone paper on the torn navy strip; navy on a scrap of bone paper while its sound is on',
+  ),
+  PartEntry(
     'IconAction',
     'primitives/icon_action.dart',
     plain: 'Material icon button (the table\'s Share)',
@@ -528,6 +541,8 @@ const notAComponent = <String, String>{
       'primitives draw it, it draws nothing of its own',
   'primitives/card_link.dart':
       'geometry, nothing drawn: where a link between two cards is tied and how it bends; Twine paints it',
+  'primitives/sound_shapes.dart':
+      'the eight cut shapes and their spoken names, nothing drawn: SoundKey paints them',
   'primitives/swap_arrows.dart':
       'the mark of a swap, two cut arrows in the ink of the words beside them',
   'primitives/screen_frame_layout.dart':

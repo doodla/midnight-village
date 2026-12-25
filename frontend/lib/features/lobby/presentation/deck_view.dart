@@ -194,6 +194,10 @@ class DeckViewState extends State<DeckView> {
               id: 'lengths',
               child: _Lengths(lobby: lobby, onLength: widget.onLength),
             ),
+            Glide(
+              id: 'notes',
+              child: const Center(child: NotesLine()),
+            ),
           ],
         ),
       ),
