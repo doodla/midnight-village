@@ -64,6 +64,10 @@ async function rows({ browser, url, check }) {
   await notes.keyboard.press('Escape');
   await notes.waitForTimeout(100);
   check(!(await slip()) && await notes.evaluate(() => document.querySelector('#mv-name').open), 'Back puts it away and stays on the page');
+  await notes.addStyleTag({ content: 'html { font-size: 32px }' });
+  await notes.click('#mv-name .notes');
+  check(await notes.evaluate(() => { const s = document.querySelector('#mv-notes'); return s.scrollHeight > s.clientHeight && s.scrollTop === 0; }),
+    'at large text what is in them opens at its first words');
   await notes.close();
 
   const large = await context.newPage();

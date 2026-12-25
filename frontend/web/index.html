@@ -104,12 +104,13 @@
       #mv-name .said:empty { display: none; }
       #mv-name .notes {
         display: grid; align-content: center; min-height: 48px; margin-top: 4px; padding: 8px 0; filter: none; color: #E9E2D0;
-        font: 400 clamp(.78rem, 3.55vw, 1.0625rem)/1.25 MvTitle, serif; text-align: left; text-wrap: balance;
-        text-shadow: 0 0 3px #14172F, 0 0 6px #14172F, 0 0 10px #14172F, 0 0 18px #14172F, 0 0 26px #14172F;
+        font: 400 min(max(.78rem, 3.55vw), 1.0625rem, 6vw)/1.25 MvTitle, serif; text-align: left; text-wrap: balance;
+        background: rgba(20, 23, 47, .7); box-shadow: 0 0 12px 8px rgba(20, 23, 47, .7); text-shadow: 0 0 4px #14172F, 0 0 10px #14172F;
       }
+      #mv-name [type=submit] { z-index: 1; }
       #mv-name .notes:active { opacity: .6; }
       #mv-notes {
-        width: 100%; max-width: 480px; max-height: 92%; margin: auto auto 0; padding: 24px 24px 12px; border: 0; overflow: hidden auto;
+        width: 100%; max-width: 480px; max-height: 92%; margin: auto auto 0; padding: 24px 24px 12px; border: 0; outline: 0; overflow: hidden auto;
         background: #E9E2D0; color: #14172F; font: 700 1rem/1.4 MvText, system-ui, sans-serif; animation: mv-up .25s ease-out;
       }
       #mv-name #mv-notes { position: fixed; margin: auto auto 0; }
@@ -136,7 +137,7 @@
         <button type="submit"><span>Join</span></button>
         <button type="button" class="notes">We keep notes on your games for 30 days. No names.</button>
       </form>
-      <dialog id="mv-notes" aria-label="In the notes">
+      <dialog id="mv-notes" aria-label="In the notes" tabindex="-1" autofocus>
         <h2>In the notes</h2>
         <p>The roles and times you set. How long each part took, except the night. Who hosted, and who wanted another game. Whose phone was away. Who took long. You are a letter, not a name. New letters every evening.</p>
         <h3>Never in them</h3>
@@ -207,6 +208,7 @@
       page.querySelector('.notes').addEventListener('click', function () {
         field.blur();
         slip.showModal();
+        slip.scrollTop = 0;
       });
       slip.addEventListener('click', function () { slip.close(); });
       // Join was tapped, and the app is on its way; or it did not come, and Join says so.
