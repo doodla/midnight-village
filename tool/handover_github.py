@@ -24,15 +24,13 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-import by_path
+import commit_msg
 import promote_live
 from handover_file import FAILED, PASSED, WAITING, WALL
 from live_proof import Doubt, Proof
 from release import REPO
 
 ROOT = Path(__file__).resolve().parents[1]
-# A pull request's title becomes the commit's subject on main, so it keeps that rule.
-TITLE = by_path.load(ROOT / ".claude/hooks/lib/commit_msg.py").SUBJECT
 # The step's first two words: the required checks that run at least what it runs.
 CHECKS = {
     ("just", "test-fast"): ("Backend Checks",),
@@ -149,10 +147,12 @@ def words(file: Path) -> tuple[str, str]:
         title, _, body = file.read_text().partition("\n")
     except (OSError, UnicodeDecodeError) as error:
         raise Doubt(f"{file} could not be read ({type(error).__name__})") from error
-    if not TITLE.match(title) or not body.strip():
+    if wrong := commit_msg.wrong_with(title, commit_msg.TITLE_OK):
+        raise Doubt(f"{file}: its first line is the title, and that {wrong}")
+    if not body.strip():
         raise Doubt(
-            f"{file}: its first line is the title, `type(scope): what it does`, and what"
-            " a player notices, how it was checked and what could go wrong follow"
+            f"{file}: under the title, say what a player notices, how it was checked and"
+            " what could go wrong"
         )
     asked = subprocess.run(
         ["just", "description-check", str(file.resolve())],

@@ -406,7 +406,7 @@ class ThePullRequest(unittest.TestCase):
         for text, code, why in (
             (None, 0, "could not be read"),
             ("The tick\n\nA player sees it.\n", 0, "its first line is the title"),
-            ("fix(vote): show the tick\n", 0, "could go wrong follow"),
+            ("fix(vote): show the tick\n", 0, "could go wrong"),
             (good, 1, "add: Guards changed"),
         ):
             with self.subTest(why), self.assertRaisesRegex(Doubt, why):

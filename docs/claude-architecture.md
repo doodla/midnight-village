@@ -13,7 +13,7 @@ what git is about to commit, however it was typed.
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
   staged text, then the fast checks the commit's paths need; a join with main, only for files that
   differ from both sides.
-- `commit-msg`: the subject reads `type(scope): description`.
+- `commit-msg`: the subject reads `type(scope): verb what`, at most 65 characters (`tool/commit_msg.py`). `PR description` holds a pull request's title to the same.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of
 `.claude/hooks/lib/gate.sh`. A broken or missing `gate.sh` blocks every commit.
