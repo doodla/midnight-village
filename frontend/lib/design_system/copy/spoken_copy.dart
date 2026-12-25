@@ -30,6 +30,17 @@ abstract final class SpokenCopy {
   /// settings.
   static const sound = Words._('Sound');
 
+  /// The horn that opens the soundboard (08), and its pictures.
+  static const sounds = Words._('Sounds');
+  static const gasp = Words._('Gasp');
+  static const boo = Words._('Boo');
+  static const crickets = Words._('Crickets');
+  static const drum = Words._('Drum roll');
+  static const cat = Words._('Cat');
+  static const clock = Words._('Clock tower');
+  static const door = Words._('Creaking door');
+  static const howl = Words._('Howl');
+
   /// 03's steppers' glyphs and the grid card's minus.
   static const lower = Words._('Lower');
   static const higher = Words._('Higher');
