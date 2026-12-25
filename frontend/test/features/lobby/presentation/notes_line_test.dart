@@ -130,6 +130,58 @@ void main() {
     });
   }
 
+  // Beside "Get the app" the numbers' column is so narrow that larger text
+  // breaks their words into rows.
+  for (final (width, scale) in [
+    (320.0, 2.0),
+    (375.0, 1.0),
+    (375.0, 1.5),
+    (384.0, 1.55),
+    (360.0, 1.85),
+    (375.0, 1.9),
+    (375.0, 1.95),
+    (384.0, 2.0),
+  ]) {
+    for (final onlineFirst in [true, false]) {
+      testWidgets('beside "Get the app" at ${width.round()} wide, text $scale, '
+          'nothing on 01 moves when ${onlineFirst ? 'the count' : 'the last '
+                    'game'} lands, nor when the other does', (tester) async {
+        phone(tester, Size(width, 812));
+        late HeldReplies online, last;
+        final setup = await TableSetup.pump(
+          tester,
+          signedInAs: 'Ben',
+          lastWon: true,
+          online: 12345,
+          textScale: scale,
+          androidWeb: true,
+          timesOut: false,
+          before: (s) {
+            online = s.http.hold(method: 'GET', path: '/stats/online/');
+            last = s.http.hold(method: 'GET', path: '/onuw/me/recent-games/');
+          },
+        );
+        List<double> places() => [
+          for (final words in [
+            JoinCopy.startTable,
+            JoinCopy.getApp,
+            NotesCopy.line,
+          ])
+            top(tester, words),
+        ];
+        final before = places();
+        final landing = onlineFirst ? [online, last] : [last, online];
+        for (final answer in landing) {
+          answer.releaseAll();
+          await setup.settle(tester);
+          expect(places(), before);
+        }
+        expect(find.text(JoinCopy.lastWon), findsOneWidget);
+        expect(find.text(JoinCopy.online.fill({'n': 12345})), findsOneWidget);
+      });
+    }
+  }
+
   testWidgets('a link opened while seated elsewhere fits the phone, so the '
       'line is not in the fade', (tester) async {
     phone(tester, const Size(360, 640));

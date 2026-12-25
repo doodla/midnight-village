@@ -221,7 +221,9 @@ class _JoinFoot extends StatelessWidget {
 /// The two numbers of 01's foot, left and right on one line, or one under
 /// the other where larger text does not leave the room. Told by the widest
 /// they can be, never by what is in them: the answers land after 01 is
-/// drawn, and the form above never moves for them.
+/// drawn, and the form above never moves for them. One under the other, each
+/// keeps the height of the tallest it can be: beside "Get the app" larger
+/// text breaks some of the words into more rows than others.
 class _Numbers extends StatelessWidget {
   const _Numbers({
     required this.online,
@@ -233,12 +235,12 @@ class _Numbers extends StatelessWidget {
   final Widget last;
   final TextStyle style;
 
-  static final _widest = [
-    [
-      JoinCopy.online.fill({'n': 99999}),
-    ],
-    [JoinCopy.lastWon, JoinCopy.lastLost],
+  /// The narrowest and the widest counts: a number wider than the column is
+  /// set smaller ([FitWords]), so the widest is not always the tallest.
+  static final _onlineWords = [
+    for (final n in [0, 11111, 99999]) JoinCopy.online.fill({'n': n}),
   ];
+  static const _lastWords = [JoinCopy.lastWon, JoinCopy.lastLost];
 
   double _room(BuildContext context) {
     final painter = TextPainter(
@@ -247,7 +249,7 @@ class _Numbers extends StatelessWidget {
     );
     final base = DefaultTextStyle.of(context).style.merge(style);
     var room = Space.md;
-    for (final either in _widest) {
+    for (final either in [_onlineWords, _lastWords]) {
       var width = 0.0;
       for (final words in either) {
         painter
@@ -261,6 +263,22 @@ class _Numbers extends StatelessWidget {
     return room;
   }
 
+  /// [line] in the height of the tallest of [either] at [width].
+  Widget _kept(
+    BuildContext context,
+    Widget line, {
+    required List<String> either,
+    required double width,
+  }) => ConstrainedBox(
+    constraints: BoxConstraints(
+      minHeight: [
+        for (final words in either)
+          FitWords.heightOf(context, words, style: style, width: width),
+      ].reduce(math.max),
+    ),
+    child: line,
+  );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => _room(context) <= box.maxWidth
@@ -273,7 +291,10 @@ class _Numbers extends StatelessWidget {
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [online, last],
+            children: [
+              _kept(context, online, either: _onlineWords, width: box.maxWidth),
+              _kept(context, last, either: _lastWords, width: box.maxWidth),
+            ],
           ),
   );
 }
