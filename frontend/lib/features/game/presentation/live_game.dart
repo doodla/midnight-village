@@ -74,6 +74,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   @override
   Timer? _retryTimer;
   int _failedFetches = 0;
+  @override
   Timer? _outcomeTimer;
   int _failedOutcomes = 0;
 
@@ -139,9 +140,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
       _outcomeTimer?.cancel();
       _stopSending();
     });
-    ref.watch(gamePlaceProvider(gameId)).says = () => ref.mounted
-        ? state.value?.server.placeName ?? GamePlace.none
-        : GamePlace.none;
+    ref.watch(gamePlaceProvider(gameId)).says = () =>
+        (ref.mounted ? state.value?.placeName : null) ?? GamePlace.none;
     // Listen first, so nothing said while the first fetch is out is missed.
     _events = ref
         .watch(gameWebSocketStreamProvider(gameId))
@@ -294,7 +294,8 @@ class LiveGameNotifier extends _$LiveGameNotifier
       // again") still needs it: again, with backoff, until one succeeds.
       _scheduleRetry();
     } finally {
-      _beatAhead = null;
+      if (ref.mounted && _behindTable) _again = true;
+      _beatAhead = _tableAhead = null;
     }
   }
 
@@ -311,7 +312,9 @@ class LiveGameNotifier extends _$LiveGameNotifier
     _retryTimer?.cancel();
     if (current != null &&
         (me.place < current.server.place ||
-            crossed && _again && me.place == current.server.place)) {
+            crossed &&
+                (_again || _behindTable) &&
+                me.place == current.server.place)) {
       if (current.fetchFailing) _update((s) => s.copyWith(fetchFailing: false));
       return;
     }

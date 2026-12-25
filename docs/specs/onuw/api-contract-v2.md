@@ -177,13 +177,14 @@ socket alone, and is a message it knows already.
 | Socket | `at` | Sent when | Message |
 |---|---|---|---|
 | game | `<phase>.<window>`, in the beat's words (`night.2`, `discussion.0`) | the table is at a later stage than that (`protocol.is_later`: section 4's order) | `me`, the body of `GET /me/` now; at the results then `game_results`, as the table heard it |
-| game | `none`: no game loaded | always | the same |
+| game | `none`: no game loaded, or at its results without them | always | the same |
 | lobby | `waiting`: for the deal | a game of the table is running and this player is in it | `game_started` |
 
 **At the end** `game_results` follows that `me` and comes before the first beat: `data.results` is the body of
 `GET .../results/` now, from the same read as the `me`, for whoever that endpoint would answer (one test,
-`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results must
-say `none` or an earlier stage to be sent them (today's app says `results.0`, and reads them). They can come twice, from `at` and as the game ends: the second changes
+`results.refusal`). `results.0` brings neither: a phone that has its `me` of the results but not yet the results
+says `none` to be sent them (the app does: `results_on_the_line_test.dart`; one from before that says `results.0`, and
+reads them). They can come twice, from `at` and as the game ends: the second changes
 nothing. Results that cannot be built are left out, and the phone reads them (`test_game_socket_at_results.py`).
 
 This `game_started` comes whatever stage that game is in, the talk or the vote too: a phone must not take it for the

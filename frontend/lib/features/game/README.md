@@ -33,6 +33,8 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 - The phone's own view on its socket is a read's equal, the first load too; an older one never
   replaces a newer (`live_game_first_view_test.dart`). Only a `/me/` tells the time, so a timed stage
   shows no number and is read until one answers (`server_clock_countdown_test.dart`).
+- The game's line says in its address where the phone is (`GamePlace`), `none` too at the results until they
+  are held: they then come on the line, and no read is made for them (`results_on_the_line_test.dart`).
 - The night falls only for a deal this phone was there for (`DealHeard`); told late, its seat names
   no stage and the screen waits for the game's own (`coming_back_to_a_game_test.dart`).
 - The end board's marks (who wants another game, who has left) live on the held results

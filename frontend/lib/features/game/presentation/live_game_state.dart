@@ -48,6 +48,12 @@ class LiveGame {
   /// has it ([LiveGameNotifier.setAgain]); null once it has answered.
   final bool? againTap;
 
+  /// Where this phone is, for its socket's address ([GamePlace]); null: at
+  /// the results without them, so the server is asked to send them.
+  String? get placeName => server.phase == GamePhase.results && outcome == null
+      ? null
+      : server.placeName;
+
   /// The end board's marks: the results' with this phone's own tap on them.
   EndMarks marksFor(int viewerId) {
     final marks = outcome?.marks ?? EndMarks.none;
