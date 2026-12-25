@@ -26,6 +26,9 @@ enum RenameStep {
 
   /// The server does not take the name itself.
   notAName,
+
+  /// Somebody else at the table has it.
+  taken,
 }
 
 /// The name asked for last, and what became of it.
@@ -103,6 +106,7 @@ class RenameSending extends Notifier<Renaming> {
       onAnswer: (refusal) => _ended(sending, switch (refusal) {
         null => RenameStep.renamed,
         ValidationException() => RenameStep.notAName,
+        UnhandledHttpException(code: 'name_taken') => RenameStep.taken,
         _ => RenameStep.refused,
       }),
       onLost: (lost) {

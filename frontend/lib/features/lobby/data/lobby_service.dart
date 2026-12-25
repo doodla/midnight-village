@@ -120,7 +120,7 @@ class LobbyService {
       final response = await _client.post<Map<String, dynamic>>(
         door,
         '/lobbies/$code/rename/',
-        data: {'display_name': name},
+        data: {'display_name': name, 'names_apart': true},
       );
       return _parseLobbyResponse(response);
     } on DioException catch (e) {

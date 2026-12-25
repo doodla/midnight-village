@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/copy/copy.dart';
 import '../../../design_system/layout/space.dart';
+import '../../../design_system/primitives/notice.dart';
 import '../../../design_system/primitives/primary_button.dart';
 import '../../../design_system/primitives/sheet_scaffold.dart';
 import '../../auth/domain/auth_state.dart';
@@ -23,7 +24,8 @@ import 'rename_sending.dart';
 /// - The name they have already closes it. With no name "Done" is as ever, and
 ///   a tap on it asks for one ([NameFieldState.ask]).
 /// - A refusal closes it with no words, and the table is read again; only a
-///   name the server does not take leaves it open and nudges the field. A deal
+///   name the server does not take leaves it open and nudges the field, and one
+///   a friend here has says "Taken here" under it until it is changed. A deal
 ///   closes it as it does every sheet over 02 (`BackPolicy`).
 ///
 /// [context] is one under 02's `ScreenFrame` ([showSkinSheet]).
@@ -108,12 +110,28 @@ class _RenameSheetState extends ConsumerState<_RenameSheet> {
       child: Padding(
         // The field's shadow ends before the button's paper begins.
         padding: const EdgeInsets.only(bottom: Space.sm),
-        child: NameField(
-          key: _field,
-          controller: _name,
-          focusNode: _focus,
-          autofocus: true,
-          onEntered: _done,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NameField(
+              key: _field,
+              controller: _name,
+              focusNode: _focus,
+              autofocus: true,
+              onEntered: _done,
+            ),
+            if (sending.step == RenameStep.taken)
+              ListenableBuilder(
+                listenable: _name,
+                builder: (_, _) => sending.name == NameField.typed(_name)
+                    ? const Padding(
+                        padding: EdgeInsets.only(top: Space.lgPlus),
+                        child: Notice(message: BannerCopy.nameTaken),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ],
         ),
       ),
     );

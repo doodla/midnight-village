@@ -207,7 +207,7 @@ void main() {
 
       expect(sent().$1, 'POST');
       expect(sent().$2, '/lobbies/N2RA5C/rename/');
-      expect(sent().$3, {'display_name': 'Ana'});
+      expect(sent().$3, {'display_name': 'Ana', 'names_apart': true});
       expect(lobby.nameOf(133), 'Ana');
       expect(lobby.nameOf(1), isNull);
     });

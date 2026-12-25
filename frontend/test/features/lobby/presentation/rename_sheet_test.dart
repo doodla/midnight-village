@@ -469,6 +469,32 @@ void main() {
     await s.close(tester);
   });
 
+  testWidgets('a name a friend here has: "Taken here" stands under it until it '
+      'is changed, and another one lands', (tester) async {
+    final s = await _open(tester);
+    s.http.answer(
+      'POST',
+      _path(s),
+      ContractSamples.map('http/lobby/join_name_taken'),
+      status: 409,
+    );
+    await _type(tester, 'Ben');
+    await _done(tester, s);
+    expect(_sheet, findsOneWidget);
+    expect(find.text(BannerCopy.nameTaken), findsOneWidget);
+    expect(_says(tester), (DeckCopy.done, ButtonPhase.ready));
+    expect(_signedInAs(tester, s), 'Ana');
+    final sent = s.http.requests.lastWhere((r) => r.path == _path(s));
+    expect((sent.data! as Map)['names_apart'], isTrue);
+    _takes(s, 'Ben K');
+    await _type(tester, 'Ben K');
+    expect(find.text(BannerCopy.nameTaken), findsNothing);
+    await _done(tester, s);
+    expect(_sheet, findsNothing);
+    expect(_signedInAs(tester, s), 'Ben K');
+    await s.close(tester);
+  });
+
   for (final (how, send) in <(String, Future<void> Function(WidgetTester))>[
     ('Done', (t) => pressLikeAFinger(t, find.text(DeckCopy.done))),
     ('Enter', (t) => t.testTextInput.receiveAction(TextInputAction.go)),
@@ -659,6 +685,17 @@ void main() {
     expect(said(BannerCopy.notSent), findsOneWidget);
     expect(_says(tester).$1, BannerCopy.tryAgain);
     await everywhere([find.byType(NameField), _button]);
+    s.http.answer(
+      'POST',
+      _path(s),
+      ContractSamples.map('http/lobby/join_name_taken'),
+      status: 409,
+    );
+    await pressLikeAFinger(tester, _button);
+    await s.settle(tester);
+    final taken = find.text(BannerCopy.nameTaken);
+    expect(taken, findsOneWidget);
+    await everywhere([find.byType(NameField), taken, _button]);
     await s.close(tester);
   });
 }
