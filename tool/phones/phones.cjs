@@ -19,6 +19,11 @@ function phone(name) {
   return phones[name];
 }
 
+function bot(name) {
+  if (!bots[name]) throw Error(`no bot ${name}; there are: ${Object.keys(bots).join(' ') || 'none'}`);
+  return bots[name];
+}
+
 async function call(method, path, headers, body) {
   const r = await fetch(API + path, {
     method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body),
@@ -203,8 +208,8 @@ const COMMANDS = {
     }
     return `seated: ${names.join(', ')}`;
   },
-  async bot(n, what) { bots[n].on = what !== 'stop'; return `${n} ${bots[n].on ? 'plays' : 'does nothing'}`; },
-  async botsay(n) { return JSON.stringify((await call('GET', `/onuw/games/${bots[n].game}/me/`, bots[n].headers)).body).slice(0, 1500); },
+  async bot(n, what) { bot(n).on = what !== 'stop'; return `${n} ${bot(n).on ? 'plays' : 'does nothing'}`; },
+  async botsay(n) { return JSON.stringify((await call('GET', `/onuw/games/${bot(n).game}/me/`, bot(n).headers)).body).slice(0, 1500); },
   async who(code) {
     const table = (await call('GET', `/lobbies/${code}/`, Object.values(bots)[0].headers)).body;
     const cards = Object.entries(table.deck_cards).map(([role, n]) => `${n} ${role}`);

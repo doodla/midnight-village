@@ -10,7 +10,7 @@ just phones                          # what is up
 just phones down                     # what this checkout started; name runs to stop only those
 ```
 
-In a helper's shell `up` is a job: `just heavy --ask <job>`. With one run up (`main` aside) commands need no
+In a helper's shell `up` is a job: `just heavy --ask <job>` (PASSED is READY). Cancelled one? `just phones down <run>`. With one run up (`main` aside) commands need no
 run name; else `just phones new_end see`. Pictures stay in the temp folder after `down`.
 
 ```bash

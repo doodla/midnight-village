@@ -80,10 +80,13 @@ class Phones(unittest.TestCase):
 
     def test_the_server_gets_this_machines_database_and_not_the_jobs_mark(self):
         given = {"DB_NAME": "live", "DB_HOST": "far", "JOB_RUN": "j", "HEAVY_JOB": "j"}
+        given |= {"PGHOSTADDR": "203.0.113.9", "PHONE_FRAMES_BUILD": "js"}
         with mock.patch.dict(phones.os.environ, given):
             env = phones.env_of("phones-x")
         self.assertEqual((env["DB_HOST"], env["JOB_RUN"]), ("localhost", "phones-x"))
-        self.assertFalse({"DB_NAME", "HEAVY_JOB"} & env.keys())
+        self.assertFalse(
+            {"DB_NAME", "HEAVY_JOB", "PGHOSTADDR", "PHONE_FRAMES_BUILD"} & env.keys()
+        )
 
     def test_down_stops_the_runs_own_processes_and_no_others(self):
         mine, theirs = self.run_of("mine"), self.run_of("theirs")

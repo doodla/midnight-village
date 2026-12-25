@@ -43,7 +43,9 @@ from job_run import MARK, load, marked, stop_marked, whole  # noqa: E402
 HERE, FRAMES = REPO / "tool" / "phones", REPO / "tool" / "phone_frames"
 TEMP = Path(tempfile.gettempdir()) / "midnight-village-phones"
 RUNS = TEMP / "runs"
-DATABASE = "midnight_village_harness_phones_"
+# Runs under another TEMP may bear the same names: each TEMP has databases of its own.
+DATABASE = hashlib.sha256(str(TEMP).encode()).hexdigest()[:6]
+DATABASE = f"midnight_village_harness_phones_{DATABASE}_"
 KEEP = 4
 FIRST_PORT, TRIOS = 20000, 2000  # below the ports the system hands out by itself
 # This machine's Postgres, whatever the environment says.
@@ -84,6 +86,8 @@ def commit_of(ref: str) -> str:
     ours = git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     if not (ours or theirs):
         raise Refused(f"no branch or commit {ref!r}, here or on origin")
+    if not asked:
+        print(f"origin did not answer for {branch!r}: playing the commit known here")
     ahead = ours and theirs and git("merge-base", ours, theirs) == theirs
     return ours if ahead or not theirs else theirs
 
@@ -124,7 +128,8 @@ def known() -> dict[str, dict]:
 
 def env_of(mark: str, **more) -> dict:
     kept = {k: v for k, v in os.environ.items() if k not in NOT_THEIRS}
-    kept = {k: v for k, v in kept.items() if not k.startswith("PHONE_FRAMES_")}
+    # PG...: Postgres's own names for where it is, stronger than LOGIN's.
+    kept = {k: v for k, v in kept.items() if not k.startswith(("PHONE_FRAMES_", "PG"))}
     return kept | LOGIN | {MARK: mark} | more
 
 
@@ -132,7 +137,7 @@ def drop(name: str) -> str:
     """Drops the run's database; what Postgres said when it would not."""
     words = ["dropdb", "--if-exists", "--force", "-h", LOGIN["DB_HOST"]]
     words += ["-p", LOGIN["DB_PORT"], "-U", LOGIN["DB_USER"], DATABASE + name]
-    env = {**os.environ, "PGPASSWORD": LOGIN["DB_PASSWORD"]}
+    env = env_of("", PGPASSWORD=LOGIN["DB_PASSWORD"])
     done = subprocess.run(words, env=env, capture_output=True, text=True)
     return "" if done.returncode == 0 else done.stderr.strip()
 
@@ -184,7 +189,8 @@ def build(run: Path, state: dict) -> Path:
         print(f"{run.name}: building the web app (about 2 minutes, after its turn)")
         words = [REPO / "tool" / "heavy.py", "--name", f"phones build {run.name}", "--"]
         words += [HERE / "build.sh", run / "tree", out, *map(str, state["ports"][:2])]
-        env = {MARK: state["mark"], **os.environ}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PHONE_FRAMES_")}
+        env = {MARK: state["mark"], **env}
         if subprocess.run(words, cwd=run / "tree" / "frontend", env=env).returncode:
             raise failed("the web app was not built", out / "build.log")
     os.utime(out)
@@ -248,7 +254,8 @@ def up(ref: str) -> None:
             print(f"{name} is already up at {sha[:9]}: `just phones {name} see`")
             return
         raise Refused(
-            f"{name} is {runs[name]['is']} at {at[:9]}: `just phones down {name}` first"
+            f"{name} is {runs[name]['is']} at {at[:9]}, started from {runs[name].get('from')}."
+            f" If that is yours: `just phones down {name}` first; else play a commit's sha"
         )
     taken = {p for s in runs.values() for p in s.get("ports", [])}
     state = {"sha": sha, "mark": f"phones-{name}-{time.time_ns()}", "pids": [],
@@ -271,13 +278,15 @@ def up(ref: str) -> None:
 
 
 def down(names: list[str]) -> None:
+    gate = heavy.open_lock(TEMP / "lock")
+    fcntl.flock(gate, fcntl.LOCK_EX)
     runs = known()
     for name in names or [n for n, s in runs.items() if s.get("from") == str(REPO)]:
         if name not in runs:
             raise Refused(f"no run {name!r}. Up: {', '.join(runs) or 'nothing'}")
         if runs[name]["is"] == "coming up":
             raise Refused(
-                f"{name} is still coming up: stop its job (`just heavy --cancel`)"
+                f"{name} is still coming up: `just heavy --cancel <job>`, then this again"
             )
         clean(RUNS / name)
         print(f"{name}: stopped; its database, worktree and folder are gone")

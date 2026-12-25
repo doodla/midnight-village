@@ -2,7 +2,7 @@
 
 What `.claude/` and GitHub enforce, and why. What a script does and refuses is in its own docstring
 or head comment; every tool in `tool/` is held by the test of its name in `.claude/guardrails/tests/`.
-`just phones` (`tool/phones/README.md`) plays a branch on several phones; it is no gate, and GitHub runs only its test.
+`just phones` (`tool/phones/README.md`) plays a branch on several phones, for a `frontend-code-reviewer` told to play; it is no gate, and GitHub runs only its test.
 
 ## The commit gate: git's own hooks (`.claude/hooks/git/`)
 
