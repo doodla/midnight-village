@@ -269,6 +269,27 @@ void main() {
     });
   }
 
+  testWidgets('a Drunk taps Middle, presses nothing and the time runs out: the '
+      'pick was sent, and the card says Middle, never Right', (tester) async {
+    final me = recordedMe('me_choose_prompt_drunk');
+    final s = await _night(tester, me, left: const Duration(seconds: 6));
+    await _tap(tester, NightCopy.middle);
+    await s.settle(tester);
+    expect((s.http.picks.single.data as Map)['picks'], [
+      {'center_index': 1},
+    ]);
+    s.waited += const Duration(seconds: 6);
+    await s.settle(tester);
+    expect(_title(NightCopy.cardCounts), findsOneWidget);
+    expect(s.posts('/action/'), 0);
+    _dawn(s, recordedMe('me_discussion_choose_drunk'));
+    final said = (await _heard(tester)).$1.join(' ').toLowerCase();
+    expect(said, contains('you took'));
+    expect(said, contains(NightCopy.middle.toLowerCase()));
+    expect(said, isNot(contains(NightCopy.right.toLowerCase())));
+    await s.close(tester);
+  });
+
   testWidgets("a Drunk's tap that came too late: the card says which one the "
       'server took', (tester) async {
     final s = await _night(tester, recordedMe('me_choose_prompt_drunk'));
