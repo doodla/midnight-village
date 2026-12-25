@@ -253,7 +253,7 @@ class TheBoardsOwnPage(unittest.TestCase):
           class WebGL2RenderingContext {}
           for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced',
               'drawArraysInstanced', 'drawRangeElements', 'bindFramebuffer', 'texImage2D',
-              'texSubImage2D', 'bufferData', 'bufferSubData'])
+              'texSubImage2D', 'bufferData', 'bufferSubData', 'generateMipmap'])
             WebGL2RenderingContext.prototype[n] = () => n;
           globalThis.WebGL2RenderingContext = WebGL2RenderingContext;
           DRAWN(); DRAWN();
@@ -263,10 +263,13 @@ class TheBoardsOwnPage(unittest.TestCase):
           gl.texImage2D(3553, 0, 32856, 10, 10, 0, 6408, 5121, null);
           gl.texSubImage2D(3553, 0, 0, 0, 10, 10, 6408, 5121, new Uint8Array(9), 0);
           gl.texSubImage2D(3553, 0, 0, 0, 10, 10, 6403, 5121, new Uint8Array(9), 0);
+          gl.generateMipmap(3553);
           gl.bufferData(34962, 5000, 35044);
           gl.bufferData(34962, new Uint8Array(64), 35044, 4, 20);
           gl.bufferSubData(34962, 0, new Float32Array(3));
-          console.log(JSON.stringify(self.__drawn));
+          const {log, each} = self.__drawn;
+          console.log(JSON.stringify({asked: log.at(-1).slice(1), each: each.map((e) => e.slice(1)),
+            now: Math.abs(log.at(-1)[0] - Date.now()) < 5000}));
         """
         ran = subprocess.run(
             ["node", "-e", steps.replace("DRAWN()", f"({scene.DRAWN})()")],
@@ -275,7 +278,11 @@ class TheBoardsOwnPage(unittest.TestCase):
         self.assertEqual(ran.stderr, "")
         self.assertEqual(
             json.loads(ran.stdout),
-            {"draws": 2, "surfaces": 1, "sent": 500 + 20 + 12, "pictures": 500},
+            {
+                "asked": [2, 1, 500 + 20 + 12, 500],
+                "each": [[10, 10, 400], [10, 10, 100], [0, 0, 0]],
+                "now": True,
+            },
         )
 
     def test_a_gain_with_fewer_pictures_is_called_no_win(self):
@@ -323,6 +330,49 @@ class TheJavaScriptBuild(unittest.TestCase):
             self.first_file("<script></script>", js=True)
 
 
+class WhatARunAskedOfTheGraphicsSide(unittest.TestCase):
+    """The drawing thread's log is by the clock; the marks are the page's own time."""
+
+    ZERO = 5000
+
+    def counted(self, log, each=()):
+        def answers(what):
+            async def evaluate(script):
+                return self.ZERO if "timeOrigin" in script else what
+
+            return evaluate
+
+        def timed(rows):
+            return [[self.ZERO + t, *more] for t, *more in rows]
+
+        drawing = {"log": timed(log), "each": timed(each)}
+        phone = scene.Phone(None, None, "")
+        phone.page = SimpleNamespace(
+            evaluate=answers(None),
+            workers=[SimpleNamespace(evaluate=answers(drawing))],
+        )
+        return asyncio.run(phone.counts(MARKS, 100))
+
+    def test_what_comes_before_and_after_the_run_is_not_counted(self):
+        got = self.counted(
+            [[50, 5, 1, 1000, 900], [200, 8, 2, 1500, 1300], [690, 9, 2, 1600, 1300],
+             [710, 60, 9, 90000, 80000]],
+            [[50, 30, 30, 900], [200, 10, 10, 400], [500, 5, 5, 0], [710, 99, 99, 78700]],
+        )  # fmt: skip
+        self.assertEqual(
+            got,
+            {"draws": 4, "surfaces": 1, "sent": 600, "pictures": 400,
+             "each": [["light", 100, 10, 10, 400], ["between", 400, 5, 5, 0]]},
+        )  # fmt: skip
+
+    def test_a_run_that_asked_for_nothing_counts_nothing(self):
+        got = self.counted([[50, 5, 1, 1000, 900], [710, 9, 9, 9000, 9000]])
+        self.assertEqual([got[k] for k in ("draws", "sent", "pictures")], [0, 0, 0])
+
+    def test_a_thread_that_kept_no_log_gives_no_count_rather_than_nought(self):
+        self.assertEqual(self.counted([]), {"each": []})
+
+
 class APress(unittest.TestCase):
     def test_it_comes_after_the_light_and_asks_then_where_the_card_is(self):
         order = []
@@ -339,6 +389,8 @@ class APress(unittest.TestCase):
                     return [200, 600]
                 if script == scene.MARKS:
                     return MARKS
+                if "timeOrigin" in script:
+                    return 0
                 if script == scene.build_ran.RAN:
                     return {"build": "wasm", "isolated": True, "own_thread": True}
                 if "__pf" in script:

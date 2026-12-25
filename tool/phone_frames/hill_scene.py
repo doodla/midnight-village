@@ -67,14 +67,21 @@ HEADERS = {
     "Cache-Control": "no-store",
 }
 
-# Asked of the drawing thread itself: what it asks of the graphics side, since it began.
+# Asked of the drawing thread itself: what it asks of the graphics side, when (ms since 1970):
+# the page goes back to dusk after a run, which is none of the run's.
 DRAWN = r"""
 () => {
   if (self.__drawn) return;
-  const c = self.__drawn = {draws: 0, surfaces: 0, sent: 0, pictures: 0};
+  const c = {draws: 0, surfaces: 0, sent: 0, pictures: 0};
+  const log = [], each = [];
+  self.__drawn = {log, each};
+  const now = () => performance.timeOrigin + performance.now();
+  const kept = () => { const t = now(), last = log.at(-1);
+    if (last && t - last[0] < 1) last.splice(1, 4, c.draws, c.surfaces, c.sent, c.pictures);
+    else log.push([t, c.draws, c.surfaces, c.sent, c.pictures]); };
   const P = WebGL2RenderingContext.prototype;
   const wrap = (name, f) => { const real = P[name];
-    P[name] = function (...a) { f(a); return real.apply(this, a); }; };
+    P[name] = function (...a) { f(a); kept(); return real.apply(this, a); }; };
   for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced',
                    'drawArraysInstanced', 'drawRangeElements']) wrap(n, () => { c.draws++; });
   wrap('bindFramebuffer', (a) => { if (a[1]) c.surfaces++; });
@@ -83,12 +90,17 @@ DRAWN = r"""
   const texture = (wide) => (a) => {
     const from = a.length < 9 ? a.at(-1) : null;
     let bytes = 0;
-    if (from) bytes = (from.displayWidth || from.width) * (from.displayHeight || from.height) * 4;
+    const [w, h] = from ? [from.displayWidth || from.width, from.displayHeight || from.height]
+      : [a[wide], a[wide + 1]];
+    if (from) bytes = w * h * 4;
     else if (a[8] && typeof a[8] === 'object')
-      bytes = a[wide] * a[wide + 1] * (CHANNELS[a[6]] || 4) * (EACH[a[7]] || 2);
+      bytes = w * h * (CHANNELS[a[6]] || 4) * (EACH[a[7]] || 2);
     c.sent += bytes; c.pictures += bytes;
+    if (bytes) each.push([now(), w, h, bytes]);
   };
   wrap('texImage2D', texture(3)); wrap('texSubImage2D', texture(4));
+  // a picture's smaller copies, made on the graphics side: a row of no size
+  wrap('generateMipmap', () => { each.push([now(), 0, 0, 0]); });
   const buffer = (at, from) => (a) => {
     const data = a[at];
     if (data && typeof data === 'object')
@@ -317,16 +329,34 @@ class Phone:
         except TooLong as e:
             raise NoRun(why) from e
 
-    async def counts(self):
-        told = [
-            await w.evaluate("() => self.__drawn || null")
+    async def counts(self, marks, since):
+        """What was asked of the graphics side from run:start to run:end, no later."""
+        known = [
+            t
             for w in (self.page, *self.page.workers)
+            if (t := await w.evaluate("() => self.__drawn || null")) and t["log"]
         ]
-        known = [t for t in told if t]
-        return {
-            k: sum(t[k] for t in known) if known else None
-            for k in ("draws", "surfaces", "sent", "pictures")
-        }
+        zero = await self.page.evaluate("() => performance.timeOrigin")
+        parts = [
+            (s["name"], zero + s["t0"], zero + s["t1"]) for s in steps(marks, since)
+        ]
+        _, t0, t1 = parts[-1]
+        out = (
+            dict.fromkeys(("draws", "surfaces", "sent", "pictures"), 0) if known else {}
+        )
+        for t in known:
+            at = [
+                next((r for r in reversed(t["log"]) if r[0] < end), [0] * 5)
+                for end in (t0, t1)
+            ]
+            for i, k in enumerate(out):
+                out[k] += at[1][i + 1] - at[0][i + 1]
+        each = [
+            [next((n for n, a, b in parts[:-1] if a <= p[0] < b), "between"),
+             round(p[0] - t0), *p[1:]]
+            for t in known for p in t["each"] if t0 <= p[0] < t1
+        ]  # fmt: skip
+        return {**out, "each": each}
 
     async def tasks_ms(self):
         got = (await self.cdp.send("Performance.getMetrics"))["metrics"]
@@ -334,7 +364,7 @@ class Phone:
 
     async def play(self, press=None):
         """One run: its figures. `press`: what to do once the light has gone down."""
-        before, tasks = await self.counts(), await self.tasks_ms()
+        tasks = await self.tasks_ms()
         since = await self.page.evaluate(
             "() => { const t = performance.now(); window.mvPlay(); return t; }"
         )
@@ -343,7 +373,7 @@ class Phone:
             await press()
         await self.over("run", since)
         await self.ready()
-        tasks, after = await self.tasks_ms() - tasks, await self.counts()
+        tasks = await self.tasks_ms() - tasks
         rec = await self.page.evaluate("() => ({...window.__pf, hill: window.__hill})")
         ran = await self.page.evaluate(build_ran.RAN)
         wrong = (
@@ -353,16 +383,17 @@ class Phone:
         )
         if wrong:
             raise NoRun(f"not as players get it: {ran}")
-        got = run_of(rec, await self.page.evaluate(MARKS), since)
+        marks = await self.page.evaluate(MARKS)
+        got = run_of(rec, marks, since)
+        sent = await self.counts(marks, since)
         got["all_tasks_ms"] = round(tasks)
         shown = got["repaints"]
         got["work_each_ms"] = round(got["work_ms"] / shown, 1) if shown else None
-        if after["draws"] is not None:
-            began = {k: v or 0 for k, v in before.items()}
-            got["draws"] = after["draws"] - began["draws"]
-            got["surfaces"] = after["surfaces"] - began["surfaces"]
-            got["sent_kb"] = round((after["sent"] - began["sent"]) / 1000)
-            got["pictures_kb"] = round((after["pictures"] - began["pictures"]) / 1000)
+        got["pictures_sent"] = sent.pop("each")
+        if sent:
+            got |= {k: sent[k] for k in ("draws", "surfaces")}
+            got["sent_kb"] = round(sent["sent"] / 1000)
+            got["pictures_kb"] = round(sent["pictures"] / 1000)
         got["touches"] = [t for t in rec["touches"] if t[1] >= since]
         got["first_picture_after_touch_ms"] = next(
             (round(d - got["touches"][0][1]) for d in sorted(rec["hill"]["drawn"])
