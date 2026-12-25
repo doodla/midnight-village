@@ -25,6 +25,7 @@ class NightFinger extends ValueNotifier<int?> {
 
   var _landed = Duration.zero;
   var _onOpen = false;
+  var _told = false;
 
   /// The last one put the card away as it lifted: it had held it, or came
   /// down on one already open. Any other was a tap, whose card is read. By
@@ -37,10 +38,18 @@ class NightFinger extends ValueNotifier<int?> {
     if (value == null) _putAway = false;
   }
 
+  /// The night's result came up by itself, perhaps under a finger that held
+  /// the card: that finger's lift leaves it to be read.
+  void told() {
+    _told = true;
+    _putAway = false;
+  }
+
   void down(PointerDownEvent event, {required bool open}) {
     if (value != null) return;
     _landed = event.timeStamp;
     _onOpen = open;
+    _told = false;
     _putAway = false;
     value = event.pointer;
   }
@@ -49,7 +58,8 @@ class NightFinger extends ValueNotifier<int?> {
     if (value != event.pointer) return;
     final lasted = fingerTime(_landed, event.timeStamp);
     _putAway =
-        _onOpen || lasted == Duration.zero || lasted >= HoldToReveal.slowTap;
+        !_told &&
+        (_onOpen || lasted == Duration.zero || lasted >= HoldToReveal.slowTap);
     value = null;
   }
 }

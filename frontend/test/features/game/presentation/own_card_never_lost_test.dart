@@ -301,6 +301,79 @@ void main() {
     }
   }
 
+  for (final still in [false, true]) {
+    for (final lost in [false, true]) {
+      testWidgets('locked under a finger as the night ends, it is not open '
+          'after (lift lost: $lost, reduce motion: $still)', (tester) async {
+        final s = await _at(
+          tester,
+          'me_choose_prompt_werewolf_pack',
+          still: still,
+        );
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        await _runs(tester, s, 1000);
+        expect(_face, findsOneWidget);
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        if (!lost) await finger.cancel(timeStamp: _ms * 1100);
+        _dawn(s, 'werewolf_pack');
+        await _runs(tester, s, 3000);
+        for (final state in const [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        for (var i = 0; i < 50; i++) {
+          await _runs(tester, s, 100);
+          expect(_face, findsNothing, reason: '$i');
+        }
+        expect(find.byType(TalkScreen), findsOneWidget);
+        if (lost) await finger.up();
+        await s.close(tester);
+      });
+    }
+
+    for (final byDay in [false, true]) {
+      testWidgets('a result that came up under a holding finger is read over '
+          'the talk, lifted ${byDay ? 'after' : 'before'} it (reduce motion: '
+          '$still)', (tester) async {
+        final s = await _at(tester, 'me_choose_prompt_seer', still: still);
+        s.answerPost('/action/', 'game/choose_submitted_seer');
+        final answer = s.http.hold(
+          method: 'POST',
+          path: '/onuw/games/${s.gameId}/action/',
+        );
+        await pressLikeAFinger(tester, find.text('Cleo').last);
+        await tester.pump();
+        await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+        await tester.pump();
+        final finger = await tester.startGesture(tester.getCenter(_own));
+        await _runs(tester, s, 500);
+        answer.releaseAll();
+        await _runs(tester, s, 500);
+        expect(_face, findsOneWidget);
+        if (!byDay) await finger.up(timeStamp: _ms * 1000);
+        await _runs(tester, s, 300);
+        _dawn(s, 'seer');
+        await _runs(tester, s, 700);
+        if (byDay) await finger.up(timeStamp: _ms * 2000);
+        await _runs(tester, s, 700);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        expect(_face, findsOneWidget);
+        await _runs(tester, s, 15000);
+        expect(_face, findsNothing, reason: 'read, it covers');
+        await s.close(tester);
+      });
+    }
+  }
+
   testWidgets('a second finger beside the card neither keeps nor shuts it', (
     tester,
   ) async {

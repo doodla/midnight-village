@@ -322,6 +322,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         _covers?.cancel();
         _peeked = false;
         _opened = true;
+        widget.link?.finger.told();
         _awaiting = false;
       }
     }
@@ -329,6 +330,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
       _covers?.cancel();
       _peeked = false;
       _opened = true;
+      widget.link?.finger.told();
       _awaiting = false;
     }
   }

@@ -285,7 +285,7 @@ class _NightCardOverState extends State<NightCardOver>
   void _letGo() {
     if (!_held || _own!.finger!.value != null) return;
     _held = false;
-    if (_finger != null || !_own.finger!.putAway) return;
+    if (_finger != null || !(_own.finger!.putAway || _due)) return;
     _stands ? _tuck() : _gone();
   }
 

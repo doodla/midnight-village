@@ -35,10 +35,20 @@ class BoardTurn {
   /// The game whose night board is up.
   String? get gameId => _board?.gameId;
 
-  void keep(BoardKeep keeps, DateTime now) {
+  /// Whether the shell has something new to draw: a look at the own card is
+  /// the board's own, so a finger's hold costs no new screen.
+  bool keep(BoardKeep keeps, DateTime now) {
     if (keeps.shows && !this.keeps.shows) _openedAt = now;
+    final before = _drawn(this.keeps);
     this.keeps = keeps;
+    return _drawn(keeps) != before;
   }
+
+  static BoardKeep _drawn(BoardKeep keeps) => switch (keeps) {
+    BoardKeep.looks => BoardKeep.nothing,
+    BoardKeep.looksComing => BoardKeep.coming,
+    _ => keeps,
+  };
 
   /// The night's card for the talk of [gameId].
   NightCard? card(String? gameId) => switch (_card) {
