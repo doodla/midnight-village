@@ -463,7 +463,8 @@ EndBoardPlan planEndBoard({
   // whose pieces would cover a card, a name or a tag is not taken (the hard
   // rule never bends); a board that still scrolls stands at the tightest
   // clean step, and keeps the tighter ones it refused.
-  final levels = closesUp ? EndFit.levels : const [EndFit.loose];
+  final many = seats.length >= EndMetrics.manyFriends;
+  final levels = closesUp || many ? EndFit.levels : const [EndFit.loose];
   final tried = <(EndBoardPlan, List<EndBoardPlan>)>[];
   (EndBoardPlan, List<EndBoardPlan>)? chosen;
   for (final level in levels) {
@@ -482,7 +483,7 @@ EndBoardPlan planEndBoard({
   ]);
   // One that scrolls still, last of all: a row that waits under the lantern
   // stands beside it, wherever that hides nothing it showed.
-  if (closesUp && chosen != null && board.scrolls) {
+  if ((closesUp || many) && chosen != null && board.scrolls) {
     final aside = place(board.fit, refused, beside: true);
     if (coversNothing(aside) &&
         (!aside.scrolls ||

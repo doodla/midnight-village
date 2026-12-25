@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/features/game/domain/end_board_metrics.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -258,6 +259,39 @@ void main() {
       ])
         '$n $table, $who, $screen x$scale: roof',
     ]);
+  });
+
+  testWidgets('ten at the table: the hanged stand whole, and where friends are '
+      'hidden above, a card plainly cut under the roof says so', (
+    tester,
+  ) async {
+    for (final screen in [_low, _short, _tall]) {
+      await eachOpened(tester, [9, 10], screen, (why) {
+        final plan = drawnPlan(tester);
+        final top = plan.initialScroll;
+        if (plan.nobodyHanged) return;
+        final foot = top + plan.viewHeight - EndMetrics.lip;
+        final hanged = plan.cards.where((c) => c.hanged);
+        if (!why.contains('three-hanged')) {
+          expect(
+            hanged.every(
+              (c) => c.leaned.top >= top - 0.5 && c.leaned.bottom <= foot + 0.5,
+            ),
+            isTrue,
+            reason: why,
+          );
+        }
+        final hidden = plan.cards.where((c) => c.nameSet.bottom <= top);
+        expect(
+          hidden.isEmpty ||
+              hidden.any(
+                (c) => c.leaned.bottom - top >= EndMetrics.cutLeast - 0.1,
+              ),
+          isTrue,
+          reason: '$why: a clean edge hides ${hidden.length} at $top',
+        );
+      });
+    }
   });
 
   testWidgets('who starts the next game costs the board no height at $_tall: '

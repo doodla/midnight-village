@@ -179,7 +179,10 @@ double openingOf(
           r.bottom + air - seen,
         ],
       ...turns,
-      for (final r in whole) r.top + 2,
+      for (final r in whole) ...[
+        r.top + 2,
+        r.bottom - r.height * EndMetrics.cutSays,
+      ],
     })
       if (s >= 0 && s <= most && !cutsName(s)) s,
   ];
@@ -259,6 +262,40 @@ double openingOf(
         : at;
   }
 
+  // [at], or, at a table of [EndMetrics.manyFriends] or more (never all in view),
+  // where friends are hidden above it by a clean edge, the best that
+  // cuts a card there with [EndMetrics.cutSays] of it in view: nobody looks for
+  // a friend a clean edge hides. For that sign the foot may cut votes (a tag
+  // cut there says there is more), never hide a name in view, a hanged card or
+  // the top of its votes.
+  double signed(double at) {
+    double shown(EndCard c, double s) =>
+        c.nameSet.bottom <= s + 0.01 ? c.leaned.bottom - s : 0;
+    if (friends.length < EndMetrics.manyFriends ||
+        !cards.any((c) => !c.noOne && c.nameSet.bottom <= at + 0.01) ||
+        cards.any((c) => shown(c, at) >= EndMetrics.cutLeast - 0.01)) {
+      return at;
+    }
+    final kept = [
+      for (final r in [...hanged.map((c) => c.leaned), ...tagTops, ...friends])
+        if (shows(at, r)) r,
+    ];
+    return best(
+          tries.where(
+            (s) =>
+                showsAll(s, kept) &&
+                told(s) >= told(at) &&
+                cards.any((c) => shown(c, s) >= EndMetrics.cutLeast - 0.01),
+          ),
+          [
+            named,
+            told,
+            (s) => cards.map((c) => shown(c, s)).fold(0.0, math.max).round(),
+          ],
+        ) ??
+        at;
+  }
+
   if (hanged.isEmpty) {
     final open = [
       0.0,
@@ -316,18 +353,20 @@ double openingOf(
     // In view at the top: nothing above.
     if (from <= 0) {
       if (wholeNames(0, math.min(unhidden, to)) case final s?) {
-        return settled(s);
+        return signed(settled(s));
       }
     }
-    if (cutFrom(from, to) case final s?) return settled(s);
-    if (uncut) if (wholeNames(from, to) case final s?) return settled(s);
+    if (cutFrom(from, to) case final s?) return signed(settled(s));
+    if (uncut) {
+      if (wholeNames(from, to) case final s?) return signed(settled(s));
+    }
   }
   // Nothing shows them whole with a card cut above: the vote's first dead as
   // high as a cut lets them stand (or the top).
   final first = voted.isEmpty ? hanged.first : voted.first;
   final to = math.min(first.leaned.top - EndMetrics.clear, most);
-  return settled(
-    cutFrom(0, to, last: true) ?? wholeNames(0, to, last: true) ?? 0,
+  return signed(
+    settled(cutFrom(0, to, last: true) ?? wholeNames(0, to, last: true) ?? 0),
   );
 }
 

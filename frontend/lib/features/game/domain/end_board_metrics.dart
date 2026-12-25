@@ -218,6 +218,14 @@ abstract final class EndMetrics {
   /// scrolled down: enough to read as a card cut, so there is more above.
   static const cutLeast = 14.0;
 
+  /// The share of a card the eave leaves in view where friends are hidden
+  /// above it: a card plainly cut, not one with a thin edge.
+  static const cutSays = 0.3;
+
+  /// From this many players the board hides some whatever it does, so a card
+  /// cut that says so comes before the last votes.
+  static const manyFriends = 9;
+
   /// The least of a hanged player's first vote tag that shows over the foot,
   /// clear of its lip and shadow, when the votes do not fit: this share of it,
   /// enough to read as a name tag cut, so there is more below.

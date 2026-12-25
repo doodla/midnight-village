@@ -365,7 +365,10 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     ('the vote\'s dead', [...voted.map((c) => c.leaned)], true),
   ]) {
     final withCut = showing(boxes).isNotEmpty;
-    final ways = showing(boxes, uncut: !withCut);
+    final ways = showing(
+      boxes,
+      uncut: !withCut,
+    ).where((s) => _signed(plan, s) || !_signed(plan, top));
     if (ways.isEmpty || !withCut && !uncut) continue;
     // A way to show it whole is worse where it hides a hanged card whole here,
     // shows fewer names or fewer votes, or as many and leaves more unsaid.
@@ -414,6 +417,18 @@ void expectOpensByTheRule(EndBoardPlan plan, {String name = ''}) {
     reason: '$name: opened with no card cut by the eave',
   );
 }
+
+/// At a table of [EndMetrics.manyFriends] or more: at [s] the roof cuts a card
+/// whose name it hides, [EndMetrics.cutSays] of it in view. The sign that there
+/// are friends above comes before votes and all that is not a name in view, a
+/// hanged card or the top of its votes.
+bool _signed(EndBoardPlan plan, double s) =>
+    _friends(plan).length >= EndMetrics.manyFriends &&
+    plan.cards.any(
+      (c) =>
+          c.nameSet.bottom <= s + 0.02 &&
+          (c.leaned.bottom - s) / c.leaned.height >= EndMetrics.cutSays - 0.01,
+    );
 
 /// Each friend's name as it is set on their card.
 List<Rect> _friends(EndBoardPlan plan) => [
@@ -515,6 +530,8 @@ void _expectHidesNothingFree(EndBoardPlan plan, String name) {
         !whole(s, tops).toSet().containsAll(seenTops)) {
       continue;
     }
+    // A clean edge over hidden friends is no better than one that says so.
+    if (_signed(plan, top) && !_signed(plan, s)) continue;
     final names = whole(s, friends).toSet();
     final whats = whole(s, votes).length;
     if (whats < told) continue;
