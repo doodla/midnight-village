@@ -113,6 +113,8 @@ void main() {
       expect(banner.forms, [
         'A tie hangs Dev. $lose',
         'A tie hangs Dev. You lose.',
+        'Dev hanged. $lose',
+        'Dev hanged. You lose.',
         '1 hanged. $lose',
         '1 hanged. You lose.',
       ]);

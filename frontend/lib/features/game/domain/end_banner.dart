@@ -10,8 +10,9 @@ import 'outcome_view.dart';
 // this only says which sentences, longest first, and which paper.
 //
 // Shortened by rule, never by cutting a name: the whole sentence; the second
-// part short ("You win." / "You lose."); the first part as a count ("Three
-// hanged."), the second whole; both short. A player's name is only ever whole
+// part short ("You win." / "You lose."); a tie's names without the tie, both
+// ways; the first part as a count ("Three hanged."), the second whole; both
+// short. A player's name is only ever whole
 // or left out of the sentence (the tags and ribbons on the board say who).
 
 /// What the banner says, and on which paper.
@@ -37,6 +38,7 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   final teams = outcome.result.winningTeams;
 
   final first = _hanged(deaths, levelWithNoOne: _levelWithNoOne(seats, deaths));
+  final plain = _hanged(deaths, levelWithNoOne: false);
   final count = _count(deaths);
   final soleWinner = teams.length == 1 && seats.where((s) => s.won).length == 1;
   final second = _you(you, teams, soleWinner: soleWinner);
@@ -47,6 +49,8 @@ EndBanner endBannerOf(GameOutcome outcome, int viewerId) {
   for (final (a, b) in [
     (first, second),
     (first, short),
+    (plain, second),
+    (plain, short),
     (count, second),
     (count, short),
   ]) {

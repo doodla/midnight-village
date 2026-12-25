@@ -147,6 +147,29 @@ void main() {
       }
     }
 
+    testWidgets('where the tie has no room for a long name of two words, the '
+        'name stays and the tie goes', (tester) async {
+      const name = 'Rosalind Fairweather';
+      for (final viewer in [0, 1]) {
+        await _pump(
+          tester,
+          threeAllWithNoOne(hanged: name),
+          scale: 1.6,
+          viewer: viewer,
+          host: viewer == 0,
+        );
+        expect(tester.takeException(), isNull);
+        final words = find.descendant(
+          of: find.byType(BannerSlice),
+          matching: find.byType(Text),
+        );
+        final said = [
+          for (final e in words.evaluate()) (e.widget as Text).data!,
+        ].join(' ');
+        expect(said, startsWith('$name hanged. '));
+      }
+    });
+
     testWidgets('a sentence of two parts is two lines, never one', (
       tester,
     ) async {
