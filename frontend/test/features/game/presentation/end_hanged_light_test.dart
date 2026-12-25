@@ -171,13 +171,80 @@ void main() {
         ),
       );
       final start = await drawn(EndLight(plan: plan), driver: driver);
-      // The seam round a back is a few levels of 765 at the most.
-      expect(furthest(start, whole), lessThan(24), reason: end.name);
+      expect(furthest(start, whole), 0, reason: end.name);
+      // As dark as any back in every frame until its own card takes over.
+      final reveal = driver.reveal!;
+      final waited = <int>{};
+      for (var i = 0; i <= 50; i++) {
+        clock.value = i / 50;
+        final waiting = [
+          for (final id in reveal.dead)
+            if (handOver(driver, id) == 0) plan.card(id),
+        ];
+        if (waiting.isEmpty) break;
+        final now = await drawn(EndLight(plan: plan), driver: driver);
+        for (final c in waiting) {
+          waited.add(c.id);
+          for (var x = c.rect.left; x < c.rect.right; x += 3) {
+            for (var y = c.rect.top; y < c.rect.bottom; y += 3) {
+              expect(
+                (_light(now.at(x, y)) - _light(whole.at(x, y))).abs(),
+                0,
+                reason: '${end.name}: ${c.name} at $x, $y, ${driver.now}',
+              );
+            }
+          }
+        }
+      }
+      expect(waited, reveal.dead.toSet());
       clock.value = 1;
       final over = await drawn(EndLight(plan: plan), driver: driver);
       final settled = await drawn(EndLight(plan: plan));
       expect(furthest(over, settled), lessThan(4), reason: end.name);
       expect(furthest(settled, whole), greaterThan(60), reason: end.name);
+    }
+  });
+
+  testWidgets('half taken over, a card and the seal over its corner are one '
+      'tone', (tester) async {
+    _screen(tester, const Size(300, 400));
+    const card = Rect.fromLTWH(100, 280, 90, 100);
+    final seal = Rect.fromCircle(center: card.topRight, radius: 20);
+    Future<FramePixels> drawn(double open) async {
+      await tester.pumpWidget(
+        Theme(
+          data: skinTheme(SkinId.fallback.skin),
+          child: ColoredBox(
+            color: Colors.white,
+            child: DressScope(
+              dress: Dress.paper,
+              child: BoardLight(
+                size: const Size(300, 400),
+                light: const Offset(150, 20),
+                pools: const [],
+                gaps: [(card: card, angle: 0, seal: seal, open: () => open)],
+              ),
+            ),
+          ),
+        ),
+      );
+      return FramePixels.of(tester);
+    }
+
+    final whole = await drawn(0);
+    final half = await drawn(0.5);
+    for (final at in [
+      card.center,
+      card.topRight + const Offset(-6, 6),
+      card.topRight + const Offset(8, -8),
+    ]) {
+      final dark = 765 - _light(whole.at(at.dx, at.dy));
+      expect(dark, greaterThan(40));
+      expect(
+        765 - _light(half.at(at.dx, at.dy)),
+        closeTo(dark / 2, 4),
+        reason: '$at',
+      );
     }
   });
 
