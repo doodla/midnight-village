@@ -216,6 +216,22 @@ void main() {
     page.dispose();
   }, semanticsEnabled: false);
 
+  testWidgets('a browser that refuses the first save, after the start: the '
+      'sign-in is not started away', (tester) async {
+    final kept = FlutterSecureStoragePlatform.instance;
+    addTearDown(() {
+      mindRefusedStorage(refuses: () => false);
+      FlutterSecureStoragePlatform.instance = kept;
+    });
+    final page = open();
+    await field(tester, '');
+    mindRefusedStorage(refuses: () => true);
+    readerOn();
+    expect(reloads, 0);
+    readerOff();
+    page.dispose();
+  }, semanticsEnabled: false);
+
   testWidgets('the app starts it, before any field', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

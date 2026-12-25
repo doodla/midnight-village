@@ -33,6 +33,7 @@ final readerStartProvider = Provider<ReaderStart?>((ref) {
     openTab: ref.read(tabOpenerProvider),
     reload: () => ref.read(pageReloadProvider)(),
     busy: () =>
+        storageRefused || // Told at the first write, too.
         _inGame(ref) ||
         tapsOnTheWay(ref) ||
         ref.read(joinFlowProvider).busy != null ||

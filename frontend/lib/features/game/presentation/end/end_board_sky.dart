@@ -6,7 +6,8 @@ part of 'end_board_view.dart';
 /// in with the change's ink. The band shows once the dusk's own stage has
 /// brought its village home ([Motion.duskHome]): until then that stage draws
 /// the village, and from then the band draws it in the same place and size,
-/// the gallows, which only the band has, fading in on the skyline.
+/// the gallows, which only the band has, fading in on the skyline. As the
+/// table comes back ([TableChanges.playAgain]) it goes with the ground.
 class EndSky extends StatelessWidget {
   const EndSky({super.key, required this.width, required this.band});
 
@@ -19,6 +20,7 @@ class EndSky extends StatelessWidget {
     final scope = ChangeScope.maybeOf(context);
     final ink = scope?.ground;
     final dusk = scope?.change?.name == TableChanges.voteEnds.name;
+    final home = scope?.change?.name == TableChanges.playAgain.name;
     final sky = Stack(
       children: [
         Positioned.fill(
@@ -52,10 +54,11 @@ class EndSky extends StatelessWidget {
               : AnimatedBuilder(
                   animation: dusk ? scope!.clock : ink,
                   builder: (context, sky) => Opacity(
-                    opacity:
-                        (dusk
-                            ? scope!.clock.value >= Motion.duskHome.end
-                            : ink.value > 0)
+                    opacity: home
+                        ? ink.value.clamp(0.0, 1.0)
+                        : (dusk
+                              ? scope!.clock.value >= Motion.duskHome.end
+                              : ink.value > 0)
                         ? 1
                         : 0,
                     child: sky,

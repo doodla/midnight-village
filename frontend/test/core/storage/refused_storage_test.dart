@@ -12,6 +12,27 @@ class _Refuses extends FlutterSecureStoragePlatform {
   dynamic noSuchMethod(Invocation invocation) => throw StateError('refused');
 }
 
+/// A browser that can be read, holds [saved], and refuses every write.
+class _RefusesWrites extends FlutterSecureStoragePlatform {
+  _RefusesWrites(this.saved);
+
+  final Map<String, String> saved;
+
+  @override
+  Future<String?> read({
+    required String key,
+    required Map<String, String> options,
+  }) async => saved[key];
+
+  @override
+  Future<Map<String, String>> readAll({
+    required Map<String, String> options,
+  }) async => saved;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('full');
+}
+
 void main() {
   late FlutterSecureStoragePlatform before;
 
@@ -57,5 +78,34 @@ void main() {
     addTearDown(tokens.dispose);
     await expectLater(tokens.hasTokens, throwsStateError);
     expect(storageRefused, isFalse);
+  });
+
+  test('a browser that refuses the first write holds a new sign-in for this '
+      'visit', () async {
+    FlutterSecureStoragePlatform.instance = _RefusesWrites({});
+    mindRefusedStorage(refuses: () => false, onWeb: true);
+    final tokens = TokenStorage();
+    addTearDown(tokens.dispose);
+    final users = UserStorage();
+    expect(storageRefused, isFalse);
+    await signIn(tokens, users);
+    expect(await tokens.saved, (access: 'access', refresh: 'refresh'));
+    expect((await users.getUser())?.displayName, 'Ana');
+    expect(storageRefused, isTrue);
+  });
+
+  test('a refused write where an account is saved is a failure as ever: the '
+      'account stays the one to go on with', () async {
+    final saved = {'access_token': 'old', 'refresh_token': 'old too'};
+    FlutterSecureStoragePlatform.instance = _RefusesWrites(saved);
+    mindRefusedStorage(refuses: () => false, onWeb: true);
+    final tokens = TokenStorage();
+    addTearDown(tokens.dispose);
+    await expectLater(
+      tokens.saveTokens(accessToken: 'new', refreshToken: 'new too'),
+      throwsStateError,
+    );
+    expect(storageRefused, isFalse);
+    expect(await tokens.accessToken, 'old');
   });
 }
