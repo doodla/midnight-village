@@ -46,8 +46,10 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   inside the transaction that claims the row).
 - A timer the test must cancel or replace first is scheduled far off (an hour).
 - Two acts at the same moment run on two threads with a connection each: in one connection a
-  missing row lock never shows. `backend/tests/onuw/test_host_and_timer_at_once.py` lets the first
-  go on when Postgres shows the second waiting for it (`pg_blocking_pids`), or past it.
+  missing row lock never shows. `backend/tests/own_connection.py` ends such a thread, also one that
+  hangs with a row locked (else the tests after it hang too).
+  `backend/tests/onuw/test_host_and_timer_at_once.py` lets the first go on when Postgres shows the
+  second waiting for it (`pg_blocking_pids`), or past it.
 - `backend/tests/onuw/test_lock_order.py` has every `select_for_update` hold a row and fails
   on two transactions that lock in opposite order (its limits: `lock_order.py`).
 
