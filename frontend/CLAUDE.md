@@ -42,7 +42,8 @@ then fix the fixtures that fail.
 `frontend/docs/app-rules.md`; a brief for a screen or an app area quotes every one of them. App code with no
 brief (`frontend/lib/core/update`, `frontend/lib/core/storage`, `main.dart`, ...): look up there first what you touch. Three no single test holds:
 
-- **Secrets are held, not tapped**: `HoldToReveal` and `HeldFace`; nothing vibrates on a card.
+- **Secrets cover themselves again**: today by hold (`HoldToReveal`, `HeldFace`), on the painted board by tap or hold;
+  an own night result may open by itself; nothing vibrates on a card.
 - **Every fetch a screen depends on heals**: retried with backoff or polled until its reason ends.
 - **No waits**: nothing adds a wait, a minimum time or an assumed timer length.
 
