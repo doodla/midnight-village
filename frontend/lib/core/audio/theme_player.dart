@@ -70,6 +70,12 @@ class ThemePlayer {
 
   ThemeVariant? get playing => _current?.variant;
 
+  /// Whether [variant] is decoded: asked for, it starts now.
+  bool holds(ThemeVariant variant) {
+    final file = _set.theme[variant];
+    return file != null && _held.containsKey(_pathOf(file));
+  }
+
   /// Voices sounding now, the fading ones included (at most two).
   int get voices {
     final now = _backend.now;

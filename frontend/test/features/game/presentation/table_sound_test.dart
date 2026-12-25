@@ -105,60 +105,90 @@ Future<(FakeAudioBackend, _Stage)> _playing(
   return (backend, stage);
 }
 
-/// [TableSound] in a real talk that ends in `left`, by the server's clock.
+/// [TableSound] in a real talk that ends in `left`, by the server's clock, on
+/// a phone that `held` the tune through the night before it.
 class _Talk {
-  _Talk._(this.tester, this.backend, this.setup, this._now);
+  _Talk._(this.tester, this.backend);
 
   static Future<_Talk> pump(
     WidgetTester tester, {
     required Duration? left,
     bool opened = true,
-    bool touched = true,
+    bool held = true,
   }) async {
-    final backend = await _sound(tester, set: Sounds.catalogue);
+    final talk = _Talk._(tester, await _sound(tester, set: Sounds.catalogue));
+    if (opened) Sounds.opened(_at(null)['lobby_code'] as String);
+    talk.backend.touch();
     final began = tester.binding.clock.now();
-    DateTime now() =>
-        sampleClockStart.add(tester.binding.clock.now().difference(began));
-    final setup = LiveGameSetup.create(
-      _at(left == null ? null : now().add(left)),
-      clock: now,
+    Duration awake() => tester.binding.clock.now().difference(began);
+    talk._now = () => sampleClockStart.add(awake() + talk.slept);
+    talk.setup = LiveGameSetup.create(
+      _at(
+        sampleClockStart.add(const Duration(hours: 1)),
+        me: held ? _night : _talk,
+      ),
+      clock: talk._now,
+      stopwatch: awake,
       timing: const HealTiming(),
     );
-    addTearDown(setup.dispose);
+    addTearDown(talk.setup.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: setup.container,
+        container: talk.setup.container,
         child: const TableSound(child: SizedBox.expand()),
       ),
     );
-    if (touched) backend.touch();
-    if (opened) Sounds.opened(_at(null)['lobby_code'] as String);
-    await tester.pump();
-    await tester.pump();
     addTearDown(() => tester.pumpWidget(const SizedBox()));
-    return _Talk._(tester, backend, setup, now);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(TableSound.quiet);
+    }
+    await talk.endsIn(left);
+    return talk;
   }
 
   static Map<String, dynamic> _at(DateTime? end, {String? me}) =>
-      withValues(recordedMe(me ?? 'me_discussion_choose_villager'), {
+      withValues(recordedMe(me ?? _talk), {
         'deadline': end?.toIso8601String(),
         'stage_started_at': end == null
             ? null
             : sampleClockStart.toIso8601String(),
       });
 
+  static const _night = 'me_choose_prompt_seer';
+  static const _talk = 'me_discussion_choose_seer';
+
   final WidgetTester tester;
   final FakeAudioBackend backend;
-  final LiveGameSetup setup;
-  final DateTime Function() _now;
+  late final LiveGameSetup setup;
+  late final DateTime Function() _now;
+
+  /// How long the phone slept: its clock went on, its stopwatch did not.
+  Duration slept = Duration.zero;
+
+  List<FakeLoop> get hearts => [
+    for (final loop in backend.loops)
+      if (loop.variant == ThemeVariant.heart) loop,
+  ];
 
   /// The server now says that the stage ends in [left].
-  Future<void> endsIn(Duration left, {String? me}) async {
-    setup.answerMe(_at(_now().add(left), me: me));
+  Future<void> endsIn(Duration? left, {String? me}) async {
+    setup.answerMe(_at(left == null ? null : _now().add(left), me: me));
     unawaited(setup.notifier.refresh());
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 1));
     }
+  }
+
+  /// The phone is put [away], or taken up again (the setup's own word of a
+  /// resume comes a moment later, as the app's does).
+  void away(bool away) {
+    for (final state in [
+      AppLifecycleState.inactive,
+      if (away) AppLifecycleState.hidden else AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    if (!away) setup.resume();
   }
 }
 
@@ -283,30 +313,31 @@ void main() {
       'host waits', (tester) async {
     final talk = await _Talk.pump(tester, left: Sounds.heart * 2);
     await tester.pump(Sounds.heart - const Duration(seconds: 1));
-    expect(talk.backend.loops, isEmpty);
+    expect(talk.hearts, isEmpty);
     await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    final heart = talk.backend.loops.single;
-    expect(heart.variant, ThemeVariant.heart);
+    final heart = talk.hearts.single;
     await tester.pump(Sounds.heart - const Duration(milliseconds: 100));
     expect(heart.fadedAt, isNull);
     await tester.pump(const Duration(milliseconds: 100));
     expect(heart.fadedAt, isNotNull);
     await tester.pump(const Duration(minutes: 3));
-    expect(talk.backend.loops, hasLength(1));
+    expect(talk.hearts, hasLength(1));
   });
 
-  testWidgets('the heart stops when the talk is given more time, and begins '
-      'again before the new end', (tester) async {
+  testWidgets('a new end stops the heart; it begins again before that one', (
+    tester,
+  ) async {
     final talk = await _Talk.pump(tester, left: Sounds.heart * 1.5);
     await tester.pump(Sounds.heart * 0.5);
     await tester.pump(const Duration(seconds: 3));
-    expect(talk.backend.loops.single.fadedAt, isNull);
+    expect(talk.hearts.single.fadedAt, isNull);
+    await talk.endsIn(Sounds.heart - const Duration(seconds: 1));
+    expect(talk.hearts.single.fadedAt, isNotNull, reason: 'a little more');
     await talk.endsIn(const Duration(minutes: 1));
-    expect(talk.backend.loops.single.fadedAt, isNotNull);
+    expect(talk.hearts, hasLength(1));
     await tester.pump(const Duration(minutes: 1) - Sounds.heart);
-    await tester.pump();
-    expect(talk.backend.variants, [ThemeVariant.heart, ThemeVariant.heart]);
+    expect(talk.hearts, hasLength(2));
+    expect(talk.hearts.last.fadedAt, isNull);
   });
 
   testWidgets('the heart stops at once when the talk ends early', (
@@ -316,15 +347,17 @@ void main() {
     await tester.pump(Sounds.heart * 0.5);
     await tester.pump(const Duration(seconds: 3));
     await talk.endsIn(const Duration(minutes: 1), me: 'me_voting_unpicked');
-    expect(talk.backend.loops.single.fadedAt, isNotNull);
-    expect(talk.backend.loops.single.fadeLength, lessThan(0.2));
+    expect(talk.hearts.single.fadedAt, isNotNull);
+    expect(talk.hearts.single.fadeLength, lessThan(0.2));
     await tester.pump(const Duration(minutes: 1));
-    expect(talk.backend.loops, hasLength(1));
+    expect(talk.hearts, hasLength(1));
   });
 
   testWidgets('no heart in a talk without a clock, on a phone that does not '
-      'play the tune, or begun by a late touch', (tester) async {
-    for (final (left, opened, touched) in [
+      'play the tune, or where the tune would have to be fetched for it', (
+    tester,
+  ) async {
+    for (final (left, opened, held) in [
       (null, true, true),
       (Sounds.heart * 2, false, true),
       (Sounds.heart * 2, true, false),
@@ -333,15 +366,39 @@ void main() {
         tester,
         left: left,
         opened: opened,
-        touched: touched,
+        held: held,
       );
+      final fetched = talk.backend.fetches.length;
       await tester.pump(Sounds.heart * 1.2);
       talk.backend.touch();
       await tester.pump(Sounds.heart);
-      expect(talk.backend.loops, isEmpty, reason: '$left $opened $touched');
+      expect(talk.hearts, isEmpty, reason: '$left $opened $held');
+      expect(talk.backend.fetches, hasLength(fetched));
       await tester.pumpWidget(const SizedBox());
       Sounds.reset();
     }
+  });
+
+  testWidgets('a phone put away for a while in a talk still knows when the '
+      'talk ends, though its stopwatch slept', (tester) async {
+    const talkFor = Duration(minutes: 4);
+    const asleep = Duration(minutes: 2);
+    final talk = await _Talk.pump(tester, left: talkFor);
+    final end = talk.setup.game.me.deadline!;
+    talk.away(true);
+    talk.slept += asleep;
+    talk.away(false);
+    await tester.pump();
+    final left = talk.setup.notifier.untilServer(end);
+    expect(left, lessThanOrEqualTo(talkFor - asleep));
+    await tester.pump(TableSound.quiet);
+    await tester.pump(left - TableSound.quiet - Sounds.heart);
+    expect(talk.hearts, hasLength(1), reason: 'the heart is on time too');
+    talk.away(true);
+    expect(talk.hearts.single.fadedAt, isNotNull);
+    talk.away(false);
+    await tester.pump(Sounds.heart);
+    expect(talk.hearts, hasLength(1), reason: 'not from the middle');
   });
 
   testWidgets('a stage nobody has named yet changes nothing', (tester) async {

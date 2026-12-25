@@ -295,6 +295,10 @@ final class ThemeDriver {
   /// The piece this phone sounds now, if any.
   ThemeVariant? get playing => _drives ? Sounds._engine?.playing : null;
 
+  /// Whether [variant] would start now, with nothing to open, fetch or decode.
+  bool ready(ThemeVariant variant) =>
+      _drives && (Sounds._engine?.ready(variant) ?? false);
+
   /// A moment at rest: what [set] asked for may be opened, fetched and
   /// decoded now. False while it still waits for the page's first touch.
   bool quiet() {

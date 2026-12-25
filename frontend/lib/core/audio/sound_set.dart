@@ -73,8 +73,8 @@ final class Tone {
   /// Its loudness beside the file's own (1).
   final double level;
 
-  /// How long the variant before it takes to become this one, and how long
-  /// this one takes to go when no stage asks for a theme; null: the engine's.
+  /// How long this one takes to come (over the variant before it, or from
+  /// silence) and to go when no stage asks for a theme; null: the engine's.
   final Duration? turn;
   final Duration? leave;
 

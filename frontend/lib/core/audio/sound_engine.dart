@@ -246,6 +246,10 @@ class SoundEngine {
     });
   }
 
+  /// Whether [variant] would start now, with nothing to open, fetch or decode.
+  bool ready(ThemeVariant variant) =>
+      !_muted && !_hidden && _backend.isOpen && _theme.holds(variant);
+
   /// Whether there is nothing left for a [quiet] moment to do.
   bool get settled => _muted || _backend.isOpen;
 

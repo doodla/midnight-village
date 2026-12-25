@@ -54,6 +54,14 @@ class _TableSoundState extends ConsumerState<TableSound>
   /// Armed in a talk with a clock: until its heart begins, then until 0.
   Timer? _heart;
 
+  /// The end the heart beats towards.
+  DateTime? _end;
+
+  /// Armed when the phone is taken up again: the server's clock is not read
+  /// before the game has told it that the phone slept (`ServerClock.cameBack`),
+  /// or the sleep would be taken for a phone's clock set anew.
+  Timer? _back;
+
   /// The clock the talk counts by, and when it runs out.
   ProviderSubscription<DateTime?>? _clock;
   LiveGameNotifier? _game;
@@ -93,6 +101,13 @@ class _TableSoundState extends ConsumerState<TableSound>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) return;
     _away = state != AppLifecycleState.resumed;
+    _back?.cancel();
+    _back = _away
+        ? null
+        : Timer(TableSound.quiet, () {
+            _back = null;
+            _stage(_named);
+          });
     _stage(_named);
   }
 
@@ -111,7 +126,8 @@ class _TableSoundState extends ConsumerState<TableSound>
 
   void _stage(AppScreen? screen) {
     final piece = _away ? null : _pieceOf(screen);
-    _follow(_away || screen != AppScreen.talk ? null : _gameId);
+    final counts = !_away && _back == null && screen == AppScreen.talk;
+    _follow(counts ? _gameId : null);
     if (piece == null) {
       _rest();
       if (!_away && screen == AppScreen.talk) return _talk();
@@ -172,25 +188,25 @@ class _TableSoundState extends ConsumerState<TableSound>
   }
 
   /// Told of a new end, or the clock re-read: the heart is timed again. One
-  /// that has begun beats on, unless there is more time again than it lasts.
+  /// that beats goes on to its own end; towards another it is silent.
   void _armHeart() {
-    final deadline = _clock?.read();
-    final left = deadline == null ? null : _game!.untilServer(deadline);
+    final end = _clock?.read();
     _heart?.cancel();
     _heart = null;
-    final beats = _plays == ThemeVariant.heart;
-    final wait = left == null ? null : left - Sounds.heart;
-    if (wait != null && wait > (beats ? TableSound.quiet : Duration.zero)) {
-      if (beats) _hush();
-      _heart = Timer(wait, () {
+    if (_plays == ThemeVariant.heart && end != _end) _hush();
+    if (end == null) return;
+    final left = _game!.untilServer(end);
+    if (_plays == ThemeVariant.heart) {
+      _heart = Timer(left, _hush);
+    } else if (left > Sounds.heart) {
+      _heart = Timer(left - Sounds.heart, () {
+        // Not in memory (the page was opened in this talk): no heart, rather
+        // than a tune fetched beside a tap.
+        if (!_theme.ready(ThemeVariant.heart)) return;
+        _end = end;
         _play(ThemeVariant.heart);
-        // Not touched since the page was opened: no touch starts it late.
-        if (!_theme.quiet()) return _hush();
         _heart = Timer(Sounds.heart, _hush);
       });
-    } else if (beats) {
-      if (left == null || left <= Duration.zero) return _hush();
-      _heart = Timer(left, _hush);
     }
   }
 
@@ -229,6 +245,7 @@ class _TableSoundState extends ConsumerState<TableSound>
     WidgetsBinding.instance.removeObserver(this);
     _rest();
     _dawn?.cancel();
+    _back?.cancel();
     _follow(null);
     _theme.release();
     super.dispose();
