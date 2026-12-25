@@ -31,7 +31,6 @@ TOLD = {
     "vote.reveal": PARTS,
     "game.results": PARTS,
     "progress": LONG,
-    "knock": LONG,
     "player.presence": AWAY,
     "phones here": AWAY,
     "again.mark": AGAIN,

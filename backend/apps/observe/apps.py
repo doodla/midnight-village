@@ -11,4 +11,5 @@ class ObserveConfig(AppConfig):
 
         from . import diary
 
-        BatchingRedisChannelLayer.rider = staticmethod(diary.ride)
+        if diary.ON:
+            BatchingRedisChannelLayer.rider = staticmethod(diary.ride)

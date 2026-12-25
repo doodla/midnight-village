@@ -19,7 +19,8 @@ people and mean nothing beyond their evening. Times are h:mm:ss since it began; 
 clock stands still during a night, and nothing is told of it, so a phone that was
 gone before a night may be back with no line saying so; after a night with a phone away it
 stands still until that phone is back or the next deal. "Still out" is who has not yet
-tapped ready, phones that are gone among them. Of the vote only its length is told."""
+tapped ready, phones that are gone among them. The clock stands still during a vote too:
+only that it began and that the votes were shown is told."""
 
 
 def fetch(api: str, last: int, headers: dict[str, str]) -> dict[str, Any]:

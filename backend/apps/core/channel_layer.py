@@ -180,9 +180,8 @@ Rider = Callable[
 
 class BatchingRedisChannelLayer(RedisChannelLayer):
     # Asked with every batch and the layer's prefix: its script goes in the SAME round
-    # trip, after the messages. An error of its own never reaches them; a line that
-    # breaks between the two answers is a failed send, as one that breaks before the
-    # first always was (``apps.observe.diary``, set by that app as it starts).
+    # trip as the reading of who listens, so also when nobody does. An error of its own
+    # never reaches the messages (``apps.observe.diary``, set by that app as it starts).
     rider: Rider | None = None
     _ride_told = False
 
@@ -214,7 +213,7 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         groups = list(dict.fromkeys(group for group, _ in messages))
         for group in groups:
             self.require_valid_group_name(group)  # raises TypeError when not
-        members = await self._members(groups)
+        members = await self._members(groups, self._ride(messages))
 
         now = time.time()
         scores = _next_scores(len(messages), now)
@@ -232,12 +231,8 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
                         (key, key_message[key], key_capacity[key], score)
                     )
         cutoff = int(now) - int(self.expiry)
-        rides = self._ride(messages) if 0 in pushes else None
         await asyncio.gather(
-            *(
-                self._push(shard, batch, cutoff, None if shard else rides)
-                for shard, batch in pushes.items()
-            )
+            *(self._push(shard, batch, cutoff) for shard, batch in pushes.items())
         )
 
     def _ride(
@@ -258,7 +253,9 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
             self._ride_told = True
             logger.warning(what, *args, **kwargs)
 
-    async def _members(self, groups: list[str]) -> dict[str, list[str]]:
+    async def _members(
+        self, groups: list[str], rides: tuple[str, list[str], list[Any]] | None
+    ) -> dict[str, list[str]]:
         """Every group's channels (expired members dropped first), one pipeline per
         shard holding groups."""
         by_shard: dict[int, list[str]] = collections.defaultdict(list)
@@ -273,7 +270,17 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
                 key = self._group_key(name)
                 pipe.zremrangebyscore(key, min=0, max=expired)
                 pipe.zrange(key, 0, -1)
-            replies = await pipe.execute()
+            if rides is None or shard:
+                replies = await pipe.execute()
+            else:
+                script, its_keys, its_args = rides
+                pipe.eval(script, len(its_keys), *its_keys, *its_args)
+                *replies, rode = await pipe.execute(raise_on_error=False)
+                for reply in replies:
+                    if isinstance(reply, Exception):
+                        raise reply
+                if isinstance(rode, Exception):
+                    self._tell_once("What rode with the messages failed: %s", rode)
             for index, name in enumerate(names):
                 members[name] = [c.decode("utf8") for c in replies[2 * index + 1]]
 
@@ -281,11 +288,7 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
         return members
 
     async def _push(
-        self,
-        shard: int,
-        batch: list[tuple[Any, Any, int, float]],
-        cutoff: int,
-        rides: tuple[str, list[str], list[Any]] | None = None,
+        self, shard: int, batch: list[tuple[Any, Any, int, float]], cutoff: int
     ) -> None:
         keys = [key for key, _, _, _ in batch]
         args = [
@@ -295,17 +298,6 @@ class BatchingRedisChannelLayer(RedisChannelLayer):
             cutoff,
             self.expiry,
         ]
-        if rides is None:
-            over = await self.connection(shard).eval(PUSH_LUA, len(keys), *keys, *args)
-        else:
-            script, its_keys, its_args = rides
-            pipe = self.connection(shard).pipeline(transaction=False)
-            pipe.eval(PUSH_LUA, len(keys), *keys, *args)
-            pipe.eval(script, len(its_keys), *its_keys, *its_args)
-            over, rode = await pipe.execute(raise_on_error=False)
-            if isinstance(over, Exception):
-                raise over
-            if isinstance(rode, Exception):
-                self._tell_once("What rode with the messages failed: %s", rode)
+        over = await self.connection(shard).eval(PUSH_LUA, len(keys), *keys, *args)
         if over:
             logger.info("%s of %s messages over capacity", over, len(batch))

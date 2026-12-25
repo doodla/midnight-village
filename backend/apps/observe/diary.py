@@ -2,15 +2,15 @@
 the game should do better. Kept 30 days in Redis, then gone.
 
 It costs no trip: ``ride`` is asked by the live channel layer
-(``apps/core/channel_layer.py``) for a second script to go WITH the messages it is
-sending anyway. One that fails is dropped, silently for players. Nobody connected:
-nothing is sent, so nothing is written.
+(``apps/core/channel_layer.py``) for a script to go WITH its first question for the
+messages it is sending anyway. One that fails is dropped, silently for players. It is
+written also when nobody listens: a nightfall it missed would leave its clock running.
 
 What may be kept is an ALLOWED list, ``_says`` below: an event it does not name, and
 every field it does not read, stays out. A line is made of this file's own words, whole
 numbers, words of the closed lists and players as LETTERS. So never a name, a table's
-code, an id, who had which card, what anyone did at night, who voted, for whom, or who
-won. The letters are drawn anew each evening. The list that knows whose they are is not
+code, an id, who had which card, what anyone did at night, who voted or did not, for
+whom, or who won. The letters are drawn anew each evening. The list that knows whose they are is not
 part of the diary and goes ``PAUSE_SECONDS`` after the table's last event, which is also
 where an evening ends. Only the owner reads it (``views.DiaryView``).
 
@@ -20,7 +20,12 @@ talk, and of all that happens meanwhile it says only that each part began. The s
 waits for a phone that is away run on, though, and one that ends in the talk would give
 the night's length away: so while a phone dealt in is not here as the talk opens, the
 clock stands still until it is, or to the next deal. For the same reason a phone that is
-gone is counted as "still out", never apart.
+gone is counted as "still out", never apart, and a host changed by the server's wait is
+not told: the table's next line says who hosts. A nightfall that never arrived (a send
+that failed) takes the clock back to the line before the talk.
+
+The vote's length would tell that somebody did not vote: the clock stands still for it
+too.
 """
 
 from __future__ import annotations
@@ -47,6 +52,9 @@ from .vocabulary import DECK_WORDS, LENGTHS, ROLES
 
 logger = logging.getLogger(__name__)
 
+# Written only when on (``apps.py``). It is switched on by a change of this line, once the
+# game's owner says so.
+ON = False
 KEEP_SECONDS = 30 * 24 * 3600
 PAUSE_SECONDS = 6 * 3600
 # The hard cap on what it may take from the live tables' Redis: 300 evenings of 64 KB,
@@ -66,8 +74,9 @@ _GAME = re.compile(r"game_[0-9a-f-]{36}")
 # (a list of name and value: only what changed is written). ``{7}`` is player 7, ``[..]``
 # several, told in the order of their letters. ``night`` is a part of it that begins;
 # ``day`` ends it, ``deal`` begins a game. ``people``: who would be dealt in, by id;
-# ``phone`` and ``here``: one's phone came or went; ``over``: its game has ended. ``count``: a line of who is done. ``order`` is the evening's letters,
-# shuffled.
+# ``phone`` and ``here``: one's phone came or went; ``over``: its game has ended.
+# ``talk`` and ``vote`` begin those. ``count``: a line of who is done. ``order`` is the
+# evening's letters, shuffled.
 # What is known of the evening is read once and written once, however many entries.
 SCRIPT = """
 local now, keep, pause = tonumber(ARGV[1]), tonumber(ARGV[3]), tonumber(ARGV[4])
@@ -145,7 +154,7 @@ end
 
 -- Whether this may be told: by night only that a part of it begins. The clock stops
 -- there, and runs again once it is day and every phone dealt in is here, or at the next
--- deal.
+-- deal. It also stops from the vote's beginning to its end.
 -- A phone's line belongs to one game: at the end it goes back to the table, which looks
 -- like a phone that is gone. It counts for the game being played, and no other.
 local function told(at, e)
@@ -156,18 +165,26 @@ local function told(at, e)
   if e.phone then put(at, 'here' .. e.phone, e.here and '1' or '') end
   if e.deal then
     put(at, 'dealt', known[at].seated or '')
+    put(at, 'night_to_come', '1')
     for who in string.gmatch(known[at].dealt, '%d+') do put(at, 'here' .. who, '') end
   end
   if e.night then
     if is(at, 'dark') and tonumber(known[at].part) == e.night then return false end
     if not is(at, 'stopped') then put(at, 'stopped', now) end
     put(at, 'dark', '1')
+    put(at, 'night_to_come', '')
     put(at, 'part', e.night)
     return true
   end
   if e.day and is(at, 'dark') then put(at, 'dark', '') end
   if is(at, 'dark') then return false end
-  if is(at, 'stopped') and (e.deal or all_here(at)) then
+  if e.talk and is(at, 'night_to_come') then
+    put(at, 'night_to_come', '')
+    if not is(at, 'stopped') then put(at, 'stopped', known[at].heard or now) end
+  end
+  if e.day then put(at, 'vote', e.vote and '1' or '') end
+  if e.vote and not is(at, 'stopped') then put(at, 'stopped', now) end
+  if is(at, 'stopped') and (e.deal or (all_here(at) and not is(at, 'vote'))) then
     put(at, 'began', known[at].began + now - known[at].stopped)
     put(at, 'stopped', '')
   end
@@ -205,6 +222,7 @@ for _, e in ipairs(cjson.decode(ARGV[2])) do
       if size <= tonumber(ARGV[5]) then
         put(at, 'size', size)
         lines[at][#lines[at] + 1] = line
+        put(at, 'heard', now)
       end
     end
   end
@@ -309,7 +327,8 @@ def _cards(roles: dict[str, Any]) -> str:
 # Not the vote's: its counts would tell who did not vote.
 _STAGES = frozenset({"look", "talk"})
 _PHASES = frozenset({"discussion", "voting"})
-_HOST = frozenset({"handover", "returned", "transferred", "left"})
+# Not the server's own changes ("handover", "returned"): one waits from before the night.
+_HOST = frozenset({"transferred", "left"})
 
 # The ALLOWED list: per event of the server's, the one thing kept of it.
 _says: dict[str, Callable[[dict[str, Any], float], str | list[tuple[str, str]]]] = {
@@ -331,8 +350,6 @@ _says: dict[str, Callable[[dict[str, Any], float], str | list[tuple[str, str]]]]
         f"{_player(e['player_id'])} {'wants' if e['again'] else 'no longer wants'}"
         " another game"
     ),
-    # The one everybody waits for was nudged; not by whom.
-    "knock": lambda e, now: f"a knock for {_player(e['player_id'])}",
     "play.again": lambda e, now: "play again",
     "host.changed": lambda e, now: (
         f"host now {_player(e['host_id'])}, {_word(e['reason'], _HOST)}"
@@ -372,6 +389,8 @@ def entries(messages: list[tuple[str, dict[str, Any]]], now: float) -> list[Entr
         elif event["type"] in _DAY:
             entry["day"] = True
             entry["deal"] = event["type"] in _DEAL
+            entry["talk"] = event.get("phase") == "discussion"
+            entry["vote"] = event.get("phase") == "voting"
         elif event["type"] == "player.presence":
             entry["phone"], entry["here"] = event["player_id"], event["connected"]
         elif event["type"] == "lobby.update":

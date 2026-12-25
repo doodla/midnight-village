@@ -2,7 +2,8 @@
 costs a move no trip and never breaks one, and is gone after 30 days.
 
 Games are played through the real API by the contract recorder; what it would send goes
-through the diary's own script into a real Redis (``tests/a_redis.py``)."""
+through the live layer into a real Redis (``tests/a_redis.py``), with nobody listening:
+the diary may not depend on who does."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from string import ascii_uppercase
 from typing import Any
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.db import transaction
 from django.test import override_settings
 
@@ -62,9 +64,9 @@ ALLOWED = re.compile(
     rf"|(?:look|talk): \d+ done, still out {WHO}"
     rf"|phone [A-Z]\d* (?:here|gone)|night part [12], {TIME}"
     rf"|(?:discussion|voting), {TIME}"
-    r"|a knock for [A-Z]\d*|cards dealt|votes shown|game over|play again"
+    r"|cards dealt|votes shown|game over|play again"
     r"|[A-Z]\d* (?:wants|no longer wants) another game"
-    r"|host now [A-Z]\d*, (?:handover|returned|transferred|left))"
+    r"|host now [A-Z]\d*, (?:transferred|left))"
 )
 
 
@@ -73,14 +75,19 @@ class Book:
 
     def __init__(self, url: str) -> None:
         self.redis: Any = redis.Redis.from_url(url, decode_responses=True)
+        self.url = url
         self.prefix = f"test{uuid.uuid4().hex[:8]}"
 
     def write(self, messages: list[tuple[str, dict[str, Any]]], at: float) -> None:
+        async def send() -> None:
+            layer = BatchingRedisChannelLayer(hosts=[self.url], prefix=self.prefix)
+            try:
+                await layer.group_send_many(messages)
+            finally:
+                await layer.close_pools()
+
         with patch.object(diary.time, "time", return_value=at):
-            rides = diary.ride(messages, self.prefix)
-        if rides:
-            script, keys, args = rides
-            self.redis.eval(script, len(keys), *keys, *args)
+            asyncio.run(send())
 
     def keys(self) -> list[str]:
         return sorted(self.redis.scan_iter(f"{self.prefix}:diary:*"))
@@ -89,6 +96,13 @@ class Book:
         base = f"{self.prefix}:diary:"
         ids = self.redis.zrange(base + "evenings", 0, -1)
         return [self.redis.lrange(base + evening, 0, -1) for evening in ids]
+
+
+@pytest.fixture(autouse=True)
+def switched_on() -> Iterator[None]:
+    rider = staticmethod(diary.ride)
+    with patch.object(BatchingRedisChannelLayer, "rider", rider):
+        yield
 
 
 @pytest.fixture
@@ -308,16 +322,61 @@ def quick_talk_without(who: str, opened: bool = True) -> Any:
                 break
             wait(1)
         s._rest_choose(t, others)
-        for _ in range(200):  # the night's clock and the table's extra time after it
-            wait(1)
-            if t.request("GET", others[0], s.ME)[1]["phase"] == "discussion":
-                break
-        else:
-            raise AssertionError("the night did not end")
+        to_the_talk(t, wait)
         wait(3)
         ready(t, *others)
 
     return act
+
+
+def to_the_talk(t: Any, wait: Any) -> None:
+    for _ in range(200):  # the night's clock and the table's extra time after it
+        if t.request("GET", "Ana", s.ME)[1]["phase"] == "discussion":
+            return
+        wait(1)
+    raise AssertionError("the night did not end")
+
+
+def alone_and_away_at_nightfall(t: Any, wait: Any) -> None:
+    wait(10)
+    t.disconnect("Ana")
+    wait(23)  # the look ends by its clock
+    t.connect("Ana")
+
+
+def all_away_at_nightfall(t: Any, wait: Any) -> None:
+    ready(t, "Ana", "Ben", "Cleo")
+    wait(5)
+    for name in FOUR:
+        t.disconnect(name)
+    wait(28)
+    for name in FOUR:
+        t.connect(name)
+    s._rest_choose(t, ["Ana", "Ben", "Cleo"])
+
+
+def last_one_out_stays_away(t: Any, wait: Any) -> None:
+    ready(t, *FOUR)
+    wait(2)
+    for name in FOUR:
+        t.disconnect(name)
+    wait(3)
+    for name in FOUR[:3]:
+        t.connect(name)
+    s._rest_choose(t, FOUR[:3])
+    to_the_talk(t, wait)
+    wait(3)
+    ready(t, *FOUR[:3])
+
+
+def host_gone_and_dev_slow(t: Any, wait: Any) -> None:
+    """The host's handover comes 60 s after 1 s: by night, or in the talk."""
+    ready(t, "Ana")
+    wait(1)
+    t.disconnect("Ana")
+    wait(24)
+    ready(t, "Ben", "Cleo", "Dev")
+    s._rest_choose(t, ["Ben", "Cleo"])
 
 
 @pytest.mark.parametrize(
@@ -334,6 +393,17 @@ def quick_talk_without(who: str, opened: bool = True) -> Any:
             {"unopened": ("Dev",)},
             id="never opened the game",
         ),
+        pytest.param(
+            "Ana",
+            alone_and_away_at_nightfall,
+            {"practice": 3},
+            id="alone, away at nightfall",
+        ),
+        pytest.param("Dev", all_away_at_nightfall, {}, id="all away at nightfall"),
+        pytest.param("Dev", last_one_out_stays_away, {}, id="last one out"),
+        pytest.param(
+            "Dev", host_gone_and_dev_slow, {"swap": "Ben"}, id="the host is handed over"
+        ),
     ],
 )
 def test_the_diary_does_not_change_with_the_cards(
@@ -344,6 +414,9 @@ def test_the_diary_does_not_change_with_the_cards(
     others = (
         ["p1", "p2", "p3"] if more.get("practice") else [n for n in FOUR if n != who]
     )
+    swap = more.get("swap", others[0])
+    more = {name: value for name, value in more.items() if name != "swap"}
+    others.sort(key=lambda name: name != swap)
     told = []
     for mine, theirs in (("Seer", "Villager"), ("Villager", "Seer")):
         rest = dict(zip(others, [theirs, "Werewolf", "Robber"], strict=True))
@@ -352,6 +425,71 @@ def test_the_diary_does_not_change_with_the_cards(
         told.append(night(django_capture_on_commit_callbacks, book, deal, act, **more))
 
     assert told[0] == told[1]
+
+
+def in_the_vote(voted: bool, alone: bool) -> Any:
+    def act(t: Any, wait: Any) -> None:
+        people = ["Ana"] if alone else FOUR
+        ready(t, *people)
+        wait(1)
+        s._rest_choose(t, people)
+        to_the_talk(t, wait)
+        ready(t, *people)
+        wait(5)
+        slow = people[-1]
+        others = list(t.practice.values())
+        whom = others[0].id if alone else t.pid("Ana")
+        if voted:
+            t.call("POST", slow, s.VOTE, {"target_player_id": whom, "lock": True})
+        wait(5)
+        if not alone:
+            t.disconnect(slow)
+            wait(5)
+            for name, other in (("Ana", "Ben"), ("Ben", "Ana"), ("Cleo", "Ana")):
+                vote = {"target_player_id": t.pid(other), "lock": True}
+                t.call("POST", name, s.VOTE, vote)
+        wait(60)
+
+    return act
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_the_diary_does_not_show_that_somebody_did_not_vote(
+    django_capture_on_commit_callbacks, book, alone
+):
+    """Then the vote lasts exactly its clock, or exactly the wait for a phone."""
+    seats = ["Ana", "p1", "p2", "p3"] if alone else FOUR
+    cards = ["Seer", "Villager", "Werewolf", "Robber"]
+    told = [
+        night(
+            django_capture_on_commit_callbacks,
+            book,
+            dict(zip(seats, cards, strict=True)),
+            in_the_vote(voted, alone),
+            practice=3 if alone else 0,
+        )
+        for voted in (True, False)
+    ]
+
+    assert "votes shown" in "".join(told[0])
+    assert told[0] == told[1]
+
+
+def test_a_nightfall_that_never_arrived_does_not_show_the_nights_length(book):
+    game = "game_7d3f2c1a-5b8e-4c2d-9a6f-1e0b3c4d5e6f"
+    dealt = {"type": "game.started", "game_id": game[5:]}
+    here = {"type": "player.presence", "player_id": 7, "connected": True}
+    talk = {"type": "phase.change", "phase": "discussion"}
+    book.write([update(7), ("lobby_ABCDEF", dealt)], 7_200)
+    book.write([(game, here)], 7_205)
+    book.write([(game, talk)], 7_290)
+    book.write([(game, {"type": "phase.change", "phase": "voting"})], 7_300)
+
+    assert book.evenings()[0][2:] == [
+        "5 phone A here",
+        "5 discussion, no time limit",
+        "15 voting, no time limit",
+    ]
 
 
 @pytest.mark.parametrize("back", [True, False])
@@ -623,7 +761,6 @@ async def _heard(url: str, prefix: str, trips: list[str] | None = None) -> str:
 
 
 def test_it_goes_with_the_message_and_costs_no_trip(book, redis_url):
-    assert BatchingRedisChannelLayer.rider is diary.ride, "set as the server starts"
     with_it: list[str] = []
     without: list[str] = []
 
@@ -633,6 +770,19 @@ def test_it_goes_with_the_message_and_costs_no_trip(book, redis_url):
         asyncio.run(_heard(redis_url, book.prefix, without))
 
     assert len(with_it) == len(without) == 2
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_it_is_written_only_when_it_is_switched_on(on):
+    with (
+        patch.object(BatchingRedisChannelLayer, "rider", None),
+        patch.object(diary, "ON", on),
+    ):
+        django_apps.get_app_config("observe").ready()
+        rider = BatchingRedisChannelLayer.rider
+
+    assert rider is (diary.ride if on else None)
+    assert diary.ON is False, "until the game's owner says so"
 
 
 @pytest.mark.parametrize("how", ["cannot be made", "fails in Redis"])
