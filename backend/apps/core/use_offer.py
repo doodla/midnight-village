@@ -21,6 +21,7 @@ from . import asked as ask
 from .games import hooks_for
 from .lobbies import announce_lobby
 from .models import Lobby
+from .serializers import LobbySerializer
 
 # In ``Lobby.asked``, beside the settings keys: the last offer used.
 LANE = "use-offer"
@@ -34,8 +35,10 @@ class LobbyUseOfferView(APIView):
     """``{"offer": <as the lobby body showed it>, "asked": <optional>}``: all of the offer
     is applied, or nothing. Answers the lobby body, as the settings PATCH does.
 
-    409 ``offer_moved`` when the game offers something else now, or nothing (a resend of
-    a tap that worked); 409 ``stale_request`` when this host changed one of the same
+    A copy of a tap that worked (the same ``asked``) changes nothing and is answered with
+    the table as it is.
+
+    409 ``offer_moved`` when the game offers something else now, or nothing; 409 ``stale_request`` when this host changed one of the same
     settings in a later tap (``apps.core.asked``)."""
 
     permission_classes = [IsAuthenticated]
@@ -64,10 +67,11 @@ class LobbyUseOfferView(APIView):
             if refusal is not None:
                 return refusal
 
-            # A copy of a tap already applied: the same offer may stand again, made
-            # by another friend who left since.
-            applied = asked is not None and lobby.asked.get(LANE) == [user_id, asked]
-            changed = None if applied else hooks_for(lobby).apply_offer(lobby, offer)
+            # A copy of a tap already applied (its answer was lost). The same offer may
+            # stand again since, made by another friend who left.
+            if asked is not None and lobby.asked.get(LANE) == [user_id, asked]:
+                return Response(LobbySerializer(lobby).data)
+            changed = hooks_for(lobby).apply_offer(lobby, offer)
             if changed is None:
                 return _refused(409, "The table has changed since.", code="offer_moved")
             _, newest = ask.fresh(lobby.asked, changed, user_id, asked)

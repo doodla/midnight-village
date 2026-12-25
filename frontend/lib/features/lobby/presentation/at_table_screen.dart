@@ -89,11 +89,17 @@ class AtTableScreen extends ConsumerStatefulWidget {
 class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   var _dealing = false;
 
-  /// What the finger at work landed on: the cards offered then, and whether
-  /// it is the second half of the tap that used some ([FootGuard]). Null with
-  /// no finger down (a screen reader, the keyboard). A tap does what was shown
-  /// where the finger landed, never what came under it since.
+  /// What each finger down landed on: the cards offered then, and whether it
+  /// is the second half of the tap that used some ([FootGuard]).
+  final _down = <int, ({CardOffer? offer, bool late})>{};
+
+  /// The finger just lifted, whose tap this is; null without one (a screen
+  /// reader, the keyboard). A tap does what was shown where its finger landed,
+  /// never what came under it since.
   ({CardOffer? offer, bool late})? _finger;
+
+  /// Some of the offered cards were just used.
+  var _used = false;
 
   bool get _late => _finger?.late ?? false;
 
@@ -168,13 +174,16 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     final notifier = ref.read(lobbyProvider(code).notifier);
     final origin = ref.watch(appOriginProvider);
     return Listener(
-      onPointerDown: (_) => _finger = (
-        offer: lobby.cardOffer,
-        late: FootGuardScope.of(context)?.asleep ?? false,
-      ),
-      // After the tap it ends.
-      onPointerUp: (_) => scheduleMicrotask(() => _finger = null),
-      onPointerCancel: (_) => _finger = null,
+      onPointerDown: (event) {
+        _used = _used && (FootGuardScope.of(context)?.asleep ?? false);
+        _down[event.pointer] = (offer: lobby.cardOffer, late: _used);
+      },
+      onPointerUp: (event) {
+        _finger = _down.remove(event.pointer);
+        // After the tap it ends.
+        scheduleMicrotask(() => _finger = null);
+      },
+      onPointerCancel: (event) => _down.remove(event.pointer),
       child: AtTableView(
         lobby: lobby,
         viewerId: viewer,
@@ -277,6 +286,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
     FootGuardScope.of(context)
       ?..lifted()
       ..arrive(byHand: true);
+    _used = true;
     unawaited(notifier.useOffer(offer));
   }
 

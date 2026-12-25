@@ -206,8 +206,13 @@ class TestLateTaps:
         t, code = four
         first = use(t, code, TWO_OUT, **asked)
 
-        assert answer(use(t, code, TWO_OUT, **asked)) == MOVED
+        again = use(t, code, TWO_OUT, **asked)
 
+        # Told when it was tapped, the server knows the copy; else it is a late tap.
+        if asked:
+            assert (again.status_code, again.data) == (200, first.data)
+        else:
+            assert answer(again) == MOVED
         assert t.get(code) == first.data
         assert len(t.told(code, 0)) == 1
 
@@ -227,8 +232,9 @@ class TestLateTaps:
         before = t.get(code)
         assert before["deal"]["offer"] == offer
 
-        assert answer(use(t, code, offer, asked=50)) == MOVED
+        again = use(t, code, offer, asked=50)
 
+        assert (again.status_code, again.data) == (200, before)
         assert t.get(code) == before
         assert use(t, code, offer, asked=51).status_code == 200
 

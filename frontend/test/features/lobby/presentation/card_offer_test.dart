@@ -164,7 +164,10 @@ void main() {
           ..event({'type': 'lobby_update', 'data': moved});
         await tester.pump(const Duration(milliseconds: 40));
         expect(_lifted(RoleId.villager), findsNWidgets(2));
+        // Another finger that rests on the screen does not make it new.
+        final other = await tester.startGesture(const Offset(8, 8), pointer: 9);
         await finger.up();
+        await other.up();
         await setup.settle(tester);
         expect(setup.offersSent, isEmpty);
         await setup.close(tester);
