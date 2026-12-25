@@ -344,10 +344,13 @@ def proof() -> Proof:
     return Proof(git, get, os.environ.get("GITHUB_REPOSITORY", ""), required_checks())
 
 
-def short_way(sha: str, plans: dict[str, Plan], say=print) -> bool | None:
+def short_way(
+    sha: str, plans: dict, say=print, asked: Proof | None = None
+) -> bool | None:
     """True: proved, no need to wait. False: wait for main. None: wait, and ask again."""
     try:
-        how = proof().prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
+        asked = asked or proof()
+        how = asked.prove(sha, plans["server"].holds, plans["app"].holds, FLOOR)
     except NotYet as doubt:
         say(f"the short way is not open yet: {doubt}. Waiting for main's checks.")
         return None
@@ -542,7 +545,8 @@ def promote(
             "WARNING: run by hand with skip_waits: NOT waiting for main's checks or the server."
         )
     else:
-        ask = (lambda: short_way(head, plans)) if may_be_short else None
+        asked = proof()  # one for the whole wait: it remembers the rounds that ended
+        ask = (lambda: short_way(head, plans, asked=asked)) if may_be_short else None
         wait_for_checks(head, checks_wait, proved=ask)
     try:
         words = carried_words(moving, list(plans.values()), head)

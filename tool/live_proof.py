@@ -215,7 +215,7 @@ class Proof:
         if this in self.jobs:
             return self.jobs[this]
         jobs = _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
-        if run.get("status") == "completed":
+        if run.get("status") == "completed" and all(j.get("conclusion") for j in jobs):
             self.jobs[this] = jobs
         return jobs
 
