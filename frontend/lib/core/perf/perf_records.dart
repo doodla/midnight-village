@@ -305,6 +305,7 @@ const apiWords = {
   'advance-wave',
   'again',
   'api',
+  'asks',
   'auth',
   'current-game',
   'debug-fire-timer',
@@ -315,6 +316,7 @@ const apiWords = {
   'health',
   'internal',
   'join',
+  'knock',
   'leave',
   'lobbies',
   'logout',
@@ -339,6 +341,7 @@ const apiWords = {
   'summary',
   'sweep-timers',
   'table',
+  'take-off',
   'token',
   'vote',
 };
