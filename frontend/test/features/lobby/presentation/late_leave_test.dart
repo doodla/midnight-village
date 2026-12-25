@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/healing/healing.dart';
@@ -139,6 +140,75 @@ String _code(ShellSetup s) => s.me['lobby_code'] as String;
 
 Map<String, Object?> _asMap(Object? body) =>
     (body as Map?)?.cast<String, Object?>() ?? const {};
+
+/// The stages of the game a phone may wake into.
+final _stages = <String, Map<String, dynamic>>{
+  'look': recordedMe('me_look_stage'),
+  'night': recordedMe('me_choose_prompt_seer'),
+  'talk': recordedMe('me_discussion_choose_seer'),
+  'vote': recordedMe('me_voting_unpicked'),
+  'results': resultsMeFor(
+    recordedResults('results'),
+    viewer: 'Ben',
+    host: 'Ana',
+  ),
+};
+
+/// The next game is at [stage], and the server judges a Leave by the game it
+/// names.
+void _nowAt(MockHttpClient http, String code, String stage) {
+  final me = withValues(_stages[stage]!, {
+    'game_id': _newId,
+    'lobby_code': code,
+  });
+  final over = stage == 'results';
+  http
+    ..answer(
+      'GET',
+      '/me/table/',
+      serverMyTable(
+        code: code,
+        status: over ? 'finished' : 'in_game',
+        gameId: _newId,
+        phase: me['phase'] as String,
+      ),
+    )
+    ..answer('GET', '/onuw/games/$_newId/me/', me)
+    ..answer('GET', '/onuw/games/$_newId/results/', recordedResults('results'))
+    ..answerEach(
+      method: 'POST',
+      path: _leaveOf(code),
+      answer: (request) {
+        if (_asMap(request.data)['after_game'] != _newId) {
+          return _dealtSince(http, _leaveOf(code));
+        }
+        http
+          ..answer('GET', '/me/table/', serverMyTable())
+          ..answer(
+            'POST',
+            _leaveOf(code),
+            ContractSamples.map('http/lobby/left'),
+          );
+      },
+    );
+}
+
+/// The phone shows the game at [stage]; at its results one tap leaves.
+Future<void> _showsTheGame(
+  WidgetTester tester,
+  TableSetup s,
+  String stage,
+) async {
+  expect(find.byType(AtTableScreen), findsNothing);
+  expect(find.byType(JoinView), findsNothing);
+  expect(find.byType(TableShell), findsOneWidget);
+  _noWords();
+  if (stage != 'results') return;
+  await _tapLeave(tester);
+  await s.settle(tester);
+  expect(_asMap(_bodies(s.http, _leaveOf(s.code)).last)['after_game'], _newId);
+  expect(find.byType(JoinView), findsOneWidget);
+}
 
 void main() {
   group('on 02', () {
@@ -286,5 +356,67 @@ void main() {
       containsPair('after_game', s.gameId),
     );
     await s.close(tester);
+  });
+
+  group('home with the phone in a pocket, a Leave on its way, and the next '
+      'game is dealt', () {
+    for (final stage in _stages.keys) {
+      for (final (how, game, toldLost) in [
+        ('lost', _lastGame, true),
+        ('still going', _lastGame, false),
+        ('for no game, lost', null, true),
+      ]) {
+        testWidgets('waking at its $stage, the Leave $how: the phone is in '
+            'the game, and leaves by no old tap', (tester) async {
+          final s = await _at02(tester, game: game);
+          final leave = _leaveOf(s.code);
+          s.http.answer('POST', leave, ContractSamples.map('http/lobby/left'));
+          final line = s.http.hold(method: 'POST', path: leave);
+          await _tapLeave(tester);
+          if (toldLost) {
+            await tester.pump(const Duration(seconds: 11));
+            expect(said(BannerCopy.notSent), findsOneWidget);
+          }
+          _nowAt(s.http, s.code, stage);
+          s.http.stopHolding(method: 'POST', path: leave);
+          s.slept = const Duration(minutes: 20);
+          while (line.length > 0) {
+            line.lose();
+          }
+          for (final state in [
+            AppLifecycleState.inactive,
+            AppLifecycleState.resumed,
+          ]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
+          s.networkBack();
+          await s.settle(tester);
+          s.networkBack();
+          await s.settle(tester);
+          for (final body in _bodies(s.http, leave)) {
+            expect(_asMap(body)['after_game'], game);
+          }
+          await _showsTheGame(tester, s, stage);
+          await s.close(tester);
+        });
+      }
+
+      testWidgets('the page opened anew at its $stage: the phone is in the '
+          'game, and sends no Leave', (tester) async {
+        final s = await TableSetup.pump(
+          tester,
+          lobby: v2Lobby('detail_auto_deck_5'),
+          viewer: 'Ben',
+          healTiming: _signsOnly,
+          before: (s) => _nowAt(s.http, s.code, stage),
+        );
+        await s.settle(tester);
+        s.networkBack();
+        await s.settle(tester);
+        expect(_bodies(s.http, _leaveOf(s.code)), isEmpty);
+        await _showsTheGame(tester, s, stage);
+        await s.close(tester);
+      });
+    }
   });
 }

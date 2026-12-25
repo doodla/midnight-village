@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/api/api_exception.dart';
 import 'package:midnight_village/core/requests/player_request.dart';
@@ -77,6 +79,22 @@ void main() {
         phone.leave();
         expect(phone.ended, 'true');
         nothingMore(phone, [none0, g1]);
+      });
+    });
+
+    test('the phone slept between the tap and that answer: a game may have '
+        'been played meanwhile, so it is dropped', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        final answer = Completer<void>();
+        phone
+          ..line = (() => answer.future)
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        answer.completeError(_dealt);
+        phone.clock.flushMicrotasks();
+        expect(phone.ended, 'false');
+        nothingMore(phone, [none0]);
       });
     });
 

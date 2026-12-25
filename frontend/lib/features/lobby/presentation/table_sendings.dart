@@ -147,10 +147,12 @@ class TableSendings extends Notifier<TableSending?> {
 
   /// A Leave refused as [sent] says "in no game" and the table names one:
   /// whether it goes once more, for the game `/me/table/` names. Not while
-  /// that one is played: it was dealt since the tap.
+  /// that one is played, nor when the tap is older than
+  /// [HealTiming.repeatFor] (the phone slept, say): it was dealt since.
   Future<bool> _learnsGame(TapRecord leave, MeantFor sent) async {
     if (!sent.inNoGame) return false;
     if (leave.meant != sent) return true;
+    if (_olderThan(leave, ref.read(healTimingProvider).repeatFor)) return false;
     final now = await ref.read(lobbyServiceProvider).fetchMyTable();
     final game = now?.gameId;
     if (game == null || now?.lobbyCode != leave.code || _isPlaying(now)) {

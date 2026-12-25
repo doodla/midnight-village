@@ -58,6 +58,7 @@ class HealTiming {
 
   /// A Start or a Play again with no answer is sent again by itself for at
   /// most this long after the tap: later, the table is not the one tapped on.
+  /// Nor is a Leave that knew of no game taken for the one just finished.
   final Duration repeatFor;
 
   /// At a waiting table (02) or a finished game (10, 11), where only an
