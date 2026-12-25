@@ -253,7 +253,11 @@ class _BoldNightState extends ConsumerState<BoldNight>
   }
 
   void _tellKeep() {
-    final keep = _opened || _putAway ? BoardKeep.open : BoardKeep.nothing;
+    final keep = _opened
+        ? BoardKeep.open
+        : _putAway
+        ? BoardKeep.lifting
+        : BoardKeep.nothing;
     if (keep == _keep) return;
     _keep = keep;
     SchedulerBinding.instance.addPostFrameCallback((_) {
