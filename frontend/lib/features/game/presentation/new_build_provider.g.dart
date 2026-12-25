@@ -320,4 +320,4 @@ final class NewBuildProvider
   }
 }
 
-String _$newBuildHash() => r'738fa791fb121ec03723d4d126e411a1bf88ccfb';
+String _$newBuildHash() => r'0e9b37fe8e51e013fae6f2bdb3bb4851e0bad16d';
