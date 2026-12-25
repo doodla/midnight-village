@@ -248,7 +248,7 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   `CommonCopy.progress` (playtest: a bare count read as cards), and under the button the tags of those still to go (rule 8), the button in one place in every state.
   After Ready the count alone stands there, with a check (rule 8). The tags' room is the whole table's from the first frame, so
   the card is one size before Ready and after, and its cream frame hugs it. A tag that is done fades and its row
-  closes up; the rows keep their places. The held face comes down to the button, and where the tags leave the card
+  closes up; once a whole row is done, the rows under it move up. The held face comes down to the button, and where the tags leave the card
   low (a small phone, a big table) into the button's and the tags' room as far as reading needs: one height whatever
   the role. While the card is held, the button and every tag are out of sight and take no press, on every phone; let
   go, they are back at once, and nothing on the page has moved.

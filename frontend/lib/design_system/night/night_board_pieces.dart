@@ -270,9 +270,11 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   );
 
   /// A dimmed card says to a screen reader that a tap still switches the
-  /// pick: dimmed here is not switched off.
+  /// pick, for as long as it does: after Choose it says nothing.
   String? _hint(NightPick pick) =>
-      _turn.dims(pick) ? NightCopy.switchesPick : null;
+      _turn.step == TurnStep.picking && _turn.dims(pick)
+      ? NightCopy.switchesPick
+      : null;
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
