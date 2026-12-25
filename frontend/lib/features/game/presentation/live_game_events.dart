@@ -56,7 +56,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     if (_clockFromView(me)) _tellClocks();
     if (current != null && me.place <= current.server.place) return true;
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current, told: true);
     _viewsTold++;
     _clearFetchFailure();
     _set(

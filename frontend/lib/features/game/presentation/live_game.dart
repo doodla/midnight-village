@@ -100,6 +100,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// The server's clock: every stage clock counts with it ([untilServer]).
   // A clock still on screen after the provider is gone (a leaving crossfade)
   // reads the phone's clock, not a dead ref.
+  @override
   late final _serverClock = ServerClock(
     () => ref.mounted ? ref.read(clockProvider)() : DateTime.now(),
     () => _stopwatch(),
@@ -315,7 +316,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
       return;
     }
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current);
     final outbox = _afterRead(
       (current?.outbox ?? Outbox.empty).afterFetch(me, seq),
       me,
@@ -449,6 +450,7 @@ class LiveGameNotifier extends _$LiveGameNotifier
   /// How long until [time] on the server's clock ([ServerClock]: the highest
   /// floor any answer or view gave it, never moved back by one that knows
   /// less).
+  @override
   Duration _untilServer(DateTime time) => _serverClock.until(time);
 
   /// How long until [time] on the server's clock, as the stage's countdown
