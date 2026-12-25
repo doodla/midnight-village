@@ -9,6 +9,7 @@ import '../test/helpers/screen_sweep.dart';
 import '../test/helpers/sheet/became_samples.dart';
 import '../test/helpers/sheet/story_samples.dart';
 import '../test/helpers/shell_setup.dart';
+import 'asleep_fixtures.dart';
 import 'became_fixtures.dart';
 import 'dawn_fixtures.dart';
 import 'end_board_pages.dart';
@@ -161,6 +162,8 @@ const _elsewhere =
     'seated at another table: Join is not offered (never a second seat); the '
     "one way on is the text link \"Go there\" on the line \"You're at "
     "another table.\", which is also Back's";
+const _sleeps =
+    'the table sleeps: a tap anywhere wakes it (asleep_cover_test.dart)';
 const _guest = 'a guest waits for the host to deal';
 const _sheet = 'a sheet the player opened: Close, the scrim or Back close it';
 const _held =

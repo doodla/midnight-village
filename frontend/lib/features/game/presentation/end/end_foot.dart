@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/layout/main_place.dart';
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
@@ -11,8 +12,6 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/feel/press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -22,6 +21,7 @@ import '../../domain/own_line.dart';
 
 import 'end_night.dart';
 import 'end_night_foot.dart';
+import 'end_marked_again.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
 import 'end_words.dart';
@@ -272,7 +272,7 @@ class EndFootBand extends StatelessWidget {
     children: [
       _leave(),
       const SizedBox(width: Space.md),
-      Expanded(child: playAgain),
+      Expanded(child: MainPlace(child: playAgain)),
     ],
   );
 
@@ -289,7 +289,7 @@ class EndFootBand extends StatelessWidget {
     final mark = onMark ?? () {};
     return _row(
       marked
-          ? _MarkedAgain(onTap: mark)
+          ? MarkedAgain(onTap: mark)
           : PrimaryButton(
               label: EndCopy.playAgain,
               onPressed: mark,
@@ -331,51 +331,6 @@ class EndFootBand extends StatelessWidget {
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
-  }
-}
-
-/// A guest's "Play again" once they have marked it: no longer the amber, the
-/// "Go again" stamp their card now wears, as wide and tall as the button. A
-/// tap clears the mark.
-class _MarkedAgain extends StatelessWidget {
-  const _MarkedAgain({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final type = ButtonSize.large.label(skin.typography);
-    return Semantics(
-      button: true,
-      toggled: true,
-      label: EndCopy.playAgain,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) => PressSink(
-          press: press,
-          by: PressSink.dip,
-          child: PressFade(press: press, to: skin.dimmed, child: child),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            height: ButtonSize.large.primaryHeight,
-            child: InkStamp(
-              label: EndCopy.againTag,
-              burst: false,
-              turn: 0,
-              plate: skin.parts.againStamp,
-              style: type,
-              inner: false,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

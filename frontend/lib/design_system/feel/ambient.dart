@@ -48,6 +48,7 @@ class AmbientCue extends ChangeNotifier {
 ///   a phone locked or another app in front is not);
 /// - its ticker is allowed ([TickerMode]: a route covered by an opaque one,
 ///   a screen kept offstage, a screen leaving that switches it off);
+/// - the page it is on is not laid to rest ([AmbientRest]);
 /// - its owner says it runs ([running]: a sign hidden, a field typed in);
 /// - no finger is down anywhere ([FingerDown]: the frame that answers a
 ///   press never waits behind decoration). A touch ENDS a burst under way: it
@@ -198,7 +199,8 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticking = TickerMode.valuesOf(context).enabled;
+    _ticking =
+        TickerMode.valuesOf(context).enabled && !AmbientRest._of(context);
     _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     _sync();
   }
@@ -367,6 +369,21 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
       widget.child,
     ),
   );
+}
+
+/// While [resting], nothing below it idles. A change of screen under way still
+/// plays to its end, which a [TickerMode] would stop halfway.
+class AmbientRest extends InheritedWidget {
+  const AmbientRest({super.key, required this.resting, required super.child});
+
+  final bool resting;
+
+  static bool _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AmbientRest>()?.resting ??
+      false;
+
+  @override
+  bool updateShouldNotify(AmbientRest old) => old.resting != resting;
 }
 
 /// Whether the app is in front: on screen, so `resumed`, and `inactive` too

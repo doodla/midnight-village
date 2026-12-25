@@ -235,7 +235,9 @@ class DeckViewState extends State<DeckView> {
         // at once. With the wrong number of cards the first tap shows the
         // count (the page is not left to a table that cannot start by
         // accident), the second leaves.
-        PrimaryButton(label: DeckCopy.done, onPressed: leave),
+        MainPlace(
+          child: PrimaryButton(label: DeckCopy.done, onPressed: leave),
+        ),
       ],
     ),
   );

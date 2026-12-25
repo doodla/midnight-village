@@ -221,7 +221,7 @@ class AtTableView extends StatelessWidget {
                       ? null
                       : () => unawaited(_confirmLeave(context)),
                 ),
-                Expanded(child: _dealButton()),
+                Expanded(child: MainPlace(child: _dealButton())),
               ],
             ),
           ),

@@ -29,6 +29,8 @@ void main() {
           'lib/design_system/night/night_board.dart':
               'the finger that put a result away lifts before the dawn; the '
               'page, no part',
+          'lib/features/game/presentation/shell/asleep_cover.dart':
+              'a touch anywhere wakes a table that sleeps; the whole page',
         },
       ))
         if (listener.hasMatch(file.code)) file.path,

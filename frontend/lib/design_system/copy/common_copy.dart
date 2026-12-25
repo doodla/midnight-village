@@ -8,6 +8,9 @@ abstract final class CommonCopy {
   /// The one line over the whole app while the phone lies on its side.
   static const upright = Words._('Turn your phone');
 
+  /// On the paper over a table that sleeps.
+  static const wake = Words._('Tap to wake');
+
   /// Back to the start (02 guest, 11 guest).
   static const leave = Words._('Leave');
 

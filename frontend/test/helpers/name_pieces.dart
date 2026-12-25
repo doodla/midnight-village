@@ -13,6 +13,7 @@ import 'package:midnight_village/design_system/primitives/vote_tag.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 
 import 'contract/contract_samples.dart';
+import 'in_front.dart';
 import 'truncated_text.dart';
 
 export 'package:midnight_village/design_system/primitives/kit_pieces.dart'
@@ -105,8 +106,6 @@ Rect _own(Element e) {
   );
 }
 
-bool _current(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
-
 /// [e] is part of what a hold is showing: the kit's [HeldFace] (which
 /// `HoldToReveal` draws only while the finger is down), anything in it, and
 /// the paper it is framed in. It is there to be read over the screen and goes
@@ -166,7 +165,7 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
   for (final e in find.byType(RichText).evaluate()) {
     final paragraph = e.renderObject;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) continue;
-    if (paragraph.size.isEmpty || isUnseen(e, paragraph) || !_current(e)) {
+    if (paragraph.size.isEmpty || isUnseen(e, paragraph) || !inFront(e)) {
       continue;
     }
     final name = pattern.firstMatch(paragraph.text.toPlainText())?.group(1);
@@ -207,7 +206,7 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
     if (heldOpen(e)) continue;
     final at = order[e] ?? -1;
     for (final piece in pieces) {
-      if ((order[piece] ?? -1) <= at || !_current(piece)) continue;
+      if ((order[piece] ?? -1) <= at || !inFront(piece)) continue;
       // What a hold shows may lie on a name while the finger is down.
       if (heldOpen(piece)) continue;
       // A piece fixed over a scrolling list (a banner, a foot): the name

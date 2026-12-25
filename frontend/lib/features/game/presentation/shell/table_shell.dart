@@ -345,40 +345,43 @@ class _TableShellState extends ConsumerState<TableShell>
             _missedDeal(gameId)
         ? PhaseChange.crossfade
         : TableChanges.between(from.screen, to.screen, held: held);
-    return Stack(
-      children: [
-        const Positioned.fill(child: TableSound()),
-        Positioned.fill(
-          child: CardFlight<_Stage>(
-            stage: stage,
-            changeBetween: changeBetween,
-            child: VillageScope(
-              homes: _homes.now(ref, shown, game),
-              child: SkyHomeScope(
-                home: _home,
-                child: SceneLead(
-                  layer: SkyStage.moonLayer,
-                  child: SceneSwitcher<_Stage>(
-                    stage: stage,
-                    held: held,
-                    landed: (played, to) =>
-                        TableChanges.landed(played, to.screen),
-                    changeBetween: changeBetween,
-                    byHand: (from, to) => putAway && to.screen != AppScreen.talk
-                        ? true
-                        : TableChanges.byHand(from.screen, to.screen),
-                    // Every card of the game, on every screen of it, has the
-                    // game's one back; the screens that are not a game's (01 to
-                    // 03) the fallback.
-                    child: CardBackScope(
-                      back: gameId == null
-                          ? null
-                          : ref.watch(gameCardBackProvider(gameId)),
-                      child: WerewolfPortraitScope(
-                        portrait: gameId == null
+    return AsleepCover(
+      child: Stack(
+        children: [
+          const Positioned.fill(child: TableSound()),
+          Positioned.fill(
+            child: CardFlight<_Stage>(
+              stage: stage,
+              changeBetween: changeBetween,
+              child: VillageScope(
+                homes: _homes.now(ref, shown, game),
+                child: SkyHomeScope(
+                  home: _home,
+                  child: SceneLead(
+                    layer: SkyStage.moonLayer,
+                    child: SceneSwitcher<_Stage>(
+                      stage: stage,
+                      held: held,
+                      landed: (played, to) =>
+                          TableChanges.landed(played, to.screen),
+                      changeBetween: changeBetween,
+                      byHand: (from, to) =>
+                          putAway && to.screen != AppScreen.talk
+                          ? true
+                          : TableChanges.byHand(from.screen, to.screen),
+                      // Every card of the game, on every screen of it, has the
+                      // game's one back; the screens that are not a game's (01 to
+                      // 03) the fallback.
+                      child: CardBackScope(
+                        back: gameId == null
                             ? null
-                            : ref.watch(gameWerewolfPortraitProvider(gameId)),
-                        child: screen,
+                            : ref.watch(gameCardBackProvider(gameId)),
+                        child: WerewolfPortraitScope(
+                          portrait: gameId == null
+                              ? null
+                              : ref.watch(gameWerewolfPortraitProvider(gameId)),
+                          child: screen,
+                        ),
                       ),
                     ),
                   ),
@@ -386,10 +389,9 @@ class _TableShellState extends ConsumerState<TableShell>
               ),
             ),
           ),
-        ),
-        if (offline) const _OfflineBanner(),
-        const AsleepCover(),
-      ],
+          if (offline) const _OfflineBanner(),
+        ],
+      ),
     );
   }
 

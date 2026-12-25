@@ -47,5 +47,7 @@ final _pages02 = <ScreenEntry>[
     '-deal-not-sent': pumpTableDealNotSent,
     '-leaving': const _NoMain(_onItsWay, pumpTableLeaving),
     '-leave-not-sent': const _NoMain(_guest, pumpTableLeaveNotSent),
+    '-asleep': const _NoMain(_sleeps, pumpTableAsleep),
+    '-asleep-guest': const _NoMain(_sleeps, pumpTableGuestAsleep),
   }),
 ];

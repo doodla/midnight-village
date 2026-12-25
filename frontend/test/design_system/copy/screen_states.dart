@@ -797,6 +797,11 @@ final screens = <String, Screen>{
       'over any screen': [headline(CommonCopy.upright)],
     },
   ),
+  'The table sleeps': (
+    states: {
+      'over 02, 03 and 12': [button(CommonCopy.wake)],
+    },
+  ),
 };
 
 const _storyLines = [

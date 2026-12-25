@@ -108,6 +108,10 @@ Future<void> pumpResultsLeaving(WidgetTester tester) async {
   await setup.settle(tester);
 }
 
+/// The end board on [viewer]'s phone, nothing tapped.
+Future<void> pumpResultsAt(WidgetTester tester, {required String viewer}) =>
+    _end(tester, recordedResults('results'), viewer: viewer);
+
 /// The end board when "Play again" got no answer: "Not sent." with "Try again".
 Future<void> pumpResultsNotSent(WidgetTester tester) async {
   final setup = await _end(tester, recordedResults('results'), viewer: 'Ana');

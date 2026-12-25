@@ -148,9 +148,9 @@ final _gesture = RegExp(
   caseSensitive: false,
 );
 
-/// Lines that name a gesture and stay, each by a decision in the spec. None
-/// since a sleeper is no longer told to tap a card (section 8).
-const gestureKept = <String>{};
+/// Lines that name a gesture and stay, each by a decision in the spec: the
+/// paper over a table that sleeps (rule 6).
+const gestureKept = {'Tap to wake'};
 
 /// Budgets that are not a screen's.
 const headlineMax = 5;

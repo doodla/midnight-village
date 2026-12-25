@@ -9,6 +9,7 @@ import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import 'finger.dart';
+import 'in_front.dart';
 import 'lantern_rules.dart';
 import 'name_pieces.dart';
 import 'reach.dart';
@@ -178,12 +179,11 @@ List<String> apartProblems(Apart apart) {
 /// state that needs one fails. [faded] gives those instead: no finger may
 /// reach one.
 List<Element> actingMainButtons({bool faded = false}) {
-  bool front(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
   List<Element> acting(Type type) => [
     for (final e in find.byType(type).evaluate())
-      if (isAction(e.widget) && front(e) && fadedOut(e) == faded) e,
+      if (isAction(e.widget) && inFront(e) && fadedOut(e) == faded) e,
   ];
-  final amber = find.byType(PrimaryButton).evaluate().where(front);
+  final amber = find.byType(PrimaryButton).evaluate().where(inFront);
   return amber.isNotEmpty ? acting(PrimaryButton) : acting(SecondaryButton);
 }
 
@@ -286,7 +286,7 @@ List<String> checkDrawn(WidgetTester tester, SweepPlan plan, Size screen) {
       for (final e in find.byType(PrimaryButton).evaluate())
         if (e.widget case final PrimaryButton b)
           '"${b.label}" ${b.phase.name}${b.busy ? ' busy' : ''}'
-              '${ModalRoute.of(e)?.isCurrent ?? true ? '' : ' under a sheet'}',
+              '${inFront(e) ? '' : ' under a sheet'}',
     ];
     problems.add(
       'no main button acts (${shown.isEmpty ? 'none built' : shown.join(', ')}'

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import '../screen_cases/reach_not_yet.dart';
+import 'in_front.dart';
 import 'settled_parts.dart';
 
 // The sweep's reach rule: everything a finger can tap or hold on the screen
@@ -72,12 +73,12 @@ class Reach {
   String get name => label.isEmpty ? part : '"$label" ($part)';
 }
 
-/// Everything a finger can tap or hold in the front route (a part under an
-/// open sheet is the sheet's page's business), on or off the screen.
+/// Everything a finger can tap or hold in the front route ([inFront]: a part
+/// under an open sheet is the sheet's page's business), on or off the screen.
 List<Reach> reaches(WidgetTester tester) {
   final takers = [
     for (final e in tapTakers(tester))
-      if (ModalRoute.of(e)?.isCurrent ?? true) e,
+      if (inFront(e)) e,
   ];
   final spoken = _spoken({for (final e in takers) e: _drawn(e)});
   final away = [

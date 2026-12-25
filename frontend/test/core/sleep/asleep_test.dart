@@ -1,133 +1,32 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:midnight_village/core/api/authenticated_client.dart';
 import 'package:midnight_village/core/sleep/table_sleep.dart';
-import 'package:midnight_village/core/sleep/table_sleep_provider.dart';
 import 'package:midnight_village/design_system/primitives/notice.dart';
-import 'package:midnight_village/features/game/presentation/shell/asleep_cover.dart';
 import 'package:midnight_village/features/game/presentation/shell/end_screen.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 
 import '../../../integration_test/helpers/server_bodies.dart';
-import '../../helpers/contract/server_json.dart';
 import '../../helpers/finger.dart';
 import '../../helpers/forgotten_phone.dart';
 import '../../helpers/live_game_setup.dart';
 import '../../helpers/mock_http_client.dart';
-import '../../helpers/outcome_samples.dart';
+import '../../helpers/sleeping_table.dart';
 
 /// A table that sleeps (the server says so; faked here): a phone forgotten at
 /// it sends nothing and opens no line until someone is back at it.
 
-const _code = 'K7QX4M';
-const _hours = Duration(hours: 5);
-
-Map<String, dynamic> _asleep(Map<String, dynamic> body, bool asleep) =>
-    asleep ? {...body, 'asleep': true} : body;
-
-extension on ForgottenPhone {
-  TableSleep get sleep => ProviderScope.containerOf(
-    tester.element(find.byType(AsleepCover)),
-  ).read(tableSleepProvider);
-
-  /// The server's bodies at the waiting table, saying whether it sleeps.
-  void answerTable({bool asleep = false}) {
-    http
-      ..answer(
-        'GET',
-        '/me/table/',
-        _asleep(serverMyTable(code: _code, isHost: true), asleep),
-        offContract: asleep,
-      )
-      ..answer(
-        'GET',
-        '/lobbies/$_code/',
-        _asleep(
-          serverLobby(
-            code: _code,
-            seats: [(id: player, name: 'Ana'), (id: 2, name: 'Bo')],
-            hostId: player,
-          ),
-          asleep,
-        ),
-        offContract: asleep,
-      );
-  }
-
-  /// At [me]'s game.
-  void answerGame(Map<String, dynamic> me, {bool asleep = false}) {
-    final id = me['game_id'] as String;
-    http
-      ..answer(
-        'GET',
-        '/me/table/',
-        _asleep(tableOf(me), asleep),
-        offContract: asleep,
-      )
-      ..answer(
-        'GET',
-        '/onuw/games/$id/me/',
-        _asleep(me, asleep),
-        offContract: asleep,
-      )
-      ..answer('GET', '/onuw/games/$id/results/', recordedResults('results'))
-      ..answer(
-        'GET',
-        '/lobbies/${me['lobby_code']}/',
-        serverLobby(
-          code: me['lobby_code'] as String,
-          seats: [(id: player, name: 'Ana'), (id: 2, name: 'Bo')],
-          hostId: player,
-          status: me['phase'] == 'results' ? 'finished' : 'in_game',
-        ),
-      );
-  }
-
-  Future<void> open({Future<void>? unseen}) => start(
-    client: (ref, http) => AuthenticatedClient.forTesting(
-      dio: http.dio,
-      now: tester.binding.clock.now,
-      sleep: ref.watch(tableSleepProvider),
-    ),
-    overrides: [unseenUntilProvider.overrideWithValue(unseen)],
-  );
-
-  /// The server puts the table to sleep: every line is closed, and one the
-  /// app dials by itself is taken and closed again.
-  void tableSleeps() {
-    closesWith = (address) =>
-        address.queryParameters['auto'] == '1' ? 4011 : null;
-    for (final line in [...up]) {
-      unawaited(line.channel.close(4011));
-    }
-  }
-
-  Future<void> expectQuietFor(Duration time) async {
-    final (before, had, seen) = (asked.length, lines.length, looks);
-    await pass(time);
-    expect(asked.skip(before), isEmpty);
-    expect(lines.skip(had).map((l) => l.address), isEmpty);
-    expect(looks, seen);
-    expect(up, isEmpty);
-    expect(wakelock.isEnabled, isFalse);
-  }
-}
-
 void main() {
-  testWidgets('forgotten at a waiting table for five hours: no request and no '
-      'line after it is told; back in sight it wakes by itself', (
-    tester,
-  ) async {
+  testWidgets('coming back to the page wakes by itself, after five hours at a '
+      'waiting table with no request and no line', (tester) async {
     final phone = ForgottenPhone(tester, player: 1)..answerTable();
     await phone.open();
     expect(find.byType(AtTableView), findsOneWidget);
     expect(phone.wakelock.isEnabled, isTrue);
 
     phone.tableSleeps();
-    await phone.expectQuietFor(_hours);
+    await phone.expectQuietFor(fiveHours);
 
     phone.hide();
     await phone.expectQuietFor(const Duration(minutes: 5));
@@ -135,7 +34,7 @@ void main() {
     phone.comeBack();
     await phone.pass(const Duration(seconds: 3));
     expect(phone.lines.skip(had).map((l) => l.name), ['lobby']);
-    expect(phone.asked.skip(before), contains('GET /lobbies/$_code/'));
+    expect(phone.asked.skip(before), contains('GET /lobbies/$sleepyCode/'));
     expect(phone.sleep.asleep, isFalse);
     expect(phone.wakelock.isEnabled, isTrue);
     await phone.close();
@@ -151,7 +50,7 @@ void main() {
     await phone.pass(const Duration(seconds: 30));
 
     phone.tableSleeps();
-    await phone.expectQuietFor(_hours);
+    await phone.expectQuietFor(fiveHours);
 
     final had = phone.lines.length;
     await pressAtLikeAFinger(tester, tester.getCenter(find.byType(EndScreen)));
@@ -183,7 +82,7 @@ void main() {
       final seen = Completer<void>();
       await phone.open(unseen: seen.future);
       expect(phone.lines.where((l) => !l.byItself), isEmpty);
-      await phone.expectQuietFor(_hours);
+      await phone.expectQuietFor(fiveHours);
 
       me == null ? phone.answerTable() : phone.answerGame(me);
       final had = phone.lines.length;
@@ -207,7 +106,7 @@ void main() {
     await phone.pass(const Duration(minutes: 1));
     phone.answerTable(asleep: true);
     await phone.pass(const Duration(seconds: 20));
-    await phone.expectQuietFor(_hours);
+    await phone.expectQuietFor(fiveHours);
     await phone.close();
   });
 
@@ -227,7 +126,7 @@ void main() {
     expect(phone.lines.length, greaterThan(had));
     expect(phone.lines.skip(had).where((l) => l.byItself), isEmpty);
     expect(phone.sleep.asleep, isTrue);
-    await phone.expectQuietFor(_hours);
+    await phone.expectQuietFor(fiveHours);
 
     phone
       ..answerTable()
@@ -250,7 +149,7 @@ void main() {
     phone
       ..noNetwork = true
       ..http.answer('GET', '/me/table/', {'table': null})
-      ..http.answer('GET', '/lobbies/$_code/', {
+      ..http.answer('GET', '/lobbies/$sleepyCode/', {
         'error': {'status_code': 404, 'detail': 'Not found'},
       }, status: 404)
       ..http.answer('GET', '/stats/online/', ServerBodies.onlineStats)
@@ -267,7 +166,7 @@ void main() {
     await phone.close();
   });
 
-  testWidgets('a running game never sleeps, whatever arrives', (tester) async {
+  testWidgets('a running game never sleeps', (tester) async {
     final me = recordedMe('me_discussion_choose_seer');
     final phone = ForgottenPhone(tester, player: me['player_id'] as int)
       ..answerGame(me)
@@ -350,7 +249,7 @@ void main() {
     expect(phone.sleep.asleep, isFalse);
     await phone.pass(TableSleep.wishLasts);
     expect(phone.sleep.asleep, isTrue);
-    await phone.expectQuietFor(_hours);
+    await phone.expectQuietFor(fiveHours);
     await phone.close();
   });
 

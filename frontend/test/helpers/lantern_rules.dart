@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/primitives/paper_lantern.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/screen_lantern.dart';
 
+import 'in_front.dart';
 import 'name_pieces.dart';
 import 'settled_parts.dart';
 import 'truncated_text.dart';
@@ -89,8 +90,6 @@ Element? _belowElement<T extends Widget>(Element e) {
   return found;
 }
 
-bool _current(Element e) => ModalRoute.of(e)?.isCurrent ?? true;
-
 List<_Shown> _lanterns(Size screen) {
   final out = <_Shown>[];
   for (final e in find.byType(HangingLantern).evaluate()) {
@@ -99,7 +98,7 @@ List<_Shown> _lanterns(Size screen) {
     final box = paper?.renderObject;
     if (slide == null || box is! RenderBox || !box.hasSize) continue;
     if (slide.position.value.dy < -0.01) continue;
-    if (isUnseen(paper!, box) || !_current(e)) continue;
+    if (isUnseen(paper!, box) || !inFront(e)) continue;
     final lantern = paper.widget as PaperLantern;
     final w = lantern.width;
     final m = box.getTransformTo(null);
@@ -187,7 +186,7 @@ bool _seen(Element e) {
       r.attached &&
       !r.size.isEmpty &&
       !isUnseen(e, r) &&
-      _current(e);
+      inFront(e);
 }
 
 /// What the lantern must keep off: pieces of the kit, words, tap targets,
@@ -311,7 +310,7 @@ double _topIn(Offset a, Offset b, double left, double right) {
 List<String> _inBand() {
   final out = <String>[];
   for (final screen in find.byType(ScreenLantern).evaluate()) {
-    if (!_current(screen)) continue;
+    if (!inFront(screen)) continue;
     if (_keyboardUp(screen)) continue;
     final (home, inset) = _home(screen);
     final band = home.dy + inset + _band;

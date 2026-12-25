@@ -12,6 +12,8 @@ final _pages12 = <ScreenEntry>[
     '-refused': pumpResultsRefused,
     '-offline': pumpResultsOffline,
     '-offline-status-bar': pumpResultsOfflineUnderStatusBar,
+    '-asleep': const _NoMain(_sleeps, pumpResultsAsleep),
+    '-asleep-guest': const _NoMain(_sleeps, pumpResultsGuestAsleep),
     '-story-new-game': pumpResultsStoryNewGame,
   }),
 ];

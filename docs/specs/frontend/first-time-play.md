@@ -20,7 +20,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    action it shows the state in one word and stays disabled.
 5. **Where rules are stated.** Only in the role text (cards and 03b) and on the night face of "You". Every other
    screen states facts ("Nobody got 2 or more votes.").
-6. **Gestures are never explained in text.** The one exception is the cue "Hold".
+6. **Gestures are never explained in text.** Two exceptions: the cue "Hold", and the paper over a
+   table that sleeps, "Tap to wake" (`CommonCopy.wake`): the page is dim then, and nothing else on it says what to do.
 7. **Reading floor.** 14 px for anything read to act (buttons 15, names 16; owner, 23 November 2026: sizes stay tight, and
    the serif names stay); 12 px for captions, tags, badges. Contrast 4.5:1; a line that says something
    true or is read to follow the game is in full ink (playtest, 21 November 2026: the small pale lines were missed). Counts a step
@@ -348,6 +349,10 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **10: the end board**
 - Who was hanged and whether you won; `docs/specs/frontend/end-board.md` wins for this screen.
 - Pass: host says `EndCopy.playAgain`; guest says "Mark Play again, or Leave"; every phone sees who is marked.
+
+**A table that sleeps** (over 02, 03 and the end board; never a running game)
+- The page is dim and still; `CommonCopy.wake` lies on the main button's place, for host and guests alike.
+- A tap anywhere wakes the table and presses nothing under it. When no line opens the paper comes back.
 
 ### Banners and errors (6 words maximum each)
 
