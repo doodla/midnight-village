@@ -281,6 +281,53 @@ void main() {
       });
     });
 
+    group('correctName', () {
+      void saved(String? id) => when(
+        () => mockStorage.read(key: 'user_id'),
+      ).thenAnswer((_) async => id);
+
+      test('writes the name of the account saved, and nothing else', () async {
+        saved('123');
+        when(
+          () => mockStorage.write(key: 'display_name', value: 'Anna'),
+        ).thenAnswer((_) async {});
+
+        await userStorage.correctName('Anna', id: 123);
+
+        verify(
+          () => mockStorage.write(key: 'display_name', value: 'Anna'),
+        ).called(1);
+        verify(() => mockStorage.read(key: 'user_id')).called(1);
+        verifyNoMoreInteractions(mockStorage);
+      });
+
+      for (final (who, id) in [('another player', '124'), ('nobody', null)]) {
+        test('writes nothing when $who is saved here by now', () async {
+          saved(id);
+
+          await userStorage.correctName('Anna', id: 123);
+
+          verify(() => mockStorage.read(key: 'user_id')).called(1);
+          verifyNoMoreInteractions(mockStorage);
+        });
+      }
+
+      test('a name that cannot be written takes nothing away', () async {
+        saved('123');
+        final full = Exception('No room');
+        when(
+          () => mockStorage.write(key: 'display_name', value: 'Anna'),
+        ).thenThrow(full);
+
+        await expectLater(
+          userStorage.correctName('Anna', id: 123),
+          throwsA(same(full)),
+        );
+
+        verifyNever(() => mockStorage.delete(key: any(named: 'key')));
+      });
+    });
+
     group('clear', () {
       test('deletes both keys', () async {
         when(() => mockStorage.delete(key: 'user_id')).thenAnswer((_) async {});

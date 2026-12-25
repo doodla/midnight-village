@@ -26,6 +26,13 @@ No game logic; imports `apps.core.throttles` and `apps.core.wire` only.
   newest first, `groups=N` of them (6; at most 12), `groups_left_out` the rest. `commit` and
   `renderer` pick before `last`; a bad value is 400. 60 an hour (`field_report`). `just
   field-report [args]` prints it, with `FIELD_REPORT_KEY` set (`tool/field_report.py`).
+- The evening's diary (`diary.py`): the events a whole table hears, as plain lines in Redis, 30 days
+  from an evening's first line, then gone. People are letters, new ones each evening; an ALLOWED
+  list (`_says`) names every event and field that may be in it: never a name, a code, an id, a card
+  somebody had, a night action, who voted or for whom, or who won. It goes in a round trip the
+  socket messages make anyway (`rider` of `backend/apps/core/channel_layer.py`), so a move pays no trip, and a failed
+  one is dropped. SWITCHED OFF until the game's owner says so (`diary.ON`). `GET /api/observe/diary/?last=N` (1; at most 20) gives the newest, behind the
+  report's key and allowance; `just field-report --evenings N` prints them (`tool/field_evenings.py`).
 - `FieldSummary`: `received_at`, `commit`, `device`, `body` (JSON).
 - `ServerCount`: `word` (one of `vocabulary.SERVER_COUNTS`), `hour`, `n`; no game, player or table.
   `counts.add(word)` is one statement, which also clears its word past 30 days: what the owner must

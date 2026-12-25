@@ -225,6 +225,9 @@ ORDINARY: dict[str, At] = {
     "/api/onuw/games/<game_id>/ready/": At(
         Phase.DISCUSSION, {"ready": True, "stage": "<stage>", "asked": 5}
     ),
+    "/api/onuw/games/<game_id>/knock/": At(
+        Phase.DISCUSSION, {"player_id": "<guest>", "stage": "<stage>"}
+    ),
     "/api/onuw/games/<game_id>/vote/": At(
         Phase.VOTING,
         {"target_player_id": "<guest>", "lock": True, "stage": "<stage>", "asked": 5},
@@ -237,6 +240,7 @@ ORDINARY: dict[str, At] = {
 NOT_FOR_THE_HOST = {
     "/api/lobbies/<code>/join/": 400,  # at the table already
     "/api/onuw/internal/sweep-timers/": 403,  # the platform's cron only
+    "/api/onuw/games/<game_id>/knock/": 409,  # the host is not ready itself
     "/api/onuw/games/<game_id>/debug-fire-timer/": 403,  # a DEBUG server only
 }
 

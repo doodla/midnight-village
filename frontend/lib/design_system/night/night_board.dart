@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/router/back_policy.dart';
 import '../copy/copy.dart';
 import '../faces/face_content.dart';
+import '../faces/reading_time.dart';
 import '../feel/phase_change.dart';
 import '../feel/press.dart';
 import '../layout/space.dart';
@@ -16,6 +18,7 @@ import '../primitives/face_down_card.dart';
 import '../primitives/fit_line.dart';
 import '../primitives/sent_tap.dart';
 import '../primitives/paper_card.dart';
+import '../primitives/paper_mark.dart';
 import '../primitives/paper_piece.dart';
 import '../skin/dress_style.dart';
 import '../primitives/primary_button.dart';
@@ -32,10 +35,12 @@ import '../teach/teach_once.dart';
 import '../teach/teaching_hold.dart';
 import 'board_layout.dart';
 import 'choose_prompt.dart';
+import 'night_card.dart';
 import 'night_frame.dart';
 import 'night_pick.dart';
 import 'own_night_card.dart';
 
+part 'night_board_button.dart';
 part 'night_board_pieces.dart';
 
 /// The night (06), sections 3, 7 and 8 of the first-time play spec.
@@ -48,16 +53,18 @@ part 'night_board_pieces.dart';
 ///   holding it shows [face] (the role, what this phone may do, what the night
 ///   changed), and letting go hides it. The hold ring is on it only on a
 ///   device that has never held a face, as on 04. Nothing waits on the hold;
-///   a tap on "You" picks it at once.
+///   a tap on "You" picks it at once, or shows it to a phone that has nothing
+///   (more) to choose.
 /// - A tap selects a card the prompt's rule can take (lift plus the
 ///   selection's outline) and unselects a chosen one; a card it cannot take
 ///   does not select. "You" alone (do nothing) is always a choice. The picks
 ///   are always that, one of the rule's shapes or the start of one, so a
 ///   slip cannot waste the turn.
-/// - The button: "Choose a card" and "Choose 1 more" are locked (a tap
-///   replays the wave over the cards), then "Choose {cards}", or "Keep my
-///   card" for "You" alone; pressed, it stays down under those words, the
-///   picks lifted, and is "Chosen" once the server has them.
+/// - The button: "Choose a card" ("Choose 2 cards", "Choose cards") and
+///   "Choose 1 more" are locked (a tap replays the wave over the cards), then
+///   "Choose {cards}", or "Keep my card" for "You" alone; pressed, it stays
+///   down under those words, the picks lifted, and is "Chosen" once the
+///   server has them.
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
@@ -92,6 +99,7 @@ class NightBoard extends ConsumerStatefulWidget {
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
+    this.link,
     this.dress,
   });
 
@@ -140,13 +148,16 @@ class NightBoard extends ConsumerStatefulWidget {
   /// ([BoardKeep]); the caller keeps it on its turn for that.
   final ValueChanged<BoardKeep>? onKeep;
 
+  /// Where its open card is, and whether the talk has taken it over: this
+  /// board, on its way out, then draws it no more.
+  final NightCardLink? link;
+
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
   /// board); null in a window with no deadline (no number).
   final Countdown? countdown;
 
-  /// What the table gives, past the second turn's 0, to those who still owe
-  /// a choice (`GameMe.nightExtraSeconds`); 0: nothing, and no word of it.
+  /// `GameMe.nightExtraSeconds`; 0: nothing, and no word of it.
   final int extraSeconds;
 
   /// Sends the picks, in tap order, with the prompt's stage; again for "Try
@@ -158,9 +169,8 @@ class NightBoard extends ConsumerStatefulWidget {
   /// How far this turn's choose has come, as the caller holds it.
   final ChooseState choose;
 
-  /// The strip behind the title grows with the height a phone has beyond
-  /// [tallPhone], by [stripShare] of it, to at most [stripMost], at a table of
-  /// [smallTable] seats.
+  /// The strip behind the title grows by [stripShare] of the height beyond
+  /// [tallPhone], to at most [stripMost], at a table of [smallTable] seats.
   static const smallTable = 3;
   static const tallPhone = 700.0;
   static const stripShare = 0.45;
@@ -171,7 +181,8 @@ class NightBoard extends ConsumerStatefulWidget {
 }
 
 class _NightBoardState extends ConsumerState<NightBoard>
-    with _NightBoardPieces, SentTap {
+    with _NightBoardPieces, SentTap, _NightBoardButton {
+  @override
   final _replay = CueReplay();
 
   /// The clock banner, which a team told at waking and the card a
@@ -185,15 +196,14 @@ class _NightBoardState extends ConsumerState<NightBoard>
   final _fidgets = <NightPick, int>{};
   var _taps = 0;
 
-  /// Choose was pressed on this board this turn and the result it may bring
-  /// has not come: the answer can bring it, or the view of the window's close.
+  /// Choose was pressed here this turn, its result still to come.
   var _awaiting = false;
 
-  /// Whether the server did something for this pressed turn, once its result
-  /// has said so ([_follow]).
+  /// Whether the server did something for this turn, as its result says.
   bool? _done;
 
   /// The server has this turn's choose, as far as this phone knows.
+  @override
   bool get _chosen => switch (widget.choose) {
     ChooseState.landed => true,
     ChooseState.none => _done ?? widget.prompt.used,
@@ -201,6 +211,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   };
 
   /// Pressed, and not settled yet: the picks stand.
+  @override
   bool get _onItsWay => switch (widget.choose) {
     ChooseState.sending || ChooseState.lost || ChooseState.notStored => true,
     ChooseState.none || ChooseState.landed => false,
@@ -212,6 +223,59 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// The result is up by itself, until a touch.
   @override
   var _opened = false;
+
+  /// A sleeper, or who has chosen, looks at their own card after a tap on it
+  /// (a sleeper's button does it too):
+  /// it covers by itself once it was read ([ReadingTime]) or at a tap; a
+  /// finger resting on it keeps it. It keeps no board up, and nobody waits
+  /// for it: the talk takes it over ([BoardKeep.looks]).
+  @override
+  var _peeked = false;
+  Timer? _covers;
+
+  /// Runs while a touch is still meant for the card that covered itself.
+  Timer? _late;
+  var _resting = false;
+
+  /// The card shows, in whatever way.
+  @override
+  var _showing = false;
+
+  @override
+  void _shows(bool shown) {
+    if (!shown) _putAway();
+    void show() {
+      if (mounted && shown != _showing) setState(() => _showing = shown);
+    }
+
+    // The face hides in a build when the board takes it away.
+    SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks
+        ? SchedulerBinding.instance.addPostFrameCallback((_) => show())
+        : show();
+  }
+
+  @override
+  bool _slowTap() {
+    if (widget.prompt.sleeps || _chosen) _peek();
+    return _peeked;
+  }
+
+  @override
+  void _peek() {
+    if (_late?.isActive ?? false) return;
+    setState(() => _peeked = _looked = true);
+    _covers?.cancel();
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(
+      widget.face.readingTime(MediaQuery.textScalerOf(context)),
+      () {
+        if (_resting) return;
+        _putAway();
+        _late = Timer(lateTouch, () {});
+      },
+    );
+  }
 
   /// A finger came down on the result while it was up: the board keeps until
   /// it lifts, so the dawn comes after the touch, not under the finger.
@@ -232,11 +296,22 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.link?.taken.addListener(_putAway);
+  }
+
+  @override
   void didUpdateWidget(NightBoard old) {
     super.didUpdateWidget(old);
+    if (widget.link != old.link) {
+      old.link?.taken.removeListener(_putAway);
+      widget.link?.taken.addListener(_putAway);
+    }
     if (old.prompt.stage != widget.prompt.stage ||
         old.prompt.turn != widget.prompt.turn) {
       _picks = [];
+      _looked = false;
       _awaiting = false;
       _done = null;
       // Her look's answer and her follow-up's turn come one after the other:
@@ -246,11 +321,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
       final told = widget.told && !old.told;
       if (told || (widget.became && !old.became)) _follow();
       if (told) {
+        _covers?.cancel();
+        _peeked = false;
         _opened = true;
         _awaiting = false;
       }
     }
     if (widget.became && !old.became) {
+      _covers?.cancel();
+      _peeked = false;
       _opened = true;
       _awaiting = false;
     }
@@ -268,11 +347,17 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _tellKeep() {
-    final keep = _opened || _lifting
+    final coming =
+        _awaiting &&
+        widget.choose != ChooseState.lost &&
+        (_chosen || _onItsWay);
+    final keep = _opened
         ? BoardKeep.open
-        : _awaiting &&
-              widget.choose != ChooseState.lost &&
-              (_chosen || _onItsWay)
+        : _lifting
+        ? BoardKeep.lifting
+        : _peeked
+        ? (coming ? BoardKeep.looksComing : BoardKeep.looks)
+        : coming
         ? BoardKeep.coming
         : BoardKeep.nothing;
     if (keep == _kept || widget.onKeep == null) return;
@@ -284,30 +369,46 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   @override
   void _putAway() {
-    if (_opened) setState(() => _opened = false);
+    _covers?.cancel();
+    if (mounted && (_opened || _peeked)) {
+      setState(() => _opened = _peeked = false);
+    }
   }
 
   void _fingerDown() {
     if (_opened) _lifting = true;
+    if (_peeked) _resting = true;
   }
 
   void _fingerUp() {
-    if (_lifting) setState(() => _lifting = false);
+    if (_lifting && mounted) setState(() => _lifting = false);
+    if (_resting) {
+      _resting = false;
+      _putAway();
+    }
   }
 
   @override
   void dispose() {
+    widget.link?.taken.removeListener(_putAway);
+    _covers?.cancel();
+    _late?.cancel();
     _replay.dispose();
     super.dispose();
   }
 
   @override
   void _tap(NightPick pick) {
+    if (_late?.isActive ?? false) return;
     if (widget.prompt.sleeps) {
+      if (pick is SelfPick) return _peek();
       setState(() => _fidgets[pick] = ++_taps);
       return;
     }
-    if (_chosen || _onItsWay) return;
+    if (_chosen || _onItsWay) {
+      if (pick is SelfPick) _chosen ? _peek() : _lift();
+      return;
+    }
     setState(() => _picks = widget.prompt.rule.tap(_picks, pick));
   }
 
@@ -324,84 +425,12 @@ class _NightBoardState extends ConsumerState<NightBoard>
     null => card,
   };
 
+  @override
   Future<void> _send() async {
     setState(() => _awaiting = true);
     final answer = await widget.onChoose(widget.prompt.stage, _picks);
     if (answer != ChooseAnswer.taken || !mounted) return;
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.nightChoose));
-  }
-
-  String _caption(NightPick pick) => switch (pick) {
-    SelfPick() => NightCopy.you,
-    CenterPick(:final index) => centerName(index),
-    PlayerPick(:final playerId) =>
-      widget.seats.firstWhere((s) => s.id == playerId).name,
-  };
-
-  /// The title once the clock stands at 0, on a phone that still owes a
-  /// choice; null: the turn's own stays. A choose on its way is a choice
-  /// made; one the player was told is lost is owed until it lands, as its
-  /// button says "Try again"; a board kept past its turn ([Countdown.over])
-  /// owes nothing any more.
-  String? get _titleAtZero {
-    if (widget.extraSeconds == 0 || !widget.prompt.mayFinishLate) return null;
-    if (_chosen || widget.countdown == Countdown.over) return null;
-    if (_onItsWay && !_sentTap.again) return null;
-    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
-    return [
-      NightCopy.momentLeft,
-      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
-    ].join(' ');
-  }
-
-  /// What Choose says it does with the picks.
-  Words get _asks {
-    final kind = widget.prompt.kind;
-    return _picks.isEmpty
-        // A board built with its choose already on its way.
-        ? NightCopy.chooseNone
-        : _picks.length == 1 && _picks.single is SelfPick
-        ? kind.pass
-        : kind.go.fill({'cards': _picks.map(_caption).join(', ')});
-  }
-
-  ButtonTap get _sentTap => sentTap(
-    (widget.prompt.stage, widget.prompt.turn),
-    sending: widget.choose == ChooseState.sending,
-    lost: widget.choose == ChooseState.lost,
-    notStored: widget.choose == ChooseState.notStored,
-  );
-
-  Widget _button() {
-    if (widget.prompt.sleeps) {
-      return const PrimaryButton.done(
-        label: NightCopy.nothingToDo,
-        againNames: true,
-      );
-    }
-    if (_chosen) {
-      return PrimaryButton.done(
-        label: NightCopy.chosen,
-        againNames: true,
-        roomFor: _picks.isEmpty ? null : _asks,
-      );
-    }
-    final tap = _sentTap;
-    if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
-      return PrimaryButton.locked(
-        label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
-        onLockedTap: _replay.replay,
-        slot: true,
-        againNames: true,
-      );
-    }
-    return PrimaryButton(
-      label: _asks,
-      againNames: true,
-      tap: tap,
-      onPressed: () => unawaited(tap.again ? tryAgain(_send) : _send()),
-      rises: true,
-    );
   }
 
   @override
@@ -446,7 +475,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         // on its paper place beside the table's three on their strip.
         return NightFrame(
           clock: _clock,
-          title: widget.prompt.kind.title,
+          title: _title,
           titleAtZero: _titleAtZero,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
@@ -517,8 +546,21 @@ enum BoardKeep {
   /// close brings it, or shows that there is none (a pass).
   coming,
 
-  /// A card is open, or the finger that put it away is still down.
+  /// A card is open.
   open,
+
+  /// The finger that put the card away is still down.
+  lifting,
+
+  /// The player looks at their own card after a tap: the board does not wait
+  /// for it, the talk takes it over.
+  looks,
+
+  /// The same, and [coming].
+  looksComing;
+
+  /// A card is up, for the talk to take over.
+  bool get shows => this == open || this == looks || this == looksComing;
 }
 
 /// What a [BoardLayout] is worked out from.
