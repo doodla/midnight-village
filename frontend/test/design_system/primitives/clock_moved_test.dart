@@ -67,4 +67,28 @@ void main() {
     expect(find.text('30'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a time that is not known draws no number; the number comes the '
+      'moment it is known', (tester) async {
+    Duration? left;
+    final moved = ValueNotifier<int>(0);
+    await pumpSkinned(
+      tester,
+      ClockTick(
+        countdown: Countdown.to(
+          DateTime.utc(2026, 11, 25, 20),
+          until: (_) => left,
+          moved: moved,
+        ),
+        builder: (context, reading) =>
+            Text('${reading.seconds} ${reading.share}'),
+      ),
+    );
+    expect(find.text('null null'), findsOneWidget);
+    left = const Duration(seconds: 20);
+    moved.value++;
+    await tester.pump();
+    expect(find.text('20 null'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
