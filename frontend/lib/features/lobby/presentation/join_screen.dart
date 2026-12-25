@@ -194,20 +194,18 @@ class OpeningWait extends ConsumerWidget {
           ),
         ),
       ),
-      actions: [
-        Visibility(
-          visible: false,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: _JoinFoot(
-            online: null,
-            lastWon: null,
-            link: code,
-            onGetApp: onGetApp,
-          ),
+      overFoot: Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: _JoinFoot(
+          online: null,
+          lastWon: null,
+          link: code,
+          onGetApp: onGetApp,
         ),
-      ],
+      ),
     );
   }
 }
