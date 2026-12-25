@@ -257,7 +257,7 @@ abstract final class Motion {
   /// roofs and the sky reddens to dusk; then the village draws back into the
   /// band over the end board as it stands. A touch ends it.
   static const voteEnds = Duration(milliseconds: _voteEnds);
-  static const _voteEnds = 2000;
+  static const _voteEnds = 1300;
 
   /// The vote's end, each a stretch of [voteEnds]: the sun sets ([sunSets]),
   /// the sky reddens ([duskComes]) and the birds come ([birdsCome]); the
@@ -269,31 +269,31 @@ abstract final class Motion {
   /// the end, slow enough that a waiting frame, all ground under the band,
   /// darkens without a step.
   static const sunSets = Interval(
-    250 / _voteEnds,
-    1100 / _voteEnds,
+    0 / _voteEnds,
+    700 / _voteEnds,
     curve: Curves.easeInSine,
   );
   static const duskComes = Interval(
-    250 / _voteEnds,
-    1400 / _voteEnds,
+    100 / _voteEnds,
+    950 / _voteEnds,
     curve: turnOfSky,
   );
   static const birdsCome = Interval(
-    600 / _voteEnds,
-    1300 / _voteEnds,
+    400 / _voteEnds,
+    1000 / _voteEnds,
     curve: turnOfSky,
   );
   static const duskHome = Interval(
-    1200 / _voteEnds,
+    350 / _voteEnds,
     _homeAt / _voteEnds,
     curve: arc,
   );
-  static const _homeAt = 1800;
+  static const _homeAt = 1000;
   static const gallowsStand = Interval(_homeAt / _voteEnds, 1);
-  static const endStand = Duration(milliseconds: 1250);
-  static const endHeader = Duration(milliseconds: 1650);
+  static const endStand = Duration(milliseconds: 300);
+  static const endHeader = Duration(milliseconds: 800);
   static const endGround = Duration(milliseconds: _endGround);
-  static const _endGround = 1600;
+  static const _endGround = 850;
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
 
   /// Play again (the end board to the table): the friends' windows light on
