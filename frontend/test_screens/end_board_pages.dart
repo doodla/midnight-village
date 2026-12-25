@@ -147,8 +147,8 @@ final endBoardEntries = <ScreenEntry>[
       (t) =>
           pumpEndBoard(t, recordedResults('results_five'), busy: EndAct.leave),
     ),
-    // Dev (seat 3) wants another game: his Play again settles to the Go again
-    // stamp, and his card wears it on every phone.
+    // Dev (seat 3) wants another game: his Play again stays pressed
+    // down, and his card wears the stamp on every phone.
     (
       '12-end-guest-marked',
       (t) => pumpEndBoard(
@@ -344,7 +344,7 @@ final endBoardScrolledSweep = SweepPlan(
 );
 
 /// A guest's end board: who starts the next game, on a slip; a guest's Play
-/// again is the amber button until they mark, then the Go again stamp.
+/// again is the amber button until they mark, then it stays pressed.
 final endBoardGuestSweep = SweepPlan(
   mustSee: endBoardSweep.mustSee,
   apart: endBoardSweep.apart,
@@ -352,7 +352,7 @@ final endBoardGuestSweep = SweepPlan(
   whenOpened: endBoardSweep.whenOpened,
 );
 
-/// A guest who marked: Play again is the Go again stamp, no amber.
+/// A guest who marked: Play again is pressed down.
 final endBoardMarkedSweep = SweepPlan(
   main: const MainAction.none('marked: the host deals the next game'),
   mustSee: endBoardSweep.mustSee,

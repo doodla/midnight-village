@@ -12,8 +12,7 @@ import '../../../../design_system/primitives/board_pieces.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/paper_scrap.dart';
 import '../../../../design_system/primitives/primary_button.dart';
-import '../../../../design_system/primitives/death_mark.dart';
-import '../../../../design_system/feel/press.dart';
+import '../../../../design_system/feel/double_press.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../domain/end_board.dart';
 import '../../domain/end_board_metrics.dart';
@@ -31,7 +30,7 @@ import 'end_words.dart';
 // the night did to this player's own card, on one line (`EndOwnLine`); "What
 // happened" and the three cards nobody held on a row; then "Leave" and "Play
 // again" on every phone, Play again the amber plaque (a guest's sets their
-// mark, and once set lies as a tag of paper that clears it), a guest's with
+// mark and stays pressed down; a later tap clears it), a guest's with
 // who starts the next game on a slip above them. Its rows are as tall as what
 // is in them, measured at the phone's text size, and its air is less on a short
 // phone; the board's window is what is left above it, and where that is too
@@ -266,7 +265,7 @@ class EndFootBand extends StatelessWidget {
   );
 
   /// "Leave", then "Play again" across the rest of the row: amber, and for a
-  /// guest who has marked it, the tag of paper. While Leave is on its way it
+  /// guest who has marked it, pressed down. While Leave is on its way it
   /// stays as it is (the screen takes no second request).
   Widget _row(Widget playAgain) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
@@ -289,13 +288,23 @@ class EndFootBand extends StatelessWidget {
   Widget _guestRow() {
     final mark = onMark ?? () {};
     return _row(
-      marked
-          ? _MarkedAgain(onTap: mark)
-          : PrimaryButton(
-              label: EndCopy.playAgain,
-              onPressed: mark,
-              size: ButtonSize.large,
-            ),
+      DoublePressOnce(
+        child: marked
+            ? PrimaryButton.on(
+                label: EndCopy.playAgain,
+                onPressed: mark,
+                size: ButtonSize.large,
+                roomForMark: true,
+                tries: TalkCopy.takeBack,
+              )
+            : PrimaryButton(
+                label: EndCopy.playAgain,
+                onPressed: mark,
+                size: ButtonSize.large,
+                roomForMark: true,
+                stays: true,
+              ),
+      ),
     );
   }
 
@@ -332,51 +341,6 @@ class EndFootBand extends StatelessWidget {
             .fold(0.0, math.max) +
         2 * Space.md +
         skin.parts.pinSize;
-  }
-}
-
-/// A guest's "Play again" once they have marked it: no longer the amber, the
-/// "Go again" stamp their card now wears, as wide and tall as the button. A
-/// tap clears the mark.
-class _MarkedAgain extends StatelessWidget {
-  const _MarkedAgain({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final type = ButtonSize.large.label(skin.typography);
-    return Semantics(
-      button: true,
-      toggled: true,
-      label: EndCopy.playAgain,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Pressable(
-        builder: (context, press, child) => PressSink(
-          press: press,
-          by: PressSink.dip,
-          child: PressFade(press: press, to: skin.dimmed, child: child),
-        ),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            height: ButtonSize.large.primaryHeight,
-            child: InkStamp(
-              label: EndCopy.againTag,
-              burst: false,
-              turn: 0,
-              plate: skin.parts.againStamp,
-              style: type,
-              inner: false,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
