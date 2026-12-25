@@ -12,6 +12,7 @@ class FakeLoop {
     this.offset,
     this.fadeIn,
     this.points,
+    this.tone,
   );
 
   final String path;
@@ -20,6 +21,7 @@ class FakeLoop {
   final double offset;
   final double fadeIn;
   final LoopPoints? points;
+  final Tone tone;
 
   /// The audio clock when `loop()` was called.
   double calledAt = 0;
@@ -36,6 +38,24 @@ class FakeLoop {
   /// Sounding at [now]: started, and not yet faded out to silence.
   bool soundingAt(double now) =>
       !hasEnded && now >= at - 1e-12 && (stopAt == null || now < stopAt!);
+}
+
+/// A sound played once as the fake saw it start.
+class FakeShot {
+  FakeShot(this.path, this.gain, this._ended);
+
+  final String path;
+  final double gain;
+
+  final void Function() _ended;
+  bool cut = false;
+  bool over = false;
+
+  /// It played out, or was cut (the page tells of both).
+  void ended() {
+    over = true;
+    _ended();
+  }
 }
 
 /// An [AudioBackend] that follows Web Audio's rules, with a clock the test
@@ -91,6 +111,13 @@ class FakeAudioBackend implements AudioBackend {
   /// inside an activation was on its way (they would sound late, together).
   final lateCues = <String>[];
   final loops = <FakeLoop>[];
+  final shots = <FakeShot>[];
+
+  /// The sounds started once and neither cut nor over.
+  List<String> get on => [
+    for (final shot in shots)
+      if (!shot.cut && !shot.over) shot.path,
+  ];
   final decodes = <String>[];
   final fetches = <String>[];
   final released = <String>[];
@@ -180,6 +207,9 @@ class FakeAudioBackend implements AudioBackend {
   /// The platform closes the context (a lost device, a crashed renderer).
   void close() {
     current = AudioState.closed;
+    for (final shot in shots) {
+      shot.over = true;
+    }
     for (final l in loops) {
       l.hasEnded = true;
     }
@@ -315,6 +345,26 @@ class FakeAudioBackend implements AudioBackend {
   }
 
   @override
+  Shot shoot(
+    Clip clip, {
+    required double gain,
+    required void Function() ended,
+  }) {
+    _maybeThrow();
+    final path = clip.native as String;
+    if (current != AudioState.running) lateCues.add(path);
+    final shot = FakeShot(path, gain, ended);
+    shots.add(shot);
+    return Shot(shot);
+  }
+
+  @override
+  void cut(Shot shot, double seconds) {
+    _maybeThrow();
+    (shot.native as FakeShot).cut = true;
+  }
+
+  @override
   Voice loop(
     Clip clip,
     ThemeVariant variant, {
@@ -322,6 +372,7 @@ class FakeAudioBackend implements AudioBackend {
     required double offset,
     required double fadeIn,
     LoopPoints? points,
+    Tone tone = Tone.open,
   }) {
     _maybeThrow();
     final l = FakeLoop(
@@ -331,6 +382,7 @@ class FakeAudioBackend implements AudioBackend {
       offset,
       fadeIn,
       points,
+      tone,
     );
     loops.add(l..calledAt = clock);
     return Voice(l, variant);

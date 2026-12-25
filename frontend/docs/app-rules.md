@@ -91,7 +91,8 @@ touch the thing its rule is about.
 
 - **The server decides: screens show what `/me/` says; `screenFor` is the one server-state to screen table; the only local inputs are `LocalSteps`.**
 - **Every fetch a screen depends on heals: retried with backoff or polled until its reason ends (`frontend/lib/core/healing/`; back online: `readOnReturn`).**
-- **No waits: nothing adds a wait, a minimum time or an assumed timer length; "Ready to vote" is never locked.**
+- **No waits but the table's settings (the extra night time is one): no added wait, minimum time or assumed timer
+  length; "Ready to vote" is never locked.**
 - **Names are never cut: they wrap or are set smaller (`FitWords`, `FitLine`), never an ellipsis.**
 - **A tap puts its button down at once; only what the server has says done:**
   draw `LiveGame.settledMe`, give the button `LiveGame.tapOf`.
@@ -99,8 +100,8 @@ touch the thing its rule is about.
   without an answer the same request goes again by itself until the server has it or its stage or turn is over (`TapSending`);
   the table's own (Leave, Play again, Start) do the same (`TableSendings`); Start and Play again for a minute at most;
   one choose a turn, however many copies.**
-  A taken choose's answer carries the results and `/me/` is re-read only
-  when a turn follows. A phone with nothing to choose sends no choose at all; its board has no button.
+  A taken choose's answer carries the results (the board opens one by itself, once), and `/me/` is re-read only
+  when a turn follows. A phone with nothing to choose sends none; its board has no button.
 - **Words: every player-facing string is in `frontend/lib/design_system/copy`, none in widgets; a spec names a copy class or key, never the words.**
   The library is `copy.dart`, one part file per screen's words (`vote_copy.dart`, `table_copy.dart`, ...);
   read them all on one page with `just copy-page` at the repo root; `just check` fails a key name that does not exist;
@@ -113,7 +114,8 @@ touch the thing its rule is about.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);
   **no `SkinId` checks in layout code**. One look, Shadow paper; a new look is a whole design, not a recolour.
-- **Secrets are held, not tapped (`HoldToReveal`, `HeldFace`); nothing vibrates on a card** (owner, 23 November 2026).
+- **Secrets cover themselves again: today by hold (`HoldToReveal`, `HeldFace`), on the painted board by tap or hold** (owner, 24 December 2026, #598);
+  **nothing vibrates on a card** (owner, 23 November 2026).
   Art for secrets is precached at start so a reveal fetches nothing.
   "My night" on 08 is held too, and shows on the board, from its top, only while held.
 - **Information a player asks for opens as a sheet from the bottom edge (`showSkinSheet`)**,

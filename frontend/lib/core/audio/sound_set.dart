@@ -28,6 +28,9 @@ enum ThemeVariant {
   /// The deal to the last night window (04 to 06).
   night,
 
+  /// The talk's first moments: the tune's light comes back, then it leaves.
+  dawn,
+
   /// The talk and the vote (08, 09).
   vote,
 
@@ -39,7 +42,7 @@ enum ThemeVariant {
 /// order of preference (`.ogg` before `.m4a`, say): the engine takes the
 /// first the platform can decode.
 final class SoundFile {
-  const SoundFile(this.paths, {this.loop});
+  const SoundFile(this.paths, {this.loop, this.tone = Tone.open});
 
   /// Asset paths as listed in `pubspec.yaml` (`assets/sounds/...`).
   final List<String> paths;
@@ -47,6 +50,30 @@ final class SoundFile {
   /// Where a theme variant loops, when it is not the whole file (an
   /// encoder's padding, an intro played once).
   final LoopPoints? loop;
+
+  /// How a theme variant sounds: several may be the same file, so what the
+  /// table has fetched and decoded serves the night too.
+  final Tone tone;
+}
+
+/// One way to play a file: what is let through, how loud, and how it comes
+/// and goes.
+final class Tone {
+  const Tone({this.lowPass, this.level = 1, this.turn, this.leave});
+
+  /// The file as it is.
+  static const open = Tone();
+
+  /// Only what lies under this many hertz (24 dB an octave); null: all.
+  final double? lowPass;
+
+  /// Its loudness beside the file's own (1).
+  final double level;
+
+  /// How long the variant before it takes to become this one, and how long
+  /// this one takes to go when no stage asks for a theme; null: the engine's.
+  final Duration? turn;
+  final Duration? leave;
 }
 
 /// The stretch of a file that repeats. From the WAV master's loop points in
@@ -66,18 +93,26 @@ final class LoopPoints {
 
 /// Every cue and theme variant of a look, by name (`Sounds.catalogue`).
 final class SoundSet {
-  const SoundSet({this.cues = const {}, this.theme = const {}});
+  const SoundSet({
+    this.cues = const {},
+    this.theme = const {},
+    this.board = const {},
+  });
 
   static const empty = SoundSet();
 
   final Map<Sfx, SoundFile> cues;
   final Map<ThemeVariant, SoundFile> theme;
 
-  bool get isEmpty => cues.isEmpty && theme.isEmpty;
+  /// The soundboard's (08), in its order.
+  final Map<Sfx, SoundFile> board;
+
+  bool get isEmpty => cues.isEmpty && theme.isEmpty && board.isEmpty;
 
   /// Every asset path named, for the bundle check.
   Iterable<String> get paths => [
-    for (final file in [...cues.values, ...theme.values]) ...file.paths,
+    for (final file in [...cues.values, ...theme.values, ...board.values])
+      ...file.paths,
   ];
 }
 

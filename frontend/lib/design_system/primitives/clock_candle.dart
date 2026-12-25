@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
+import 'asked_again.dart';
 
 /// The parts of the candle, the keys tests find them by.
 enum ClockCandlePart { slot, wax, flame }
@@ -195,18 +196,26 @@ class _Flame extends StatelessWidget {
 }
 
 /// One cut of the candle at [scale].
-Widget _cut(BuildContext context, CandleCut c, double scale, {Key? key}) =>
-    Image(
+Widget _cut(BuildContext context, CandleCut c, double scale, {Key? key}) {
+  final picture = context.skin.art.candleSprite(c);
+  final box = c.size * scale;
+  final image = picture.decodedFor(box, MediaQuery.devicePixelRatioOf(context));
+  return AskedAgain(
+    key: key,
+    picture.path,
+    builder: (key, lost) => Image(
       key: key,
-      image: context.skin.art
-          .candleSprite(c)
-          .decodedFor(c.size * scale, MediaQuery.devicePixelRatioOf(context)),
-      width: c.size.width * scale,
-      height: c.size.height * scale,
+      image: image,
+      width: box.width,
+      height: box.height,
       fit: BoxFit.fill,
       gaplessPlayback: true,
       excludeFromSemantics: true,
-    );
+      errorBuilder: (context, error, stack) =>
+          SizedBox.fromSize(size: box, child: lost(context, error, stack)),
+    ),
+  );
+}
 
 /// The picture above [bottom] only: the stick burns down into its foot,
 /// never below it.

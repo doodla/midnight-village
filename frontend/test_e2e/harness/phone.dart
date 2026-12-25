@@ -180,13 +180,13 @@ class Phone {
     for (final ready in [true, false, true]) {
       await tapButton(
         until: () =>
-            button.label ==
-            (ready
-                ? CommonCopy.progress.fill({
-                    'd': 1,
-                    'n': t.table.players.length,
-                  })
-                : TalkCopy.readyToVote),
+            button.label == TalkCopy.readyToVote &&
+            button.phase == (ready ? ButtonPhase.on : ButtonPhase.ready) &&
+            button.detail ==
+                CommonCopy.progress.fill({
+                  'd': ready ? 1 : 0,
+                  'n': t.table.players.length,
+                }),
       );
       await api(
         () => pollUntil(
@@ -264,7 +264,7 @@ class Phone {
   // ---------------------------------------------------------------------------
 
   bool shows<T extends Widget>() => find.byType(T).evaluate().isNotEmpty;
-  bool text(String t) => find.text(t).evaluate().isNotEmpty;
+  bool text(String t) => find.text(t, findRichText: true).evaluate().isNotEmpty;
 
   NightBoard get board => tester.widget<NightBoard>(find.byType(NightBoard));
   PrimaryButton get button =>

@@ -34,9 +34,9 @@ The rules this module keeps:
 * A phone with nothing to choose (its prompt's ``kind`` is ``none``) sends nothing:
   its prompt says ``chooses_left`` 0 from the start. Window 2 closes when every
   present phone WITH a choice has chosen, never before the minimum length, else at
-  the deadline; a sleeper is never waited for. Who taps is an accepted tell (first
-  time play spec, section 8). A choose from a sleeper is still taken (the same
-  answer as anyone's) and does nothing.
+  its end (``basics.stage_ends_at``); a sleeper is never waited for. Who taps is an
+  accepted tell (first time play spec, section 8). A choose from a sleeper is still
+  taken (the same answer as anyone's) and does nothing.
 * Every request names the stage it was aimed at (``protocol``): a request for a stage
   that is over is refused with ``WrongStageError`` under the Game lock and stores
   nothing.

@@ -13,7 +13,7 @@ what git is about to commit, however it was typed.
 - `pre-commit` (and `pre-merge-commit`, for a merge git commits by itself): the instruction links in the
   staged text, then the fast checks the commit's paths need; a join with main, only for files that
   differ from both sides.
-- `commit-msg`: the subject reads `type(scope): description`.
+- `commit-msg`: the subject reads `type(scope): verb what`, at most 65 characters (`tool/commit_msg.py`). `PR description` holds a pull request's title to the same.
 
 Which checks a path needs, what already passed and the 100 s stop: the comments of
 `.claude/hooks/lib/gate.sh`. A broken or missing `gate.sh` blocks every commit.
@@ -130,7 +130,7 @@ Every hook command starts from `$CLAUDE_PROJECT_DIR`: a session in `backend/` or
 The settings are the owner's, not a change's: a piece edits them only when that is its task.
 They run on the machine's own `python3` on purpose (0.03 s a call against 0.25 s through uv), so their code
 parses as Python 3.11 and every file they import as 3.12 (`test_guardrails.py`, `test_python_floor.py`).
-A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` block the call when they crash;
+A guard is a reminder, not a wall (GitHub is). `git_guard.py` and `runner.py` block the call when they crash (and `git_guard.py` when git does not answer in time);
 `poll_guard.py`, `builder_context.py` and `lead_state.py` let it go on.
 
 | Event | Script |

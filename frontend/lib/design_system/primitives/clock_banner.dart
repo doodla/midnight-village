@@ -11,10 +11,10 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
-import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
 import 'screen_lantern.dart';
+import 'title_words.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
 export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
@@ -45,14 +45,19 @@ class ClockBanner extends StatelessWidget {
     super.key,
     required this.title,
     required this.countdown,
+    this.titleHeard = false,
     this.semanticLabel,
   });
 
-  /// The screen's headline.
+  /// The screen's headline; a new one fades in where the old one was
+  /// ([TitleWords]).
   final String title;
 
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
+
+  /// A screen reader says the title as it comes, unasked.
+  final bool titleHeard;
 
   /// Read out instead of the number.
   final String? semanticLabel;
@@ -182,17 +187,11 @@ class ClockBanner extends StatelessWidget {
             spacing: Space.md,
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FitWords(
-                      title,
-                      maxLines: titleLines,
-                      noWidow: true,
-                      style: type.screenTitle.copyWith(color: ink),
-                    ),
-                  ),
+                child: TitleWords(
+                  title,
+                  heard: titleHeard,
+                  maxLines: titleLines,
+                  style: type.screenTitle.copyWith(color: ink),
                 ),
               ),
               SizedBox(

@@ -18,6 +18,7 @@ final _pages08 = <ScreenEntry>[
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,
     '-ready': pumpTalkReady,
+    '-ready-focused': pumpTalkReadyFocused,
     '-sending': _NoMain(
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay),
@@ -36,6 +37,8 @@ final _pages08 = <ScreenEntry>[
     '-8-roles': pumpTalkEightRoles,
     '-9': pumpTalkNine,
     '-10-long': pumpTalkTenLong,
+    '-10-long-sounds': pumpTalkSounds,
+    '-silenced': pumpTalkSilenced,
     '-ready-three-left': pumpTalkReadyThreeLeft,
     '-you-last': pumpTalkYouLast,
     '-nine-left': pumpTalkNineLeft,

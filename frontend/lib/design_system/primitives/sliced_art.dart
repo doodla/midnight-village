@@ -6,6 +6,7 @@ import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
+import 'asked_again.dart';
 import 'paper_grain.dart';
 import 'screen_lantern.dart';
 
@@ -35,18 +36,23 @@ class SlicedArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image(
-      image: imageOf(context.skin, art),
-      // Flutter reads a slice in the picture's logical pixels (its pixels over
-      // the scale), so the ends stay `pixelsPerPoint` pixels to the point.
-      centerSlice: art.inPoints(slice),
-      width: size?.width,
-      height: size?.height,
-      fit: BoxFit.fill,
-      filterQuality: FilterQuality.medium,
-      excludeFromSemantics: true,
-      gaplessPlayback: true,
-      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    return AskedAgain(
+      context.skin.art.end.piece(art.piece).path,
+      builder: (key, lost) => Image(
+        key: key,
+        image: imageOf(context.skin, art),
+        // Flutter reads a slice in the picture's logical pixels (its pixels over
+        // the scale), so the ends stay `pixelsPerPoint` pixels to the point.
+        centerSlice: art.inPoints(slice),
+        width: size?.width,
+        height: size?.height,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stack) =>
+            SizedBox.shrink(child: lost(context, error, stack)),
+      ),
     );
   }
 }
