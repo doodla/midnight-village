@@ -169,12 +169,12 @@ class ButtonLabel extends StatelessWidget {
       math.min(_mostHung, ButtonWords.markOf(context, style)),
       ButtonWords._lineOf(context, style),
     );
-    final set = SetWords.of(
+    final words = SetWords.of(
       context,
       text,
       DefaultTextStyle.of(context).style.merge(style),
     );
-    final free = ((room - set.width) / 2).floorToDouble() - Space.xs;
+    final free = ((room - words.width) / 2).floorToDouble() - Space.xs;
     return (free < _leastHung ? hung : math.min(hung, free)) + Space.xs;
   }
 
