@@ -1,0 +1,48 @@
+feat(tool): call a piece ready only on GitHub's green
+
+Tools and working rules only: nothing in the app or the server changes. Two rounds of tool work that touch the same files, joined once after #681 (a draft runs only the fast checks) so that nobody joins them by hand twice.
+
+**Why.** READY used to mean that the tests picked on our own machine had passed. Of the last 20 changes players feel, 8 then went red on GitHub and stood open about an hour longer than the others. And every test ran twice, here and there.
+
+**How a piece goes now.** Push once; `just handover <file> --draft <words>` opens the draft once the fast checks passed and draws the pictures; one reading and one play side by side; mend everything in one push; mark it ready; GitHub's full round; green; merge.
+
+## The parts, and how each is taken out again
+
+**1. READY is GitHub's green.** `just handover` runs what only this machine can (pictures beside main, tap and hold). On a draft it ends with "#N is a draft: read it, then mark it ready". On a ready pull request it waits, and says READY only when every required check is green on exactly that commit. It takes READY back when a check turned red since, the pull request was closed or made a draft again, or main clashes.
+- *Mark:* 8 of 20 went red after READY; 3 or fewer of the next 20, or it is looked at again.
+- *Out:* `tool/handover_github.py`, `handover.py`, `handover_file.py` and `job_run.py` go back to main's version together, with their tests (`test_handover_github.py`, `test_handover_ready.py`).
+
+**2. Fewer tests here, the same at GitHub.** `just piece-check` runs the server tests nearest the change, the quick privacy tests whenever the game's code changed, and the tests that read the whole app for any change of its code (they would have caught a red test of #536, #567, #606 and #614). A piece that touched eight shared test files: 21 minutes before, 9 now. The whole server suite and the viewers' long privacy games run on GitHub for every pull request, drafts too. A test holds word for word what starts them, how they are played, and that the merge demands them.
+- *Out:* `tool/app_tests.py` and `tool/piece_check.py` with `test_piece_check.py`. `ThePrivacyGames` in `test_workflows.py` stays either way.
+
+**3. Clashes are named early.** `just handover` and `just brief` name every open pull request and every branch of the last day this one cannot be joined with, and in which files. About 2 seconds, never more than 10; it stops nothing. What could not be compared is said.
+- *Mark:* 11 of 60 merged pieces clashed at the merge. More than 7 of the next 60, and it goes, with its lines. Counted from @DAY@, first piece @FIRST@.
+- *Out:* `tool/clashes.py`, `test_clashes.py`, and its calls in `handover.py` and `brief.py`.
+
+**4. A reviewer can play a branch.** `just phones up <branch>`: a server of its own, several real browser phones and bots at one table. `just phones down` stops only what it started.
+- *Out:* `tool/phones/`, `test_phones.py`, the recipe in `justfile`, one line in `frontend-code-reviewer.md`.
+
+**5. Shorter waits.** A command that waits for a job answers after 200 seconds instead of 270, one call lasts at most 230 instead of 300: a helper that waited five minutes had to read its whole conversation again.
+- *Mark:* not halved after a day, and it goes. *Out:* the numbers in `tool/foreground.py`.
+
+**6. A second try at a commit is short.** When the commit check's 90 seconds ran out, the next try runs only the test files not yet passed on exactly the same content: about 30 seconds instead of 97. A red test, a skipped one, and one that reads anything changed since always run again. GitHub always runs all.
+- *Out:* `tool/guardrail_run.py` with `test_guardrail_run.py`.
+
+**7. Filming a whole evening.** The step that holds the night card is judged by what the screen shows, no longer by a message the card now sends by itself. Tried in one whole filmed game (Drunk, full speed), which stopped at this step before.
+- *Out:* `BY_ITSELF` in `tool/phone_frames/checks.py`.
+
+**8. Small ones.** A checkout behind main with nothing of its own in it moves forward by itself at the start (`session-start.sh`). An app test started without its setting stops with one sentence instead of 17 misleading failures (`flutter_test_config.dart`). Every setting that chooses which server tests run is compared as written: one word there could have made them all only list themselves while the check stayed green (`TheServersTestsRun` in `test_workflows.py`). The rules in `CLAUDE.md`, `docs/dev/running-the-work.md` and the builders' files say the order above.
+
+## Checked
+Each new protection was broken once on purpose, and a test went red every time. Fresh reviews read each round and the join; what blocked is mended and has a test. The clash check was compared with a plain join of all 119 pieces then under way: no false clash.
+
+## What could go wrong
+- More red server tests may show first on GitHub instead of on the builder's machine: the mark of part 1 counts them.
+- Without an answer from GitHub nothing is READY. It says so after three minutes; the same command asks again.
+- The commit check could leave out a test that depends on something its memory does not know, such as a program installed since. It forgets after an hour, and GitHub runs every test.
+- A clash stays unsaid when the other piece also clashes with main in that same file. With more than 100 open pull requests only the newest 100 are compared, and it says so. In a fresh copy the first fetch can take longer than 10 seconds: "not compared", and it says so.
+- Test phones take much of a machine: other checks beside them run slower.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01Gu8f2kU67Uc1mkQLYovLj8
