@@ -11,7 +11,7 @@ the spec and the owner's words, its files, tests and who else is in them. A scre
 `just brief 09`; anything else: `just brief server`, `design-system`, `copy`, `tool`, ...
 (`just brief` lists them). Read what it prints and the files it names, not whole folders.
 **Finished** is GitHub green on your commit, one fresh reading and, if players feel it, one play (`just phones`), all
-three side by side from the first push. `just handover <file>` draws the pictures they look at; nothing waits for it.
+three side by side. `just handover <file>` draws the pictures they look at; nothing waits for it.
 
 ## Core principles (all code)
 
