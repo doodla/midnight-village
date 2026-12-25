@@ -11,6 +11,8 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
     show RenderRevealPaint;
 
+import 'tree_look.dart';
+
 // Nothing that is on the screen moves unless it is the thing being touched
 // (the owner, 28 November 2026, on 01 in Chrome on a Pixel: "when I tap, the
 // name field also drops" and "things jump when the page loads and settles").
@@ -67,7 +69,7 @@ Map<RenderBox, String> _landmarks(WidgetTester tester) {
 }
 
 bool _paper(RenderBox r) =>
-    (r.debugCreator! as DebugCreator).element.widget.runtimeType.toString() ==
+    widgetName((r.debugCreator! as DebugCreator).element.widget) ==
     'TiltedPaper';
 
 /// The landmarks' names, by render object.
@@ -436,7 +438,7 @@ bool _isPage(Rect rect, Rect screen) =>
 String partOf(Element detector) {
   final names = <String>[];
   detector.visitAncestorElements((e) {
-    final type = '${e.widget.runtimeType}';
+    final type = widgetName(e.widget);
     if (!type.startsWith('_') && !_plumbing.contains(type)) names.add(type);
     return names.length < 3;
   });

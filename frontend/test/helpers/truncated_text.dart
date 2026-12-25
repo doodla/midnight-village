@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/features/game/presentation/end/end_reveal.dart'
     show RenderRevealPaint;
 
+import 'tree_look.dart';
+
 // No text a player sees is drawn cut short: a name, a heading or a button's
 // words are set smaller or wrap between words, never end in "...", fade out,
 // stop at a line limit or lose glyphs to a box round them. Checked on what is
@@ -42,7 +44,7 @@ List<String> truncatedText(WidgetTester tester) {
 bool isUnseen(Element element, RenderObject paragraph) {
   var behind = false;
   element.visitAncestorElements((ancestor) {
-    behind = ancestor.widget.runtimeType.toString() == 'BehindScrim';
+    behind = widgetName(ancestor.widget) == 'BehindScrim';
     return !behind;
   });
   if (behind) return true;

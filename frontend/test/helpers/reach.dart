@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/primitives/until_touched.dart';
 
 import '../screen_cases/reach_not_yet.dart';
 import 'settled_parts.dart';
+import 'tree_look.dart';
 
 // The sweep's reach rule: everything a finger can tap or hold on the screen
 // is at least 48 by 48 where the finger lands, and a screen reader can say it
@@ -154,7 +155,7 @@ String? _nearest(
   String? found;
   var mine = true;
   void ask(Element e) {
-    final name = '${e.widget.runtimeType}';
+    final name = widgetName(e.widget);
     if (pieces.contains(name)) found = name;
   }
 
