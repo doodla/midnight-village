@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import random
+from collections import Counter
 from typing import Any
 
 import pytest
@@ -178,9 +179,27 @@ class TestTheTablesNumber:
 
 
 class TestWhichSets:
-    def test_the_automatic_deck_is_the_servers_own(self) -> None:
+    def test_the_automatic_deck_follows_an_open_table_by_itself(self) -> None:
         settings = {**own({**CORE, "Villager": 3}), "deck": "auto"}
         assert offer_for(settings, 4) is None
+
+    @pytest.mark.parametrize("chip", DECK_CHIPS)
+    @pytest.mark.parametrize("seats", SIZES)
+    def test_the_automatic_deck_for_fewer_shows_what_goes(
+        self, chip: str, seats: int
+    ) -> None:
+        settings = {"deck": "auto", "deck_chip": chip, "seats": seats}
+        for here in range(1, 11):
+            offer = offer_for(settings, here)
+            if not 3 <= here < seats:
+                assert offer is None
+                continue
+            assert offer is not None and offer["out"]
+            cards = Counter(DECK_TABLE[seats, chip])
+            cards.subtract(offer["out"])
+            cards.update(offer["in"])
+            assert +cards == Counter(DECK_TABLE[here, chip])
+            assert with_offer(settings, offer) == {"seats": here}
 
     def test_a_table_that_names_no_deck_has_its_own_set(self) -> None:
         assert offer_for({"roles": {**CORE, "Villager": 3}}, 4) == out({"Villager": 1})

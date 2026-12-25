@@ -156,15 +156,17 @@ def bump_rev(lobby: Lobby) -> int:
     return lobby.rev
 
 
-def set_in_game(lobby: Lobby) -> None:
+def set_in_game(lobby: Lobby, settings: dict[str, Any]) -> None:
     """The deal's one write of the lobby: in a game now, and ``rev`` raised by one as
     ``bump_rev`` raises it, without reading the row again: a deal builds no body.
+    ``settings``: the table's from now on, with what the game notes of the deal.
 
     The caller read ``lobby`` under the row lock it still holds, so the number it
     has is the newest one."""
     lobby.status = Lobby.Status.IN_GAME
+    lobby.settings = settings
     lobby.rev += 1
-    lobby.save(update_fields=["status", "rev", "updated_at"])
+    lobby.save(update_fields=["status", "settings", "rev", "updated_at"])
 
 
 def told_body(lobby: Lobby) -> dict[str, Any]:

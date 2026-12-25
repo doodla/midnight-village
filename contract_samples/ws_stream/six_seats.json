@@ -1698,6 +1698,16 @@
           "max_players": 10,
           "settings": {
             "deck": "custom",
+            "dealt": {
+              "Seer": 1,
+              "Drunk": 1,
+              "Minion": 1,
+              "Robber": 1,
+              "Villager": 1,
+              "Werewolf": 2,
+              "Insomniac": 1,
+              "Troublemaker": 1
+            },
             "roles": {
               "Seer": 1,
               "Drunk": 1,

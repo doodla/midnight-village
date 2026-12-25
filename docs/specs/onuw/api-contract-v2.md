@@ -60,12 +60,14 @@ commit.
   requests a phone sends.
 - **Settings** are merged per key and only the keys given are validated, so a stored value nobody touches never
   blocks a change. A deck being built is stored card by card; `deal` reports whether it fits.
-- **The cards the game offers (`deal.offer`).** While the table waits with an own set that does not fit: `{"seats",
+- **The cards the game offers (`deal.offer`).** While the table waits with a set that does not fit: `{"seats",
   "out", "in"}`, the cards to take out or put in so that the deal is accepted, else null (also when no exact choice
   exists, or the set already fits who is here). It is for the table's number, or who is here at an open table; when fewer are here than the number but
-  enough to play, for them, and `seats` is that count. It never takes a Werewolf, nor one Mason alone, and special cards the
+  enough to play, for them, and `seats` is that count. The automatic deck has one only then, and stays automatic. It never takes a Werewolf, nor one Mason alone, and special cards the
   host put in one by one after the others (the server notes them in `settings.by_hand`; a phone never sends it). The order:
   `backend/apps/onuw/engine/offer.py`.
+- **The cards dealt last (`settings.dealt`).** The server's note of each deal; a phone never sends it. The app says from it
+  which cards are missing now.
 - **Using the offer.** `POST /lobbies/<code>/use-offer/`, `{"offer", "asked"}`, the offer as it was shown (the app always
   sends `asked`), host-only: all of it is applied if the game still offers the same, a copy of a used tap changes
   nothing, and it answers the lobby body.

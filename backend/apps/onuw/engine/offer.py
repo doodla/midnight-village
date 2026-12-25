@@ -1,5 +1,5 @@
 """
-The cards the game offers to take out of an own set, or to put in, when it no longer
+The cards the game offers to take out of a set, or to put in, when it no longer
 fits the players: ``{"seats": 4 | None, "out": {role: count}, "in": {role: count}}``.
 
 NO Django imports allowed in this module. This is pure game logic.
@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from .decks import auto_deck
 from .roles import ROLE_REGISTRY
 from .validation import (
     MIN_SEATS,
@@ -117,12 +118,15 @@ def offer_for(
     settings: dict[str, Any], here: int, *, allow_untimed: bool = True
 ) -> dict[str, Any] | None:
     """The offer for a table with ``settings`` (as the deal reads them) and ``here``
-    players, or None: the automatic deck, a set that fits, no exact choice, or a result
-    the deal would refuse.
+    players, or None: a set that fits, no exact choice, or a result the deal would
+    refuse. The automatic deck follows by itself, but fewer here than its number are
+    shown what goes and comes first.
 
     With fewer here than the table is set for, but enough to play, it is for who is here
     and ``seats`` says so. Else it is for the table's number, or who is at an open one."""
-    if settings.get("deck") == "auto" or not isinstance(settings.get("roles"), dict):
+    if settings.get("deck") == "auto":
+        return _automatic(settings, here, allow_untimed)
+    if not isinstance(settings.get("roles"), dict):
         return None
     if not all(map(is_card_count, stored_counts(settings["roles"]).values())):
         return None
@@ -151,9 +155,25 @@ def offer_for(
     return offer
 
 
+def _automatic(
+    settings: dict[str, Any], here: int, allow_untimed: bool
+) -> dict[str, Any] | None:
+    set_for = seats_of(settings)
+    if set_for is None or not MIN_SEATS <= here < set_for:
+        return None
+    chip = settings.get("deck_chip")
+    now, then = (Counter(auto_deck(size, chip)) for size in (set_for, here))
+    after = {**settings, "seats": here}
+    if now == then or validate_onuw_settings(after, here, allow_untimed=allow_untimed):
+        return None
+    return {"seats": here, "out": dict(now - then), "in": dict(then - now)}
+
+
 def with_offer(settings: dict[str, Any], offer: dict[str, Any]) -> dict[str, Any]:
-    """The settings keys ``offer`` changes, with their new values: ``roles``, and
-    ``seats`` when it names a number."""
+    """The settings keys ``offer`` changes, with their new values: ``roles`` of an own
+    set, and ``seats`` when it names a number."""
+    if settings.get("deck") == "auto":
+        return {"seats": offer["seats"]}
     roles = stored_counts(settings["roles"])
     for role, count in offer["out"].items():
         roles[role] -= count
