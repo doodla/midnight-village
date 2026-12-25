@@ -4,11 +4,15 @@ on main with the change staged, in a throwaway worktree that is always taken awa
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tool"))
 import joined_try
@@ -71,6 +75,60 @@ class Tries(unittest.TestCase):
         self.assertIn(
             "ended with 3", joined_try.what_breaks(self.root, self.base, merged)
         )
+
+    def gate(self, script: str) -> None:
+        """Another gate, on main and in the change alike."""
+        (self.root / joined_try.GATE).write_text(f"#!/bin/sh\n{script}\n")
+        self.base = self.commit(has="reachOf")
+
+    def test_running_out_of_time_is_no_fault_of_the_change(self):
+        self.gate('echo "guardrails: TOO SLOW: 18 not started"; exit 2')
+        with self.assertRaises(joined_try.NotJudged):
+            joined_try.what_breaks(self.root, self.base, self.commit(uses="x"))
+
+    def test_the_gate_judges_with_nothing_of_the_callers_own_commit(self):
+        self.gate('env | grep -E "^(GATE|GIT)_"; git diff --cached --name-only; exit 2')
+        merged = self.commit(uses="x")
+        (self.root / "mine.txt").write_text("mine\n")
+        self.sh("add", "mine.txt")
+        inherited = {
+            "GIT_DIR": str(self.root / ".git"),
+            "GIT_INDEX_FILE": str(self.root / ".git/index"),
+            "GATE_BLOCK_TIMEOUT": "5",
+            "GATE_MERGING": "1",
+        }
+        with mock.patch.dict(os.environ, inherited):
+            said = joined_try.what_breaks(self.root, self.base, merged)
+        self.assertNotIn("GATE_MERGING", said)
+        self.assertNotIn("GATE_BLOCK_TIMEOUT=5\n", said)
+        self.assertEqual(said.splitlines()[-1], "uses.txt")
+        self.assertEqual(self.sh("diff", "--cached", "--name-only"), "mine.txt")
+
+    def test_a_long_log_does_not_hide_which_check_refused(self):
+        self.gate('echo "BLOCKED: frontend checks"; seq 100; exit 2')
+        said = joined_try.what_breaks(self.root, self.base, self.commit(uses="x"))
+        self.assertIn("BLOCKED: frontend checks", said)
+
+    def test_a_stopped_run_leaves_nothing_behind(self):
+        alive = self.root / "alive"
+        self.gate(f'echo $$ > "{alive}"; sleep 60')
+        merged, ask = self.commit(uses="x"), "import joined_try, pathlib, sys;"
+        ask += "joined_try.what_breaks(pathlib.Path(sys.argv[1]), *sys.argv[2:])"
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            alive.unlink(missing_ok=True)
+            run = subprocess.Popen(
+                [sys.executable, "-c", ask, str(self.root), self.base, merged],
+                env=os.environ | {"PYTHONPATH": str(Path(joined_try.__file__).parent)},
+            )
+            until = time.monotonic() + 20
+            while not (alive.exists() and alive.read_text()):
+                self.assertLess(time.monotonic(), until, "the gate never began")
+                time.sleep(0.02)
+            run.send_signal(number)
+            self.assertEqual(run.wait(timeout=20), 128 + number)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(alive.read_text()), 0)
+            self.assertEqual(len(self.sh("worktree", "list").splitlines()), 1)
 
 
 if __name__ == "__main__":

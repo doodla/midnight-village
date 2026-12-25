@@ -385,21 +385,32 @@ def is_checked(
 
 
 def try_on_main(proved: Proof, pull: dict, merged: str, say) -> None:
-    """One change nobody tried together with all of main: the quick checks, joined, first."""
+    """One change nobody tried together with all of main: the quick checks, joined, first.
+    A way back does not wait for them, and a main that fails them by itself stops nobody:
+    the change may be half of its mend."""
     if checked_by_itself(proved, pull, merged) or is_way_back(proved, [pull]):
         return
-    number, before = pull["number"], tree(MAIN)
-    say(f"#{number} was checked before main moved: the quick checks on both together.")
-    if broken := joined_try.what_breaks(promote_live.ROOT, MAIN, merged):
+    number, again = pull["number"], f"just release --merge {pull['number']}"
+    say(f"#{number}: the quick checks on it together with main as it is now.")
+    try:
+        broken = joined_try.what_breaks(promote_live.ROOT, f"{merged}^", merged)
+        # the other way round: the same checks, on main as it is
+        red = broken and joined_try.what_breaks(promote_live.ROOT, merged, f"{merged}^")
+    except joined_try.NotJudged as late:
+        raise Refused(
+            f"the quick checks ran out of time: nothing is known against #{number}, and"
+            f" nothing was merged. Again when this machine is quieter: {again}\n{late}"
+        ) from late
+    if broken and not red:
         raise Refused(
             f"#{number} breaks main as it is now; nothing was merged. Join main into it,"
             f" mend it and push. The checks said:\n{broken}"
         )
+    if red:
+        say(f"main fails these checks without #{number} too, so it goes on:\n{red}")
     git("fetch", "-q", "origin", MAIN.split("/", 1)[1])
-    if tree(MAIN) != before:
-        raise Refused(
-            f"main moved during the quick checks: just release --merge {number}"
-        )
+    if tree(MAIN) != tree(f"{merged}^"):
+        raise Refused(f"main moved during the quick checks: {again}")
 
 
 def finish(numbers: list[str], say=print) -> None:

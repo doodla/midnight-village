@@ -39,12 +39,13 @@ class Groups(ReleaseRepo):
         breaks = mock.patch.object(joined_try, "what_breaks", self.quick_checks)
         breaks.start()
         self.addCleanup(breaks.stop)
-        self.broken = ""
+        self.broken = self.main_red = ""
 
     def quick_checks(self, repo: Path, main: str, merged: str) -> str:
-        """The gate's place: test_joined_try.py runs the real one."""
+        """The gate's place (test_joined_try.py has the real calls). `broken` is said of the
+        change on main, `main_red` of main by itself, which is asked the other way round."""
         self.tried.append(merged)
-        return self.broken
+        return self.main_red if merged.endswith("^") else self.broken
 
     def branches(self) -> dict[str, str]:
         lines = self.sh("ls-remote", "origin", "refs/heads/release/*").splitlines()
@@ -127,7 +128,44 @@ class Groups(ReleaseRepo):
         self.broken = ""
         release.finish(["1"], say=self.said.append)
         self.assertEqual(self.github.pulls[1]["state"], "closed")
-        self.assertEqual(len(self.tried), 2)
+        self.assertNotIn("without #1 too", " ".join(self.said))
+
+    def test_a_main_that_is_red_itself_does_not_stop_its_mend(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = self.main_red = "the other fault"
+        release.finish(["1"], say=self.said.append)
+        self.assertIn("without #1 too", " ".join(self.said))
+        self.assertEqual(self.github.pulls[1]["state"], "closed")
+
+    def test_checks_that_ran_out_of_time_blame_nobody(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        late = mock.Mock(side_effect=joined_try.NotJudged("TOO SLOW"))
+        with mock.patch.object(joined_try, "what_breaks", late):
+            self.refuses("nothing is known against #1", "1", step=release.finish)
+
+    def test_a_main_that_moved_just_before_the_quick_checks_is_seen(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        other, checked = self.pull(9, {"docs/y.md": "1\n"}), release.is_checked
+
+        def then_moves(*args):
+            answer = checked(*args)
+            self.squash(other)
+            self.sh("fetch", "-q", "origin", at=self.seen)
+            return answer
+
+        with (
+            mock.patch.object(release, "is_checked", then_moves),
+            self.assertRaises(release.Refused) as raised,
+        ):
+            release.finish(["1"], say=self.said.append)
+        self.assertIn("main moved", str(raised.exception))
+        self.assertEqual(self.github.pulls[1]["state"], "open")
 
     def test_what_was_checked_with_all_of_main_is_not_tried_again(self):
         self.pull(1, {"tool/x.py": "1\n"})
