@@ -187,14 +187,15 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   /// edge and the rough of two papers, so it never touches a name.
   static const _actionGap = Space.md;
 
-  /// How far the held card comes down: to the button, and into its room (its
-  /// two lines), the tags' and the margin under them where the room above is
-  /// too low to read a role in; as clear of the screen's edge as a face over
-  /// the night board.
+  /// How far the held card comes down: over the button's top edge, which is
+  /// out of sight then, and into its room (its two lines), the tags' and the
+  /// margin under them where the room above is too low to read a role in; as
+  /// clear of the screen's edge as a face over the night board.
   double _reach(BuildContext context, GameMe me, BoxConstraints room) {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
-    if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
+    const overEdge = toButton + Space.xs;
+    if (lacks <= overEdge || !WaitingTags.shows(me)) return overEdge;
     final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
     final type = context.skin.typography;
     final button = [

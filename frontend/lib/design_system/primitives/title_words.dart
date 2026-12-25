@@ -20,7 +20,8 @@ class TitleWords extends StatefulWidget {
 
   final String title;
 
-  /// A screen reader says it as it comes too, unasked, not only a change of it.
+  /// It cannot wait (the night's clock is at 0): it comes and goes at once, no
+  /// fade, and a screen reader says it as it comes, unasked.
   final bool heard;
   final TextStyle style;
   final int maxLines;
@@ -51,6 +52,11 @@ class _TitleWordsState extends State<TitleWords>
     super.didUpdateWidget(old);
     if (old.title == widget.title) return;
     _told = true;
+    if (widget.heard || old.heard) {
+      _old = null;
+      _change.value = 1;
+      return;
+    }
     _old = old.title;
     _change
       ..duration = Motion.within(context, Motion.quick)
