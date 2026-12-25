@@ -130,8 +130,8 @@ The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may
 In the digital implementation, a card tapped but not confirmed **counts** when the window closes, as if confirmed.
 A player times out only with no complete choice tapped: an optional action is then skipped,
 and a mandatory one the server carries out, so the card game's rule still holds:
-the **Drunk** (and a Doppelganger who copied the Drunk) who runs out of time, or whose phone has been gone past the grace period, **still swaps**, with a center
-card the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
+the **Drunk** (and a Doppelganger who copied the Drunk) who tapped no center card, phone gone or not, **still swaps**, with one
+the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
 
 **Drunk on timeout.** The center card is chosen by a dedicated RNG seeded from the game seed, the fixed label `drunk-timeout` and the player's id
 (so it does not depend on timing or on anything else that happened, and a replay reproduces it).

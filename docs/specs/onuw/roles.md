@@ -338,7 +338,7 @@ The Doppelganger's physical card stays as "Doppelganger" in front of them. The c
 
 **Special rules:**
 - Always acts first (Wave 1)
-- The look is **mandatory**: out of time, gone past grace, or picking no other player, she is given a seeded look by the server
+- The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
   (`night-phase.md`); a follow-up then times out as its role does
 - Team changes immediately upon copying
 - For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes
