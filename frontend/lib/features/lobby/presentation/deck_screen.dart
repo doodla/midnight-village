@@ -30,6 +30,7 @@ import '../../game/presentation/table_screen.dart' show localStepsProvider;
 import '../domain/lobby_state.dart';
 import '../domain/role_config.dart';
 import 'lobby_notifier.dart';
+import 'notes_line.dart';
 import 'seats_line.dart';
 import 'where_am_i_provider.dart';
 import '../../../design_system/primitives/dots.dart';
