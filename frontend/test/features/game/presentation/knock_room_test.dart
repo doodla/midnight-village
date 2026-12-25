@@ -4,6 +4,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -78,6 +79,9 @@ void main() {
             clear++;
           }
           expect(clear, greaterThanOrEqualTo(12));
+          // Nor on the button under it, which may be the change of a vote.
+          final button = tester.getRect(find.byType(PrimaryButton));
+          expect(button.top - tag.bottom, greaterThanOrEqualTo(12));
         });
       }
     }

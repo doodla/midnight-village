@@ -66,7 +66,7 @@ class SquareFoot extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: gap,
+            spacing: over == null ? gap : _apart,
             children: [
               for (final line in [?notice, ?over])
                 Padding(

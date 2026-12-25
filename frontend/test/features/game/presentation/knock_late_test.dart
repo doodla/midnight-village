@@ -73,10 +73,14 @@ void main() {
       testWidgets(
         '$phone: a knock $after ms after the vote came picks nobody',
         (tester) async {
-          final (s, at) = await waiting(tester, size);
+          final (s, _) = await waiting(tester, size);
+          // Its middle may lie between two rows of the vote.
+          final tag = tester.getRect(name).deflate(3);
           await theVote(tester, s);
           await tester.pump(_ms * after);
-          await pressAtLikeAFinger(tester, at);
+          for (final at in [tag.center, tag.topCenter, tag.bottomCenter]) {
+            await (await tester.startGesture(at)).up();
+          }
           await tester.pump(_ms * 100);
           expect(s.posts('/vote/'), 0);
           await s.close(tester);
