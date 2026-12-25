@@ -70,8 +70,16 @@ class FootGuard with WidgetsBindingObserver {
 
   Stopwatch? _acted;
   Stopwatch? _lifted;
+
+  /// Since the first frame of the change, and since the first that shows the
+  /// arriving foot.
+  Stopwatch? _began;
   Stopwatch? _seen;
   Duration? _sleeps;
+
+  /// The change is the player's own tap, soon answered: it sleeps out the
+  /// double tap from the change on, however late the foot stands.
+  var _own = false;
 
   /// The first frame that shows the arriving screen, and how long after it was
   /// built the phone had it on the glass; null, it was not told of it yet.
@@ -83,8 +91,9 @@ class FootGuard with WidgetsBindingObserver {
   @visibleForTesting
   static var drawsBehind = kIsWeb;
 
-  /// Longer than this no browser is waited for, though it told of others.
-  static const _noWord = Duration(seconds: 2);
+  /// Longer than this no browser is waited for, though it told of others. (A
+  /// slow one has taken 2.2 s.)
+  static const _noWord = Duration(seconds: 4);
 
   /// The word of a browser that keeps up is here by then: it tells of its
   /// pictures ten times a second.
@@ -126,7 +135,9 @@ class FootGuard with WidgetsBindingObserver {
   /// A new screen is being built, the last one still on the screen.
   /// [byHand]: the player changed it on this phone, or never does (the end of
   /// a stage, however soon after their own tap); null: their last tap may have.
-  void arrive({required bool? byHand}) {
+  /// [footStands]: whether its foot is up yet, asked after each frame. A slow
+  /// phone may show the old one half a second into a change that swaps them.
+  void arrive({required bool? byHand, required ValueGetter<bool> footStands}) {
     // No button here to press by mistake; a half second still running is not
     // cut short by the screen between two that have one.
     if (feet.isEmpty) {
@@ -150,8 +161,9 @@ class FootGuard with WidgetsBindingObserver {
     _seen = null;
     _frame = null;
     _glass = null;
-    final own = byHand ?? (acted != null && acted < _answers);
-    _sleeps = switch (own) {
+    _began = null;
+    _own = byHand ?? (acted != null && acted < _answers);
+    _sleeps = switch (_own) {
       false => Motion.footWakes,
       true when lifted != null && lifted < kDoubleTapTimeout =>
         kDoubleTapTimeout - lifted,
@@ -161,14 +173,20 @@ class FootGuard with WidgetsBindingObserver {
     // However long its first frames take to draw, its time starts after them.
     // In motion the first still shows the last screen alone.
     final binding = SchedulerBinding.instance;
-    binding.addPostFrameCallback((_) {
-      if (!binding.hasScheduledFrame) return _shown(arrival);
-      binding.addPostFrameCallback((_) => _shown(arrival));
+    void drawn(Duration _) {
+      if (arrival != _arrivals) return;
+      _began ??= _start();
+      footStands() ? _shown() : binding.addPostFrameCallback(drawn);
+    }
+
+    binding.addPostFrameCallback((now) {
+      binding.hasScheduledFrame
+          ? binding.addPostFrameCallback(drawn)
+          : drawn(now);
     });
   }
 
-  void _shown(int arrival) {
-    if (arrival != _arrivals) return;
+  void _shown() {
     _seen = _start();
     _frame = PlatformDispatcher.instance.frameData.frameNumber;
     if (drawsBehind) _askForWord();
@@ -210,10 +228,17 @@ class FootGuard with WidgetsBindingObserver {
     // What counts is when the finger landed on a picture that was there.
     final landed = seen.elapsed - _Fingers.late;
     final glass = _glass;
-    if (glass == null && drawsBehind && tells && landed < _noWord) {
-      // After the player's own tap a browser that keeps up is not waited for.
-      return landed < sleeps || landed >= _soon || sleeps == Motion.footWakes;
+    if (_own) {
+      if (_began!.elapsed - _Fingers.late < sleeps) return true;
+      if (glass != null) {
+        // Answered soon and seen late is a long wait to the player too.
+        final again = glass > _answers ? Motion.footWakes : Duration.zero;
+        return landed < glass + again;
+      }
+      // A browser that keeps up is not waited for.
+      return drawsBehind && tells && landed >= _soon && landed < _noWord;
     }
+    if (glass == null && drawsBehind && tells) return landed < _noWord;
     return landed - (glass ?? Duration.zero) < sleeps;
   }
 

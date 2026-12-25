@@ -240,6 +240,10 @@ void main() {
       testWidgets('$name: a press half a second after the change is that '
           'button\'s', (tester) async {
         final table = await _changed(tester, change: change, still: still);
+        if (change == TableChanges.playAgain && !still) {
+          // Its foot stands up only once the last one is down.
+          await tester.pump(Motion.homeFoot + Motion.homeFootFor);
+        }
         await tester.pump(Motion.footWakes);
         await table.press(tester.getCenter(table.button));
         expect(table.presses, ['next']);
@@ -247,6 +251,23 @@ void main() {
       });
     }
   }
+
+  testWidgets('a slow phone whose first picture still has the last foot: the '
+      'half second starts at the one with the new foot', (tester) async {
+    final table = await _changed(tester, change: TableChanges.playAgain);
+    await tester.pump(_ms * 100);
+    await tester.pump(_ms * 520);
+    final button = tester.getCenter(table.button);
+    await tester.pump(_ms * 200);
+    await table.press(button);
+    expect(table.presses, isEmpty);
+    await tester.pump(_ms * 180);
+    await table.press(button);
+    expect(table.presses, isEmpty);
+    await tester.pump(_ms * 100);
+    await table.press(button);
+    expect(table.presses, ['next']);
+  });
 
   testWidgets('a press let go is not the first half of a double tap', (
     tester,
@@ -421,7 +442,7 @@ void main() {
         false,
         500,
       ),
-      ('one that stops telling is waited for two seconds', true, 2000),
+      ('one that stops telling is waited for four seconds', true, 4000),
     ]) {
       testWidgets(how, (tester) async {
         final table = await _played(tester);
@@ -459,6 +480,25 @@ void main() {
         'once', (tester) async {
       final table = await _changed(tester, byHand: true);
       await table.press(tester.getCenter(table.button));
+      expect(table.presses, ['next']);
+    });
+
+    testWidgets('a tap answered soon but seen late: the half second starts '
+        'at the picture', (tester) async {
+      final table = await _changed(tester, byHand: true);
+      final shows = tester.binding.platformDispatcher.frameData.frameNumber;
+      final button = tester.getCenter(table.button);
+      for (var waited = 0; waited < 1300; waited += 100) {
+        await tester.pump(_ms * 100);
+      }
+      await table.press(button);
+      expect(table.presses, isEmpty, reason: 'nothing on the glass yet');
+      tells(tester, shows);
+      await tester.pump(_ms * 200);
+      await table.press(button);
+      expect(table.presses, isEmpty);
+      await tester.pump(_ms * 300);
+      await table.press(button);
       expect(table.presses, ['next']);
     });
 
