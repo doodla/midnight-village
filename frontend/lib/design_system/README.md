@@ -9,6 +9,7 @@ its line out.
 ## Where information a player asks for appears
 
 - It opens as a sheet from the bottom edge (`showSkinSheet` with a `SheetScaffold`), the same place whatever was tapped, never a popover at the touch point.
+- However it closes, a double tap on its button presses nothing in the foot under it: `showSkinSheet` and `showSkinDialog` tell `FootGuard`.
 - Not yet moved to the sheet: the held face of "You" on the night board, and the night on the end board (the owner asked for the sheet, 23 November 2026).
 
 ## The dress: plain, or paper (one switch per screen)

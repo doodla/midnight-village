@@ -25,6 +25,7 @@ import '../../../helpers/contract/server_json.dart';
 import '../../../helpers/live_game_setup.dart';
 import '../../../helpers/mock_http_client.dart';
 import '../../../helpers/mock_websocket.dart';
+import '../../../helpers/signed_in.dart';
 import '../../../helpers/stream_replay.dart';
 
 // The server sends a batch of socket messages once more when a send to Redis
@@ -481,7 +482,7 @@ Future<Heard> _playLobby(
     );
   final container = ProviderContainer(
     overrides: [
-      authProvider.overrideWithValue(
+      accountOf(
         AuthState.authenticated(User(id: viewer, displayName: 'P$viewer')),
       ),
       authenticatedClientProvider.overrideWithValue(client),

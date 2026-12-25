@@ -924,6 +924,8 @@ final spoken = [
   TableCopy.share,
   // The settings' opener and sheet.
   SettingsCopy.spoken,
+  // Your own name on 02.
+  SpokenCopy.changeName,
   // 02's sound switch.
   SpokenCopy.sound,
   // 08's soundboard: the horn, and each picture.

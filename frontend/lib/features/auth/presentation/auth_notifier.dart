@@ -213,6 +213,22 @@ class AuthNotifier extends _$AuthNotifier {
     return true;
   }
 
+  /// The server has given player [id] the name [name]: theirs from now on,
+  /// while they are still the one signed in. What the server says stands even
+  /// if this device cannot save it.
+  Future<void> renamed(int id, String name) async {
+    final now = state;
+    if (now is! AuthAuthenticated || now.user.id != id) return;
+    if (now.user.displayName == name) return;
+    final user = User(id: id, displayName: name);
+    state = AuthState.authenticated(user);
+    try {
+      await ref.read(authRepositoryProvider).renamed(user);
+    } catch (e, stack) {
+      logger.w('The new name is not saved here', error: e, stackTrace: stack);
+    }
+  }
+
   /// DEBUG-ONLY perspective switch: adopts [user]'s session directly from a
   /// previously-issued access token, with NO refresh round-trip.
   ///
