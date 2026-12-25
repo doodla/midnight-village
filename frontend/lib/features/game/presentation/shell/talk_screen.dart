@@ -84,8 +84,8 @@ class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
 /// ready, torn and dark for one who left), then "My night" sealed at the
 /// board's foot, its night shown on the board, from the top, only while it is
 /// held ([MyNightPanel]); on the cobbles the one amber "Ready to vote" with
-/// how many are ready under its words; once tapped, one line on quiet paper,
-/// a check and the count, tapped again to take it back; never locked.
+/// how many are ready under its words; once tapped it stays pressed down, with
+/// a check, tapped again to take it back; never locked.
 ///
 /// The tags never scroll and are never under the fade: who the table waits on
 /// is on the screen at every size. Where the board is short the deck's

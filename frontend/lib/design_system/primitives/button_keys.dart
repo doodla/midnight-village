@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The keyboard's focus and its keys for a `PrimaryButton`, round everything
 /// that is built anew when the button changes (the ink under it takes only the
-/// finger): the focus stays while a tap is on its way ([held]) and when the
-/// answer comes.
+/// finger): the focus stays while a tap is on its way ([held]), and after the
+/// answer where the button can be tapped again. A key held down is one tap,
+/// like a finger.
 class ButtonKeys extends StatelessWidget {
   const ButtonKeys({
     super.key,
@@ -18,6 +20,17 @@ class ButtonKeys extends StatelessWidget {
   final ValueChanged<bool> onFocus;
   final Widget child;
 
+  static final _keys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  static KeyEventResult _once(FocusNode _, KeyEvent event) =>
+      event is KeyRepeatEvent && _keys.contains(event.logicalKey)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
+
   @override
   Widget build(BuildContext context) {
     final press = CallbackAction<Intent>(
@@ -31,6 +44,7 @@ class ButtonKeys extends StatelessWidget {
       child: Focus(
         canRequestFocus: onTap != null || held,
         onFocusChange: onFocus,
+        onKeyEvent: _once,
         child: child,
       ),
     );

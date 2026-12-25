@@ -551,6 +551,37 @@ void main() {
       await s.close(tester);
     });
 
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+    ]) {
+      testWidgets('${key.debugName} held down is one tap, however long; let go '
+          'and pressed again it takes Ready back', (tester) async {
+        final s = await openSent(tester, _talk);
+        await tabToReady(tester);
+        s.answerPost(_talk.path, _talk.answer);
+        await tester.sendKeyDownEvent(key);
+        await s.settle(tester);
+        expect(s.posts(_talk.path), 1);
+        for (var i = 0; i < 5; i++) {
+          await tester.sendKeyRepeatEvent(key);
+          await s.settle(tester);
+        }
+        expect(s.posts(_talk.path), 1);
+        expectDone(tester);
+        await tester.sendKeyUpEvent(key);
+        await s.settle(tester);
+        expect(s.posts(_talk.path), 1);
+
+        s.answerPost(_talk.path, 'game/ready_talk_off');
+        await tester.sendKeyEvent(key);
+        await s.settle(tester);
+        expect(s.posts(_talk.path), 2);
+        await s.close(tester);
+      });
+    }
+
     testWidgets('the focus is seen on the pressed Ready, which stays down: its '
         'paper is lit, its box and words where they were, its words at 7:1; '
         'gone with the focus', (tester) async {
