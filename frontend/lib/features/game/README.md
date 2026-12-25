@@ -19,7 +19,7 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
 | Back | `frontend/lib/core/router/back_policy.dart` | one policy for the whole app: a sheet closes first, then the open `BackHandler`, then the screen's rule |
 | A newer build | `frontend/lib/features/game/domain/reload_rule.dart` (`mayReloadNow`) | the one place that says when an open app may reload itself |
 | The shell | `frontend/lib/features/game/presentation/shell` | `TableShell`, its changes of screen (`table_changes.dart`), the waits (`waits.dart`), 04, 06, 08 (`talk_screen.dart`), 09 (`vote_screen.dart`), who is still to go on 04, 08 and 09 (`waiting_tags.dart`) |
-| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, your own card's line (`own_line.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`) |
+| End board | `frontend/lib/features/game/presentation/end`, `domain/end_*.dart`, `frontend/lib/features/game/domain/outcome_view.dart` | the plan, your own card's line (`own_line.dart`), the reveal (`end_reveal.dart`), "What happened" (`end_story.dart`, `end_night_view.dart`), where the bold board's names and votes stand (`end_bold_votes.dart`, no screen uses it yet: the one that does calls `BoldNames.measureAhead` and `rehearseBoldVotes` before the votes come, so that only the search is left; a long name makes the whole table's names smaller before it is broken inside a word) |
 
 ## Rules that bite here
 
