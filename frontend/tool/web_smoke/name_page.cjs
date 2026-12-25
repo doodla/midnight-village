@@ -39,6 +39,15 @@ async function rows({ browser, url, check }) {
   await lost.click('#mv-name button');
   check(await soon(lost, UP) && await soon(lost, GONE), '"Try again" brings the app, with nothing loaded anew');
   await lost.close();
+
+  const large = await context.newPage();
+  await large.goto(url + LINK, { waitUntil: 'commit' });
+  await large.waitForSelector('#mv-name input');
+  await large.addStyleTag({ content: 'html { font-size: 32px }' });
+  await large.setViewportSize({ width: 360, height: 640 });
+  await large.fill('#mv-name input', 'Konstantinopoulos Wm');
+  check(await large.evaluate(() => { const f = document.querySelector('#mv-name input'); return f.scrollWidth <= f.clientWidth; }),
+    'the longest name stands whole in its field, at large text on a narrow phone');
   await context.close();
 
   const known = await browser.newContext({ serviceWorkers: 'block' });
