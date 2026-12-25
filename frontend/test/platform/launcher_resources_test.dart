@@ -267,12 +267,16 @@ void main() {
       expect(own, contains('<span>${JoinCopy.join}</span>'));
       expect(own, contains('background: $night'));
       expect(own, contains('.slice(0, ${JoinView.nameLength})'));
-      // The web build serves the app's assets under assets/.
-      final files = RegExp(r'assets/(assets/[^")]+)').allMatches(own);
-      expect(files, hasLength(3));
-      for (final file in files) {
-        expect(File(file[1]!).existsSync(), isTrue, reason: file[1]);
+      // The two fonts are the app's own (the web build serves its assets under
+      // assets/); the picture is 01's street, light: it comes before the app.
+      final fonts = RegExp(r'assets/(assets/[^")]+)').allMatches(own);
+      expect(fonts, hasLength(2));
+      for (final font in fonts) {
+        expect(File(font[1]!).existsSync(), isTrue, reason: font[1]);
       }
+      expect(own, contains('src="icons/name-door.webp"'));
+      final picture = File('web/icons/name-door.webp');
+      expect(picture.lengthSync(), lessThan(40 * 1024));
       // Modal: the app under it is out of reach, also for a screen reader.
       expect(own, contains('showModal()'));
       for (final word in ['fetch(', 'XMLHttp', 'setItem', 'cookie']) {
