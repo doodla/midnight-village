@@ -383,7 +383,7 @@ class Phone {
   /// A sleeper's board in window 2 asks once who is with them: the look shows
   /// their own card, and a touch covers it.
   Future<void> looksWhoIsWithThem() async {
-    expect(button.label, NightCopy.whoIsWithYou);
+    expect(button.label, TalkCopy.myNight);
     await tester.tap(find.byType(PrimaryButton).last);
     await ui.pumpUntil(
       () => find.byType(HeldFace).evaluate().isNotEmpty,

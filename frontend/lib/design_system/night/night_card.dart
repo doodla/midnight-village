@@ -16,6 +16,7 @@ import '../primitives/until_touched.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
 import '../skin/ground_scope.dart';
+import 'night_card_link.dart';
 import 'night_frame.dart';
 
 /// What a phone's own night action told it, still to be read as the talk
@@ -28,6 +29,7 @@ class NightCard {
     this.place,
     this.opened,
     this.waits = false,
+    this.finger,
   });
 
   final FaceContent face;
@@ -37,19 +39,10 @@ class NightCard {
   /// News nobody pressed anything for (the Insomniac's look): whoever it is
   /// for may not be looking, so it lies there until the first touch anywhere.
   final bool waits;
-}
 
-/// The night board's open card, as it is taken over by the talk: where it is
-/// drawn ([face]), and that the talk draws it now ([taken]).
-class NightCardLink {
-  final face = GlobalKey();
-  final taken = ValueNotifier(false);
-
-  Rect? get place {
-    final box = face.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
+  /// The finger that was on the own card as the talk came
+  /// ([NightCardLink.finger]): the card stays under it until it lifts.
+  final NightFinger? finger;
 }
 
 /// [card] over the talk, until it is in My night's envelope ([note]).
@@ -147,6 +140,9 @@ class _NightCardOverState extends State<NightCardOver>
   /// Touches mean this card now ([NightCardOver.firstMoment]).
   var _answers = false;
   int? _finger;
+
+  /// [NightCard.finger] is still down.
+  var _held = false;
   var _due = false;
   var _done = false;
   late DateTime _opened;
@@ -173,6 +169,8 @@ class _NightCardOverState extends State<NightCardOver>
     if (card == null) return;
     _opened = card.opened ?? widget.now();
     _portal.show();
+    _held = card.finger?.value != null;
+    if (_held) card.finger!.addListener(_letGo);
     if (card.place != null) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted && _card != null) widget.onOut();
@@ -220,7 +218,7 @@ class _NightCardOverState extends State<NightCardOver>
           widget.now().difference(_opened);
       _read = Timer(left.isNegative ? Duration.zero : left, () {
         _due = true;
-        if (_finger == null) _tuck();
+        if (_finger == null && !_held) _tuck();
       });
     });
     SchedulerBinding.instance.scheduleFrame();
@@ -273,12 +271,22 @@ class _NightCardOverState extends State<NightCardOver>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _own?.finger?.removeListener(_letGo);
     _change?.removeStatusListener(_changed);
     _read?.cancel();
     _first?.cancel();
     _went?.cancel();
     _in.dispose();
     super.dispose();
+  }
+
+  /// The night's finger lifted: a hold covers there and then, as on the board;
+  /// a tap is read ([NightFinger.putAway]).
+  void _letGo() {
+    if (!_held || _own!.finger!.value != null) return;
+    _held = false;
+    if (_finger != null || !(_own.finger!.putAway || _due)) return;
+    _stands ? _tuck() : _gone();
   }
 
   void _down(PointerDownEvent event) {

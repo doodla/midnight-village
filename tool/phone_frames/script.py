@@ -113,7 +113,7 @@ def night_shows():
         say("NightCopy.chooseTwo"),
         say("NightCopy.chooseCards"),
         say("NightCopy.choose"),
-        say("NightCopy.whoIsWithYou"),
+        say("TalkCopy.myNight"),
         say("NightCopy.nothingToDo"),
         say("CommonCopy.nightTitle"),
         say("NightCopy.seerTitle"),

@@ -38,6 +38,7 @@ void main() {
           final ready = tester.getRect(find.byType(PrimaryButton).last);
           expect(card.top, greaterThanOrEqualTo(clock.bottom));
           expect(card.bottom, lessThanOrEqualTo(ready.top));
+          expect(card.center.dx, size.width / 2);
         });
       }
     }
