@@ -67,6 +67,9 @@ part 'night_board_pieces.dart';
 /// - A board with nothing to choose ([ChoosePrompt.sleeps]) asks nothing: no
 ///   button, "Nothing to do" quiet in its place; a tap on a card bobs it
 ///   (a fidget, cover for anyone who wants it) and picks or sends nothing.
+/// - At 0 in the night's second turn, a phone that still owes a choice reads
+///   in the title that a moment is left and what is missing; the cards and
+///   the button work on until the server ends the turn.
 /// - One Choose per turn. The board re-arms only when [prompt]'s stage or
 ///   turn changes ([ChoosePrompt.turn]: the Doppelganger's look giving way
 ///   to her follow-up), never on the prompt's counts.
@@ -91,6 +94,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.became = false,
     this.took,
     required this.countdown,
+    this.extraSeconds = 0,
     required this.onChoose,
     this.choose = ChooseState.none,
     this.onKeep,
@@ -155,6 +159,9 @@ class NightBoard extends ConsumerStatefulWidget {
   /// board); null in a window with no deadline (no number).
   final Countdown? countdown;
 
+  /// `GameMe.nightExtraSeconds`; 0: nothing, and no word of it.
+  final int extraSeconds;
+
   /// Sends the picks, in tap order, with the prompt's stage; again for "Try
   /// again". It turns [choose] to [ChooseState.sending] at once. Its answer
   /// teaches the board's cue when [ChooseAnswer.taken], and nothing else.
@@ -164,9 +171,8 @@ class NightBoard extends ConsumerStatefulWidget {
   /// How far this turn's choose has come, as the caller holds it.
   final ChooseState choose;
 
-  /// The strip behind the title grows with the height a phone has beyond
-  /// [tallPhone], by [stripShare] of it, to at most [stripMost], at a table of
-  /// [smallTable] seats.
+  /// The strip behind the title grows by [stripShare] of the height beyond
+  /// [tallPhone], to at most [stripMost], at a table of [smallTable] seats.
   static const smallTable = 3;
   static const tallPhone = 700.0;
   static const stripShare = 0.45;
@@ -192,12 +198,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
   final _fidgets = <NightPick, int>{};
   var _taps = 0;
 
-  /// Choose was pressed on this board this turn and the result it may bring
-  /// has not come: the answer can bring it, or the view of the window's close.
+  /// Choose was pressed here this turn, its result still to come.
   var _awaiting = false;
 
-  /// Whether the server did something for this pressed turn, once its result
-  /// has said so ([_follow]).
+  /// Whether the server did something for this turn, as its result says.
   bool? _done;
 
   /// The server has this turn's choose, as far as this phone knows.
@@ -379,7 +383,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   }
 
   void _fingerUp() {
-    if (_lifting) setState(() => _lifting = false);
+    if (_lifting && mounted) setState(() => _lifting = false);
     if (_resting) {
       _resting = false;
       _putAway();
@@ -474,6 +478,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         return NightFrame(
           clock: _clock,
           title: _title,
+          titleAtZero: _titleAtZero,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
           body: Column(

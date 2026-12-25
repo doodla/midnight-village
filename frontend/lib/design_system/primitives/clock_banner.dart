@@ -45,6 +45,7 @@ class ClockBanner extends StatelessWidget {
     super.key,
     required this.title,
     required this.countdown,
+    this.titleHeard = false,
     this.semanticLabel,
   });
 
@@ -53,6 +54,9 @@ class ClockBanner extends StatelessWidget {
 
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
+
+  /// A screen reader says the title as it comes, unasked.
+  final bool titleHeard;
 
   /// Read out instead of the number.
   final String? semanticLabel;
@@ -184,6 +188,7 @@ class ClockBanner extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
+                  liveRegion: titleHeard,
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: FitWords(

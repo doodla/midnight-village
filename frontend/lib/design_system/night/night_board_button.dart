@@ -46,6 +46,29 @@ mixin _NightBoardButton
       ? NightCopy.nightFalls
       : widget.prompt.kind.title;
 
+  /// The title once the clock stands at 0, on a phone that still owes a
+  /// choice; null: the turn's own stays. A choose on its way is a choice
+  /// made; one the player was told is lost is owed until it lands, as its
+  /// button says "Try again"; a board kept past its turn ([Countdown.over])
+  /// owes nothing any more.
+  String? get _titleAtZero {
+    if (widget.extraSeconds == 0 || !widget.prompt.mayFinishLate) return null;
+    if (_chosen || widget.countdown == Countdown.over) return null;
+    if (_onItsWay && !_sentTap.again) return null;
+    if (widget.prompt.rule.fits(_picks)) return NightCopy.momentLeft;
+    return [
+      NightCopy.momentLeft,
+      _picks.isEmpty ? NightCopy.momentNone : NightCopy.momentMore,
+    ].join(' ');
+  }
+
+  ButtonTap get _sentTap => sentTap(
+    (widget.prompt.stage, widget.prompt.turn),
+    sending: widget.choose == ChooseState.sending,
+    lost: widget.choose == ChooseState.lost,
+    notStored: widget.choose == ChooseState.notStored,
+  );
+
   Widget _button() {
     if (widget.prompt.sleeps) {
       if (_asksToLook) {
@@ -73,12 +96,7 @@ mixin _NightBoardButton
         roomFor: _picks.isEmpty ? null : _asks,
       );
     }
-    final tap = sentTap(
-      (widget.prompt.stage, widget.prompt.turn),
-      sending: widget.choose == ChooseState.sending,
-      lost: widget.choose == ChooseState.lost,
-      notStored: widget.choose == ChooseState.notStored,
-    );
+    final tap = _sentTap;
     if (!_onItsWay && !widget.prompt.rule.fits(_picks)) {
       return PrimaryButton.locked(
         label: _picks.isEmpty ? NightCopy.chooseNone : NightCopy.chooseMore,
