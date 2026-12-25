@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/press.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/dress.dart';
@@ -119,14 +120,8 @@ class VoteSlip extends StatefulWidget {
     bool practice = false,
   }) {
     if (practice) return 0;
-    final left = TextPainter(
-      text: TextSpan(text: CommonCopy.left, style: _leftStyle(context)),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
+    final left = SetWords.of(context, CommonCopy.left, _leftStyle(context));
     final width = left.width.ceilToDouble();
-    left.dispose();
     return size.gap + math.max(width, _signOf(size));
   }
 
