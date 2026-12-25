@@ -31,6 +31,11 @@ mixin _NightBoardButton
 
   void _lift() => setState(() => _lifts++);
 
+  static const _nothing = PrimaryButton.done(
+    label: NightCopy.nothingToDo,
+    againNames: true,
+  );
+
   /// What Choose says it does with the picks.
   Words get _asks {
     final kind = widget.prompt.kind;
@@ -72,21 +77,24 @@ mixin _NightBoardButton
   Widget _button() {
     if (widget.prompt.sleeps) {
       if (_asksToLook) {
-        return PrimaryButton(
-          label: NightCopy.whoIsWithYou,
-          againNames: true,
-          onPressed: _peek,
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // Its words are set out before the finger that opens the card
+            // brings it.
+            const Offstage(child: _nothing),
+            PrimaryButton(
+              label: NightCopy.whoIsWithYou,
+              againNames: true,
+              onPressed: _peek,
+            ),
+          ],
         );
       }
       // Nothing is said under the open card: it may say something to do.
       return Visibility.maintain(
         visible: !_showing && !_peeked,
-        child: widget.prompt.window == 1
-            ? _NotYet(onTap: _lift)
-            : const PrimaryButton.done(
-                label: NightCopy.nothingToDo,
-                againNames: true,
-              ),
+        child: widget.prompt.window == 1 ? _NotYet(onTap: _lift) : _nothing,
       );
     }
     if (_chosen) {
@@ -146,10 +154,7 @@ class _NotYet extends StatelessWidget {
         maintainState: true,
         maintainAnimation: true,
         maintainSize: true,
-        child: PrimaryButton.done(
-          label: NightCopy.nothingToDo,
-          againNames: true,
-        ),
+        child: _NightBoardButton._nothing,
       ),
       Center(
         child: Semantics(
