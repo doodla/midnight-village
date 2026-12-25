@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
+import '../../../../design_system/primitives/kept_part.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/skin/art_set.dart';
 import '../../domain/game_me.dart';
 
 /// Who the look (04), the talk (08) or the vote (09) still waits on: the same
@@ -169,7 +171,8 @@ class TagPlanner {
 /// 08: every player's name on the board, each in one place all through the talk
 /// ([TagPlan]): bright with the hourglass while still to go, pressed flat and
 /// dim once ready, torn and dark with "Left" for one who left ([NameTag]).
-/// Plain when the server did not say who is ready.
+/// Plain when the server did not say who is ready. Only a tag that turns is
+/// built again.
 class BoardTags extends StatelessWidget {
   const BoardTags({super.key, required this.me, required this.plan});
 
@@ -187,19 +190,39 @@ class BoardTags extends StatelessWidget {
           spacing: plan.gap,
           children: [
             for (final seat in row)
-              NameTag(
+              KeptPart(
                 key: ValueKey(seat.id),
-                name: seat.name,
-                token: seat.token,
-                size: plan.size,
-                you: seat.id == me.playerId,
-                state: Waiting.stateOf(me, seat.id),
+                shows: (
+                  name: seat.name,
+                  token: seat.token,
+                  size: plan.size,
+                  you: seat.id == me.playerId,
+                  state: Waiting.stateOf(me, seat.id),
+                ),
+                build: _tag,
               ),
           ],
         ),
     ],
   );
 }
+
+/// What one [NameTag] shows.
+typedef _Tag = ({
+  String name,
+  TokenId? token,
+  double size,
+  bool you,
+  TagState state,
+});
+
+Widget _tag(BuildContext context, _Tag tag) => NameTag(
+  name: tag.name,
+  token: tag.token,
+  size: tag.size,
+  you: tag.you,
+  state: tag.state,
+);
 
 /// 04: under the count, a small tag for each player still to look, yours too
 /// ([TagsToGo]). The room is the whole table's from the first frame, so the
@@ -236,10 +259,10 @@ class WaitingTags extends StatelessWidget {
   /// The height they take in [width], whoever is done.
   static double heightOf(
     BuildContext context,
-    GameMe me,
+    List<NightSeat> seats,
     TagPlanner planner,
     double width,
-  ) => planOf(context, me.seats, planner, width).height;
+  ) => planOf(context, seats, planner, width).height;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -311,12 +334,15 @@ class _TagsToGoState extends State<TagsToGo> {
                 top: at.dy,
                 child: _FadingTag(
                   shown: waiting.contains(seat.id),
-                  child: NameTag(
-                    name: seat.name,
-                    token: seat.token,
-                    size: plan.size,
-                    you: seat.id == me.playerId,
-                    state: TagState.pending,
+                  child: KeptPart(
+                    shows: (
+                      name: seat.name,
+                      token: seat.token,
+                      size: plan.size,
+                      you: seat.id == me.playerId,
+                      state: TagState.pending,
+                    ),
+                    build: _tag,
                   ),
                 ),
               ),

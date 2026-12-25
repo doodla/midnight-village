@@ -32,6 +32,7 @@ import '../table_screen.dart';
 import 'art_ahead.dart';
 import 'end_screen.dart';
 import 'night_screen.dart';
+import 'shell_game.dart';
 import 'table_changes.dart';
 import 'table_homes.dart';
 import 'table_sound.dart';
@@ -117,8 +118,14 @@ class _TableShellState extends ConsumerState<TableShell>
   /// puts that away, and it brings the next screen.
   var _keptOpen = false;
 
+  /// The screen up is a board kept past its turn: what it says next changes
+  /// the screen.
+  var _boardStays = false;
+
   void _keep(BoardKeep keeps) {
-    if (mounted && keeps != _boardKeeps) setState(() => _boardKeeps = keeps);
+    if (!mounted || keeps == _boardKeeps) return;
+    _boardKeeps = keeps;
+    if (_boardStays) setState(() {});
   }
 
   /// The board's turn, kept up past it with [game]'s latest results, or
@@ -295,9 +302,20 @@ class _TableShellState extends ConsumerState<TableShell>
         }) {
       ref.read(endRevealLatchProvider).inPlay(gameId);
     }
+    // Heard: what the shell itself builds from. The screens hear the rest.
+    if (gameId != null) {
+      ref.watch(
+        liveGameProvider(gameId).select(
+          (now) => ShellGame.of(
+            now,
+            board: _boardKeeps == BoardKeep.nothing ? null : _board,
+          ),
+        ),
+      );
+    }
     final gameAsync = gameId == null
         ? null
-        : ref.watch(liveGameProvider(gameId));
+        : ref.read(liveGameProvider(gameId));
     final game = gameAsync?.value;
     if (shown != null) _warmAhead(shown, game);
     // The wait for a game's first `/me/`: failing is told in the wait's own
@@ -313,6 +331,7 @@ class _TableShellState extends ConsumerState<TableShell>
     final putAway =
         _keptOpen && kept == null && _boardKeeps == BoardKeep.nothing;
     _keptOpen = kept != null && _boardKeeps == BoardKeep.open;
+    _boardStays = kept != null;
     final (key, screen, held) = switch (shown) {
       _? when kept != null => (
         _boardKey!,
@@ -438,8 +457,10 @@ class _TableShellState extends ConsumerState<TableShell>
             named.screen == AppScreen.nightBoard &&
                 _fromTable(_last?.screen) &&
                 _missedDeal(gameId))) {
-      final game = ref.watch(liveGameProvider(gameId));
-      if (!game.hasValue && !game.hasError) return _last;
+      final answered = ref.watch(
+        liveGameProvider(gameId).select((g) => g.hasValue || g.hasError),
+      );
+      if (!answered) return _last;
     }
     return _last = named;
   }
@@ -549,7 +570,7 @@ class _TableShellState extends ConsumerState<TableShell>
 
   static bool _boardOpen(LiveGame? game) {
     final me = game?.me;
-    return me != null && me.inWindow && me.prompt != null;
+    return me != null && NightScreen.boardOpen(me);
   }
 }
 

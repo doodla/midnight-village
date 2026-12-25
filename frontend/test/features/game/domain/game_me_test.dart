@@ -248,6 +248,39 @@ void main() {
     });
   });
 
+  group('what a choose told this phone', () {
+    final told =
+        (recordedMe('me_discussion_choose_seer')['night_results'] as List)
+            .cast<Map<String, dynamic>>();
+    final other =
+        (recordedMe('me_discussion_choose_seer_center')['night_results']
+                as List)
+            .cast<Map<String, dynamic>>();
+    final before = me('me_choose_prompt_seer');
+
+    test('makes it another view, so the screen hears of it', () {
+      expect(before.withNightResults(told), isNot(before));
+      expect(
+        before.withNightResults(told),
+        isNot(before.withNightResults(other)),
+      );
+    });
+
+    test('is the same view when it is told the same', () {
+      final once = before.withNightResults(told);
+      final again = me('me_choose_prompt_seer').withNightResults([...told]);
+      expect(again, once);
+      expect(again.hashCode, once.hashCode);
+    });
+
+    test('goes with the night it is handed to, and through every tap', () {
+      final later = before.withNightResults(told);
+      expect(before.withNightOf(later), later);
+      expect(later.withReady(true).withReady(false).report, later.report);
+      expect(later.withChosen(), isNot(before.withChosen()));
+    });
+  });
+
   test("this phone's own id is /me/'s player_id", () {
     expect(me('me_choose_prompt_seer').playerId, 27);
     expect(me('me_choose_doppelganger_followup').playerId, 32);

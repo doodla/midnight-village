@@ -7,11 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/double_press.dart';
+import '../../../../design_system/faces/night_report.dart';
 import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/models/role.dart';
+import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/night/night_story.dart';
 import '../../../../design_system/night/story_plan.dart';
 import '../../../../design_system/primitives/hold_to_reveal.dart';
+import '../../../../design_system/primitives/kept_part.dart';
 import '../../../../design_system/primitives/night_rail.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/sent_tap.dart';
@@ -29,6 +33,7 @@ import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'lane_tap.dart';
+import 'own_stage.dart';
 import 'talk_square.dart';
 import 'waiting_tags.dart';
 
@@ -42,7 +47,8 @@ import 'waiting_tags.dart';
 class TalkScreen extends ConsumerStatefulWidget {
   const TalkScreen({super.key, required this.game, required this.gameId});
 
-  /// The game as the shell has it (`/me/` with this phone's taps on it).
+  /// The game as the shell had it when it built the screen, which then hears it
+  /// itself ([OwnStage]).
   final LiveGame game;
   final String gameId;
 
@@ -50,30 +56,51 @@ class TalkScreen extends ConsumerStatefulWidget {
   ConsumerState<TalkScreen> createState() => _TalkScreenState();
 }
 
-class _TalkScreenState extends ConsumerState<TalkScreen> with SentTap, LaneTap {
+class _TalkScreenState extends ConsumerState<TalkScreen>
+    with OwnStage, SentTap, LaneTap {
+  @override
+  String get gameId => widget.gameId;
+
+  @override
+  LiveGame handedBy(TalkScreen widget) => widget.game;
+
+  @override
+  bool inStage(GameMe me) => me.phase == GamePhase.discussion;
+
+  late GameMe _me;
+  var _tap = ButtonTap.rest;
+
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
   @override
   Widget build(BuildContext context) {
-    final me = widget.game.settledMe;
-    final tap = laneTap(widget.game, OutboxLane.ready);
-    return TalkView(
-      me: me,
-      tap: tap,
-      clock: stageCountdown(
-        _notifier,
-        deadline: me.deadline,
-        startedAt: me.stageStartedAt,
-      ),
-      onReady: () => unawaited(
-        tap.again
-            ? tryAgain(() => _notifier.retry(OutboxLane.ready))
-            : _notifier.setReady(!(me.ready ?? false)),
-      ),
-      onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
+    final (me, ready) = shown(
+      (game) => (game!.settledMe, LaneTap.of(game, OutboxLane.ready)),
     );
+    _me = me;
+    _tap = laneTap(ready);
+    return KeptPart(shows: (me: me, tap: _tap), build: _view);
   }
+
+  Widget _view(BuildContext context, ({GameMe me, ButtonTap tap}) shows) =>
+      TalkView(
+        me: shows.me,
+        tap: shows.tap,
+        clock: stageCountdown(
+          _notifier,
+          deadline: shows.me.deadline,
+          startedAt: shows.me.stageStartedAt,
+        ),
+        onReady: _ready,
+        onMyNightSeen: () => unawaited(_notifier.acknowledgeNightResults()),
+      );
+
+  void _ready() => unawaited(
+    _tap.again
+        ? tryAgain(() => _notifier.retry(OutboxLane.ready))
+        : _notifier.setReady(!(_me.ready ?? false)),
+  );
 }
 
 /// 08 Talk as the square (the owner's choice, 23 November 2026): the clock
@@ -125,6 +152,29 @@ class TalkView extends ConsumerStatefulWidget {
   ConsumerState<TalkView> createState() => _TalkViewState();
 }
 
+/// What 08 shows, as the last build of [TalkView] had it: each part of the
+/// screen reads its own share of it ([PartOf]).
+typedef _Talk = ({
+  _Table table,
+  GameMe me,
+  Countdown? clock,
+  ButtonTap tap,
+  bool held,
+  int stirs,
+});
+
+/// What the board is laid out from: nothing here changes as friends get ready.
+typedef _Table = ({
+  int playerId,
+  List<NightSeat> seats,
+  Map<RoleId, int> deck,
+  RoleId dealt,
+  NightReport report,
+});
+
+/// What the button on the cobbles shows.
+typedef _Ready = ({bool ready, Words? count, ButtonTap tap});
+
 /// How the board is shared out: the note's height, the tags, and the least
 /// height the deck keeps.
 typedef _Layout = ({bool low, TagPlan tags, double deck});
@@ -138,16 +188,8 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// it. Never the night: a role that woke and one that slept open alike.
   late var _stirs = _learned ? 0 : 1;
 
-  /// The held night's panel, kept while the night is the same: a new `/me/`
-  /// rebuilds this screen, and the very same widget is not built again (nor
-  /// its picture laid out, nor repainted).
-  MyNightPanel? _panel;
-
-  Widget _panelOf(GameMe me) {
-    final story = NightStory.of(me.report);
-    if (_panel?.story != story) _panel = MyNightPanel(story: story);
-    return _panel!;
-  }
+  static Widget _panel(BuildContext context, NightStory story) =>
+      MyNightPanel(story: story);
 
   final _tags = TagPlanner();
   final _smallerTags = TagPlanner();
@@ -174,12 +216,40 @@ class _TalkViewState extends ConsumerState<TalkView> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me;
+    return PageOf<_Talk>(
+      page: (
+        table: (
+          playerId: me.playerId,
+          seats: me.seats,
+          deck: me.deck,
+          dealt: me.dealt,
+          report: me.report,
+        ),
+        me: me,
+        clock: widget.clock,
+        tap: widget.tap,
+        held: _held,
+        stirs: _stirs,
+      ),
+      child: _page,
+    );
+  }
+
+  late final Widget _page = PartOf(
+    read: (_Talk talk) => talk.table,
+    build: _square,
+  );
+
+  static Widget _clock(BuildContext context, Countdown? clock) =>
+      ClockBanner(title: TalkCopy.headline, countdown: clock);
+
+  Widget _square(BuildContext context, _Table table) {
     final least = math.max(
       context.skin.parts.squareLeastBoard,
       [
-            NightRail.leastHeightOf(context, me.deck),
-            _storyLeastOf(context, me),
-            _deckLeast + _tagsGap + _tagsLeastOf(context, me),
+            NightRail.leastHeightOf(context, table.deck),
+            _storyLeastOf(context, table),
+            _deckLeast + _tagsGap + _tagsLeastOf(context, table),
           ].reduce(math.max) +
           _besideOf(context, low: true),
     );
@@ -187,13 +257,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
       ground: GroundKind.night,
       dress: Dress.paper,
       bleed: true,
-      topSlot: ClockBanner(title: TalkCopy.headline, countdown: widget.clock),
+      topSlot: PartOf(read: (_Talk talk) => talk.clock, build: _clock),
       fitsHeight: true,
       minBodyHeight: least,
-      foot: _foot(me),
+      foot: _foot,
       body: LayoutBuilder(
         builder: (context, box) {
-          final layout = _layoutOf(context, me, box.maxHeight);
+          final layout = _layoutOf(context, table, box.maxHeight);
           final low = layout.low;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,15 +278,13 @@ class _TalkViewState extends ConsumerState<TalkView> {
                         Expanded(
                           child: _boardAndRail(
                             context,
-                            me,
+                            table,
                             box.maxHeight,
                             layout,
                           ),
                         ),
                         const SizedBox(height: Space.sm),
-                        Center(
-                          child: _note(me, pressed: _held, low: low),
-                        ),
+                        Center(child: _note(table, low: low)),
                         SizedBox(height: _underNote(low)),
                       ],
                     ),
@@ -248,11 +316,11 @@ class _TalkViewState extends ConsumerState<TalkView> {
 
   /// How the board is shared out in a body [body] tall. It hangs on the
   /// public table alone (names, deck, phone), never on the night in the note.
-  _Layout _layoutOf(BuildContext context, GameMe me, double body) {
+  _Layout _layoutOf(BuildContext context, _Table table, double body) {
     final width = _boardWidthOf(context);
     double over({required bool low}) => body - _besideOf(context, low: low);
-    final tags = _tagsPlanOf(context, me, Size(width, over(low: false)));
-    final portraits = SquareBoard.leastPortraitsOf(context, me.deck, width);
+    final tags = _tagsPlanOf(context, table, Size(width, over(low: false)));
+    final portraits = SquareBoard.leastPortraitsOf(context, table.deck, width);
     for (final low in [false, true]) {
       if (over(low: low) - _tagsGap - tags.height >= portraits) {
         return (low: low, tags: tags, deck: portraits);
@@ -262,7 +330,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
     if (left > 0) {
       final smaller = _smallerTags.plan(
         context,
-        me.seats,
+        table.seats,
         most: context.skin.typography.name.fontSize!,
         width: width - 2 * _tagsGap,
         room: left,
@@ -271,32 +339,33 @@ class _TalkViewState extends ConsumerState<TalkView> {
         return (low: true, tags: smaller, deck: portraits);
       }
     }
-    final names = SquareBoard.leastWholeOf(context, me.deck, width);
+    final names = SquareBoard.leastWholeOf(context, table.deck, width);
     return (low: true, tags: tags, deck: names);
   }
 
   /// The tags in [room], the deck's and theirs: as large as leaves the deck
   /// most of it.
-  TagPlan _tagsPlanOf(BuildContext context, GameMe me, Size room) => _tags.plan(
-    context,
-    me.seats,
-    most: context.skin.typography.name.fontSize!,
-    width: room.width - 2 * _tagsGap,
-    room: math.min(
-      room.height * _tagsShare,
-      room.height - _deckLeast - _tagsGap,
-    ),
-  );
+  TagPlan _tagsPlanOf(BuildContext context, _Table table, Size room) =>
+      _tags.plan(
+        context,
+        table.seats,
+        most: context.skin.typography.name.fontSize!,
+        width: room.width - 2 * _tagsGap,
+        room: math.min(
+          room.height * _tagsShare,
+          room.height - _deckLeast - _tagsGap,
+        ),
+      );
 
   static double _boardWidthOf(BuildContext context) =>
       math.min(MediaQuery.sizeOf(context).width, ScreenFrame.maxWidth) -
       BoardFrame.ends.horizontal;
 
   /// The height the tags take at their smallest.
-  double _tagsLeastOf(BuildContext context, GameMe me) => _leastTags
+  double _tagsLeastOf(BuildContext context, _Table table) => _leastTags
       .plan(
         context,
-        me.seats,
+        table.seats,
         most: ReadingFloor.act,
         width: _boardWidthOf(context) - 2 * _tagsGap,
         room: 0,
@@ -306,9 +375,14 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// The least room held My night takes: its slip whole, at the width it
   /// has beside the night order, so scrolled to its end the slip is all in
   /// view.
-  static double _storyLeastOf(BuildContext context, GameMe me) {
-    final width = _boardWidthOf(context) - NightRail.widthOf(context, me.deck);
-    return StoryPlan.slipOf(context, NightStory.of(me.report), width).height +
+  static double _storyLeastOf(BuildContext context, _Table table) {
+    final width =
+        _boardWidthOf(context) - NightRail.widthOf(context, table.deck);
+    return StoryPlan.slipOf(
+          context,
+          NightStory.of(table.report),
+          width,
+        ).height +
         2 * Space.sm;
   }
 
@@ -317,7 +391,7 @@ class _TalkViewState extends ConsumerState<TalkView> {
   /// beside it. [body] is the body's height, to check [_besideOf] by.
   Widget _boardAndRail(
     BuildContext context,
-    GameMe me,
+    _Table table,
     double body,
     _Layout layout,
   ) => LayoutBuilder(
@@ -340,25 +414,23 @@ class _TalkViewState extends ConsumerState<TalkView> {
         box.maxWidth,
         box.maxHeight - _tagsGap - plan.height - under,
       );
-      final rail = _railAtRest(context, me, deck);
-      if (_held) {
-        // Drawn at rest, the order stays where it stood; else it has the
-        // whole height.
-        return _besideRail(
-          _panelOf(me),
-          NightRail(deck: me.deck, you: me.dealt),
-          height: rail ? deck.height : box.maxHeight,
-        );
-      }
-      final square = SquareBoard(deck: me.deck);
-      return Column(
+      final rail = _railAtRest(context, table, deck);
+      // Drawn at rest, the order stays where it stood; else it has the whole
+      // height.
+      Widget night() => _besideRail(
+        KeptPart(shows: NightStory.of(table.report), build: _panel),
+        NightRail(deck: table.deck, you: table.dealt),
+        height: rail ? deck.height : box.maxHeight,
+      );
+      final square = SquareBoard(deck: table.deck);
+      Widget atRest() => Column(
         children: [
           SizedBox.fromSize(
             size: deck,
             child: rail
                 ? _besideRail(
                     square,
-                    NightRail(deck: me.deck),
+                    NightRail(deck: table.deck),
                     height: deck.height,
                   )
                 : square,
@@ -366,23 +438,30 @@ class _TalkViewState extends ConsumerState<TalkView> {
           const SizedBox(height: _tagsGap),
           ChangePart(
             name: ScreenPart.tag,
-            child: BoardTags(me: me, plan: plan),
+            child: PartOf(
+              read: (_Talk talk) => talk.me,
+              build: (context, me) => BoardTags(me: me, plan: plan),
+            ),
           ),
           SizedBox(height: under),
         ],
+      );
+      return PartOf(
+        read: (_Talk talk) => talk.held,
+        build: (context, held) => held ? night() : atRest(),
       );
     },
   );
 
   /// Whether the night order is drawn beside the deck in [room]: where it is
   /// whole over the tags, held too, and costs the deck nothing.
-  static bool _railAtRest(BuildContext context, GameMe me, Size room) =>
-      room.height >= NightRail.leastHeightOf(context, me.deck) &&
+  static bool _railAtRest(BuildContext context, _Table table, Size room) =>
+      room.height >= NightRail.leastHeightOf(context, table.deck) &&
       SquareBoard.drawsRail(
         context,
-        deck: me.deck,
+        deck: table.deck,
         room: room,
-        rail: NightRail.widthOf(context, me.deck),
+        rail: NightRail.widthOf(context, table.deck),
         held: false,
       );
 
@@ -403,12 +482,12 @@ class _TalkViewState extends ConsumerState<TalkView> {
   );
 
   /// The sealed note: held, the night shows on the board.
-  Widget _note(GameMe me, {required bool pressed, required bool low}) {
-    final mine = me.seats.where((s) => s.id == me.playerId).firstOrNull;
+  Widget _note(_Table table, {required bool low}) {
+    final mine = table.seats.where((s) => s.id == table.playerId).firstOrNull;
     final note = HoldToReveal(
       away: true,
       target: TalkCopy.myNight,
-      face: me.report.myNight,
+      face: table.report.myNight,
       onRevealChanged: _shown,
       onRevealed: () =>
           unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.myNight)),
@@ -424,12 +503,15 @@ class _TalkViewState extends ConsumerState<TalkView> {
           if (!_learned) setState(() => _stirs++);
         },
         child: ExcludeSemantics(
-          child: SealedNote(
-            label: TalkCopy.myNight,
-            token: mine?.token,
-            pressed: pressed,
-            stir: _stirs,
-            low: low,
+          child: PartOf(
+            read: (_Talk talk) => (pressed: talk.held, stir: talk.stirs),
+            build: (context, seal) => SealedNote(
+              label: TalkCopy.myNight,
+              token: mine?.token,
+              pressed: seal.pressed,
+              stir: seal.stir,
+              low: low,
+            ),
           ),
         ),
       ),
@@ -439,32 +521,44 @@ class _TalkViewState extends ConsumerState<TalkView> {
 
   /// On the cobbles: the one button, how many are ready under its words, and
   /// alone on it once this phone is ready.
-  Widget _foot(GameMe me) {
-    final progress = me.progress;
-    final count = progress == null
-        ? null
-        : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    final button = me.ready ?? false
-        ? PrimaryButton.on(
-            label: count ?? CommonCopy.readyDone,
-            roomForDetail: true,
-            roomForMark: true,
-            roomFor: TalkCopy.readyToVote,
-            tap: widget.tap,
-            tries: TalkCopy.notReady,
-            onPressed: widget.onReady,
-          )
-        : PrimaryButton(
-            label: TalkCopy.readyToVote,
-            detail: count,
-            roomForDetail: true,
-            roomForMark: true,
-            tap: widget.tap,
-            onPressed: widget.onReady,
-          );
-    return SquareFoot(
-      action: DoublePressOnce(child: button),
-      beside: const SoundBoard(),
-    );
-  }
+  late final Widget _foot = SquareFoot(
+    action: DoublePressOnce(
+      child: PartOf(
+        read: (_Talk talk) => (
+          ready: talk.me.ready ?? false,
+          count: switch (talk.me.progress) {
+            final progress? => CommonCopy.progress.fill({
+              'd': progress.done,
+              'n': progress.needed,
+            }),
+            null => null,
+          },
+          tap: talk.tap,
+        ),
+        build: _button,
+      ),
+    ),
+    beside: const SoundBoard(),
+  );
+
+  Widget _button(BuildContext context, _Ready shows) => shows.ready
+      ? PrimaryButton.on(
+          label: shows.count ?? CommonCopy.readyDone,
+          roomForDetail: true,
+          roomForMark: true,
+          roomFor: TalkCopy.readyToVote,
+          tap: shows.tap,
+          tries: TalkCopy.notReady,
+          onPressed: _press,
+        )
+      : PrimaryButton(
+          label: TalkCopy.readyToVote,
+          detail: shows.count,
+          roomForDetail: true,
+          roomForMark: true,
+          tap: shows.tap,
+          onPressed: _press,
+        );
+
+  void _press() => widget.onReady();
 }

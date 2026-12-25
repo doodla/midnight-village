@@ -106,6 +106,7 @@ class MyVote {
 class GameMe {
   const GameMe._({
     required String body,
+    required String told,
     required this.playerId,
     required this.gameId,
     required this.lobbyCode,
@@ -130,7 +131,8 @@ class GameMe {
     required this.ready,
     required this.progress,
     required this.voteTargets,
-  }) : _body = body;
+  }) : _body = body,
+       _told = told;
 
   /// A `/me/` body. One without a `stage` key is a broken payload (a failed
   /// fetch, healed like any other).
@@ -153,6 +155,7 @@ class GameMe {
     final finalRole = role['current_role'] as String?;
     return GameMe._(
       body: jsonEncode(me),
+      told: jsonEncode(results),
       playerId: me['player_id'] as int,
       gameId: me['game_id'] as String,
       lobbyCode: me['lobby_code'] as String,
@@ -207,6 +210,10 @@ class GameMe {
   /// The body this was read from, as text: everything below but the values
   /// a tap or an event puts on it ([_with]) follows from it.
   final String _body;
+
+  /// The night results [report] was read from, as text: a taken choose brings
+  /// newer ones than the body's ([withNightResults]).
+  final String _told;
 
   /// This phone's own player id (`player_id`).
   final int playerId;
@@ -306,6 +313,7 @@ class GameMe {
   static int placeOf(GamePhase phase, int window) => phase.index * 3 + window;
 
   GameMe _with({
+    String? told,
     ChoosePrompt? prompt,
     NightReport? report,
     int? nightResultCount,
@@ -319,6 +327,7 @@ class GameMe {
     bool? isHost,
   }) => GameMe._(
     body: _body,
+    told: told ?? _told,
     playerId: playerId,
     gameId: gameId,
     lobbyCode: lobbyCode,
@@ -355,6 +364,7 @@ class GameMe {
   /// answered (the results `/me/` lists at that moment, a result settled at
   /// the choose among them).
   GameMe withNightResults(List<Map<String, dynamic>> results) => _with(
+    told: jsonEncode(results),
     report: report.withResults(results),
     nightResultCount: results.length,
   );
@@ -363,7 +373,11 @@ class GameMe {
   /// says the night told this phone, when it says no less.
   GameMe withNightOf(GameMe later) => later.nightResultCount < nightResultCount
       ? this
-      : _with(report: later.report, nightResultCount: later.nightResultCount);
+      : _with(
+          told: later._told,
+          report: later.report,
+          nightResultCount: later.nightResultCount,
+        );
 
   /// With this phone's [ready] flag as tapped, and the count with it: the
   /// table's count and who is pending show this phone's own tap at once, then
@@ -408,7 +422,8 @@ class GameMe {
   GameMe withHost(int hostId) =>
       _with(hostId: hostId, isHost: hostId == playerId);
 
-  /// The same body, with the same values put on it: the [prompt]'s count
+  /// The same body, with the same values put on it: the night's results, the
+  /// [prompt]'s count
   /// (the one part of it a tap moves, [ChoosePrompt.afterChoose]), the vote,
   /// ready, the counts, the results seen and the host.
   @override
@@ -416,6 +431,7 @@ class GameMe {
       identical(this, other) ||
       other is GameMe &&
           other._body == _body &&
+          other._told == _told &&
           other.prompt?.chosen == prompt?.chosen &&
           other.prompt?.choosesLeft == prompt?.choosesLeft &&
           other.myVote == myVote &&
@@ -428,6 +444,7 @@ class GameMe {
   @override
   int get hashCode => Object.hash(
     _body,
+    _told,
     prompt?.chosen,
     prompt?.choosesLeft,
     myVote,

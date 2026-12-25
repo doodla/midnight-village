@@ -9,8 +9,12 @@ import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/card_flight.dart';
 import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
+import '../../../../design_system/faces/face_content.dart';
 import '../../../../design_system/faces/held_face.dart';
+import '../../../../design_system/faces/night_report.dart';
+import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/primitives/face_down_card.dart';
+import '../../../../design_system/primitives/kept_part.dart';
 import '../../../../design_system/primitives/paper_flip.dart';
 import '../../../../design_system/primitives/primary_button.dart';
 import '../../../../design_system/primitives/sent_tap.dart';
@@ -25,6 +29,7 @@ import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'card_frame.dart';
 import 'lane_tap.dart';
+import 'own_stage.dart';
 import 'waiting_tags.dart';
 
 /// 04 Your card (first-time play spec, section 3, the look stage): the dealt
@@ -73,7 +78,8 @@ class YourCardScreen extends ConsumerStatefulWidget {
   /// (`DevicePreferences`, beside the learned cues).
   static const lookedPrefix = 'mv.looked.v1.';
 
-  /// The game as the shell has it (`/me/` with this phone's taps on it).
+  /// The game as the shell had it when it built the screen, which then hears it
+  /// itself ([OwnStage]).
   final LiveGame game;
   final String gameId;
 
@@ -82,9 +88,22 @@ class YourCardScreen extends ConsumerStatefulWidget {
 }
 
 class _YourCardScreenState extends ConsumerState<YourCardScreen>
-    with SentTap, LaneTap {
+    with OwnStage, SentTap, LaneTap {
   final _replay = CueReplay();
   final _tags = TagPlanner();
+
+  @override
+  String get gameId => widget.gameId;
+
+  @override
+  LiveGame handedBy(YourCardScreen widget) => widget.game;
+
+  @override
+  bool inStage(GameMe me) => me.inLook;
+
+  /// `/me/` with this phone's ready only once the server has it.
+  late GameMe _me;
+  var _tap = ButtonTap.rest;
 
   /// The stage in which this phone held its card for a reveal that counts.
   String? _revealedIn;
@@ -132,53 +151,94 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
   @override
-  Widget build(BuildContext context) => DressScope(
-    dress: widget.dress ?? Dress.paper,
-    child: Builder(builder: _screen),
-  );
-
-  Widget _screen(BuildContext context) {
-    final me = widget.game.settledMe;
-    return CardFrame(
-      countdown: stageCountdown(
-        _notifier,
-        deadline: me.deadline,
-        startedAt: me.stageStartedAt,
-      ),
-      // The card takes the whole room between the title and the foot (the
-      // face's portrait is as large as that allows); it is the screen's
-      // board, which stands first at the nightfall.
-      board: (context, room) => _card(
-        me,
-        math.min(room.maxWidth, HeldFace.maxWidth),
-        room.maxHeight,
-        _reach(context, me, room),
-      ),
-      actions: [_foot(context, me)],
+  Widget build(BuildContext context) {
+    final (me, ready) = shown(
+      (game) => (game!.settledMe, LaneTap.of(game, OutboxLane.ready)),
+    );
+    _me = me;
+    _tap = laneTap(ready);
+    return DressScope(
+      dress: widget.dress ?? Dress.paper,
+      child: PageOf(page: this, child: _page),
     );
   }
+
+  late final Widget _page = PartOf(
+    read: (_YourCardScreenState page) => (
+      countdown: stageCountdown(
+        page._notifier,
+        deadline: page._me.deadline,
+        startedAt: page._me.stageStartedAt,
+      ),
+      report: page._me.report,
+      seats: page._me.seats,
+      tags: WaitingTags.shows(page._me),
+    ),
+    build: _frame,
+  );
+
+  Widget _frame(BuildContext context, _Look look) => CardFrame(
+    countdown: look.countdown,
+    // The card takes the whole room between the title and the foot (the
+    // face's portrait is as large as that allows); it is the screen's
+    // board, which stands first at the nightfall.
+    board: (context, room) => _card(
+      look.report.card,
+      math.min(room.maxWidth, HeldFace.maxWidth),
+      room.maxHeight,
+      _reach(context, look, room),
+    ),
+    actions: [
+      PartOf(
+        read: (_YourCardScreenState page) => page._held,
+        build: look.tags ? _footWithTags : _foot,
+      ),
+    ],
+  );
+
+  Widget _footWithTags(BuildContext context, bool held) =>
+      _foot(context, held, tags: true);
 
   /// The button and the tags, out of sight and out of a finger's reach while
   /// the card is held. A screen reader keeps them and can press them: its card
   /// stays up until it is put down, and in a browser nothing says it moved on.
-  Widget _foot(BuildContext context, GameMe me) => _OutOfReach(
-    when: _held,
-    child: AnimatedOpacity(
-      opacity: _held ? 0 : 1,
-      duration: Motion.within(
-        context,
-        _held ? PaperFlip.turn : PaperFlip.turnBack,
-      ),
-      alwaysIncludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: _actionGap,
-        children: [
-          _button(me),
-          if (WaitingTags.shows(me)) WaitingTags(me, planner: _tags),
-        ],
-      ),
+  Widget _foot(BuildContext context, bool held, {bool tags = false}) =>
+      _OutOfReach(
+        when: held,
+        child: AnimatedOpacity(
+          opacity: held ? 0 : 1,
+          duration: Motion.within(
+            context,
+            held ? PaperFlip.turn : PaperFlip.turnBack,
+          ),
+          alwaysIncludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _actionGap,
+            children: [_readyPart, if (tags) _tagsPart],
+          ),
+        ),
+      );
+
+  late final Widget _readyPart = PartOf(
+    read: (_YourCardScreenState page) => (
+      ready: page._me.ready ?? false,
+      looked: page._revealedIn == page._me.stage,
+      count: switch (page._me.progress) {
+        final progress? => CommonCopy.progress.fill({
+          'd': progress.done,
+          'n': progress.needed,
+        }),
+        null => null,
+      },
+      tap: page._tap,
     ),
+    build: _button,
+  );
+
+  late final Widget _tagsPart = PartOf(
+    read: (_YourCardScreenState page) => page._me,
+    build: (context, me) => WaitingTags(me, planner: _tags),
   );
 
   static const _actionGap = Space.xs;
@@ -187,11 +247,16 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
   /// two lines), the tags' and the margin under them where the room above is
   /// too low to read a role in; as clear of the screen's edge as a face over
   /// the night board.
-  double _reach(BuildContext context, GameMe me, BoxConstraints room) {
+  double _reach(BuildContext context, _Look look, BoxConstraints room) {
     const toButton = ScreenFrame.overActions;
     final lacks = HeldFace.readable(context) - room.maxHeight;
-    if (lacks <= toButton || !WaitingTags.shows(me)) return toButton;
-    final tags = WaitingTags.heightOf(context, me, _tags, room.maxWidth);
+    if (lacks <= toButton || !look.tags) return toButton;
+    final tags = WaitingTags.heightOf(
+      context,
+      look.seats,
+      _tags,
+      room.maxWidth,
+    );
     final type = context.skin.typography;
     final button = [
       for (final style in [type.buttonLabelLarge, type.caption])
@@ -210,12 +275,12 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
 
   /// The card the night board's "You" is carried from (`CardFlight`), face
   /// down whatever is up as it goes.
-  Widget _card(GameMe me, double width, double height, double reach) =>
+  Widget _card(FaceContent face, double width, double height, double reach) =>
       CardFlightFrom(
         tag: CardFlightTag.own,
         child: TeachingHold(
           target: CardCopy.headline,
-          face: me.report.card,
+          face: face,
           replay: _replay,
           inPlace: true,
           reach: reach,
@@ -223,8 +288,8 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
             if (mounted) setState(() => _held = shown);
           },
           onRevealed: () {
-            if (_revealedIn != me.stage) unawaited(_remember(me));
-            if (mounted) setState(() => _revealedIn = me.stage);
+            if (_revealedIn != _me.stage) unawaited(_remember(_me));
+            if (mounted) setState(() => _revealedIn = _me.stage);
           },
           cover: (teaching) => FaceDownCard(
             size: FaceDownSize.hero,
@@ -235,42 +300,50 @@ class _YourCardScreenState extends ConsumerState<YourCardScreen>
         ),
       );
 
-  Widget _button(GameMe me) {
-    final progress = me.progress;
-    final count = progress == null
-        ? null
-        : CommonCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    if (me.ready ?? false) {
+  Widget _button(BuildContext context, _Ready shows) {
+    if (shows.ready) {
       return PrimaryButton.done(
-        label: count ?? CommonCopy.readyDone,
+        label: shows.count ?? CommonCopy.readyDone,
         roomForDetail: true,
         size: ButtonSize.large,
       );
     }
-    if (_revealedIn != me.stage) {
+    if (!shows.looked) {
       return PrimaryButton.locked(
         label: CardCopy.readyLocked,
-        detail: count,
+        detail: shows.count,
         roomForDetail: true,
         onLockedTap: _replay.replay,
         size: ButtonSize.large,
       );
     }
-    final tap = laneTap(widget.game, OutboxLane.ready);
     return PrimaryButton(
       label: CardCopy.ready,
-      detail: count,
+      detail: shows.count,
       roomForDetail: true,
-      tap: tap,
-      onPressed: () => unawaited(
-        tap.again
-            ? tryAgain(() => _notifier.retry(OutboxLane.ready))
-            : _notifier.setReady(true),
-      ),
+      tap: shows.tap,
+      onPressed: _press,
       size: ButtonSize.large,
     );
   }
+
+  void _press() => unawaited(
+    _tap.again
+        ? tryAgain(() => _notifier.retry(OutboxLane.ready))
+        : _notifier.setReady(true),
+  );
 }
+
+/// What 04's frame and card show.
+typedef _Look = ({
+  Countdown? countdown,
+  NightReport report,
+  List<NightSeat> seats,
+  bool tags,
+});
+
+/// What its button shows.
+typedef _Ready = ({bool ready, bool looked, Words? count, ButtonTap tap});
 
 /// No finger reaches [child] while [when]; a screen reader still can, which
 /// [IgnorePointer] would refuse too.

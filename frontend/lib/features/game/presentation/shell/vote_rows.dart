@@ -8,12 +8,14 @@ import '../../../../design_system/feel/haptics.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/primitives/kept_part.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/player_row.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/vote_slip.dart';
 import '../../../../design_system/skin/skin.dart';
 import '../../../../design_system/teach/cue_wave.dart';
+import '../../../../design_system/skin/art_set.dart';
 import '../../domain/game_me.dart';
 
 /// The vote's slips ([VoteSlip]: every player but this phone's own, then
@@ -263,13 +265,13 @@ class _VoteRowsState extends State<VoteRows> {
                 play: widget.nudge,
                 index: i,
                 distance: CueWave.rowNudge,
-                child: _row(context, i, seat, size, stretch),
+                child: _row(i, seat, size, stretch),
               ),
             CueWave(
               play: widget.nudge,
               index: widget.seats.length,
               distance: CueWave.rowNudge,
-              child: _row(context, widget.seats.length, null, size, stretch),
+              child: _row(widget.seats.length, null, size, stretch),
             ),
           ],
         ),
@@ -281,52 +283,79 @@ class _VoteRowsState extends State<VoteRows> {
     },
   );
 
-  Widget _row(
-    BuildContext context,
-    int index,
-    NightSeat? seat,
-    PlayerRowSize size,
-    double stretch,
-  ) {
+  /// One row; only one that changes is built again.
+  Widget _row(int index, NightSeat? seat, PlayerRowSize size, double stretch) {
     final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
-    final picked = choice == widget.pick;
-    final sealed = choice == widget.sealed;
-    final stamped = choice == (widget.sent ?? widget.sealed);
+    return KeptPart(
+      shows: (
+        index: index,
+        choice: choice,
+        name: seat?.name,
+        token: seat?.token,
+        size: size,
+        stretch: stretch,
+        practice: widget.practice.contains(seat?.id),
+        state: widget.states[seat?.id] ?? TagState.plain,
+        picked: choice == widget.pick,
+        sealed: choice == widget.sealed,
+        stamped: choice == (widget.sent ?? widget.sealed),
+      ),
+      build: _slip,
+    );
+  }
+
+  Widget _slip(BuildContext context, _Slip shows) {
     // The picked slip stays a button (it reads as selected); a tap on it
     // changes nothing. A tick each time the pick moves; none for a tap the
     // phone declines.
-    final onTap = picked
+    final onTap = shows.picked
         ? () {}
         : () {
             if (widget.accepts()) Haptics.tick(context);
-            widget.onPick(choice);
+            widget.onPick(shows.choice);
           };
-    final row = seat == null
-        ? VoteSlip.noOne(
-            size: size,
-            stretch: stretch,
-            picked: picked,
-            sealed: sealed,
-            stamped: stamped,
-            onTap: onTap,
-          )
-        : VoteSlip(
-            token: seat.token,
-            name: seat.name,
-            size: size,
-            stretch: stretch,
-            practice: widget.practice.contains(seat.id),
-            state: widget.states[seat.id] ?? TagState.plain,
-            picked: picked,
-            sealed: sealed,
-            stamped: stamped,
-            onTap: onTap,
-          );
+    final row = switch (shows.name) {
+      null => VoteSlip.noOne(
+        size: shows.size,
+        stretch: shows.stretch,
+        picked: shows.picked,
+        sealed: shows.sealed,
+        stamped: shows.stamped,
+        onTap: onTap,
+      ),
+      final name => VoteSlip(
+        token: shows.token,
+        name: name,
+        size: shows.size,
+        stretch: shows.stretch,
+        practice: shows.practice,
+        state: shows.state,
+        picked: shows.picked,
+        sealed: shows.sealed,
+        stamped: shows.stamped,
+        onTap: onTap,
+      ),
+    };
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
     return Padding(
       padding: const EdgeInsets.only(top: VoteRows._lift),
-      child: ChangePart(name: ScreenPart.row(index), child: row),
+      child: ChangePart(name: ScreenPart.row(shows.index), child: row),
     );
   }
 }
+
+/// What one row shows; no name is "No one".
+typedef _Slip = ({
+  int index,
+  VoteChoice choice,
+  String? name,
+  TokenId? token,
+  PlayerRowSize size,
+  double stretch,
+  bool practice,
+  TagState state,
+  bool picked,
+  bool sealed,
+  bool stamped,
+});

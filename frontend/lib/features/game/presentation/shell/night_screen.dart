@@ -9,6 +9,7 @@ import '../../../../design_system/skin/dress.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
+import 'own_stage.dart';
 
 /// The night (06), wired to the server: [NightBoard] fed from `/me/` (the
 /// seats, this phone's prompt, the face of "You", the seconds left by the
@@ -24,7 +25,7 @@ import '../stage_seconds.dart';
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
 /// that view, its clock run out, while it says [onKeep] (`TableShell`).
-class NightScreen extends ConsumerWidget {
+class NightScreen extends ConsumerStatefulWidget {
   const NightScreen({
     super.key,
     required this.gameId,
@@ -43,11 +44,41 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
+  /// Whether [me] opens the board; else this is 05.
+  static bool boardOpen(GameMe me) => me.inWindow && me.prompt != null;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final me = kept ?? game?.me;
+  ConsumerState<NightScreen> createState() => _NightScreenState();
+}
+
+class _NightScreenState extends ConsumerState<NightScreen> with OwnStage {
+  @override
+  String get gameId => widget.gameId;
+
+  @override
+  LiveGame? handedBy(NightScreen widget) => widget.game;
+
+  /// The board and 05 are two screens. A kept board hears on: its turn is over,
+  /// its choose may not be.
+  @override
+  bool inStage(GameMe me) {
+    if (widget.kept != null) return true;
+    final handed = widget.game?.me;
+    return me.phase == GamePhase.night &&
+        handed != null &&
+        NightScreen.boardOpen(me) == NightScreen.boardOpen(handed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final NightScreen(:kept, :onKeep) = widget;
+    final (now, tap) = shown(
+      (game) =>
+          (kept == null ? game?.me : null, game?.tapOf(OutboxLane.choose)),
+    );
+    final me = kept ?? now;
     final prompt = me?.prompt;
-    if (me == null || !me.inWindow || prompt == null) {
+    if (me == null || !NightScreen.boardOpen(me) || prompt == null) {
       return NightWaitScreen(
         gameId: gameId,
         deadline: me?.inWindow ?? false ? me!.deadline : null,
@@ -73,7 +104,7 @@ class NightScreen extends ConsumerWidget {
       extraSeconds: me.nightExtraSeconds,
       onChoose: (stage, picks) async =>
           (await notifier.choose(stage, picks)).forBoard,
-      choose: switch (game?.tapOf(OutboxLane.choose)) {
+      choose: switch (tap) {
         TapState.none || null => ChooseState.none,
         TapState.sending => ChooseState.sending,
         TapState.lost => ChooseState.lost,

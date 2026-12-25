@@ -9,6 +9,7 @@ import '../../../../design_system/feel/phase_change.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/primitives/kept_part.dart';
 import '../../../../design_system/primitives/name_tag.dart';
 import '../../../../design_system/primitives/notice.dart';
 import '../../../../design_system/primitives/primary_button.dart';
@@ -27,6 +28,7 @@ import '../end/end_board_art.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
 import 'lane_tap.dart';
+import 'own_stage.dart';
 import 'vote_rows.dart';
 import 'waiting_tags.dart';
 
@@ -44,7 +46,8 @@ export 'vote_rows.dart';
 class VoteScreen extends ConsumerStatefulWidget {
   const VoteScreen({super.key, required this.game, required this.gameId});
 
-  /// The game as the shell has it (`/me/` with this phone's taps on it).
+  /// The game as the shell had it when it built the screen, which then hears it
+  /// itself ([OwnStage]).
   final LiveGame game;
   final String gameId;
 
@@ -52,7 +55,17 @@ class VoteScreen extends ConsumerStatefulWidget {
   ConsumerState<VoteScreen> createState() => _VoteScreenState();
 }
 
-class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
+class _VoteScreenState extends ConsumerState<VoteScreen>
+    with OwnStage, SentTap, LaneTap {
+  @override
+  String get gameId => widget.gameId;
+
+  @override
+  LiveGame handedBy(VoteScreen widget) => widget.game;
+
+  @override
+  bool inStage(GameMe me) => me.phase == GamePhase.voting;
+
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
@@ -76,28 +89,49 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
         ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
       }
     });
-    final game = widget.game, me = game.settledMe;
-    final tapped = game.outbox.shown(OutboxLane.vote)?.request;
-    final tap = laneTap(game, OutboxLane.vote);
-    final gives = tapped is VoteRequest && tapped.lock;
-    void again() => unawaited(tryAgain(() => _notifier.retry(OutboxLane.vote)));
-    return VoteView(
-      me: me,
-      pick: game.me.myVote?.choice,
-      tap: gives ? tap : ButtonTap.rest,
-      clock: stageCountdown(
-        _notifier,
-        deadline: me.deadline,
-        startedAt: me.stageStartedAt,
+    final (:me, :pick, :lane, :gives) = shown(
+      (game) => (
+        me: game!.settledMe,
+        pick: game.me.myVote?.choice,
+        lane: LaneTap.of(game, OutboxLane.vote),
+        gives: switch (game.outbox.shown(OutboxLane.vote)?.request) {
+          VoteRequest(:final lock) => lock,
+          _ => false,
+        },
       ),
-      onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
-      onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
-      onTryAgain: again,
-      accepts: () => _notifier.voteDeclined == null,
-      notSent: !gives && tap == ButtonTap.lost,
+    );
+    final tap = laneTap(lane);
+    return KeptPart(
+      shows: (
+        me: me,
+        pick: pick,
+        tap: gives ? tap : ButtonTap.rest,
+        notSent: !gives && tap == ButtonTap.lost,
+      ),
+      build: _view,
     );
   }
+
+  Widget _view(BuildContext context, _Tapped shows) => VoteView(
+    me: shows.me,
+    pick: shows.pick,
+    tap: shows.tap,
+    clock: stageCountdown(
+      _notifier,
+      deadline: shows.me.deadline,
+      startedAt: shows.me.stageStartedAt,
+    ),
+    onPick: (choice) => unawaited(_notifier.pickVote(choice.playerId)),
+    onLock: (choice) => unawaited(_notifier.lockVote(choice.playerId)),
+    onTryAgain: () =>
+        unawaited(tryAgain(() => _notifier.retry(OutboxLane.vote))),
+    accepts: () => _notifier.voteDeclined == null,
+    notSent: shows.notSent,
+  );
 }
+
+/// What [VoteView] is handed of the game.
+typedef _Tapped = ({GameMe me, VoteChoice? pick, ButtonTap tap, bool notSent});
 
 /// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner, "Who
 /// dies today?"; on the board every player as a slip of paper in seat order
@@ -184,6 +218,26 @@ class VoteView extends StatefulWidget {
   @override
   State<VoteView> createState() => _VoteViewState();
 }
+
+/// What 09 shows, as the last build of [VoteView] had it: each part of the
+/// screen reads its own share of it ([PartOf]).
+typedef _Vote = ({
+  GameMe me,
+  Countdown? clock,
+  List<NightSeat> others,
+  VoteChoice? pick,
+  VoteChoice? given,
+  VoteChoice? sent,
+  ButtonTap tap,
+  bool notSent,
+  TagPlan? tags,
+});
+
+/// A choice with its name on the board.
+typedef _Named = ({VoteChoice choice, String name});
+
+/// What the plaque shows.
+typedef _Plaque = ({Words? count, _Named? pick, _Named? given, ButtonTap tap});
 
 class _VoteViewState extends State<VoteView> {
   /// A tap on "Pick a name" nudges the slips again.
@@ -301,48 +355,37 @@ class _VoteViewState extends State<VoteView> {
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
     final changing = _changing, mine = widget.pick;
     final pick = onBoard(changing) ? changing : (onBoard(mine) ? mine : null);
-    final tags = _tagsOf(context, others, voted: given != null);
-    final progress = me.progress;
-    final Words? count = progress == null
-        ? null
-        : VoteCopy.progress.fill({'d': progress.done, 'n': progress.needed});
-    return OpenDay(
-      child: ScreenFrame(
+    return PageOf<_Vote>(
+      page: (
+        me: me,
+        clock: widget.clock,
+        others: others,
+        pick: pick,
+        given: given,
+        sent: widget.tap.held ? widget.pick : null,
+        tap: pick == widget.pick ? widget.tap : ButtonTap.rest,
+        notSent: widget.notSent,
+        tags: _tagsOf(context, others, voted: given != null),
+      ),
+      child: _page,
+    );
+  }
+
+  late final Widget _page = OpenDay(
+    child: Builder(
+      builder: (context) => ScreenFrame(
         ground: GroundKind.night,
         dress: Dress.paper,
         bleed: true,
-        topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
+        topSlot: PartOf(read: (_Vote vote) => vote.clock, build: _clock),
         fitsHeight: true,
         minBodyHeight: context.skin.parts.squareLeastBoard,
-        foot: Builder(
-          builder: (context) => SquareFoot(
-            notice: widget.notSent && widget.onTryAgain != null
-                ? Notice(
-                    message: BannerCopy.notSent,
-                    action: BannerCopy.tryAgain,
-                    onAction: widget.onTryAgain,
-                  )
-                : null,
-            over: tags == null
-                ? null
-                // The rows say who, to a screen reader.
-                : ExcludeSemantics(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: Motion.within(context, Motion.settle),
-                      curve: Motion.curve,
-                      builder: (context, shown, child) =>
-                          Opacity(opacity: shown, child: child),
-                      child: TagsToGo(
-                        me: me,
-                        plan: tags,
-                        width: SquareFoot.widthOf(context),
-                        inPlace: true,
-                      ),
-                    ),
-                  ),
-            action: _plaque(count, others, pick, given),
+        foot: PartOf(
+          read: (_Vote vote) => (
+            notSent: vote.notSent && widget.onTryAgain != null,
+            tags: vote.tags,
           ),
+          build: _foot,
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -358,21 +401,10 @@ class _VoteViewState extends State<VoteView> {
                         child: TeachOnce(
                           cue: Cue.voteLock,
                           replay: _replay,
-                          builder: (context, teaching) => VoteRows(
-                            seats: others,
-                            practice: me.practiceIds,
-                            states: {
-                              for (final seat in others)
-                                seat.id: Waiting.stateOf(me, seat.id),
-                            },
-                            pick: pick,
-                            sealed: given,
-                            sent: widget.tap.held ? widget.pick : null,
-                            nudge: teaching && given == null,
-                            onPick: _picked,
-                            accepts: _accepts,
-                            // A line that comes and goes is no reason.
-                            onFits: widget.notSent ? null : _fits,
+                          builder: (context, teaching) => PartOf(
+                            read: (_Vote vote) => vote,
+                            build: (context, vote) =>
+                                _ballot(vote, teaching: teaching),
                           ),
                         ),
                       ),
@@ -384,24 +416,92 @@ class _VoteViewState extends State<VoteView> {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+
+  static Widget _clock(BuildContext context, Countdown? clock) =>
+      ClockBanner(title: VoteCopy.headline, countdown: clock);
+
+  Widget _ballot(_Vote vote, {required bool teaching}) => VoteRows(
+    seats: vote.others,
+    practice: vote.me.practiceIds,
+    states: {
+      for (final seat in vote.others)
+        seat.id: Waiting.stateOf(vote.me, seat.id),
+    },
+    pick: vote.pick,
+    sealed: vote.given,
+    sent: vote.sent,
+    nudge: teaching && vote.given == null,
+    onPick: _picked,
+    accepts: _accepts,
+    // A line that comes and goes is no reason.
+    onFits: vote.notSent ? null : _fits,
+  );
+
+  Widget _foot(BuildContext context, ({bool notSent, TagPlan? tags}) shows) =>
+      SquareFoot(
+        notice: shows.notSent
+            ? Notice(
+                message: BannerCopy.notSent,
+                action: BannerCopy.tryAgain,
+                onAction: _tryAgain,
+              )
+            : null,
+        over: switch (shows.tags) {
+          null => null,
+          // The rows say who, to a screen reader.
+          final tags => ExcludeSemantics(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Motion.within(context, Motion.settle),
+              curve: Motion.curve,
+              builder: (context, shown, child) =>
+                  Opacity(opacity: shown, child: child),
+              child: PartOf(
+                read: (_Vote vote) => vote.me,
+                build: (context, me) => TagsToGo(
+                  me: me,
+                  plan: tags,
+                  width: SquareFoot.widthOf(context),
+                  inPlace: true,
+                ),
+              ),
+            ),
+          ),
+        },
+        action: _plaquePart,
+      );
+
+  late final Widget _plaquePart = PartOf(
+    read: (_Vote vote) => (
+      count: switch (vote.me.progress) {
+        final progress? => VoteCopy.progress.fill({
+          'd': progress.done,
+          'n': progress.needed,
+        }),
+        null => null,
+      },
+      pick: _named(vote.pick, vote.others),
+      given: _named(vote.given, vote.others),
+      tap: vote.tap,
+    ),
+    build: _plaque,
+  );
+
+  void _tryAgain() => widget.onTryAgain?.call();
 
   /// The one plaque: what unlocks it, the vote, the change, or the vote at
   /// rest (a check and the count, or "Voted" where the server sent none; no
   /// button: the seal is the row's).
-  Widget _plaque(
-    Words? count,
-    List<NightSeat> others,
-    VoteChoice? pick,
-    VoteChoice? given,
-  ) {
+  Widget _plaque(BuildContext context, _Plaque shows) {
+    final (:count, :pick, :given, :tap) = shows;
     if (given != null && (pick == null || pick == given)) {
       return PrimaryButton.done(
         label: count ?? VoteCopy.voted,
         roomForDetail: true,
         roomForMark: true,
-        roomFor: VoteCopy.voteFor.fill({'name': _nameOf(given, others)}),
+        roomFor: VoteCopy.voteFor.fill({'name': given.name}),
       );
     }
     if (pick == null) {
@@ -413,26 +513,25 @@ class _VoteViewState extends State<VoteView> {
         onLockedTap: _replay.replay,
       );
     }
-    final tap = pick == widget.pick ? widget.tap : ButtonTap.rest;
     final words = given == null ? VoteCopy.voteFor : VoteCopy.changeTo;
-    // Under the frame (and [OpenDay]), where a knock is allowed.
-    return Builder(
-      builder: (context) => PrimaryButton(
-        label: words.fill({'name': _nameOf(pick, others)}),
-        tap: tap,
-        detail: count,
-        roomForDetail: true,
-        roomForMark: true,
-        againNames: true,
-        onPressed: () {
-          // A light knock on the tap, not on the answer, and none for a tap
-          // the phone declines.
-          if (widget.accepts()) Haptics.light(context);
-          tap.again ? widget.onTryAgain?.call() : widget.onLock(pick);
-        },
-      ),
+    return PrimaryButton(
+      label: words.fill({'name': pick.name}),
+      tap: tap,
+      detail: count,
+      roomForDetail: true,
+      roomForMark: true,
+      againNames: true,
+      onPressed: () {
+        // A light knock on the tap, not on the answer, and none for a tap
+        // the phone declines ([context] is under [OpenDay], where it may).
+        if (widget.accepts()) Haptics.light(context);
+        tap.again ? _tryAgain() : widget.onLock(pick.choice);
+      },
     );
   }
+
+  static _Named? _named(VoteChoice? choice, List<NightSeat> seats) =>
+      choice == null ? null : (choice: choice, name: _nameOf(choice, seats));
 
   static String _nameOf(VoteChoice choice, List<NightSeat> seats) =>
       seats.where((s) => s.id == choice.playerId).firstOrNull?.name ??

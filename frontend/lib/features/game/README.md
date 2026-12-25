@@ -40,6 +40,12 @@ bodies are `contract_samples/`. Each part's doc comments say how it works.
   guest's own mark (`setAgain`) is a lobby request, not an `Outbox` lane: shown on the tap, one
   in flight, the latest tap last. Once the table has moved on there is no mark to set: the tap leads
   to 02, unsent, or on its `wrong_stage` (`end_board_moved_on_test.dart`).
+- Each part of a screen hears only what it shows. The shell hears `ShellGame`; 04, 06, 08 and 09 hear the
+  game themselves (`OwnStage`), in their own stage only, so a leaving screen stays as it was; inside them a
+  `KeptPart` (`frontend/lib/design_system/primitives/kept_part.dart`) is built when its own record changes.
+  A new thing on a screen goes into its part's record. `fresh_game_test.dart`, `fresh_parts_test.dart` and
+  `ready_sign_test.dart` fail on a stale screen; `rebuilds_per_game_test.dart` counts what is built for
+  nothing against `rebuild_budget.json`.
 - Riverpod's own retry is off on the notifier (`noRetry`): it retries itself, and a rebuild
   would drop the taps in flight.
 - Each stage asks ahead for the addresses of its taps and the next stage's (`GameService.askAhead`): a
