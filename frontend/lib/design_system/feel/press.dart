@@ -122,21 +122,6 @@ class _PressableState extends State<Pressable>
   var _rate = 0.0;
 
   @override
-  void initState() {
-    super.initState();
-    _guard?.buttons.add(_place);
-  }
-
-  Rect? _place() {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (PressHandedOver.of(context) && _pointer != null) _release();
@@ -266,7 +251,6 @@ class _PressableState extends State<Pressable>
   @override
   void dispose() {
     _guard?.pressing.remove(_pointer);
-    _guard?.buttons.remove(_place);
     _press.dispose();
     super.dispose();
   }

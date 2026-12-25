@@ -66,13 +66,13 @@ class RenderPartMark extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _roll?._marks.add(this);
-    _guard?.feet++;
+    _guard?.feet.add(this);
   }
 
   @override
   void detach() {
     _roll?._marks.remove(this);
-    _guard?.feet--;
+    _guard?.feet.remove(this);
     super.detach();
   }
 

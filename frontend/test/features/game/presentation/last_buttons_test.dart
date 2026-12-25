@@ -1,5 +1,5 @@
-// A press on its way to a button of the last screen presses nothing that came
-// in its place (`FootGuard.lastButtons`): on Ready as the night began it
+// A press on its way to the last screen's button presses nothing that came in
+// its place (`FootGuard.lastFoot`): on Ready as the night began it
 // ticked the centre card that lay there.
 
 import 'package:flutter/rendering.dart';
@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/feel/phase_change.dart';
 import 'package:midnight_village/design_system/feel/press.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_square.dart';
@@ -123,6 +124,16 @@ bool _picked(WidgetTester tester, String name) => tester
     )
     .any((card) => card.selected && card.caption == name);
 
+/// What of [parts] stands in the screen's foot now.
+Finder _inFoot(Finder parts) => find
+    .descendant(
+      of: find.byWidgetPredicate(
+        (part) => part is ChangePart && part.name == ScreenPart.foot,
+      ),
+      matching: parts,
+    )
+    .hitTestable();
+
 /// The parts a tap on [at] would press now.
 Iterable<Pressable> _under(WidgetTester tester, Offset at) {
   final hit = HitTestResult();
@@ -215,8 +226,8 @@ void main() {
       (_changes[0], OwnNightCard, HeldFace),
       (_changes[1], SealedNote, MyNightPanel),
     ]) {
-      testWidgets('$phone, ${change.name}: a hold answers at once, where a '
-          'button was too', (tester) async {
+      testWidgets('$phone, ${change.name}: a hold answers at once, as the '
+          'screen comes', (tester) async {
         final s = await _on(tester, change, size, still: false);
         await _goesOn(tester, s, change, after: 100);
         final finger = await tester.startGesture(
@@ -233,11 +244,11 @@ void main() {
     }
 
     for (final change in _changes) {
-      testWidgets('$phone, ${change.name}: nothing to tap answers where a '
-          'button just was', (tester) async {
+      testWidgets('$phone, ${change.name}: nothing to tap answers where the '
+          'last button was', (tester) async {
         final s = await _on(tester, change, size, still: false);
         final buttons = [
-          for (final e in find.byType(Pressable).hitTestable().evaluate())
+          for (final e in _inFoot(find.byType(Pressable)).evaluate())
             tester.getCenter(find.byWidget(e.widget)),
         ];
         expect(buttons, isNotEmpty);
@@ -253,8 +264,7 @@ void main() {
     }
   }
 
-  testWidgets('the vote of ten scrolls at once, from a row where a button '
-      'was too', (tester) async {
+  testWidgets('the vote of ten scrolls from its first frame', (tester) async {
     final last = _changes.last;
     final change = (
       name: last.name,
@@ -263,19 +273,12 @@ void main() {
       lands: last.lands,
     );
     final s = await _on(tester, change, const Size(360, 640), still: false);
-    final buttons = [
-      for (final e in find.byType(Pressable).hitTestable().evaluate())
-        tester.getRect(find.byWidget(e.widget)),
-    ];
-    await _goesOn(tester, s, change, after: 100);
+    await _goesOn(tester, s, change, after: 0);
     final list = tester
         .stateList<ScrollableState>(find.byType(Scrollable))
         .lastWhere((list) => list.position.maxScrollExtent > 0);
-    final row = tester
-        .widgetList(find.byType(VoteSlip))
-        .map((slip) => tester.getCenter(find.byWidget(slip)))
-        .firstWhere((at) => buttons.any((button) => button.contains(at)));
-    await tester.dragFrom(row, const Offset(0, -80));
+    final row = find.byType(VoteSlip).hitTestable().first;
+    await tester.dragFrom(tester.getCenter(row), const Offset(0, -80));
     await tester.pump();
     expect(list.position.pixels, greaterThan(20));
     await s.settle(tester);
