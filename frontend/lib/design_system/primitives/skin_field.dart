@@ -117,10 +117,13 @@ class SkinField extends StatelessWidget {
           // Set smaller on a narrow field with large text, never cut short.
           hint: hint == null
               ? null
-              : FitLine(
-                  hint!,
-                  style: style.copyWith(color: hintColor),
-                  alignment: AlignmentDirectional.centerStart,
+              : ExcludeSemantics(
+                  excluding: semanticLabel != null,
+                  child: FitLine(
+                    hint!,
+                    style: style.copyWith(color: hintColor),
+                    alignment: AlignmentDirectional.centerStart,
+                  ),
                 ),
           counterText: '',
           isDense: true,
@@ -147,37 +150,39 @@ class SkinField extends StatelessWidget {
     // that lands anywhere else, and the field must not drop as that part
     // sinks (the owner, 28 November 2026).
     final dressed = context.dress.isPaper;
-    return Semantics(
-      textField: true,
-      label: semanticLabel,
-      child: dressed
-          ? ConstrainedBox(
-              constraints: constraints,
-              child: PaperPiece(
-                part: _paper ? PaperPart.scrap : PaperPart.panel,
-                id: (semanticLabel, #field),
-                child: Align(alignment: Alignment.centerLeft, child: field),
-              ),
-            )
-          : Container(
-              constraints: constraints,
-              alignment: Alignment.centerLeft,
-              decoration: _paper
-                  ? deckledPaper(
-                      context,
-                      fill: ground.paper,
-                      id: (semanticLabel, #field),
-                      elevation: ground.elevation.raised,
-                    )
-                  : BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(
-                        color: ground.outline,
-                        width: skin.shape.stroke,
+    // One field to a screen reader: its name and what is typed in it together.
+    return MergeSemantics(
+      child: Semantics(
+        label: semanticLabel,
+        child: dressed
+            ? ConstrainedBox(
+                constraints: constraints,
+                child: PaperPiece(
+                  part: _paper ? PaperPart.scrap : PaperPart.panel,
+                  id: (semanticLabel, #field),
+                  child: Align(alignment: Alignment.centerLeft, child: field),
+                ),
+              )
+            : Container(
+                constraints: constraints,
+                alignment: Alignment.centerLeft,
+                decoration: _paper
+                    ? deckledPaper(
+                        context,
+                        fill: ground.paper,
+                        id: (semanticLabel, #field),
+                        elevation: ground.elevation.raised,
+                      )
+                    : BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: ground.outline,
+                          width: skin.shape.stroke,
+                        ),
                       ),
-                    ),
-              child: field,
-            ),
+                child: field,
+              ),
+      ),
     );
   }
 }
