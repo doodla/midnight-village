@@ -207,6 +207,7 @@ COMMANDS = """\
 HANDBACK = """\
 Hand over with `just handover <file>`, then reply in five short lists, nothing else:
 done / not done / decided on my own / follow-ups / guard files edited (each with why).
+A draft's red "draft: full round not run" needs no mending: mark it ready once read and played.
 A new check: docs/claude-architecture.md, "Adding a check" says when one is accepted."""
 
 # Said in every brief: helpers burned half their steps polling a queued job.

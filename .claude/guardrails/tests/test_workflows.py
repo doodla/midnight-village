@@ -45,6 +45,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tool"))
 import by_path  # noqa: E402
+import github_checks  # noqa: E402
 import live_proof  # noqa: E402
 
 PUBLISHING = ["android-download.yml"]
@@ -137,7 +138,7 @@ def job_names():
             m = re.search(r"^    name:\s*(.+?)\s*$", text, re.M)
             if not m:
                 continue
-            name = m.group(1)
+            name = github_checks.off_a_draft(m.group(1))
             axis = re.search(r"\$\{\{\s*matrix\.(\w+)\s*\}\}", name)
             if not axis:
                 names.append(name)

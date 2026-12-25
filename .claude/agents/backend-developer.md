@@ -13,5 +13,7 @@ You build one backend or tool piece for Midnight Village.
    the files it names; nothing wider. If a rule is ambiguous, decide, say so, carry on.
 2. Work in your own worktree with your own `DB_NAME`. Write the test first. Keep the README beside the code you change true.
 3. Run `just piece-check` while you work.
-4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push, then hand over with `just handover <file>` (the pull request comes after) and reply in the shape
-   your brief ends with.
+4. Run the `no-comments` skill (`.claude/skills/no-comments/SKILL.md`). Push once, when you think it is done; open the pull
+   request as a draft; `just handover <file>` (fast checks and pictures); reply in the shape your brief ends with.
+   Once it is read and played, mend it in one push and mark it ready: GitHub then runs the full round, and its
+   green on that commit is the answer.

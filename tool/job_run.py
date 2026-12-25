@@ -336,7 +336,8 @@ def run_steps(
     Each step's `at` is when it began. A step marked `github` is not run: `ask(state)`,
     called while the others run and then until none is left, records its result, or takes
     the mark away and it runs here (`by`: another answered it;
-    tool/handover_github.py)."""
+    tool/handover_github.py). While `state["draft"]` says why none can come, the run ends
+    without them once the others are done."""
     fd = heavy.open_lock(lock)
     if not heavy.try_lock(fd):
         print("run: another run holds this lock; this one ends.")
@@ -394,8 +395,12 @@ def run_steps(
                     break
             found = following()
             if found is None:
-                if ask is None or not any(
-                    s.get("github") and s["status"] == WAITING for s in steps
+                if (
+                    ask is None
+                    or state.get("draft")
+                    or not any(
+                        s.get("github") and s["status"] == WAITING for s in steps
+                    )
                 ):
                     break
                 time.sleep(POLL)

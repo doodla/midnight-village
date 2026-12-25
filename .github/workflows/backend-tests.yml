@@ -2,7 +2,7 @@
 #
 # GitHub is the wall: nothing merges to main except by pull request with every check
 # green, and the commit gate on a builder's machine only runs what takes seconds. So
-# this job runs the whole backend side, against a real PostgreSQL (the tests require
+# this file runs the whole backend side, against a real PostgreSQL (the tests require
 # it for parity with production), by calling the root recipes (the checks are
 # defined once, in the justfiles):
 #   just check   (ruff lint + format check + ty + makemigrations --check, then
@@ -16,11 +16,16 @@
 # and, as a job of its own beside it (the tiers a plain run leaves out, backend/tests/tiers.py):
 #   just test-privacy-wide   (the viewers' two-deal games)
 #
-# Required check: "Backend Checks", which passes only when both jobs ran and passed
+# Required check: "Backend Checks", which passes only when its three jobs ran and passed
 # (the Flutter ones are listed in flutter-tests.yml; "PR description", which judges the
 # description alone, in pr-description.yml). Nothing here reads the pull request's
 # description, so editing it reruns none of this.
 # No paths filter: a required check that does not start would block the merge for ever.
+#
+# A DRAFT pull request runs only the fast jobs; marked ready, it runs them all, and so does
+# each push from then on. GitHub counts a skipped required check as passed, so what a draft
+# skips has another name there, and the check that sums up is red
+# (.claude/guardrails/tests/test_drafts.py).
 
 name: Backend Tests
 
@@ -32,7 +37,7 @@ on:
     branches: ["main", "spec/**"]
     # No `edited`: editing the description reruns none of these (it is judged by "PR
     # description", pr-description.yml; test_workflows.py).
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 # A newer push to the same pull request, or a newer merge on main, cancels the run still in
@@ -78,10 +83,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run tool/main_round.py
 
-  backend:
-    name: Backend checks and tests
+  # On a draft too: what a builder is told within minutes.
+  static:
+    name: Backend lint, format and types
     needs: [proof]
     if: ${{ !cancelled() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install just
+        uses: ./.github/actions/install-just
+
+      - name: Install dependencies
+        run: just install
+
+      - name: Lint, format check, type check, migrations, instruction links
+        run: just check
+
+  backend:
+    name: Backend tests${{ github.event.pull_request.draft && ' (not on a draft)' || '' }}
+    needs: [proof]
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -144,12 +178,7 @@ jobs:
       - name: Install dependencies
         run: just install
 
-      - name: Lint, format check, type check, migrations, instruction links
-        run: just check
-
-      # Both run even when the first fails: one red run shows both.
       - name: Tests
-        if: ${{ !cancelled() }}
         env:
           # the run's own report, for "What failed" below
           PYTEST_ADDOPTS: --junitxml=build/junit.xml
@@ -157,7 +186,8 @@ jobs:
 
       # Only does work when the change has a migration: the live server migrates
       # the database while the previous build still serves, so that build's own
-      # tests are run on a database built by this change's migrations.
+      # tests are run on a database built by this change's migrations. It runs even when
+      # the tests fail: one red run shows both.
       - name: The previous build on this change's database
         if: ${{ !cancelled() }}
         run: just previous-build-check
@@ -229,21 +259,30 @@ jobs:
         if: failure()
         run: tool/failed_tests.py junit backend/build/junit.xml
 
-  # The required check: both jobs above run side by side, and this passes only when each
+  # The required check: the jobs above run side by side, and this passes only when each
   # ran and passed (a part that failed, was cancelled or was skipped fails it; `always()`
   # makes it run when one did not, as GitHub counts a skipped required check as passed).
   backend-checks:
     name: Backend Checks
-    needs: [proof, backend, privacy-wide]
+    needs: [proof, static, backend, privacy-wide]
     if: ${{ always() && (needs.proof.result != 'success' || needs.proof.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both parts ran and passed
+      # Red on purpose, and nothing to mend: the full round runs once the draft is ready.
+      - name: "draft: full round not run"
+        if: ${{ github.event.pull_request.draft }}
+        run: |
+          echo "::error::draft: full round not run. Nothing to mend: once it is read and played, mark it ready."
+          exit 1
+
+      - name: Every part ran and passed
         env:
-          CHECKS: ${{ needs.backend.result }}
+          STATIC: ${{ needs.static.result }}
+          TESTS: ${{ needs.backend.result }}
           PRIVACY: ${{ needs.privacy-wide.result }}
         run: |
-          echo "checks and tests: $CHECKS; privacy cases: $PRIVACY"
-          [ "$CHECKS" = "success" ]
+          echo "lint, format, types: $STATIC; tests: $TESTS; privacy cases: $PRIVACY"
+          [ "$STATIC" = "success" ]
+          [ "$TESTS" = "success" ]
           [ "$PRIVACY" = "success" ]

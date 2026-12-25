@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
+import github_checks  # noqa: E402
 import live_proof  # noqa: E402
 import promote_live  # noqa: E402
 
@@ -68,6 +69,22 @@ def may_skip(path: str) -> bool:
     return not path.endswith("pr-description.yml")
 
 
+# How GitHub writes the draft expression in the name of a job it skipped (recorded).
+UNFILLED = "${{ ((github.event.pull_request.draft && ' (not on a draft)') || '') }}"
+
+
+def names_when_skipped(path: str) -> list[str]:
+    """Every job of a workflow but the first, named as GitHub shows a skipped one: it never
+    fills in an expression, so "Screens strict at 360" is not there."""
+    jobs = github_checks.jobs_of((REPO / path).read_text()).values()
+    names = [re.findall(r"(?m)^    name: (.+)$", job)[0] for job in jobs]
+    return [
+        name.replace(github_checks.NOT_ON_A_DRAFT, UNFILLED)
+        for name in names
+        if not name.endswith(live_proof.FIRST_JOB)
+    ]
+
+
 class GitHub:
     """Runs, jobs, pull requests and their events, as the API gives them."""
 
@@ -115,20 +132,41 @@ class GitHub:
         return made
 
     def skipped_round(self, commit: str) -> list[dict]:
-        """A round main skipped, as GitHub shows it: each run a success, its checks skipped. A
-        skipped matrix job's name is never filled in: "Screens strict at 360" is not there."""
+        """A round main skipped, as GitHub shows it: each run a success, its checks skipped."""
         runs = self.check(commit, "push", "main")
         for run in runs[:2]:
             self.skip(run)
         return runs
 
     def skip(self, run: dict) -> None:
-        *rest, first = self.jobs[run["id"]]
-        names = {re.sub(r"\d+$", "${{ matrix.width }}", job["name"]) for job in rest}
+        first = self.jobs[run["id"]][-1]
+        names = names_when_skipped(run["path"])
         self.jobs[run["id"]] = [
             {**first, "conclusion": "success"},
-            *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
+            *({"name": name, "conclusion": "skipped"} for name in names),
         ]
+
+    def draft_round(self, commit: str, branch: str) -> list[dict]:
+        """The three workflows ran on a draft's commit: what a draft leaves out is skipped,
+        the sum is red by the step that says so."""
+        runs = self.check(commit, "pull_request", branch)
+        for run in runs[:2]:
+            first, sums = self.jobs[run["id"]][-1], ("Backend Checks", "Widget Tests")
+            self.jobs[run["id"]] = [first]
+            for name in names_when_skipped(run["path"]):
+                ended, steps = "success", []
+                if UNFILLED in name:
+                    ended = "skipped"
+                elif name in sums:
+                    ended = "failure"
+                    steps = [
+                        {"name": github_checks.DRAFT_STEP, "conclusion": "failure"},
+                        {"name": "Every part ran and passed", "conclusion": "skipped"},
+                    ]
+                job = {"name": name, "conclusion": ended, "steps": steps}
+                self.jobs[run["id"]].append(job)
+            run["conclusion"] = "failure"
+        return runs
 
     def live_check(
         self, commit: str, conclusion: str = "success", tried: str = "success"

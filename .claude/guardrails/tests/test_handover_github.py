@@ -4,7 +4,9 @@ of the named required check on exactly the tip's commit; everything else runs he
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
+import contextlib
 import copy
+import io
 import re
 import signal
 import subprocess
@@ -17,12 +19,15 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import by_path  # noqa: E402
+import github_checks  # noqa: E402
 import handover_file  # noqa: E402
 import handover_github as github  # noqa: E402
 import handover_run  # noqa: E402
 import piece_check  # noqa: E402
 import promote_live  # noqa: E402
 from live_proof import Doubt, Proof  # noqa: E402
+from release_repo import UNFILLED  # noqa: E402
 from test_handover_run import PY, Tip  # noqa: E402
 
 HEAD = subprocess.run(
@@ -31,6 +36,7 @@ HEAD = subprocess.run(
 BACKEND = ".github/workflows/backend-tests.yml"
 FLUTTER = ".github/workflows/flutter-tests.yml"
 WIDGETS = ["Widget Tests", "Golden Tests"]
+A_DRAFT = "#7 is a draft: read it, then mark it ready: GitHub then runs the full round"
 
 
 def job(name, conclusion="success", status="completed"):
@@ -60,7 +66,7 @@ def run(number, path, **other):
 def pull(number, state="open", base="main", head=HEAD):
     return {
         "number": number,
-        "draft": True,
+        "draft": False,
         "state": state,
         "base": {"ref": base},
         "head": {"sha": head},
@@ -73,7 +79,7 @@ class FakeGitHub:
         self.runs = [run(1, BACKEND), run(2, FLUTTER)]
         self.jobs = {
             1: [
-                job("Backend checks and tests"),
+                job("Backend tests"),
                 job("Backend privacy cases"),
                 job("Backend Checks"),
             ],
@@ -194,7 +200,7 @@ class OnlyAGreenPasses(Asked):
                 step = self.step()
                 self.assertFalse(self.ask(self.state))
                 self.assertTrue(self.later(github.SILENT))
-                self.runs_here(step, "no run on this commit")
+                self.runs_here(step, "no full run on this commit")
 
     def test_a_newer_run_still_going_is_waited_for_not_the_older_green(self):
         self.hub.runs.append(run(3, BACKEND, status="in_progress", conclusion=None))
@@ -202,6 +208,20 @@ class OnlyAGreenPasses(Asked):
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertIn("github", step)
+
+    def test_a_drafts_run_is_no_answer_and_the_full_one_after_it_is(self):
+        sum_ = job("Backend Checks", conclusion="failure")
+        sum_["steps"] = [{"name": github_checks.DRAFT_STEP, "conclusion": "failure"}]
+        left_out = job(f"Backend tests{UNFILLED}", conclusion="skipped")
+        self.hub.runs[0].update(conclusion="failure", run_attempt=1)
+        self.hub.jobs[1] = [left_out, job("Backend privacy cases"), sum_]
+        step = self.step()
+        self.assertFalse(self.ask(self.state))
+        self.assertIn("github", step)
+        self.hub.runs.append(run(3, BACKEND))
+        self.hub.jobs[3] = [job("Backend Checks")]
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
 
     def test_a_second_pull_request_opened_while_waiting_takes_the_pass_away(self):
         self.hub.pulls = [pull(7), pull(8, base="spec/x")]
@@ -257,7 +277,7 @@ class TheWaitEnds(Asked):
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.SILENT - 1))
         self.assertTrue(self.later())
-        self.runs_here(step, "no run on this commit")
+        self.runs_here(step, "no full run on this commit")
 
     def test_no_answer_runs_here_and_one_lost_answer_does_not(self):
         self.hub.down = True
@@ -284,12 +304,51 @@ class TheWaitEnds(Asked):
 
     def test_a_check_still_running_long_past_the_usual_runs_here(self):
         self.hub.runs[0].update(status="in_progress", conclusion=None)
-        self.hub.jobs[1] = [job("Backend checks and tests", status="in_progress")]
+        self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
         step = self.step()
         self.assertFalse(self.ask(self.state))
         self.assertFalse(self.later(github.LONG - 1))
         self.assertTrue(self.later())
         self.runs_here(step, "not done after 20 minutes")
+
+    def test_turned_back_into_a_draft_its_steps_are_held_until_it_is_ready(self):
+        for name, change in {
+            "still running": {"status": "in_progress", "conclusion": None},
+            "cut off": {"status": "completed", "conclusion": "cancelled"},
+            "green in the same moment": {},
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                step = self.step()
+                self.hub.runs[0].update(status="in_progress", conclusion=None)
+                self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
+                self.assertFalse(self.ask(self.state))
+                self.hub.runs[0].update(change or run(1, BACKEND))
+                if not change:
+                    self.hub.jobs[1] = [job("Backend Checks")]
+                self.hub.pulls = [pull(7) | {"draft": True}]
+                self.assertTrue(self.later())
+                self.assertFalse(self.later(github.LONG))
+                self.hub.down = True
+                self.assertFalse(self.later(github.LONG))
+                self.assertEqual(self.state["draft"], A_DRAFT)
+                self.assertEqual(step["status"], handover_file.WAITING)
+                self.assertIn("github", step)
+                self.assertNotIn("here", step)
+
+    def test_marked_ready_again_the_wait_begins_anew(self):
+        self.hub.pulls = [pull(7) | {"draft": True}]
+        self.hub.runs = []
+        step = self.step()
+        self.assertTrue(self.ask(self.state))
+        self.later(github.LONG)
+        self.hub.pulls = [pull(7)]
+        self.assertTrue(self.later())
+        self.assertFalse(self.state["draft"])
+        self.assertIn("github", step)
+        self.hub.runs = [run(1, BACKEND)]
+        self.assertTrue(self.later())
+        self.assertEqual(step["status"], handover_file.PASSED)
 
     def test_it_asks_no_more_often_than_it_should(self):
         self.hub.runs = []
@@ -347,6 +406,7 @@ class WhichSteps(unittest.TestCase):
             [],
             [pull(7, base="spec/x")],
             [pull(7), pull(8)],
+            [pull(7) | {"draft": True}, pull(8)],
             [pull(7), pull(6, state="closed", base="spec/x")],
             [pull(7, state="closed")],
             {"message": "no"},
@@ -357,6 +417,37 @@ class WhichSteps(unittest.TestCase):
                 state = self.state(["a.txt"], ["just", "test-fast"])
                 self.assertIn("GitHub was not asked", github.mark(state, hub))
                 self.assertNotIn("github", state["steps"][0])
+                self.assertNotIn("draft", state)
+
+    def test_on_a_draft_githubs_steps_are_held_and_the_rest_runs_here(self):
+        hub = FakeGitHub()
+        hub.pulls = [pull(7) | {"draft": True}, pull(6, state="closed")]
+        drawing = [PY, "tool/handover_pictures.py"]
+        for changed, held in (("a.txt", [True, False]), ("tool/x.py", [False, False])):
+            with self.subTest(changed):
+                state = self.state([changed], ["just", "test-fast"], drawing)
+                said = github.mark(state, hub)
+                self.assertIn(changed if changed != "a.txt" else "once", said)
+                self.assertEqual(state["draft"], A_DRAFT)
+                self.assertEqual(["github" in s for s in state["steps"]], held)
+
+    def test_a_draft_is_noticed_when_no_slow_step_waits(self):
+        hub = FakeGitHub()
+        hub.pulls = [pull(7) | {"draft": True}]
+        fast = self.state(["a.txt"], ["just", "lint"])
+        fast["steps"][0]["part"] = "fast"
+        passed = self.state(["a.txt"], ["just", "test-fast"])
+        passed["steps"][0]["status"] = handover_file.PASSED
+        for state in (self.state(["a.txt"]), fast, passed):
+            self.assertEqual(github.mark(state, hub), "")
+            self.assertEqual(state["draft"], A_DRAFT)
+
+    def test_no_answer_is_no_draft(self):
+        hub = FakeGitHub()
+        hub.down = True
+        state = self.state(["a.txt"], ["just", "test-fast"])
+        self.assertIn("did not answer", github.mark(state, hub))
+        self.assertNotIn("draft", state)
 
     def test_an_older_pull_request_of_another_commit_does_not_matter(self):
         hub = FakeGitHub()
@@ -522,6 +613,155 @@ class InTheRun(Tip):
         self.play(steps, lambda state: self.settle(state, here="it was skipped"))
         self.assertTrue(ran.exists())
         self.assertIn("(run here: it was skipped)", self.target.read_text())
+
+
+class OnADraft(Tip):
+    """`just handover` whole, its background run in this process, beside a FakeGitHub."""
+
+    def setUp(self):
+        super().setUp()
+        self.handover = by_path.load(REPO / "tool" / "handover.py")
+        self.hub, self.drawings = FakeGitHub(), Path(self.tmp.name) / "drawings"
+        for one in self.hub.runs:
+            one["head_sha"] = self.head
+        self.changed = ["a.txt"]
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+
+    def draft(self, yes: bool):
+        self.hub.pulls = [pull(7, head=self.head) | {"draft": yes}]
+
+    def git_here(self, *args, check=True):
+        """This repository's workflows, for the commit of the test's own worktree."""
+        real = (a.replace(self.head, HEAD) for a in args)
+        return promote_live.git(*real, check=check)
+
+    def draws(self, then=""):
+        code = f"open({str(self.drawings)!r}, 'a').write('x')\n{then}"
+        return ("pictures", ".", [PY, "-c", code])
+
+    def hand_over(self, *steps, answers=None):
+        """The exit code, the file and the state after one `just handover`."""
+        path = handover_run.state_path(self.head)
+        before = handover_run.load(path)
+        state, _ = self.state([])
+        state |= {"changed": self.changed, "onto": "origin/main"}
+        state["steps"] = handover_run.steps_state(
+            steps, lambda command: "fast" in command, before, False
+        )
+        state["github"] = github.mark(state, self.hub)
+        proved = Proof(
+            self.git_here,
+            answers or self.hub,
+            github.REPO,
+            promote_live.required_checks(),
+        )
+        asking = github.Asking(proved)
+        self.said = io.StringIO()
+        with (
+            contextlib.redirect_stdout(self.said),
+            unittest.mock.patch.object(github, "Asking", lambda: asking),
+            unittest.mock.patch.multiple(github, EVERY=0, LONG=20),
+            unittest.mock.patch.object(handover_run.job_run, "POLL", 0.05),
+            unittest.mock.patch.object(
+                handover_run, "start", side_effect=handover_run.background
+            ) as self.start,
+        ):
+            verdict = self.handover.run(state, path, time.monotonic())
+            state = handover_run.state_at(path)
+            verdict = verdict or handover_file.verdict(state)
+            code = self.handover.report(state, path, self.target, verdict)
+        return code, self.target.read_text(), state
+
+    def ends_as_a_draft(self, code, text):
+        self.assertEqual(code, 1)
+        first = text.splitlines()[0]
+        self.assertTrue(first.startswith("**NOT READY**: STOPPED"), first)
+        self.assertIn(A_DRAFT, first)
+        self.assertIn(A_DRAFT, self.said.getvalue().splitlines()[-1])
+
+    ON_GITHUB = ("on github", ".", ["just", "test-fast"])
+    LINT = ("lint", ".", [PY, "-c", "print('fine')", "fast"])
+
+    def test_the_sheets_are_drawn_and_the_second_call_only_asks_github(self):
+        self.draft(True)
+        steps = (self.LINT, self.draws(), self.ON_GITHUB)
+        code, text, state = self.hand_over(*steps)
+        self.ends_as_a_draft(code, text)
+        self.assertEqual(
+            [s["status"] for s in state["steps"]],
+            [handover_file.PASSED, handover_file.PASSED, handover_file.WAITING],
+        )
+        self.draft(False)
+        code, text, state = self.hand_over(*steps)
+        self.assertEqual((code, text[:9]), (0, "**READY**"), text[:300])
+        self.assertEqual(state["steps"][2]["by"], "GitHub")
+        self.assertEqual(self.drawings.read_text(), "x")
+
+    def test_with_no_step_for_this_machine_none_starts_and_it_is_not_ready(self):
+        self.draft(True)
+        for steps in ((self.LINT, self.ON_GITHUB), (self.LINT,), ()):
+            with self.subTest(len(steps)):
+                code, text, _ = self.hand_over(*steps)
+                self.ends_as_a_draft(code, text)
+                self.start.assert_not_called()
+
+    def test_a_change_to_the_checks_runs_whole_here_and_is_not_ready(self):
+        self.draft(True)
+        self.changed = ["tool/handover.py"]
+        here = ("tests", ".", [PY, "-c", "print('ran')"])
+        for _ in range(2):  # the second finds every step passed already
+            code, text, state = self.hand_over(self.draws(), here)
+            self.ends_as_a_draft(code, text)
+            for step in state["steps"]:
+                self.assertEqual(step["status"], handover_file.PASSED)
+        self.draft(False)
+        code, text, _ = self.hand_over(self.draws(), here)
+        self.assertEqual((code, text[:9]), (0, "**READY**"), text[:300])
+        self.assertEqual(self.drawings.read_text(), "x")
+
+    def test_a_failure_on_a_draft_is_a_failure(self):
+        self.draft(True)
+        bad = self.draws("raise SystemExit('no picture')")
+        code, text, _ = self.hand_over(bad, self.ON_GITHUB)
+        self.assertEqual(code, 1)
+        first = text.splitlines()[0]
+        self.assertIn("`pictures` FAILED", first)
+        self.assertNotIn("still run", first)
+
+    def test_turned_back_during_the_wait_the_running_step_goes_on(self):
+        self.draft(False)
+        self.hub.runs[0].update(status="in_progress", conclusion=None)
+        self.hub.jobs[1] = [job("Backend tests", status="in_progress")]
+
+        def answers(path):
+            if self.drawings.exists():
+                self.draft(True)
+            return self.hub(path)
+
+        goes_on = (
+            "import time\nfor _ in range(20): print(1, flush=True), time.sleep(0.1)"
+        )
+        steps = (self.draws(goes_on), self.ON_GITHUB)
+        code, text, state = self.hand_over(*steps, answers=answers)
+        self.ends_as_a_draft(code, text)
+        self.assertEqual(
+            [s["status"] for s in state["steps"]],
+            [handover_file.PASSED, handover_file.WAITING],
+        )
+        self.assertNotIn("here", state["steps"][1])
+
+    def test_marked_ready_while_the_sheets_are_drawn_the_same_run_asks_github(self):
+        self.draft(True)
+
+        def answers(path):
+            if self.drawings.exists():
+                self.draft(False)
+            return self.hub(path)
+
+        steps = (self.draws(), self.ON_GITHUB)
+        code, text, _ = self.hand_over(*steps, answers=answers)
+        self.assertEqual((code, text[:9]), (0, "**READY**"), text[:300])
 
 
 del Tip  # its own tests run in test_handover_run.py

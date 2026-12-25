@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "tool"))
@@ -434,7 +435,8 @@ class EveryStep(Piece):
         self.tool.tool = lambda name: SimpleNamespace(
             reached_states=lambda *_: ([], ""), seen_not_drawn=lambda *_: []
         )
-        state, _ = self.tool.tip_state(["--plan"], piece)
+        with mock.patch.object(self.tool.handover_github, "mark", lambda _: ""):
+            state, _ = self.tool.tip_state(["--plan"], piece)
         line = "o app test here sees (1): pubspec.yaml"
         self.assertIn(f"  n{line}", self.tool.plan_text(state, piece))
         text = self.tool.handover_file.render(
