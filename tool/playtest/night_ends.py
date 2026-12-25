@@ -326,8 +326,8 @@ for word, missed in (("moment_more", False), ("moment_missed", True)):
 async def ready_again(t, gaps):
     """The night comes under three fingers. The last to press Ready presses the same spot
     again, `gaps` s after that (or, from 10 on, less 10 after the night is on the glass):
-    nothing may be picked. A wanted tap on a friend's card in the night's first half
-    second counts; and a hold on one's own card opens it."""
+    nothing may be picked. A wanted tap on a friend's card about half a second into the
+    night counts; and a hold on one's own card opens it."""
     names = [p.name for p in t.phones]
     kinds = ["Drunk", "Robber", "Troublemaker", "Insomniac", "Werewolf"]
     roles = dict(zip(names, kinds, strict=True))
@@ -384,7 +384,9 @@ async def ready_again(t, gaps):
     friend, own = ((142, 190), (78, 470)) if small else ((133, 225), (70, 712))
     left = (160, 470) if small else (172, 712)
     x, y = middle(foot[last.name])
-    wait = random.uniform(0.02, 0.35)  # after the night is on the glass
+    wait = random.uniform(
+        0.4, 0.6
+    )  # after the night is on the glass: 0.3 s are guarded
 
     async def again():
         film, landed = tabs[last.name][2], []

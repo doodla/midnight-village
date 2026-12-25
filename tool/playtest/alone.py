@@ -16,7 +16,7 @@ TAPS = {
         {"Seer": ["Eve"], "Robber": ["Ada"], "Troublemaker": ["Ada", "Dan"]},
         # Bea takes Ada's Seer, Ada has the Robber, then Ada and Dan change
         {"Ada": "Villager", "Bea": "Seer", "Cal": "Troublemaker", "Dan": "Robber"},
-        ["Left"],
+        ["Middle"],
     ),
     "half": (
         {"Seer": ["Left"], "Robber": ["Ada", "Ada"], "Troublemaker": ["Ada"]},
@@ -34,7 +34,7 @@ async def counts_alone(t, how, early):
     ends = await to_the_night(t, roles, centre, 30)
     taps, morning, drunk = TAPS[how]
     taps = taps | {"Drunk": drunk}
-    morning = morning | {"Eve": centre[0 if drunk == ["Left"] else 2]}
+    morning = morning | {"Eve": centre[1 if drunk == ["Middle"] else 2]}
 
     async def one(p):
         cards = taps.get(roles[p.name], [])
