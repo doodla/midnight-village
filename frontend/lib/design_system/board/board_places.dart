@@ -433,10 +433,7 @@ class BoardPlaces {
 
   /// The middle of the moon on a night.
   Offset get moonAtNight => moonBeside
-      ? Offset(
-          size.width - moon.width / 2 - 2 * _moonGap,
-          hills - _moonGap - moon.height / 2,
-        )
+      ? Offset(size.width - moon.width / 2 - 2 * _moonGap, hills - _moonGap)
       : Offset(
           size.width * 0.55,
           math.max(
