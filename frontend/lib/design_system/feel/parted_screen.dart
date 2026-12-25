@@ -164,8 +164,7 @@ class RenderPartedScreen extends RenderProxyBox {
   var _marksApart = <RenderPartMark>{};
 
   /// Asked as [mark] paints. One new since the last review is looked up now:
-  /// moving or gone, it is left out of this frame, and the next review draws
-  /// it.
+  /// moving, [paint] draws it where it is; gone, it is left out.
   bool _apart(RenderPartMark mark) {
     if (!_placed(mark)) return false;
     if (_marksApart.contains(mark)) return true;
@@ -240,6 +239,9 @@ class RenderPartedScreen extends RenderProxyBox {
         final depth,
         final holder,
       )) {
+        if (holder != null && change.onPaper(mark.name, leaving: _leaving)) {
+          continue;
+        }
         final rect = MatrixUtils.transformRect(
           transform,
           Offset.zero & mark.size,
@@ -543,13 +545,15 @@ class RenderPartedScreen extends RenderProxyBox {
       return;
     }
     context.paintChild(child, offset);
+    // With what [_apart] found new as the screen painted.
+    final now = _painted ?? drawn;
     final kept = <RenderPartMark>{};
-    final deepest = drawn.parts.fold(
+    final deepest = now.parts.fold(
       0,
       (most, part) => math.max(most, part.depth),
     );
     for (var depth = 0; depth <= deepest; depth++) {
-      for (final part in drawn.parts.where(
+      for (final part in now.parts.where(
         (part) => part.depth == depth && _marksApart.contains(part.mark),
       )) {
         if (_paintPart(context, offset, part, _layers)) kept.add(part.mark);

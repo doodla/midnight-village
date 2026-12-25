@@ -69,7 +69,8 @@ void main() {
       final stands = switch (turn) {
         SkyTurn.dawn =>
           Motion.dawnStand.inMilliseconds / Motion.dawn.inMilliseconds,
-        SkyTurn.evening => Motion.homesGo.begin,
+        SkyTurn.evening =>
+          Motion.homeStand.inMilliseconds / Motion.playAgain.inMilliseconds,
         _ => Motion.nightStand.inMilliseconds / Motion.nightfall.inMilliseconds,
       };
       for (var t = 0.0; t < stands; t += 0.005) {
@@ -87,6 +88,11 @@ void main() {
     final clock = AnimationController(vsync: tester);
     addTearDown(clock.dispose);
     await _pump(tester, clock, SkyTurn.evening, friends: 10);
+    clock.value =
+        Motion.homeStand.inMilliseconds / Motion.playAgain.inMilliseconds;
+    expect(_lights(tester), List.filled(10, 1.0));
+    clock.value = Motion.fold.inMilliseconds / Motion.playAgain.inMilliseconds;
+    expect(_lights(tester), everyElement(lessThan(1)), reason: 'board falls');
     clock.value = Motion.homesGo.begin;
     expect(_lights(tester), List.filled(10, 1.0));
     expect(_houses(tester), List.filled(10, 1.0));

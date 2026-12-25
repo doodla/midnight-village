@@ -41,6 +41,7 @@ import 'end_night.dart';
 import 'end_night_foot.dart';
 import 'end_own_line.dart';
 import 'end_reveal.dart';
+import 'stood_still.dart';
 import '../shell/table_changes.dart' show TableChanges;
 
 part 'end_board_sky.dart';
@@ -199,11 +200,17 @@ class _EndBoardViewState extends State<EndBoardView>
   /// between the change and the first card turning.
   var _stoodUp = false;
 
+  late final _still = StoodStill([_clock, _night.clock]);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final scope = ChangeScope.maybeOf(context);
-    _arriving = (scope?.change?.parted ?? false) && !scope!.leaving;
+    final parted = scope?.change?.parted ?? false;
+    final leaving = parted && scope!.leaving;
+    _still.leaving = leaving;
+    if (leaving) return;
+    _arriving = parted;
     _stoodUp |= _arriving;
     if (!_arriving && _revealed != null && !_settled && !_clock.isAnimating) {
       _play();

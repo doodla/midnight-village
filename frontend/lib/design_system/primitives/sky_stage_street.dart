@@ -101,7 +101,10 @@ class _FarStreetState extends State<_FarStreet> {
         (all.end - all.begin) *
             seat /
             math.min(_homes.length, _FarStreet._most);
-    final turning = Motion.windowTurns.inMilliseconds / length.inMilliseconds;
+    final turns = widget.turn == SkyTurn.evening
+        ? Motion.windowComesHome
+        : Motion.windowTurns;
+    final turning = turns.inMilliseconds / length.inMilliseconds;
     final passed = ((t - from) / turning).clamp(0.0, 1.0);
     return widget.turn == SkyTurn.nightfall ? 1 - passed : passed;
   }

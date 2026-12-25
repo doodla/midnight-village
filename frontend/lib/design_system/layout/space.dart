@@ -297,17 +297,22 @@ abstract final class Motion {
   static const endGroundFor = Duration(milliseconds: _voteEnds - _endGround);
 
   /// Play again (the end board to the table): the friends' windows light on
-  /// the hill in the table's evening, one after another ([windowsHome]), as
-  /// the board falls; the table stands up in front of them ([homeStand]) as
-  /// its ground comes in, and both rest at the end; the hill's houses go
-  /// behind them ([homesGo]). A touch ends it.
+  /// the hill in the table's evening, one after another ([windowsHome],
+  /// each in [windowComesHome]), as the board goes flat; the table's button stands up as the last one's folds
+  /// ([homeFoot]); the table stands up in front of them ([homeStand], each
+  /// part over [homeStands]) as its ground comes in, and both rest at the end;
+  /// the hill's houses go behind them ([homesGo]). A touch ends it.
   static const playAgain = Duration(milliseconds: _playAgain);
   static const _playAgain = 600;
-  static const windowsHome = Interval(40 / _playAgain, 225 / _playAgain);
-  static const homesGo = Interval(330 / _playAgain, 430 / _playAgain);
-  static const _homeStand = 310;
+  static const windowsHome = Interval(165 / _playAgain, 310 / _playAgain);
+  static const windowComesHome = Duration(milliseconds: 60);
+  static const homesGo = Interval(400 / _playAgain, 480 / _playAgain);
+  static const homeFoot = Duration(milliseconds: 140);
+  static const homeFootFor = Duration(milliseconds: 100);
+  static const _homeStand = 360;
   static const homeStand = Duration(milliseconds: _homeStand);
   static const homeWithin = Duration(milliseconds: 40);
+  static const homeStands = Duration(milliseconds: 200);
   static const homeGroundFor = Duration(milliseconds: _playAgain - _homeStand);
 
   /// A part of a screen folding down flat where it stands ([fall]), each

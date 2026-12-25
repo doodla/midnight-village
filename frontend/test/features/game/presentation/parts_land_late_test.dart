@@ -145,6 +145,50 @@ void main() {
     expect(table.drawn[ScreenPart.header], 1);
   });
 
+  testWidgets('a part that lands in the middle of its beat, in place of its '
+      'wait, is there on that frame, on its way up', (tester) async {
+    var drawn = 0;
+    Widget app(String stage, {bool held = false}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(size: Size(800, 600)),
+        child: SceneSwitcher<String>(
+          stage: stage,
+          held: held,
+          landed: (change, _) => change,
+          changeBetween: (_, _) => _folds,
+          child: stage == 'end'
+              ? const SizedBox.expand()
+              : Center(
+                  child: SizedBox(
+                    width: 300,
+                    height: 300,
+                    child: ChangePart(
+                      key: ValueKey(held),
+                      name: ScreenPart.board,
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _Ink(() => held ? null : drawn++),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app('end'));
+    await tester.pumpWidget(app('table', held: true));
+    await tester.pump(_ms * 250);
+    await tester.pumpWidget(app('table'), duration: _ms * 16);
+    expect(drawn, 1);
+    final screen = tester.allRenderObjects.whereType<RenderPartedScreen>().last;
+    expect(
+      screen.lookAt(const Offset(400, 300)).height,
+      inExclusiveRange(0, 1),
+    );
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a part the change stays on is there on the frame it lands', (
     tester,
   ) async {

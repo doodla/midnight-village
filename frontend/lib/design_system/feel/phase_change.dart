@@ -37,7 +37,8 @@ abstract final class ScreenPart {
   static const foot = #foot;
 
   /// The words on the button in a [foot] (`PrimaryButton`): drawn apart from
-  /// its paper, so the paper can change shape while its words change.
+  /// its paper, so the paper can change shape while its words change. In a
+  /// change with no beat for them they stay on it ([PhaseChange.onPaper]).
   static const words = #words;
   static const tag = #tag;
   static const note = #note;
@@ -297,6 +298,14 @@ class PhaseChange {
         else
           null,
     ];
+  }
+
+  /// Whether a part named [name] inside another is drawn on it, as at rest,
+  /// and moves with it: a button's words no beat of their kind names.
+  bool onPaper(Object name, {required bool leaving}) {
+    final kind = leaving ? BeatKind.leave : BeatKind.land;
+    return name == ScreenPart.words &&
+        !beats.any((beat) => beat.kind == kind && beat.parts.contains(name));
   }
 
   /// How the ground of a screen that marks parts fades: the stretch of the

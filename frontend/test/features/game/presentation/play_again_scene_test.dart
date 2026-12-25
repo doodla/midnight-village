@@ -10,6 +10,7 @@ import 'package:midnight_village/design_system/primitives/sky_stage.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/design_system/village/friend_house.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
+import 'package:midnight_village/features/game/presentation/end/end_reveal_moment.dart';
 import 'package:midnight_village/features/lobby/presentation/at_table_screen.dart';
 import 'package:midnight_village/features/lobby/presentation/deck_screen.dart';
 
@@ -293,6 +294,66 @@ void main() {
     await tester.pump(Motion.playAgain - Motion.homeStand - _ms * 130);
     expect(scope.ground!.value, greaterThan(0.99));
     expect(shown(0), greaterThan(0.9));
+    await s.close(tester);
+  });
+
+  /// The end board's own screen in the change.
+  Iterable<(Object, Rect, double)> leaving(WidgetTester tester) =>
+      tester.allRenderObjects.whereType<RenderPartedScreen>().first.drawnParts;
+
+  for (final viewer in ['Ana', 'Ben']) {
+    testWidgets('$viewer\'s Play again keeps its words on its paper as it '
+        'folds', (tester) async {
+      final s = await _atEnd(tester, viewer: viewer);
+      if (viewer == 'Ana') {
+        await _hostPlaysAgain(tester, s);
+      } else {
+        _tableWaits(s, host: false);
+        s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+        await _begun(tester);
+      }
+      await tester.pump(_ms * 100);
+      final names = [for (final (name, _, _) in leaving(tester)) name];
+      expect(names, contains(ScreenPart.foot));
+      expect(names, isNot(contains(ScreenPart.words)));
+      await tester.pump(Motion.fold - _ms * 90);
+      expect(leaving(tester), isEmpty, reason: 'down as one');
+      await s.close(tester);
+    });
+  }
+
+  testWidgets('the reveal stands still on a board that is leaving', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final results = recordedResults('results');
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_voting_locked'),
+      learned: Cue.values.toSet(),
+      before: (s) => s.answerResults(results),
+    );
+    await s.settle(tester);
+    s.answerMe(resultsMeFor(results, viewer: 'Ben', host: 'Ana'));
+    s.resume();
+    for (var i = 0; i < 36; i++) {
+      await tester.pump(_ms * 100);
+    }
+    _answerAgain(s, (all) => all);
+    _tableWaits(s, host: false);
+    s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
+    await _begun(tester);
+    double at() => tester
+        .widget<RevealDim>(find.byType(RevealDim, skipOffstage: false).first)
+        .driver
+        .clock
+        .value;
+    final then = at();
+    expect(then, inExclusiveRange(0, 1));
+    await tester.pump(_ms * 200);
+    expect(at(), then);
     await s.close(tester);
   });
 
