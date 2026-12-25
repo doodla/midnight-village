@@ -20,7 +20,6 @@ from collections.abc import Generator
 from pathlib import Path
 
 GATE = ".claude/hooks/git/pre-commit"
-LINES = 25  # the end of what the gate said, where a failing check's own words are
 # Nobody waits for a commit here, and a busy machine is not the change's fault: room enough.
 LIMIT = 600
 GROUP_LIMIT = (
@@ -55,6 +54,8 @@ def git(*args: str, at: Path) -> None:
 @contextlib.contextmanager
 def stops_cleanly() -> Generator[None]:
     def stop(number: int, _frame: object) -> None:
+        for each in SIGNALS:  # a second one would cut the tidying up short
+            signal.signal(each, signal.SIG_IGN)
         raise SystemExit(128 + number)
 
     before = {number: signal.signal(number, stop) for number in SIGNALS}
@@ -114,9 +115,7 @@ def what_breaks(repo: Path, main: str, merged: str, within: float | None = None)
             git("worktree", "remove", "--force", str(place), at=repo)
     if code == 0:
         return ""
-    lines = said.strip().splitlines()
-    kept = [line for line in lines[:-LINES] if line.startswith("BLOCKED")]
-    short = "\n".join(kept + lines[-LINES:])
+    said = said.strip()  # the gate keeps each check's words short itself
     if any(words in said for words in OUT_OF_TIME):
-        raise NotJudged(short)
-    return short or f"the gate ended with {code} and no word"
+        raise NotJudged(said)
+    return said or f"the gate ended with {code} and no word"

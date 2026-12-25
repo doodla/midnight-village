@@ -115,15 +115,16 @@ class Tries(unittest.TestCase):
         self.assertEqual(self.sh("diff", "--cached", "--name-only"), "mine.txt")
 
     def test_a_long_log_does_not_hide_which_check_refused(self):
-        self.gate('echo "BLOCKED: frontend checks"; seq 100; exit 2')
+        self.gate('echo "BLOCKED: frontend checks"; echo F821; seq 100; exit 2')
         said = joined_try.what_breaks(self.root, self.base, self.commit(uses="x"))
-        self.assertIn("BLOCKED: frontend checks", said)
+        self.assertIn("BLOCKED: frontend checks\nF821", said)
 
     def test_a_stopped_run_leaves_nothing_behind(self):
         alive = self.root / "alive"
         # as gate.sh runs its checks: `timeout` takes them out of the gate's own group
-        self.gate(f"timeout 60 sh -c 'echo $$ > \"{alive}\"; sleep 60'")
+        self.gate(f'timeout 60 sh -c \'trap "" TERM; echo $$ > "{alive}"; sleep 60\'')
         merged, ask = self.commit(uses="x"), "import joined_try, pathlib, sys;"
+        ask += "joined_try.PATIENCE = 1;"
         ask += "joined_try.what_breaks(pathlib.Path(sys.argv[1]), *sys.argv[2:])"
         for number in (signal.SIGTERM, signal.SIGHUP):
             alive.unlink(missing_ok=True)
@@ -136,9 +137,16 @@ class Tries(unittest.TestCase):
                 self.assertLess(time.monotonic(), until, "the gate never began")
                 time.sleep(0.02)
             run.send_signal(number)
+            time.sleep(0.3)
+            run.send_signal(number)  # to the whole group and by name: it comes twice
             self.assertEqual(run.wait(timeout=20), 128 + number)
-            with self.assertRaises(ProcessLookupError):
-                os.kill(int(alive.read_text()), 0)
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", alive.read_text().strip()],
+                capture_output=True,
+                text=True,
+            )
+            # killed, and perhaps not yet cleared away by the machine's first process
+            self.assertIn(state.stdout.strip()[:1], ("", "Z"))
             self.assertEqual(len(self.sh("worktree", "list").splitlines()), 1)
 
 

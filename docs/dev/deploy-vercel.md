@@ -49,8 +49,8 @@ a backend test set-up (conftest) and the app's `pubspec` files: the description 
   - when the joined checks are red nothing merges, and `--merge` says who steps out;
   - two green changes can break each other without a clash, so the commit gate runs on the joined code here
     (`tool/joined_try.py`, a minute or two): for a change that merges alone and was not checked with all of
-    main, before it merges; for a group, while GitHub checks it, at most three minutes, naming who steps
-    out. A way back does not wait for it, nor does a lone change while main is red.
+    main, before it merges; for a group, while GitHub checks it, at most three minutes, naming whose
+    file it is about. A way back does not wait for it, nor does a lone change while main is red.
 * **Turns:** a merge replaces main's running checks, so a steady stream of merges would leave main never
   checked and nothing would go live. `just release --merge` refuses while main's own checks
   go on or are about to begin, or the release run has not ended (the live branches moved, Vercel built them, and the

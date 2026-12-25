@@ -104,12 +104,19 @@ def uses(text: str, name: str) -> bool:
 
 
 def named_in(words: str, files_of: dict[str, list[str]]) -> dict[str, str]:
-    """{change: a file of its that these words name}."""
+    """{change: a file of its that these words name}, also as a check that runs inside
+    backend/ or frontend/ names it."""
+
+    def named(name: str) -> bool:
+        inside = re.escape(re.sub(r"^(backend|frontend)/", "", name))
+        start = rf"(?<![\w./-])({re.escape(name.split('/')[0])}/)?"
+        return bool(re.search(rf"{start}{inside}(?![\w/-]|\.\w)", words))
+
     return {
         number: name
         for number, files in files_of.items()
         for name in reversed(files)
-        if re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-])", words)
+        if named(name)
     }
 
 

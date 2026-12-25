@@ -204,28 +204,28 @@ def start(numbers: list[str], say=print) -> None:
     say(f"Joined and pushed as {branch}. GitHub checks it now (about ten minutes).")
     say(f"Once green: just release --merge {' '.join(numbers)}")
     say("Until then nobody merges anything else, or it must be joined again.")
-    try_joined(pulls, made[-1], say)
+    try_joined(pulls, made, say)
 
 
-def try_joined(pulls: list[dict], tip: str, say) -> None:
+def try_joined(pulls: list[dict], made: list[str], say) -> None:
     """The quick checks on the joined code, here, while GitHub runs all of them: a red they
     see is known minutes earlier. GitHub stays the judge: no answer here stops nothing."""
     say("The quick checks on the joined code run here meanwhile.")
-    within = joined_try.GROUP_LIMIT
+    base, tip, within = f"{made[0]}^", made[-1], joined_try.GROUP_LIMIT
     try:
-        broken = joined_try.what_breaks(promote_live.ROOT, MAIN, tip, within)
-    except joined_try.NotJudged as late:
-        say(f"They did not finish here, so GitHub says it alone: {late}")
+        broken = joined_try.what_breaks(promote_live.ROOT, base, tip, within)
+    except (joined_try.NotJudged, OSError, subprocess.CalledProcessError) as late:
+        say(f"They did not finish here, so GitHub alone says it: {late}")
         return
     if not broken:
         say("The quick checks pass on the joined code.")
         return
     named = train.named_in(broken, files_of(pulls))
     who = "; ".join(f"#{n} changed {name}" for n, name in named.items())
-    who = who or "It names no file of theirs"
     raise Refused(
-        f"this group breaks when joined; do not wait for GitHub. {who}."
-        f" Whoever is at fault steps out, the rest go on: just release <the others>."
+        "this group breaks when joined; do not wait for GitHub."
+        f" {f'Look first at: {who}' if who else 'The checks name no file of theirs'}."
+        " Who is at fault steps out, the rest go on: just release <the others>."
         f" The checks said:\n{broken}"
     )
 

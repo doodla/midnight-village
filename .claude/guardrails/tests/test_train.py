@@ -40,6 +40,22 @@ class WhoStepsOut(unittest.TestCase):
         )
         self.assertEqual(train.red_files("test_x.py passed\nall fine\n"), [])
 
+    def test_words_name_a_file_whole_or_as_seen_from_inside_its_own_side(self):
+        files = {
+            "1": ["backend/apps/a.py"],
+            "2": ["frontend/lib/app.dart"],
+            "3": ["x.md"],
+        }
+        for words, named in (
+            ("backend/apps/a.py grew to 601 lines", ["1"]),
+            ("  --> apps/a.py:2:6", ["1"]),
+            ("error - lib/app.dart:56:14 - undefined", ["2"]),
+            ("tool/apps/a.py, lib/app.dart.bak/y and my/x.md", []),
+            ("nothing", []),
+        ):
+            with self.subTest(words):
+                self.assertEqual(list(train.named_in(words, files)), named)
+
     def test_the_one_who_wrote_the_red_test(self):
         files = {
             "1": ["tool/a.py"],

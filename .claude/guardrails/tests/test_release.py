@@ -46,6 +46,11 @@ class Groups(ReleaseRepo):
         self, repo: Path, main: str, merged: str, within: float | None = None
     ) -> str:
         """The gate's place: test_joined_try.py has the real calls."""
+        self.assertNotIn(main, ("main", release.MAIN), "a name that can move meanwhile")
+        base = release.git("rev-parse", main).stdout.strip()
+        itself = release.git("merge-base", base, merged).stdout.strip()
+        self.assertEqual(base, itself, "not what the join stands on")
+        self.assertNotEqual(release.tree(base), release.tree(merged))
         self.tried.append(merged)
         return self.broken
 
@@ -84,7 +89,7 @@ class Groups(ReleaseRepo):
         self.assertIn(branch, how)
 
     def test_a_group_that_breaks_when_joined_names_who_before_github_answers(self):
-        self.broken = "BLOCKED: too long\nbackend/apps/a.py grew to 601 lines"
+        self.broken = "BLOCKED: too long\napps/a.py:601: too long, 601 lines"
         with self.assertRaises(release.Refused) as raised:
             self.two()
         said = str(raised.exception)
@@ -96,13 +101,13 @@ class Groups(ReleaseRepo):
         self.assertEqual(self.main(), self.first)
 
     def test_quick_checks_that_do_not_finish_hold_no_group(self):
-        late = mock.Mock(side_effect=joined_try.NotJudged("no answer within 180 s"))
-        with mock.patch.object(joined_try, "what_breaks", late):
-            self.two()
-        self.assertEqual(late.call_args.args[-1], joined_try.GROUP_LIMIT)
-        self.assertIn("no answer within 180 s", " ".join(self.said))
-        release.finish(["1", "2"], say=self.said.append)
-        self.assertNotEqual(self.main(), self.first)
+        for no in (joined_try.NotJudged("no answer"), OSError("no answer: disk full")):
+            with self.subTest(no):
+                late = mock.Mock(side_effect=no)
+                with mock.patch.object(joined_try, "what_breaks", late):
+                    release.try_joined([], [self.first], self.said.append)
+                self.assertEqual(late.call_args.args[-1], joined_try.GROUP_LIMIT)
+                self.assertIn("no answer", self.said.pop())
 
     def test_five_or_the_same_twice_is_no_group(self):
         self.refuses("one to 4", "1", "2", "3", "4", "5")
