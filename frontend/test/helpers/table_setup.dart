@@ -36,6 +36,8 @@ import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/game/presentation/game_socket.dart';
 import 'package:midnight_village/features/lobby/data/home_service.dart';
+import 'package:midnight_village/core/web/name_page_stub.dart';
+import 'package:midnight_village/features/lobby/presentation/name_page_join.dart';
 import 'package:midnight_village/features/lobby/presentation/home_numbers.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
 import 'package:midnight_village/features/lobby/presentation/scan/code_scanner.dart';
@@ -49,6 +51,7 @@ import 'fake_wakelock_service.dart';
 import 'mock_http_client.dart';
 import 'mock_websocket.dart';
 import 'live_game_setup.dart' show stopwatchOf, testHealTiming;
+import 'signed_in.dart';
 import 'text_scale.dart';
 
 // 01 Join, 02 Table and 03 Deck through the app's real routes and providers
@@ -166,6 +169,9 @@ class TableSetup {
   /// Every camera 01's scan action has opened, the last one the live one.
   final scanners = <FakeCodeScanner>[];
 
+  /// How much of the screen the phone's keyboard takes.
+  final keyboard = ValueNotifier<double>(0);
+
   /// The device has no share sheet: Share copies the link.
   var shareCopies = false;
 
@@ -225,6 +231,9 @@ class TableSetup {
 
     /// Where the pictures are read from (the test's own line, say).
     AssetBundle? bundle,
+
+    /// The web page's own name field lies over the app (a link's first open).
+    NamePage? namePage,
     void Function(TableSetup setup)? before,
   }) async {
     // ignore: invalid_use_of_visible_for_testing_member
@@ -242,6 +251,7 @@ class TableSetup {
     );
     final http = setup.http..served = setup._numbered;
     setup.ws.served = setup._numbered;
+    setup.keyboard.value = keyboard;
     setup.answerTable();
     http
       ..answer('GET', '/stats/online/', serverOnlineStats(players: online))
@@ -338,7 +348,7 @@ class TableSetup {
             ),
             apiClientProvider.overrideWithValue(ApiClient(dio: http.dio)),
           ] else
-            authProvider.overrideWithValue(auth),
+            accountOf(auth),
           authenticatedClientProvider.overrideWith(
             (ref) => askAgainOnReturn(ref, client),
           ),
@@ -369,6 +379,7 @@ class TableSetup {
             setup.scanners.add(camera);
             return camera;
           }),
+          namePageProvider.overrideWithValue(namePage),
           healTimingProvider.overrideWithValue(healTiming),
           networkReturnsProvider.overrideWithValue(setup._network.stream),
           noNetworkProvider.overrideWithValue(() => setup.noNetwork),
@@ -384,11 +395,15 @@ class TableSetup {
             builder: (context, ref, _) => MaterialApp.router(
               debugShowCheckedModeBanner: false,
               theme: ref.watch(appThemeProvider),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: ambientTextScaler(context, textScale),
-                  // The phone's keyboard, up (a field focused).
-                  viewInsets: EdgeInsets.only(bottom: keyboard),
+              builder: (context, child) => ValueListenableBuilder(
+                valueListenable: setup.keyboard,
+                builder: (context, up, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: ambientTextScaler(context, textScale),
+                    // The phone's keyboard, up (a field focused).
+                    viewInsets: EdgeInsets.only(bottom: up),
+                  ),
+                  child: child!,
                 ),
                 child: GroundScope(
                   ground: GroundKind.night,

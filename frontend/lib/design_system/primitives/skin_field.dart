@@ -62,6 +62,12 @@ class SkinField extends StatelessWidget {
   static const paperHeight = 48.0;
   static const codeHeight = 48.0;
 
+  /// The drop under the cursor after a tap: it hangs over the edge of a
+  /// [SkinField.paper], so it is halfway between the paper and its ink, which
+  /// reads on the field and on the night alike.
+  static Color handleOn(Skin skin) =>
+      Color.lerp(skin.paper.ground, skin.paper.text, 0.5)!;
+
   /// The height a [SkinField.paper] takes at the phone's text size, as its
   /// build lays it out: the line as the text sets it, padded out to the
   /// paper's height (large text grows it).
@@ -117,10 +123,19 @@ class SkinField extends StatelessWidget {
           // Set smaller on a narrow field with large text, never cut short.
           hint: hint == null
               ? null
-              : FitLine(
-                  hint!,
-                  style: style.copyWith(color: hintColor),
-                  alignment: AlignmentDirectional.centerStart,
+              : ExcludeSemantics(
+                  excluding: semanticLabel != null,
+                  child: Padding(
+                    // The cursor of an empty name stands clear of the hint.
+                    padding: EdgeInsetsDirectional.only(
+                      start: _paper ? Space.xxs : 0,
+                    ),
+                    child: FitLine(
+                      hint!,
+                      style: style.copyWith(color: hintColor),
+                      alignment: AlignmentDirectional.centerStart,
+                    ),
+                  ),
                 ),
           counterText: '',
           isDense: true,
@@ -147,37 +162,46 @@ class SkinField extends StatelessWidget {
     // that lands anywhere else, and the field must not drop as that part
     // sinks (the owner, 28 November 2026).
     final dressed = context.dress.isPaper;
-    return Semantics(
-      textField: true,
-      label: semanticLabel,
-      child: dressed
-          ? ConstrainedBox(
-              constraints: constraints,
-              child: PaperPiece(
-                part: _paper ? PaperPart.scrap : PaperPart.panel,
-                id: (semanticLabel, #field),
-                child: Align(alignment: Alignment.centerLeft, child: field),
-              ),
-            )
-          : Container(
-              constraints: constraints,
-              alignment: Alignment.centerLeft,
-              decoration: _paper
-                  ? deckledPaper(
-                      context,
-                      fill: ground.paper,
-                      id: (semanticLabel, #field),
-                      elevation: ground.elevation.raised,
-                    )
-                  : BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(
-                        color: ground.outline,
-                        width: skin.shape.stroke,
+    // One field to a screen reader: its name and what is typed in it together.
+    final body = MergeSemantics(
+      child: Semantics(
+        label: semanticLabel,
+        child: dressed
+            ? ConstrainedBox(
+                constraints: constraints,
+                child: PaperPiece(
+                  part: _paper ? PaperPart.scrap : PaperPart.panel,
+                  id: (semanticLabel, #field),
+                  child: Align(alignment: Alignment.centerLeft, child: field),
+                ),
+              )
+            : Container(
+                constraints: constraints,
+                alignment: Alignment.centerLeft,
+                decoration: _paper
+                    ? deckledPaper(
+                        context,
+                        fill: ground.paper,
+                        id: (semanticLabel, #field),
+                        elevation: ground.elevation.raised,
+                      )
+                    : BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: ground.outline,
+                          width: skin.shape.stroke,
+                        ),
                       ),
-                    ),
-              child: field,
-            ),
+                child: field,
+              ),
+      ),
+    );
+    if (!_paper) return body;
+    return TextSelectionTheme(
+      data: TextSelectionTheme.of(
+        context,
+      ).copyWith(selectionHandleColor: handleOn(skin)),
+      child: body,
     );
   }
 }

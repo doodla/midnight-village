@@ -214,6 +214,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Exactly one amber plaque at any moment (`JoinCopy.join` while a whole code is in the field, else
   `JoinCopy.startTable`); the buttons keep their places when it flips.
 - The name is prefilled only from this device's own guest account.
+- A table's link on a phone with no sign-in: the web page's own name field stands there before the app
+  (`frontend/web/index.html`), and goes once the table, or 01 with the refusal, is drawn under it.
 - The scan glyph is not locked by an empty name (a guest told "scan to join" scans first; the name is asked after),
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
@@ -242,6 +244,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   are selected), for host and guests; a deck that does not fit is said once, by the main button.
 - Guest: waiting is said by the shape, not a sentence.
 - A dropped member's token dims, with no words; a host handover changes that phone's layout, with no words.
+- A tap on your own name opens the sheet you change it on (issue #34), until a game starts; nothing on the screen
+  says so, and a screen reader hears `SpokenCopy.changeName` with the name.
 - A practice player's row carries `TableCopy.practice`, is never dimmed (no phone to drop) and counts as seated.
 - Pass: guest "Wait or scan"; host "Show the code, then deal".
 
