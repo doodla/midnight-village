@@ -11,7 +11,7 @@ Duration fingerTime(Duration down, Duration now) =>
     now > down ? now - down : Duration.zero;
 
 /// A long press timed from the finger: what every hold in the app is (a
-/// secret held, a role card held, a stepper's words held).
+/// secret held, a role card held, a stepper's words or its signs held).
 ///
 /// The stock recognizer starts its [deadline] timer when the app handles the
 /// finger's landing. On a busy phone (frames of half a second and more) the

@@ -255,7 +255,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   line, the second leaves: the host is never trapped. A deck is always fixable in one tap.
 - A card stays where it is when a card is tapped: the count stands over `DeckCopy.done`.
 - The server stays the authority on the deck (players + 3); the phone only shows the distance. Every change is saved
-  as made; a refused change is dropped and the page read again.
+  as made (a length's sign held down runs on and is saved once, as the finger lifts); a refused change is dropped
+  and the page read again.
 - Every length is the host's to set (owner: every length must be editable; the pace chips are gone).
   Each timer but Talk and Vote has a two- or three-word caption (owner, 23 November 2026: the timers were not
   explained). No length the page offers can freeze a game (the server's ranges).

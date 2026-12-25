@@ -188,11 +188,8 @@ class DeckViewState extends State<DeckView> {
               id: 'lengths',
               child: _Part(
                 read: _Lengths.read,
-                build: (context, rows) => _Lengths(
-                  rows: rows,
-                  onLength: (length, seconds) =>
-                      widget.onLength(length, seconds),
-                ),
+                build: (context, rows) =>
+                    _Lengths(rows: rows, onLength: widget.onLength),
               ),
             ),
             Glide(

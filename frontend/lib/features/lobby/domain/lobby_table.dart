@@ -42,12 +42,12 @@ enum Length {
   final String key;
 
   /// The stepper's step at [seconds]: fine where a few seconds matter,
-  /// whole minutes from three on, five at a time from ten on.
+  /// whole minutes from three on, five at a time from a quarter of an hour.
   static int stepAt(int seconds) => switch (seconds) {
     < 60 => 5,
     < 120 => 15,
     < 180 => 30,
-    < 600 => 60,
+    < 900 => 60,
     _ => 300,
   };
 

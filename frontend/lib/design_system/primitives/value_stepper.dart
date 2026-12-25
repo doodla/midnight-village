@@ -281,7 +281,13 @@ class _GlyphState extends State<_Glyph> {
 
   @override
   void dispose() {
-    _run?.cancel();
+    // Gone under the finger: the run ends here too, told once the tree is
+    // free to change.
+    if (_run != null) {
+      _run?.cancel();
+      final ended = widget.onRunning;
+      scheduleMicrotask(() => ended?.call(false));
+    }
     super.dispose();
   }
 

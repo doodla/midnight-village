@@ -23,7 +23,7 @@ void main() {
     expect(stops, containsAllInOrder([55, 60, 75, 90, 105, 120, 150, 180]));
     expect(
       stops,
-      containsAllInOrder([180, 240, 300, 360, 540, 600, 900, 3600]),
+      containsAllInOrder([180, 240, 300, 600, 720, 900, 1200, 3600]),
     );
     final back = [3600];
     while (back.last > 0) {
@@ -50,20 +50,20 @@ void main() {
     return setup;
   }
 
-  Finder sign(IconData icon) => find.descendant(
+  Finder sign(IconData icon, [String row = DeckCopy.talk]) => find.descendant(
     of: find.ancestor(
-      of: find.text(DeckCopy.talk),
+      of: find.text(row),
       matching: find.byType(LabelledStepper),
     ),
     matching: find.byIcon(icon),
   );
 
-  /// The talk's length as it stands on the page.
-  String talk(WidgetTester tester) => tester
+  /// The talk's (or [row]'s) length as it stands on the page.
+  String talk(WidgetTester tester, [String row = DeckCopy.talk]) => tester
       .widget<ValueStepper>(
         find.descendant(
           of: find.ancestor(
-            of: find.text(DeckCopy.talk),
+            of: find.text(row),
             matching: find.byType(LabelledStepper),
           ),
           matching: find.byType(ValueStepper),
@@ -72,8 +72,12 @@ void main() {
       .value;
 
   /// A finger down on [icon] until the run has begun: one step made.
-  Future<TestGesture> hold(WidgetTester tester, IconData icon) async {
-    final finger = await tester.startGesture(tester.getCenter(sign(icon)));
+  Future<TestGesture> hold(
+    WidgetTester tester,
+    IconData icon, [
+    String row = DeckCopy.talk,
+  ]) async {
+    final finger = await tester.startGesture(tester.getCenter(sign(icon, row)));
     await tester.pump(kLongPressTimeout);
     await tester.pump();
     await tester.pump();
@@ -163,6 +167,87 @@ void main() {
     await setup.settle(tester);
     expect(talk(tester), '5 min');
     expect(setup.patches, isEmpty);
+    await setup.close(tester);
+  });
+
+  testWidgets('both signs of a length held: one run, sent once as the last '
+      'finger lifts', (tester) async {
+    final setup = await open(tester);
+    final minus = await hold(tester, Icons.remove);
+    final plus = await hold(tester, Icons.add);
+    await minus.up();
+    await tester.pump(Motion.again);
+    await tester.pump();
+    expect(setup.patches, isEmpty);
+    final stood = talk(tester);
+    await plus.up();
+    await setup.settle(tester);
+    expect(talk(tester), stood);
+    expect(setup.patches, hasLength(1));
+    await setup.close(tester);
+  });
+
+  testWidgets('two lengths held at once each run, and each is sent once', (
+    tester,
+  ) async {
+    final setup = await open(tester);
+    final one = await hold(tester, Icons.remove);
+    final two = await hold(tester, Icons.add, DeckCopy.vote);
+    final stood = [talk(tester), talk(tester, DeckCopy.vote)];
+    expect(stood.first, isNot('5 min'));
+    expect(stood.last, isNot('2 min'));
+    expect(setup.patches, isEmpty);
+    await one.up();
+    await two.up();
+    await setup.settle(tester);
+    expect([talk(tester), talk(tester, DeckCopy.vote)], stood);
+    // They go out one at a time: the first is still on its way.
+    expect((setup.patches.single! as Map).keys, ['discussion_seconds']);
+    await setup.close(tester);
+  });
+
+  testWidgets('the page left with a sign held keeps what it showed', (
+    tester,
+  ) async {
+    final setup = await open(tester);
+    final finger = await hold(tester, Icons.remove);
+    expect(talk(tester), '4 min');
+    await pressLikeAFinger(tester, find.text(DeckCopy.done));
+    await setup.settle(tester);
+    if (find.text(DeckCopy.headline).evaluate().isNotEmpty) {
+      await pressLikeAFinger(tester, find.text(DeckCopy.done));
+      await setup.settle(tester);
+    }
+    expect(find.text(DeckCopy.headline), findsNothing);
+    expect(setup.patches, hasLength(1));
+    await finger.up();
+    await setup.settle(tester);
+    expect(setup.patches, hasLength(1));
+    await setup.close(tester);
+  });
+
+  testWidgets('rows laid out anew under the finger: the run is saved and the '
+      'next tap counts', (tester) async {
+    final setup = await open(tester);
+    final finger = await hold(tester, Icons.remove);
+    bool? beside() => tester
+        .widgetList<LabelledStepper>(find.byType(LabelledStepper))
+        .last
+        .beside;
+    expect(beside(), isTrue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = Size(
+      320 * tester.view.devicePixelRatio,
+      tester.view.physicalSize.height,
+    );
+    addTearDown(tester.view.resetPhysicalSize);
+    await setup.settle(tester);
+    expect(beside(), isFalse);
+    expect(setup.patches, hasLength(1));
+    await finger.up();
+    await setup.settle(tester);
+    expect(setup.patches, hasLength(1));
     await setup.close(tester);
   });
 }

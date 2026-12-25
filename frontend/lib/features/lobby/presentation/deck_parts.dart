@@ -279,22 +279,31 @@ class _Lengths extends StatefulWidget {
 }
 
 class _LengthsState extends State<_Lengths> {
-  /// The length whose sign is held, and how far it has run.
-  ({Length length, int seconds})? _running;
+  /// The lengths with a sign held: how far each has run, and how many of its
+  /// two signs are down.
+  final _running = <Length, ({int seconds, int signs})>{};
 
-  void _runs(_LengthRow row, bool running) {
-    final ran = _running;
-    setState(
-      () => _running = running
-          ? (length: row.length, seconds: row.seconds)
-          : null,
-    );
-    if (!running && ran != null) widget.onLength(ran.length, ran.seconds);
+  /// A sign of [row] is held, or let go; the last one let go ends the run,
+  /// also when the page has gone meanwhile.
+  void _runs(
+    _LengthRow row,
+    void Function(Length length, int seconds) onLength, {
+    required bool running,
+  }) {
+    final length = row.length;
+    final ran = _running[length] ?? (seconds: row.seconds, signs: 0);
+    final signs = ran.signs + (running ? 1 : -1);
+    void change() => signs > 0
+        ? _running[length] = (seconds: ran.seconds, signs: signs)
+        : _running.remove(length);
+    mounted ? setState(change) : change();
+    if (signs == 0) onLength(length, ran.seconds);
   }
 
   void _step(Length length, int seconds) {
-    if (_running?.length != length) return widget.onLength(length, seconds);
-    setState(() => _running = (length: length, seconds: seconds));
+    final ran = _running[length];
+    if (ran == null) return widget.onLength(length, seconds);
+    setState(() => _running[length] = (seconds: seconds, signs: ran.signs));
   }
 
   /// The widest text a length shows anywhere in its range (by characters:
@@ -337,6 +346,7 @@ class _LengthsState extends State<_Lengths> {
             children: [
               for (final row in rows)
                 LabelledStepper(
+                  key: row.key,
                   label: row.label,
                   caption: row.caption,
                   style: row.style,
@@ -357,9 +367,10 @@ class _LengthsState extends State<_Lengths> {
     Color ink,
   ) {
     final (:length, seconds: set, range: (least, most)) = row;
-    final running = _running;
-    final seconds = running?.length == length ? running!.seconds : set;
+    final seconds = _running[length]?.seconds ?? set;
+    final onLength = widget.onLength;
     return LabelledStepper(
+      key: ValueKey(length),
       label: lengthLabel(length),
       caption: lengthCaption(length),
       style: type.copyWith(color: ink),
@@ -375,7 +386,7 @@ class _LengthsState extends State<_Lengths> {
         onHigher: seconds < most
             ? () => _step(length, Length.up(seconds, most))
             : null,
-        onRunning: (running) => _runs(row, running),
+        onRunning: (running) => _runs(row, onLength, running: running),
       ),
     );
   }
