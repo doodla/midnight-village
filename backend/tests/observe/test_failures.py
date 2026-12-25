@@ -40,6 +40,14 @@ def _row(body: dict[str, Any]) -> SimpleNamespace:
     )
 
 
+def _tool() -> Any:
+    spec = importlib.util.spec_from_file_location("field_report", SCRIPT)
+    assert spec and spec.loader
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
+
+
 def test_a_label_or_a_count_from_outside_the_lists_is_dropped() -> None:
     kept = _kept(
         failed={
@@ -96,10 +104,7 @@ def test_the_report_adds_them_up_the_most_first_and_per_build() -> None:
 
 
 def test_the_printed_report_says_them_in_plain_words() -> None:
-    spec = importlib.util.spec_from_file_location("field_report", SCRIPT)
-    assert spec and spec.loader
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
+    tool = _tool()
 
     lost = {"vote": {"lost": 2, "landed": 1}, "choose": {"lost": 1}}
     lines = tool.trouble(report.build([_row(_kept(lost_taps=lost))]))
