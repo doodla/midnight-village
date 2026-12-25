@@ -12,11 +12,13 @@ import 'package:midnight_village/design_system/skin/card_back.dart';
 import '../../helpers/pump_skinned.dart';
 import '../../helpers/real_wait.dart';
 
-/// The app's files, on a line that loses the first [losses] requests for each.
+/// The app's files, on a line that loses the first [losses] requests for each,
+/// and every request for [lost].
 class _BadLine extends CachingAssetBundle {
-  _BadLine(this.losses);
+  _BadLine(this.losses, {this.lost});
 
-  final int losses;
+  int losses;
+  final String? lost;
   final asked = <String, int>{};
 
   @override
@@ -25,7 +27,7 @@ class _BadLine extends CachingAssetBundle {
   @override
   Future<ui.ImmutableBuffer> loadBuffer(String key) async {
     final times = asked[key] = (asked[key] ?? 0) + 1;
-    if (times <= losses) throw FlutterError('lost: $key');
+    if (times <= losses || key == lost) throw FlutterError('lost: $key');
     return rootBundle.loadBuffer(key);
   }
 }
@@ -113,6 +115,56 @@ void main() {
     await lost(2);
     expect(line.asked.values, [3, 2]);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('another picture in its place', () {
+    final [first, second] = [
+      for (final back in CardBack.values.take(2)) skin.art.cardBack(back),
+    ];
+    Future<void> show(WidgetTester tester, _BadLine line, ArtImage art) =>
+        pumpSkinned(
+          tester,
+          DefaultAssetBundle(
+            bundle: line,
+            child: SizedBox(width: 200, height: 280, child: ArtPicture(art)),
+          ),
+        );
+
+    testWidgets('in the first wait: the loss is not taken for its own', (
+      tester,
+    ) async {
+      final said = <String>[];
+      AskedAgain.debugOnError = (path, _) => said.add(path);
+      final line = _BadLine(0, lost: first.path);
+      await show(tester, line, first);
+      await untilReal(tester, () => said.isNotEmpty, what: 'the loss');
+      await show(tester, line, second);
+      await untilReal(tester, () => whole(tester), what: 'the other picture');
+      expect(said, [first.path]);
+      expect(line.asked[second.path], 1);
+    });
+
+    testWidgets('after a lost one came: that stays up until it is there', (
+      tester,
+    ) async {
+      final line = _BadLine(1);
+      await show(tester, line, first);
+      await untilReal(
+        tester,
+        () => find.byType(RawImage).evaluate().isEmpty,
+        what: 'the loss',
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await untilReal(tester, () => whole(tester), what: 'the picture');
+      line.losses = 0;
+      await show(tester, line, second);
+      expect(whole(tester), isTrue);
+      await untilReal(
+        tester,
+        () => line.asked[second.path] == 1 && whole(tester),
+        what: 'the other picture',
+      );
+    });
   });
 
   testWidgets('a screen that goes stops asking', (tester) async {
