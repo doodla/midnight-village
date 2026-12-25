@@ -176,6 +176,7 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
   drawn.sort((a, b) => (order[a.$1] ?? -1).compareTo(order[b.$1] ?? -1));
   final problems = <String>[];
   final screenRect = Offset.zero & screen;
+  final places = <Element, Rect>{};
   for (final (i, (e, paragraph, name, words)) in drawn.indexed) {
     final text = paragraph.text.toPlainText().replaceAll('\n', ' ');
     final scrollable = Scrollable.maybeOf(e);
@@ -208,7 +209,11 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
     if (heldOpen(e)) continue;
     final at = order[e] ?? -1;
     for (final piece in pieces) {
-      if ((order[piece] ?? -1) <= at || !_current(piece)) continue;
+      if ((order[piece] ?? -1) <= at) continue;
+      // Where it lies comes first: it rules out nearly every piece, and each
+      // question after it walks the tree.
+      final lies = places[piece] ??= _own(piece);
+      if (!liesOnRect(lies, words) || !_current(piece)) continue;
       // What a hold shows may lie on a name while the finger is down.
       if (heldOpen(piece)) continue;
       // A piece fixed over a scrolling list (a banner, a foot): the name
@@ -218,13 +223,11 @@ List<String> nameProblems(WidgetTester tester, Size screen) {
       }
       final body = piece.renderObject;
       if (body == null || isUnseen(piece, body)) continue;
-      if (liesOnRect(_own(piece), words)) {
-        problems.add(
-          '$name ("$text") is covered by a ${piece.widget.runtimeType}: '
-          '${_own(piece)} on $words',
-        );
-        break;
-      }
+      problems.add(
+        '$name ("$text") is covered by a ${piece.widget.runtimeType}: '
+        '$lies on $words',
+      );
+      break;
     }
   }
   return problems;
