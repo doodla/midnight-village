@@ -44,9 +44,16 @@ void main() {
       );
       return;
     }
+    const again =
+        'If that is right, write it anew with UPDATE_REBUILD_BUDGET=1 and '
+        'review the diff of rebuild_budget.json.';
     final budget = (jsonDecode(budgetFile.readAsStringSync()) as Map)
         .cast<String, int>();
-    expect(game.nothing.keys, budget.keys);
+    expect(
+      game.nothing.keys,
+      budget.keys,
+      reason: 'The game has other moments. $again',
+    );
     final asked = game.count.askedBy.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final who = [
@@ -57,14 +64,14 @@ void main() {
       expect(
         n,
         lessThanOrEqualTo(most * 1.05 + 5),
-        reason: '$moment. Who asked, in the whole game: $who',
+        reason:
+            '$moment. Who asked, in the whole game: $who. '
+            '$again',
       );
       expect(
         n,
         greaterThanOrEqualTo(most * 0.8 - 20),
-        reason:
-            '$moment builds less now: lower the budget with '
-            'UPDATE_REBUILD_BUDGET=1',
+        reason: '$moment builds less now, so the budget goes down. $again',
       );
     }
   });
@@ -89,6 +96,7 @@ class _Game {
             as Map<String, dynamic>;
     final start = DateTime.parse(me['stage_started_at'] as String);
     count.start();
+    addTearDown(count.stop);
     final setup = await ShellSetup.pump(
       tester,
       me,
