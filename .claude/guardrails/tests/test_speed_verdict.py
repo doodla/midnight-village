@@ -295,6 +295,8 @@ class StepChecks(unittest.TestCase):
             "PATCH /lobbies/{code}/",
         )
         self.assertIsNone(checks.action("GET", url))
+        seen = url.replace("/ready/", "/night-results/seen/")
+        self.assertIsNone(checks.action("POST", seen))
 
     def test_a_step_that_sent_nothing_is_lost_and_says_what_it_missed(self):
         why = checks.lost_actions("Ready", ["POST /onuw/games/{id}/ready/"], [])

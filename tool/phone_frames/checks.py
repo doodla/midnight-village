@@ -49,12 +49,21 @@ _CODE = re.compile(r"/[A-Z0-9]{6}(?=/|$)")
 _NUMBER = re.compile(r"/\d+(?=/|$)")
 
 
+# The night's card says by itself, as it slides in, that it was seen: before the finger
+# holds it, or by the hold, as fast as the phone is. So it proves no step; what a hold
+# shows does (`held_showed`).
+BY_ITSELF = "/night-results/seen"
+
+
 def action(method, url):
     """A request that changes something, as a template without its ids
-    (`POST /onuw/games/{id}/ready/`); None for a read or a request that is not the app's."""
+    (`POST /onuw/games/{id}/ready/`); None for a read, a request that is not the app's or
+    one a screen sends BY_ITSELF."""
     if method.upper() in ("GET", "HEAD", "OPTIONS") or "/api/" not in url:
         return None
     path = url.split("/api", 1)[1].split("?", 1)[0]
+    if path.rstrip("/").endswith(BY_ITSELF):
+        return None
     path = _UUID.sub("{id}", path)
     path = _CODE.sub("/{code}", path)
     path = _NUMBER.sub("/{n}", path)
