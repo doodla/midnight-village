@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,6 +137,33 @@ void main() {
     await _leave(tester);
   });
 
+  testWidgets('every landing sounds: thumbs drumming on one picture, two '
+      'fingers on two', (tester) async {
+    final (backend, _) = await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump();
+    final one = tester.getCenter(_keys.first);
+    final left = await tester.startGesture(one, pointer: 11);
+    await tester.pump(fingerFrame);
+    final right = await tester.startGesture(one, pointer: 12);
+    expect(backend.shots, hasLength(2));
+    await tester.pump(fingerFrame);
+    await left.up();
+    final again = await tester.startGesture(one, pointer: 13);
+    expect(backend.shots, hasLength(3), reason: 'one finger is still down');
+    await right.up();
+    final other = await tester.startGesture(
+      tester.getCenter(_keys.last),
+      pointer: 14,
+    );
+    expect(backend.shots, hasLength(4));
+    expect(backend.on, [_file(Sounds.board.last)]);
+    await tester.pump(fingerFrame);
+    await again.up();
+    await other.up();
+    await _leave(tester);
+  });
+
   testWidgets('a screen reader opens it and plays by name', (tester) async {
     final semantics = tester.ensureSemantics();
     final (backend, _) = await _pump(tester);
@@ -227,6 +255,52 @@ void main() {
       [for (var i = 0; i < Sounds.board.length; i++) at(_keys.at(i))],
       [for (final sound in Sounds.board) 'sound_${sound.name}'],
     );
+    await _leave(tester);
+  });
+
+  testWidgets('open, the strip lies on the button and is still: nothing is '
+      'laid out again', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+    await pressLikeAFinger(tester, _horn);
+    await tester.pump(Motion.settle);
+    await tester.pump(Motion.settle);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+    void onTheButton() => expect(
+      tester.getTopLeft(find.byType(PrimaryButton)).dy -
+          tester.getBottomLeft(_keys.last).dy,
+      inInclusiveRange(Space.sm, Space.xl),
+    );
+    onTheButton();
+
+    // Only the height changes (the browser takes its bar away): it follows,
+    // and is still again.
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.pump();
+    await tester.pump();
+    onTheButton();
+    final said = find.semantics
+        .byLabel(soundNames[Sounds.board.last.name]!)
+        .evaluate()
+        .single;
+    var place = said.rect;
+    for (SemanticsNode? n = said; n != null; n = n.parent) {
+      if (n.transform case final t?) {
+        place = MatrixUtils.transformRect(t, place);
+      }
+    }
+    expect(
+      (place.center / tester.view.devicePixelRatio -
+              tester.getCenter(_keys.last))
+          .distance,
+      lessThan(1),
+      reason: 'a screen reader finds it where it lies now',
+    );
+    await tester.pump(Motion.settle);
+    await tester.pump(Motion.settle);
+    expect(tester.binding.transientCallbackCount, 0);
+    semantics.dispose();
     await _leave(tester);
   });
 

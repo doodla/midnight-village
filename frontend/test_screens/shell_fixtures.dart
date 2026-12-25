@@ -520,8 +520,11 @@ Future<void> pumpTalkSounds(WidgetTester tester) async {
   await tester.pump();
   await pressLikeAFinger(tester, find.byType(SoundKey).last);
   await tester.pump();
-  // Nothing left to put to sleep when the picture is taken down.
-  backend.discard();
+  // Nothing left to put to sleep when the picture is taken down, whatever is
+  // touched on it: the output is gone and opens no more.
+  backend
+    ..discard()
+    ..everything = StateError('no output');
 }
 
 /// 08 where this phone's sound was turned off: no horn.
@@ -993,3 +996,12 @@ Future<void> pumpYourCardWaiting(WidgetTester tester) =>
 /// 04's wait while the game cannot be read: the lantern out, "Try again".
 Future<void> pumpYourCardWaitFailing(WidgetTester tester) =>
     _pumpFrame(tester, const CardWait(failing: true, onRetry: _noRetry));
+
+/// The wait of a game with no frame of its own to wait in.
+Future<void> pumpGameWaiting(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: false, onRetry: _noRetry));
+
+/// The same while the game cannot be read (a night whose deal this phone
+/// missed): the lantern out, "Try again".
+Future<void> pumpGameWaitFailing(WidgetTester tester) =>
+    _pumpFrame(tester, const GameWait(failing: true, onRetry: _noRetry));

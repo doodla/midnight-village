@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,7 +73,33 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
 
   void _toggle() => _strip.isShowing ? _close() : _open();
 
+  /// From the horn's place up to the page's foot. Measured when the strip
+  /// opens and once after a frame that may have moved it, never by a layout
+  /// that follows the horn: that one runs in every frame while it is open.
+  var _over = 0.0;
+
+  void _measure() {
+    final page = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final horn = context.findRenderObject()! as RenderBox;
+    final over =
+        page.size.height - horn.localToGlobal(Offset.zero, ancestor: page).dy;
+    if (over != _over) setState(() => _over = over);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The page turned or resized, or its words did.
+    MediaQuery.sizeOf(context);
+    MediaQuery.textScalerOf(context);
+    if (!_strip.isShowing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _strip.isShowing) _measure();
+    });
+  }
+
   void _open() {
+    _measure();
     Sounds.openBoard();
     _scene?.cancel();
     unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.horn));
@@ -93,7 +120,7 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
       valueListenable: Sounds.silenced,
       builder: (context, silenced, _) => silenced
           ? const SizedBox.shrink()
-          : OverlayPortal.overlayChildLayoutBuilder(
+          : OverlayPortal(
               controller: _strip,
               overlayChildBuilder: _stripOver,
               child: TapRegion(
@@ -111,15 +138,14 @@ class _SoundBoardState extends ConsumerState<SoundBoard> {
 
   /// The strip, over the board's foot: the width of the page between the
   /// gutters, its lower edge just over the button beside the horn.
-  Widget _stripOver(BuildContext context, OverlayChildLayoutInfo info) {
-    final top = MatrixUtils.transformPoint(
-      info.childPaintTransform,
-      Offset.zero,
-    ).dy;
+  Widget _stripOver(BuildContext context) {
     return Positioned(
+      // Moved, it is a new strip: an overlay child that only moves keeps its
+      // old place for a screen reader.
+      key: ValueKey((MediaQuery.sizeOf(context), _over)),
       left: Space.sm,
       right: Space.sm,
-      bottom: info.overlaySize.height - top + SoundBoard._edge,
+      bottom: _over + SoundBoard._edge,
       child: Center(
         heightFactor: 1,
         child: TapRegion(groupId: this, child: const _Strip()),
@@ -291,7 +317,7 @@ class SoundKey extends StatelessWidget {
   static const _height = Sizes.finger;
   static const _between = 3.0;
 
-  void _strike([Object? _]) => Sounds.strike(sound);
+  void _strike() => Sounds.strike(sound);
 
   @override
   Widget build(BuildContext context) {
@@ -305,9 +331,20 @@ class SoundKey extends StatelessWidget {
         // Which it is, for the count of taps (`control_kind.dart`).
         builder: (context, press, child) => MetaData(
           metaData: sound,
-          child: Listener(
+          // Every landing strikes, a second finger's on the same picture too
+          // (a plain tap follows one finger at a time).
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: _strike,
+            excludeFromSemantics: true,
+            gestures: {
+              MultiTapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    MultiTapGestureRecognizer
+                  >(
+                    MultiTapGestureRecognizer.new,
+                    (fingers) => fingers.onTapDown = (_, _) => _strike(),
+                  ),
+            },
             child: PressSettle(press: press, child: child!),
           ),
         ),
