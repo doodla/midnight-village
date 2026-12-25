@@ -629,7 +629,7 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
 
     HEAVY_WORDS = re.compile(
         r"(^|\s)(flutter (test|drive|build (web|apk))|dart run build_runner build|uv run pytest|pytest|"
-        r"tool/run_harness\.sh|tool/phone_frames/run\.sh|tool/phone_timing/run\.sh|"
+        r"tool/run_harness\.sh|tool/phone_frames/run\.sh|"
         r"tool/web_smoke/run\.sh|tool/check_release_has_no_debug\.sh)\b"
     )
 
@@ -679,7 +679,7 @@ class EveryHeavyRecipeUsesIt(unittest.TestCase):
 class NothingStartsABackendItDoesNotStop(unittest.TestCase):
     """A script that boots the backend (`harness-serve`) in the background must give it a
     process group of its own and stop the whole group on any exit: killing one pid left
-    `runserver` up (phone-frames until #200, phone-timing until now)."""
+    `runserver` up (phone-frames until #200)."""
 
     def test_every_script_that_boots_the_backend_stops_its_group(self):
         scripts = [

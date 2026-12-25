@@ -8,8 +8,8 @@ many as the table has seats, fill it over the API.
 
 The profile: CPU slowed `--cpu` times (4 by default: Chrome's "mid-tier mobile",
 the factor Lighthouse uses to make a desktop core stand for a mid-range Android;
-1 and 2 for a fast phone), 150 ms added latency, 9 Mbit/s down, 3 up (as
-`just phone-timing`). The GPU is not slowed (headless Chrome draws WebGL in
+1 and 2 for a fast phone), 150 ms added latency, 9 Mbit/s down, 3 up.
+The GPU is not slowed (headless Chrome draws WebGL in
 software, SwiftShader, on another process).
 
 Every number comes from the page (`page_probe.RECORDER`) and the compositor's

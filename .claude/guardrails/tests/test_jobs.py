@@ -778,7 +778,7 @@ class TheRecipes(unittest.TestCase):
     LONG = {
         "justfile": [
             "test", "gate-full", "play-through", "phone-frames", "speed-verdict",
-            "tap-hold", "phone-timing", "prove-guards", "models", "replay",
+            "tap-hold", "prove-guards", "models", "replay",
         ],
         "backend/justfile": ["test-backend", "test-fast", "test-cov"],
         "frontend/justfile": ["screens", "flutter-test", "flutter-test-cov", "test-harness"],

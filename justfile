@@ -204,10 +204,6 @@ speed-verdict *args:
 tap-hold *args:
     tool/jobs.py front tap-hold -- tool/heavy.py -- tool/tap_hold/run.sh {{args}}
 
-# The live server's round trips and socket events, with three throwaway guests at one throwaway table (read-mostly, no load)
-phone-frames-live *args:
-    uv run --quiet tool/phone_frames/live_rtt.py {{args}}
-
 # What real phones measured in real play (the live app's summaries: one at each game's end, one of the play before a hidden tab): per kind of tap the median and 90th percentile of each leg by device, slowest screens, cold starts. The owner's only: needs FIELD_REPORT_KEY (the server's same key). Usage: FIELD_REPORT_KEY=... just field-report [--last N] [--commit HEX] [--renderer skwasm|canvaskit|unknown] [--groups N] [--json] [--api origin]
 field-report *args:
     uv run --quiet tool/field_report.py {{args}}
@@ -216,10 +212,6 @@ field-report *args:
 # against it and tear it down (needs Postgres; see docs/dev/debug-harness/)
 test-harness:
     {{frontend_just}} test-harness
-
-# Tap to guest screen on a slowed phone (deal, play again) against a budget; own backend, web build, Chrome. About 5 minutes. Usage: just phone-timing [rounds]
-phone-timing *args:
-    tool/jobs.py front phone-timing -- tool/heavy.py -- tool/phone_timing/run.sh {{args}}
 
 # --- Code Quality ---
 
