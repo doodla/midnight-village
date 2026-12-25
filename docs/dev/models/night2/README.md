@@ -28,7 +28,7 @@ the open "Who's with you?" (it only puts the early end off, to the window's end 
 and the win; resends of anything but
 her look (`backend/tests/onuw/test_resend.py` covers every request sent twice); the queue
 backend's retries, the sweep, host handover, play again, more than one dropped phone (so not a whole
-table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`); the note that a drop is
+table that comes back: `backend/tests/onuw/test_a_stage_without_a_clock.py`, `test_first_one_back.py`); the note that a drop is
 dealt with (`backend/tests/onuw/test_grace_told_once.py`).
 
 Rules: `ChooseLimit`, `AppliedAtMostOnce`, `AppliedExactlyOnce`, `LockedVoteKept`,

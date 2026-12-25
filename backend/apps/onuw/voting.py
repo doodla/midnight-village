@@ -269,15 +269,10 @@ def _counted_ready(progress: dict[str, Any] | None) -> bool:
     return progress["needed"] >= 1 and progress["done"] == progress["needed"]
 
 
-def _advance_stage_if_ready(game: Game) -> bool:
-    """Move past the look stage (open the night) or the talk (open the vote) if
-    ``_stage_is_ready``. The caller holds the Game lock. Returns whether it did."""
-    return _advance_if_counted_ready(game, readiness.stage_progress(game))
-
-
 def _advance_if_counted_ready(game: Game, progress: dict[str, Any] | None) -> bool:
-    """``_advance_stage_if_ready`` from the count the caller made under the same
-    lock, after its own write (so the count is read once per tap)."""
+    """Move past the look stage (open the night) or the talk (open the vote) if the
+    count says ``_stage_is_ready``. The caller holds the Game lock and made the count
+    under it, after its own write. Returns whether it did."""
     if not _counted_ready(progress):
         return False
     if game.phase == Phase.DISCUSSION:

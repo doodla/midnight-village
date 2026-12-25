@@ -137,6 +137,11 @@ for. An answer is final for the
 night, one given in window 1 too: an `open: true` after it is the same 200, so a phone answers only for its player. `open: true` is taken in the look stage and the
 night, `open: false` in the night (window 1 too); anywhere else `409 wrong_stage`. Not a bool: `400`.
 
+**The first phone back.** When a phone comes back (its socket, or a read if it never opened one) and everyone else is
+gone past the grace, everyone gone who had opened the game gets the grace once more, whatever cards they or it hold.
+The look, both windows and the vote then wait for those who still owe their part, never past the stage's own end. The
+next one back gives nobody more. The look and the vote send `progress`; the night sends nothing.
+
 **Own results.** Role names are canonical; a center look names each card's place (`center_indices`); a default
 because nothing chosen meant anything carries `nothing_chosen`. **A settled result is listed before the close**,
 exactly the entry the close then writes: one no earlier step in the window can change (`settled_at_choose`, decided
