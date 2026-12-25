@@ -80,12 +80,10 @@ import 'your_card_screen.dart';
 ///   it succeeds). Over a screen that is shown, the screen's own lantern,
 ///   out, whenever the fetches that keep it true fail (the socket down or
 ///   not); the seat and the screen stay.
-/// - The night board stays on its turn past the turn's window, into the next
-///   one, exactly while a card is open on it, or the results its Choose waits
-///   for have come and will open one ([NightBoard.onKeep]). It is drawn from
-///   the turn's own view with the night's latest results; the touch lets the
-///   screen the table names come. Results with nothing new for that turn (a
-///   pass) let it go at once.
+/// - The night board is always on the turn that runs, a card open on it lying
+///   over that. Only between the night's end and the talk it stays on the turn
+///   that is over, while a card is open or the results its Choose waits for
+///   will open one ([NightBoard.onKeep]), with the night's latest results.
 /// - Morning comes to every phone at once: the talk takes over the card the
 ///   board has open, or what the night's end tells ([BoardTurn.card]).
 /// - The screen is kept awake while the shell is shown.

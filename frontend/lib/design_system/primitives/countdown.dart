@@ -67,6 +67,13 @@ class Countdown {
   static int secondsFor(Duration left) =>
       left <= Duration.zero ? 0 : (left.inMicroseconds / 1e6).ceil();
 
+  /// How long is left now; null: not known, or a clock held still. Never to
+  /// draw: a clock draws the seconds ([ClockTick]).
+  Duration? get left => switch (deadline) {
+    final deadline? => until!(deadline),
+    null => null,
+  };
+
   /// Read now: the seconds (null: not known), the share, and how long until
   /// the number drops (null when it never will: held, or at 0). Only
   /// [ClockTick] reads it.
@@ -77,7 +84,7 @@ class Countdown {
   ({int? seconds, double? share, Duration? next}) _read({int? atMost}) {
     final held = _heldSeconds;
     if (held != null) return (seconds: held, share: _heldShare, next: null);
-    final left = until!(deadline!);
+    final left = this.left;
     if (left == null) return (seconds: null, share: null, next: null);
     final seconds = math.min(secondsFor(left), atMost ?? secondsFor(left));
     return (

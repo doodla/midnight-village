@@ -23,7 +23,7 @@ import '../stage_seconds.dart';
 /// it ([NightWaitScreen]; first-time play spec, section 7: 05 shows only
 /// while `/me/` loads).
 ///
-/// [kept]: the board stays on a turn the table has moved past, drawn from
+/// [kept]: the board stays on the night's last turn once it is over, drawn from
 /// that view, its clock run out, while it says [onKeep] (`TableShell`).
 class NightScreen extends ConsumerWidget {
   const NightScreen({

@@ -407,7 +407,7 @@ void main() {
     });
 
     for (final answerFirst in [false, true]) {
-      testWidgets("the Doppelganger's follow-up: window 2 waits for her touch "
+      testWidgets("the Doppelganger's follow-up: window 2 runs under her card "
           '(${answerFirst ? 'the answer first' : 'window 2 first'})', (
         tester,
       ) async {
@@ -428,13 +428,12 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await s.settle(tester);
         expect(_held, findsOneWidget, reason: 'her look stays until a touch');
-        expect(_board.prompt.window, 1);
-        expect(_board.countdown?.secondsNow, 0);
+        expect(_board.prompt.window, 2);
+        expect(_board.countdown?.secondsNow, isNot(0));
         final finger = await tester.startGesture(const Offset(10, 300));
         await tester.pump(const Duration(milliseconds: 500));
         await s.settle(tester);
         expect(_held, findsNothing, reason: 'the touch puts it away');
-        expect(_board.prompt.window, 1, reason: 'window 2 waits for the lift');
         await finger.up();
         await s.settle(tester);
         await tester.pump(const Duration(seconds: 3));

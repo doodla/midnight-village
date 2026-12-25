@@ -382,16 +382,17 @@ nothing. Where the server then acts for the player (a late Drunk), the board lif
 - **A settled result opens by itself, once** (owner, 25 November 2026: the Seer's result shows when the pick
   is made). A role whose result is fixed the moment it chooses gets it in the choose's answer;
   it opens right after Choose on the held face, a touch puts it away, and a reload never reopens it. The Insomniac
-  waits for the close. The Doppelganger's look opens it too, even when the look timed out; a new turn of the same
-  window leaves it open.
+  waits for the close. The Doppelganger's look opens it too, even when the look timed out; a new turn leaves it open.
+  Where her new role asks for a choice, the card covers by itself after its reading time and leaves the question at
+  least half of what was left; with less left than it takes to read, the question comes first.
 - **The Doppelganger's card is one card for every copy:** the art, `NightCopy.youAreNow`, the role as the biggest
   word, what to do now while it is her turn (larger, first under the name), how she wins, her team. A sleeper's
   "Night" row is left out: the board says it. Whom she copied is said here only when the server picked for her; My
   night always says it. It never covers the clock. Once her own turn has moved her card (Robber, Drunk) it says which
   card she took and whose she copied, never what she is now.
 - **The result is never lost to the dawn** (owner, 4 December 2026: information is never delayed). A
-  window ending while this phone's result is up or coming keeps the board on its turn, clock at 0, until a touch;
-  the night's end keeps no board (section 8).
+  window ending while this phone's result is up or coming leaves the card open, until a touch, on the turn that runs
+  (its title, its clock); the night's end keeps no board (section 8).
 - **One look.** The Doppelganger's first Choose in window 1 is her look whatever it holds.
 
 **"What you saw" is not a separate screen.** The last window's close takes every phone to 08 at once; My night shows

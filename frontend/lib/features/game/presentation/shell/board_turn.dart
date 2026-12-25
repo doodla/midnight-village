@@ -60,9 +60,9 @@ class BoardTurn {
         !_isOf(board, me)) {
       return null;
     }
-    // Her follow-up is a new turn of the same window: the live board's own.
-    if (me!.inWindow && me.prompt?.stage == turn.stage) return null;
-    final kept = board!.withNightOf(me);
+    // A turn that runs is the live board's own, its card open over it.
+    if (open(me)) return null;
+    final kept = board!.withNightOf(me!);
     final stays =
         keeps == BoardKeep.open ||
         keeps == BoardKeep.lifting ||

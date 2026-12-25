@@ -133,8 +133,8 @@ class NightBoard extends ConsumerStatefulWidget {
 
   /// [face] is the role the Doppelganger copied (`NightReport.became`). When
   /// it turns true on a board already up, the face opens by itself as for
-  /// [told], whatever the turn: her look's answer arms her follow-up too, and
-  /// a look that timed out comes with the next window.
+  /// [told], whatever the turn, and lies over the turn that runs. Where that
+  /// turn asks her for a choice, it covers by itself once it was read.
   final bool became;
 
   /// The cards the server says this turn took (`NightReport.tookOn`), read as
@@ -230,6 +230,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
   /// for it: the talk takes it over ([BoardKeep.looks]).
   @override
   var _peeked = false;
+  @override
   Timer? _covers;
 
   /// Runs while a touch is still meant for the card that covered itself.
@@ -266,14 +267,15 @@ class _NightBoardState extends ConsumerState<NightBoard>
     setState(() => _peeked = _looked = true);
     _covers?.cancel();
     if (MediaQuery.accessibleNavigationOf(context)) return;
-    _covers = Timer(
-      widget.face.readingTime(MediaQuery.textScalerOf(context)),
-      () {
-        if (_resting) return;
-        _putAway();
-        _late = Timer(lateTouch, () {});
-      },
-    );
+    _covers = Timer(_reading, () {
+      if (!_resting) _coverItself();
+    });
+  }
+
+  @override
+  void _coverItself() {
+    _putAway();
+    _late = Timer(lateTouch, () {});
   }
 
   /// A finger came down on the result while it was up: the board keeps until
@@ -307,31 +309,30 @@ class _NightBoardState extends ConsumerState<NightBoard>
       old.link?.taken.removeListener(_putAway);
       widget.link?.taken.addListener(_putAway);
     }
-    if (old.prompt.stage != widget.prompt.stage ||
-        old.prompt.turn != widget.prompt.turn) {
+    final turned =
+        old.prompt.stage != widget.prompt.stage ||
+        old.prompt.turn != widget.prompt.turn;
+    // A result still awaited as its window closed opens on the next turn.
+    final opens =
+        widget.became && !old.became ||
+        widget.told && !old.told && (!turned || _awaiting);
+    if (turned) {
       _picks = [];
       _looked = false;
       _awaiting = false;
       _done = null;
-      // Her look's answer and her follow-up's turn come one after the other:
-      // the new turn arms the board under the face she is reading.
-      if (old.prompt.stage != widget.prompt.stage) _opened = false;
-    } else {
-      final told = widget.told && !old.told;
-      if (told || (widget.became && !old.became)) _follow();
-      if (told) {
-        _covers?.cancel();
-        _peeked = false;
-        _opened = true;
-        _awaiting = false;
-      }
+    } else if (opens) {
+      _follow();
     }
-    if (widget.became && !old.became) {
-      _covers?.cancel();
-      _peeked = false;
-      _opened = true;
-      _awaiting = false;
-    }
+    if (opens) _open();
+    if (opens || turned) _shareTheClock();
+  }
+
+  void _open() {
+    _peeked = _awaiting = false;
+    _opened = true;
+    _covers?.cancel();
+    _covers = Timer(_reading, _giveWay);
   }
 
   /// This pressed turn's result is here: the picks and the button are what the
@@ -476,6 +477,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
           clock: _clock,
           title: _title,
           titleAtZero: _titleAtZero,
+          titleHeard: _asksAgain && !_opened,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
           body: Column(

@@ -10,6 +10,8 @@ mixin _NightBoardButton
   bool get _onItsWay;
   bool get _showing;
   void _peek();
+  void _coverItself();
+  abstract Timer? _covers;
   Future<void> _send();
 
   /// The player looked at their card since the night told who is with them
@@ -27,6 +29,31 @@ mixin _NightBoardButton
   @override
   void _looks() {
     if (!_looked) setState(() => _looked = true);
+  }
+
+  /// The Doppelganger's new role asks her for a choice of its own.
+  bool get _asksAgain =>
+      widget.became && !widget.prompt.sleeps && !widget.prompt.used;
+
+  Duration get _reading =>
+      widget.face.readingTime(MediaQuery.textScalerOf(context));
+
+  /// The card that says who she is now lies over that question: read, it
+  /// makes way. With no question under it, it stays until a touch.
+  void _giveWay() {
+    if (_opened && _asksAgain) _coverItself();
+  }
+
+  /// The question has come under the card. It comes first where the card was
+  /// read, or no longer can be; else at least half of what is left is its own.
+  void _shareTheClock() {
+    if (!_opened || !_asksAgain) return;
+    final left = widget.countdown?.left;
+    final read = !(_covers?.isActive ?? false);
+    if (read || left != null && left < _reading) return _coverItself();
+    if (left == null || left ~/ 2 >= _reading) return;
+    _covers?.cancel();
+    _covers = Timer(left ~/ 2, _giveWay);
   }
 
   void _lift() => setState(() => _lifts++);

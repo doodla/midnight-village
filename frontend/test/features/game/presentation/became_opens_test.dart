@@ -116,8 +116,8 @@ void main() {
   for (final chose in [true, false]) {
     testWidgets(
       '${chose ? 'a look that closes the window' : 'the time ran '
-                'out and the server looked for her'}: it opens and window 2 waits '
-      'for her touch, then does not open it again',
+                'out and the server looked for her'}: it opens over window 2 and '
+      'stays until her touch, then does not open it again',
       (tester) async {
         final ShellSetup s;
         if (chose) {
