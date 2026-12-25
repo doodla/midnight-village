@@ -465,6 +465,26 @@ void main() {
     expect(turned, closeTo(there, 0.5));
   });
 
+  testWidgets('a touch on the stones, where no button lies, plays a step as '
+      'one on the board does; by day it does nothing', (tester) async {
+    final night = await _open(tester, recordedResults('results'));
+    await _done(tester);
+    final stones =
+        tester.getRect(find.byType(EndBoardOverFoot)).bottomLeft +
+        const Offset(3, -3);
+    await pressAtLikeAFinger(tester, stones);
+    expect(night.on, isFalse);
+    await _tapScrap(tester, EndCopy.whatHappened);
+    await _done(tester);
+    for (var step = 1; step <= night.story!.steps.length; step++) {
+      await pressAtLikeAFinger(tester, stones);
+      await _done(tester);
+      expect(night.step, step);
+    }
+    await pressAtLikeAFinger(tester, stones);
+    expect(night.on, isFalse);
+  });
+
   testWidgets('"Go on" is a button in every story until its last step: by '
       'finger, by keyboard and by a screen reader', (tester) async {
     final semantics = tester.ensureSemantics();
