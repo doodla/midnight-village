@@ -51,6 +51,7 @@ import 'own_card_open.dart';
 class BoldNight extends ConsumerStatefulWidget {
   const BoldNight({
     super.key,
+    required this.game,
     required this.seats,
     required this.selfId,
     required ChoosePrompt this.prompt,
@@ -75,6 +76,7 @@ class BoldNight extends ConsumerStatefulWidget {
   /// read is [failing] a scrap beside the lamp tries again.
   const BoldNight.waiting({
     super.key,
+    required this.game,
     this.countdown,
     this.failing = false,
     this.offline = false,
@@ -91,6 +93,9 @@ class BoldNight extends ConsumerStatefulWidget {
        onKeep = null,
        hour = null,
        onStill = null;
+
+  /// Which game this is the night of ([BoardStage.game]).
+  final String game;
 
   final bool failing;
   final VoidCallback? onRetry;
@@ -153,6 +158,9 @@ class _BoldNightState extends ConsumerState<BoldNight>
   /// long.
   Timer? _slow;
 
+  /// The board has every picture of this night that came in time.
+  var _ready = false;
+
   /// The hour the board stands still in, as it said last.
   BoardHour? _still;
 
@@ -189,6 +197,12 @@ class _BoldNightState extends ConsumerState<BoldNight>
   @override
   void didUpdateWidget(BoldNight old) {
     super.didUpdateWidget(old);
+    if (old.game != widget.game) {
+      _slow?.cancel();
+      _slow = null;
+      _still = null;
+      _warm = false;
+    }
     final friends = _inPlaces();
     if (!listEquals(friends, _friends)) _friends = friends;
     _follow();
@@ -267,16 +281,21 @@ class _BoldNightState extends ConsumerState<BoldNight>
         RoleFacePortrait(:final role) => context.roleArt(role),
         MoonFacePortrait() => art.sleepingVillage,
       };
-      _needs = [back, ?_back, ..._tokens.nonNulls, ?_portrait];
+      final needs = [back, ?_back, ..._tokens.nonNulls, ?_portrait];
+      if (!listEquals(needs, _needs)) {
+        _needs = needs;
+        _ready = false;
+      }
     }
     if (_waits || _warm) return;
     _slow ??= Timer(const HealTiming().firstRetry, () => unawaited(_warmed()));
   }
 
-  /// The night may begin once the cards have been on the page with all their
-  /// pictures, but for a lost or a slow one.
+  /// The night may begin once dusk stands and the cards have been on the page
+  /// with all their pictures, but for a lost or a slow one.
   Future<void> _warmed() async {
     if (_waits || _warm) return;
+    if (_slow!.isActive && (!_ready || _still == null)) return;
     await frameShown();
     if (!mounted || _waits || _warm) return;
     _slow?.cancel();
@@ -290,11 +309,16 @@ class _BoldNightState extends ConsumerState<BoldNight>
 
   @override
   Widget build(BuildContext context) => BoardStage(
+    game: widget.game,
     hour: _hour,
     pictures: _needs,
-    onReady: () => unawaited(_warmed()),
+    onReady: () {
+      _ready = true;
+      unawaited(_warmed());
+    },
     onStill: (hour) {
       _still = hour;
+      unawaited(_warmed());
       _tellStill();
     },
     child: Listener(

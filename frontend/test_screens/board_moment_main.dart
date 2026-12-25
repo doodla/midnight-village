@@ -389,6 +389,7 @@ class _MomentState extends State<_Moment> {
   Widget _bold() {
     final prompt = ChoosePrompt.fromMe(widget.me);
     return BoldNight(
+      game: 'moment',
       seats: NightSeat.seatsOf(widget.me),
       selfId: selfIn(widget.me),
       prompt: prompt,

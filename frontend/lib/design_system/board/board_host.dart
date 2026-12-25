@@ -82,6 +82,7 @@ class _Tried {
 class BoardStage extends StatefulWidget {
   const BoardStage({
     super.key,
+    this.game,
     this.hour,
     this.pictures = const [],
     this.onReady,
@@ -89,8 +90,11 @@ class BoardStage extends StatefulWidget {
     required this.child,
   });
 
-  /// The hour on the board while this stage is on it; null: as it is (dusk on
-  /// a board that comes up).
+  /// The game this is a screen of; null: of none.
+  final Object? game;
+
+  /// The hour on the board while this stage is on it; null: as it is, and dusk
+  /// where a [game] begins that the board has not had yet.
   final BoardHour? hour;
 
   /// What this stage draws beside [BoardPictures.stock]: read now, and kept for
@@ -134,7 +138,9 @@ class _BoardStageState extends State<BoardStage> {
     super.didUpdateWidget(old);
     final others = !listEquals(old.pictures, widget.pictures);
     if (others) _ready = false;
-    if (others || old.hour != widget.hour) _host?._changed();
+    if (others || old.hour != widget.hour || old.game != widget.game) {
+      _host?._changed();
+    }
   }
 
   @override
@@ -160,6 +166,9 @@ class _BoardHostState extends State<BoardHost> {
 
   /// The hour asked for last; null: no stage has been here yet.
   BoardHour? _hour;
+
+  /// The game it was asked for in.
+  Object? _game;
 
   /// The hour everything stands still in; null while it changes.
   BoardHour? _still;
@@ -201,7 +210,11 @@ class _BoardHostState extends State<BoardHost> {
   }
 
   void _follow() {
-    final hour = _stages.lastOrNull?.widget.hour ?? _hour ?? BoardHour.dusk;
+    final stage = _stages.lastOrNull?.widget;
+    final game = stage?.game ?? _game;
+    final kept = game == _game ? _hour : null;
+    final hour = stage?.hour ?? kept ?? BoardHour.dusk;
+    _game = game;
     final laid = _stages.isNotEmpty;
     if (hour != _hour || laid != _laid) {
       if (hour != _hour) _still = null;

@@ -74,6 +74,7 @@ class NightScreen extends ConsumerWidget {
       final deadline = me?.inWindow ?? false ? me!.deadline : null;
       if (bold) {
         return BoldNight.waiting(
+          game: gameId,
           countdown: stageCountdown(notifier, deadline: deadline),
           failing: failing,
           offline: offline,
@@ -104,6 +105,7 @@ class NightScreen extends ConsumerWidget {
     };
     if (bold) {
       return BoldNight(
+        game: gameId,
         seats: me.seats,
         selfId: me.playerId,
         prompt: prompt,

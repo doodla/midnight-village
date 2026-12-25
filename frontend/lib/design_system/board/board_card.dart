@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -12,6 +13,7 @@ import 'board_host.dart';
 import 'board_pictures.dart';
 import 'board_sign.dart';
 import 'board_type.dart';
+import 'frame_shown.dart';
 
 /// A paper piece at its place: its picture stretched over the box this is
 /// given, its shadow round it. It is plain paper while that is not here.
@@ -200,19 +202,24 @@ class _PieceAssetState extends State<PieceAsset> {
   }
 
   void _take(ArtImage art, PieceShape shape, ui.Image? image) {
-    if (!mounted || _wanted != art.path) return image?.dispose();
+    if (image == null) return;
+    if (!mounted || _wanted != art.path) return image.dispose();
     final old = _image;
     setState(() {
       _image = image;
       _shape = shape;
     });
-    old?.dispose();
+    _letGo(old);
+  }
+
+  void _letGo(ui.Image? image) {
+    if (image != null) unawaited(letGoWhenGone(image.dispose));
   }
 
   @override
   void dispose() {
     _reader.close();
-    _image?.dispose();
+    _letGo(_image);
     super.dispose();
   }
 

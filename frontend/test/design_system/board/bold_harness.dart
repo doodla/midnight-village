@@ -68,6 +68,10 @@ class BoldHarness {
   bool failing;
 
   bool offline;
+
+  /// The game the night is of; and the table on a screen with no board.
+  var game = 'first';
+  var away = false;
   var retries = 0;
 
   /// The pictures asked for, in order.
@@ -109,7 +113,11 @@ class BoldHarness {
               _again = again;
               return CardBackScope(
                 back: back,
-                child: waiting ? _wait() : _night(),
+                child: away
+                    ? const SizedBox()
+                    : waiting
+                    ? _wait()
+                    : _night(),
               );
             },
           ),
@@ -119,6 +127,7 @@ class BoldHarness {
   }
 
   Widget _wait() => BoldNight.waiting(
+    game: game,
     countdown: null,
     failing: failing,
     offline: offline,
@@ -129,6 +138,7 @@ class BoldHarness {
     final prompt = ChoosePrompt.fromMe(me);
     final report = NightReport.fromMe(me);
     return BoldNight(
+      game: game,
       seats: NightSeat.seatsOf(me),
       selfId: selfIn(me),
       prompt: prompt,
