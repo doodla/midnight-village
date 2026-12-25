@@ -403,11 +403,7 @@ class _NightGoOnState extends State<NightGoOn> {
       child: Text(
         StoryCopy.goOn,
         maxLines: 1,
-        style: context.skin.typography.name.copyWith(
-          color: ink,
-          decoration: _focused ? TextDecoration.underline : null,
-          decorationColor: ink,
-        ),
+        style: context.skin.typography.name.copyWith(color: ink),
       ),
     );
     return Semantics(
@@ -430,6 +426,7 @@ class _NightGoOnState extends State<NightGoOn> {
                 part: PaperPart.scrap,
                 id: StoryCopy.goOn,
                 press: press,
+                lifted: _focused,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: Space.sm,

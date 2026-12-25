@@ -8,6 +8,7 @@ import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/design_system/primitives/death_mark.dart';
 import 'package:midnight_village/design_system/primitives/layered_art.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/paper_scrap.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/sliced_art.dart';
@@ -478,9 +479,11 @@ void main() {
       () => pressAtLikeAFinger(tester, tester.getCenter(words)),
       () async => tester.semantics.tap(find.semantics.byLabel(StoryCopy.goOn)),
       () async {
-        bool focused() =>
-            tester.widget<Text>(words).style!.decoration ==
-            TextDecoration.underline;
+        bool focused() => tester
+            .widget<PaperPiece>(
+              find.ancestor(of: words, matching: find.byType(PaperPiece)),
+            )
+            .lifted;
         for (var i = 0; i < 20 && !focused(); i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
