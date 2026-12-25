@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/core/perf/breakage.dart';
 import 'package:midnight_village/core/perf/field_beacon.dart';
 import 'package:midnight_village/core/perf/perf_records.dart';
 import 'package:midnight_village/features/game/domain/screen_table.dart';
@@ -64,6 +65,15 @@ void main() {
       }
     }
     expect(apiWords, words);
+  });
+
+  test('what broke, and where, is said in words the server keeps', () {
+    expect(quotedWords(vocabulary, 'ERROR_WHERE'), {
+      for (final where in BrokeWhere.values) where.name,
+    });
+    expect(quotedWords(vocabulary, 'ERROR_WHAT'), {
+      for (final what in BrokeWhat.values) what.name,
+    });
   });
 
   test('the parts of a summary have the names the server keeps', () {

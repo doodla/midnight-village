@@ -9,6 +9,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'app.dart';
 import 'core/perf/breakage.dart';
 import 'core/perf/vercel_insights.dart';
+import 'core/storage/refused_storage.dart';
 import 'core/update/page_stub.dart'
     if (dart.library.js_interop) 'core/update/page_web.dart';
 import 'core/web/start_done_stub.dart'
@@ -41,6 +42,7 @@ Future<void> _start() async {
     systemBarsOver(SkinId.fallback.skin.ground(GroundKind.night)),
   );
   registerFontLicences();
+  mindRefusedStorage();
   drawBrokenParts(_startOver);
   // The field recorder: quiet on the live app (a summary per game to the
   // server); off in a local run and the tests.

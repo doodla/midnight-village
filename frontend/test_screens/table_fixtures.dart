@@ -955,21 +955,17 @@ Future<void> pumpDeckRoleDoppelganger(WidgetTester tester) =>
 /// 03b: [role]'s card held on the grid.
 Future<void> pumpDeckRoleOf(WidgetTester tester, RoleId role) async {
   await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == role),
-  );
+  final card = find.byWidgetPredicate((w) => w is RoleCard && w.role == role);
+  await tester.ensureVisible(card);
+  await tester.pumpAndSettle();
+  await tester.longPress(card);
   await tester.pumpAndSettle();
 }
 
 /// 03b with the Werewolf: the card sheet of a table that is not in a game yet
 /// (the owner's picture, 23 November 2026: the sheet had no portrait).
-Future<void> pumpDeckRoleWerewolf(WidgetTester tester) async {
-  await pumpDeckGrid(tester);
-  await tester.longPress(
-    find.byWidgetPredicate((w) => w is RoleCard && w.role == RoleId.werewolf),
-  );
-  await tester.pumpAndSettle();
-}
+Future<void> pumpDeckRoleWerewolf(WidgetTester tester) =>
+    pumpDeckRoleOf(tester, RoleId.werewolf);
 
 Future<void> _openDeck(WidgetTester tester) async {
   final edit = find.text(TableCopy.editDeck);
