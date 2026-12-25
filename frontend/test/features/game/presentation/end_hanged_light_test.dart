@@ -189,7 +189,7 @@ void main() {
             for (var y = c.rect.top; y < c.rect.bottom; y += 3) {
               expect(
                 (_light(now.at(x, y)) - _light(whole.at(x, y))).abs(),
-                lessThan(4),
+                0,
                 reason: '${end.name}: ${c.name} at $x, $y, ${driver.now}',
               );
             }

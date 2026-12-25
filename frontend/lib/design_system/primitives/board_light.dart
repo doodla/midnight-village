@@ -21,7 +21,7 @@ typedef LightGap = ({
 /// blend), and two darkenings, round the lantern and at the board's edges, so
 /// one light falls off; none of it on [gaps]. Everything is in the board's
 /// coordinates and scrolls with it; nothing is worked out again while it moves.
-/// Painted again on each tick of [clock], for gaps that open.
+/// Painted again on those ticks of [clock] alone that open a gap further.
 class BoardLight extends StatelessWidget {
   const BoardLight({
     super.key,
@@ -64,12 +64,42 @@ class BoardLight extends StatelessWidget {
   }
 }
 
+/// Tells of a tick of [clock] only when one of [gaps] stands further open.
+class _Opening extends Listenable {
+  _Opening(this.clock, this.gaps);
+
+  final Listenable clock;
+  final List<LightGap> gaps;
+  final _heard = <VoidCallback, VoidCallback>{};
+
+  List<double> _now() => [for (final gap in gaps) gap.open?.call() ?? 1];
+
+  @override
+  void addListener(VoidCallback listener) {
+    var last = _now();
+    void hear() {
+      final now = _now();
+      if (listEquals(now, last)) return;
+      last = now;
+      listener();
+    }
+
+    _heard[listener] = hear;
+    clock.addListener(hear);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    if (_heard.remove(listener) case final hear?) clock.removeListener(hear);
+  }
+}
+
 /// No clip by a path: cutting the gaps out of the board as one shape makes
 /// the web draw a mask of the whole screen on the processor and send it, each
 /// frame. So the light is laid in upright rectangles, and only the box round a
 /// gap gets a layer, out of which the card and the seal are taken.
 class _LightPainter extends CustomPainter {
-  const _LightPainter({
+  _LightPainter({
     required this.light,
     required this.pools,
     required this.gaps,
@@ -80,7 +110,7 @@ class _LightPainter extends CustomPainter {
     required this.pull,
     required this.lanternShade,
     required this.edgeShade,
-  }) : super(repaint: clock);
+  }) : super(repaint: clock == null ? null : _Opening(clock, gaps));
 
   final Offset light;
   final List<Rect> pools;

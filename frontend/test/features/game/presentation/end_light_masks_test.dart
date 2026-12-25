@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/primitives/board_pieces.dart';
 import 'package:midnight_village/features/game/domain/end_board.dart';
 import 'package:midnight_village/features/game/domain/game_outcome.dart';
 import 'package:midnight_village/features/game/presentation/end/end_board_view.dart';
@@ -74,8 +76,34 @@ List<String> _masks(WidgetTester tester, Size card) {
             when box.width * box.height > card.width * card.height * 1.5 &&
                 !_convex(path))
           '${call.invocation.memberName} ${box.size}',
+    ..._layers(tester, card),
   ];
 }
+
+/// The layers the light itself asks for that are larger than two cards.
+List<String> _layers(WidgetTester tester, Size card) {
+  final canvas = TestRecordingCanvas();
+  for (final light in _lights(tester)) {
+    light.painter!.paint(canvas, light.size);
+  }
+  return [
+    for (final call in canvas.invocations)
+      if (call.invocation case Invocation(
+        memberName: #saveLayer,
+        positionalArguments: [final Rect? box, ...],
+      ))
+        if (box == null ||
+            box.width * box.height > card.width * card.height * 2)
+          'a layer of ${box?.size}',
+  ];
+}
+
+Iterable<CustomPaint> _lights(WidgetTester tester) => tester.widgetList(
+  find.descendant(
+    of: find.byType(BoardLight),
+    matching: find.byType(CustomPaint),
+  ),
+);
 
 EndBoardPlan _plan(WidgetTester tester) =>
     tester.widget<EndBoardWindow>(find.byType(EndBoardWindow)).plan;
@@ -149,4 +177,41 @@ void main() {
       expect(found, isEmpty);
     });
   }
+
+  testWidgets('the light is painted again only while a card takes over', (
+    tester,
+  ) async {
+    await pumpEndBoardOn(
+      tester,
+      tableOf(10, seed: 1, end: TableEnd.tie),
+      reveal: true,
+    );
+    final driver = tester
+        .widget<EndRevealScope>(find.byType(EndRevealScope))
+        .driver!;
+    final painter = _lights(tester).first.painter!;
+    var asked = 0, opened = 0, ticks = 0;
+    void ask() => asked++;
+    painter.addListener(ask);
+    List<double> open() => [
+      for (final id in driver.reveal!.dead) handOver(driver, id),
+    ];
+    var last = open();
+    void tick() {
+      ticks++;
+      final now = open();
+      if (!listEquals(now, last)) opened++;
+      last = now;
+    }
+
+    driver.clock.addListener(tick);
+    while (driver.clock.isAnimating) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    painter.removeListener(ask);
+    driver.clock.removeListener(tick);
+    expect(opened, greaterThan(4));
+    expect(asked, opened);
+    expect(asked, lessThan(ticks ~/ 4));
+  });
 }
