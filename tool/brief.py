@@ -275,13 +275,7 @@ def part_rules(name: str, documents: list[str]) -> list[tuple[str, str]]:
 
 def others_in(files: set[str]) -> dict[str, list[str]]:
     """{piece under way: the files of `files` it changes} (tool/clashes.py)."""
-    try:
-        return clashes.touching(ROOT, files)
-    except clashes.Silent as why:
-        print(
-            f"brief: who else is in these files is not known ({why})", file=sys.stderr
-        )
-        return {}
+    return clashes.touching(ROOT, files)
 
 
 def clash_part() -> str:

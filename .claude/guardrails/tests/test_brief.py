@@ -3,8 +3,6 @@
 Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/tests
 """
 
-import contextlib
-import io
 import re
 import sys
 import unittest
@@ -163,18 +161,6 @@ class FromTheSources(unittest.TestCase):
         sections = self.tool.spec_sections((REPO / self.tool.SPEC).read_text())
         for number in ("01", "02", "03", "04", "05", "06", "07", "08", "09", "10"):
             self.assertIn(number, sections, f"no per-screen section for {number}")
-
-
-class WhoElse(unittest.TestCase):
-    def test_a_server_that_does_not_answer_does_not_stop_the_brief(self):
-        tool, said = load(), io.StringIO()
-        silent = tool.clashes.Silent("GitHub did not answer (TimeoutExpired)")
-        with (
-            unittest.mock.patch.object(tool.clashes, "touching", side_effect=silent),
-            contextlib.redirect_stderr(said),
-        ):
-            self.assertEqual(tool.others_in(set()), {})
-        self.assertIn("GitHub did not answer", said.getvalue())
 
 
 class TheScreensBrief(unittest.TestCase):
