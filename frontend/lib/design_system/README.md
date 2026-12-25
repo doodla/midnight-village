@@ -42,10 +42,13 @@ its line out.
   2. `hour` is the hour it wants; null keeps the one there is. While two stages change over, the arriving one decides.
   3. `pictures` are the ones it needs beside `BoardPictures.stock`; they are read now and kept as long as a stage names them. No bundle: a
      stage builds its own list (`BoardPictures.back`, `art.token(...)`).
-  4. `BoardHost.of(context)` has them: ask for each where it is drawn (`board[art]`, a paper as `PieceImage.of(board, art, shape: ...)`). Null
-     is not here yet: draw the place without it, and it appears there. One slow or lost picture never holds the others back. `up` says the
-     board is there; the `child` is unseen till then. A movement begins once `board.has(all)` and they have been on the page
-     (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
+  4. A part that draws one asks for that one, where it draws it: `BoardPiece(art, shape:)` for a paper, `BoardPicture(art)` for any other
+     (both by `BoardHost.picture`), and only that part is built again when it comes. `BoardHost.of(context)` is for the stage's own
+     questions (`up`, `has`): it is built again at every picture. One not here yet leaves its place empty, and appears there. One slow or
+     lost picture never holds the others back. `up` says the board is there; the `child` is unseen till then. A movement begins once
+     `board.has(all)` and they have been on the page (`frameShown`), or after `HealTiming.firstRetry` without the slow ones.
+     A stage is handed all the server tells: it keeps the widgets of a part and makes them anew only when what that part shows is another
+     (`Kept`), and what a finger opens is a value only its own part listens to. `bold_rebuilds_test.dart` counts.
   5. `child` fills the screen and has no ground of its own. Its places come from `BoardPlaces` or its own on the same `BoardShape`.
   6. A foot of papers is `BoardWithFoot` inside `child`: it tells the layer how high the foot reaches. The ground never moves for it.
   7. The lamp speaks for a wait or a loss: `lampOut: true` puts it out, and `LampWords` in `child` says it aloud, with "Try again" beside it

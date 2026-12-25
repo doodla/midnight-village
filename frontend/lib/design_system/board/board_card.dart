@@ -7,7 +7,7 @@ import '../faces/face_content.dart';
 import '../layout/space.dart';
 import '../skin/art_set.dart';
 import '../skin/skin.dart';
-import 'board_host.dart' show BoardView;
+import 'board_host.dart';
 import 'board_pictures.dart';
 import 'board_sign.dart';
 import 'board_type.dart';
@@ -21,11 +21,6 @@ class PieceImage extends StatelessWidget {
     required this.shape,
     this.lost = false,
   });
-
-  /// The board's own piece [art].
-  PieceImage.of(BoardView board, ArtImage art, {super.key, required this.shape})
-    : image = board[art],
-      lost = board.lost(art);
 
   final ui.Image? image;
   final PieceShape shape;
@@ -46,12 +41,80 @@ class PieceImage extends StatelessWidget {
         );
 }
 
+/// The board's own piece [art] in its [shape], built again only when that
+/// picture comes or is lost.
+class BoardPiece extends StatelessWidget {
+  const BoardPiece(this.art, {super.key, required this.shape});
+
+  final ArtImage art;
+  final PieceShape shape;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:image, :lost) = BoardHost.picture(context, art);
+    return PieceImage(image, shape: shape, lost: lost);
+  }
+}
+
+/// The board's picture [art] as it is, built again only when that one changes;
+/// nothing while it is not here.
+class BoardPicture extends StatelessWidget {
+  const BoardPicture(
+    this.art, {
+    super.key,
+    this.side,
+    this.fit = BoxFit.contain,
+    this.opacity,
+  });
+
+  final ArtImage? art;
+
+  /// How wide and high it is; null: as large as its place.
+  final double? side;
+  final BoxFit fit;
+  final Animation<double>? opacity;
+
+  @override
+  Widget build(BuildContext context) => RawImage(
+    image: switch (art) {
+      final art? => BoardHost.picture(context, art).image,
+      null => null,
+    },
+    width: side,
+    height: side,
+    fit: fit,
+    opacity: opacity,
+    filterQuality: FilterQuality.medium,
+  );
+}
+
+/// The face of the own card, with its picture as the board has it.
+class OwnFront extends StatelessWidget {
+  const OwnFront(this.content, this.front, this.portrait, {super.key});
+
+  final FaceContent content;
+  final ArtImage front;
+  final ArtImage portrait;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:image, :lost) = BoardHost.picture(context, front);
+    return CardFront(
+      content: content,
+      paper: PieceImage(image, shape: PieceShape.card, lost: lost),
+      shape: PieceShape.card,
+      portrait: BoardHost.picture(context, portrait).image,
+      focus: portrait.focus,
+    );
+  }
+}
+
 /// Pictures the phone takes in now for a movement that comes later: drawn, but
 /// too weakly to be seen. They stay in the tree, so nothing goes up twice.
 class TakenIn extends StatelessWidget {
   const TakenIn(this.pictures, {super.key});
 
-  final List<ui.Image?> pictures;
+  final List<ArtImage?> pictures;
 
   /// The least strength that is drawn at all.
   static const unseen = 1 / 255;
@@ -63,11 +126,10 @@ class TakenIn extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           for (final picture in pictures)
-            RawImage(
-              image: picture,
+            BoardPicture(
+              picture,
               fit: BoxFit.fill,
               opacity: const AlwaysStoppedAnimation(unseen),
-              filterQuality: FilterQuality.medium,
             ),
         ],
       ),

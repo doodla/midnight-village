@@ -81,6 +81,15 @@ class BoldHarness {
     overrides: learnedOverrides(Cue.values.toSet()),
   );
 
+  late StateSetter _again;
+
+  /// Something new is told ([me], [offline], ...): the night alone is handed it,
+  /// as in the app.
+  Future<void> tell(WidgetTester tester, VoidCallback what) async {
+    _again(what);
+    await tester.pump();
+  }
+
   Widget build() {
     return UncontrolledProviderScope(
       container: container,
@@ -97,7 +106,15 @@ class BoldHarness {
             ),
             child: BoardHost(child: child!),
           ),
-          home: CardBackScope(back: back, child: waiting ? _wait() : _night()),
+          home: StatefulBuilder(
+            builder: (_, again) {
+              _again = again;
+              return CardBackScope(
+                back: back,
+                child: waiting ? _wait() : _night(),
+              );
+            },
+          ),
         ),
       ),
     );

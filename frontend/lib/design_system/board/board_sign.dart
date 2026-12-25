@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -7,6 +6,7 @@ import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/countdown.dart';
+import '../skin/art_set.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
 import 'board_names.dart';
@@ -136,10 +136,10 @@ class BoardSign extends StatelessWidget {
   });
 
   final BoardName name;
-  final PieceImage paper;
+  final Widget paper;
 
-  /// Null while it is not here: the disc alone.
-  final ui.Image? token;
+  /// The disc is alone while it is not here.
+  final ArtImage? token;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -160,13 +160,7 @@ class BoardSign extends StatelessWidget {
             ),
             child: Padding(
               padding: EdgeInsets.all(name.token * 0.1),
-              child: RawImage(
-                image: token,
-                width: name.token * 0.8,
-                height: name.token * 0.8,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-              ),
+              child: BoardPicture(token, side: name.token * 0.8),
             ),
           ),
         ),
@@ -196,7 +190,7 @@ class CenterSign extends StatelessWidget {
   const CenterSign({super.key, required this.places, required this.paper});
 
   final BoardPlaces places;
-  final PieceImage paper;
+  final Widget paper;
 
   @override
   Widget build(BuildContext context) {
