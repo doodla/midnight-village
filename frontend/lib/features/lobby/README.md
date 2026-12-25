@@ -39,7 +39,11 @@ The game's screens and the one Back policy: `frontend/lib/features/game/README.m
   scanner leaves; a test brings its own scanner (`frontend/test/helpers/fake_code_scanner.dart`).
 - **A Start, Play again or Leave with no answer goes again by itself** (`TableSendings`). A copy
   of a Start reads the lobby first and deals only the table the host tapped on (`sameDeal`). A
-  Leave goes until answered, and stops when this phone sits down anywhere.
+  Leave stops when this phone sits down anywhere, and after an hour without an answer
+  (`HealTiming.doorStopsAfter`): then only a sign that the line is back sends it.
+- **A Leave and a Play again say what they were tapped at** (`MeantFor`: the table's newest game and
+  this stay, read once in `TableSendings._begin` by `meantNow`; a game this phone does not know is left
+  out of the body). The server's 409 `game_dealt` drops the tap with no words: `late_leave_test.dart`.
 - **A tap is asked whether it is still wanted right before every write** (`Door.wanted`): the phone may
   have slept since the copy began.
 - **A Leave once told lost ends at the next tap to stay**: any control but Leave and "What happened"

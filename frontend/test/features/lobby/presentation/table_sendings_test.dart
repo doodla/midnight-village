@@ -13,6 +13,7 @@ import 'package:midnight_village/features/auth/domain/auth_state.dart';
 import 'package:midnight_village/features/auth/domain/user.dart';
 import 'package:midnight_village/features/auth/presentation/auth_notifier.dart';
 import 'package:midnight_village/features/lobby/data/lobby_service.dart';
+import 'package:midnight_village/features/lobby/domain/meant_for.dart';
 import 'package:midnight_village/features/lobby/domain/where_am_i.dart';
 import 'package:midnight_village/features/lobby/presentation/join_flow.dart';
 import 'package:midnight_village/features/lobby/presentation/lobby_notifier.dart';
@@ -47,8 +48,11 @@ class _Phone {
     when(
       () => service.fetchMyTable(),
     ).thenAnswer((_) async => MyTable.parse(serverMyTable(code: _code)));
-    when(() => service.leaveLobby(any(), any())).thenAnswer((call) {
+    when(
+      () => service.leaveLobby(any(), any(), meant: any(named: 'meant')),
+    ).thenAnswer((call) {
       leaves.add(clock.elapsed.inSeconds);
+      meant.add(call.namedArguments[#meant] as MeantFor);
       return line();
     });
   }
@@ -63,6 +67,8 @@ class _Phone {
 
   /// When each Leave left the phone, in seconds.
   final leaves = <int>[];
+
+  final meant = <MeantFor>[];
 
   Future<void> Function() line = () => Future.error(_noLine);
 
@@ -112,7 +118,10 @@ void _on(void Function(_Phone phone) body) => fakeAsync((clock) {
 });
 
 void main() {
-  setUpAll(() => registerFallbackValue(Door.forTest()));
+  setUpAll(() {
+    registerFallbackValue(Door.forTest());
+    registerFallbackValue(const MeantFor.unknownGame());
+  });
 
   test('a Leave with no answer goes again on a growing backoff, for as long '
       'as it takes, and no timer outlives the app', () {
@@ -123,6 +132,129 @@ void main() {
       expect(phone.leaves, [0, 1, 3, 7, 15, 25, 35, 45, 55, 65]);
       expect(phone.ended, 'NetworkException');
       expect(phone.now, const TableSending(TableTap.leave, _code, lost: true));
+    });
+  });
+
+  test('nobody does anything for hours on a line that is gone: a Leave stops '
+      'going by itself after an hour, and a sign brings one copy, for the '
+      'same game', () {
+    _on((phone) {
+      phone
+        ..leave()
+        ..pass(3 * 60 * 60);
+      expect(phone.leaves.last, inInclusiveRange(3500, 3610));
+      expect(phone.clock.pendingTimers, isEmpty);
+      expect(phone.now, const TableSending(TableTap.leave, _code, lost: true));
+      final sent = phone.leaves.length;
+      phone.network.add(null);
+      phone.pass(60 * 60);
+      expect(phone.leaves, hasLength(sent + 1));
+      expect(phone.meant.toSet(), hasLength(1));
+      expect(phone.clock.pendingTimers, isEmpty);
+    });
+  });
+
+  test('a phone that slept for hours between the tap and its answer sends one '
+      'copy on waking, for the same game, and none by itself after', () {
+    _on((phone) {
+      phone.line = () => Completer<void>().future;
+      phone
+        ..leave()
+        ..pass(3)
+        ..slept = const Duration(hours: 5)
+        ..line = (() => Future.error(_noLine))
+        ..resumes.add(1)
+        ..pass(5 * 60);
+      expect(phone.leaves.length, inInclusiveRange(2, 3));
+      expect(phone.meant.toSet(), hasLength(1));
+      expect(phone.now?.lost, isTrue);
+    });
+  });
+
+  group('what a Leave says it is for', () {
+    MyTable? at({String code = _code, String? game}) => MyTable.parse(
+      serverMyTable(
+        code: code,
+        gameId: game,
+        phase: game == null ? 'night' : 'results',
+      ),
+    );
+
+    /// [table] is what `/me/table/` last said to this phone; null: it has
+    /// not answered.
+    void reads(_Phone phone, MyTable? table) {
+      when(() => phone.service.fetchMyTable()).thenAnswer(
+        (_) =>
+            table == null ? Completer<MyTable?>().future : Future.value(table),
+      );
+      phone.container.listen(myTableProvider, (_, _) {});
+      phone.clock.flushMicrotasks();
+    }
+
+    for (final (what, table, meant) in [
+      ('the finished game', at(game: 'g1'), const MeantFor.after('g1')),
+      ('no game: none yet', at(), const MeantFor.after(null)),
+      ('unknown: just reloaded', null, const MeantFor.unknownGame()),
+      (
+        'unknown: another table',
+        at(code: 'OTHER1', game: 'g1'),
+        const MeantFor.unknownGame(),
+      ),
+    ]) {
+      test(what, () {
+        _on((phone) {
+          reads(phone, table);
+          phone
+            ..line = (() async {})
+            ..leave();
+          expect(phone.meant, [meant]);
+        });
+      });
+    }
+
+    test('unknown when nothing has asked where this phone sits', () {
+      _on((phone) {
+        phone.leave();
+        expect(phone.meant, [const MeantFor.unknownGame()]);
+      });
+    });
+
+    test('the same in every copy, whatever is read since; "Try again" is a '
+        'new tap', () {
+      _on((phone) {
+        reads(phone, at());
+        phone
+          ..leave()
+          ..pass(2);
+        when(
+          () => phone.service.fetchMyTable(),
+        ).thenAnswer((_) async => at(game: 'g1'));
+        phone.container.invalidate(myTableProvider);
+        phone.pass(30);
+        expect(phone.leaves.length, greaterThan(5));
+        expect(phone.meant.toSet(), {const MeantFor.after(null)});
+        final sent = phone.meant.length;
+        phone
+          ..line = (() async {})
+          ..leave();
+        expect(phone.meant.skip(sent), [const MeantFor.after('g1')]);
+      });
+    });
+
+    test('a table that has dealt since (409) is not left, says nothing, and '
+        'nothing more is sent', () {
+      _on((phone) {
+        phone
+          ..line = (() => Future.error(
+            const UnhandledHttpException(409, 'dealt', code: 'game_dealt'),
+          ))
+          ..leave();
+        expect(phone.ended, 'false');
+        phone.network.add(null);
+        phone.pass(60);
+        expect(phone.leaves, [0]);
+        expect(phone.now, isNull);
+      });
     });
   });
 
@@ -308,7 +440,9 @@ void main() {
         () => phone.service.fetchMyTable(),
       ).thenAnswer((_) async => finished);
       phone.container.listen(myTableProvider, (_, _) {});
-      when(() => phone.service.playAgain(any(), any())).thenThrow(_noLine);
+      when(
+        () => phone.service.playAgain(any(), any(), meant: any(named: 'meant')),
+      ).thenThrow(_noLine);
       unawaited(
         phone.sendings
             .playAgain(_code, gameId: 'g')
@@ -318,7 +452,7 @@ void main() {
       final where = Completer<MyTable?>();
       when(() => phone.service.fetchMyTable()).thenAnswer((_) => where.future);
       when(
-        () => phone.service.playAgain(any(), any()),
+        () => phone.service.playAgain(any(), any(), meant: any(named: 'meant')),
       ).thenThrow(const UnhandledHttpException(409, 'not finished'));
       phone.network.add(null);
       phone.clock.flushMicrotasks();

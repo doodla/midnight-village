@@ -16,6 +16,7 @@ import '../../../design_system/feel/sounds.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../domain/lobby_state.dart';
+import '../domain/meant_for.dart';
 import '../domain/table_link.dart';
 import '../domain/where_am_i.dart';
 import 'lobby_notifier.dart';
@@ -206,7 +207,7 @@ class JoinFlow extends _$JoinFlow {
         wanted: waiting,
       );
       if (!waiting()) {
-        await _giveBack(code);
+        await _giveBack(code, joinedAt: lobby?.joinedAt(auth.user.id));
         return true;
       }
       await _seated(auth.user.id, lobby);
@@ -232,13 +233,21 @@ class JoinFlow extends _$JoinFlow {
   }
 
   /// The seat a knock took after they tapped Leave. Not one they have by
-  /// now (`/me/table/` said so first, or they joined again).
-  Future<void> _giveBack(String code) async {
+  /// now (`/me/table/` said so first, or they joined again): [joinedAt] says
+  /// which. They tapped Leave before any deal, so it names no game: one dealt
+  /// since does not keep them.
+  Future<void> _giveBack(String code, {String? joinedAt}) async {
     if (!ref.mounted || _left != code) return;
     ref.read(lobbySeedProvider).clear();
     try {
       await playerRequest(
-        (door) => ref.read(lobbyServiceProvider).leaveLobby(door, code),
+        (door) => ref
+            .read(lobbyServiceProvider)
+            .leaveLobby(
+              door,
+              code,
+              meant: MeantFor.unknownGame(joinedAt: joinedAt),
+            ),
         wanted: () => ref.mounted && _left == code,
       );
     } catch (e) {
@@ -346,7 +355,13 @@ class JoinFlow extends _$JoinFlow {
     // The answer is where the player sits now: /me/table/ takes it
     // without asking (with no answer naming it, it is asked). Held from
     // here: nothing else may be listening yet (01 shows while this runs).
-    final seat = lobby == null ? null : MyTable.seatedAt(lobby, viewerId: user);
+    final seat = lobby == null
+        ? null
+        : MyTable.seatedAt(
+            lobby,
+            viewerId: user,
+            gameKnown: !ref.read(seatSeedProvider).hasPlayedAt(lobby.code),
+          );
     final held = holdSeatFromAnswer(ref, user, seat);
     // The table's screen follows /me/table/; wait for it so the app does
     // not show 01 again in between. A read that is failing frees 01's
