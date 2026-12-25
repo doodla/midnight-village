@@ -34,9 +34,9 @@ abstract final class SawCopy {
   static const werewolves = Template('Werewolves were: {names}.');
   static const centerLook = Template('{pos} was: {role}.');
 
-  /// The Minion's, in the words of its win: on the card at night and in My
-  /// night.
-  static const noWerewolves = Words._('No player is a Werewolf.');
+  /// The Minion's, by night and after it. "Started as": a Doppelganger who
+  /// copied the Drunk may hold a center Werewolf when the Minion looks.
+  static const noWerewolves = Words._('No player started as a Werewolf.');
   static const masons = Template('Masons were: {names}.');
 
   /// The player chose, and nothing they picked meant anything for their

@@ -332,7 +332,9 @@ final _myNight = <String, List<Object>>{
   for (final MapEntry(:key, :value) in _saw.entries) 'face, $key': value,
   for (final line in <Object>[
     NightCopy.slept, SawCopy.didNothing, SawCopy.swapped, //
-    SawCopy.noWerewolves, NightStoryCopy.seerPlayer, NightStoryCopy.seerCenter,
+    SawCopy.noWerewolves,
+    NightStoryCopy.seerPlayer,
+    NightStoryCopy.seerCenter,
     NightStoryCopy.robbed,
     NightStoryCopy.drunk,
     NightStoryCopy.stayed,

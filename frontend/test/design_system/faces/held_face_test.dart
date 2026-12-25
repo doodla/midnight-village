@@ -457,7 +457,7 @@ void main() {
         'me_choose_prompt_minion':
             "Tonight. Werewolves: Cleo, Ida. They don't see you.",
         'me_choose_prompt_minion, nobody':
-            'Tonight. No player is a Werewolf. You win',
+            'Tonight. No player started as a Werewolf. You win',
         'me_choose_prompt_werewolf_lone':
             'Tonight. You are the only Werewolf. You may look at 1',
       };

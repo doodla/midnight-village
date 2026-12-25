@@ -63,7 +63,9 @@ abstract final class NightStoryCopy {
   static const copiedDrunk = Template('{start}, then took the {pos} card.');
   static const copiedMinion = Template('{start}, then saw the Werewolves.');
   static const copiedMinionOne = Template('{start}, then saw the Werewolf.');
-  static const copiedNone = Template('{start}; no player is a Werewolf.');
+  static const copiedNone = Template(
+    '{start}; no player started as a Werewolf.',
+  );
   static const copiedNothing = Template('{start}, then did nothing.');
 
   /// One of a role that more than one may hold: "a Seer", "an Insomniac".

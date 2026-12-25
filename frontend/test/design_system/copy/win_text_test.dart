@@ -44,7 +44,7 @@ String _settled(NightRecord r) => switch (r.copiedRole ?? r.dealt) {
   'Drunk' => 'Nobody swapped it after you.',
   'Robber' when r.acts.any((e) => e.type == 'swap_with_player') =>
     'Nobody swapped it after you.',
-  _ => 'No other player could swap your card.',
+  _ => 'Nobody could swap your card.',
 };
 
 /// The card the night [r] leaves its player with, as far as they know: null

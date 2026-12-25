@@ -65,7 +65,7 @@ Map<String, Map<String, dynamic>> _toldNothing() => {
 final _nightOnly = RegExp(
   r"\bTonight\b|By morning|may swap|\bYou sleep\b|You see nothing|"
   r"They don't see|don't look|You may look|won't change|swaps it|can swap|"
-  r'You are the only|Your card is (still|now)|You are now$',
+  r'You are the only|^No player (is|was)|; no player (is|was)|Your card is (still|now)|You are now$',
 );
 
 void main() {
@@ -115,6 +115,8 @@ void main() {
       'robber': <String>[],
       'robber-kept': ['You did nothing.'],
       'minion': ["They didn't see you."],
+      'minion-none': ['No player started as a Werewolf.'],
+      'doppelganger-minion-none': ['No player started as a Werewolf.'],
       'mason-alone': [
         'You were the only Mason.',
         'The other Mason card was in the center.',
@@ -154,6 +156,7 @@ void main() {
       'villager',
       'robber-kept',
       'werewolf-lone',
+      'minion-none',
       'insomniac-same',
       'insomniac-changed',
       'doppelganger-insomniac-changed',
@@ -162,6 +165,10 @@ void main() {
       final me = _nights[night]!();
       expect(_slip(me).first, isIn(_steps(me).text.night.lines), reason: night);
     }
+    expect(
+      _slip(_nights['doppelganger-minion-none']!()).first,
+      endsWith('; no player started as a Werewolf.'),
+    );
     final mason = _nights['mason-alone']!();
     expect(_slip(mason).first, _steps(mason).text.night.lines.join(' '));
   });
