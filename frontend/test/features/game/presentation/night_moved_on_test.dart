@@ -311,6 +311,46 @@ void main() {
     });
   }
 
+  testWidgets('a finger still down after it put the card away does not read '
+      'the way to the talk on an empty board', (tester) async {
+    final s = await _reading(tester);
+    _talkOpens(s);
+    await _untilButton(tester, NightCopy.joinTheTalk);
+    final finger = await tester.startGesture(_elsewhere);
+    await tester.pump(_ms * 300);
+    expect(_held, findsNothing);
+    expect(_shown(tester).label, NightCopy.chosen);
+    expect(find.byType(TalkScreen), findsNothing);
+    await finger.up();
+    await _untilTalk(tester);
+    await s.close(tester);
+  });
+
+  for (final after in [0, 200, 450]) {
+    testWidgets('an impatient second tap on Choose, long after the first, '
+        'does not close the card a late answer opened $after ms before', (
+      tester,
+    ) async {
+      final (s, answer) = await _chose(tester);
+      final at = tester.getCenter(_button);
+      s.answerMe(_turnGoesOn());
+      await tester.pump(const Duration(seconds: 1));
+      answer.releaseAll();
+      for (var i = 0; i < 20 && _held.evaluate().isEmpty; i++) {
+        await tester.pump(_ms * 5);
+      }
+      expect(_held, findsOneWidget);
+      await tester.pump(_ms * after);
+      await pressAtLikeAFinger(tester, at);
+      await tester.pump(_ms * 300);
+      expect(_held, findsOneWidget);
+      await pressAtLikeAFinger(tester, _elsewhere);
+      await tester.pump(_ms * 300);
+      expect(_held, findsNothing, reason: 'any other place closes it');
+      await s.close(tester);
+    });
+  }
+
   testWidgets('while the turn goes on the button\'s place puts the card away '
       'like any other', (tester) async {
     final s = await _reading(tester);

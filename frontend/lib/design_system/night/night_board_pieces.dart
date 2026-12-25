@@ -7,8 +7,7 @@ part of 'night_board.dart';
 /// the board. One class in two files, so each can be read whole.
 mixin _NightBoardPieces on ConsumerState<NightBoard> {
   // What this half uses of the other, defined in [_NightBoardState].
-  abstract List<NightPick> _picks;
-  bool get _opened;
+  NightTurn get _turn;
   GlobalKey get _clock;
   void _putAway();
   void _tap(NightPick pick);
@@ -16,15 +15,16 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
 
   final _foot = GlobalKey();
 
+  /// A card is up, until a touch.
+  bool get _opened => _turn.result == TurnResult.up;
+
   /// The foot keeps a finger meant for its last button off the card that came
-  /// up ([cameUp], by the player's own Choose: the second half of a double
-  /// tap) and off the button the table's move brought ([cameOnward]).
-  void _guardFoot({required bool cameOnward, required bool cameUp}) {
-    final guard = FootGuardScope.of(context);
-    if (cameOnward && widget.onward != null) {
-      guard?.arrive(byHand: false);
-    } else if (cameUp && _opened) {
-      guard?.arrive(byHand: true);
+  /// up since [before] (an impatient second tap on Choose, however late the
+  /// answer) and off the button the table's move brought.
+  void _guardFoot(NightTurn before) {
+    if (_opened && before.result != TurnResult.up ||
+        _turn.onward != null && before.onward == null) {
+      FootGuardScope.of(context)?.arrive(byHand: false);
     }
   }
 
@@ -32,7 +32,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   /// onward, or it lets the touch go.
   RenderBox? _footTakes() {
     final takes =
-        widget.onward != null || (FootGuardScope.of(context)?.asleep ?? false);
+        _turn.onward != null || (FootGuardScope.of(context)?.asleep ?? false);
     final foot = takes ? _foot.currentContext?.findRenderObject() : null;
     return foot is RenderBox ? foot : null;
   }
@@ -52,7 +52,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
             child: UntilTouched(
               except: _footTakes,
               child: ExcludeSemantics(
-                excluding: widget.onward != null,
+                excluding: _turn.onward != null,
                 child: Semantics(
                   button: true,
                   label: RoleSheetCopy.close,
@@ -269,14 +269,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         : Container(padding: padding, decoration: plain, child: child),
   );
 
-  /// A card that cannot join the pick being made sits dimmed (a sleeper's
-  /// board has no pick to make: nothing dims).
-  bool _dims(NightPick pick) =>
-      !widget.prompt.sleeps && widget.prompt.rule.dims(pick, _picks);
-
   /// A dimmed card says to a screen reader that a tap still switches the
   /// pick: dimmed here is not switched off.
-  String? _hint(NightPick pick) => _dims(pick) ? NightCopy.switchesPick : null;
+  String? _hint(NightPick pick) =>
+      _turn.dims(pick) ? NightCopy.switchesPick : null;
 
   Widget _player(NightSeat seat, BoardLayout layout) {
     final pick = PlayerPick(seat.id);
@@ -289,8 +285,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         nameHeight: layout.nameHeight,
         owner: seat.token,
         ownerName: seat.name,
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
+        selected: _turn.picks.contains(pick),
+        dimmed: _turn.dims(pick),
         semanticLabel: seat.name,
         semanticHint: _hint(pick),
         onTap: () => _tap(pick),
@@ -307,8 +303,8 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         cardWidth: layout.bandCard,
         caption: centerName(index),
         tilt: Tilt.scatter(index),
-        selected: _picks.contains(pick),
-        dimmed: _dims(pick),
+        selected: _turn.picks.contains(pick),
+        dimmed: _turn.dims(pick),
         tapExtra: BoardLayout.bandPadding,
         semanticLabel: centerName(index),
         semanticHint: _hint(pick),
@@ -364,7 +360,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 nameHeight: layout.youNameHeight,
                 tapExtra: BoardLayout.bandPadding,
                 owner: seat.token,
-                selected: _picks.contains(const SelfPick()),
+                selected: _turn.picks.contains(const SelfPick()),
                 teaching: teaching,
                 onTap: pick,
               ),
