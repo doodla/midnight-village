@@ -131,7 +131,18 @@ async function rows({ browser, url, check }) {
   };
   const soon = (page, what, timeout = 30000) => page.waitForFunction(what, null, { timeout }).then(() => true, () => false);
 
+  let brings;
+  const slow = new Promise((resolve) => { brings = resolve; });
+  await context.route(/\/main\.dart\.(js|mjs|wasm)$/, async (r) => { await slow; await r.fallback(); });
   const joined = await visit();
+  const quick = await joined.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); return [...document.querySelectorAll('#mv-name .lit')].filter((e) => getComputedStyle(e).opacity > 0).length; });
+  check(quick === 0, `a phone that is quick lights nothing (${quick})`);
+  const lit = () => [...document.querySelectorAll('#mv-name .lit')].filter((e) => getComputedStyle(e).opacity > 0.5).length;
+  const one = await soon(joined, () => document.querySelectorAll('#mv-name .lit').length === 5) && await joined.waitForTimeout(1300).then(() => joined.evaluate(lit));
+  await joined.waitForTimeout(4700);
+  const all = await joined.evaluate(lit);
+  check(one >= 1 && one < all && all >= 4, `while the app is on its way the village lights up, window by window (${one}, then ${all})`);
+  brings();
   check(await soon(joined, UP) && await soon(joined, GONE), "a scanned link asks for the name first, and the page goes when the app has it");
   await joined.close();
 
@@ -141,6 +152,11 @@ async function rows({ browser, url, check }) {
   const seen = await lost.evaluate(() => ['.said', 'button span'].map((at) => document.querySelector(`#mv-name ${at}`).textContent));
   check(says && seen.join() === 'Not connected,Try again', `the app that never comes is said on the page (${seen.join(', ')})`);
   check(await lost.inputValue('#mv-name input') === 'Dora', 'the name is kept');
+  // The village is lit while Join is on its way, and dark when the line is lost.
+  const lights = (page) => page.evaluate(() => [...document.querySelectorAll('#mv-name .lit')].map((e) => +getComputedStyle(e).opacity));
+  await lost.waitForTimeout(700);
+  const dark = await lights(lost);
+  check(dark.length === 5 && dark.every((o) => o === 0), `no window is lit when the line is lost (${dark})`);
   check(await lost.evaluate(() => {
     document.querySelector('#mv-name button').click();
     return document.querySelector('#mv-name .said').textContent === '';
