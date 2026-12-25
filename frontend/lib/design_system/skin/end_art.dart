@@ -24,7 +24,8 @@ enum EndPiece {
   crow6('crow_6', Size(312, 310)),
   cobbles('cobbles', Size(1170, 651)),
   seal('seal', Size(90, 90)),
-  ribbon('ribbon', Size(153, 193));
+  ribbon('ribbon', Size(153, 193)),
+  horn('horn', Size(164, 216));
 
   const EndPiece(this.file, this.pixels);
 

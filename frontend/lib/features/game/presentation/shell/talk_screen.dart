@@ -18,6 +18,7 @@ import '../../../../design_system/primitives/sent_tap.dart';
 import '../../../../design_system/primitives/screen_frame.dart';
 import '../../../../design_system/primitives/sealed_note.dart';
 import '../../../../design_system/primitives/sliced_art.dart';
+import '../../../../design_system/primitives/sound_board.dart';
 import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
@@ -461,6 +462,9 @@ class _TalkViewState extends ConsumerState<TalkView> {
             tap: widget.tap,
             onPressed: widget.onReady,
           );
-    return SquareFoot(action: DoublePressOnce(child: button));
+    return SquareFoot(
+      action: DoublePressOnce(child: button),
+      beside: const SoundBoard(),
+    );
   }
 }

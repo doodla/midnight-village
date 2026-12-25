@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 
 import '../skin/dress.dart';
 
+part 'clock_zero.dart';
+
 /// What a clock counts down: a stage's deadline by the server's clock, or a
 /// clock held still (a picture, a test page). A screen hands one to its clock
 /// and never reads the seconds itself: only [ClockTick], inside a clock
