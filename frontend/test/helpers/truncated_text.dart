@@ -41,7 +41,12 @@ List<String> truncatedText(WidgetTester tester) {
 
 /// Not seen: transparent, offstage, or under a sheet's scrim (a widget named
 /// `BehindScrim` above it).
-bool isUnseen(Element element, RenderObject paragraph) {
+bool isUnseen(Element element, RenderObject paragraph) =>
+    identical(element.renderObject, paragraph)
+    ? oncePerLook(element, () => _isUnseen(element, paragraph))
+    : _isUnseen(element, paragraph);
+
+bool _isUnseen(Element element, RenderObject paragraph) {
   var behind = false;
   element.visitAncestorElements((ancestor) {
     behind = widgetName(ancestor.widget) == 'BehindScrim';

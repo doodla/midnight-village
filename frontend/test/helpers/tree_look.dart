@@ -33,9 +33,18 @@ List<Element> everyDrawn(Type type) {
   return look.byType[type] ?? const [];
 }
 
+/// What [ask] says of [element], asked once in a look.
+bool oncePerLook(Element element, bool Function() ask) {
+  final look = _look;
+  if (look == null) return ask();
+  return look.answers[element] ??= ask();
+}
+
 _Look? _look;
 
 class _Look {
+  final answers = Map<Element, bool>.identity();
+
   /// Every element a finder looks at (none offstage), by its widget's class.
   late final Map<Type, List<Element>> byType = () {
     final found = <Type, List<Element>>{};
