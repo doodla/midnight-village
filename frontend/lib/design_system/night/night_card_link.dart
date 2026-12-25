@@ -39,7 +39,7 @@ class NightCardLink {
 
 /// The own card on the board: open as the talk comes, it alone does not close
 /// as its screen goes ([LeavingScope]), so that it stays under the finger.
-/// Shut, it opens no more, but for a hold already begun ([NightFinger.toHold]).
+/// Shut, it opens no more: a hold already begun is the talk's ([HoldToCome]).
 class OwnCardAtDawn extends StatelessWidget {
   const OwnCardAtDawn({super.key, required this.link, required this.child});
 
@@ -48,12 +48,9 @@ class OwnCardAtDawn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([link?.stays, link?.finger]),
+    listenable: Listenable.merge([link?.stays]),
     builder: (context, child) {
-      final stays =
-          link != null &&
-          link!.stays.value &&
-          (link!.up || link!.finger.toHold != null);
+      final stays = link != null && link!.stays.value && link!.up;
       return LeavingScope(
         leaving: LeavingScope.of(context) && !stays,
         child: child!,
@@ -89,7 +86,6 @@ class NightFinger extends ValueNotifier<int?> {
 
   /// The talk came before the night had shown the finger its card: what opens
   /// under it goes as it lifts, however soon.
-  bool get late => _late;
   var _late = false;
 
   void comesLate() => _late = value != null;
