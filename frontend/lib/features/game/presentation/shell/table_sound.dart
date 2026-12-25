@@ -226,6 +226,8 @@ class _TableSoundState extends ConsumerState<TableSound>
     if (end == null) return;
     final game = _game!;
     final left = game.untilServer(end);
+    // The server's time is not known yet: [LiveGameNotifier.clockMoved] tells.
+    if (left == null) return;
     if (left <= Duration.zero) {
       if (_plays == ThemeVariant.heart) _hush();
       return;
@@ -245,7 +247,10 @@ class _TableSoundState extends ConsumerState<TableSound>
       return;
     }
     _end = end;
-    _play(ThemeVariant.heart, into: () => Sounds.heart - game.untilServer(end));
+    _play(
+      ThemeVariant.heart,
+      into: () => Sounds.heart - (game.untilServer(end) ?? left),
+    );
     _heart = Timer(left, _hush);
   }
 

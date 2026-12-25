@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +117,9 @@ Future<(FakeAudioBackend, _Stage)> _playing(
 }
 
 /// [TableSound] in a real talk that ends in `left`, by the server's clock, on
-/// a phone that `held` the tune through the night before it.
+/// a phone that `held` the tune through the night before it. With `late`, no
+/// read of the game has answered yet (that is what it will say, and when):
+/// views come over the socket alone, which does not tell the time.
 class _Talk {
   _Talk._(this.tester, this.backend);
 
@@ -125,6 +128,7 @@ class _Talk {
     required Duration? left,
     bool opened = true,
     bool held = true,
+    ({Map<String, dynamic> me, DateTime now})? late,
   }) async {
     final talk = _Talk._(tester, await _sound(tester, set: Sounds.catalogue));
     if (opened) Sounds.opened(_at(null)['lobby_code'] as String);
@@ -142,6 +146,13 @@ class _Talk {
       timing: const HealTiming(),
     );
     addTearDown(talk.setup.dispose);
+    if (late != null) {
+      talk.setup.answerMe(late.me, now: serverNow(late.now), table: false);
+      talk.reads = talk.setup.http.hold(
+        method: 'GET',
+        path: '/onuw/games/${talk.setup.gameId}/me/',
+      );
+    }
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: talk.setup.container,
@@ -149,9 +160,18 @@ class _Talk {
       ),
     );
     addTearDown(() => tester.pumpWidget(const SizedBox()));
+    if (late != null) {
+      await tester.pump();
+      final night = _at(
+        sampleClockStart.add(const Duration(hours: 1)),
+        me: _night,
+      );
+      talk.setup.ws.addServerEvent(jsonEncode({'type': 'me', 'me': night}));
+    }
     for (var i = 0; i < 3; i++) {
       await tester.pump(TableSound.quiet);
     }
+    if (late != null) return talk;
     await talk.endsIn(left);
     return talk;
   }
@@ -174,6 +194,9 @@ class _Talk {
   final FakeAudioBackend backend;
   late final LiveGameSetup setup;
   late final DateTime Function() _now;
+
+  /// The reads of the game held back.
+  HeldReplies? reads;
 
   /// When the talk opened.
   DateTime? _began;
@@ -347,6 +370,31 @@ void main() {
     expect(talk.hearts, hasLength(1));
   });
 
+  testWidgets('no heart while the server\'s time is not known; told it in the '
+      'last seconds, the phone joins the beat where it is', (tester) async {
+    final now = sampleClockStart.add(const Duration(minutes: 5));
+    final view = _Talk._at(
+      now.add(const Duration(seconds: 6)),
+      began: now.subtract(const Duration(minutes: 4)),
+    );
+    final talk = await _Talk.pump(
+      tester,
+      left: null,
+      late: (me: view, now: now),
+    );
+    final setup = talk.setup;
+    setup.ws.addServerEvent(jsonEncode({'type': 'me', 'me': view}));
+    await tester.pump();
+    await tester.pump(TableSound.quiet);
+    expect(setup.notifier.untilServer(setup.game.me.deadline!), isNull);
+    expect(talk.hearts, isEmpty);
+    talk.reads!.releaseAll();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(talk.hearts.single.into, closeTo(7, 0.2));
+  });
+
   testWidgets('a short talk is a heart for its last quarter at most', (
     tester,
   ) async {
@@ -428,7 +476,7 @@ void main() {
     talk.slept += asleep;
     talk.away(false);
     await tester.pump();
-    final left = talk.setup.notifier.untilServer(end);
+    final left = talk.setup.notifier.untilServer(end)!;
     expect(left, lessThanOrEqualTo(talkFor - asleep));
     await tester.pump(TableSound.quiet);
     await tester.pump(left - TableSound.quiet - Sounds.heart);
