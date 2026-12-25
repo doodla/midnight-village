@@ -77,6 +77,10 @@ enum NightPrompt {
     this.strip,
   });
 
+  /// A Doppelganger who copied [role] chooses at once, as [role] does.
+  static bool asksCopy(RoleId? role) =>
+      role != null && values.any((prompt) => prompt.kind == role.name);
+
   /// The server's name for it.
   final String kind;
   final String instruction;

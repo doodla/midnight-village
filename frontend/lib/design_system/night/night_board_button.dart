@@ -9,8 +9,14 @@ mixin _NightBoardButton
   bool get _chosen;
   bool get _onItsWay;
   bool get _showing;
+  @override
+  abstract bool _opened;
+  @override
+  abstract bool _peeked;
+  abstract bool _awaiting;
   void _peek();
   void _coverItself();
+  void _passes();
   abstract Timer? _covers;
   Future<void> _send();
 
@@ -32,28 +38,132 @@ mixin _NightBoardButton
   }
 
   /// The Doppelganger's new role asks her for a choice of its own.
+  @override
   bool get _asksAgain =>
-      widget.became && !widget.prompt.sleeps && !widget.prompt.used;
+      widget.became &&
+      !widget.prompt.sleeps &&
+      widget.prompt.kind != NightPrompt.doppelgangerLook &&
+      !widget.prompt.used &&
+      !_chosen;
+
+  /// It asks, or is about to: her look's answer names the role before `/me/`
+  /// brings its question.
+  bool get _willAsk =>
+      _asksAgain ||
+      widget.became &&
+          widget.prompt.kind == NightPrompt.doppelgangerLook &&
+          NightPrompt.asksCopy(widget.face.pages.first.steps?.role);
 
   Duration get _reading =>
       widget.face.readingTime(MediaQuery.textScalerOf(context));
 
-  /// The card that says who she is now lies over that question: read, it
-  /// makes way. With no question under it, it stays until a touch.
-  void _giveWay() {
-    if (_opened && _asksAgain) _coverItself();
+  /// Reading the card leaves a third of the time for the question under it.
+  bool get _timeToRead {
+    final left = widget.countdown?.left;
+    return left == null || _reading * 3 <= left * 2;
   }
 
-  /// The question has come under the card. It comes first where the card was
-  /// read, or no longer can be; else at least half of what is left is its own.
-  void _shareTheClock() {
-    if (!_opened || !_asksAgain) return;
-    final left = widget.countdown?.left;
-    final read = !(_covers?.isActive ?? false);
-    if (read || left != null && left < _reading) return _coverItself();
-    if (left == null || left ~/ 2 >= _reading) return;
+  /// Who she is now, over that question's title: the card's own name for it.
+  String? get _nowThe => switch (widget.face.pages.first.name) {
+    final role? when _asksAgain => NightCopy.nowThe.fill({'role': role}),
+    _ => null,
+  };
+
+  /// Her title is said as the card over it goes, and not again once she chose.
+  bool? get _hears =>
+      widget.became && !widget.prompt.sleeps ? _asksAgain && !_opened : null;
+
+  var _fingers = 0;
+
+  /// One came down on the result while it was up: the board keeps until it
+  /// lifts, so the dawn comes after the touch, not under the finger.
+  var _lifting = false;
+
+  /// One came down on a card looked at: the card goes as it lifts.
+  var _resting = false;
+
+  /// The card should have made way ([_giveWay]) under a finger.
+  var _due = false;
+
+  /// A finger was down before her question came: its lift chooses nothing.
+  var _older = false;
+
+  void _fingerDown(PointerDownEvent event) {
+    _touches(event);
+    _fingers++;
+    if (_opened) _lifting = true;
+    if (_peeked) _resting = true;
+  }
+
+  void _fingerUp(PointerEvent event) {
+    _leaves(event);
+    _fingers--;
+    final away = _resting || _lifting && _asksAgain;
+    _resting = false;
+    if (_lifting && mounted) setState(() => _lifting = false);
+    if (_older && _fingers == 0) {
+      _older = false;
+      _passes();
+    }
+    if (away) return _putAway();
+    if (_due) _giveWay();
+  }
+
+  /// Her card did not open, for a question that has not come yet.
+  var _heldBack = false;
+
+  /// Her own turn has moved her card: the face names no role as hers.
+  static bool _moved(NightBoard board) =>
+      board.became && board.face.pages.first.name == null;
+
+  /// The board has news to open by itself since [old]. As a turn changes, only
+  /// a result still awaited, or the card the server moved for her; a team told
+  /// at waking is looked at on a tap.
+  bool _brings(NightBoard old, {required bool turned}) =>
+      widget.became && !old.became ||
+      widget.told && !old.told && (!turned || _awaiting) ||
+      turned && _moved(widget) && !_moved(old);
+
+  /// News opens, unless her question would be left too little time: then the
+  /// question comes first, and she finds the card under "You". If it never
+  /// comes, the card opens on the turn that did.
+  void _tells({required bool opens, required bool turned}) {
+    if (opens || turned && _heldBack && !_asksAgain) {
+      _heldBack = _willAsk && !_timeToRead;
+      if (!_heldBack) return _open();
+      _peeked = _awaiting = false;
+    }
+    if (!turned || !_asksAgain) return;
+    _heldBack = false;
+    _older = _fingers > 0;
+    if (_opened && _read) _giveWay();
+  }
+
+  /// The open card was up for its reading time.
+  var _read = false;
+
+  void _open() {
+    _peeked = _awaiting = _due = _read = false;
+    _opened = true;
+    widget.link?.finger.told();
     _covers?.cancel();
-    _covers = Timer(left ~/ 2, _giveWay);
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    _covers = Timer(_reading, () {
+      _read = true;
+      _giveWay();
+    });
+  }
+
+  /// The card that says who she is now lies over that question: read, it
+  /// makes way, under a finger only as that lifts. With no question under it,
+  /// it stays until a touch.
+  void _giveWay() {
+    if (!_opened || !_asksAgain) return;
+    if (_fingers > 0) {
+      _due = true;
+    } else {
+      _coverItself();
+    }
   }
 
   void _lift() => setState(() => _lifts++);
@@ -107,7 +217,7 @@ mixin _NightBoardButton
     if (widget.prompt.sleeps) {
       if (_asksToLook) {
         return PrimaryButton(
-          label: NightCopy.whoIsWithYou,
+          label: TalkCopy.myNight,
           againNames: true,
           onPressed: _peek,
         );

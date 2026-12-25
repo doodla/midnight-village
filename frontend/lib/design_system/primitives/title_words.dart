@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../feel/press.dart';
 import '../layout/space.dart';
+import '../skin/skin.dart';
 import 'fit_line.dart';
 
 /// A screen's title on its paper, at the start of the line. Where the title
@@ -13,16 +14,22 @@ class TitleWords extends StatefulWidget {
   const TitleWords(
     this.title, {
     super.key,
-    this.heard = false,
+    this.over,
+    this.heard,
     required this.style,
     required this.maxLines,
   });
 
   final String title;
 
-  /// It cannot wait (the night's clock is at 0): it comes and goes at once, no
-  /// fade, and a screen reader says it as it comes, unasked.
-  final bool heard;
+  /// A small line on the title, said with it as one: on one line, it grows
+  /// with the text size only as far as it fits.
+  final String? over;
+
+  /// True: it cannot wait (the night's clock is at 0): it comes and goes at
+  /// once, no fade, and a screen reader says it as it comes, unasked. False:
+  /// it is not said yet (a card lies over it). Null: a new title is.
+  final bool? heard;
   final TextStyle style;
   final int maxLines;
 
@@ -52,7 +59,7 @@ class _TitleWordsState extends State<TitleWords>
     super.didUpdateWidget(old);
     if (old.title == widget.title) return;
     _told = true;
-    if (widget.heard || old.heard) {
+    if (widget.heard == true || old.heard == true) {
       _old = null;
       _change.value = 1;
       return;
@@ -82,10 +89,8 @@ class _TitleWordsState extends State<TitleWords>
   );
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    liveRegion: _told || widget.heard,
-    child: Stack(
+  Widget build(BuildContext context) {
+    final title = Stack(
       children: [
         if (_old case final old?)
           ExcludeSemantics(
@@ -93,6 +98,29 @@ class _TitleWordsState extends State<TitleWords>
           ),
         PressFade(press: _coming, to: 0, child: _words(widget.title)),
       ],
-    ),
-  );
+    );
+    final over = widget.over;
+    return Semantics(
+      header: true,
+      liveRegion: widget.heard ?? _told,
+      label: over == null ? null : '$over. ${widget.title}',
+      excludeSemantics: over != null,
+      child: over == null
+          ? title
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FitLine(
+                  over,
+                  alignment: AlignmentDirectional.centerStart,
+                  style: context.skin.typography.caption.copyWith(
+                    color: widget.style.color,
+                  ),
+                ),
+                title,
+              ],
+            ),
+    );
+  }
 }

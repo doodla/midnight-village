@@ -55,11 +55,6 @@ abstract final class NightCopy {
   /// spec section 8): quiet, with the done tick, never a thing to press.
   static const nothingToDo = Words._('Nothing to do');
 
-  /// A sleeper's button until they have looked, the same whoever sleeps. It
-  /// names what is new: "Look at your card" was pressed by none of seven who
-  /// had a partner to find (24 December 2026).
-  static const whoIsWithYou = Words._("Who's with you?");
-
   // The face of "You": what this prompt asks of the player.
   static const noChoice = Words._('Nothing to do tonight.');
 
@@ -114,6 +109,9 @@ abstract final class NightCopy {
 
   /// The tag over the role a Doppelganger copied, on the card it is now.
   static const youAreNow = Words._('You are now');
+
+  /// Over the title while that role asks her for a choice of its own.
+  static const nowThe = Template('You are now the {role}');
 
   // The window-1 page.
   static const copied = Template('You copied {name}.');

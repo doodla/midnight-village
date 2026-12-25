@@ -182,7 +182,7 @@ final _you = <String, (NightPrompt, List<Object>)>{
 /// to look at their card, then is quiet (and carries the plain fallback words no board shows).
 List<Object> _buttons(NightPrompt prompt) => [
   if (prompt.instruction == NightCopy.noChoice) ...[
-    NightCopy.whoIsWithYou,
+    TalkCopy.myNight,
     NightCopy.nothingToDo,
   ] else ...[
     _asked(prompt).$1,
@@ -556,6 +556,10 @@ final screens = <String, Screen>{
         for (final label in _buttons(prompt))
           '$label, $key': [
             headline(prompt.title),
+            // Her copied role's own question.
+            if (key.startsWith('became ') &&
+                prompt.instruction != NightCopy.noChoice)
+              text(NightCopy.nowThe),
             // The clock's number in its last minute.
             text(CommonCopy.seconds),
             text(NightCopy.you),

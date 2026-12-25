@@ -6,7 +6,9 @@
 // - a state the server times (its /me/ has a deadline) shows a ClockBanner;
 // - no clock is drawn but the ClockBanner (every ClockTick is inside one);
 // - the banner runs edge to edge from the top of the screen, and is the size
-//   of [_plain], one banner of the test's own, on every state;
+//   of [_plain], one banner of the test's own, on every state; only a small
+//   line over a title of two lines (`over`) makes it higher, by exactly what
+//   the words lack, and the number stands in the middle of that;
 // - its box, its title's box and the rooms of its number and its candle are
 //   the same with the number at its longest ("60:00") and the candle whole,
 //   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
@@ -34,6 +36,7 @@ import 'package:midnight_village/design_system/primitives/countdown.dart'
 import 'package:midnight_village/design_system/primitives/fit_line.dart';
 import 'package:midnight_village/design_system/primitives/paper_banner.dart';
 import 'package:midnight_village/design_system/primitives/paper_pin.dart';
+import 'package:midnight_village/design_system/primitives/title_words.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/skin/skin.dart';
 
@@ -315,6 +318,7 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
   final media = MediaQuery.of(element);
   final dress = DressScope.of(element);
   final relative = title.shift(-box.topLeft);
+  final words = tester.getSize(find.byType(TitleWords)).height;
   final waxTops = <double>[];
   for (final seconds in <int?>[3600, 599, 4, null]) {
     await pumpSkinned(
@@ -329,6 +333,7 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
               width: box.width,
               child: ClockBanner(
                 title: widget.title,
+                over: widget.over,
                 countdown: seconds == null
                     ? null
                     : Countdown.held(seconds, share: _shareAt(seconds)),
@@ -377,8 +382,13 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
       break;
     }
   }
-  final (plain, plainRooms) = await _plain(tester, scale);
-  if (box.size != plain) {
+  final (plainSize, plainAt) = await _plain(tester, scale);
+  final lacks = widget.over == null
+      ? 0.0
+      : math.max(0.0, words - plainAt.first.height);
+  final plain = Size(plainSize.width, plainSize.height + lacks);
+  final plainRooms = [for (final room in plainAt) room.translate(0, lacks / 2)];
+  if ('${box.size}' != '$plain') {
     problems.add('the ClockBanner is ${box.size}, not $plain as the plain one');
   }
   if (timed && '$rooms' != '$plainRooms') {

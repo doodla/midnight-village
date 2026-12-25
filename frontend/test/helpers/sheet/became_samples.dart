@@ -73,6 +73,15 @@ NightResult? resultOf(RoleId role) {
 Map<String, dynamic> afterLook(RoleId role, {int window = 1}) =>
     _board(role, window: window, entries: (all) => [all.first]);
 
+/// The recorded end of the window the Doppelganger acts in.
+final herEnd = DateTime.parse('2024-03-07T21:24:48Z');
+
+/// That window [herWindow] long, as a table may set it: the recorded 10 s leave
+/// no room to read her card over the question it brings.
+const herWindow = Duration(seconds: 30);
+Map<String, dynamic> roomToRead(Map<String, dynamic> me) =>
+    me..['stage_started_at'] = herEnd.subtract(herWindow).toIso8601String();
+
 /// Her `/me/` as her look's answer brings it: a copied Minion is told the
 /// Werewolves with it; any other copy's result comes later.
 Map<String, dynamic> lookAnswered(RoleId role) => role == RoleId.minion

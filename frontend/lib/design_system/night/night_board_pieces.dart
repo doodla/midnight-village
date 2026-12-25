@@ -11,6 +11,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   bool get _opened;
   bool get _peeked;
   bool get _asksToLook;
+  bool get _asksAgain;
   int get _lifts;
   void _looks();
   bool _slowTap();
@@ -19,6 +20,39 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
   void _putAway();
   void _tap(NightPick pick);
   Widget _fidget(NightPick pick, Widget card);
+
+  /// The own card's place on the board.
+  final _mine = GlobalKey();
+
+  /// The card a finger is on, as it found it: the talk may hold the next one
+  /// by the time it lifts.
+  NightCardLink? _touched;
+
+  /// The talk draws the card now.
+  var _handed = false;
+
+  void _touches(PointerDownEvent event) {
+    final link = widget.link;
+    if (link == null) return;
+    final box = _mine.currentContext?.findRenderObject();
+    final onMine =
+        box is RenderBox &&
+        box.hasSize &&
+        box.size.contains(box.globalToLocal(event.position));
+    final open = _opened || _peeked;
+    if (!onMine && !(open && (link.place?.contains(event.position) ?? false))) {
+      return;
+    }
+    (_touched = link).finger.down(event, open: open);
+  }
+
+  /// Told though the board may be gone under the finger.
+  void _leaves(PointerEvent event) => _touched?.finger.up(event);
+
+  void _handedOver() {
+    _putAway();
+    if (mounted) setState(() => _handed = true);
+  }
 
   /// The board with, over it while a result is up by itself, the layer that
   /// takes the first touch (and Back) and puts it away. The board keeps its
@@ -40,9 +74,10 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
-                  // Looked at on a tap, a finger resting on it keeps it.
+                  // Looked at on a tap, or over her question ([_asksAgain]),
+                  // a finger resting on it keeps it.
                   onTapDown: (_) {
-                    if (_opened) _putAway();
+                    if (_opened && !_asksAgain) _putAway();
                   },
                 ),
               ),
@@ -311,7 +346,7 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
     void pick() => _tap(const SelfPick());
     final hold = TeachingHold(
       target: NightCopy.you,
-      face: widget.face,
+      face: _handed ? null : widget.face,
       // Under the clock and in one place, whoever looks: the talk draws it
       // there too, under its own.
       clearOf: _clock,
@@ -359,6 +394,9 @@ mixin _NightBoardPieces on ConsumerState<NightBoard> {
         ),
       ),
     );
-    return ChangePart(name: _bandPart(layout), child: hold);
+    return ChangePart(
+      name: _bandPart(layout),
+      child: KeyedSubtree(key: _mine, child: hold),
+    );
   }
 }

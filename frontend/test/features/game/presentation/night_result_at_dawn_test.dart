@@ -175,7 +175,7 @@ Future<void> _fold(WidgetTester tester, ShellSetup s) async {
 }
 
 /// The Doppelganger's nights, her window closing under a card that is up or
-/// with nothing up: the board outlives the window exactly while she reads.
+/// with nothing up: the card stays, over the turn that runs.
 enum _Close { windowTwo, talk }
 
 /// What she picks as the copy that acts at once: her act, then her pass.
@@ -209,13 +209,14 @@ Future<void> _wait(WidgetTester tester, ShellSetup s) async {
 Future<ShellSetup> _herLook(WidgetTester tester, RoleId role) async {
   final s = await ShellSetup.pump(
     tester,
-    recordedMe('me_choose_prompt_doppelganger_look'),
+    roomToRead(recordedMe('me_choose_prompt_doppelganger_look')),
     learned: Cue.values.toSet(),
+    clock: herEnd.subtract(herWindow),
   );
   await s.settle(tester);
   s
     ..answerPost('/action/', 'game/choose_submitted_doppelganger_look')
-    ..answerMe(lookAnswered(role));
+    ..answerMe(roomToRead(lookAnswered(role)));
   await _choose(tester, [copiedName(role)]);
   await s.settle(tester);
   expect(_held, findsOneWidget, reason: 'the role she is now opens');
@@ -243,7 +244,7 @@ Future<void> _herTurn(
   (after['action_prompt'] as Map)
     ..['chosen'] = 2
     ..['chooses_left'] = 0;
-  s.answerMe(after);
+  s.answerMe(roomToRead(after));
   await _choose(
     tester,
     turn == HerTurn.acted ? _herPicks[role]! : [NightCopy.you],

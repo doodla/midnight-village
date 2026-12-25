@@ -36,7 +36,8 @@ export 'countdown.dart' show Countdown, StageShare;
 /// wide as the widest it can ever read ("60:00"), and the candle, a plain
 /// stick, stands on the number's baseline in the banner's right padding, so
 /// it costs the title no room: "10:00", "4 s", no number, a whole candle and
-/// a stub never move the title, the number or the banner.
+/// a stub never move the title, the number or the banner. One thing makes it
+/// higher: a small line ([over]) on a title of two lines, by what they lack.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
 /// an untimed stage, a wait), or while the server's time is not known
@@ -46,8 +47,9 @@ class ClockBanner extends StatelessWidget {
   const ClockBanner({
     super.key,
     required this.title,
+    this.over,
     required this.countdown,
-    this.titleHeard = false,
+    this.titleHeard,
     this.semanticLabel,
   });
 
@@ -55,11 +57,14 @@ class ClockBanner extends StatelessWidget {
   /// ([TitleWords]).
   final String title;
 
+  /// A small line on the title ([TitleWords.over]).
+  final String? over;
+
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
 
-  /// A screen reader says the title as it comes, unasked.
-  final bool titleHeard;
+  /// [TitleWords.heard].
+  final bool? titleHeard;
 
   /// Read out instead of the number.
   final String? semanticLabel;
@@ -171,35 +176,40 @@ class ClockBanner extends StatelessWidget {
   /// The paper above the title's line, inside [titleTop].
   static const _paperTop = Space.sm;
 
-  /// The title and the number, on one line as high as [lineHeight]; dressed
-  /// up, the candle after the number, in the banner's right padding.
+  /// The title and the number, on one line as high as [lineHeight] ([over]
+  /// may make it higher); dressed up, the candle after the number, in the
+  /// banner's right padding.
   Widget _line(BuildContext context) {
     final type = context.skin.typography;
     final ink = context.ground.text;
     final number = type.timer.copyWith(color: ink);
     final height = lineHeight(type, MediaQuery.textScalerOf(context));
     final candle = ClockCandle.sizeOf(context.skin);
-    return SizedBox(
-      height: height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        fit: StackFit.expand,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: height,
+        maxHeight: over == null ? height : double.infinity,
+      ),
+      child: Row(
+        spacing: Space.md,
         children: [
-          Row(
-            spacing: Space.md,
-            children: [
-              Expanded(
-                child: TitleWords(
-                  title,
-                  heard: titleHeard,
-                  maxLines: titleLines,
-                  style: type.screenTitle.copyWith(color: ink),
-                ),
-              ),
-              SizedBox(
-                width: slotWidth(number),
-                height: height,
-                child: ClockTick(
+          Expanded(
+            child: TitleWords(
+              title,
+              over: over,
+              heard: titleHeard,
+              maxLines: titleLines,
+              style: type.screenTitle.copyWith(color: ink),
+            ),
+          ),
+          SizedBox(
+            width: slotWidth(number),
+            height: height,
+            child: Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                ClockTick(
                   countdown: countdown,
                   builder: (context, reading) {
                     final seconds = reading.seconds;
@@ -217,27 +227,27 @@ class ClockBanner extends StatelessWidget {
                     );
                   },
                 ),
-              ),
-            ],
-          ),
-          if (context.dress.isPaper)
-            PositionedDirectional(
-              key: const ValueKey(ClockCandlePart.slot),
-              end: -(candleGap + candle.width),
-              top: baseline(number, height) - candle.height,
-              width: candle.width,
-              height: candle.height,
-              child: ClockTick(
-                countdown: countdown,
-                builder: (context, reading) {
-                  final share = reading.share;
-                  if (reading.seconds == null || share == null) {
-                    return const SizedBox.expand();
-                  }
-                  return ClockCandle(share: share);
-                },
-              ),
+                if (context.dress.isPaper)
+                  PositionedDirectional(
+                    key: const ValueKey(ClockCandlePart.slot),
+                    end: -(candleGap + candle.width),
+                    top: baseline(number, height) - candle.height,
+                    width: candle.width,
+                    height: candle.height,
+                    child: ClockTick(
+                      countdown: countdown,
+                      builder: (context, reading) {
+                        final share = reading.share;
+                        if (reading.seconds == null || share == null) {
+                          return const SizedBox.expand();
+                        }
+                        return ClockCandle(share: share);
+                      },
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );

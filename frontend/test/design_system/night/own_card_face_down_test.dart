@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/faces/face_content.dart';
@@ -58,9 +59,24 @@ void main() {
           if (page.portrait case RoleFacePortrait(:final role))
             role.displayName,
         };
-        for (final secret in secrets) {
-          expect(find.textContaining(secret), findsNothing, reason: secret);
+        // Her copied role's question says once, small, whose it is.
+        final said = [
+          if (viewer == Viewer.doppelgangerFollowUp)
+            NightCopy.nowThe.fill({'role': name}),
+        ];
+        void hidden() {
+          for (final secret in secrets) {
+            expect(
+              tester
+                  .widgetList<Text>(find.textContaining(secret))
+                  .map((text) => text.data),
+              said,
+              reason: secret,
+            );
+          }
         }
+
+        hidden();
 
         final finger = await holdDown(tester, _own);
         expect(find.byType(HeldFace), findsOneWidget);
@@ -71,9 +87,7 @@ void main() {
         await finger.up();
         await tester.pump();
         expect(find.byType(HeldFace), findsNothing);
-        for (final secret in secrets) {
-          expect(find.textContaining(secret), findsNothing, reason: secret);
-        }
+        hidden();
       });
     }
   }
