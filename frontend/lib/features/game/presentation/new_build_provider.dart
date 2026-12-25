@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/healing/healing.dart';
+import '../../../core/storage/refused_storage.dart';
 import '../../../core/requests/player_request.dart';
 import '../../../core/update/build_id.dart';
 import '../../../core/update/new_build.dart';
@@ -50,11 +51,12 @@ const reloadedForKey = 'mv.reloadedFor.v1';
 
 /// The app learning of a newer build and renewing itself at a safe moment
 /// (`NewBuild`, `mayReloadNow`). Null where there is nothing to renew: a
-/// local run, a test, the installed app. Started by `App`.
+/// local run, a test, the installed app; and where a reload would lose the
+/// player's sign-in ([storageRefused]). Started by `App`.
 @Riverpod(keepAlive: true)
 NewBuild? newBuild(Ref ref) {
   final mine = ref.watch(buildIdProvider);
-  if (!BuildId.isReal(mine)) return null;
+  if (!BuildId.isReal(mine) || storageRefused) return null;
   final storage = ref.read(tabStorageProvider);
   final watch = NewBuild(
     mine: mine,
