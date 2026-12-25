@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/hold_to_reveal.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
@@ -129,6 +130,34 @@ void main() {
     await tester.pump(HoldToReveal.flip);
     await tester.pump(HoldToReveal.flip);
     expect(face, findsNothing);
+    await s.close(tester);
+  });
+
+  testWidgets('with the table folded away and 04 not yet up, neither screen '
+      'is painted: only the sky moves', (tester) async {
+    final s = await _aboutToDeal(tester);
+    await s.settle(tester);
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await tester.pump();
+    for (var at = 0; at < 900; at += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(ScreenFrame), findsNWidgets(2));
+    final painted = <String>[];
+    debugOnProfilePaint = (o) {
+      final at = (o.debugCreator as DebugCreator?)?.element;
+      if (!o.isRepaintBoundary &&
+          at?.findAncestorWidgetOfExactType<ScreenFrame>() != null &&
+          at?.findAncestorWidgetOfExactType<HoldCue>() == null) {
+        painted.add('${o.runtimeType}');
+      }
+    };
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 17));
+    }
+    debugOnProfilePaint = null;
+    expect(painted, isEmpty);
+    await tester.pump(Motion.nightfall);
     await s.close(tester);
   });
 
