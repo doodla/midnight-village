@@ -511,7 +511,7 @@ class FaceContent {
     return switch (result) {
       null => RoleSteps(
         text,
-        act: RoleSteps.actOf(text.role, live: true),
+        act: RoleSteps.actOf(text, live: true),
         over: over,
       ),
       LoneWerewolfResult(:final look) => const FaceTeam.werewolves([]).steps(
@@ -533,7 +533,7 @@ class FaceContent {
         const SwapPiece(),
         CardPiece(null, label: b),
       ]),
-      _ => shown(RoleSteps.actOf(text.role, live: true)),
+      _ => shown(RoleSteps.actOf(text, live: true)),
     };
   }
 
