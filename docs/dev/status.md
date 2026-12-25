@@ -11,7 +11,6 @@ board is `docs/dev/owner-board.md`. "(unchecked)": not confirmed still true on 2
 ## Known faults (things a player can hit)
 
 - Nothing built on 28 November was tried on a real phone.
-- Two phones can show the countdown about a second apart; the fix is the server's time in the `/me/` body (unchecked).
 - Scanning and table links are not checked on a real phone; a native build needs `PUBLIC_ORIGIN`.
 - The speed report is empty until a whole game is played in a browser (`just field-report`).
 - #11 the app takes too long to open.
