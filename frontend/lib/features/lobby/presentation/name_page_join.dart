@@ -38,7 +38,7 @@ class NamePageJoin extends Notifier<bool> {
     _named = true;
     SchedulerBinding.instance.ensureVisualUpdate();
     await SchedulerBinding.instance.endOfFrame;
-    page.close();
+    await page.close();
     if (ref.mounted) state = false;
   }
 

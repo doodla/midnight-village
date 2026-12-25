@@ -57,7 +57,7 @@ class _NamePage implements NamePage {
   Future<String> get name => Completer<String>().future;
 
   @override
-  void close() {}
+  Future<void> close() async {}
 }
 
 void main() {
