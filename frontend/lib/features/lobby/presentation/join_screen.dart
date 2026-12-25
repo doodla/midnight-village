@@ -109,6 +109,8 @@ class JoinScreen extends ConsumerWidget {
       open: onAction == goThere,
       onBack: goThere,
       child: JoinView(
+        // Another way in is a new form: no camera left open behind a link.
+        key: ValueKey(link),
         name: auth is AuthAuthenticated ? auth.user.displayName : '',
         code: link,
         seated: elsewhere,

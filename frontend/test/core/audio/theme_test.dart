@@ -39,6 +39,46 @@ void main() {
     });
   });
 
+  test('one file in three tones: the night and the dawn fetch and decode '
+      'nothing, each comes in its own time and stays in phase', () {
+    fakeAsync((async) {
+      const sinks = Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4));
+      const light = Tone(leave: Duration(seconds: 3));
+      final backend = FakeAudioBackend(lengths: {tableFile: 60});
+      final (engine, _) = started(
+        backend,
+        sounds: const SoundSet(
+          theme: {
+            ThemeVariant.table: SoundFile([tableFile]),
+            ThemeVariant.night: SoundFile([tableFile], tone: sinks),
+            ThemeVariant.dawn: SoundFile([tableFile], tone: light),
+          },
+        ),
+      );
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final asked = (backend.fetches.length, backend.decodes.length);
+      final table = backend.loops.single;
+
+      backend.clock = 10;
+      engine.theme(ThemeVariant.night);
+      final night = backend.loops.last;
+      expect(night.tone, sinks);
+      expect((night.fadeIn, table.fadeLength), (4, 4));
+      expect(night.offset, closeTo(10 + lead - table.at, 1e-9));
+
+      backend.clock = 30;
+      engine.theme(ThemeVariant.dawn);
+      expect(backend.loops.last.tone, light);
+      expect(night.fadeLength, crossfade);
+      engine.theme(null);
+      expect(backend.loops.last.fadeLength, 3);
+      async.flushMicrotasks();
+      expect((backend.fetches.length, backend.decodes.length), asked);
+    });
+  });
+
   group('a deal while the output stands still is not heard later:', () {
     const tune = SoundSet(
       theme: {
@@ -86,6 +126,29 @@ void main() {
         }
       }
     }
+  });
+
+  test('the next stage while the output stands still: the last one is cut, '
+      'never heard fading when it runs again', () {
+    fakeAsync((async) {
+      final backend = FakeAudioBackend();
+      final (engine, _) = started(backend);
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      backend.advance(3);
+      final table = backend.loops.single;
+      backend.interrupt();
+      engine.theme(ThemeVariant.night);
+      async.flushMicrotasks();
+      expect(table.fadeLength, 0);
+      backend.touch();
+      async.flushMicrotasks();
+      backend.advance(1);
+      expect(backend.soundingLoops().map((l) => l.variant), [
+        ThemeVariant.night,
+      ]);
+    });
   });
 
   test('asking for the variant already playing does nothing', () {
