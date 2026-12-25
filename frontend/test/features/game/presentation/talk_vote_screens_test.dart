@@ -536,6 +536,81 @@ void main() {
       await s.close(tester);
     });
 
+    testWidgets('who dies stands under the question and on No one for the '
+        'whole of the first two votes, then no more', (tester) async {
+      var learned = _everything.difference({Cue.voteLock, Cue.voteRule});
+      for (final shown in [true, true, false]) {
+        final s = await ShellSetup.pump(
+          tester,
+          recordedMe('me_voting_unpicked'),
+          learned: learned,
+        );
+        await s.settle(tester);
+        void expectLines() {
+          for (final line in [VoteCopy.rule, VoteCopy.noOneRule]) {
+            expect(
+              find.textContaining(line.split('. ').last),
+              shown ? findsOneWidget : findsNothing,
+              reason: 'knows $learned',
+            );
+          }
+        }
+
+        expectLines();
+        s.answerPost('/vote/', 'game/vote_repicked');
+        await pressLikeAFinger(tester, voteRow(sheet.cleo.name));
+        await s.settle(tester);
+        s.answerPost('/vote/', 'game/vote_locked');
+        await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+        await s.settle(tester);
+        _expectGivenTo(tester, sheet.cleo.name);
+        expectLines();
+        if (!shown) {
+          final asked = [
+            find.textContaining(VoteCopy.rule.split('. ').last),
+            find.text(VoteCopy.noOneRule),
+          ];
+          for (final there in [true, false]) {
+            await pressLikeAFinger(tester, find.text(VoteCopy.headline));
+            await s.settle(tester);
+            for (final line in asked) {
+              expect(line, there ? findsOneWidget : findsNothing);
+            }
+          }
+          expect(s.posts('/vote/'), 2, reason: 'asking gives no vote');
+        }
+        learned = {
+          ...ProviderScope.containerOf(
+            tester.element(find.byType(VoteScreen)),
+          ).read(learnedCuesProvider),
+        };
+        await s.close(tester);
+      }
+      expect(learned, contains(Cue.voteRule));
+    });
+
+    testWidgets('a vote already given as the app opens is not a second one', (
+      tester,
+    ) async {
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_voting_locked'),
+        learned: _everything.difference({Cue.voteRule}),
+      );
+      await s.settle(tester);
+      s.answerPost('/vote/', 'game/vote_locked');
+      await pressLikeAFinger(tester, voteRow(sheet.ben.name));
+      await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+      await s.settle(tester);
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(VoteScreen)),
+        ).read(learnedCuesProvider),
+        isNot(contains(Cue.voteRule)),
+      );
+      await s.close(tester);
+    });
+
     testWidgets(
       'pick, then vote: the pick shows on the tap, the vote once '
       'the server has it; the vote goes after the pick; the row is sealed, the others stay; the cue is learned',

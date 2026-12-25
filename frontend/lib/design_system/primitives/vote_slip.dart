@@ -12,7 +12,7 @@ import '../skin/dress_style.dart';
 import '../skin/skin.dart';
 import 'fit_line.dart';
 import 'name_tag.dart';
-import 'paper_mark.dart';
+import 'paper_mark.dart' show WaitingMark;
 import 'paper_piece.dart';
 import 'paper_seal.dart';
 import 'player_row.dart';
@@ -29,9 +29,9 @@ import 'you_tag.dart';
 ///
 /// - [onTap]: it is a button; a finger sinks the paper into its shadow the
 ///   frame it lands ([Pressable], by paint alone).
-/// - [picked]: lifted, with the paper mark on its corner (in a picked tag's
-///   navy wax, so it stands off the bone): chosen, not yet final (the amber
-///   plaque under the board still asks to give it).
+/// - [picked]: slid out a little over a sheet of amber, the paper of the
+///   button under the board that still asks to give it. No mark: a tick here
+///   read as a vote given.
 /// - [stamped]: the vote is put on this row: a [PaperSeal] is pressed on the
 ///   sigil's lower corner. On bone it is given and on its way.
 /// - [sealed]: the server has it (the owner's red row and seal, 22 November
@@ -64,6 +64,7 @@ class VoteSlip extends StatefulWidget {
     this.state = TagState.plain,
     this.onTap,
   }) : noOne = false,
+       detail = null,
        stamped = stamped ?? sealed;
 
   const VoteSlip.noOne({
@@ -74,6 +75,7 @@ class VoteSlip extends StatefulWidget {
     this.sealed = false,
     bool? stamped,
     this.dimmed = false,
+    this.detail,
     this.onTap,
   }) : token = null,
        name = VoteCopy.noOne,
@@ -97,7 +99,13 @@ class VoteSlip extends StatefulWidget {
   final bool practice;
   final TagState state;
   final bool noOne;
+
+  /// A line under "No one": what a vote for it does.
+  final String? detail;
   final VoidCallback? onTap;
+
+  /// The amber sheet under a picked slip.
+  static const under = ValueKey('under');
 
   /// The seal's width as a share of the sigil's ([PlayerRow]'s).
   static const sealShare = 0.6;
@@ -108,6 +116,9 @@ class VoteSlip extends StatefulWidget {
 
   static double _signOf(PlayerRowSize size) =>
       math.max(_signLeast, size.token.size * _signShare);
+
+  static TextStyle detailStyle(BuildContext context) =>
+      context.skin.typography.caption;
 
   static TextStyle _leftStyle(BuildContext context) =>
       context.skin.typography.tag;
@@ -198,6 +209,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
   /// is.
   String? get _spoken {
     final said = [
+      ?widget.detail,
       if (_yours) SpokenCopy.yourVote,
       if (widget.state == TagState.pending) SpokenCopy.stillToGo,
       if (widget.state == TagState.gone) CommonCopy.left,
@@ -250,7 +262,20 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
           ),
       ],
     );
-    final name = FitWords(w.name, maxLines: 2, style: style);
+    final Widget name = switch (w.detail) {
+      null => FitWords(w.name, maxLines: 2, style: style),
+      final detail => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitWords(w.name, maxLines: 1, style: style),
+          Text(
+            detail,
+            style: VoteSlip.detailStyle(context).copyWith(color: ink),
+          ),
+        ],
+      ),
+    };
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
         Space.sm,
@@ -298,6 +323,42 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
     );
   }
 
+  /// How far a picked slip slides out, to the side alone: it stays clear of
+  /// the board's wood and of the row above.
+  static const _outBy = Space.sm;
+
+  /// The slip, drawn out over the amber sheet that was under it while it is
+  /// picked and the server has no vote on it.
+  Widget _out(BuildContext context, Widget slip) {
+    final out = widget.picked && !widget.sealed;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: out ? _outBy : 0),
+      duration: Motion.within(context, Motion.quick),
+      curve: Motion.curve,
+      builder: (context, dx, slip) => Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          // There until the slip lies over all of it again.
+          if (dx > 0)
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: PaperPiece(
+                  key: VoteSlip.under,
+                  part: PaperPart.scrap,
+                  id: (widget.name, 'under'),
+                  fill: context.ground.accent,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          Transform.translate(offset: Offset(dx, 0), child: slip),
+        ],
+      ),
+      child: slip,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = widget;
@@ -314,29 +375,24 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
         onTap: w.onTap,
       );
     }
-    // The navy wax of a picked tag, so the mark stands off the bone.
-    Widget shown(Animation<double> press) => PaperMarkCorner(
-      shown: w.picked && !_stamp.hasSeal,
-      seal: true,
-      child: Stack(
-        fit: StackFit.passthrough,
-        clipBehavior: Clip.none,
-        children: [
-          if (!_stamp.allRed) _paper(context, press, red: false),
-          if (_stamp.hasRed)
-            ClipPath(
-              key: const ValueKey(VoteStamp),
-              clipper: RedReach(
-                run: _stamp.red,
-                seal: _stamp.seal,
-                from: _sealMiddle,
-                round: w.size.token.size * VoteSlip.sealShare * 0.7,
-              ),
-              clipBehavior: _stamp.allRed ? Clip.none : Clip.antiAlias,
-              child: _paper(context, press, red: true),
+    Widget shown(Animation<double> press) => Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        if (!_stamp.allRed) _paper(context, press, red: false),
+        if (_stamp.hasRed)
+          ClipPath(
+            key: const ValueKey(VoteStamp),
+            clipper: RedReach(
+              run: _stamp.red,
+              seal: _stamp.seal,
+              from: _sealMiddle,
+              round: w.size.token.size * VoteSlip.sealShare * 0.7,
             ),
-        ],
-      ),
+            clipBehavior: _stamp.allRed ? Clip.none : Clip.antiAlias,
+            child: _paper(context, press, red: true),
+          ),
+      ],
     );
     return Semantics(
       label: w.name,
@@ -353,7 +409,7 @@ class _VoteSlipState extends State<VoteSlip> with TickerProviderStateMixin {
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
           onTap: _tappable ? w.onTap : null,
-          child: shown(press),
+          child: _out(context, shown(press)),
         ),
       ),
     );

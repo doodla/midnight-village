@@ -30,6 +30,7 @@ final _pages09 = <ScreenEntry>[
     '-restart-locked': const _NoMain(_done, pumpVoteRestartLocked),
     '-3': pumpVoteThree,
     '-10-long': (tester) => pumpVoteTenLong(tester),
+    '-10-long-first': (tester) => pumpVoteTenLong(tester, learned: {}),
     '-10-long-x1.6': const _AtText(1.6, pumpVoteTenLong),
     '-practice': pumpVotePractice,
     '-locked-one-left': const _NoMain(_done, pumpVoteLockedOneLeft),

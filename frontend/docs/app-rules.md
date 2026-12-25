@@ -113,7 +113,7 @@ touch the thing its rule is about.
   **A change that adds words says why in its pull request** (`tool/words_added.py`: no screen has a pinned number of words).
 - **Reading floor: body and names 14 px, small labels 12 px, 7:1 contrast on player screens, full ink for anything that says something true.**
   **No uppercase micro-labels.**
-  **One amber fill per screen; a selection is lift plus outline, never amber.**
+  **One amber fill per screen; a selection is lift plus outline, never amber (09's picked slip: rule 10).**
   The owner's type choice, 23 November 2026 (`docs/design/type-audit.md`); 08's "Ready to vote" is its one amber fill, the owner's choice of the same day.
 - **Values from the skin: build screens from `frontend/lib/design_system/primitives`, read `context.skin`, `context.ground`, `Space`, `Motion`; no literals.**
   **A text size, weight or face is a type role, never a number in a widget** (`type_guard_test.dart` fails it);

@@ -10,6 +10,8 @@
 // - its box, its title's box and the rooms of its number and its candle are
 //   the same with the number at its longest ("60:00") and the candle whole,
 //   "9:59" and half, "4 s" and nearly out, and no number (and no candle);
+// - what a banner says under its title ([ClockBanner.detail]) makes it
+//   higher, and [_plain] with it, but moves neither number nor candle;
 // - the rooms of the number and the candle are [_plain]'s on every timed
 //   state;
 // - no line is drawn in it; dressed up, the candle stands on the number's
@@ -247,7 +249,11 @@ String _owner(Element e) {
 /// The size and the rooms of the banner every state's is held to: one short
 /// title at the phone's width and [scale]. Each state is measured against it
 /// in its own test, so no test needs another to have run.
-Future<(Size, List<Rect>)> _plain(WidgetTester tester, double scale) async {
+Future<(Size, List<Rect>)> _plain(
+  WidgetTester tester,
+  double scale, {
+  String? detail,
+}) async {
   await pumpSkinned(
     tester,
     MediaQuery(
@@ -258,6 +264,7 @@ Future<(Size, List<Rect>)> _plain(WidgetTester tester, double scale) async {
           alignment: Alignment.topCenter,
           child: ClockBanner(
             title: 'Vote',
+            detail: detail,
             countdown: Countdown.held(ClockBanner.widest, share: 1),
           ),
         ),
@@ -329,6 +336,7 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
               width: box.width,
               child: ClockBanner(
                 title: widget.title,
+                detail: widget.detail,
                 countdown: seconds == null
                     ? null
                     : Countdown.held(seconds, share: _shareAt(seconds)),
@@ -377,7 +385,11 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
       break;
     }
   }
-  final (plain, plainRooms) = await _plain(tester, scale);
+  final (plain, plainRooms) = await _plain(
+    tester,
+    scale,
+    detail: widget.detail,
+  );
   if (box.size != plain) {
     problems.add('the ClockBanner is ${box.size}, not $plain as the plain one');
   }

@@ -22,6 +22,11 @@ enum Cue {
   /// The nudge across the vote rows; learned by the first successful lock.
   voteLock('vote_lock'),
 
+  /// 09's two lines on who dies ([VoteCopy.rule], [VoteCopy.noOneRule]):
+  /// learned by a vote the server takes in a game that opened with [voteLock]
+  /// known, so they stand in a phone's first two votes.
+  voteRule('vote_rule'),
+
   /// 08's sealed "My night": until it has been held once (a reveal that
   /// counts), its seal lifts and settles as the talk opens and after a tap
   /// too short to open it. Taught by doing it, never in words; the same for

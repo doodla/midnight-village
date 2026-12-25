@@ -654,6 +654,8 @@ final screens = <String, Screen>{
           button(label),
           text(VoteCopy.progress),
           text(VoteCopy.noOne),
+          text(VoteCopy.rule),
+          text(VoteCopy.noOneRule),
         ],
       // "No one" stands in the button's name, as a player's name does.
       'no one picked': [

@@ -48,12 +48,17 @@ class ClockBanner extends StatelessWidget {
     required this.title,
     required this.countdown,
     this.titleHeard = false,
+    this.detail,
     this.semanticLabel,
   });
 
   /// The screen's headline; a new one fades in where the old one was
   /// ([TitleWords]).
   final String title;
+
+  /// Said under the title, a sentence to a line, where both are whole. The
+  /// banner is higher by what that takes, for as long as it is said.
+  final String? detail;
 
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
@@ -171,6 +176,29 @@ class ClockBanner extends StatelessWidget {
   /// The paper above the title's line, inside [titleTop].
   static const _paperTop = Space.sm;
 
+  /// [detail] a sentence to a line, and what it makes the banner higher
+  /// in [width]; null: none, or no room for it whole.
+  ({String words, double extra})? _detailIn(
+    BuildContext context,
+    double width,
+    double height,
+    TextStyle title,
+    TextStyle under,
+  ) {
+    final words = detail?.replaceAll('. ', '.\n');
+    if (words == null) return null;
+    final base = DefaultTextStyle.of(context).style;
+    final head = SetWords.of(context, this.title, base.merge(title));
+    final lines = SetWords(
+      TextSpan(text: words, style: base.merge(under)),
+      scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+    );
+    if (head.width > width || lines.linesIn(width) > titleLines) return null;
+    final needs = head.height + lines.sizeIn(width).height + Space.sm;
+    return (words: words, extra: math.max(0, needs - height).ceilToDouble());
+  }
+
   /// The title and the number, on one line as high as [lineHeight]; dressed
   /// up, the candle after the number, in the banner's right padding.
   Widget _line(BuildContext context) {
@@ -179,68 +207,97 @@ class ClockBanner extends StatelessWidget {
     final number = type.timer.copyWith(color: ink);
     final height = lineHeight(type, MediaQuery.textScalerOf(context));
     final candle = ClockCandle.sizeOf(context.skin);
-    return SizedBox(
-      height: height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        fit: StackFit.expand,
-        children: [
-          Row(
-            spacing: Space.md,
-            children: [
-              Expanded(
-                child: TitleWords(
-                  title,
-                  heard: titleHeard,
-                  maxLines: titleLines,
-                  style: type.screenTitle.copyWith(color: ink),
+    final heading = type.screenTitle.copyWith(color: ink);
+    final under = type.caption.copyWith(color: ink);
+    final slot = slotWidth(number);
+    Widget line(BoxConstraints room) {
+      final detail = _detailIn(
+        context,
+        room.maxWidth - Space.md - slot,
+        height,
+        heading,
+        under,
+      );
+      final words = TitleWords(
+        title,
+        heard: titleHeard,
+        maxLines: titleLines,
+        style: heading,
+      );
+      return SizedBox(
+        height: height + (detail?.extra ?? 0),
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            Row(
+              spacing: Space.md,
+              // The clock stays where it is on every screen.
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: detail == null
+                      ? SizedBox(height: height, child: words)
+                      : Align(
+                          alignment: AlignmentDirectional.bottomStart,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              words,
+                              Text(detail.words, style: under),
+                            ],
+                          ),
+                        ),
                 ),
-              ),
-              SizedBox(
-                width: slotWidth(number),
-                height: height,
+                SizedBox(
+                  width: slot,
+                  height: height,
+                  child: ClockTick(
+                    countdown: countdown,
+                    builder: (context, reading) {
+                      final seconds = reading.seconds;
+                      if (seconds == null) return const SizedBox.expand();
+                      final text = format(seconds);
+                      return Semantics(
+                        label: semanticLabel ?? text,
+                        excludeSemantics: true,
+                        child: ClockFigure(
+                          text,
+                          style: number,
+                          alignment: AlignmentDirectional.centerEnd,
+                          textScaler: TextScaler.noScaling,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (context.dress.isPaper)
+              PositionedDirectional(
+                key: const ValueKey(ClockCandlePart.slot),
+                end: -(candleGap + candle.width),
+                top: baseline(number, height) - candle.height,
+                width: candle.width,
+                height: candle.height,
                 child: ClockTick(
                   countdown: countdown,
                   builder: (context, reading) {
-                    final seconds = reading.seconds;
-                    if (seconds == null) return const SizedBox.expand();
-                    final text = format(seconds);
-                    return Semantics(
-                      label: semanticLabel ?? text,
-                      excludeSemantics: true,
-                      child: ClockFigure(
-                        text,
-                        style: number,
-                        alignment: AlignmentDirectional.centerEnd,
-                        textScaler: TextScaler.noScaling,
-                      ),
-                    );
+                    final share = reading.share;
+                    if (reading.seconds == null || share == null) {
+                      return const SizedBox.expand();
+                    }
+                    return ClockCandle(share: share);
                   },
                 ),
               ),
-            ],
-          ),
-          if (context.dress.isPaper)
-            PositionedDirectional(
-              key: const ValueKey(ClockCandlePart.slot),
-              end: -(candleGap + candle.width),
-              top: baseline(number, height) - candle.height,
-              width: candle.width,
-              height: candle.height,
-              child: ClockTick(
-                countdown: countdown,
-                builder: (context, reading) {
-                  final share = reading.share;
-                  if (reading.seconds == null || share == null) {
-                    return const SizedBox.expand();
-                  }
-                  return ClockCandle(share: share);
-                },
-              ),
-            ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(builder: (_, room) => line(room));
   }
 
   /// Between the number's slot and the candle: the least gap.

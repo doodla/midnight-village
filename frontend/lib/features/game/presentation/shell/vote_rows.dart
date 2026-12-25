@@ -45,6 +45,7 @@ class VoteRows extends StatefulWidget {
     this.states = const {},
     this.accepts = defaultAccepts,
     this.onFits,
+    this.noOneDetail,
   });
 
   /// Every tap is taken (a view with no one to decline it).
@@ -81,6 +82,10 @@ class VoteRows extends StatefulWidget {
   /// short phone's board keeps its least height).
   final ValueChanged<bool>? onFits;
 
+  /// The line on No one. It is there only where it costs the names nothing:
+  /// not their size, nor their all being in view.
+  final String? noOneDetail;
+
   /// Every size, tallest first, with the gap it is set at.
   static const sizes = [
     (PlayerRowSize.grand, Space.md),
@@ -103,6 +108,7 @@ class VoteRows extends StatefulWidget {
     double width, {
     Set<int> practice = const {},
     double stretch = 0,
+    String? noOneDetail,
   }) {
     final skin = context.skin;
     final scaler = MediaQuery.textScalerOf(context);
@@ -134,7 +140,15 @@ class VoteRows extends StatefulWidget {
         scaler: scaler,
         maxLines: 2,
       ).sizeIn(math.max(1, room));
-      final content = math.max(size.token.size, set.height);
+      var words = set.height;
+      if (noOneDetail != null && identical(name, VoteCopy.noOne)) {
+        words += SetWords(
+          TextSpan(text: noOneDetail, style: VoteSlip.detailStyle(context)),
+          direction: TextDirection.ltr,
+          scaler: scaler,
+        ).sizeIn(math.max(1, forPractice)).height;
+      }
+      final content = math.max(size.token.size, words);
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
     }
     return total + (gap - _lift) * math.max(0, names.length - 1) + overNoOne;
@@ -167,17 +181,18 @@ typedef _Layout = ({
   bool fits,
   double stretch,
   double spread,
+  bool detail,
 });
 
 class _VoteRowsState extends State<VoteRows> {
-  /// The board's edge, kept inside the scroll: a picked slip's mark hangs into
+  /// The board's edge, kept inside the scroll: a picked slip slides into
   /// it, and a scroll cuts what hangs past its own box.
   static const _inset = EdgeInsets.all(Space.md);
 
   /// What [_layout] was measured for: the names (and who is practice), the
   /// room and the text scale. The screen rebuilds every second for its
   /// timer; the names are measured again only when one of these changes.
-  (List<String>, Set<int>, Size, TextScaler)? _measured;
+  (List<String>, Set<int>, Size, TextScaler, String?)? _measured;
   late _Layout _layout;
 
   _Layout _layoutFor(BuildContext context, Size room) {
@@ -188,15 +203,18 @@ class _VoteRowsState extends State<VoteRows> {
       {...practice},
       room,
       MediaQuery.textScalerOf(context),
+      widget.noOneDetail,
     );
     final last = _measured;
     if (last != null &&
         listEquals(last.$1, key.$1) &&
         setEquals(last.$2, key.$2) &&
         last.$3 == key.$3 &&
-        last.$4 == key.$4) {
+        last.$4 == key.$4 &&
+        last.$5 == key.$5) {
       return _layout;
     }
+    String? detail;
     double height(PlayerRowSize size, double gap, [double stretch = 0]) =>
         VoteRows.heightOf(
           context,
@@ -206,12 +224,17 @@ class _VoteRowsState extends State<VoteRows> {
           room.width,
           practice: practice,
           stretch: stretch,
+          noOneDetail: detail,
         );
     final (size, gap) = VoteRows.sizes.firstWhere(
       (s) => height(s.$1, s.$2) <= room.height,
       orElse: () => VoteRows.sizes.last,
     );
     final fits = height(size, gap) <= room.height;
+    if (fits) {
+      detail = widget.noOneDetail;
+      if (height(size, gap) > room.height) detail = null;
+    }
     // What the room still holds is shared out between the rows, so a table
     // of few fills the screen instead of leaving the foot empty.
     final spare = room.height - height(size, gap);
@@ -242,13 +265,14 @@ class _VoteRowsState extends State<VoteRows> {
       fits: fits,
       stretch: stretch,
       spread: spread,
+      detail: detail != null,
     );
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final (:size, :gap, :fits, :stretch, :spread) = _layoutFor(
+      final (:size, :gap, :fits, :stretch, :spread, :detail) = _layoutFor(
         context,
         _inset.deflateSize(room.biggest),
       );
@@ -273,7 +297,14 @@ class _VoteRowsState extends State<VoteRows> {
               play: widget.nudge,
               index: widget.seats.length,
               distance: CueWave.rowNudge,
-              child: _row(context, widget.seats.length, null, size, stretch),
+              child: _row(
+                context,
+                widget.seats.length,
+                null,
+                size,
+                stretch,
+                detail: detail,
+              ),
             ),
           ],
         ),
@@ -290,8 +321,9 @@ class _VoteRowsState extends State<VoteRows> {
     int index,
     NightSeat? seat,
     PlayerRowSize size,
-    double stretch,
-  ) {
+    double stretch, {
+    bool detail = false,
+  }) {
     final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
@@ -308,6 +340,7 @@ class _VoteRowsState extends State<VoteRows> {
     final row = seat == null
         ? VoteSlip.noOne(
             size: size,
+            detail: detail ? widget.noOneDetail : null,
             stretch: stretch,
             picked: picked,
             sealed: sealed,

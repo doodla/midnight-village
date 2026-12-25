@@ -19,6 +19,7 @@ import '../../../../design_system/primitives/square_foot.dart';
 import '../../../../design_system/primitives/clock_banner.dart';
 import '../../../../design_system/skin/dress.dart';
 import '../../../../design_system/skin/ground.dart';
+import '../../../../design_system/teach/beckon.dart';
 import '../../../../design_system/teach/learned_store.dart';
 import '../../../../design_system/teach/teach_once.dart';
 import '../../data/stage_requests.dart';
@@ -53,6 +54,23 @@ class VoteScreen extends ConsumerStatefulWidget {
 }
 
 class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
+  /// The lines on who dies stand for the whole of this vote.
+  late final bool _rule;
+
+  /// What the first vote the server takes here teaches; null: the app opened
+  /// on a vote already given, which has taught it.
+  Cue? _teaches;
+
+  @override
+  void initState() {
+    super.initState();
+    final learned = ref.read(learnedCuesProvider);
+    _rule = !learned.contains(Cue.voteRule);
+    if (!_lockTaken(widget.game)) {
+      _teaches = learned.contains(Cue.voteLock) ? Cue.voteRule : Cue.voteLock;
+    }
+  }
+
   LiveGameNotifier get _notifier =>
       ref.read(liveGameProvider(widget.gameId).notifier);
 
@@ -72,8 +90,10 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
     // wait behind a pick, so it is read from the game, not the tap).
     ref.listen(liveGameProvider(widget.gameId), (_, next) {
       final game = next.value;
-      if (game != null && _lockTaken(game)) {
-        ref.read(learnedCuesProvider.notifier).learn(Cue.voteLock);
+      final teaches = _teaches;
+      if (teaches != null && game != null && _lockTaken(game)) {
+        _teaches = null;
+        ref.read(learnedCuesProvider.notifier).learn(teaches);
       }
     });
     final game = widget.game, me = game.settledMe;
@@ -95,6 +115,7 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
       onTryAgain: again,
       accepts: () => _notifier.voteDeclined == null,
       notSent: !gives && tap == ButtonTap.lost,
+      rule: _rule,
     );
   }
 }
@@ -102,23 +123,27 @@ class _VoteScreenState extends ConsumerState<VoteScreen> with SentTap, LaneTap {
 /// 09 Vote (Shadow paper; the first-time play spec, 09): the clock banner, "Who
 /// dies today?"; on the board every player as a slip of paper in seat order
 /// ([VoteRows], [VoteSlip]), its own never listed, and "No one" last. None is
-/// picked until a tap; the pick lifts and wears the paper mark, a tap on
-/// another moves it. On the cobbles the one plaque: "Pick a name" in the kit's
-/// locked form while there is no pick (a tap nudges the slips), then "Vote for
-/// {name}" in amber. Given, the row turns dried-blood red with a seal stamped
-/// on its sigil (owner, 22 November 2026: "red row and seal") and the plaque
-/// rests as a check and how many have voted (the count is under the plaque's
-/// words in every other state). A player still to vote has the hourglass at
-/// their row's end, one who left "Left", one who has voted nothing: never whom
-/// anyone chose. This phone's own player has no row: the plaque asks them. The
-/// rows never change places, so where they do not all fit, the last player
-/// waited for may be out of view: once this phone has voted, the tags of those
-/// still to vote are over the plaque ([TagsToGo]) from when they fit on two
-/// lines. Every other row stays a button: a tap lifts it, nothing is sent, and
-/// the plaque says "Change to {name}"; given, the seal moves there. A tap on
-/// the sealed row puts the change down. In a first vote the slips nudge once,
-/// in a wave. A pick ticks and a vote knocks ([OpenDay]: the vote is the day's,
-/// whatever its sky).
+/// picked until a tap; the pick slides out over amber paper, the button's own,
+/// with no mark (a tick read as a vote given), a tap on another moves it. On
+/// the cobbles the one plaque: "Pick a name" in the kit's locked form while
+/// there is no pick (a tap nudges the slips), then "Vote for {name}" in amber,
+/// which beckons if it is left alone ([Beckon]), and again as this phone
+/// becomes the last to vote. In a phone's first two votes a line under the
+/// question and one on No one say who dies ([rule]); later a tap on the
+/// question shows them. Given, the row turns
+/// dried-blood red with a seal stamped on its sigil (owner, 22 November 2026:
+/// "red row and seal") and the plaque rests as a check and how many have voted
+/// (the count is under the plaque's words in every other state). A player still
+/// to vote has the hourglass at their row's end, one who left "Left", one who
+/// has voted nothing: never whom anyone chose. This phone's own player has no
+/// row: the plaque asks them. The rows never change places, so where they do
+/// not all fit, the last player waited for may be out of view: once this phone
+/// has voted, the tags of those still to vote are over the plaque ([TagsToGo])
+/// from when they fit on two lines. Every other row stays a button: a tap lifts
+/// it, nothing is sent, and the plaque says "Change to {name}"; given, the seal
+/// moves there. A tap on the sealed row puts the change down. In a first vote
+/// the slips nudge once, in a wave. A pick ticks and a vote knocks ([OpenDay]:
+/// the vote is the day's, whatever its sky).
 ///
 /// A vote on its way keeps the plaque down under its words and the name
 /// lifted, with the one seal pressed on it; the red, the check and the count
@@ -141,6 +166,7 @@ class VoteView extends StatefulWidget {
     this.accepts = VoteRows.defaultAccepts,
     this.notSent = false,
     this.onTryAgain,
+    this.rule = false,
   });
 
   final GameMe me;
@@ -170,6 +196,9 @@ class VoteView extends StatefulWidget {
   final bool notSent;
   final VoidCallback? onTryAgain;
 
+  /// The two lines on who dies ([VoteCopy.rule], [VoteCopy.noOneRule]).
+  final bool rule;
+
   /// The players this phone may vote for: exactly `/me/`'s `vote_targets`
   /// (the server sends it in every vote), in seat order. The phone holds no
   /// rule of its own.
@@ -192,6 +221,9 @@ class _VoteViewState extends State<VoteView> {
   /// The row picked after the vote was given, not yet given; this screen's
   /// alone (nothing is sent until "Change to {name}").
   VoteChoice? _changing;
+
+  /// The question was tapped: who dies is said again, until the next tap.
+  var _asked = false;
 
   /// The most lines of tags the foot takes from the ballot.
   static const _lines = 2;
@@ -296,6 +328,7 @@ class _VoteViewState extends State<VoteView> {
     final me = widget.me;
     final others = VoteView.votable(me);
     final given = _given;
+    final rule = widget.rule || _asked;
     bool onBoard(VoteChoice? choice) =>
         choice != null &&
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
@@ -311,7 +344,15 @@ class _VoteViewState extends State<VoteView> {
         ground: GroundKind.night,
         dress: Dress.paper,
         bleed: true,
-        topSlot: ClockBanner(title: VoteCopy.headline, countdown: widget.clock),
+        topSlot: GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () => setState(() => _asked = !_asked),
+          child: ClockBanner(
+            title: VoteCopy.headline,
+            detail: rule ? VoteCopy.rule : null,
+            countdown: widget.clock,
+          ),
+        ),
         fitsHeight: true,
         minBodyHeight: context.skin.parts.squareLeastBoard,
         foot: Builder(
@@ -341,7 +382,19 @@ class _VoteViewState extends State<VoteView> {
                       ),
                     ),
                   ),
-            action: _plaque(count, others, pick, given),
+            action: Beckon(
+              on:
+                  given == null &&
+                  pick != null &&
+                  widget.tap == ButtonTap.rest &&
+                  !widget.notSent,
+              // Asked again as this phone becomes the last to vote.
+              ask: (
+                pick,
+                progress != null && progress.done == progress.needed - 1,
+              ),
+              child: _plaque(count, others, pick, given),
+            ),
           ),
         ),
         body: Column(
@@ -369,6 +422,7 @@ class _VoteViewState extends State<VoteView> {
                             sealed: given,
                             sent: widget.tap.held ? widget.pick : null,
                             nudge: teaching && given == null,
+                            noOneDetail: rule ? VoteCopy.noOneRule : null,
                             onPick: _picked,
                             accepts: _accepts,
                             // A line that comes and goes is no reason.

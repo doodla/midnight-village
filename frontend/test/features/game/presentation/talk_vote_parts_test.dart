@@ -5,6 +5,7 @@ import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/clock_banner.dart';
 import 'package:midnight_village/design_system/skin/dress.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
+import 'package:midnight_village/design_system/primitives/paper_piece.dart';
 import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/primitives/screen_frame.dart';
@@ -295,7 +296,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the mark on a picked slip is whole where the rows scroll, '
+    testWidgets('a picked slip, slid out, is whole where the rows scroll, '
         'whichever slip it is', (tester) async {
       final choices = [
         for (final seat in VoteView.votable(me)) VoteChoice.player(seat.id),
@@ -303,10 +304,21 @@ void main() {
       ];
       for (final pick in choices) {
         await pump(tester, const Size(360, 640), 1, pick: pick);
-        expect(find.byType(FadingScroll), findsOneWidget);
-        await tester.ensureVisible(find.byType(PaperMark));
         await tester.pumpAndSettle();
-        final mark = tester.renderObject<RenderBox>(find.byType(PaperMark));
+        expect(find.byType(FadingScroll), findsOneWidget);
+        // The one slip with two papers: the amber under it, then its own.
+        final slip = find.byWidgetPredicate((w) => w is VoteSlip && w.picked);
+        final papers = find.descendant(
+          of: slip,
+          matching: find.byType(PaperPiece),
+        );
+        expect(papers, findsNWidgets(2));
+        expect(find.byType(PaperMark), findsNothing);
+        // In the middle where the rows can scroll so far: at an end of them
+        // the slip meets the scroll's own edge.
+        await Scrollable.ensureVisible(tester.element(slip), alignment: 0.5);
+        await tester.pumpAndSettle();
+        final mark = tester.renderObject<RenderBox>(papers.last);
         final drawn = mark.localToGlobal(Offset.zero) & mark.size;
         for (RenderObject at = mark; at.parent != null; at = at.parent!) {
           final cut = at.parent!.describeApproximatePaintClip(at);
@@ -318,7 +330,7 @@ void main() {
           expect(
             seen.expandToInclude(drawn),
             seen,
-            reason: '${at.parent.runtimeType} cuts the mark of $pick',
+            reason: '${at.parent.runtimeType} cuts the slip of $pick',
           );
         }
       }

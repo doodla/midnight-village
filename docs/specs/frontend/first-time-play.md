@@ -47,8 +47,8 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      same whichever seat, role or night is yours (`talk_opens_sealed_run.dart`).
    - The count is always drawn with them (`CommonCopy.progress`, `VoteCopy.progress`): on the button, in
      words. When the server does not say who is pending, the tags are plain and the count says it alone.
-   - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); nothing else on 08 or 09
-     moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
+   - A tag that turns settles once, in place (`Motion.settle`; at once with reduce motion); but for 09's
+     button (`Beckon`) nothing else on 08 or 09 moves, idles or vibrates. Places depend on the names and the room, never on who is done. A tag is not a button. A
      screen reader hears `SpokenCopy.stillToGo` with the name, and `NightCopy.you` with your own.
    - **Ready stays pressed (04, 08):** the same amber paper, sunk and darker, a check before its words, the count
      under them; words and count never move. On 08 a tap takes it back; on 04 the title turns to
@@ -64,7 +64,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
    `NightCopy.whoIsWithYou`, and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
-10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
+10. **Amber.** One amber fill per screen, always the primary button; art is exempt, and the edge of amber under 09's picked slip, which is the button's. On day grounds it gets a 2 px
     ink outline (amber on dawn grey is 1.55:1). A selection is lift plus an outline (bone on night, ink on day).
     Disabled buttons are outlined, no fill.
 11. **Which, how many, where** (issue 37: a title that does not say how many cards is ambiguous). Cover the face of "You" and read the
@@ -338,11 +338,16 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 **09 Vote**
 - Pick a name. Your own name is never listed; `VoteCopy.noOne` last, a choice like any other: a name's paper and ink,
   a rope on the sigil's dark disc, a little more air over it, no hourglass. The night's ground, never the day's.
+- **A pick is not a vote**: no tick on it. Its slip slides a little out over amber, the button's paper; left alone,
+  the button beckons twice (`Beckon`), and again as this phone becomes the last to vote.
+- **Who dies** (`VoteCopy.rule` under the question, `VoteCopy.noOneRule` on No one): a phone's first two votes,
+  the whole vote long; after that a tap on the question shows them. Never at a name's cost: where they do not fit whole they are left out, the
+  question's first.
 - **A given vote**: the seal is pressed on the row at the tap;
   the server has it: the row turns dried-blood red (owner, 22 November 2026, option B).
   A change takes seal and red off the old row at once.
   Every other row stays tappable (#339): a tap asks `VoteCopy.changeTo`, which moves the seal.
-  One seal, ever: a lost vote's lifts off and its name stays lifted. Only a lost pick is `BannerCopy.notSent`.
+  One seal, ever: a lost vote's lifts off and its name stays out. Only a lost pick is `BannerCopy.notSent`.
 - Who is still to vote is rule 8's. A player who left stays tappable. At rest the
   plaque says the count, or `VoteCopy.voted` where there is none.
 - Pass: "Tap a name, then Vote for it."

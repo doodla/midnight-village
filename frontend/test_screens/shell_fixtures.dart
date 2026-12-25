@@ -655,12 +655,12 @@ Future<void> pumpTalkRail(
 // ---------------------------------------------------------------------------
 
 /// 09 as the vote opens, in a first vote: nobody picked, the rows nudge
-/// once. Game 7, Ana.
+/// once, and the two lines say who dies. Game 7, Ana.
 Future<ShellSetup> pumpVoteOpen(WidgetTester tester, {double textScale = 1}) =>
     _shell(
       tester,
       sheet.recordedMe('me_voting_unpicked'),
-      learned: Cue.values.toSet().difference({Cue.voteLock}),
+      learned: Cue.values.toSet().difference({Cue.voteLock, Cue.voteRule}),
       textScale: textScale,
     );
 
@@ -739,10 +739,11 @@ Future<void> pumpVoteRestartLocked(WidgetTester tester) => _shell(
 Future<ShellSetup> pumpVoteTenLong(
   WidgetTester tester, {
   double textScale = 1,
+  Set<Cue>? learned,
 }) => _shell(
   tester,
   sheet.tenLong(sheet.recordedMe('me_voting_unpicked')),
-  learned: Cue.values.toSet(),
+  learned: learned ?? Cue.values.toSet(),
   textScale: textScale,
 );
 
