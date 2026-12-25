@@ -200,7 +200,9 @@ class _SetupPanel extends StatelessWidget {
         ? onEdit
         : null;
     void read(RoleId role) {
-      if (!still()) unawaited(showRoleSheet(context, role));
+      if (!still()) {
+        unawaited(showRoleSheet(context, role, deck: cards));
+      }
     }
 
     // The panel's own room above and below the first line is the line's: the

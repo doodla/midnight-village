@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 
 import tests.forks  # noqa: F401  (a forked server gets its own asgiref executor)
 from config.test_database import leftover_databases
+from tests.a_redis import redis_url  # noqa: F401  (a real Redis, or a skip)
 from tests.says_failures import (  # noqa: F401  (a failing test named at once)
     pytest_configure,
     pytest_runtest_logreport,

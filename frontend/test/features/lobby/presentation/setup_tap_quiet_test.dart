@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:midnight_village/design_system/copy/copy.dart';
+import 'package:midnight_village/design_system/faces/role_steps.dart';
+import 'package:midnight_village/design_system/faces/role_steps_card.dart';
 import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/models/role.dart';
 import 'package:midnight_village/design_system/primitives/chips.dart';
@@ -228,6 +230,33 @@ void main() {
     final roles = ((sent.data as Map)['settings'] as Map)['roles'] as Map;
     expect(roles['Hunter'], 1);
     expect(roles['Tanner'], 1);
+    await setup.close(tester);
+  });
+
+  testWidgets('03: a role put in is in the sheet of another card held next '
+      '(that card is not drawn again for it)', (tester) async {
+    final setup = await open(tester);
+    expect(count(tester, RoleId.tanner), 0);
+    final before = setup.lobby!['deck_cards'] as Map;
+    await tester.ensureVisible(_card(RoleId.tanner));
+    await pressLikeAFinger(tester, _card(RoleId.tanner));
+    await setup.settle(tester);
+    expect(count(tester, RoleId.tanner), 1);
+
+    await tester.ensureVisible(_card(RoleId.robber));
+    await tester.longPress(_card(RoleId.robber));
+    await setup.settle(tester);
+    final inGame = {
+      for (final name in before.keys) ?RoleId.fromServer('$name'),
+      RoleId.robber,
+    };
+    final shown = tester.widget<RoleStepsCard>(find.byType(RoleStepsCard));
+    final now = RoleSteps.sheet(
+      RoleId.robber,
+      inGame: {...inGame, RoleId.tanner},
+    );
+    expect(shown.steps, now);
+    expect(now, isNot(RoleSteps.sheet(RoleId.robber, inGame: inGame)));
     await setup.close(tester);
   });
 
