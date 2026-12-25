@@ -19,7 +19,8 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   void _invalidateTable();
   void _clearFetchFailure();
   bool _clockFromView(GameMe me);
-  ValueNotifier<int> get clockMoved;
+  void _readForClock();
+  void _tellClocks();
 
   /// A ready or a vote of this phone's is queued or out, so a count the
   /// table hears may or may not hold it yet.
@@ -42,8 +43,9 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   /// after the stage opened). A read of the same stage already out as the view
   /// came may be older: it gives way when another follows it
   /// ([LiveGameNotifier._accept]). With nothing held it is the first load. It
-  /// answers whatever a failed read was being tried again for. False: not this
-  /// phone's (another game, another player), and nothing is taken.
+  /// answers whatever a failed read was being tried again for but the clock's
+  /// ([_readForClock]). False: not this phone's (another game, another
+  /// player), and nothing is taken.
   ///
   /// No results are asked for: as the game ends the table's `game_results`,
   /// just after it, brings them; as a socket opens the beat just after it does
@@ -51,10 +53,10 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   bool _acceptView(GameMe me) {
     if (me.gameId != gameId || me.playerId != _viewer) return false;
     final current = state.value;
-    if (_clockFromView(me)) clockMoved.value++;
+    if (_clockFromView(me)) _tellClocks();
     if (current != null && me.place <= current.server.place) return true;
     _heldProgress = null;
-    _viewsApplied++;
+    _viewTaken(me, current, told: true);
     _viewsTold++;
     _clearFetchFailure();
     _set(
@@ -69,6 +71,7 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     );
     _loadedByView();
     _afterApply(me, told: true);
+    if (_loop == null) _readForClock();
     for (final lane in OutboxLane.values) {
       _next(lane);
     }
@@ -82,8 +85,13 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
   /// the end without the results: the results; at the end of a table that
   /// moved on (play again, a new deal): where it sits now. The token is only
   /// ever behind the table's events, never ahead of them, so a phone that
-  /// heard them reads nothing.
+  /// heard them reads nothing. A read of `/me/` that is out may have been
+  /// answered before that stage: the beat waits for it ([_beatAhead]) and is
+  /// weighed when it lands ([_behindBeat]).
   int? _beatAskedAt;
+
+  /// The latest stage a beat told while a read of `/me/` was out.
+  int? _beatAhead;
   bool _beatMovedAsked = false;
 
   /// The app's resume reopened the socket ([ReconnectingWebSocket.verify]).
@@ -94,7 +102,11 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     final current = state.requireValue;
     final server = current.server;
     if (at > server.place) {
-      if (_loop != null || _beatAskedAt == at) return; // a read is out
+      if (_beatAskedAt == at) return;
+      if (_loop != null) {
+        _beatAhead = math.max(at, _beatAhead ?? at);
+        return;
+      }
       _beatAskedAt = at;
       unawaited(refresh());
       return;
@@ -108,6 +120,13 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
       _beatMovedAsked = true;
       _invalidateTable();
     }
+  }
+
+  /// This phone is still behind the beat heard while a read was out, as that
+  /// read comes back: another is due.
+  bool get _behindBeat {
+    final at = _beatAhead;
+    return at != null && at > state.requireValue.server.place;
   }
 
   /// The table heard the game end: its results with it (`game_results`

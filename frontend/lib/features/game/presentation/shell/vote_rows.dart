@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/haptics.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/night/night_pick.dart';
 import '../../../../design_system/feel/phase_change.dart';
@@ -22,7 +23,8 @@ import '../../domain/game_me.dart';
 /// else [PlayerRowSize.compact] with [Space.sm], else the compact rows
 /// scrolling ([FadingScroll]). Each row's height is measured from its name at
 /// the text size (a name wraps to two lines before it is set smaller). A
-/// lifted row keeps its place in the column, so the gaps stay even.
+/// lifted row keeps its place in the column, so the gaps stay even. No one
+/// stands [overNoOne] further off: a choice, not one more friend.
 ///
 /// What room is left is shared between the rows by one rule: a row grows by
 /// at most [maxStretch] of its size's height and never past [maxRowHeight];
@@ -36,6 +38,7 @@ class VoteRows extends StatefulWidget {
     required this.seats,
     required this.pick,
     required this.sealed,
+    this.sent,
     required this.nudge,
     required this.onPick,
     this.practice = const {},
@@ -59,8 +62,12 @@ class VoteRows extends StatefulWidget {
   /// The row lifted as picked.
   final VoteChoice? pick;
 
-  /// The row the given vote is on: red, with the seal.
+  /// The row of the vote the server has: red, with the seal.
   final VoteChoice? sealed;
+
+  /// The row a vote on its way is put on: the board's one seal is there until
+  /// the answer.
+  final VoteChoice? sent;
   final bool nudge;
 
   /// A row tapped that is not [pick]. Every row stays a button.
@@ -121,23 +128,25 @@ class VoteRows extends StatefulWidget {
     ];
     for (final (name, room) in names) {
       measured++;
-      final painter = TextPainter(
-        text: TextSpan(text: name, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: scaler,
+      final set = SetWords(
+        TextSpan(text: name, style: style),
+        direction: TextDirection.ltr,
+        scaler: scaler,
         maxLines: 2,
-      )..layout(maxWidth: math.max(1, room));
-      final content = math.max(size.token.size, painter.height);
-      painter.dispose();
+      ).sizeIn(math.max(1, room));
+      final content = math.max(size.token.size, set.height);
       total += math.max(size.height + stretch, content + 2 * Space.xxs) + _lift;
     }
-    return total + (gap - _lift) * math.max(0, names.length - 1);
+    return total + (gap - _lift) * math.max(0, names.length - 1) + overNoOne;
   }
 
   /// The room each row keeps above it for the lift, lifted or not, so the
   /// gaps between the papers stay even; it is taken out of the gap, so the
   /// papers are still [sizes]' gap apart.
   static const _lift = Space.xs;
+
+  /// The air above No one, over the gap between two players.
+  static const overNoOne = Space.sm;
 
   /// The most a row grows to fill the room, as a share of its own size's
   /// height.
@@ -286,6 +295,7 @@ class _VoteRowsState extends State<VoteRows> {
     final choice = seat == null ? VoteChoice.noOne : VoteChoice.player(seat.id);
     final picked = choice == widget.pick;
     final sealed = choice == widget.sealed;
+    final stamped = choice == (widget.sent ?? widget.sealed);
     // The picked slip stays a button (it reads as selected); a tap on it
     // changes nothing. A tick each time the pick moves; none for a tap the
     // phone declines.
@@ -301,6 +311,7 @@ class _VoteRowsState extends State<VoteRows> {
             stretch: stretch,
             picked: picked,
             sealed: sealed,
+            stamped: stamped,
             onTap: onTap,
           )
         : VoteSlip(
@@ -312,12 +323,15 @@ class _VoteRowsState extends State<VoteRows> {
             state: widget.states[seat.id] ?? TagState.plain,
             picked: picked,
             sealed: sealed,
+            stamped: stamped,
             onTap: onTap,
           );
     // The room a lift needs sits above every row (lifted or not), so the
     // gaps stay even and a pick rises into it ([PlayerRow] moves the paper).
     return Padding(
-      padding: const EdgeInsets.only(top: VoteRows._lift),
+      padding: EdgeInsets.only(
+        top: VoteRows._lift + (seat == null ? VoteRows.overNoOne : 0),
+      ),
       child: ChangePart(name: ScreenPart.row(index), child: row),
     );
   }

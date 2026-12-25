@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/feel/phase_change.dart';
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/layout/space.dart';
 import '../../../../design_system/models/role.dart';
 import '../../../../design_system/night/night_story.dart';
@@ -107,7 +108,9 @@ class SquareBoard extends StatelessWidget {
                       portraitWidth: plan.portrait,
                       nameOnly: plan.nameOnly,
                       stripHeight: plan.strip,
-                      onOpen: () => unawaited(openRole(context, pile.role)),
+                      onOpen: () => unawaited(
+                        openRole(context, pile.role, inGame: deck.keys.toSet()),
+                      ),
                     ),
                   ),
               ],
@@ -163,22 +166,26 @@ class SquareBoard extends StatelessWidget {
     return plan.nameOnly ? double.infinity : plan.used;
   }
 
-  /// A role's sheet (03b), from a tap or a hold on its pile.
-  static Future<void> openRole(BuildContext context, RoleId role) =>
-      showSkinSheet<void>(
-        context,
-        builder: (sheet) => SheetScaffold(
-          actions: [
-            const Spacer(),
-            PrimaryButton(
-              label: RoleSheetCopy.close,
-              onPressed: () => Navigator.of(sheet).pop(),
-              size: ButtonSize.compact,
-            ),
-          ],
-          child: RoleSheetBody(role),
+  /// A role's sheet (03b), from a tap or a hold on its pile, in a game with
+  /// the roles [inGame].
+  static Future<void> openRole(
+    BuildContext context,
+    RoleId role, {
+    required Set<RoleId> inGame,
+  }) => showSkinSheet<void>(
+    context,
+    builder: (sheet) => SheetScaffold.sized(
+      actions: [
+        const Spacer(),
+        PrimaryButton(
+          label: RoleSheetCopy.close,
+          onPressed: () => Navigator.of(sheet).pop(),
+          size: ButtonSize.compact,
         ),
-      );
+      ],
+      builder: (room) => RoleSheetBody(role, inGame: inGame, room: room),
+    ),
+  );
 }
 
 /// How the square is set out in its room: the deck's rows, its portraits'
@@ -230,7 +237,6 @@ class _Plan {
     bool shortest = false,
   }) {
     final type = context.skin.typography;
-    final scaler = MediaQuery.textScalerOf(context);
     final width = room.width - 2 * Space.sm;
     final parts = context.skin.parts;
     // [list] in [count] rows, as even as they go (the first longer).
@@ -250,17 +256,11 @@ class _Plan {
         piles.length < 2 || grid.every((row) => row.length > 1);
 
     final columns = piles.length > SquareMetrics.fewRoles ? 4 : 3;
-    final stripLine = (TextPainter(
-      text: TextSpan(text: 'Ag', style: type.tag),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout());
+    final stripLine = SetWords.of(context, 'Ag', type.tag);
     final strip = math.max(
       BoardCard.defaultStripHeight,
       stripLine.height + Space.hairline,
     );
-    stripLine.dispose();
     final labels = {
       for (final pile in piles)
         pile.label: DeckPile.labelWidth(context, pile.label),

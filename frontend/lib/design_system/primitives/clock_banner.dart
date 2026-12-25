@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/phase_change.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/ground.dart';
@@ -11,10 +12,10 @@ import '../skin/ground_scope.dart';
 import '../skin/skin.dart';
 import '../skin/skin_type.dart';
 import 'countdown.dart';
-import 'fit_line.dart';
 import 'clock_candle.dart';
 import 'paper_banner.dart';
 import 'screen_lantern.dart';
+import 'title_words.dart';
 
 // A clock is handed what it counts; the seconds stay inside it.
 export 'clock_candle.dart' show ClockCandle, ClockCandlePart;
@@ -38,21 +39,27 @@ export 'countdown.dart' show Countdown, StageShare;
 /// a stub never move the title, the number or the banner.
 ///
 /// Nothing is drawn that is not known: with no deadline (null [countdown],
-/// an untimed stage, a wait) there is no number and no candle; with no share
-/// of the stage there is no candle.
+/// an untimed stage, a wait), or while the server's time is not known
+/// ([Countdown.until]), there is no number and no candle; with no share of
+/// the stage there is no candle.
 class ClockBanner extends StatelessWidget {
   const ClockBanner({
     super.key,
     required this.title,
     required this.countdown,
+    this.titleHeard = false,
     this.semanticLabel,
   });
 
-  /// The screen's headline.
+  /// The screen's headline; a new one fades in where the old one was
+  /// ([TitleWords]).
   final String title;
 
   /// What it counts down ([ClockTick] reads it, nothing else).
   final Countdown? countdown;
+
+  /// A screen reader says the title as it comes, unasked.
+  final bool titleHeard;
 
   /// Read out instead of the number.
   final String? semanticLabel;
@@ -182,17 +189,11 @@ class ClockBanner extends StatelessWidget {
             spacing: Space.md,
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FitWords(
-                      title,
-                      maxLines: titleLines,
-                      noWidow: true,
-                      style: type.screenTitle.copyWith(color: ink),
-                    ),
-                  ),
+                child: TitleWords(
+                  title,
+                  heard: titleHeard,
+                  maxLines: titleLines,
+                  style: type.screenTitle.copyWith(color: ink),
                 ),
               ),
               SizedBox(
@@ -248,17 +249,13 @@ class ClockBanner extends StatelessWidget {
   /// Where the number's baseline lies in its line [height] high: the candle
   /// stands on it.
   static double baseline(TextStyle number, double height) {
-    final painter = TextPainter(
-      text: TextSpan(text: format(widest), style: number),
-      textDirection: TextDirection.ltr,
-      textScaler: TextScaler.noScaling,
-      maxLines: 1,
-    )..layout();
-    final at =
-        (height - painter.height) / 2 +
-        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    painter.dispose();
-    return at;
+    final set = SetWords.line(
+      format(widest),
+      number,
+      direction: TextDirection.ltr,
+      scaler: TextScaler.noScaling,
+    );
+    return (height - set.height) / 2 + set.baseline;
   }
 }
 
@@ -305,17 +302,13 @@ class ClockFigure extends StatelessWidget {
   }
 
   /// The figure's natural width, measured as it is drawn.
-  static double width(String text, TextStyle style, TextScaler scaler) {
-    final painter = TextPainter(
-      text: TextSpan(style: style, children: [span(text, style)]),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  static double width(String text, TextStyle style, TextScaler scaler) =>
+      SetWords(
+        TextSpan(style: style, children: [span(text, style)]),
+        direction: TextDirection.ltr,
+        scaler: scaler,
+        maxLines: 1,
+      ).width;
 
   @override
   Widget build(BuildContext context) {

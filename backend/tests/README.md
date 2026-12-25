@@ -27,8 +27,8 @@ pass only). What each suite plays is in its module's docstring.
   from it (`backend/tests/seeded_deals.py`). pytest-timeout stops a test that hangs and prints
   every thread's stack (`timeout` in `pyproject.toml`). A query cut off by it keeps running
   on the database until it ends; a run's own database is dropped by the next run.
-  A process a test forks (the socket leg's Daphne server) gets a fresh asgiref executor
-  (`backend/tests/forks.py`): the shuffle found the inherited one hangs every socket.
+  A forked process gets a fresh asgiref executor (`backend/tests/forks.py`); no test leaves a
+  connection open on its thread (`backend/tests/shared_thread.py`).
 
 ## Side effects after commit, and timers
 
@@ -56,7 +56,7 @@ calls them inside pytest's transaction uses `django_capture_on_commit_callbacks(
   review its diff as you would a sample's. With a player gone past the grace period (the hand
   tagged `(one gone)`) a read or a beat costs exactly what it costs with everyone here. `just server-timing` prints the table.
 - `backend/tests/perf/test_header_hides_play.py`: the live `Server-Timing` header does not vary
-  with what the caller cannot see.
+  with what the caller cannot see, nor does `Server-Now` with how long the work took.
 - `backend/tests/privacy/test_two_deals.py` (a guard): two seeded games differing only in what
   the viewer (seat 1) must not know tell it the same bytes; its cases are main's, kept as they
   were. `backend/tests/privacy/test_two_deals_viewers.py` (a guard) adds to it: the viewers are

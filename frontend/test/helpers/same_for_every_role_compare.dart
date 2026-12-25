@@ -270,14 +270,19 @@ extension on SameForEveryRole {
     return out;
   }
 
-  /// Every tappable part a kept hold names is there.
-  void _expectHoldsKept(List<_Target> targets) {
-    for (final kind in noHold.keys) {
-      if (!targets.any((t) => t.keptBy == kind)) {
-        fail(
-          '$what: the kept hold on $kind matches no tappable part: take it '
-          'off',
-        );
+  /// Every tappable part a kept hold or tap names is there.
+  void _expectKept(List<_Target> targets) {
+    for (final (gesture, kinds) in [
+      ('hold', noHold.keys),
+      ('tap', noTap.keys),
+    ]) {
+      for (final kind in kinds) {
+        if (!targets.any((t) => t.within.contains(kind))) {
+          fail(
+            '$what: the kept $gesture on $kind matches no tappable part: '
+            'take it off',
+          );
+        }
       }
     }
   }

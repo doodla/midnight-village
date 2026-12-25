@@ -55,7 +55,7 @@ Doppelganger phase, still in Wave 1. This happens before any other role wakes.
 
 Werewolves, Minion, and Masons wake in this wave.
 **No cards are moved or swapped.** Players only gain information about who shares their team.
-Since no state changes occur, the ordering within Wave 2 is mechanically irrelevant — the narrator calls them in the order shown for thematic consistency only.
+With no state change, their order does not matter.
 
 - **Werewolves** see each other (lone Werewolf may peek one center card)
 - **Minion** sees all Werewolves (Werewolves don't see Minion)
@@ -67,7 +67,7 @@ If the Doppelganger copied a Wave 2 role, she participates in the relevant call:
 
 ### Wave 3 — State-Changing Actions (Strict Sequential Order)
 
-This is the critical wave. Actions here **modify game state** (swap cards). The order within Wave 3 is **strict and canonical**:
+Actions here **modify game state** (swap cards). The order within Wave 3 is **strict and canonical**:
 
 ```
 Seer → Robber → Troublemaker → Drunk
@@ -89,8 +89,6 @@ This means:
 - Doppelganger-as-Robber swaps in Wave 1 (real Robber in Wave 3 sees post-Doppelganger state)
 - Doppelganger-as-Troublemaker swaps in Wave 1
 - Doppelganger-as-Drunk swaps with center in Wave 1
-
-The canonical Wave 3 order for real role holders remains: `Seer → Robber → Troublemaker → Drunk`.
 
 ### Wave 4 — Final Checks
 
@@ -129,11 +127,11 @@ The official rulebook uses specific language to indicate whether each role's act
 **Note on Doppelganger follow-up optionality:** the rulebook is unclear (the base game says "do it now", Daybreak "may").
 The server gives her the copied role's: a Robber's, Seer's or Troublemaker's may be left undone, the Drunk must swap.
 
-In the digital implementation, optional actions can be submitted as a "skip" (or allowed to time out).
-Mandatory actions should be enforced — the client must submit a valid action before the timer expires.
-If a mandatory action times out, the server carries it out so the card game's rule still holds:
-the **Drunk** (and a Doppelganger who copied the Drunk) who runs out of time, or whose phone has been gone past the grace period, **still swaps**, with a center
-card the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
+In the digital implementation, a card tapped but not confirmed **counts** when the window closes, as if confirmed.
+A player times out only with no complete choice tapped: an optional action is then skipped,
+and a mandatory one the server carries out, so the card game's rule still holds:
+the **Drunk** (and a Doppelganger who copied the Drunk) who tapped no center card, phone gone or not, **still swaps**, with one
+the server picks. So does the Doppelganger's look: the server looks at a seeded other player (label `doppelganger-timeout`), then her follow-up times out as its role does.
 
 **Drunk on timeout.** The center card is chosen by a dedicated RNG seeded from the game seed, the fixed label `drunk-timeout` and the player's id
 (so it does not depend on timing or on anything else that happened, and a replay reproduces it).
@@ -151,10 +149,10 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 
 - Each wave has a configurable timer (default: ~7–10 seconds per role)
 - Players without actions during a wave see a "waiting" screen
-- If a player does not submit an action before the timer expires, their action is **skipped** (logged as `"skip"`, no state change), except the Drunk, whose
-  swap the server makes (see Action Optionality)
-- The server progresses to the next wave automatically when the timer expires or all expected actions are received
-- The Doppelganger may need extra time since they must peek first and then potentially perform a follow-up action
+- When the window closes, tapped cards count unconfirmed; a player with no complete choice tapped is **skipped** (logged as `"skip"`, no
+  state change), except the Drunk, whose swap the server makes (see Action Optionality)
+- The server moves on when all expected actions are received or the timer expires; the app's window 2 then stays open
+  for the table's extra night time (0 to 60 s, default 10) while someone still has a choice; the Doppelganger's never
 - A player learns their result the moment they choose when nothing that resolves before them in the window can change it
   (product owner, 25 November 2026: it shows when the player selects): the Seer (first of the movers' group, and nothing
   before her moves a card), the Robber (only the Seer, who moves nothing, is before her), the Troublemaker and the Drunk (they learn
@@ -167,7 +165,7 @@ In the physical game, the narrator counts to approximately 10 after each role ca
 1. **Wave 1 and Wave 2 do not mutate card positions** (except Doppelganger copying a Wave 3 role, which does mutate)
 2. **Wave 3 mutations are sequential** — each action sees the result of all prior actions
 3. **Wave 4 does not mutate card positions** — peek only
-4. **All mutations are logged** — every action (including skips) is recorded for audit/replay
+4. **All mutations are logged** — every action, skips too
 5. **State is immutable** — each action produces a new state object; the previous state is preserved
 
 ## Interaction Examples

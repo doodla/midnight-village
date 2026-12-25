@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../../design_system/layout/set_words.dart';
 import '../../../../design_system/primitives/pending.dart' show RequestFailure;
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/layout/space.dart';
@@ -186,12 +187,12 @@ class EndFootBand extends StatelessWidget {
     );
   }
 
-  /// "What happened" and the middle cards, who starts the next game on its
-  /// slip, then the buttons. "What happened" stands at the left of the cards
-  /// when it fits there (on two lines if that makes it fit), else under them;
-  /// there, on a low phone ([EndMetrics.lowPhone]), the slip stands beside it.
+  /// "What happened" left of the middle cards when it fits there (on two lines
+  /// if that makes it fit), else under them; who starts the next game on its
+  /// slip, beside it on a low phone ([EndMetrics.lowPhone]); then the buttons.
   Widget _rows(BuildContext context, double width, double between) {
     final cards = _MiddleCards(roles: centre);
+    final fitted = FittedBox(fit: BoxFit.scaleDown, child: cards);
     // While the night plays the same scrap leads back to the result: as wide
     // as the wider of its two labels, so nothing beside it moves.
     double wide(String day) => math.max(
@@ -225,7 +226,7 @@ class EndFootBand extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (beside != null) ...[scrap(beside), const Spacer()],
-              cards,
+              Flexible(flex: beside == null ? 1 : 0, child: fitted),
             ],
           ),
         ),
@@ -379,17 +380,8 @@ class _MarkedAgain extends StatelessWidget {
   }
 }
 
-double _textWidth(BuildContext context, String text, TextStyle style) {
-  final p = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final w = p.width;
-  p.dispose();
-  return w;
-}
+double _textWidth(BuildContext context, String text, TextStyle style) =>
+    SetWords.of(context, text, style).width;
 
 /// The three cards nobody held, face up, side by side and level; past the
 /// width they have, they wrap to a second row, right-aligned.

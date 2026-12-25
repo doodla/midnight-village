@@ -84,10 +84,8 @@ class RevertRelease(unittest.TestCase):
         self.assertEqual(
             (self.root / "backend/apps/core/views.py").read_text(), "v = 1\n"
         )
-        self.assertIn(
-            'fix(revert): undo 90, "feat(x): change 90 (#90)"',
-            self.git("log", "-1", "--format=%s"),
-        )
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "fix(revert): undo #90")
+        self.assertIn("feat(x): change 90 (#90)", self.git("log", "-1", "--format=%b"))
         self.assertIn("the server redeploys", said)
         self.assertIn("added no migration", said)
         self.assertIn("not crossed", said)
@@ -105,6 +103,8 @@ class RevertRelease(unittest.TestCase):
         self.assertEqual(
             self.git("rev-parse", "--abbrev-ref", "HEAD"), "revert-92-91-90"
         )
+        subject = self.git("log", "-1", "--format=%s")
+        self.assertEqual(subject, "fix(revert): undo #92, #91, #90")
         self.assertEqual(self.git("rev-parse", "HEAD^{tree}"), before)
         self.assertEqual(
             self.git("rev-parse", "HEAD~1"), self.git("rev-parse", "origin/main")

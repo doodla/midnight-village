@@ -1,7 +1,9 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/core/audio/audio_backend.dart';
+import 'package:midnight_village/core/audio/sound_engine.dart';
 import 'package:midnight_village/core/audio/sound_set.dart';
+import 'package:midnight_village/design_system/feel/sounds.dart';
 
 import 'engine_fixture.dart';
 import 'fake_audio_backend.dart';
@@ -36,6 +38,46 @@ void main() {
       backend.clock = 7.3 + lead + crossfade + 0.01;
       expect(engine.voices, 1, reason: 'the old variant is stopped');
       expect(backend.soundingLoops(), [night]);
+    });
+  });
+
+  test('one file in three tones: the night and the dawn fetch and decode '
+      'nothing, each comes in its own time and stays in phase', () {
+    fakeAsync((async) {
+      const sinks = Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4));
+      const light = Tone(leave: Duration(seconds: 3));
+      final backend = FakeAudioBackend(lengths: {tableFile: 60});
+      final (engine, _) = started(
+        backend,
+        sounds: const SoundSet(
+          theme: {
+            ThemeVariant.table: SoundFile([tableFile]),
+            ThemeVariant.night: SoundFile([tableFile], tone: sinks),
+            ThemeVariant.dawn: SoundFile([tableFile], tone: light),
+          },
+        ),
+      );
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final asked = (backend.fetches.length, backend.decodes.length);
+      final table = backend.loops.single;
+
+      backend.clock = 10;
+      engine.theme(ThemeVariant.night);
+      final night = backend.loops.last;
+      expect(night.tone, sinks);
+      expect((night.fadeIn, table.fadeLength), (4, 4));
+      expect(night.offset, closeTo(10 + lead - table.at, 1e-9));
+
+      backend.clock = 30;
+      engine.theme(ThemeVariant.dawn);
+      expect(backend.loops.last.tone, light);
+      expect(night.fadeLength, crossfade);
+      engine.theme(null);
+      expect(backend.loops.last.fadeLength, 3);
+      async.flushMicrotasks();
+      expect((backend.fetches.length, backend.decodes.length), asked);
     });
   });
 
@@ -86,6 +128,59 @@ void main() {
         }
       }
     }
+  });
+
+  test('the next stage while the output stands still: the last one is cut, '
+      'never heard fading when it runs again', () {
+    fakeAsync((async) {
+      final backend = FakeAudioBackend();
+      final (engine, _) = started(backend);
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      backend.advance(3);
+      final table = backend.loops.single;
+      backend.interrupt();
+      engine.theme(ThemeVariant.night);
+      async.flushMicrotasks();
+      expect(table.fadeLength, 0);
+      backend.touch();
+      async.flushMicrotasks();
+      backend.advance(1);
+      expect(backend.soundingLoops().map((l) => l.variant), [
+        ThemeVariant.night,
+      ]);
+    });
+  });
+
+  test('a heart: strokes in pairs, ever closer and stronger, within its '
+      'length', () {
+    const pulse = Pulse(
+      length: Duration(seconds: 13),
+      slow: 0.9,
+      quickest: 0.4,
+    );
+    final strokes = pulse.strokes().toList();
+    final beats = [for (var i = 0; i < strokes.length; i += 2) strokes[i]];
+    expect(beats.first.at, 0);
+    for (var i = 1; i < beats.length - 1; i++) {
+      expect(
+        beats[i + 1].at - beats[i].at,
+        lessThan(beats[i].at - beats[i - 1].at),
+      );
+      expect(beats[i].strength, greaterThan(beats[i - 1].strength));
+    }
+    for (var i = 0; i < strokes.length; i += 2) {
+      expect(strokes[i + 1].at, greaterThan(strokes[i].at));
+      expect(strokes[i + 1].strength, lessThan(strokes[i].strength));
+    }
+    expect(beats.last.at, inExclusiveRange(12, 13));
+    expect(beats.last.strength, inInclusiveRange(0.9, 1));
+    // Joined late, it is the same beat from there on.
+    final late = pulse.strokes(into: 9).toList();
+    expect(late, hasLength(strokes.where((s) => s.at >= 9).length));
+    expect(late.last.at, closeTo(strokes.last.at - 9, 1e-9));
+    expect(late.last.strength, strokes.last.strength);
   });
 
   test('asking for the variant already playing does nothing', () {
@@ -374,7 +469,7 @@ void main() {
     },
   );
 
-  test('no theme fades the music out and the next one starts afresh', () {
+  test('no theme fades the music out', () {
     fakeAsync((async) {
       final backend = FakeAudioBackend();
       final (engine, _) = started(backend);
@@ -388,10 +483,77 @@ void main() {
         SoundTiming.seconds(SoundTiming.themeOut),
       );
       expect(engine.playing, isNull);
-      backend.clock = 20;
-      engine.theme(ThemeVariant.night);
+    });
+  });
+
+  test('the tune goes on while nobody plays it: the next game does not open '
+      'with the same bars, and a phone that comes then is at the same place '
+      'as one that played all along', () {
+    fakeAsync((async) {
+      // Phones opened at other moments: each has an audio clock of its own.
+      (FakeAudioBackend, SoundEngine) phone() {
+        final backend = FakeAudioBackend(lengths: {tableFile: 100});
+        final (engine, _) = started(backend);
+        backend.tap();
+        return (backend, engine);
+      }
+
+      void at(FakeAudioBackend backend, double time, {required double opened}) {
+        backend
+          ..wallClock = time
+          ..clock = time - opened;
+      }
+
+      const noon = 1798170800.0;
+      final (host, hosts) = phone();
+      at(host, noon + 7, opened: noon);
+      hosts.theme(ThemeVariant.table);
       async.flushMicrotasks();
-      expect(backend.loops.last.offset, 0);
+      final first = host.loops.single;
+      hosts.theme(null);
+      at(host, noon + 340, opened: noon);
+      hosts.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final second = host.loops.last;
+      expect(first.offset, closeTo(7, 1e-6));
+      expect(second.offset, closeTo(40, 1e-6));
+
+      // Half a minute on, another phone takes the tune up.
+      final (late, lates) = phone();
+      at(late, noon + 370, opened: noon + 365);
+      lates.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final there = second.offset + 370 + lead - second.at;
+      expect(late.loops.single.offset, closeTo(there % 100, 1e-6));
+    });
+  });
+
+  test('at today\'s clock the game\'s own file starts inside its loop, and a '
+      'switch stays in phase; a heart opens on the first beat', () {
+    fakeAsync((async) {
+      final file = Sounds.catalogue.theme[ThemeVariant.table]!;
+      final path = file.paths.first;
+      final loop = file.loop!;
+      final span = loop.end - loop.start;
+      final backend = FakeAudioBackend(lengths: {path: loop.end + 0.1})
+        ..wallClock = 1798170862.69;
+      final (engine, _) = started(backend, sounds: Sounds.catalogue);
+      backend.tap();
+      engine.theme(ThemeVariant.table);
+      async.flushMicrotasks();
+      final table = backend.loops.single;
+      expect(table.offset, inInclusiveRange(loop.start, loop.end));
+      backend.clock = 50;
+      engine.theme(ThemeVariant.night);
+      final night = backend.loops.last;
+      expect(
+        (night.offset - table.offset) % span,
+        closeTo(night.at - table.at, 1e-5),
+      );
+      engine
+        ..theme(null)
+        ..theme(ThemeVariant.heart);
+      expect(backend.loops.last.offset, loop.start);
     });
   });
 

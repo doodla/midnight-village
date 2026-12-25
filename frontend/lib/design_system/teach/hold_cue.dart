@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../copy/copy.dart';
 import '../feel/ambient.dart';
+import '../layout/set_words.dart';
 import '../layout/space.dart';
-import '../primitives/hold_to_reveal.dart';
+import '../primitives/hold_press.dart';
 import '../skin/skin.dart';
 import '../primitives/paper_light.dart';
 import '../primitives/paper_piece.dart';
@@ -119,13 +120,8 @@ class _HoldCueState extends State<HoldCue> with SingleTickerProviderStateMixin {
         ].reduce(math.min);
         // The word at its size, set smaller to fit the ring, or left out.
         final scaler = MediaQuery.textScalerOf(context);
-        final painter = TextPainter(
-          text: TextSpan(text: CommonCopy.hold, style: cue),
-          textScaler: scaler,
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final fit = math.min(1.0, ring * HoldCue._wordShare / painter.width);
-        painter.dispose();
+        final word = SetWords.of(context, CommonCopy.hold, cue).width;
+        final fit = math.min(1.0, ring * HoldCue._wordShare / word);
         final drawn = scaler.scale(cue.fontSize!) * fit;
         final showWord = widget.word && drawn >= HoldCue.wordFloor;
         // Its own layer (`Ambient`'s): the breathing ring repaints itself,

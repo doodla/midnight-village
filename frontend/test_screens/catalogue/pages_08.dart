@@ -18,6 +18,7 @@ final _pages08 = <ScreenEntry>[
     '-held': pumpTalkHeld,
     '-held-doppelganger': pumpTalkDoppelgangerHeld,
     '-ready': pumpTalkReady,
+    '-ready-focused': pumpTalkReadyFocused,
     '-sending': _NoMain(
       _onItsWay,
       (tester) => pumpTalkTapped(tester, Sent.onItsWay),
@@ -36,6 +37,8 @@ final _pages08 = <ScreenEntry>[
     '-8-roles': pumpTalkEightRoles,
     '-9': pumpTalkNine,
     '-10-long': pumpTalkTenLong,
+    '-10-long-sounds': pumpTalkSounds,
+    '-silenced': pumpTalkSilenced,
     '-ready-three-left': pumpTalkReadyThreeLeft,
     '-you-last': pumpTalkYouLast,
     '-nine-left': pumpTalkNineLeft,
@@ -48,6 +51,20 @@ final _pages08 = <ScreenEntry>[
     '-10-all-ready': pumpTalkTenAllReady,
     '-last-gone': pumpTalkLastGone,
     '-x1.3': const _AtText(1.3, pumpTalkSeer),
+    // The night's own card over it, until it was read.
+    '-card': pumpTalkCardRobber,
+    '-card-x1.6': const _AtText(1.6, pumpTalkCardRobber),
+    '-card-carried': pumpTalkCardCarried,
+    '-card-carried-x1.6': const _AtText(1.6, pumpTalkCardCarried),
+    '-card-still': pumpTalkCardRobberStill,
+    '-card-drunk': pumpTalkCardDrunk,
+    '-card-insomniac': pumpTalkCardInsomniac,
+    '-card-minion': pumpTalkCardMinion,
+    '-card-doppelganger-seer': pumpTalkCardDoppelgangerSeer,
+    '-card-doppelganger-seer-x1.6': const _AtText(
+      1.6,
+      pumpTalkCardDoppelgangerSeer,
+    ),
   }),
   // The night order's rail for decks of 0, 1, 5 and 9 roles that wake, at
   // rest and with My night held.

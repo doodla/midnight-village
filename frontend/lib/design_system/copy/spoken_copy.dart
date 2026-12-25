@@ -9,6 +9,12 @@ abstract final class SpokenCopy {
   /// answer.
   static const working = Words._('Working');
 
+  /// Ready, pressed down (04, 08), before the count it carries.
+  static const isPressed = Words._('Pressed');
+  static const pressedWith = Template('Pressed, {count}');
+  static Words pressed(String? count) =>
+      count == null ? isPressed : pressedWith.fill({'count': count});
+
   /// A button that says "Try again": what it tries, in its own words ("Try
   /// again, vote for Cleo").
   static const tryAgain = Template('Try again, {action}');
@@ -20,6 +26,9 @@ abstract final class SpokenCopy {
   /// hourglass, said.
   static const stillToGo = Words._('Still to go');
 
+  /// The hourglass in the button's place on 06, while the Doppelganger looks.
+  static const wait = Words._('Wait');
+
   /// After the name on the row your vote is given to (09).
   static const yourVote = Words._('Your vote');
 
@@ -28,6 +37,17 @@ abstract final class SpokenCopy {
 
   /// The sound switch (02), read out with on or off.
   static const sound = Words._('Sound');
+
+  /// The horn that opens the soundboard (08), and its pictures.
+  static const sounds = Words._('Sounds');
+  static const gasp = Words._('Gasp');
+  static const boo = Words._('Boo');
+  static const crickets = Words._('Crickets');
+  static const drum = Words._('Drum roll');
+  static const cat = Words._('Cat');
+  static const clock = Words._('Clock tower');
+  static const door = Words._('Creaking door');
+  static const howl = Words._('Howl');
 
   /// 03's steppers' glyphs and the grid card's minus.
   static const lower = Words._('Lower');

@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../layout/set_words.dart';
 import '../layout/space.dart';
 import '../skin/dress.dart';
 import '../skin/end_art.dart';
 import '../skin/skin.dart';
+import 'asked_again.dart';
 import 'paper_grain.dart';
 import 'screen_lantern.dart';
 
@@ -35,18 +37,23 @@ class SlicedArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image(
-      image: imageOf(context.skin, art),
-      // Flutter reads a slice in the picture's logical pixels (its pixels over
-      // the scale), so the ends stay `pixelsPerPoint` pixels to the point.
-      centerSlice: art.inPoints(slice),
-      width: size?.width,
-      height: size?.height,
-      fit: BoxFit.fill,
-      filterQuality: FilterQuality.medium,
-      excludeFromSemantics: true,
-      gaplessPlayback: true,
-      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+    return AskedAgain(
+      context.skin.art.end.piece(art.piece).path,
+      builder: (key, lost) => Image(
+        key: key,
+        image: imageOf(context.skin, art),
+        // Flutter reads a slice in the picture's logical pixels (its pixels over
+        // the scale), so the ends stay `pixelsPerPoint` pixels to the point.
+        centerSlice: art.inPoints(slice),
+        width: size?.width,
+        height: size?.height,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stack) =>
+            SizedBox.shrink(child: lost(context, error, stack)),
+      ),
     );
   }
 }
@@ -120,13 +127,11 @@ class BannerSlice extends StatelessWidget {
   ) {
     // A line's height at the headline's own size; the words are drawn at
     // [BannerFit.factor] times it.
-    final p = TextPainter(
-      text: TextSpan(style: style),
-      textDirection: direction,
-      textScaler: TextScaler.noScaling,
-    );
-    final line = p.preferredLineHeight;
-    p.dispose();
+    final line = SetWords(
+      TextSpan(style: style),
+      direction: direction,
+      scaler: TextScaler.noScaling,
+    ).lineHeight;
     final paper = height - 2 * line;
     return math.max(height, set.lines.length * line * set.factor + paper);
   }
@@ -137,16 +142,11 @@ class BannerSlice extends StatelessWidget {
   static double leastTop(BuildContext context, String words) {
     final style = context.skin.typography.screenTitle;
     final scaler = MediaQuery.textScalerOf(context);
-    double lineAt(TextScaler at) {
-      final p = TextPainter(
-        text: TextSpan(style: style),
-        textDirection: Directionality.of(context),
-        textScaler: at,
-      );
-      final line = p.preferredLineHeight;
-      p.dispose();
-      return line;
-    }
+    double lineAt(TextScaler at) => SetWords(
+      TextSpan(style: style),
+      direction: Directionality.of(context),
+      scaler: at,
+    ).lineHeight;
 
     // The paper above the first line: the art's, above two lines at the
     // headline's own size; more lines or larger text stretch the middle by
@@ -172,25 +172,40 @@ class BannerSlice extends StatelessWidget {
     required TextDirection direction,
     required double scale,
     List<String>? given,
+  }) =>
+      SetWords.line(
+        [...forms, ...?given].join('\n'),
+        style,
+        direction: direction,
+        scaler: TextScaler.noScaling,
+      ).ask(
+        (#banner, forms.length, given?.length, minLines, room, scale),
+        (_) => _fit(
+          forms: [
+            for (final form in forms) _Sentence.of(form, style, direction),
+          ],
+          minLines: minLines,
+          room: room,
+          scale: scale,
+          given: given,
+          width: (line) => _alone(line, style, direction).width,
+        ),
+      );
+
+  static SetWords _alone(String line, TextStyle style, TextDirection at) =>
+      SetWords.line(line, style, direction: at, scaler: TextScaler.noScaling);
+
+  static BannerFit _fit({
+    required List<_Sentence> forms,
+    required int minLines,
+    required double room,
+    required double scale,
+    required List<String>? given,
+    required double Function(String line) width,
   }) {
-    final widths = <String, double>{};
-    double width(String text) => widths.putIfAbsent(text, () {
-      final p = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: direction,
-        textScaler: TextScaler.noScaling,
-        maxLines: 1,
-      )..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    });
-    List<String> wordsOf(String form) =>
-        form.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final widest = [
-      for (final form in forms)
-        for (final word in wordsOf(form)) width(word),
-    ].fold(0.0, math.max);
+    final widest = forms
+        .map((form) => form.widestWord(room / scale))
+        .fold(0.0, math.max);
     // A word wider than the room stops the text growing, never below 24.
     var factor = scale;
     if (widest * scale > room) factor = math.max(1.0, room / widest);
@@ -201,10 +216,9 @@ class BannerSlice extends StatelessWidget {
     }
     List<String>? lastTry;
     for (final form in forms) {
-      final words = wordsOf(form);
       for (var n = math.min(minLines, mostLines); n <= mostLines; n++) {
-        if (n > words.length) break;
-        final lines = _balanced(words, n, drawn);
+        if (n > form.words.length) break;
+        final lines = form.balanced(n, factor);
         lastTry = lines;
         if (lines.every((l) => drawn(l) <= room)) {
           return BannerFit(lines, factor, scale);
@@ -215,57 +229,21 @@ class BannerSlice extends StatelessWidget {
     // as the headline's own size (a sentence of long names at large text).
     for (var f = factor - _shrinkStep; f >= 1 - 1e-9; f -= _shrinkStep) {
       for (final form in forms) {
-        final words = wordsOf(form);
         for (var n = math.min(minLines, mostLines); n <= mostLines; n++) {
-          if (n > words.length) break;
-          final lines = _balanced(words, n, (l) => width(l) * f);
+          if (n > form.words.length) break;
+          final lines = form.balanced(n, f);
           if (lines.every((l) => width(l) * f <= room)) {
             return BannerFit(lines, f, scale);
           }
         }
       }
     }
-    return BannerFit(lastTry ?? [forms.last], factor, scale);
+    return BannerFit(lastTry ?? [forms.last.text], factor, scale);
   }
 
   /// How much smaller a sentence is set at a time when three lines will not
   /// take it.
   static const _shrinkStep = 0.05;
-
-  /// [words] in [n] lines whose widest is the narrowest possible.
-  static List<String> _balanced(
-    List<String> words,
-    int n,
-    double Function(String) width,
-  ) {
-    String join(int from, int to) => words.sublist(from, to).join(' ');
-    List<String>? best;
-    var bestWidth = double.infinity;
-    void tryCuts(List<int> cuts) {
-      final all = [0, ...cuts, words.length];
-      final lines = [for (var i = 0; i < n; i++) join(all[i], all[i + 1])];
-      final widest = lines.map(width).fold(0.0, math.max);
-      if (widest < bestWidth - 0.01) {
-        bestWidth = widest;
-        best = lines;
-      }
-    }
-
-    if (n == 1) {
-      tryCuts(const []);
-    } else if (n == 2) {
-      for (var i = 1; i < words.length; i++) {
-        tryCuts([i]);
-      }
-    } else {
-      for (var i = 1; i < words.length - 1; i++) {
-        for (var j = i + 1; j < words.length; j++) {
-          tryCuts([i, j]);
-        }
-      }
-    }
-    return best ?? [words.join(' ')];
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +352,105 @@ class BannerSlice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A sentence to be broken into lines: set out once, on one line, which says
+/// about how wide every stretch of its words is; only the breaks that could
+/// be the best are then measured line by line.
+class _Sentence {
+  const _Sentence._(
+    this.text,
+    this.words,
+    this._ends,
+    this._kerned,
+    this._width,
+  );
+
+  factory _Sentence.of(String text, TextStyle style, TextDirection direction) {
+    final words = text
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final joined = words.join(' ');
+    final whole = BannerSlice._alone(joined, style, direction);
+    final ends = whole.ask(#ends, (painter) {
+      painter.layout();
+      final ends = <({double left, double right})>[];
+      if (!SetWords.runsLeftToRight(painter)) return ends;
+      var at = 0;
+      for (final word in words) {
+        final left = SetWords.across(painter, 0, at);
+        at += word.length;
+        ends.add((left: left, right: SetWords.across(painter, 0, at)));
+        at++;
+      }
+      return ends;
+    });
+    return _Sentence._(
+      text,
+      words,
+      ends,
+      whole.kerned,
+      (line) => BannerSlice._alone(line, style, direction).width,
+    );
+  }
+
+  final String text;
+  final List<String> words;
+
+  /// How far along the one line each word starts and ends; empty where part
+  /// of it runs right to left, and every break is measured.
+  final List<({double left, double right})> _ends;
+  final double _kerned;
+  final double Function(String line) _width;
+
+  double _about(int from, int to) =>
+      _ends.isEmpty ? 0 : _ends[to - 1].right - _ends[from].left;
+
+  /// The width of the widest word, or 0 where every word surely fits [room].
+  double widestWord(double room) {
+    final about = [for (var i = 0; i < words.length; i++) _about(i, i + 1)];
+    final most = about.fold(0.0, math.max);
+    if (_ends.isNotEmpty && most < room - _kerned) return 0;
+    return [
+      for (final (i, word) in words.indexed)
+        if (about[i] >= most - 2 * _kerned) _width(word),
+    ].fold(0.0, math.max);
+  }
+
+  /// The words in [n] lines, at [factor] of their size, whose widest is the
+  /// narrowest possible.
+  List<String> balanced(int n, double factor) {
+    final last = words.length;
+    final breaks = [
+      if (n == 1) [0, last],
+      if (n == 2)
+        for (var i = 1; i < last; i++) [0, i, last],
+      if (n == 3)
+        for (var i = 1; i < last - 1; i++)
+          for (var j = i + 1; j < last; j++) [0, i, j, last],
+    ];
+    double widest(List<int> at, double Function(int from, int to) width) => [
+      for (var i = 0; i < n; i++) width(at[i], at[i + 1]),
+    ].fold(0.0, math.max);
+    final about = [for (final at in breaks) widest(at, _about)];
+    final least = about.fold(double.infinity, math.min);
+    String line(int from, int to) => words.sublist(from, to).join(' ');
+    List<String>? best;
+    var bestWidth = double.infinity;
+    for (final (i, at) in breaks.indexed) {
+      if (about[i] > least + _near) continue;
+      final width = widest(at, (from, to) => _width(line(from, to)) * factor);
+      if (width < bestWidth - 0.01) {
+        bestWidth = width;
+        best = [for (var i = 0; i < n; i++) line(at[i], at[i + 1])];
+      }
+    }
+    return best ?? [words.join(' ')];
+  }
+
+  /// Breaks this much wider than the best, by the one line, are not it.
+  double get _near => 2 * _kerned + 1;
 }
 
 /// How a banner's words are set: the [lines], and the text scale they are

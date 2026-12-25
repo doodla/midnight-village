@@ -34,11 +34,29 @@ final _counted = [
   for (final label in spoken) '$label',
 ];
 
+/// The lines of the role cards: their file holds nothing else.
+final _onRoleCards = _read('lib/design_system/copy/role_copy.dart').$1.toSet();
+
+/// The strings of the file at [path], as a player may read them: a line that
+/// names a role only where it is in the game ([RoleLine]) with and without it.
+(List<String>, List<String>) _read(String path) {
+  final (:strings, :interpolated) = stringsIn(path);
+  return (
+    [
+      for (final line in strings) ...{
+        '${RoleLine(line).among(null)}',
+        '${RoleLine(line).among(const {})}',
+      },
+    ],
+    interpolated,
+  );
+}
+
 void main() {
-  final read = [for (final f in _copyFiles) stringsIn(f)];
+  final read = [for (final f in _copyFiles) _read(f)];
   final copy = (
-    strings: [for (final r in read) ...r.strings],
-    interpolated: [for (final r in read) ...r.interpolated],
+    strings: [for (final r in read) ...r.$1],
+    interpolated: [for (final r in read) ...r.$2],
   );
 
   group('rule 1: how words are counted', () {
@@ -61,8 +79,6 @@ void main() {
     });
 
     test('the role text totals are the spec\'s', () {
-      // The spec's table: Werewolf 21 ... Tanner 11 (24 November 2026: the
-      // rows and "Werewolf team" added no words to any role).
       final totals = {
         for (final (role, lines) in [
           for (final s in screens['03b Role sheet']!.states.entries)
@@ -71,18 +87,18 @@ void main() {
           role: lines.fold(0, (sum, l) => sum + wordCount(l.text)),
       };
       expect(totals, {
-        'werewolf': 21,
-        'minion': 27,
-        'villager': 15,
-        'seer': 20,
-        'robber': 22,
-        'troublemaker': 20,
-        'drunk': 21,
-        'insomniac': 20,
-        'mason': 17,
-        'hunter': 21,
-        'tanner': 11,
-        'doppelganger': 21,
+        'werewolf': 48,
+        'minion': 61,
+        'villager': 42,
+        'seer': 50,
+        'robber': 56,
+        'troublemaker': 49,
+        'drunk': 54,
+        'insomniac': 42,
+        'mason': 53,
+        'hunter': 54,
+        'tanner': 42,
+        'doppelganger': 57,
       });
     });
   });
@@ -95,16 +111,22 @@ void main() {
     test('says each thing once', () {
       final seen = <String>{};
       expect([
-        for (final s in copy.strings)
-          if (!seen.add(s)) s,
+        for (final file in _copyFiles)
+          for (final s in stringsIn(file).strings)
+            if (!seen.add(s)) s,
       ], isEmpty);
     });
 
     test('every line keeps rules 6 and 9: sentences of 8 words at most, no '
-        '"!", one question, nothing banned, no gesture explained', () {
+        '"!", two questions, nothing banned, no gesture explained; only a role '
+        'card\'s sentences may be longer', () {
       expect([
         for (final line in copy.strings)
-          ...lineViolations(line, isCue: line == CommonCopy.hold),
+          ...lineViolations(
+            line,
+            isCue: line == CommonCopy.hold,
+            onRoleCard: _onRoleCards.contains(line),
+          ),
       ], isEmpty);
     });
 
@@ -116,8 +138,12 @@ void main() {
       ], isEmpty);
     });
 
-    test('the only question is "Who dies today?"', () {
-      expect(copy.strings.where((s) => s.contains('?')), [onlyQuestion]);
+    test('the only questions are the sleeper\'s, the vote\'s and the three a '
+        'role card asks', () {
+      expect(copy.strings.where((s) => s.contains('?')).toSet(), {
+        ...questions,
+        ...questionKept,
+      });
     });
   });
 
@@ -156,7 +182,14 @@ void main() {
       expect(lineViolations(BadCopy.longSentence), [
         contains('sentence of 10 words'),
       ]);
-      expect(lineViolations(BadCopy.shout), [contains('"!"')]);
+      expect(
+        lineViolations(BadCopy.longSentence, onRoleCard: true),
+        isEmpty,
+        reason: 'the one rule a role card is free of',
+      );
+      expect(lineViolations(BadCopy.shout, onRoleCard: true), [
+        contains('"!"'),
+      ]);
       expect(lineViolations(BadCopy.question), [contains('asks a question')]);
       expect(lineViolations(BadCopy.banned), [
         contains('banned "Waiting for"'),
