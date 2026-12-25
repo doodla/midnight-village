@@ -49,10 +49,15 @@ abstract final class Sounds {
   /// Each path must be in `pubspec.yaml`'s assets (`sounds_test.dart`).
   static final catalogue = SoundSet(
     theme: {
-      ThemeVariant.table: SoundFile(const [
-        'assets/sounds/n.ogg',
-        'assets/sounds/n.m4a',
-      ], loop: LoopPoints.samples(4096, 6287677, rate: 48000)),
+      ThemeVariant.table: _tune(Tone.open),
+      // Its low strings, far off; it sinks as the light goes. Under 800 Hz, not
+      // lower: a phone's speaker gives nothing below 350.
+      ThemeVariant.night: _tune(
+        const Tone(lowPass: 800, level: 0.7, turn: Duration(seconds: 4)),
+      ),
+      ThemeVariant.dawn: _tune(
+        const Tone(level: 0.63, leave: Duration(seconds: 3)),
+      ),
     },
     board: {
       for (final sound in board)
@@ -61,6 +66,16 @@ abstract final class Sounds {
           'assets/sounds/board/${sound.name}.m4a',
         ]),
     },
+  );
+
+  /// How long the tune stays once the talk has begun, before it leaves.
+  static const dawn = Duration(seconds: 6);
+
+  /// The one tune, for every stage.
+  static SoundFile _tune(Tone tone) => SoundFile(
+    const ['assets/sounds/n.ogg', 'assets/sounds/n.m4a'],
+    loop: LoopPoints.samples(4096, 6287677, rate: 48000),
+    tone: tone,
   );
 
   /// Muted, the volume and where this phone plays, remembered on this device.
@@ -120,7 +135,7 @@ abstract final class Sounds {
       _engine = engine;
       engine
         ..start()
-        ..theme(_wanted);
+        ..theme(_tuneHere);
       if (watchLifecycle) {
         _lifecycle = AppLifecycleListener(
           onHide: () => engine.visible(false),
@@ -188,9 +203,14 @@ abstract final class Sounds {
   @visibleForTesting
   static ThemeVariant? get wanted => _wanted;
 
+  /// The piece this phone plays: none where it does not play the tune, though
+  /// its soundboard sounds.
+  static ThemeVariant? get _tuneHere =>
+      settings.value.soundsAt(_table) ? _wanted : null;
+
   static void _theme(ThemeVariant? variant) {
     _wanted = variant;
-    _engineDo('theme $variant', (engine) => engine.theme(variant));
+    _engineDo('theme $variant', (engine) => engine.theme(_tuneHere));
   }
 
   /// This phone opened [table]: it is the one that plays there (unless it was
@@ -215,6 +235,7 @@ abstract final class Sounds {
       'settings',
       (engine) => engine
         ..setMuted(_mutedAt(level))
+        ..theme(_tuneHere)
         ..setVolume(level.volume),
     );
   }
@@ -254,6 +275,9 @@ final class ThemeDriver {
   void set(ThemeVariant? variant) {
     if (_drives) Sounds._theme(variant);
   }
+
+  /// The piece this phone sounds now, if any.
+  ThemeVariant? get playing => _drives ? Sounds._engine?.playing : null;
 
   /// A moment at rest: what [set] asked for may be opened, fetched and
   /// decoded now. False while it still waits for the page's first touch.

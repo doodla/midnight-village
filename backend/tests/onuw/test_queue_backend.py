@@ -106,7 +106,7 @@ class TestANightWindowOnTheQueue:
         n.start()
 
         ((payload, delay),) = queue.for_key(key_of(n, "wave:2"))
-        assert delay == 30
+        assert delay == 40  # the shown 30 s and the extra night time
         assert set(payload) == {"key", "token"}
         assert (
             ScheduledTimer.objects.get(key=key_of(n, "wave:2")).token
@@ -127,7 +127,7 @@ class TestANightWindowOnTheQueue:
         again = queue.for_key(key)
         assert len(again) == 2
         assert again[1][0] == again[0][0]  # same key and token
-        assert 28 <= again[1][1] <= 31  # the remaining time (rounded up)
+        assert 38 <= again[1][1] <= 41  # the remaining time (rounded up)
         assert ScheduledTimer.objects.filter(key=key).exists()
 
     def test_the_delivery_when_due_closes_the_window_and_the_game_moves_on(

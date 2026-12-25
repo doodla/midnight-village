@@ -46,7 +46,7 @@ class PaperParts {
     this.downLit = 0.5,
     this.downInk = const Color(0xFF000000),
     this.villageTag = const Color(0xFF203660),
-    this.tannerTag = const Color(0xFF523714),
+    this.neutralTag = const Color(0xFF4A463D),
     this.werewolfTag = const Color(0xFF6E1D18),
     this.onTeamTag = const Color(0xFFE9E2D0),
     this.againStamp = const Color(0xFF24492F),
@@ -233,9 +233,10 @@ class PaperParts {
 
   /// A team's tag, the same on every surface and ground (a tag is paper of
   /// its own colour, never the ground's): the Village's slate blue, the
-  /// Tanner's umber, the Werewolf team's red; words in [onTeamTag].
+  /// Werewolf team's red, and for a role on neither ("Alone", "Copies") a
+  /// stone of no team; words in [onTeamTag], 7:1 or more.
   final Color villageTag;
-  final Color tannerTag;
+  final Color neutralTag;
   final Color werewolfTag;
   final Color onTeamTag;
 

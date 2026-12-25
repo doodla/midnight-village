@@ -13,11 +13,15 @@ class TitleWords extends StatefulWidget {
   const TitleWords(
     this.title, {
     super.key,
+    this.heard = false,
     required this.style,
     required this.maxLines,
   });
 
   final String title;
+
+  /// A screen reader says it as it comes too, unasked, not only a change of it.
+  final bool heard;
   final TextStyle style;
   final int maxLines;
 
@@ -74,7 +78,7 @@ class _TitleWordsState extends State<TitleWords>
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    liveRegion: _told,
+    liveRegion: _told || widget.heard,
     child: Stack(
       children: [
         if (_old case final old?)

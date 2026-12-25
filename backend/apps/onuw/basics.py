@@ -3,16 +3,19 @@ What every part of the game service stands on.
 
 The table's lengths and their defaults, the one error a second action raises, the
 helpers that run a side effect only after the transaction commits, the keys and
-params of the night's timers, and the engine's view of a stored game
-(``build_game_state``). Nothing here moves a game on, and nothing here imports
-another part of the service.
+params of the night's timers, when the open stage really ends (``stage_ends_at``), and
+the engine's view of a stored game (``build_game_state``). Nothing here moves a game
+on, and nothing here imports another part of the service.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from typing import Any
+
+from django.utils import timezone
 
 from apps.core import effects
 
@@ -23,6 +26,7 @@ from .engine.validation import (
     max_seconds_for,
 )
 from .models import Game, PlayerRole
+from .protocol import W2, stage_name
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +49,9 @@ DEFAULT_NIGHT_MIN_WINDOW_SECONDS = LENGTH_DEFAULTS["night_min_window_seconds"]
 DEFAULT_NIGHT_DOPPELGANGER_WINDOW_SECONDS = LENGTH_DEFAULTS[
     "night_doppelganger_window_seconds"
 ]
+
+
+DEFAULT_NIGHT_EXTRA_SECONDS = LENGTH_DEFAULTS["night_extra_seconds"]
 
 
 # How long a player's phone may be disconnected before the game stops waiting
@@ -77,6 +84,48 @@ def get_timer_value(settings: Any, key: str, default: int) -> int:
     """A timer duration from a settings dict (``get_timer_seconds``'s rule)."""
     stored = settings.get(key, default) if isinstance(settings, dict) else default
     return stored if is_valid_timer_value(stored, max_seconds_for(key)) else default
+
+
+def night_extra_seconds(game: Game) -> int:
+    """The table's extra night time, as this game plays it and as phones are told."""
+    return get_timer_seconds(game, "night_extra_seconds", DEFAULT_NIGHT_EXTRA_SECONDS)
+
+
+def stage_ends_at(game: Game) -> datetime | None:
+    """When the clock really ends the stage ``game`` is in, or None: never.
+
+    The ONE answer, for everything that arms, re-arms or judges a stage's end.
+    ``phase_deadline`` is only the clock phones are shown: window 2 stays open the
+    table's extra night time (``night_extra_seconds``) after it, every other stage
+    ends at it.
+    """
+    shown = game.phase_deadline
+    if shown is None or stage_name(game) != W2:
+        return shown
+    return shown + timedelta(seconds=night_extra_seconds(game))
+
+
+def seconds_to_end(game: Game, now: datetime | None = None) -> float | None:
+    """Seconds from ``now`` until ``stage_ends_at`` (0 when it has passed), or None
+    when no clock ends the stage. A stage that opens passes its own opening time."""
+    ends_at = stage_ends_at(game)
+    if ends_at is None:
+        return None
+    return max(0.0, (ends_at - (now or timezone.now())).total_seconds())
+
+
+def _schedule_end_after_commit(
+    game: Game,
+    key: str,
+    job: str,
+    params: dict[str, Any],
+    now: datetime | None = None,
+) -> None:
+    """Once the transaction commits, arm the timer that ends the open stage; none
+    when no clock ends it."""
+    delay = seconds_to_end(game, now)
+    if delay is not None:
+        _schedule_after_commit(key, delay, job, params)
 
 
 def _window_timer_key(game: Game, window: int) -> str:
