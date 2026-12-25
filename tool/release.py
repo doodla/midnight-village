@@ -394,8 +394,9 @@ def try_on_main(proved: Proof, pull: dict, merged: str, say) -> None:
     try:
         proved.main_is_not_red(merged)
     except Doubt as red:
-        say(f"#{number} goes on without the quick checks: {red}.")
-        return
+        if str(red).startswith("main is red"):  # a GitHub that did not answer says less
+            say(f"#{number} goes on without the quick checks: {red}.")
+            return
     say(f"#{number}: the quick checks on it together with main as it is now.")
     try:
         broken = joined_try.what_breaks(promote_live.ROOT, f"{merged}^", merged)

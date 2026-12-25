@@ -139,6 +139,15 @@ class Groups(ReleaseRepo):
         self.assertIn("without the quick checks", " ".join(self.said))
         self.assertEqual((self.github.pulls[1]["state"], self.tried), ("closed", []))
 
+    def test_a_github_that_does_not_answer_is_no_red_main(self):
+        old = self.main()
+        self.squash(self.pull(8, {"docs/x.md": "1\n"}))
+        self.pull(1, {"tool/x.py": "1\n"}, on=old)
+        self.broken = "its own fault"
+        silent = mock.Mock(side_effect=live_proof.Doubt("GitHub refused: 502"))
+        with mock.patch.object(live_proof.Proof, "main_is_not_red", silent):
+            self.refuses("its own fault", "1", step=release.finish)
+
     def test_checks_that_ran_out_of_time_blame_nobody(self):
         old = self.main()
         self.squash(self.pull(8, {"docs/x.md": "1\n"}))
