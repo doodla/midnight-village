@@ -214,6 +214,8 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
 - Exactly one amber plaque at any moment (`JoinCopy.join` while a whole code is in the field, else
   `JoinCopy.startTable`); the buttons keep their places when it flips.
 - The name is prefilled only from this device's own guest account.
+- A table's link on a phone with no sign-in: the web page's own name field stands there before the app
+  (`frontend/web/index.html`), and goes once the table, or 01 with the refusal, is drawn under it.
 - The scan glyph is not locked by an empty name (a guest told "scan to join" scans first; the name is asked after),
   and is not offered on a table's link (that already names the table).
 - The app's download: in an Android browser only, one quiet link `JoinCopy.getApp`, never amber, no banner or dialog.
