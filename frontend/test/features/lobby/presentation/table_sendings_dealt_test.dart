@@ -270,5 +270,54 @@ void main() {
         nothingMore(phone, [none0, none0]);
       });
     });
+
+    for (final held in [null, 'g0']) {
+      test('a Leave from before (${held ?? 'no game'}) is still out as the '
+          'player taps Leave on the board of g1: that one goes too, and '
+          'leaves', () {
+        onSendingsPhone((phone) {
+          final results = MyTable.parse(
+            serverMyTable(
+              code: sendingsCode,
+              status: 'finished',
+              gameId: 'g1',
+              phase: 'results',
+            ),
+          );
+          final before = held == null ? none : at(held);
+          seated(phone, held: before, now: before);
+          final out = <Completer<void>>[];
+          phone.line = () {
+            out.add(Completer<void>());
+            return out.last.future;
+          };
+          phone
+            ..leave()
+            ..pass(3)
+            ..slept = const Duration(minutes: 20);
+          when(
+            () => phone.service.fetchMyTable(),
+          ).thenAnswer((_) async => results);
+          phone
+            ..resumes.add(1)
+            ..container.invalidate(myTableProvider)
+            ..pass(1);
+          final old = phone.meant.length;
+          phone
+            ..leave(gameId: 'g1')
+            ..pass(1);
+          for (final (i, copy) in out.indexed) {
+            if (phone.meant[i] == g1) {
+              copy.complete();
+            } else {
+              copy.completeError(_dealt);
+            }
+          }
+          phone.pass(1);
+          expect(phone.meant.skip(old), [g1]);
+          expect(phone.ended, 'true');
+        });
+      });
+    }
   });
 }

@@ -226,7 +226,8 @@ class TableSendings extends Notifier<TableSending?> {
       error is UnhandledHttpException && error.code == 'game_dealt';
 
   /// Sends [tap] at table [code] now with [post], and again until it is
-  /// answered. The same tap while it goes is that one; once lost, a new one.
+  /// answered. The same tap while it goes is that one; once lost, or on the
+  /// board of a later game, a new one.
   /// Null: the table moved on, or nothing is to be sent any more. [tapped]:
   /// when, for one that waited its turn since. [gameId]: [meantNow]'s.
   Future<T?> send<T>(
@@ -240,7 +241,8 @@ class TableSendings extends Notifier<TableSending?> {
     if (record == null ||
         record.tap != tap ||
         record.code != code ||
-        record.lost) {
+        record.lost ||
+        record.meant.isBefore(gameId)) {
       // Tried again by the player: told at once when that fails too.
       final again = record?.tap == tap && record?.code == code;
       final told = again && (record?.toldLost ?? false);

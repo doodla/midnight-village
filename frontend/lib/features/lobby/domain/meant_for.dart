@@ -23,6 +23,9 @@ class MeantFor {
 
   bool get inNoGame => _knowsGame && _gameId == null;
 
+  /// Whether a tap on the board of game [gameId] is another one than this.
+  bool isBefore(String? gameId) => gameId != null && _gameId != gameId;
+
   /// The same stay, for game [gameId].
   MeantFor forGame(String gameId) => MeantFor.after(gameId, joinedAt: joinedAt);
 
