@@ -16,6 +16,7 @@ import '../../../helpers/mock_http_client.dart';
 
 final _talk = recordedMe('me_talk_ready');
 final _vote = recordedMe('me_voting_unpicked');
+final _end = recordedMe('me_results');
 
 /// The phone in the talk, a read of the talk out ([out]); the server is at the
 /// vote by now, so every read after that one brings it.
@@ -48,6 +49,11 @@ class _Phone {
 
   void beat([String phase = 'voting']) {
     setup.ws.addServerEvent(GameEvents.beat(phase: phase));
+    async.elapse(Duration.zero);
+  }
+
+  void ownView(Map<String, dynamic> me) {
+    setup.ws.addServerEvent(GameEvents.ownView(me));
     async.elapse(Duration.zero);
   }
 
@@ -115,6 +121,38 @@ void main() {
     expect(phone.phase, GamePhase.voting);
   });
 
+  _test('its own view lands between the beat and the read: no further read', (
+    phone,
+  ) {
+    phone
+      ..beat()
+      ..ownView(_vote)
+      ..answer();
+    expect(phone.more, 0);
+    expect(phone.phase, GamePhase.voting);
+  });
+
+  _test('a later stage is told while the further read is out: exactly one '
+      'more', (phone) {
+    phone
+      ..beat()
+      ..answer();
+    expect(phone.more, 1);
+    phone.setup
+      ..answerMe(_end, table: false)
+      ..answerResults();
+    phone
+      ..beat('results')
+      ..answer();
+    expect(phone.phase, GamePhase.voting);
+    expect(phone.more, 2);
+    phone.answer();
+    expect(phone.phase, GamePhase.results);
+    phone.beat('results');
+    phone.async.elapse(const Duration(seconds: 5));
+    expect(phone.more, 2);
+  });
+
   _test('a beat of the stage it holds, while a read is out: nothing more', (
     phone,
   ) {
@@ -134,6 +172,25 @@ void main() {
     expect(phone.more, 1);
     phone.answer();
     expect(phone.phase, GamePhase.voting);
+    phone.async.elapse(const Duration(seconds: 5));
+    expect(phone.more, 1);
+  });
+
+  _test('its own view of the vote lands, a beat tells the end, then the read '
+      'fails: the ordinary retry brings the end', (phone) {
+    phone
+      ..ownView(_vote)
+      ..beat('results');
+    phone.setup
+      ..answerMe(_end, table: false)
+      ..answerResults();
+    phone.out.lose();
+    phone.async.elapse(Duration.zero);
+    expect(phone.more, 0, reason: 'the retry has its own time');
+    phone.async.elapse(const HealTiming().firstRetry);
+    expect(phone.more, 1);
+    phone.answer();
+    expect(phone.phase, GamePhase.results);
     phone.async.elapse(const Duration(seconds: 5));
     expect(phone.more, 1);
   });

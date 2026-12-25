@@ -122,13 +122,11 @@ mixin _LiveGameEvents on _$LiveGameNotifier, _LiveGameSending, _LiveGameTaps {
     }
   }
 
-  /// The read that landed is still older than the beat heard while it was out:
-  /// one more is due (true once per stage told).
-  bool _behindBeat() {
+  /// This phone is still behind the beat heard while a read was out, as that
+  /// read comes back: another is due.
+  bool get _behindBeat {
     final at = _beatAhead;
-    if (at == null || at <= state.requireValue.server.place) return false;
-    _beatAskedAt = at;
-    return true;
+    return at != null && at > state.requireValue.server.place;
   }
 
   /// The table heard the game end: its results with it (`game_results`
