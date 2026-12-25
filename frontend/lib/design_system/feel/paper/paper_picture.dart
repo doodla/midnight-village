@@ -4,12 +4,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../../board/board_sign.dart';
+import '../../board/card_front_paint.dart';
+
 /// Everything the card in the hand is drawn from, in ONE picture made before
 /// the finger comes: the back, the face, the face as it lies on a folded edge
 /// (top and bottom) and a soft corner for the shadow. No blur, clip or text is
 /// worked out while the card moves. [dispose] it when the card is put away.
 class PaperPicture {
-  PaperPicture._(this.image, this.high)
+  PaperPicture._(this.image, this.wide, this.high)
     : shader = ImageShader(
         image,
         TileMode.clamp,
@@ -35,7 +38,8 @@ class PaperPicture {
         filterQuality: FilterQuality.medium,
       );
 
-  static const double wide = 512;
+  /// The widest a card is drawn, in pixels.
+  static const _most = 720.0;
   static const double soft = 32;
 
   /// How much of the soft corner is the fade.
@@ -44,84 +48,73 @@ class PaperPicture {
   final ui.Image image;
   final ImageShader shader;
 
-  /// The card's height in the picture.
+  /// The card in the picture.
+  final double wide;
   final double high;
 
   Offset get back => Offset.zero;
-  Offset get face => const Offset(wide, 0);
-  Offset get fold => const Offset(wide * 2, 0);
-  Offset get shadow => const Offset(wide * 3, 0);
+  Offset get face => Offset(wide, 0);
+  Offset get fold => Offset(wide * 2, 0);
+  Offset get shadow => Offset(wide * 3, 0);
 
   void dispose() {
     shader.dispose();
     image.dispose();
   }
 
-  /// [face] and [words] are the side a finger opens: a role and its name, or
-  /// whatever else its player may know of it (a back, and a line that says so).
+  /// [back] is the paper piece of a covered card, [front] what a finger opens:
+  /// whole as the board draws it, and on a folded edge the name with a strip of
+  /// the portrait. [card] is how large it is held up, [ratio] the phone's.
   static Future<PaperPicture> make({
-    required ui.Image back,
-    required ui.Image face,
-    required String words,
+    required ui.Image? back,
+    required CardFrontPaint front,
+    required Size card,
     required double ratio,
-    required TextStyle style,
-    required Color paper,
-    required Color line,
   }) async {
-    final high = (wide * ratio).roundToDouble();
-    final size = Size(wide, high);
+    final sharp = math.min(ratio, _most / card.width);
+    final wide = (card.width * sharp).ceilToDouble();
+    final high = (card.height * sharp).ceilToDouble();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    void card(double left, int seed, void Function() inside) {
+    void side(int place, void Function() draw) {
       canvas
         ..save()
-        ..translate(left, 0)
-        ..clipPath(_torn(size, seed))
-        ..drawColor(paper, BlendMode.src);
-      inside();
+        ..translate(wide * place, 0)
+        ..clipRect(Rect.fromLTWH(0, 0, wide, high))
+        ..scale(sharp);
+      draw();
       canvas.restore();
     }
 
-    card(0, 1, () {
-      _cover(canvas, back, Rect.fromLTWH(18, 18, wide - 36, high - 36), .5);
-      canvas.drawRect(
-        Rect.fromLTWH(20, 20, wide - 40, high - 40),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..color = line,
-      );
+    final whole = Offset.zero & card;
+    side(0, () {
+      if (back != null) CardFrontPaint.drawPiece(canvas, back, whole);
     });
-    card(wide, 3, () {
-      _cover(canvas, face, Rect.fromLTWH(22, 22, wide - 44, high - 150), .2);
-      _write(
-        canvas,
-        words,
-        style,
-        const Offset(wide / 2, 0),
-        high - 70,
-        82,
-        440,
-      );
-    });
-    card(wide * 2, 3, () {
+    side(1, () => front.paint(canvas, card));
+    side(2, () {
+      if (front.paper case final paper?) {
+        CardFrontPaint.drawPiece(canvas, paper, whole);
+      }
       // each edge upside down, so that it reads once it is folded over
-      const u = wide / 230;
+      final u = card.width / 230;
       for (final low in [false, true]) {
         canvas
           ..save()
-          ..clipRect(Rect.fromLTWH(0, low ? high / 2 : 0, wide, high / 2))
-          ..translate(wide / 2, low ? high : 0)
+          ..clipRect(
+            Rect.fromLTWH(
+              0,
+              low ? card.height / 2 : 0,
+              card.width,
+              card.height / 2,
+            ),
+          )
+          ..translate(card.width / 2, low ? card.height : 0)
           ..scale(1, -1);
-        final y = low ? 26 * u : -24 * u;
-        _write(canvas, words, style, Offset(0, y), 0, 34 * u, 170 * u);
-        final box = Rect.fromLTWH(
-          -98 * u,
-          low ? 46 * u : -196 * u,
-          196 * u,
-          150 * u,
+        _write(canvas, front, Offset(0, low ? 28 * u : -28 * u), 190 * u);
+        front.drawPortrait(
+          canvas,
+          Rect.fromLTWH(-98 * u, low ? 50 * u : -200 * u, 196 * u, 150 * u),
         );
-        _cover(canvas, face, box, .05);
         canvas.restore();
       }
     });
@@ -154,60 +147,32 @@ class PaperPicture {
       high.toInt(),
     );
     picture.dispose();
-    return PaperPicture._(image, high);
+    return PaperPicture._(image, wide, high);
   }
 
+  /// The name alone, on one line, as large as [room] lets it be.
   static void _write(
     Canvas canvas,
-    String words,
-    TextStyle style,
+    CardFrontPaint front,
     Offset at,
-    double y,
-    double size,
     double room,
   ) {
+    final style = front.type.headline.copyWith(color: BoardPaper.ink);
     TextPainter set(double size) => TextPainter(
       text: TextSpan(
-        text: words,
+        text: front.name ?? front.told.first,
         style: style.copyWith(fontSize: size),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
+    final size = front.scaler.scale(style.fontSize!);
     var text = set(size);
-    if (text.width > room) text = set(size * room / text.width);
-    text.paint(canvas, at + Offset(-text.width / 2, y - text.height / 2));
-    text.dispose();
-  }
-
-  static void _cover(Canvas canvas, ui.Image image, Rect to, double high) {
-    final k = math.max(to.width / image.width, to.height / image.height);
-    final w = to.width / k, h = to.height / k;
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH((image.width - w) / 2, (image.height - h) * high, w, h),
-      to,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-  }
-
-  /// The ragged rim: the same tear for the same [seed].
-  static Path _torn(Size size, int seed) {
-    final w = size.width, h = size.height;
-    final chance = math.Random(seed);
-    final corners = [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)];
-    final rim = <Offset>[];
-    for (var side = 0; side < 4; side++) {
-      final from = corners[side], to = corners[(side + 1) % 4];
-      final way = (to - from) / (to - from).distance;
-      final inwards = Offset(-way.dy, way.dx);
-      for (var t = 0; t < 26; t++) {
-        rim.add(
-          Offset.lerp(from, to, t / 26)! +
-              inwards * (2 + chance.nextDouble() * 5),
-        );
-      }
+    if (text.width > room) {
+      text.dispose();
+      text = set(size * room / text.width);
     }
-    return Path()..addPolygon(rim, true);
+    text.paint(canvas, at - Offset(text.width / 2, text.height / 2));
+    text.dispose();
   }
 }

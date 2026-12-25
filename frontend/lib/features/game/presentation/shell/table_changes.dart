@@ -71,10 +71,12 @@ abstract final class TableChanges {
   /// The deal while the card's (or the board's) data is late: the same
   /// nightfall onto 04's waiting frame, its village and its moon, where
   /// the moon goes on to become that moon (`MoonHome.backdrop`). The frame
-  /// stands when the card would, its title as the header, with no
-  /// overshoot, its own moon led by the stage's (`SceneLead`) under its
-  /// clouds. Data landing before the frame's board is up comes in place,
-  /// the card standing with it; after, the card lands on it ([cardLands]).
+  /// stands when the card would, its banner with the lantern that hangs from
+  /// it, with no overshoot, its own moon led by the stage's (`SceneLead`)
+  /// under its clouds; the friends' houses go out as its village stands up
+  /// ([SkyStage.homesGo]). Data landing before the frame's board is up comes in
+  /// place, the card standing with it; after, the card lands on it
+  /// ([cardLands]).
   static const nightfallOnWait = PhaseChange(
     'nightfall',
     lasts: Motion.nightfall,
@@ -90,7 +92,13 @@ abstract final class TableChanges {
         move: PartMove.fold,
         curve: Motion.climb,
       ),
-      _headerStands,
+      Beat.land(
+        at: Motion.nightStand,
+        length: Motion.boardStand,
+        parts: [ScreenPart.header],
+        move: PartMove.fold,
+        curve: Motion.climb,
+      ),
     ],
   );
 
@@ -125,20 +133,26 @@ abstract final class TableChanges {
   );
 
   /// 04's data landing on its waiting frame once the nightfall has stood
-  /// it: the village stays; the wait's title and lantern fold away, top
-  /// down, as the card stands in its place from the frame the data lands
-  /// on, then the foot and the header as at the nightfall, the ground last.
+  /// it: the village and the title stay, the title with its number from the
+  /// frame the data lands on; the wait's lantern folds away as the card
+  /// stands in its place, then the foot as at the nightfall, the ground last.
   static const cardLands = PhaseChange(
     'card_lands',
+    stays: [ScreenPart.header],
     beats: [
       Beat.leave(
         length: Motion.fold,
-        parts: [ScreenPart.header, ScreenPart.board],
-        stagger: Motion.foldStagger,
+        parts: [ScreenPart.board],
         move: PartMove.fold,
         curve: Motion.fall,
       ),
-      Beat.land(length: Duration.zero, parts: [ScreenPart.body]),
+      // Over the wait's, the same: only once its lantern, which hangs in front
+      // of it, is down.
+      Beat.land(
+        at: Motion.fold,
+        length: Duration.zero,
+        parts: [ScreenPart.body],
+      ),
       Beat.land(
         length: Motion.cardStand,
         parts: [ScreenPart.board],
@@ -149,13 +163,6 @@ abstract final class TableChanges {
         at: Motion.landParts,
         length: Motion.cardStand,
         parts: [Marked(upward: true, within: Motion.standWithin)],
-        move: PartMove.fold,
-        curve: Motion.stand,
-      ),
-      Beat.land(
-        at: Motion.landHeader,
-        length: Motion.cardStand,
-        parts: [ScreenPart.header],
         move: PartMove.fold,
         curve: Motion.stand,
       ),
@@ -380,6 +387,18 @@ abstract final class TableChanges {
     ),
   ];
 
+  /// Any screen to one on the painted board (`BoardStage`), whose ground is
+  /// already there under both: the leaving one goes from over it as the
+  /// arriving one's layer comes. From the board to a screen with a ground of
+  /// its own: the crossfade.
+  static const ontoBoard = PhaseChange(
+    'onto_board',
+    beats: [
+      Beat.leave(length: Motion.settle),
+      Beat.land(length: Motion.settle),
+    ],
+  );
+
   static Widget _dawnSky(BuildContext context, Animation<double> clock) =>
       SkyStage(
         clock: clock,
@@ -422,6 +441,7 @@ abstract final class TableChanges {
     turn: SkyTurn.nightfall,
     home: MoonHome.backdrop,
     homes: VillageScope.homesOf(context),
+    homesGo: true,
   );
 
   static const all = <TableChange>[

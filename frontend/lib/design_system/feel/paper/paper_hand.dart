@@ -18,16 +18,14 @@ class PaperHand extends ChangeNotifier {
   PaperHand({
     required this.stage,
     required this.place,
+    required this.hand,
     required this.top,
-    required this.bottom,
     required this.readingTime,
     this.still = false,
     this.onSeen,
     this.onClosed,
   }) {
-    final ratio = place.height / place.width;
-    big = math.min(stage.width * .56, (bottom - top) * .66 / ratio);
-    sheet = PaperSheet(big, big * ratio);
+    sheet = PaperSheet(big, hand.height);
     _x = _toX = place.center.dx;
     _y = _toY = place.center.dy;
     _s = _toS = place.width / big;
@@ -46,8 +44,12 @@ class PaperHand extends ChangeNotifier {
 
   /// Where the card lies on the board.
   final Rect place;
+
+  /// Where it is held up, whole: the board's own place for an open card.
+  final Rect hand;
+
+  /// What it never covers, wherever it is pulled.
   final double top;
-  final double bottom;
   final Duration readingTime;
 
   /// Reduce motion: the card is open or closed at once, for as long.
@@ -55,7 +57,7 @@ class PaperHand extends ChangeNotifier {
   final VoidCallback? onSeen;
   final VoidCallback? onClosed;
 
-  late final double big;
+  double get big => hand.width;
   late final PaperSheet sheet;
   late double _x, _y, _s, _toX, _toY, _toS;
 
@@ -155,8 +157,11 @@ class PaperHand extends ChangeNotifier {
 
   /// For a screen reader, which has no finger to rest: opened, it stays open
   /// until it is put down.
-  void toggle() {
-    if (_down != null) return close();
+  void toggle() => _down == null ? open() : close();
+
+  /// Something new to read has come: open until the next touch.
+  void open() {
+    if (_down != null && _nodding == null) return;
     down(place.center);
     if (!still) _take();
     _kept = true;
@@ -199,8 +204,7 @@ class PaperHand extends ChangeNotifier {
   void _take() {
     _whole = true;
     sheet.finger = PaperFinger.whole(sheet);
-    const s = 1.12;
-    _aim(stage.width / 2, (top + bottom) / 2 + sheet.height * .5 * s, s);
+    _aim(hand.center.dx, hand.bottom, 1);
     if (still) _arrive();
   }
 

@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/bold_board.dart';
+import '../../../../design_system/board/bold_night.dart';
 import '../../../../design_system/copy/copy.dart';
 import '../../../../design_system/night/night_board.dart';
+import '../../../../design_system/night/night_frame.dart';
 import '../../../../design_system/night/night_pick.dart';
-import '../../../../design_system/primitives/clock_banner.dart';
-import '../../../../design_system/primitives/screen_frame.dart';
-import '../../../../design_system/skin/ground.dart';
-import '../../../../design_system/skin/skin.dart';
+import '../../../../design_system/skin/dress.dart';
 import '../../domain/game_me.dart';
 import '../live_game.dart';
 import '../stage_seconds.dart';
@@ -20,8 +20,9 @@ import '../stage_seconds.dart';
 /// [LiveGame.tapOf], handed down as one value ([NightBoard.choose]).
 ///
 /// While this game's `/me/` has not loaded (a cold start in the night), or
-/// shows no open window, this is 05: the sleeping village under the clock
-/// banner (first-time play spec, section 7: 05 shows only while `/me/` loads).
+/// shows no open window, this is 05: the board's own frame with no cards on
+/// it ([NightWaitScreen]; first-time play spec, section 7: 05 shows only
+/// while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
 /// that view, its clock run out, while it says [onKeep] (`TableShell`).
@@ -32,7 +33,13 @@ class NightScreen extends ConsumerWidget {
     required this.game,
     this.kept,
     this.onKeep,
+    this.failing = false,
+    this.onRetry,
   });
+
+  /// The painted board ([BoldNight]) in place of today's: the one place the
+  /// switch is read. It is its own wait, from before the first `/me/` on.
+  static const bold = boldBoard;
 
   final String gameId;
 
@@ -44,49 +51,80 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
+  /// The painted board's: the first `/me/` cannot be read, and reads it now.
+  final bool failing;
+  final VoidCallback? onRetry;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = kept ?? game?.me;
     final prompt = me?.prompt;
-    if (me == null || !me.inWindow || prompt == null) {
-      return NightWaitScreen(
-        gameId: gameId,
-        deadline: me?.inWindow ?? false ? me!.deadline : null,
-      );
-    }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
+    if (me == null || !me.inWindow || prompt == null) {
+      final deadline = me?.inWindow ?? false ? me!.deadline : null;
+      if (bold) {
+        return BoldNight.waiting(
+          countdown: stageCountdown(notifier, deadline: deadline),
+          failing: failing,
+          onRetry: onRetry,
+        );
+      }
+      return NightWaitScreen(gameId: gameId, deadline: deadline);
+    }
     final clock = stageCountdown(
       notifier,
       deadline: me.deadline,
       startedAt: me.stageStartedAt,
     );
+    final face = me.report.you(prompt);
+    final told = me.report.toldOn(prompt);
+    final took = me.report.tookOn(prompt, me.seats);
+    // An untimed window (a debug setting): no number. A kept turn's window
+    // is over, however it ended: 0.
+    final countdown = clock == null || kept == null ? clock : Countdown.over;
+    Future<ChooseAnswer> onChoose(String stage, List<NightPick> picks) async =>
+        (await notifier.choose(stage, picks)).forBoard;
+    final choose = switch (game?.tapOf(OutboxLane.choose)) {
+      TapState.none || null => ChooseState.none,
+      TapState.sending => ChooseState.sending,
+      TapState.lost => ChooseState.lost,
+      TapState.landed => ChooseState.landed,
+      TapState.notStored => ChooseState.notStored,
+    };
+    if (bold) {
+      return BoldNight(
+        seats: me.seats,
+        selfId: me.playerId,
+        prompt: prompt,
+        face: face,
+        told: told,
+        became: me.report.became,
+        took: took,
+        countdown: countdown,
+        onChoose: onChoose,
+        choose: choose,
+        onKeep: onKeep,
+      );
+    }
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
       prompt: prompt,
-      face: me.report.you(prompt),
-      told: me.report.toldOn(prompt),
+      face: face,
+      told: told,
       became: me.report.became,
-      took: me.report.tookOn(prompt, me.seats),
-      // An untimed window (a debug setting): no number. A kept turn's window
-      // is over, however it ended: 0.
-      countdown: clock == null || kept == null ? clock : Countdown.over,
-      onChoose: (stage, picks) async =>
-          (await notifier.choose(stage, picks)).forBoard,
-      choose: switch (game?.tapOf(OutboxLane.choose)) {
-        TapState.none || null => ChooseState.none,
-        TapState.sending => ChooseState.sending,
-        TapState.lost => ChooseState.lost,
-        TapState.landed => ChooseState.landed,
-        TapState.notStored => ChooseState.notStored,
-      },
+      took: took,
+      countdown: countdown,
+      onChoose: onChoose,
+      choose: choose,
       onKeep: onKeep,
     );
   }
 }
 
-/// 05: the village sleeps, nothing to do. The number shows only when the
-/// server's deadline is known; while `/me/` loads there is none.
+/// 05: the board's frame ([NightFrame]), empty of cards, the same whoever
+/// waits: the cards land on a place already there. The number shows only when
+/// the server's deadline is known; while `/me/` loads there is none.
 class NightWaitScreen extends ConsumerWidget {
   const NightWaitScreen({super.key, required this.gameId, this.deadline});
 
@@ -94,19 +132,13 @@ class NightWaitScreen extends ConsumerWidget {
   final DateTime? deadline;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final skin = context.skin;
-    return ScreenFrame(
-      ground: GroundKind.night,
-      topArt: skin.art.sleepingVillage,
-      topSlot: ClockBanner(
-        title: CommonCopy.nightTitle,
-        countdown: stageCountdown(
-          ref.read(liveGameProvider(gameId).notifier),
-          deadline: deadline,
-        ),
-      ),
-      body: const SizedBox.shrink(),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => NightFrame(
+    dress: Dress.paper,
+    title: CommonCopy.nightTitle,
+    countdown: stageCountdown(
+      ref.read(liveGameProvider(gameId).notifier),
+      deadline: deadline,
+    ),
+    body: const SizedBox.shrink(),
+  );
 }

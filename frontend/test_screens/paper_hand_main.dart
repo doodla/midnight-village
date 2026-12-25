@@ -13,6 +13,10 @@ import 'package:flutter/widgets.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_card_view.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_hand.dart';
 import 'package:midnight_village/design_system/feel/paper/paper_picture.dart';
+import 'package:midnight_village/design_system/board/card_front_paint.dart';
+import 'package:midnight_village/design_system/faces/face_content.dart';
+import 'package:midnight_village/design_system/models/role.dart';
+import 'package:midnight_village/design_system/skin/skin_id.dart';
 import 'package:midnight_village/design_system/feel/rope/rope_painter.dart';
 import 'package:midnight_village/design_system/feel/rope/rope_ribbon.dart';
 import 'package:midnight_village/design_system/feel/rope/vote_rope.dart';
@@ -21,7 +25,6 @@ import 'package:midnight_village/design_system/feel/rope/vote_rope_view.dart';
 void main() => runApp(const _Probe());
 
 const _art = 'assets/skins/shadow_paper';
-const _ink = Color(0xFF171D44);
 const _bone = Color(0xFFECE2CB);
 
 class _Probe extends StatefulWidget {
@@ -110,18 +113,26 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _begin(Size size) async {
-    final back = await _load('$_art/scenes/card_back_moon.webp');
-    final face = await _load('$_art/roles/robber.webp');
-    const ratio = 1.4;
+    const ratio = 1.25;
+    final held = Size(size.width * .56, size.width * .56 * ratio);
     final wide = size.width * .19;
     final picture = await PaperPicture.make(
-      back: back,
-      face: face,
-      words: 'Robber',
-      ratio: ratio,
-      style: const TextStyle(fontFamily: 'Gloock', color: _ink),
-      paper: _bone,
-      line: const Color(0xFF8C281F),
+      back: await _load('$_art/board/moon_80x100.webp'),
+      front: CardFrontPaint(
+        content: FaceContent(const [
+          FacePage(
+            portrait: RoleFacePortrait(RoleId.robber),
+            name: 'Robber',
+            lines: [],
+          ),
+        ]),
+        paper: await _load('$_art/board/front_80x100.webp'),
+        portrait: await _load('$_art/roles/robber.webp'),
+        focus: Alignment.topCenter,
+        type: SkinId.fallback.skin.typography,
+      ),
+      card: held,
+      ratio: ui.PlatformDispatcher.instance.views.first.devicePixelRatio,
     );
     final ribbon = RopeRibbon(await _strip(), 11);
     final high = wide * ratio;
@@ -148,7 +159,11 @@ class _ProbeState extends State<_Probe> with SingleTickerProviderStateMixin {
       ),
       still: const bool.fromEnvironment('STILL'),
       top: size.height * .15,
-      bottom: size.height * .85,
+      hand: Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: held.width,
+        height: held.height,
+      ),
       readingTime: const Duration(milliseconds: 2800),
       onSeen: () => setState(() => _said = 'seen'),
       onClosed: () => setState(() => _said = 'closed'),
@@ -262,7 +277,7 @@ class _Lying extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) => canvas.drawImageRect(
     picture.image,
-    picture.back & Size(PaperPicture.wide, picture.high),
+    picture.back & Size(picture.wide, picture.high),
     Offset.zero & size,
     Paint()..filterQuality = FilterQuality.medium,
   );

@@ -70,7 +70,7 @@ class PaperPainter extends CustomPainter {
     if (!_ready) _prepare();
     final s = hand.sheet, p = s.at, n = s.facing;
     final x0 = hand.at.dx, y0 = hand.at.dy, scale = hand.scale;
-    final wide = PaperPicture.wide, high = picture.high;
+    final wide = picture.wide, high = picture.high;
     final front = hand.whole ? picture.face : picture.fold;
     for (var j = 0, k = 0; j < _down; j++) {
       final v = j / (_down - 1);

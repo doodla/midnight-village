@@ -10,9 +10,9 @@ class _Table {
   _Table(this.time, {bool still = false, this.frame = 1 / 60}) {
     hand = PaperHand(
       stage: const Size(411, 915),
-      place: const Rect.fromLTWH(167, 620, 77, 108),
+      place: const Rect.fromLTWH(167, 620, 77, 96),
+      hand: const Rect.fromLTWH(90, 445, 230, 288),
       top: 130,
-      bottom: 780,
       readingTime: const Duration(milliseconds: 2800),
       still: still,
       onSeen: () => said.add('seen'),
@@ -103,6 +103,26 @@ void main() {
     t.hand.toggle();
     t.pass(1.5);
     expect(t.said, ['seen', 'closed']);
+  });
+
+  _play('something new to read opens it until the next touch', (t) {
+    t.hand.open();
+    t.pass(20);
+    expect(t.said, ['seen']);
+    expect(t.hand.sheet.faceUp, isTrue);
+    t.hand.down(const Offset(60, 200));
+    t.pass(.08);
+    t.hand.up();
+    t.pass(1.5);
+    expect(t.said, ['seen', 'closed']);
+  });
+
+  _play('held up it fills the place the board has for it, no more', (t) {
+    t.hand.open();
+    t.pass(3);
+    expect(t.hand.scale, closeTo(1, .01));
+    expect(t.hand.at.dx, closeTo(205, 1));
+    expect(t.hand.at.dy, closeTo(733, 1));
   });
 
   _play('at rest, open or closed, it asks for no frames', (t) {

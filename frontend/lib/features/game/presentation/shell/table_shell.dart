@@ -181,9 +181,11 @@ class _TableShellState extends ConsumerState<TableShell>
 
   /// What the nightfall draws, decoded before it, at the size it draws it,
   /// so it never plays over an empty sky and the same decoded pictures are
-  /// found: its stage ([SkyStage.art]) and 04's village. Not awaited: the
-  /// app does not start slower for it. When the shell first shows, since the
-  /// deal comes to every phone (the table has no game to decode ahead for).
+  /// found: its stage ([SkyStage.art]) and 04's village, which decodes to the
+  /// same pictures as the one behind 05 and 06 (an app opened mid-night shows
+  /// it first). Not awaited: the app does not start slower for it. When the
+  /// shell first shows, since the deal comes to every phone (the table has no
+  /// game to decode ahead for).
   void _warmVillage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -336,6 +338,7 @@ class _TableShellState extends ConsumerState<TableShell>
     final stage = (
       key: key,
       screen: kept != null ? _boardScreen : shown?.screen,
+      onBoard: NightScreen.bold && screen is NightScreen,
     );
     // Offline: a screen is shown and the fetches that keep it true fail (a
     // socket refused while fetches work changes nothing on the screen, and
@@ -344,10 +347,13 @@ class _TableShellState extends ConsumerState<TableShell>
     final offline =
         shown != null && ((game?.fetchFailing ?? false) || tableFailing);
     // A night well on as this phone comes back to it does not fall again.
-    PhaseChange changeBetween(_Stage from, _Stage to) =>
-        to.screen == AppScreen.nightBoard &&
-            _fromTable(from.screen) &&
-            _missedDeal(gameId)
+    PhaseChange changeBetween(_Stage from, _Stage to) => to.onBoard
+        ? TableChanges.ontoBoard
+        : from.onBoard
+        ? PhaseChange.crossfade
+        : to.screen == AppScreen.nightBoard &&
+              _fromTable(from.screen) &&
+              _missedDeal(gameId)
         ? PhaseChange.crossfade
         : TableChanges.between(from.screen, to.screen, held: held);
     return Stack(
@@ -482,6 +488,23 @@ class _TableShellState extends ConsumerState<TableShell>
         YourCardScreen(game: night, gameId: gameId!),
         false,
       ),
+      // The painted board is one screen from before its `/me/` on: it waits
+      // itself, and what comes lands on it.
+      AppScreen.yourCard || AppScreen.nightBoard
+          when NightScreen.bold &&
+              gameId != null &&
+              (shown.screen == AppScreen.nightBoard || night != null) =>
+        (
+          key,
+          NightScreen(
+            gameId: gameId,
+            game: night,
+            onKeep: _keep,
+            failing: failing,
+            onRetry: onRetry,
+          ),
+          false,
+        ),
       // 04 while its `/me/` loads: its own frame, village and headline, so
       // the card arrives onto the screen it belongs to (a scene lands on it),
       // in place. The board's: 05's key, which the night most often opens
@@ -552,8 +575,9 @@ class _TableShellState extends ConsumerState<TableShell>
 }
 
 /// Which screen the shell shows: its key (it changes with the screen, the
-/// game and the player) and the screen the table names.
-typedef _Stage = ({String key, AppScreen? screen});
+/// game and the player), the screen the table names, and whether it lies on the
+/// painted board (`BoardStage`).
+typedef _Stage = ({String key, AppScreen? screen, bool onBoard});
 
 /// This phone cannot reach the server: said by the screen's own lantern
 /// going out (`LostSign`, `ScreenLantern`), which takes no room, so the seat
