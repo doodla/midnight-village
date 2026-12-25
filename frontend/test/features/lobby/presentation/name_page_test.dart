@@ -18,11 +18,18 @@ class _Page implements NamePage {
   final typed = Completer<String>();
   var closed = 0;
 
+  /// Asked as the page goes: is the app's own first page still drawn?
+  bool Function()? asks;
+  bool? overFirstPage;
+
   @override
   Future<String> get name => typed.future;
 
   @override
-  void close() => closed++;
+  void close() {
+    closed++;
+    overFirstPage = asks?.call();
+  }
 }
 
 const _code = 'K7QX4M'; // joined.json's
@@ -71,6 +78,7 @@ void main() {
   testWidgets('its name joins once, and the page goes only when the table is '
       'drawn', (tester) async {
     final page = _Page();
+    page.asks = () => find.byType(JoinView).evaluate().isNotEmpty;
     final setup = await _open(tester, page);
     final joined = ContractSamples.map('http/lobby/joined');
     setup.http
@@ -86,6 +94,7 @@ void main() {
     await _frames(tester);
     expect(find.byType(JoinView), findsNothing);
     expect(page.closed, 1);
+    expect(page.overFirstPage, isFalse, reason: 'no fade from 01 is seen');
     expect(_sent(setup, '/auth/guest/'), 1);
     expect(_sent(setup, _join), 1);
     await setup.close(tester);

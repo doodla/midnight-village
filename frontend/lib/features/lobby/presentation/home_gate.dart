@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/perf/perf.dart';
 import '../../../core/router/back_policy.dart';
+import '../../../design_system/layout/space.dart';
 import '../../../design_system/primitives/scene_switcher.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
@@ -63,6 +64,9 @@ class HomeGate extends ConsumerWidget {
           _ => HomeGate,
         },
         changeBetween: _crossfade,
+        // Under the web page's own name field the table is simply there: the
+        // page goes as it is drawn, and would show a fade from 01.
+        late: ref.watch(namePageJoinProvider) ? Motion.settle : Duration.zero,
         child: screen,
       ),
     );
