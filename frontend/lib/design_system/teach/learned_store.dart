@@ -28,10 +28,6 @@ enum Cue {
   /// every role, whatever its night.
   myNight('my_night'),
 
-  /// "Go on" on the end board's lower edge as What happened begins; learned
-  /// by the first step played (`EndBoardView.stepTaught`, `onStepTaught`).
-  endStep('end_step'),
-
   /// 08's horn: it swings once on its nail when the talk has opened, until its
   /// strip has been opened on this device.
   horn('horn');

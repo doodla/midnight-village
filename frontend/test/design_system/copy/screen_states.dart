@@ -771,11 +771,11 @@ final screens = <String, Screen>{
         button(EndCopy.leave),
         button(EndCopy.playAgain),
       ],
-      // What happened: the step's line in the banner, the cue the first
-      // time, the scrap that leads back.
+      // What happened: the step's line in the banner, the way on, the
+      // scrap that leads back.
       'what happened, the deal': [
         headline(StoryCopy.dealt),
-        text(StoryCopy.goOn),
+        button(StoryCopy.goOn),
         button(EndCopy.backToResult),
         button(EndCopy.leave),
         button(EndCopy.playAgain),

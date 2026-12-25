@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/requests/player_request.dart';
 import '../../../../design_system/primitives/pending.dart';
-import '../../../../design_system/teach/learned_store.dart';
 import '../../../lobby/presentation/lobby_notifier.dart' show lobbyProvider;
 import '../../../lobby/presentation/table_sendings.dart';
 import '../../../lobby/presentation/where_am_i_provider.dart';
@@ -58,7 +57,6 @@ final endRevealLatchProvider = Provider<EndRevealLatch>(
 ///   again lands on 02 drawn from it, with no read after the event, and a
 ///   deal straight after it lands on 04 from the lobby's `game_started`
 ///   (the host's own answer seats the host with its lobby).
-/// - "What happened"'s first-time cue is the learned cue [Cue.endStep].
 /// - Play again while What happened is open: the phone stays in it
 ///   ([LocalSteps.finishingStory]) and its banner says a new game has
 ///   started; at its end, stepped back from, or on a tap on "Play again",
@@ -278,9 +276,6 @@ class _EndScreenState extends ConsumerState<EndScreen> {
       // nothing is said about who deals).
       hostName: me.seats.where((s) => s.id == me.hostId).firstOrNull?.name,
       reveal: reveal,
-      stepTaught: ref.watch(learnedCuesProvider).contains(Cue.endStep),
-      onStepTaught: () =>
-          unawaited(ref.read(learnedCuesProvider.notifier).learn(Cue.endStep)),
       newGame: newGame,
       onStory: (open) => _story(open: open),
       busy: busy,

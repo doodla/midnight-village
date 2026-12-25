@@ -235,13 +235,7 @@ class _EndBoardWindowState extends State<EndBoardWindow> {
         behavior: HitTestBehavior.translucent,
         excludeFromSemantics: true,
         onTap: night.on ? night.next : null,
-        onHorizontalDragEnd: !night.on
-            ? null
-            : (d) {
-                final v = d.primaryVelocity ?? 0;
-                if (v < 0) night.next();
-                if (v > 0) night.back();
-              },
+        onHorizontalDragEnd: night.on ? night.swiped : null,
         child: child,
       ),
       child: window,
