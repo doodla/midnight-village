@@ -98,7 +98,7 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
   /// never what came under it since.
   ({CardOffer? offer, bool late})? _finger;
 
-  /// Some of the offered cards were just used.
+  /// The offered cards, or "Play with 4", were just used.
   var _used = false;
 
   bool get _late => _finger?.late ?? false;
@@ -180,6 +180,8 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
       },
       onPointerUp: (event) {
         _finger = _down.remove(event.pointer);
+        // A third quick tap is no more meant than the second.
+        if (_finger?.late ?? false) _usedUp();
         // After the tap it ends.
         scheduleMicrotask(() => _finger = null);
       },
@@ -204,17 +206,13 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
         onShare: (link) => unawaited(_share(link)),
         onEditDeck: () => ref.read(localStepsProvider.notifier).openDeck(table),
         onPlayWith: (players) {
-          // The cards for that number too, when the server offers them.
           final offer = lobby.cardOffer;
           if (_moved(offer)) return;
-          if (offer?.seats == players) {
-            _useOffer(notifier, offer!);
-            return;
-          }
+          _usedUp();
           unawaited(notifier.setSeats(players));
-          // A deck of the host's own was built for more: 03, its count
-          // showing, so the host fixes it (never thrown away).
-          if (!lobby.table.autoDeck) {
+          // A deck of the host's own was built for more: the cards to take out
+          // lift, as at an open table, or 03 where the server names none.
+          if (!lobby.table.autoDeck && offer?.seats != players) {
             ref.read(localStepsProvider.notifier).openDeck(table);
           }
         },
@@ -282,11 +280,15 @@ class _AtTableScreenState extends ConsumerState<AtTableScreen> {
 
   /// What was under the finger is another thing at once ("Start the game", a
   /// card, "Edit"): the second half of a double tap does nothing.
-  void _useOffer(LobbyNotifier notifier, CardOffer offer) {
+  void _usedUp() {
     FootGuardScope.of(context)
       ?..lifted()
       ..arrive(byHand: true);
     _used = true;
+  }
+
+  void _useOffer(LobbyNotifier notifier, CardOffer offer) {
+    _usedUp();
     unawaited(notifier.useOffer(offer));
   }
 

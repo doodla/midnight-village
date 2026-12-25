@@ -20,6 +20,7 @@ from apps.onuw.engine.offer import (
     OUT_ORDER,
     exactly,
     offer_for,
+    with_by_hand,
     with_offer,
 )
 from apps.onuw.engine.roles import ROLE_REGISTRY
@@ -260,3 +261,38 @@ def _possible(roles: dict[str, int], surplus: int) -> bool:
     }
     singles = sum(room.values()) - room["Mason"]
     return any(pair <= abs(surplus) <= pair + singles for pair in {0, room["Mason"]})
+
+
+class TestCardsPutInByHand:
+    """A card the host chose goes last (a host whose own two went first: "Nobody asked
+    me")."""
+
+    MARIT = {**CORE, "Mason": 2, "Drunk": 1, "Insomniac": 1}
+
+    def test_the_others_go_before_them(self) -> None:
+        settings = {**own(self.MARIT, 6), "by_hand": {"Drunk": 1, "Insomniac": 1}}
+        assert offer_for(settings, 4) == out({"Mason": 2}, seats=4)
+        assert offer_for(own(self.MARIT, 6), 4) == out(
+            {"Drunk": 1, "Insomniac": 1}, seats=4
+        )
+
+    def test_the_seer_stays_longer_than_a_card_chosen(self) -> None:
+        chosen = {"Drunk": 1, "Insomniac": 1, "Mason": 2}
+        settings = {**own(self.MARIT, 6), "by_hand": chosen}
+        assert offer_for(settings, 5) == out({"Drunk": 1}, seats=5)
+
+    def test_a_villager_is_nobodys_choice(self) -> None:
+        roles = {**CORE, "Villager": 2, "Hunter": 1}
+        settings = {**own(roles), "by_hand": {"Hunter": 1}}
+        assert offer_for(settings, 3) == out({"Villager": 2})
+
+    def test_a_card_more_is_noted_and_one_taken_back_is_not(self) -> None:
+        before = {**CORE, "Villager": 3}
+        first = with_by_hand(own({**before, "Drunk": 1, "Villager": 2}), before)
+        assert first["by_hand"] == {"Drunk": 1}
+        cards = first["roles"]
+        then = with_by_hand({**first, "roles": {**cards, "Tanner": 1}}, cards)
+        assert then["by_hand"] == {"Drunk": 1, "Tanner": 1}
+        back = with_by_hand({**then, "roles": before}, then["roles"])
+        assert "by_hand" not in back
+        assert "by_hand" not in with_by_hand({**then, "deck": "auto"}, cards)

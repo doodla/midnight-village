@@ -106,6 +106,7 @@ class ContractShape {
   static final _digits = RegExp(r'^\d+$');
   static const _dictionaries = [
     'settings.roles',
+    'settings.by_hand',
     'deck_preview',
     'deck_cards',
     'offer.out',

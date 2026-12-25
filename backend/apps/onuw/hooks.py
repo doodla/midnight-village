@@ -12,7 +12,7 @@ from apps.core.games import EndBoard, GameHooks
 
 from . import deal, groups, presence, readiness
 from .basics import DEFAULT_DISCONNECT_GRACE_SECONDS
-from .engine.offer import with_offer
+from .engine.offer import with_by_hand, with_offer
 from .engine.validation import SETTING_KEYS, seats_of, validate_onuw_settings
 from .models import Game, Phase, PlayerRole
 
@@ -47,6 +47,10 @@ class OnuwHooks(GameHooks):
 
     def known_settings(self) -> frozenset[str]:
         return SETTING_KEYS
+
+    def noted_settings(self, lobby, merged: dict[str, Any]) -> dict[str, Any]:
+        size = deal.table_size(lobby.settings, lobby.players.count())
+        return with_by_hand(merged, deal.deck_cards(lobby.settings, size))
 
     def default_settings(self, name: str) -> dict[str, Any] | None:
         return dict(APP_DEFAULTS) if name == "v2" else None

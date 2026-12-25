@@ -49,6 +49,23 @@ extension on TableSetup {
   }
 }
 
+/// A table for eight with seven at it, once the host plays with seven.
+Map<String, dynamic> _sevenOfSeven() {
+  final lobby = v2Lobby('detail_seats_8_seven_here');
+  final deal = lobby['deal'] as Map<String, dynamic>;
+  return {
+    ...lobby,
+    'settings': {...lobby['settings'] as Map<String, dynamic>, 'seats': 7},
+    'deal': {
+      ...deal,
+      'seats': 7,
+      'need': 10,
+      'offer': {...deal['offer'] as Map<String, dynamic>, 'seats': null},
+    },
+    'rev': (lobby['rev'] as int? ?? 0) + 1,
+  };
+}
+
 void main() {
   final take = DeckCopy.takeOut.fill({
     'cards': DeckCopy.aOf.fill({'card': 'Villager'}),
@@ -75,21 +92,12 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    for (final (what, sample, tapped) in [
-      ('the button', 'settings_seats_lowered', () => find.text(take)),
-      (
-        'the lifted card',
-        'settings_seats_lowered',
-        () => _lifted(RoleId.villager),
-      ),
-      (
-        '"Play with 7"',
-        'detail_seats_8_seven_here',
-        () => find.text(TableCopy.playWith.fill({'n': 7})),
-      ),
+    for (final (what, tapped) in [
+      ('the button', () => find.text(take)),
+      ('the lifted card', () => _lifted(RoleId.villager)),
     ]) {
-      testWidgets('02 at $wide: $what uses the offered cards in one tap, and a '
-          'quick second tap does nothing', (tester) async {
+      testWidgets('02 at $wide: $what uses the offered cards in one tap, and '
+          'quick taps after it do nothing', (tester) async {
         phone(tester);
         for (final (answers, gap) in [
           (0, 60),
@@ -99,7 +107,7 @@ void main() {
         ]) {
           final setup = await TableSetup.pump(
             tester,
-            lobby: v2Lobby(sample),
+            lobby: v2Lobby('settings_seats_lowered'),
             viewer: 'Tia',
           );
           await tester.ensureVisible(tapped());
@@ -117,9 +125,12 @@ void main() {
           await tester.pump(
             Duration(milliseconds: gap - math.min(answers, gap)),
           );
-          final second = await tester.startGesture(at);
-          await tester.pump(const Duration(milliseconds: 40));
-          await second.up();
+          for (var more = 0; more < 3; more++) {
+            final again = await tester.startGesture(at);
+            await tester.pump(const Duration(milliseconds: 40));
+            await again.up();
+            await tester.pump(const Duration(milliseconds: 150));
+          }
           await tester.pump(kDoubleTapTimeout);
           if (answers > gap) held.release();
           await setup.settle(tester);
@@ -219,19 +230,16 @@ void main() {
       viewer: 'Tia',
     );
     setup.http.answer('POST', setup.offerPath, const {}, status: 503);
-    await pressLikeAFinger(
-      tester,
-      find.text(TableCopy.playWith.fill({'n': 7})),
-    );
+    final table = ProviderScope.containerOf(
+      tester.element(find.byType(AtTableScreen)),
+    ).read(lobbyProvider(setup.code).notifier);
+    final deal = setup.lobby!['deal'] as Map<String, dynamic>;
+    unawaited(table.useOffer(CardOffer.fromJson(deal['offer'])!));
     await setup.settle(tester);
     expect(find.text(BannerCopy.tryAgain), findsOneWidget);
 
     setup.answerPatch(v2Lobby('detail_seats_8_seven_here'));
-    unawaited(
-      ProviderScope.containerOf(
-        tester.element(find.byType(AtTableScreen)),
-      ).read(lobbyProvider(setup.code).notifier).setSeats(8),
-    );
+    unawaited(table.setSeats(8));
     await setup.settle(tester);
     expect(find.text(BannerCopy.tryAgain), findsNothing);
     expect(setup.offersSent, hasLength(1));
@@ -318,31 +326,47 @@ void main() {
     await setup.close(tester);
   });
 
-  testWidgets('02: "Play with 7" at a table for eight brings the cards for '
-      'seven in the same tap, and stays at the table', (tester) async {
-    final setup = await TableSetup.pump(
-      tester,
-      lobby: v2Lobby('detail_seats_8_seven_here'),
-      viewer: 'Tia',
-    );
-    expect(find.byType(SignDisc), findsNothing, reason: 'one may still come');
-    setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
-    await pressLikeAFinger(
-      tester,
-      find.text(TableCopy.playWith.fill({'n': 7})),
-    );
-    await setup.settle(tester);
-    expect(setup.offersSent, [
-      {
-        'seats': 7,
-        'out': {'Villager': 1},
-        'in': <String, int>{},
-      },
-    ]);
-    expect(setup.patches, isEmpty);
-    expect(find.text(TableCopy.start), findsOneWidget);
-    await setup.close(tester);
-  });
+  testWidgets(
+    '02: "Play with 7" at a table for eight sets the number; the card '
+    'to take out lifts, and a second tap takes none',
+    (tester) async {
+      final setup = await TableSetup.pump(
+        tester,
+        lobby: v2Lobby('detail_seats_8_seven_here'),
+        viewer: 'Tia',
+      );
+      expect(find.byType(SignDisc), findsNothing, reason: 'one may still come');
+      final play = find.text(TableCopy.playWith.fill({'n': 7}));
+      final at = tester.getCenter(play);
+      setup.answerPatch(_sevenOfSeven());
+      await pressLikeAFinger(tester, play);
+      await tester.pump(const Duration(milliseconds: 60));
+      final second = await tester.startGesture(at);
+      await tester.pump(const Duration(milliseconds: 40));
+      await second.up();
+      await setup.settle(tester);
+      expect(setup.patches, [
+        {'seats': 7},
+      ]);
+      expect(setup.offersSent, isEmpty);
+      expect(find.text(DeckCopy.headline), findsNothing);
+      expect(play, findsNothing);
+      expect(_lifted(RoleId.villager), findsOneWidget);
+
+      setup.http.answer('POST', setup.offerPath, offerUsed(setup.lobby!));
+      await pressLikeAFinger(tester, _lifted(RoleId.villager));
+      await setup.settle(tester);
+      expect(setup.offersSent, [
+        {
+          'seats': null,
+          'out': {'Villager': 1},
+          'in': <String, int>{},
+        },
+      ]);
+      expect(find.text(TableCopy.start), findsOneWidget);
+      await setup.close(tester);
+    },
+  );
 
   testWidgets('02: a friend more: the card to put in stands beside the deck; a '
       'guest sees none of it', (tester) async {
