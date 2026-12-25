@@ -23,6 +23,7 @@ class TornPaper extends ShapeDecoration {
   /// drawing would never show it.
   const TornPaper({
     super.color,
+    super.gradient,
     super.shadows,
     required DeckleBorder super.shape,
   });
