@@ -135,4 +135,25 @@ void main() {
     expect(field.focusNode.hasFocus, isFalse);
     await setup.close(tester);
   });
+
+  testWidgets('a sign-in made in another tab meanwhile: the page goes by '
+      'itself, at this table or at another', (tester) async {
+    for (final elsewhere in [false, true]) {
+      final page = _Page();
+      final setup = await TableSetup.pump(
+        tester,
+        route: elsewhere ? '/join/W3XF7K' : '/join/$_code',
+        lobby: ContractSamples.map('http/lobby/joined'),
+        viewer: 'Ben',
+        namePage: page,
+      );
+      await _frames(tester);
+      expect(page.closed, 1, reason: 'elsewhere: $elsewhere');
+      page.typed.complete('Ben');
+      await _frames(tester);
+      expect(_sent(setup, _join), 0);
+      expect(page.closed, 1);
+      await setup.close(tester);
+    }
+  });
 }

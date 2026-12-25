@@ -279,6 +279,8 @@ void main() {
       expect(picture.lengthSync(), lessThan(40 * 1024));
       // Modal: the app under it is out of reach, also for a screen reader.
       expect(own, contains('showModal()'));
+      // And yet Android's Back leaves, as on 01: it does not close a dialog.
+      expect(own, contains('closedby="none"'));
       for (final word in ['fetch(', 'XMLHttp', 'setItem', 'cookie']) {
         expect(own, isNot(contains(word)));
       }

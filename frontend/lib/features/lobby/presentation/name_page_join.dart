@@ -20,9 +20,27 @@ final namePageProvider = Provider<NamePage?>((ref) => openNamePage());
 /// any widget: 01 may be built again on the way.
 class NamePageJoin extends Notifier<bool> {
   var _taken = false;
+  var _named = false;
 
   @override
-  bool build() => ref.watch(namePageProvider) != null;
+  bool build() {
+    final page = ref.watch(namePageProvider);
+    if (page == null) return false;
+    // A sign-in the page did not see (made in another tab since): this phone
+    // is known, and 01, which would take the name, may never be shown.
+    ref.listen(authProvider, (_, auth) {
+      if (auth is AuthAuthenticated && !_named) unawaited(_away(page));
+    }, fireImmediately: true);
+    return true;
+  }
+
+  Future<void> _away(NamePage page) async {
+    _named = true;
+    SchedulerBinding.instance.ensureVisualUpdate();
+    await SchedulerBinding.instance.endOfFrame;
+    page.close();
+    if (ref.mounted) state = false;
+  }
 
   /// Table [code]'s 01 is under the page. [home]: the player is at it.
   Future<void> under(String code, void Function() home) async {
@@ -30,6 +48,8 @@ class NamePageJoin extends Notifier<bool> {
     if (page == null || _taken) return;
     _taken = true;
     final name = await page.name;
+    if (_named) return;
+    _named = true;
     try {
       ref.read(joinDraftProvider.notifier).keep(JoinDraft(name: name));
       if (await ref.read(joinFlowProvider.notifier).join(name, code)) {
@@ -39,11 +59,8 @@ class NamePageJoin extends Notifier<bool> {
         // sit nowhere.
         await readAnswered(ref, myTableProvider);
       }
-      SchedulerBinding.instance.ensureVisualUpdate();
-      await SchedulerBinding.instance.endOfFrame;
     } finally {
-      page.close();
-      state = false;
+      await _away(page);
     }
   }
 }
