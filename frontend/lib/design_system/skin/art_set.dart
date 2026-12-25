@@ -474,6 +474,12 @@ class ArtSet {
   ArtImage token(TokenId token) =>
       ArtImage('$folder/tokens/${token.name}.webp', pixels: tokenPixels);
 
+  /// Every emblem somebody at a table can have: the people's, and with
+  /// [practice] the practice players' too.
+  List<ArtImage> emblems({required bool practice}) => [
+    for (final id in practice ? TokenId.values : TokenId.people) token(id),
+  ];
+
   ArtImage scene(Scene scene) => ArtImage(
     '$folder/scenes/${scene.fileName}.webp',
     pixels: scenePixels[scene]!,
