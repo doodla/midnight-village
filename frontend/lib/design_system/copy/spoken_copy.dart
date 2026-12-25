@@ -24,7 +24,7 @@ abstract final class SpokenCopy {
   static const yourVote = Words._('Your vote');
 
   /// The player's own name at the table (02): what a tap on it does.
-  static const changeName = Words._('Change your name');
+  static const changeName = Words._('Edit your name');
 
   /// The vote's button before a name is picked.
   static const pickFirst = Words._('Pick a name first');

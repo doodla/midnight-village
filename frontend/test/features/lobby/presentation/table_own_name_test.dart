@@ -126,7 +126,7 @@ void main() {
     });
   }
 
-  testWidgets('a screen reader: a button "Change your name", the name read', (
+  testWidgets('a screen reader: a button "Edit your name", the name read', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
