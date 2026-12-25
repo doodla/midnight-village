@@ -30,6 +30,35 @@ class PieceImage extends StatelessWidget {
   );
 }
 
+/// Pictures the phone takes in now for a movement that comes later: drawn, but
+/// too weakly to be seen. They stay in the tree, so nothing goes up twice.
+class TakenIn extends StatelessWidget {
+  const TakenIn(this.pictures, {super.key});
+
+  final List<ui.Image?> pictures;
+
+  /// The least strength that is drawn at all.
+  static const unseen = 1 / 255;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final picture in pictures)
+            RawImage(
+              image: picture,
+              fit: BoxFit.fill,
+              opacity: const AlwaysStoppedAnimation(unseen),
+              filterQuality: FilterQuality.medium,
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// The picture's box round the piece's: larger by its margin, as stretched.
 class _Round extends SingleChildLayoutDelegate {
   const _Round(this.shape);

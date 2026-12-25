@@ -20,25 +20,47 @@ const _dir = String.fromEnvironment(
 );
 
 void main() {
+  // Few friends, a notch, the largest text, and the board while it waits.
+  for (final (state, size, friends, text, inset) in const [
+    ('5-friends', Size(390, 844), 5, 1.0, 47.0),
+    ('4-friends', Size(360, 740), 4, 1.0, 0.0),
+    ('5-friends', Size(412, 760), 5, 1.0, 0.0),
+    ('text-2', Size(390, 844), 10, 2.0, 47.0),
+    ('text-2', Size(360, 640), 10, 2.0, 0.0),
+    ('text-2', Size(320, 454), 10, 2.0, 0.0),
+    ('waiting', Size(390, 844), 10, 1.0, 47.0),
+    ('failing', Size(360, 640), 10, 1.0, 0.0),
+  ]) {
+    final name = '${size.width.round()}x${size.height.round()}-$state';
+    testWidgets(name, (tester) async {
+      debugDisableShadows = false;
+      final board = BoldHarness(
+        tenLong(recordedMe('me_choose_prompt_seer')),
+        friends: friends,
+        textScale: text,
+        inset: inset,
+        waiting: state == 'waiting' || state == 'failing',
+        failing: state == 'failing',
+      );
+      await board.pump(tester, size: size, ratio: 2);
+      await board.settle(tester);
+      await _save(tester, name);
+      debugDisableShadows = true;
+    });
+  }
+
   for (final size in const [
     Size(411, 915),
     Size(360, 640),
+    Size(360, 560),
     Size(390, 844),
+    Size(320, 568),
     Size(320, 454),
   ]) {
     testWidgets('${size.width.round()}x${size.height.round()}', (tester) async {
       debugDisableShadows = false;
       final name = '${size.width.round()}x${size.height.round()}-10';
-      Future<void> save(String state) async {
-        final image = await screenshot(tester);
-        final png = await tester.runAsync(
-          () => image.toByteData(format: ui.ImageByteFormat.png),
-        );
-        image.dispose();
-        File('$_dir/$name-$state.png')
-          ..parent.createSync(recursive: true)
-          ..writeAsBytesSync(png!.buffer.asUint8List());
-      }
+      Future<void> save(String state) => _save(tester, '$name-$state');
 
       final board = BoldHarness(
         tenLong(recordedMe('me_choose_prompt_seer')),
@@ -68,4 +90,15 @@ void main() {
       debugDisableShadows = true;
     });
   }
+}
+
+Future<void> _save(WidgetTester tester, String name) async {
+  final image = await screenshot(tester);
+  final png = await tester.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.png),
+  );
+  image.dispose();
+  File('$_dir/$name.png')
+    ..parent.createSync(recursive: true)
+    ..writeAsBytesSync(png!.buffer.asUint8List());
 }

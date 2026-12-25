@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
+import '../copy/copy.dart';
 import '../layout/space.dart';
 import '../primitives/clock_banner.dart';
 import '../primitives/countdown.dart';
 import '../skin/skin.dart';
 import 'board_card.dart';
+import 'board_names.dart';
 import 'board_pictures.dart';
 import 'board_places.dart';
 
@@ -20,20 +22,23 @@ abstract final class BoardPaper {
 /// A friend's name as their sign writes it.
 @immutable
 class BoardName {
-  const BoardName._(this.written, this.width, this.style, this.lines);
+  const BoardName._(
+    this.written,
+    this.width,
+    this.style,
+    this.lines,
+    this.token,
+  );
 
-  /// [name] measured for its sign: whole, on as many lines as the board gives.
+  /// [name] measured for its sign: whole, on as many lines as [fit] gives.
   /// A single word too long for a line is parted inside it.
-  factory BoardName.of(String name, Skin skin, BoardPlaces places) {
-    final style = _style(skin, places.nameSize);
+  factory BoardName.of(String name, Skin skin, NameFit fit) {
+    final style = _style(skin, fit.size);
     (double, int) lay(String words) {
-      final text =
-          TextPainter(
-            text: TextSpan(text: words, style: style),
-            textDirection: TextDirection.ltr,
-          )..layout(
-            maxWidth: places.nameLines == 1 ? double.infinity : places.nameMost,
-          );
+      final text = TextPainter(
+        text: TextSpan(text: words, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: fit.lines == 1 ? double.infinity : fit.most);
       final lines = text.computeLineMetrics();
       final took = (
         lines.fold(0.0, (most, line) => math.max(most, line.width)),
@@ -45,11 +50,17 @@ class BoardName {
 
     var written = name;
     var (width, lines) = lay(written);
-    if (lines > places.nameLines) {
+    if (lines > fit.lines) {
       written = name.characters.join('\u200B');
       (width, lines) = lay(written);
     }
-    return BoardName._(written, width.ceilToDouble() + 1, style, lines);
+    return BoardName._(
+      written,
+      width.ceilToDouble() + 1,
+      style,
+      lines,
+      fit.token,
+    );
   }
 
   final String written;
@@ -57,38 +68,66 @@ class BoardName {
   final TextStyle style;
   final int lines;
 
+  /// How wide the token beside it is.
+  final double token;
+
   static TextStyle _style(Skin skin, double size) => skin.typography.nameSmall
       .copyWith(color: BoardPaper.ink, fontSize: size, height: 1);
 
-  /// The width of the longest of [names] in text sizes, as [BoardPlaces]
-  /// counts it.
-  static double longest(Iterable<String> names, Skin skin) {
-    const size = 100.0;
-    var most = 0.0;
+  /// The longest of [names] in text sizes, as [BoardPlaces] counts it.
+  static ({double whole, double line}) longest(
+    Iterable<String> names,
+    Skin skin,
+  ) {
+    var (whole, line) = (0.0, 0.0);
     for (final name in names) {
-      final text = TextPainter(
-        text: TextSpan(text: name, style: _style(skin, size)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      most = math.max(most, text.width / size);
-      text.dispose();
+      final wide = _wide(name, (size) => _style(skin, size));
+      whole = math.max(whole, wide.whole);
+      line = math.max(line, wide.line);
     }
-    return most;
+    return (whole: whole, line: line);
   }
+}
+
+/// How wide [words] are in text sizes: on one line, and the wider line of two,
+/// broken between the words where that is narrowest.
+({double whole, double line}) _wide(
+  String words,
+  TextStyle Function(double size) style,
+) {
+  const size = 100.0;
+  double width(String part) {
+    final text = TextPainter(
+      text: TextSpan(text: part, style: style(size)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final width = text.width / size;
+    text.dispose();
+    return width;
+  }
+
+  final whole = width(words);
+  var line = whole;
+  for (final gap in ' '.allMatches(words)) {
+    final broken = math.max(
+      width(words.substring(0, gap.start)),
+      width(words.substring(gap.end)),
+    );
+    line = math.min(line, broken);
+  }
+  return (whole: whole, line: line);
 }
 
 /// A friend's token and name on a strip of paper.
 class BoardSign extends StatelessWidget {
   const BoardSign({
     super.key,
-    required this.places,
     required this.name,
     required this.paper,
     required this.shape,
     required this.token,
   });
 
-  final BoardPlaces places;
   final BoardName name;
   final ui.Image paper;
   final PieceShape shape;
@@ -102,7 +141,7 @@ class BoardSign extends StatelessWidget {
       PieceImage(paper, shape: shape),
       Positioned(
         left: BoardPlaces.signBefore,
-        width: places.token,
+        width: name.token,
         top: 0,
         bottom: 0,
         child: Center(
@@ -112,11 +151,11 @@ class BoardSign extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: Padding(
-              padding: EdgeInsets.all(places.token * 0.1),
+              padding: EdgeInsets.all(name.token * 0.1),
               child: RawImage(
                 image: token,
-                width: places.token * 0.8,
-                height: places.token * 0.8,
+                width: name.token * 0.8,
+                height: name.token * 0.8,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.medium,
               ),
@@ -125,7 +164,7 @@ class BoardSign extends StatelessWidget {
         ),
       ),
       Positioned(
-        left: BoardPlaces.signBefore + places.token + BoardPlaces.signGap,
+        left: BoardPlaces.signBefore + name.token + BoardPlaces.signGap,
         width: name.width,
         top: 0,
         bottom: 0,
@@ -143,10 +182,51 @@ class BoardSign extends StatelessWidget {
   );
 }
 
+/// "Center", once for the three center cards. The cards themselves are read out
+/// one by one, so this is only seen.
+class CenterSign extends StatelessWidget {
+  const CenterSign({super.key, required this.places, required this.papers});
+
+  final BoardPlaces places;
+
+  /// The papers of [PieceShape.signs].
+  final List<ui.Image> papers;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = PieceShape.nearest(PieceShape.signs, places.centerSign.size);
+    return ExcludeSemantics(
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          PieceImage(papers[PieceShape.signs.indexOf(shape)], shape: shape),
+          Center(
+            child: Text(
+              NightCopy.centerLabel,
+              style: context.skin.typography.body.copyWith(
+                color: BoardPaper.ink,
+                fontSize: places.centerSignSize,
+                height: 1,
+              ),
+              maxLines: 1,
+              softWrap: false,
+              textScaler: TextScaler.noScaling,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The sign at the top of the village board: what everyone is doing now, and
 /// after a line the time left. The number has a place of its own, wide enough
 /// for minutes and for seconds, so a second going by changes the number and
 /// nothing else. With no [countdown] there is no place for one.
+///
+/// A title too long for its line is written smaller at the plain text size. At
+/// a larger one it takes two lines, and is never smaller than it was.
 class BoardTitle extends StatelessWidget {
   const BoardTitle({
     super.key,
@@ -178,34 +258,44 @@ class BoardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.skin.typography;
-    final scale = MediaQuery.textScalerOf(
-      context,
-    ).scale(1).clamp(1.0, ClockBanner.maxScale);
-    final size = places.titleSize * scale;
-    final style = type.screenTitle.copyWith(
+    TextStyle written(double size) => type.screenTitle.copyWith(
       fontSize: size,
-      height: 1.15,
+      height: 1.1,
       color: BoardPaper.ink,
     );
-    final figure = type.timer.copyWith(
-      fontSize: size * 1.32,
+    final before = places.big ? Space.lg : Space.md;
+    TextStyle figures(double scale) => type.timer.copyWith(
+      fontSize: places.titleSize * scale * BoardPlaces.titleFigure,
       height: 1,
       color: BoardPaper.ink,
     );
-    final words = TextPainter(
-      text: TextSpan(text: title, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final before = places.big ? Space.lg : Space.md;
-    final clock = countdown == null ? 0.0 : _slot(figure) + 2 * before;
-    final most = places.size.width - 2 * Space.sm - 2 * before - clock;
-    final written = math.min(words.width.ceilToDouble() + 1, most);
-    final sign = Size(
-      written + 2 * before + clock,
-      math.max(words.height, figure.fontSize!) + (places.big ? 18 : 10),
-    );
-    words.dispose();
+    final slot = countdown == null ? 0.0 : _slot(figures(1));
+    final wide = _wide(title, written);
+    final height = places.titleHeight;
+
+    // The words and the number grow together, as far as the words gain by it.
+    var (size, lines, grown) = (0.0, 1, 1.0);
+    for (var step = 0; ; step++) {
+      final scale = math.min(1 + step * 0.05, places.titleScale);
+      final clock = countdown == null ? 0.0 : slot * scale + 2 * before;
+      double fits(double wide) => math.min(
+        places.titleSize * scale,
+        (places.titleWidest - 2 * before - clock - 1) / wide,
+      );
+      final one = fits(wide.whole);
+      final two = step == 0
+          ? 0.0
+          : math.min(fits(wide.line), (height - Space.sm) / 2.2);
+      if (math.max(one, two) >= size) {
+        (size, lines, grown) = (math.max(one, two), one >= two ? 1 : 2, scale);
+      }
+      if (scale == places.titleScale) break;
+    }
+    final clock = countdown == null ? 0.0 : slot * grown + 2 * before;
+    final (style, figure) = (written(size), figures(grown));
+    final width =
+        (size * (lines == 1 ? wide.whole : wide.line)).ceilToDouble() + 1;
+    final sign = Size(width + 2 * before + clock, height);
     final shape = PieceShape.nearest(PieceShape.titles, sign);
     return Padding(
       padding: EdgeInsets.only(top: places.titleTop),
@@ -222,19 +312,19 @@ class BoardTitle extends StatelessWidget {
               ),
               Positioned(
                 left: before,
-                width: written,
+                width: width,
                 top: 0,
                 bottom: 0,
                 child: RepaintBoundary(
                   child: Semantics(
                     header: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
+                    child: Center(
                       child: Text(
                         title,
                         style: style,
-                        maxLines: 1,
-                        softWrap: false,
+                        textAlign: TextAlign.center,
+                        maxLines: lines,
+                        softWrap: lines > 1,
                         textScaler: TextScaler.noScaling,
                       ),
                     ),
@@ -243,7 +333,7 @@ class BoardTitle extends StatelessWidget {
               ),
               if (countdown case final countdown?) ...[
                 Positioned(
-                  left: written + 2 * before,
+                  left: width + 2 * before,
                   width: 1.5,
                   top: sign.height * 0.16,
                   bottom: sign.height * 0.16,
