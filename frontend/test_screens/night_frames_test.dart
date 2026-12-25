@@ -13,9 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
+import 'package:midnight_village/design_system/teach/lifted_edge.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
+import 'package:midnight_village/design_system/faces/held_face.dart';
+import 'package:midnight_village/design_system/layout/space.dart';
 import 'package:midnight_village/design_system/primitives/face_down_card.dart';
+import 'package:midnight_village/design_system/primitives/primary_button.dart';
 import 'package:midnight_village/design_system/skin/ground.dart';
 import 'package:midnight_village/design_system/skin/ground_scope.dart';
 import 'package:midnight_village/design_system/skin/skin_theme.dart';
@@ -23,6 +28,8 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/night_screen.dart';
 
 import '../test/helpers/component_sheet.dart' show learnedOverrides;
+import '../test/helpers/finger.dart';
+import '../test/helpers/game_events.dart';
 import '../test/helpers/pump_skinned.dart' show skinsUnderTest;
 import '../test/helpers/shell_setup.dart';
 import '../test/helpers/sheet/sheet_data.dart' show selfIn;
@@ -42,7 +49,7 @@ const _label = String.fromEnvironment(
 /// One frame every this many milliseconds: a 60 Hz phone's frame.
 const _step = Duration(milliseconds: 17);
 
-const _width = 390.0;
+const _width = 411.0;
 const _height = 844.0;
 const _ratio = 2.0;
 
@@ -81,6 +88,8 @@ class _Film {
 
   /// The frame as it is now, called [note].
   Future<void> frame(WidgetTester tester, [String note = '']) async {
+    // What the frame itself asked for (a change that ended) is drawn first.
+    if (tester.binding.hasScheduledFrame) await tester.pump();
     // The test binding turns blurred shadows into solid blocks as it paints;
     // the film shows the real glow.
     final png = await tester.runAsync(() async {
@@ -180,6 +189,181 @@ void main() {
     }
     debugDisableShadows = true;
   });
+
+  testWidgets('morning: the night ends while a Seer still reads; her card '
+      'stays while the day comes, then goes into My night by itself', (
+    tester,
+  ) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s
+      ..answerPost('/action/', 'game/choose_submitted_seer')
+      ..answerPost('/night-results/seen/', 'game/night_results_seen');
+    await pressLikeAFinger(tester, find.text('Cleo').last);
+    await tester.pump();
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    await s.settle(tester);
+    await _loadPictures(tester);
+    final film = _Film('morning');
+    await film.run(tester, const Duration(milliseconds: 170), 'reads');
+    final talk = recordedMe('me_discussion_choose_seer');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'dawn');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn, 'dawn');
+    await tester.pump(const Duration(milliseconds: 5000));
+    await film.frame(tester, 'reads');
+    for (
+      var t = 0;
+      t < 200 && find.byType(HeldFace).evaluate().isNotEmpty;
+      t++
+    ) {
+      await film.run(tester, _step, 'in');
+    }
+    await film.run(tester, const Duration(milliseconds: 500), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  testWidgets('held: a finger holds the own card while the night ends; it '
+      'covers as the finger lifts', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_werewolf_pack'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s.answerNightResultsSeen();
+    await _loadPictures(tester);
+    final film = _Film('held');
+    final you = tester.getCenter(find.byType(OwnNightCard));
+    await film.run(tester, const Duration(milliseconds: 340), 'night');
+    final finger = await tester.startGesture(you);
+    await film.run(tester, const Duration(milliseconds: 850), 'finger');
+    final talk = recordedMe('me_discussion_choose_werewolf_pack');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'finger');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn * 1.5, 'finger');
+    s.waited += const Duration(seconds: 5);
+    await finger.up();
+    await film.run(tester, const Duration(milliseconds: 1000), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  testWidgets('morning, last to choose: her card opens as the day begins to '
+      'come', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_seer'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s
+      ..answerPost('/action/', 'game/choose_submitted_seer')
+      ..answerPost('/night-results/seen/', 'game/night_results_seen');
+    await pressLikeAFinger(tester, find.text('Cleo').last);
+    await tester.pump();
+    await _loadPictures(tester);
+    final film = _Film('morning-last');
+    await film.run(tester, const Duration(milliseconds: 170), 'picked');
+    await pressLikeAFinger(tester, find.byType(PrimaryButton).last);
+    final talk = recordedMe('me_discussion_choose_seer');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'dawn');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn, 'dawn');
+    await tester.pump(const Duration(milliseconds: 5000));
+    await film.frame(tester, 'reads');
+    for (
+      var t = 0;
+      t < 200 && find.byType(HeldFace).evaluate().isNotEmpty;
+      t++
+    ) {
+      await film.run(tester, _step, 'in');
+    }
+    await film.run(tester, const Duration(milliseconds: 500), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  for (final role in [
+    'werewolf_pack',
+    'mason',
+    'villager',
+    'minion',
+    'insomniac',
+  ]) {
+    testWidgets('asks $role: the own card lifts its edge, a tap shows it, it '
+        'covers', (tester) async {
+      await _phone(tester);
+      debugDisableShadows = false;
+      final s = await ShellSetup.pump(
+        tester,
+        recordedMe('me_choose_prompt_$role'),
+        learned: const {Cue.hold, Cue.nightChoose},
+      );
+      await s.settle(tester);
+      await _loadPictures(tester);
+      final film = _Film('asks-$role');
+      final whole = role == 'werewolf_pack';
+      if (whole) {
+        for (
+          var i = 0;
+          i < 400 && find.byType(LiftedEdge).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.pump(_step);
+        }
+        await film.run(tester, const Duration(milliseconds: 2400), 'asks');
+      } else {
+        for (var i = 0; i < 75; i++) {
+          await tester.pump(_step);
+        }
+        await film.frame(tester, 'asks');
+      }
+      final you = tester.getCenter(find.byType(PrimaryButton).last);
+      final finger = await tester.startGesture(you);
+      if (!whole) {
+        await tester.pump(_step);
+        await finger.up();
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(_step);
+        }
+        await _loadPictures(tester);
+        await tester.pump(_step);
+        await film.frame(tester, 'shown');
+      } else {
+        await film.run(tester, const Duration(milliseconds: 85), 'down');
+        await finger.up();
+        await film.run(tester, const Duration(milliseconds: 340), 'shown');
+        await film.run(tester, const Duration(milliseconds: 5300), 'shown');
+        await film.run(tester, const Duration(milliseconds: 500), 'covered');
+      }
+      debugDisableShadows = true;
+      await s.close(tester);
+    });
+  }
 }
 
 final _seconds = ValueNotifier<int>(30);

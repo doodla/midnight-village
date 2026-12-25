@@ -34,7 +34,7 @@ class Night:
 
 
 def read_pick(role, me, picks):
-    """The spots a choose means ; () is nothing."""
+    """The spots a choose means; () is nothing."""
     others = [p for p in picks if p[0] == "p" and p[1] != me]
     centers = [p for p in picks if p[0] == "c"]
     two = tuple(picks[:2])
@@ -69,8 +69,9 @@ def act(night, me, role, picks, server):
         learned.append(("swapped", frozenset(p[1] for p in spots)))
 
 
-def play_night(dealt, center, picks1, picks2, server):
-    """``picks1``: the Doppelganger's look, then her follow-up. ``picks2``: seat -> picks, everyone else's."""
+def play_night(dealt, center, picks1, picks2, server, *, look_confirmed):
+    """``picks1``: the Doppelganger's look, then her follow-up. ``picks2``: seat -> picks, everyone else's.
+    Cards tapped and not confirmed as a window ends count like confirmed ones, so they stand in both alike."""
     night, seats = Night(dealt, center), range(len(dealt))
     awake = list(dealt)  # who wakes goes by the card dealt
     if DO in dealt:
@@ -82,7 +83,7 @@ def play_night(dealt, center, picks1, picks2, server):
         night.learned[dop].append(("copied", target, night.copied))
         if night.copied in (S, R, T, D):
             follow_up = picks1[1] if len(picks1) > 1 else []
-            if picks1:  # a look the clock made leaves no time for it
+            if look_confirmed:  # a look made as her window ends leaves no time for it
                 night.asked.append({dop: night.copied})
             act(night, dop, night.copied, follow_up, server)
         elif night.copied == MI:

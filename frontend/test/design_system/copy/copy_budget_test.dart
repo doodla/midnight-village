@@ -138,10 +138,10 @@ void main() {
       ], isEmpty);
     });
 
-    test('the only question is "Who dies today?", and the three a role card '
-        'asks', () {
+    test('the only questions are the vote\'s and the three a '
+        'role card asks', () {
       expect(copy.strings.where((s) => s.contains('?')).toSet(), {
-        onlyQuestion,
+        ...questions,
         ...questionKept,
       });
     });

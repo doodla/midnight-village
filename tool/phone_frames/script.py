@@ -104,21 +104,16 @@ def turns():
 
 # The roles whose turn is window 1, before the bots' (backend/apps/onuw/engine/roles.py).
 FIRST_WINDOW = {"Doppelganger"}
-# A choice in window 2 brings its result at once, up by itself over the board until a
-# touch anywhere; a window closing under it keeps the board until then (#330; spec:
-# docs/specs/frontend/first-time-play.md, "The result is never lost to the dawn"). To a
-# screen reader it is one button over the board (night_board_pieces.dart). Its words
-# only ("="): a picture of it is the whole board, whose card backs differ by game.
-RESULT = "RoleSheetCopy.close"
-# The phone's touch that puts it away, timed: the talk comes as the finger lifts.
-AWAY = "night touch the result away -> talk"
 
 
 def night_shows():
     """What each night board shows first, whatever the role."""
     return [
         say("NightCopy.chooseNone"),
+        say("NightCopy.chooseTwo"),
+        say("NightCopy.chooseCards"),
         say("NightCopy.choose"),
+        say("TalkCopy.myNight"),
         say("NightCopy.nothingToDo"),
         say("CommonCopy.nightTitle"),
         say("NightCopy.seerTitle"),
@@ -330,22 +325,16 @@ async def game(run, t, tag, mine, table, guest=False):
         await run.tap(f"{tag}: night {step}", control, shows, tolerate=True)
     elif turn:
         # The bots choose first, so the phone's last choice ends the night (no least
-        # window: LENGTHS): its tap lasts until its result is up, and the touch that
-        # puts it away until the talk has come. Timed by quiet alone, the talk fell
-        # inside the Swap's burst in one film and after it in another: 49% of the
-        # screen, ranked above a broken end board.
+        # window: LENGTHS): its tap lasts until the talk has come, the card of what
+        # it did open over it (docs/specs/frontend/first-time-play.md, "What the
+        # night action told").
         bots = night()
         if bots is not None:
             await bots
         step, control, _shows = turn[-1]
         await run.tap(
-            f"{tag}: night {step}",
-            control,
-            ["=" + say(RESULT)],
-            tolerate=True,
-            screen=True,
+            f"{tag}: night {step}", control, [talk], tolerate=True, screen=True
         )
-        await run.tap(f"{tag}: {AWAY}", whole(RESULT), [talk], screen=True)
     if turn:
         # The talk is already there (the last tap's answer): only checked here.
         await run.wait(f"{tag}: night -> talk", night, [talk])
@@ -549,7 +538,6 @@ PLAIN = {
     "night Swap": "Swap at night",
     "night See": "See at night",
     "night Copy": "Copy at night",
-    AWAY: "putting the night's result away",
     "night -> talk (window closes)": "the talk arriving",
     "08 hold My night": "holding My night",
     "08 Ready to vote": "Ready to vote",

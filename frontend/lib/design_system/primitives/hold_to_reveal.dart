@@ -59,9 +59,8 @@ enum _Shown { held, activated, opened }
 /// Nothing about the hidden state depends on the secret: the face is built
 /// only while shown (it is not in the tree, or read out, otherwise), and the
 /// widget is always the cover's size, the face drawn in the cover's box or
-/// above it in the overlay. Its art is precached
-/// (`precacheArt`), so revealing it takes the same time whatever it is and
-/// fetches nothing.
+/// above it in the overlay. Its art is precached (`precacheArt`): revealing
+/// it takes the same time whatever it is.
 class HoldToReveal extends StatefulWidget {
   const HoldToReveal({
     super.key,
@@ -75,20 +74,30 @@ class HoldToReveal extends StatefulWidget {
     this.away = false,
     this.open = false,
     this.clearOf,
+    this.faceKey,
+    this.asked = false,
+    this.onSlowTap,
   });
 
-  /// The face is up by itself, on its first page, while this is true (a
-  /// result that has just arrived): drawn as a held one is, above the card's
-  /// centre. It is not a reveal (nothing counts, nothing is learned), and the
-  /// next hold shows the first page again. The screen puts it away (its own
-  /// layer takes the first touch) by setting this false; the face also
-  /// hides, as any does, when the app leaves the foreground or another route
-  /// covers it, and [onRevealChanged] then says so.
+  /// The face is up by itself, on its first page, while this is true, drawn
+  /// as a held one is, above the card's centre. It is not a reveal (nothing
+  /// counts, nothing is learned). The screen puts it away by setting this
+  /// false; when it hides as any face does, [onRevealChanged] says so.
   final bool open;
 
   /// The widget at the screen's top the face stays under (the clock), however
   /// small that makes it. Null: the face has the screen to its top.
   final GlobalKey? clearOf;
+
+  /// Where the face over the screen is, for a screen that takes it over.
+  final GlobalKey? faceKey;
+
+  /// Its player asked for the [open] face: a screen reader reads it.
+  final bool asked;
+
+  /// A press let go of within [slowTap] was a tap, though the face showed:
+  /// true keeps it up, [open].
+  final bool Function()? onSlowTap;
 
   final Widget cover;
 
@@ -97,8 +106,7 @@ class HoldToReveal extends StatefulWidget {
   /// this draws nothing but the [cover]. Every other rule here holds.
   final bool away;
 
-  /// The face replaces the cover in its own box instead of being drawn over
-  /// the screen.
+  /// The face replaces the cover in its own box, not over the screen.
   final bool inPlace;
 
   /// [inPlace]: how much further down than the cover the face comes while it
@@ -115,12 +123,14 @@ class HoldToReveal extends StatefulWidget {
   /// Told each time a reveal counts.
   final VoidCallback? onRevealed;
 
-  /// Told each time the face is shown (true) or hidden (false).
+  /// Told each time the face is shown or hidden.
   final ValueChanged<bool>? onRevealChanged;
 
   /// How long a press lasts before the face shows: a shorter one is a tap
   /// (on the night board, a pick).
   static const holdDelay = Duration(milliseconds: 120);
+
+  static const slowTap = Duration(milliseconds: 300);
 
   /// Between the face's lower edge and the touch point.
   static const gap = Space.lg;
@@ -143,22 +153,22 @@ class _HoldToRevealState extends State<HoldToReveal>
   _Shown? _shown;
 
   /// Where the face is drawn above: the touch point as a share of the
-  /// cover's own box (its centre for a face shown with no touch). The face
-  /// follows the card, so a screen that changes under a held finger (a
-  /// browser's bar, a turned phone, the text size) never strands it.
+  /// cover's own box (its centre with no touch), so a screen that changes
+  /// under a held finger never strands it.
   var _anchor = const Offset(0.5, 0.5);
 
   /// How many times the face has been shown: which page is next.
   var _showings = 0;
   var _focusHighlight = false;
 
-  /// The finger holding the card: once its face is up, only its own events
-  /// end the hold.
+  /// The finger holding the card: only its own events end the hold.
   int? _finger;
   var _landed = Duration.zero;
 
-  /// The frames still to draw before a held face has been seen at all, and
-  /// whether the finger has already let go of it.
+  /// How long the press just let go of lasted; zero for none.
+  var _lasted = Duration.zero;
+
+  /// The frames still to draw before a held face was seen; let go of already.
   var _undrawn = 0;
   var _letGo = false;
 
@@ -166,6 +176,8 @@ class _HoldToRevealState extends State<HoldToReveal>
   int? _leaving;
 
   bool get _visible => _shown != null;
+  bool get _spoken =>
+      _shown == _Shown.activated || widget.asked && _shown == _Shown.opened;
 
   @override
   void didUpdateWidget(HoldToReveal old) {
@@ -190,7 +202,7 @@ class _HoldToRevealState extends State<HoldToReveal>
       _anchor = const Offset(0.5, 0.5);
       _showings = 0;
     });
-    _portal.show();
+    if (!widget.inPlace && !widget.away) _portal.show();
     if (!wasVisible) widget.onRevealChanged?.call(true);
   }
 
@@ -239,7 +251,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     // A face turned in place, or shown elsewhere ([HoldToReveal.away]),
     // needs no overlay layer.
     if (!widget.inPlace && !widget.away) _portal.show();
-    if (!wasVisible) widget.onRevealChanged?.call(true);
+    // One opened by a tap may be on its way out as the hold takes it.
+    if (!wasVisible || widget.open) widget.onRevealChanged?.call(true);
   }
 
   void _hide() {
@@ -261,9 +274,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     });
   }
 
-  /// The overlay's layer is taken away once the face is: an open one is
-  /// laid out again at every frame (it follows the card), and that drew the
-  /// whole screen again at every tick of the clock long after the hold.
+  /// The overlay's layer goes once the face does: an open one drew the whole
+  /// screen again at every tick of the clock.
   void _closePortal() {
     // Asked in a build (the screen took [HoldToReveal.open] away): the
     // overlay cannot be changed while the tree is built, so after the frame.
@@ -294,7 +306,15 @@ class _HoldToRevealState extends State<HoldToReveal>
 
   /// [tap]: the lift says it was no hold after all (the timer took it first).
   void _release({bool tap = false}) {
-    if (_shown != _Shown.held || _letGo) return;
+    if (!mounted || _shown != _Shown.held || _letGo) return;
+    if (_lasted > Duration.zero &&
+        _lasted < HoldToReveal.slowTap &&
+        (widget.onSlowTap?.call() ?? false)) {
+      return setState(() {
+        _shown = _Shown.opened;
+        _showings = 0;
+      });
+    }
     final away =
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed &&
         WidgetsBinding.instance.lifecycleState != null;
@@ -304,11 +324,10 @@ class _HoldToRevealState extends State<HoldToReveal>
   /// Whether showing it is a turn ([PaperFlip]), not a cut.
   bool get _turns => widget.inPlace && !MediaQuery.disableAnimationsOf(context);
 
-  /// A hold taken by the lift itself (a phone too busy to open the card under
-  /// the finger) would show and hide its face in one event, never drawn. A
-  /// face let go of before it was drawn is drawn first (a turn's first
+  /// A hold taken by the lift itself (a phone too busy) would show and hide
+  /// its face in one event, never drawn: it is drawn first (a turn's first
   /// frame is still the back, so two), and stays as long as a card takes to
-  /// turn over, once it is fully turned: a look, not a flash of one frame.
+  /// turn over: a look, not a flash.
   void _countDrawn() {
     final waiting = _undrawn > 0;
     _undrawn = _turns ? 2 : 1;
@@ -330,9 +349,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     });
   }
 
-  /// Hides it in the first frame [after] it was drawn. By the frames, not a
-  /// timer: on a slow page a timer runs only when the drawing lets it, and the
-  /// face stayed up a second and more.
+  /// Hides it in the first frame [after] it was drawn; by the frames: on a
+  /// slow page a timer ran a second and more late.
   void _leave(Duration after, Stopwatch drawn) {
     _leaving = SchedulerBinding.instance.scheduleFrameCallback((_) {
       _leaving = null;
@@ -348,9 +366,8 @@ class _HoldToRevealState extends State<HoldToReveal>
     _leaving = null;
   }
 
-  /// Whether the hold gave up on the finger on the card in place (it slid
-  /// past the hold's slop before it was a hold): the card comes back up
-  /// though the finger stays, and presses again on the next.
+  /// The finger on the card in place slid too far to be a hold: the card
+  /// comes back up though the finger stays, and presses again on the next.
   var _gaveUp = false;
 
   void _cancelled() {
@@ -367,6 +384,7 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (_finger != null && _shown == _Shown.held) return;
     _finger = event.pointer;
     _landed = event.timeStamp;
+    _lasted = Duration.zero;
   }
 
   void _fingerOff(PointerEvent event) {
@@ -376,20 +394,12 @@ class _HoldToRevealState extends State<HoldToReveal>
     if (!mounted) return;
     if (_gaveUp) setState(() => _gaveUp = false);
     final held = fingerTime(_landed, event.timeStamp);
+    if (event is PointerUpEvent) _lasted = held;
     _release(tap: held > Duration.zero && held < HoldToReveal.holdDelay);
   }
 
   void _lostFocus() {
     if (_shown == _Shown.activated) _hide();
-  }
-
-  /// The lower edge of [HoldToReveal.clearOf] on the overlay, with a gap.
-  double _clearOf(BuildContext context) {
-    final box = widget.clearOf?.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return 0;
-    final overlay = Overlay.of(context).context.findRenderObject();
-    return box.localToGlobal(Offset(0, box.size.height), ancestor: overlay).dy +
-        Space.sm;
   }
 
   @override
@@ -506,24 +516,24 @@ class _HoldToRevealState extends State<HoldToReveal>
     press: press,
     reach: widget.reach,
     back: widget.cover,
-    face: (context) => IgnorePointer(
-      child: HeldFace(
-        content: widget.face!,
-        page: math.max(0, _showings - 1),
-        announce: _shown == _Shown.activated,
-        slide: _slide,
-        fill: true,
-      ),
+    face: (context) => _drawn(fill: true),
+  );
+
+  Widget _drawn({Key? key, bool fill = false}) => IgnorePointer(
+    child: HeldFace(
+      key: key,
+      content: widget.face!,
+      page: math.max(0, _showings - 1),
+      announce: _spoken,
+      slide: _slide,
+      fill: fill,
     ),
   );
 
-  /// The face, in the overlay, above the touch point, as tall as it needs and
-  /// the room there allows (below it, clear of the thumb, with more room
-  /// there). Placed at layout, from where the held card is in that frame,
-  /// always whole on screen.
+  /// The face, in the overlay, above the touch point, or below it, clear of the
+  /// thumb, with more room there. Placed at layout, always whole on screen.
   Widget _face(BuildContext context, OverlayChildLayoutInfo info) {
-    // Hidden (the frame the finger lifts): nothing, and the portal closes.
-    if (!_visible) return const SizedBox.shrink();
+    if (!_visible || widget.face == null) return const SizedBox.shrink();
     final screen = info.overlaySize;
     final padding = MediaQuery.paddingOf(context);
     final width = HeldFace.widthFor(screen.width);
@@ -536,16 +546,13 @@ class _HoldToRevealState extends State<HoldToReveal>
     );
     final top = math.max(
       padding.top + HeldFace.topRoom(context, widget.face!),
-      _clearOf(context),
+      footOf(widget.clearOf, context),
     );
     final bottom = screen.height - padding.bottom - Space.sm;
-    // The face's lower edge above the touch, its upper edge below the thumb,
-    // each kept inside the screen.
     final aboveEnds = math.min(touch.dy - HoldToReveal.gap, bottom);
     final belowStarts = math.max(touch.dy + HoldToReveal.thumb, top);
-    // On the night board a role's card is one height, and no finger is on a
-    // card that opened by itself: short of room above the held card it reaches
-    // down over it, as far as its lower edge.
+    // A role's card over the night board: one height, in the middle. No finger
+    // is on one that opened by itself: short of room it reaches over the card.
     final board = widget.clearOf == null
         ? null
         : HeldFace.footOver(context, widget.face!, top: top, bottom: bottom);
@@ -556,42 +563,32 @@ class _HoldToRevealState extends State<HoldToReveal>
             : math.min(
                 MatrixUtils.transformPoint(
                   info.childPaintTransform,
-                  Offset(0, info.childSize.height),
+                  Offset(0, info.childSize.height - Space.xs),
                 ).dy,
                 math.max(aboveEnds, top + width * HeldFace.openShape),
               ));
     final roomAbove = reaches - top;
     final roomBelow = bottom - belowStarts;
     final above = board != null || roomAbove >= roomBelow;
-    final double x = (touch.dx - width / 2).clamp(
+    final middle = widget.clearOf == null ? touch.dx : screen.width / 2;
+    final double x = (middle - width / 2).clamp(
       Space.gutter,
       math.max(Space.gutter, screen.width - Space.gutter - width),
     );
-    final face = IgnorePointer(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: math.max(0, above ? roomAbove : roomBelow),
-        ),
-        child: HeldFace(
-          content: widget.face!,
-          page: math.max(0, _showings - 1),
-          announce: _shown == _Shown.activated,
-          slide: _slide,
-        ),
+    final face = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: math.max(0, above ? roomAbove : roomBelow),
       ),
+      child: _drawn(key: widget.faceKey),
     );
-    return Stack(
-      children: [
-        if (above)
-          Positioned(
-            left: x,
-            width: width,
-            bottom: screen.height - reaches,
-            child: face,
-          )
-        else
-          Positioned(left: x, width: width, top: belowStarts, child: face),
-      ],
+    final foot = above ? screen.height - reaches : null;
+    final lies = Positioned(
+      left: x,
+      width: width,
+      top: above ? null : belowStarts,
+      bottom: foot,
+      child: face,
     );
+    return Stack(children: [lies]);
   }
 }

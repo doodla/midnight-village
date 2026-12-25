@@ -247,6 +247,7 @@ class Table:
     STAGE_ENDPOINTS = (
         "/action/",
         "/ready/",
+        "/knock/",
         "/vote/",
         "/advance-wave/",
         "/end-discussion/",
@@ -259,7 +260,7 @@ class Table:
         """The way the app sends it: a request to a stage-scoped endpoint of a game
         names the stage the game is in NOW (read from
         ``/me/``'s own function), unless the scenario names one (a stale token), and
-        a ``choose`` answers the caller's prompt as it is now (``chosen``), unless
+        a ``choose`` or ``pick`` answers the caller's prompt as it is now (``chosen``), unless
         the scenario names a count (a resend)."""
         if not game_id or not path.endswith(self.STAGE_ENDPOINTS):
             return body
@@ -271,7 +272,7 @@ class Table:
         staged = dict(body or {})
         if "stage" not in staged:
             staged["stage"] = stage_token(game)
-        if staged.get("action_type") == "choose" and "chosen" not in staged:
+        if staged.get("action_type") in ("choose", "pick") and "chosen" not in staged:
             # The prompt the phone answers: its own count in the open window.
             pr = (
                 PlayerRole.objects.filter(

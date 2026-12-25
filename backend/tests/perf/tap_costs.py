@@ -62,6 +62,7 @@ MY_TABLE = "/me/table/"
 ACTION = "/onuw/games/{game_id}/action/"
 READY = "/onuw/games/{game_id}/ready/"
 VOTE = "/onuw/games/{game_id}/vote/"
+KNOCK = "/onuw/games/{game_id}/knock/"
 ADVANCE = "/onuw/games/{game_id}/advance-wave/"
 END_TALK = "/onuw/games/{game_id}/end-discussion/"
 REVEAL = "/onuw/games/{game_id}/reveal-votes/"
@@ -333,6 +334,13 @@ def _picks(t: Table, names: list[str], seat: int, role: str) -> list[dict[str, A
     return []
 
 
+def _tap(t: MeteredTable, name: str, picks: list[dict[str, Any]]) -> None:
+    """The cards tapped, not confirmed: a line of its own in the ledger."""
+    tag, t.tag = t.tag, " (pick)"
+    t.call("POST", name, ACTION, {"action_type": "pick", "picks": picks, "asked": 1})
+    t.tag = tag
+
+
 def _deck(players: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     for role in [*DEALT[players], *CENTRE[players]]:
@@ -370,13 +378,14 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.connect(name)
         _reads(t, names)
 
-        # The look stage, then window 2: every phone with a choice chooses.
+        # The look stage, then window 2: every phone with a choice taps, then chooses.
         _everyone(t, names, READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(5)
         for seat, name in enumerate(names):
             if _choose_left(t, name):
                 picks = _picks(t, names, seat, dealt[name])
+                _tap(t, name, picks)
                 t.call("POST", name, ACTION, {"action_type": "choose", "picks": picks})
         t.clock.advance(10)
         key = f"{t.game_id}:wave:2"
@@ -385,8 +394,12 @@ def play(run: Recording, players: int) -> list[Cost]:
         _reads(t, names)
 
         # The talk, then the vote; everyone points at the next seat and locks.
+        # Before the last ready and the last lock, a knock on the one still missing.
+        last = {"player_id": t.pid(names[-1])}
         t.clock.advance(60)
-        _everyone(t, names, READY, {"ready": True})
+        _everyone(t, names[:-1], READY, {"ready": True})
+        t.call("POST", names[0], KNOCK, last)
+        _everyone(t, names[-1:], READY, {"ready": True})
         _reads(t, names)
         t.clock.advance(20)
         for index, name in enumerate(names):
@@ -394,6 +407,8 @@ def play(run: Recording, players: int) -> list[Cost]:
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": False})
         for index, name in enumerate(names):
             target = t.pid(names[(index + 1) % players])
+            if name == names[-1]:
+                t.call("POST", names[0], KNOCK, last)
             t.call("POST", name, VOTE, {"target_player_id": target, "lock": True})
         _reads(t, names)
         for name in names:

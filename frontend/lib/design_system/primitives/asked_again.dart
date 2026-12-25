@@ -30,30 +30,69 @@ class AskedAgain extends StatefulWidget {
 }
 
 class _AskedAgainState extends State<AskedAgain> {
-  var _asked = 0;
-  Timer? _again;
+  /// This picture's asking; another picture gets its own.
+  var _asking = AskingAgain();
+
+  /// Which [Image] this is: a new one asks, one that stays keeps the last
+  /// picture up until the next is there.
+  var _image = 0;
 
   Widget _lost(BuildContext context, Object error, StackTrace? stack) {
-    if (_again == null) {
-      // What came may not be a picture: the bundle must not keep it.
-      DefaultAssetBundle.of(context).evict(widget.path);
-      // A page where a picture should be: the build may be out of date.
-      StaleSmell.report();
-      AskedAgain.debugOnError?.call(widget.path, error);
-      _again = Timer(const HealTiming().retryAfter(_asked), () {
-        _again = null;
-        setState(() => _asked++);
-      });
-    }
+    _asking.lost(
+      widget.path,
+      DefaultAssetBundle.of(context),
+      error,
+      () => setState(() => _image++),
+    );
     return const SizedBox.expand();
   }
 
   @override
+  void didUpdateWidget(AskedAgain old) {
+    super.didUpdateWidget(old);
+    if (widget.path == old.path) return;
+    final lost = _asking.waiting;
+    _asking.stop();
+    _asking = AskingAgain();
+    // Nothing is up: another picture does not wait for the lost one's turn,
+    // and a new [Image] does not take the old one's loss for its own.
+    if (lost) _image++;
+  }
+
+  @override
   void dispose() {
-    _again?.cancel();
+    _asking.stop();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(ValueKey(_asked), _lost);
+  Widget build(BuildContext context) => widget.builder(ValueKey(_image), _lost);
+}
+
+/// When one lost picture is asked for again, for whoever reads it: [AskedAgain]
+/// for an [Image], the painted board for the pictures it paints itself.
+class AskingAgain {
+  var _asked = 0;
+  Timer? _again;
+
+  /// The file at [path] did not come: [again] is called when it is time. Told
+  /// a second time before that, nothing changes.
+  void lost(String path, AssetBundle bundle, Object error, VoidCallback again) {
+    if (_again != null) return;
+    // What came may not be a picture: the bundle must not keep it.
+    bundle.evict(path);
+    // A page where a picture should be: the build may be out of date.
+    StaleSmell.report();
+    AskedAgain.debugOnError?.call(path, error);
+    _again = Timer(const HealTiming().retryAfter(_asked), () {
+      _again = null;
+      _asked++;
+      again();
+    });
+  }
+
+  /// It was lost and its next asking is still to come.
+  bool get waiting => _again != null;
+
+  void stop() => _again?.cancel();
 }

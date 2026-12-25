@@ -1,0 +1,100 @@
+{
+  "game_id": "00000000-0000-4000-a000-000000000033",
+  "lobby_code": "H6KS9X",
+  "phase": "night",
+  "current_wave": 2,
+  "deadline": "2024-03-07T23:26:58Z",
+  "night_extra_seconds": 10,
+  "your_role": {
+    "original_role": "Seer"
+  },
+  "is_host": true,
+  "host_id": 105,
+  "players": [
+    {
+      "player_id": 105,
+      "display_name": "Ana",
+      "token": "scythe",
+      "seat": 0
+    },
+    {
+      "player_id": 106,
+      "display_name": "Ben",
+      "token": "spindle",
+      "seat": 1
+    },
+    {
+      "player_id": 107,
+      "display_name": "Cleo",
+      "token": "hare",
+      "seat": 2
+    }
+  ],
+  "action_prompt": {
+    "window": 2,
+    "kind": "seer",
+    "shapes": [
+      {
+        "players": 1
+      },
+      {
+        "center": 2
+      }
+    ],
+    "role_acting_as": "Seer",
+    "action_types": [
+      "choose"
+    ],
+    "max_picks": 2,
+    "max_chooses": 1,
+    "chosen": 0,
+    "chooses_left": 1,
+    "valid_targets": {
+      "player_ids": [
+        106,
+        107
+      ],
+      "center_indices": [
+        0,
+        1,
+        2
+      ]
+    },
+    "picks": [
+      {
+        "player_id": 107
+      }
+    ]
+  },
+  "roles_in_game": [
+    {
+      "role": "Seer",
+      "count": 1
+    },
+    {
+      "role": "Robber",
+      "count": 1
+    },
+    {
+      "role": "Villager",
+      "count": 2
+    },
+    {
+      "role": "Werewolf",
+      "count": 1
+    },
+    {
+      "role": "Troublemaker",
+      "count": 1
+    }
+  ],
+  "night_results": [],
+  "night_results_seen": 0,
+  "player_id": 105,
+  "my_vote": null,
+  "ready": null,
+  "progress": null,
+  "stage": "w2.000000000033",
+  "stage_started_at": "2024-03-07T23:26:28Z",
+  "vote_targets": null
+}

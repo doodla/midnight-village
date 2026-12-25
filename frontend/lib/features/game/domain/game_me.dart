@@ -229,6 +229,10 @@ class GameMe {
   /// every phone; null whenever [deadline] is.
   final DateTime? stageStartedAt;
 
+  /// A stage heard of this long after it opened was not seen opening: more
+  /// than a slow line takes, less than a look at another app.
+  static const missesOpening = Duration(seconds: 5);
+
   /// The table's extra time (`night_extra_seconds`), the same on every phone
   /// and in every stage: how long the night's second turn stays open past its
   /// [deadline] for those who still owe a choice. 0: none.

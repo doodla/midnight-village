@@ -49,6 +49,39 @@ String _table(
   return endBannerOf(GameOutcome.fromJson(results), seat + 1).spoken;
 }
 
+/// The banner for seat 0 where each seat votes for the seat in [votes] ([_no]:
+/// for no one; null: no vote given), [hanged] hang and the Hunter takes [took].
+EndBanner _voted(List<int?> votes, {required Set<int> hanged, int? took}) {
+  const names = ['Ana', 'Ben', 'Cleo', 'Dev', 'Esme', 'Fin', 'Gus'];
+  return endBannerOf(
+    GameOutcome.fromJson(
+      serverResults(
+        winningTeams: ['werewolf'],
+        players: [
+          for (final (i, vote) in votes.indexed)
+            ResultSeat(
+              (id: i + 1, name: names[i]),
+              originalRole: hanged.contains(i) && took != null
+                  ? 'Hunter'
+                  : 'Villager',
+              won: false,
+              eliminatedBy: hanged.contains(i)
+                  ? 'vote'
+                  : i == took
+                  ? 'hunter_chain'
+                  : null,
+              votedFor: vote == null || vote == _no ? null : vote + 1,
+              votedNoOne: vote == _no,
+            ),
+        ],
+      ),
+    ),
+    1,
+  );
+}
+
+const _no = -1;
+
 void main() {
   group('line one, who was hanged', () {
     test('one name, two names, the Hunter\'s pick, no one', () {
@@ -58,7 +91,7 @@ void main() {
       );
       expect(
         _banner('results_tie', 'Ana').forms.first,
-        'Cleo and Dev hanged. You and the village win.',
+        'A tie hangs Cleo and Dev. You and the village win.',
       );
       expect(
         _banner('results', 'Ana').forms.first,
@@ -67,6 +100,99 @@ void main() {
       expect(
         _banner('results_nobody_dies', 'Ben').forms.first,
         'No one hanged. You lose to the Werewolves.',
+      );
+    });
+  });
+
+  group('a tie is the reason they hang', () {
+    const lose = 'You lose to the Werewolves.';
+
+    test('three votes to three, one hanged: said and spoken', () {
+      final banner = _voted([_no, 3, 3, _no, 3, _no], hanged: {3});
+      expect(banner.spoken, 'A tie hangs Dev. $lose');
+      expect(banner.forms, [
+        'A tie hangs Dev. $lose',
+        'A tie hangs Dev. You lose.',
+        'Dev hanged. $lose',
+        'Dev hanged. You lose.',
+        '1 hanged. $lose',
+        '1 hanged. You lose.',
+      ]);
+    });
+
+    test('the recorded game, two votes to two', () {
+      expect(
+        _banner('results_no_one_ties', 'Ana').spoken,
+        startsWith('A tie hangs Dev. '),
+      );
+    });
+
+    test('two hanged, both level with No one', () {
+      expect(
+        _voted([_no, 3, 2, 2, 3, _no], hanged: {2, 3}).spoken,
+        'A tie hangs Cleo and Dev. $lose',
+      );
+    });
+
+    test('two hanged: without room the names stay and the tie goes', () {
+      expect(_voted([3, 3, 3, 2, 2, 2], hanged: {2, 3}).forms, [
+        'A tie hangs Cleo and Dev. $lose',
+        'A tie hangs Cleo and Dev. You lose.',
+        'Cleo and Dev hanged. $lose',
+        'Cleo and Dev hanged. You lose.',
+        '2 hanged. $lose',
+        '2 hanged. You lose.',
+      ]);
+    });
+
+    test('drawn: the tie only where it takes no line more', () {
+      final banner = _voted([3, 3, 3, 2, 2, 2], hanged: {2, 3});
+      // Fifty letters to a line.
+      int lines(List<String> forms) => (forms.first.length / 50).ceil();
+      expect(banner.drawn((_) => 2), banner.forms);
+      expect(banner.drawn(lines).first, 'A tie hangs Cleo and Dev. You lose.');
+      expect(
+        banner.drawn((f) => f.first.startsWith('A tie') ? 3 : 2),
+        banner.forms.skip(2),
+      );
+      final plain = _voted([3, 3, 3, 0], hanged: {3});
+      expect(plain.drawn(lines), plain.forms);
+    });
+
+    test('the Hunter took someone: the ordinary sentence', () {
+      expect(
+        _voted([_no, 3, 3, 4, 3, _no, _no], hanged: {3}, took: 4).spoken,
+        'Dev hanged, Esme too. $lose',
+      );
+    });
+
+    test('players tie, No one behind or without a vote: a tie too', () {
+      for (final votes in [
+        [3, 3, 3, 2, 2, 2],
+        [3, 3, 3, 2, 2, 2, _no],
+      ]) {
+        expect(
+          _voted(votes, hanged: {2, 3}).spoken,
+          'A tie hangs Cleo and Dev. $lose',
+        );
+      }
+    });
+
+    test('No one one vote behind: ordinary', () {
+      expect(
+        _voted([_no, 3, 3, _no, 3, 0], hanged: {3}).spoken,
+        'Dev hanged. $lose',
+      );
+    });
+
+    test('a player who gave no vote is not a vote for No one', () {
+      expect(
+        _voted([_no, 3, 3, _no, 3, null], hanged: {3}).spoken,
+        'Dev hanged. $lose',
+      );
+      expect(
+        _voted([null, 3, 3, null, 3, null], hanged: {3}).spoken,
+        'Dev hanged. $lose',
       );
     });
   });
@@ -111,10 +237,7 @@ void main() {
             _banner(sample, p['display_name'] as String).forms.first,
         };
         expect(lines.length, greaterThan(1), reason: sample);
-        expect(
-          lines.map((l) => l.substring(0, l.indexOf('hanged'))).toSet().length,
-          1,
-        );
+        expect(lines.map((l) => l.split(' You').first).toSet().length, 1);
       }
     });
   });
@@ -156,9 +279,9 @@ void main() {
         winningTeams: ['tanner', 'village'],
         seat: seat,
       );
-      expect(at(2), 'P1 and P2 hanged. You win.');
-      expect(at(4), 'P1 and P2 hanged. The Tanner wins. You lose.');
-      expect(at(0), 'P1 and P2 hanged. You and the village win.');
+      expect(at(2), 'A tie hangs P1 and P2. You win.');
+      expect(at(4), 'A tie hangs P1 and P2. The Tanner wins. You lose.');
+      expect(at(0), 'A tie hangs P1 and P2. You and the village win.');
     });
 
     test('the Werewolf team wins too', () {
@@ -168,9 +291,9 @@ void main() {
         winningTeams: ['tanner', 'werewolf'],
         seat: seat,
       );
-      expect(at(4), 'P3 and P4 hanged. You win.');
-      expect(at(1), 'P3 and P4 hanged. You and the Werewolves win.');
-      expect(at(0), 'P3 and P4 hanged. The Tanner wins. You lose.');
+      expect(at(4), 'A tie hangs P3 and P4. You win.');
+      expect(at(1), 'A tie hangs P3 and P4. You and the Werewolves win.');
+      expect(at(0), 'A tie hangs P3 and P4. The Tanner wins. You lose.');
     });
 
     test('two Tanners hang and both win: neither is alone', () {
@@ -182,7 +305,7 @@ void main() {
             winningTeams: ['tanner'],
             seat: seat,
           ),
-          'P1 and P2 hanged. You win.',
+          'A tie hangs P1 and P2. You win.',
         );
       }
     });

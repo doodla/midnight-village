@@ -258,7 +258,7 @@
       "own_views": 0
     },
     "GET /onuw/games/{game_id}/results/ [results]": {
-      "queries": 5,
+      "queries": 4,
       "lock_span": 0,
       "sends": 0,
       "redis_trips": 0,
@@ -378,12 +378,20 @@
       "own_views": 0
     },
     "POST /onuw/games/{game_id}/action/ [w2] (one gone) closes": {
-      "queries": 39,
-      "lock_span": 21,
+      "queries": 38,
+      "lock_span": 20,
       "sends": 2,
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 10
+    },
+    "POST /onuw/games/{game_id}/action/ [w2] (pick)": {
+      "queries": 9,
+      "lock_span": 5,
+      "sends": 0,
+      "redis_trips": 0,
+      "publishes": 0,
+      "own_views": 0
     },
     "POST /onuw/games/{game_id}/advance-wave/ [w1] (Doppelganger hand) closes": {
       "queries": 34,
@@ -394,8 +402,8 @@
       "own_views": 10
     },
     "POST /onuw/games/{game_id}/advance-wave/ [w2] (Doppelganger hand) closes": {
-      "queries": 33,
-      "lock_span": 16,
+      "queries": 32,
+      "lock_span": 15,
       "sends": 2,
       "redis_trips": 2,
       "publishes": 1,
@@ -408,6 +416,22 @@
       "redis_trips": 2,
       "publishes": 1,
       "own_views": 10
+    },
+    "POST /onuw/games/{game_id}/knock/ [talk]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
+    },
+    "POST /onuw/games/{game_id}/knock/ [vote]": {
+      "queries": 10,
+      "lock_span": 6,
+      "sends": 1,
+      "redis_trips": 2,
+      "publishes": 0,
+      "own_views": 0
     },
     "POST /onuw/games/{game_id}/ready/ [look]": {
       "queries": 10,
@@ -738,8 +762,8 @@
       "own_views": 0
     },
     "timer night_window [w2] closes": {
-      "queries": 37,
-      "lock_span": 23,
+      "queries": 36,
+      "lock_span": 22,
       "sends": 2,
       "redis_trips": 2,
       "publishes": 1,
