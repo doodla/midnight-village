@@ -11,18 +11,12 @@
 - Players may **never** look at any card after the night phase ends
 - No restrictions on who can speak or when
 
-### Key Principle
-
-After the night phase, a player's role is the card **currently in front of them**, which may differ from their original card.
-Players should try to determine what team they are currently on, not what team they started on.
+A player's role is now the card **currently in front of them**, which may differ from their original card:
+players should try to determine what team they are currently on, not what team they started on.
 
 ## Voting Phase
 
-### Mechanics
-
-1. When the discussion timer expires, voting begins immediately
-2. On a count of three, every player simultaneously points at one other player, or votes for no one
-3. Votes are cast at the same instant — no player sees another's vote before committing
+When the discussion timer expires, voting begins immediately. On a count of three, every player points at one other player, or votes for no one.
 
 ### Voting Rules
 
@@ -30,7 +24,7 @@ Players should try to determine what team they are currently on, not what team t
 |------|--------|
 | Must vote | For another player or for no one; no pick is not counted |
 | No self-votes | Players cannot vote for themselves |
-| Simultaneous | All votes are revealed at the same instant |
+| Simultaneous | All votes are revealed at the same instant; no player sees another's before committing |
 | Final | A vote may change until the vote ends |
 
 The vote for no one is our own (#339): in the box everybody points at another player,
@@ -69,12 +63,11 @@ Count each player's votes, and the votes for no one.
 ### Step 3: Apply Hunter
 
 If a player holding the **Hunter card** (at end of night, after all swaps) is among the dead:
-- The player that the Hunter **voted for** is also eliminated
-- This happens regardless of how many votes the Hunter's target received
-- The Hunter's target could even have 0 votes — they still die
+- The player that the Hunter **voted for** is also eliminated, however many votes they received, even 0
+- Hunter chain kills do **not** recurse. If the Hunter kills a Doppelganger-as-Hunter, that second "Hunter" does not trigger a further chain.
 
-**Important:** The Hunter ability belongs to the **card position**, not the original player.
-If the Hunter card was swapped to a different player during the night, the new holder of the Hunter card has the ability.
+**Important:** The Hunter ability belongs to the **card**, not the original player: if the Hunter card was swapped during the night,
+its new holder has the ability, and it is the new holder's vote target that dies.
 
 ### Step 4: Evaluate Win Conditions
 
@@ -110,29 +103,24 @@ Win conditions are **not mutually exclusive** — multiple teams can win in the 
 | No Werewolf player dies, Tanner does not die | Werewolf team wins |
 | No Werewolf player dies, Tanner dies | **Tanner wins ONLY** — Werewolf team does NOT win (Tanner death blocks Werewolf win) |
 
-**Critical rule from official rulebook:** "If the Tanner dies and no Werewolves die, the Werewolves do **not** win." The Tanner dying is a special override that
-blocks the Werewolf team's win condition.
+**Critical rule from official rulebook:** "If the Tanner dies and no Werewolves die, the Werewolves do **not** win."
+
+A Doppelganger-as-Tanner who dies wins as Tanner; the other conditions are checked as for the Tanner.
 
 #### Scenario B: No Werewolves Among Players (All Werewolf Cards in Center)
 
 | Condition | Winners |
 |-----------|---------|
 | No one dies | Village wins |
-| Someone dies (non-Minion, non-Tanner) | Village loses (someone died). See Minion special rules below. |
+| Someone dies (non-Minion, non-Tanner) | Village loses (someone died). With no Minion, no team wins; with one, see Minion special rules below |
 | Only the Minion dies | No team wins (Village fails no-death condition; Minion fails someone-else-dies condition) |
 | Tanner dies | Tanner wins; Village loses (someone died). If only the Tanner dies, the Minion does **not** win (see Minion special rules) |
 
 #### Scenario C: No Werewolf Cards in Game at All
 
-If the host selected no Werewolf role cards for the game:
-| Condition | Winners |
-|-----------|---------|
-| No one dies | Village wins |
-| Someone dies | Village loses |
+If the host selected no Werewolf role cards for the game, the same as Scenario B: no one dies, Village wins; someone dies, Village loses.
 
 ### Minion Special Rules
-
-The Minion has unique win conditions:
 
 | Situation | Minion Wins? |
 |-----------|-------------|
@@ -153,31 +141,11 @@ The Minion has unique win conditions:
 | Hunter dies, voted for a Villager | Villager also dies → check other win conditions |
 | Hunter dies, voted for Tanner | Tanner also dies → Tanner wins |
 | Hunter dies in a tie | Hunter ability still triggers |
-| Hunter's pick never given | It counts: the target dies too |
-| Hunter voted for no one | Nobody more dies |
 | Hunter's target was already dying (in same tie) | No additional effect (already dead) |
-| Player who now holds Hunter card (after swap) dies | That player's vote target dies (not the original Hunter's target) |
-
-### Tanner Special Interactions
-
-| Scenario | Tanner Wins? | Village Wins? | Werewolf Wins? |
-|----------|-------------|---------------|----------------|
-| Only Tanner dies, Werewolves exist | Yes | No | **No** (Tanner death blocks WW win) |
-| Tanner + Werewolf both die (tie) | Yes | Yes | No |
-| Tanner dies, no WW in play | Yes | No (someone died) | By the Minion's rule |
-| Tanner not eliminated | No | (check other conditions) | (check other conditions) |
-| Doppelganger-as-Tanner dies | Yes (Doppel wins as Tanner) | (check other conditions) | (check other conditions) |
 
 ## Win Condition Evaluation Algorithm
 
-The scenarios above, as code: `evaluate_winner` in `backend/apps/onuw/engine/win_conditions.py`. The Doppelganger card
-carries the copied role whoever holds it at the end; the Tanner is checked first, and with a Werewolf
-among the players a Tanner's death blocks the Werewolf win.
-
-**Notes:**
-- The Minion is on the Werewolf team. The Minion wins when "Werewolf" is in the winners list.
-- Special case: if no Werewolves are among players and only the Minion dies, the Minion does **not** win.
-- Hunter chain kills do **not** recurse. If the Hunter kills a Doppelganger-as-Hunter, that second "Hunter" does not trigger a further chain.
+The scenarios above, as code: `evaluate_winner` in `backend/apps/onuw/engine/win_conditions.py`.
 
 ## Complete Resolution Example
 
@@ -208,23 +176,3 @@ Alice→Carol, Bob→Alice, Carol→Bob, Dave→Alice, Eve→Alice
 5. **Win check:** Werewolf players = [Carol]. Carol is alive. No Werewolf died. → **Werewolf team wins.**
 
 The village was misled by stale information — Bob saw Alice as Werewolf, but Carol robbed Alice before Bob's information could be used.
-
-## Edge Cases Summary
-
-| Edge Case | Resolution |
-|-----------|------------|
-| All votes tied (everyone gets 1 vote) | No one dies |
-| 3-way tie at 2+ votes each | All three die |
-| Hunter dies in a tie | Hunter kills their vote target too (no recursive chain — if target is also a Hunter-type, it does NOT trigger again) |
-| Hunter's vote target already dying in same tie | No additional effect |
-| No Werewolves in game, no one dies | Village wins |
-| No Werewolves in game, non-Minion dies, Minion present | Minion (Werewolf team) wins |
-| No Werewolves in game, someone dies, no Minion | No team wins (village loses, no WW team to win) |
-| No Werewolves in game, only Minion dies | No team wins |
-| Tanner dies with a Werewolf | Both Tanner and Village win |
-| Tanner dies alone, Werewolves survive | **Tanner wins only** — Werewolf team does NOT win |
-| Player disconnects before voting | A stored pick counts; without one, no vote |
-| Doppelganger-as-Hunter dies | Doppelganger's vote target also dies |
-| Doppelganger-as-Tanner dies | Doppelganger wins as Tanner |
-| Robber stole Werewolf card | Robber is now Werewolf; original holder is Robber |
-| Drunk swapped with Werewolf from center | Drunk is now Werewolf (doesn't know it) |

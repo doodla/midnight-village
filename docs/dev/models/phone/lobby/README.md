@@ -4,11 +4,9 @@ The host's phone in the lobby: the settings lane (settings and practice in one q
 request out at a time in tap order), the lobby reads, the socket, "Not sent." with its "Try
 again", and the deal, against an abstract server that answers the whole lobby, broadcasts
 `lobby_update`, has a second writer (a presence change, a join, `practice.make_room`, a new
-table at the same code) and can move the host role away. `PhoneLobby.tla`'s header names the
-code it was read from; the lane is `frontend/lib/features/lobby/domain/settings_lane.dart`,
-unit tested one rule per test in `frontend/test/features/lobby/domain/settings_lane_test.dart`,
-and each finding's trace replays in
-`frontend/test/features/lobby/presentation/settings_lane_order_test.dart`.
+table at the same code) and can move the host role away. The lane is
+`frontend/lib/features/lobby/domain/settings_lane.dart`, unit tested one rule per test in
+`frontend/test/features/lobby/domain/settings_lane_test.dart`.
 
 ## The rules the host can rely on
 
@@ -30,7 +28,7 @@ and each finding's trace replays in
   `RetryCoversAll`). The screen is the server's lobby with every change still to go over it,
   the newest ask winning on each key: the pending changes, the lost changes "Try again" or
   Deal would still send (with "Not sent."), and a refused value until the next server lobby.
-  So what the host sees at the tap of Deal (or of its "Try again") is what is dealt: a deal
+  "Try again" leaves nothing behind. So what the host sees at the tap of Deal (or of its "Try again") is what is dealt: a deal
   sends the lost changes again first and goes behind them. One deal at a time: a deal or
   "Try again" while one waits joins it. Whenever the deal does not go (a change before it lost
   or refused, a refused value on screen, a setting tapped while it waits) the lane says so,
@@ -53,55 +51,33 @@ phone could know: make_room's `prac` after the lobby on screen or while the host
 change is on its way, and every key of a new table not heard of yet are left out. Every other
 key is dealt as shown.
 
-Bounds: 2 taps in `lobby` (3 in `lobby3`, 1 in `try` and `converge`), 1 second-writer event, 1
-deal tap, 2 faults. Left out: the notifier going away, a deal that reached the server though its
+Left out: the notifier going away, a deal that reached the server though its
 answer was lost (`TableSendings` sends it again), the host role coming back, the deck rules, how practice asks fold.
 
 ## Files
 
-| File | What it is |
-|---|---|
-| `PhoneLobby.tla` | The model; its header names the code it was read from. |
-| `lobby.cfg` | Every invariant (R0, R1, R2, R4 and `NeverOlder`), 2 taps, 2 faults: every trace here needs at most 2. |
-| `lobby3.cfg` | The same invariants with 3 taps and 1 fault. |
-| `late.cfg` | `NeverOlder` with `LATE` and `FIX_ASKED` (the server's half of #16); true by construction, not a proof. |
-| `try.cfg` | R3, `TryAgainActs` (liveness), 1 tap, 2 faults. |
-| `heal.cfg` | `Converges` with 1 fault. |
-| `converge.cfg` | `Converges` with 2 faults, 1 tap. |
-| `known_*.cfg` | One KNOWN gap each: the run must still break its rule. |
-| `runlobby.sh` | Runs them all and fails when any ends otherwise (a gap closed, or a new break). |
+`PhoneLobby.tla` is the model; its header names the code it was read from. `runlobby.sh` runs every
+`.cfg` (each names its rules and its bounds: taps, faults, second-writer events, deal taps) and
+fails when any ends otherwise than recorded: a `known_*.cfg`, one KNOWN gap each, must still break
+its rule, every other must hold.
 
-`TLA2TOOLS=/path/to/tla2tools.jar ./runlobby.sh` (TLC is not in the repository).
+`TLA2TOOLS=/path/to/tla2tools.jar ./runlobby.sh` (TLC is not in the repository; up to 6 minutes a run).
 
 ## Rules
 
-| Rule | Says | Run | Result |
-|---|---|---|---|
-| `NeverOlder` | The server never writes a key's older ask over a newer one (lane order; "Try again" never undoes a newer change) | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `NoFlickerBack`, `HostNeverBack` | (R0) No lobby shown takes a host value back, nothing laid over the lobby is older than it, and no older host comes back | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `LostFlagged` | (R1) A lost change that "Try again" would still send is said so on the screen | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `NoHiddenResend` | (R1) "Try again" never sends a lost value after "Not sent." stopped showing for it | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `RetryCoversAll`, `DealAsShown` | (R2) "Try again" leaves nothing behind; what is dealt is what the screen showed at the tap, but a key another writer changed where the phone could not show it (`Unseen`: see below) | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `GuestQuiet` | (R4) A phone that knows it is not the host (a 403, or the lobby or `host_changed` shown names another) shows no "Not sent." | `lobby` | holds (3,743,503 distinct states, 4 min) |
-| `TryAgainActs` | (R3) After "Try again" (02's or 03's) a request goes out or "Not sent." goes | `try` | holds (224,760 distinct states, 1 min) |
-| `Converges` | The screen ends where the server is or says "Not sent." | `heal` (1 fault) | holds (2,489,118 distinct states, 6 min) |
-| `NeverOlder` | With `LATE` and `FIX_ASKED`: true by construction (the server drops a change older than the one it stored); the real check comes when the phone sends `asked` (#16 step 2). Not counted as a proof | `late` | holds (3,977,668 distinct states, 6 min) |
-| `NeverOlder` | With `LATE` alone: a lost request may reach the server after a newer one | `known_late` | KNOWN gap (#16) |
-| `Converges` | With 2 faults (a refusal and a failed read; a socket drop, a new table and a failed read): a failed read heals | `converge` (1 tap) | holds (224,760 distinct states, 0 min) |
+| Rule | Run | Result |
+|---|---|---|
+| R0, R1, R2, R4 | `lobby` (2 taps, 2 faults), `lobby3` (3 taps, 1 fault) | hold |
+| R3 | `try` | holds |
+| `Converges`: the screen ends where the server is or says "Not sent." | `heal` (1 fault), `converge` (2 faults, 1 tap: a failed read heals) | holds |
+| `NeverOlder`: the server never writes a key's older ask over a newer one (lane order; "Try again" never undoes a newer change) | `lobby`, `lobby3` | holds |
+| `NeverOlder` with `LATE` and `FIX_ASKED` (the server's half of #16: it drops a change older than the one it stored) | `late` | holds by construction: not counted as a proof |
+| `NeverOlder` with `LATE` alone: a lost request may reach the server after a newer one | `known_late` | KNOWN gap (#16), until the phone sends `asked` |
 
-## What it found
+## How the gaps closed
 
-Review of `de8b710`, each seen breaking the model first, then fixed in model and code: a deal
-that never went with nothing said (`DealAsShown`); "Try again" that did nothing (`TryAgainActs`);
-another player's update taken for the host's own, a setting flicking back (`NoFlickerBack`, now
-the `rev` compare); "Not sent." on a guest's phone (`GuestQuiet`); a late `host_changed` putting an
-older host back (`HostNeverBack`); a new table at the same code never shown (`Converges`).
-
-## How the gaps closed (the first four, `7821a42`)
-
-(a) a read crossing an answer showed the old value: the `rev` compare. (b) a new tap hid "Not
-sent." while the lost change still waited, and (b2) "Try again" then sent a value the host saw
-undone: "Not sent." is derived. (c) a lost deal after a lost change: a deal sends the lost
-changes first. Still open: `known_late`, a request with no answer reaching the server after a
-newer one (#16); `late.cfg` holds the server's half (`FIX_ASKED`), and the real check comes when
-the phone sends `asked`.
+Each finding's trace replays in
+`frontend/test/features/lobby/presentation/settings_lane_order_test.dart`. The first four: (a) a read
+crossing an answer showed the old value: the `rev` compare. (b) a new tap hid "Not sent." while the
+lost change still waited, and (b2) "Try again" then sent a value the host saw undone: "Not sent." is
+derived. (c) a lost deal after a lost change: a deal sends the lost changes first.

@@ -1,352 +1,154 @@
 # One Night Ultimate Werewolf — Role Specifications
 
-## Role Reference
+When each role wakes, what is optional and what the server does when time runs out: [night-phase.md](night-phase.md).
+Who wins and who dies: [voting-and-resolution.md](voting-and-resolution.md).
 
-Each role definition includes: team, night wake wave, action type, what the player sees/does, and special rules.
+| Role | Team | Wave | Action type | Cards |
+|------|------|------|-------------|-------|
+| Werewolf | Werewolf | 2 | `see_team` | 2 |
+| Minion | Werewolf | 2 | `see_team` | 1 |
+| Villager | Village | None | `none` | 3 |
+| Seer | Village | 3 | `peek_player` OR `peek_center` | 1 |
+| Robber | Village (then the stolen card's team) | 3 | `swap_with_player` | 1 |
+| Troublemaker | Village | 3 | `swap_others` | 1 |
+| Drunk | Village (then the center card's team) | 3 | `swap_with_center` | 1 |
+| Insomniac | Village | 4 | `peek_player` (targets self) | 1 |
+| Mason | Village | 2 | `see_team` | 2 |
+| Hunter | Village | None | `none` (passive ability) | 1 |
+| Tanner | Independent (`NEUTRAL` in the code) | None | `none` | 1 |
+| Doppelganger | Village (then the copied role's team) | 1 | the copied role's | 1 |
 
----
+16 cards in all. Villager, Hunter and Tanner never wake and see nothing at night.
 
 ## Werewolf Team
 
 ### Werewolf
 
-| Property | Value |
-|----------|-------|
-| Team | Werewolf |
-| Wave | 2 |
-| Action type | `see_team` |
-| Card count | 2 |
+**Night action:** All Werewolves open their eyes at once and see each other: each is shown every other Werewolf player.
 
-**Night action:** All Werewolves open their eyes simultaneously and see each other.
+**Lone Werewolf rule:** If only one Werewolf is among the players (the other card is in the center), they see an empty list
+and **may** look at one center card. This is optional.
 
-**Lone Werewolf rule:** If only one Werewolf is among the players (the other Werewolf card(s) are in the center), the lone Werewolf **may** look at one center
-card. This is optional — they can choose not to peek.
+**Special rule:** Werewolf cards in the center do **not** count as "Werewolves in play" for win conditions; only player-held ones do.
 
-**What the player sees:**
-- Multiple Werewolves: the identity of all other Werewolf players
-- Lone Werewolf: an empty list of teammates, plus optionally the role of one center card
-
-**Special rules:**
-- A player who currently holds a Werewolf card at the end of the night is on the Werewolf team, even if they started as something else (e.g., they were robbed by the Robber)
-- Werewolf cards in the center do **not** count as "Werewolves in play" for win conditions — only player-held Werewolf cards matter
-- Masons use the same wave but Werewolves and Masons do **not** see each other
-
-**Strategy:** Werewolves must lie during discussion.
-They know each other's identities, giving them a coordination advantage.
-A common strategy is for one Werewolf to claim a village role while the other stays quiet.
-
----
+**Strategy:** Werewolves must lie during discussion. Knowing each other lets them coordinate: often one claims a
+village role while the other stays quiet.
 
 ### Minion
 
-| Property | Value |
-|----------|-------|
-| Team | Werewolf |
-| Wave | 2 |
-| Action type | `see_team` |
-| Card count | 1 |
-
-**Night action:** The Minion opens their eyes.
-Werewolves (with eyes closed) put their thumbs up.
-The Minion sees which players are Werewolves.
-This is **one-directional** — Werewolves do **not** know who the Minion is.
-
-**What the player sees:**
-- A list of all Werewolf player identities
-- If no Werewolves are among players (all in center): an empty list
+**Night action:** The Minion opens their eyes; the Werewolves, eyes closed, put their thumbs up.
+The Minion sees which players are Werewolves (an empty list if none are among the players).
+This is **one-directional**: Werewolves do **not** know who the Minion is.
 
 **Special rules:**
-- The Minion wins with the Werewolf team
-- If the Minion is eliminated but no Werewolf is eliminated, the Werewolf team (including the dead Minion) **still wins**
-- If there are **no Werewolves among players** (all Werewolf cards in center):
-  the Minion wins if anyone but a Minion (a Doppelganger who copied one too)
-  or the Tanner is eliminated, and otherwise loses (`voting-and-resolution.md`, Minion Special Rules).
-- If the Minion's card is swapped during the night, the player who now holds the Minion card did NOT see the Werewolves — the information is tied to the player who woke up, not the card
+- The Minion wins with the Werewolf team, and has rules of their own when no Werewolf is among the players
+  (`voting-and-resolution.md`, Minion Special Rules)
+- If the Minion's card is swapped during the night, its new holder did NOT see the Werewolves: the information is tied to the player who woke up, not the card
 
-**Strategy:** The Minion knows the Werewolves but they don't know the Minion.
-The Minion should protect Werewolves by deflecting suspicion, making false claims, or even deliberately acting suspicious to draw votes away from the real
-Werewolves.
-
----
+**Strategy:** Protect the Werewolves: deflect suspicion, make false claims, or act suspicious to draw votes away from them.
 
 ## Village Team
 
 ### Villager
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | None |
-| Action type | `none` |
-| Card count | 3 |
+Pure discussion role with no mechanical advantage. Several can be in one game.
 
-**Night action:** None. The Villager never wakes during the night.
-
-**What the player sees:** Nothing — no night information.
-
-**Special rules:**
-- Pure discussion role with no mechanical advantage
-- Multiple Villagers can be in the same game
-
-**Strategy:** Villagers have no information but also have a "clean" claim — they can truthfully say they are a Villager and saw nothing. Listen for inconsistencies in other players' claims.
-
----
+**Strategy:** A "clean" claim: they can truthfully say they are a Villager and saw nothing. Listen for inconsistencies in other players' claims.
 
 ### Seer
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | 3 |
-| Action type | `peek_player` OR `peek_center` |
-| Card count | 1 |
-
-**Night action:** The Seer chooses **one** of two options:
-- **Option A:** Look at one other player's card
+**Night action:** The Seer chooses **one** of two options, and moves no cards:
+- **Option A:** Look at one other player's card (never their own)
 - **Option B:** Look at two center cards
 
-The Seer does **not** move any cards — peek only.
-
-**What the player sees:**
-- Option A: the current role of one chosen player
-- Option B: the current roles of two chosen center cards
-
-**Special rules:**
-- The Seer's action is **optional** — they may choose not to peek (no complete choice tapped by the close = skip)
-- The Seer acts at the **start** of Wave 3, before Robber, Troublemaker, and Drunk. This means the Seer sees the pre-swap state (before any Wave 3 swaps)
-- The Seer cannot peek their own card
-- Peeking center cards reveals what is NOT in play (or what might be swapped in later by the Drunk)
-
-**Strategy:** The Seer is the strongest information role for the village.
-Peeking a player gives certainty about one person;
-peeking center cards reveals which roles are not in play.
-Claiming Seer is standard but risky — Werewolves will try to discredit the Seer or counter-claim Seer.
-
----
+**Strategy:** The strongest information role for the village. A player's card gives certainty about one person; center cards
+show which roles are NOT in play (or what the Drunk might later swap in).
+Claiming Seer is standard but risky: Werewolves will discredit the Seer or counter-claim.
 
 ### Robber
 
-| Property | Value |
-|----------|-------|
-| Team | Village (changes to match stolen card's team) |
-| Wave | 3 |
-| Action type | `swap_with_player` |
-| Card count | 1 |
-
-**Night action:** The Robber selects one other player.
-The Robber **swaps** their own card with that player's card, then **views** their new card (the one they just took).
-The targeted player does not know they were robbed.
-
-**What the player sees:**
-- The role of the card they just took (their new role)
+**Night action:** The Robber selects one other player, **swaps** their own card with that player's, then **views** the card they just took.
 
 **Special rules:**
-- The Robber's action is **optional** — they may choose not to swap (no complete choice tapped by the close = skip)
-- After swapping, the Robber's team changes to match their new card. If they rob a Werewolf, they are now on the Werewolf team
+- The Robber's team changes to match the new card: rob a Werewolf and they are on the Werewolf team
 - The Robber does **not** perform the night action of their new role
-- The robbed player now holds the Robber card but doesn't know it
-- The Robber acts **after** the Seer but **before** the Troublemaker in canonical Wave 3 order
+- The robbed player now holds the Robber card and does not know it
 
-**Strategy:** The Robber has strong self-knowledge — they know their current role.
-If they robbed a Werewolf, they must decide whether to reveal this
-(helping the village find the player who now holds the Werewolf card, but making themselves a Werewolf in the process).
-
----
+**Strategy:** The Robber knows their current role. If they robbed a Werewolf, they must decide whether to reveal it:
+it helps the village find the Werewolf card, but that card is now their own.
 
 ### Troublemaker
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | 3 |
-| Action type | `swap_others` |
-| Card count | 1 |
-
-**Night action:** The Troublemaker selects two **other** players (not themselves). The Troublemaker swaps those two players' cards with each other. The Troublemaker does **not** look at either card.
-
-**What the player sees:** Nothing — the swap is blind.
+**Night action:** The Troublemaker swaps the cards of exactly two distinct **other** players, never their own, and does **not** look at either card.
 
 **Special rules:**
-- The Troublemaker's action is **optional** — they may choose not to swap
-- The Troublemaker cannot target themselves
-- If they do swap, they must target exactly two distinct other players
-- Acts on the state **after** Seer and Robber have resolved (canonical Wave 3 ordering)
-- The Troublemaker themselves remain on the Village team (their own card is unaffected)
+- The Troublemaker's own card, and so their team, is unaffected by the swap
 - Neither swapped player knows their card changed
 
-**Strategy:** The Troublemaker creates chaos.
-Revealing who they swapped during discussion helps the village deduce current roles, but Werewolves may also false-claim Troublemaker.
-If the Troublemaker swapped a known Werewolf with a Villager, the former Werewolf is now safe and the former Villager is the new target.
-
----
+**Strategy:** The Troublemaker creates chaos. Revealing the swap helps the village deduce current roles, but Werewolves may falsely claim Troublemaker.
+If a known Werewolf was swapped with a Villager, the former Werewolf is now safe and the former Villager is the new target.
 
 ### Drunk
 
-| Property | Value |
-|----------|-------|
-| Team | Village (changes to match center card's team) |
-| Wave | 3 |
-| Action type | `swap_with_center` |
-| Card count | 1 |
-
-**Night action:** The Drunk selects one center card. The Drunk's card is swapped with that center card. The Drunk does **not** view their new card.
-
-**What the player sees:** Nothing — the swap is blind. The Drunk has no idea what role they now hold.
+**Night action:** The Drunk swaps their card with one center card and does **not** view the new one. Their original card goes to the center.
 
 **Special rules:**
-- The Drunk's action is **mandatory** — they must swap with a center card.
-  A Drunk who has tapped no center card by the close, phone dropped or not, is swapped by the server with a center card picked from the game seed and
-  logged as made by the server. They are told nothing different, and no "skip" is offered
-- The Drunk acts **last** in Wave 3 (after Seer, Robber, and Troublemaker)
-- The Drunk's original card goes to the center
-- The Drunk's new role (from the center) determines their team at end of game, but they don't know what it is
+- The swap is **mandatory**: with no center card tapped at the close, the server makes it (`night-phase.md`, Action Optionality)
+- The new card decides their team, but they don't know what it is
 - The Insomniac (if also the Drunk after a swap) can discover their new role in Wave 4
 
-**Strategy:** The Drunk can truthfully say "I was the Drunk, I swapped with a center card, I don't know what I am now." This is a strong honest claim.
-The Drunk relies on other players' information to figure out their own identity.
-
----
+**Strategy:** "I was the Drunk, I swapped with a center card, I don't know what I am now" is a strong honest claim.
+The Drunk relies on other players' information to work out who they are.
 
 ### Insomniac
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | 4 |
-| Action type | `peek_player` (targets self) |
-| Card count | 1 |
+**Night action:** After all swaps, the Insomniac looks at their own **current** card, and no other, to see if it changed.
 
-**Night action:** The Insomniac opens their eyes and looks at their own card to see if it changed during the night.
+**Special rule:** Only useful when Robber and/or Troublemaker are in the game (otherwise the Insomniac always sees "Insomniac").
 
-**What the player sees:**
-- Their **current** role card (which may differ from the Insomniac card they started with, if Robber or Troublemaker moved their card)
-
-**Special rules:**
-- Acts in Wave 4, **after** all Wave 3 swaps have resolved
-- Only useful when Robber and/or Troublemaker are in the game (otherwise the Insomniac always sees "Insomniac" and gains trivial information)
-- Cannot peek at other players — only their own card
-
-**Strategy:** The Insomniac has strong self-verifying information.
-If they still see "Insomniac," they were not swapped.
-If they see a different role (e.g., Werewolf), they know they were targeted by the Robber or Troublemaker and must decide whether to reveal this.
-
----
+**Strategy:** Strong self-verifying information. Still "Insomniac": they were not swapped. A different role (e.g., Werewolf):
+the Robber or Troublemaker targeted them, and they must decide whether to reveal this.
 
 ### Mason
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | 2 |
-| Action type | `see_team` |
-| Card count | 2 |
-
-**Night action:** Both Masons open their eyes simultaneously and see each other.
-
-**What the player sees:**
-- Two Masons: each sees the other Mason's identity
-- Lone Mason (the other Mason card is in the center): sees no one — knows the other Mason is in the center
+**Night action:** Both Masons open their eyes at once and see each other.
+A lone Mason sees no one, and so knows the other Mason card is in the center.
 
 **Special rules:**
-- Masons **always** come in pairs in the card set — you cannot use just one Mason card
-- If a Mason's card is swapped during Wave 3, they are no longer a Mason at the end of the game (but they still have the information from Wave 2)
-- Masons and Werewolves are in the same wave but do **not** see each other — they wake in separate calls
+- The two Mason cards are always used as a pair (`overview.md`, Setup Validation Constraints)
+- A Mason whose card is swapped in Wave 3 is no longer a Mason at the end, but keeps the information from Wave 2
+- Masons and Werewolves share a wave but do **not** see each other: they wake in separate calls
 
-**Strategy:** Masons have a confirmed mutual alibi, which is extremely powerful for the village.
-Two Masons who trust each other immediately narrow the suspect pool.
-However, they should be cautious about revealing too quickly — a Werewolf may claim to be "the other Mason."
-
----
+**Strategy:** A confirmed mutual alibi is extremely powerful for the village: two Masons who trust each other narrow the suspect pool at once.
+Be cautious about revealing too quickly: a Werewolf may claim to be "the other Mason."
 
 ### Hunter
 
-| Property | Value |
-|----------|-------|
-| Team | Village |
-| Wave | None |
-| Action type | `none` (passive ability) |
-| Card count | 1 |
+**Passive ability:** If the Hunter dies, the player the Hunter **voted for** (not a separate choice) dies too
+(`voting-and-resolution.md`, Step 3 and Hunter Special Interactions).
 
-**Night action:** None. The Hunter never wakes during the night.
-
-**What the player sees:** Nothing — no night information.
-
-**Special rules:**
-- **Passive ability:** If the Hunter is eliminated (dies from voting), the player the Hunter **voted for** is also eliminated, regardless of how many votes that target received
-- The Hunter's kill is applied during resolution, after vote tallying
-- The Hunter's vote target is the player they pointed at during voting (not a separate choice)
-- This ability belongs to the **card**, not the player. If the Hunter card was swapped to a different player, that player (not the original Hunter) has the ability
-- If the Hunter dies in a tie, the ability still triggers
-
-**Strategy:** The Hunter provides a deterrent — voting for the Hunter is risky because they'll take someone with them.
-A smart Hunter who suspects a Werewolf should vote for that Werewolf, ensuring the Werewolf dies even if the village accidentally eliminates the Hunter.
-
----
+**Strategy:** A deterrent: voting for the Hunter is risky because they take someone with them.
+A Hunter who suspects a Werewolf should vote for that Werewolf, so it dies even if the village eliminates the Hunter by mistake.
 
 ## Independent
 
 ### Tanner
 
-| Property | Value |
-|----------|-------|
-| Team | Independent |
-| Wave | None |
-| Action type | `none` |
-| Card count | 1 |
+The Tanner wins **only** if they are eliminated, on neither the Village nor the Werewolf team. Their win is evaluated
+**independently**: they can win alongside the Village, and their death blocks the Werewolf team's win
+(`voting-and-resolution.md`, Win Condition Evaluation).
 
-**Night action:** None. The Tanner never wakes during the night.
-
-**What the player sees:** Nothing — no night information.
-
-**Special rules:**
-- The Tanner wins **only** if they are eliminated
-- The Tanner's win is evaluated **independently** — Tanner can win alongside the Village team (if both Tanner and a Werewolf die).
-  However, Tanner dying **does** block the Werewolf team from winning (see voting-and-resolution.md)
-- If the Tanner is eliminated AND a Werewolf is also eliminated (e.g., in a tie): Tanner wins AND Village wins. Werewolves lose.
-- If the Tanner is eliminated AND no Werewolves are eliminated:
-  Tanner wins only. Village loses. Werewolves do **not** win (official rule: "If the Tanner dies and no Werewolves die, the Werewolves do not win").
-- If no Werewolves are in play (all in center) and the Tanner is eliminated: Tanner wins, Village loses (village needed no one to die to win)
-- The Tanner is on the **Independent** team (labeled `NEUTRAL` in the codebase) — not on the Village or Werewolf team for win conditions
-
-**Strategy:** The Tanner wants to be voted out.
-This means acting suspicious, contradicting themselves, or making themselves look like a Werewolf — but not so obviously that players suspect a Tanner play.
-It's a delicate balance.
-
----
+**Strategy:** The Tanner wants to be voted out: act suspicious, contradict yourself or look like a Werewolf, but not so obviously that players suspect a Tanner.
 
 ## Complex
 
 ### Doppelganger
 
-| Property | Value |
-|----------|-------|
-| Team | Village (changes to match copied role's team) |
-| Wave | 1 |
-| Action type | Varies (depends on copied role) |
-| Card count | 1 |
+**Night action:** The Doppelganger wakes before all other roles, looks at one other player's card and **becomes** that role.
+Every copied role, and what happens when her card moves: [doppelganger.md](doppelganger.md).
 
-**Night action:** The Doppelganger opens their eyes first (before all other roles) and looks at one other player's card.
-The Doppelganger **becomes** that role — adopting its team, win conditions, and (if applicable) night action.
+**Special rule:** The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
+(`night-phase.md`); a follow-up then times out as its role does.
 
-The Doppelganger's physical card stays as "Doppelganger" in front of them. The copy is mechanical — tracked by the server, not by card movement.
-
-**See [doppelganger.md](doppelganger.md) for the complete Doppelganger interaction matrix.**
-
-**What the player sees:**
-- The role of one chosen player's card
-- Then the results of whatever follow-up action the copied role grants
-
-**Special rules:**
-- Always acts first (Wave 1)
-- The look is **mandatory**: with no other player tapped when the window closes, or confirming none, she is given a seeded look by the server
-  (`night-phase.md`); a follow-up then times out as its role does
-- Team changes immediately upon copying
-- For wave-3 copied roles (Seer, Robber, Troublemaker, Drunk): the Doppelganger performs the action **immediately** during the Doppelganger phase, before any other role wakes
-- For wave-2 copied roles (Werewolf, Mason): the Doppelganger wakes again during that wave to participate; a copied Minion sees the Werewolves at once
-- For wave-4 copied role (Insomniac): the Doppelganger wakes after the real Insomniac
-- For roles with no night action (Villager, Tanner, Hunter): no follow-up
-- Win conditions match the copied role entirely
-
-**Strategy:** The Doppelganger is the most complex role.
-They have full information about one player's role plus whatever their copied action reveals.
-Their challenge is communicating what they know during discussion without revealing information that helps the Werewolves.
+**Strategy:** The most complex role: she knows one player's role for certain, plus whatever her copied action reveals.
+The challenge is sharing it without helping the Werewolves.

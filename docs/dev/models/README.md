@@ -18,8 +18,8 @@ small bound, where tests check only the paths someone thought of.
 1. Write the model from the code, not from the spec: one module per slice, its header
    naming the files and commit it was modelled from. Every `await` or transaction boundary
    is a point where any other step may happen.
-2. Check it with TLC (`tla2tools.jar`, not in the repository; the run scripts read
-   `$TLA2TOOLS`; `just models` runs them all).
+2. Check it with TLC: `just models` runs them all (`$TLA2TOOLS`: the path of `tla2tools.jar`, not in
+   the repository).
 3. Keep the bound small (two faults, one restart, two or three taps) and add a `FIX_*`
    constant per proposed fix, so the same model shows the bug and the fix.
 4. Every finding becomes a real test that replays the path against the real code (backend:
@@ -36,6 +36,6 @@ small bound, where tests check only the paths someone thought of.
 | Folder | Slice |
 |---|---|
 | `night2/` | the server: a whole game, three phones |
-| `docs/dev/models/phone/night`, `docs/dev/models/phone/day` | one phone: the night board, and the talk to the next game |
+| `docs/dev/models/phone/night`, `docs/dev/models/phone/day` | one phone: the night, and the talk to the next game |
 | `docs/dev/models/phone/seat` | one phone between tables and games: where it sits |
 | `docs/dev/models/phone/lobby` | the host's phone in the lobby: the settings lane and the deal |
