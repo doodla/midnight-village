@@ -1,6 +1,7 @@
 """One whole game for `just hill` (hill.py): the host's phone at a table of TABLES, its
 friends' phones connected, hill_page's notes taken. run.sh calls it in place of
-phone_frames.py (PHONE_FRAMES_DRIVER) and it takes the same arguments, and `--count`: a
+phone_frames.py (PHONE_FRAMES_DRIVER) and it takes the same arguments, but `--moments` is
+the score's (hill_score.MOMENTS: the game ends after the last of them), and `--count`: a
 counting game, whose times are not numbers.
 
 Its file (`--out`) holds the page's notes and the moments as they came; hill_score.py
@@ -15,12 +16,13 @@ import sys
 import websockets  # ty: ignore[import-not-found]
 from playwright.async_api import async_playwright
 
+import hill_score as hill
 import phone_frames as pf
 import script
 from build_ran import said
 from capture import Capture
 from hill_page import COUNTS, NOTES, UPLOADS
-from moments import Run
+from moments import Plan, Run
 from report import save
 from seeded import Seeded
 
@@ -83,7 +85,7 @@ async def play(args, measuring, boxes):
             if args.count:
                 await P.page.add_init_script(COUNTS)
                 P.page.on("worker", lambda w: patched.append(count_uploads(w)))
-        run = Run(args, P, bots, boxes, measuring)
+        run = Run(args, P, bots, boxes, measuring, Plan(last=last_step(args)))
         seen, me, tokens = {}, {}, {}
         pf.watched(P.page, me, seen, tokens)
         table = Friends(
@@ -122,7 +124,20 @@ async def play(args, measuring, boxes):
         "cpu": args.cpu,
         "width": args.width,
         "table": args.table,
+        "moments": args.moments,
     }
+
+
+def last_step(args):
+    """The step a game ends after: the last of the moments asked for (None: played out)."""
+    asked = hill.wanted(args.moments)
+    if asked[-1] == hill.MOMENTS[-1][0]:
+        return None
+    steps = script.names(1, args.table, played={"host"})
+    return [
+        s["name"] for s in steps
+        if s["kind"] in script.TIMED and hill.place(s["name"]) in asked
+    ][-1]  # fmt: skip
 
 
 def count_uploads(worker):

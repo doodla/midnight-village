@@ -110,6 +110,12 @@ def split(a, b, posted, busy):
     }
 
 
+def longest(page, t0, t1):
+    """The page's longest single piece of work that touches t0 to t1: (ms, its start)."""
+    pieces = [(f[0], max(f[1], f[2])) for f in page["frames"]] + page["lt"]
+    return max(((d, t) for t, d in pieces if t < t1 and t + d > t0), default=(0, t0))
+
+
 def moment_of(page, steps):
     """One of the score's moments: the figures of its steps together."""
     H, own, moves = page["hill"], busy(page), stretches(page)
@@ -118,14 +124,11 @@ def moment_of(page, steps):
            "work_ms": 0, "longest_ms": 0, "touch_ms": None, "touch_at": None,
            "handed_ms": None, "decoded": 0, "decoded_mb": 0.0,
            "gap_work": None, "gap_drawing": None, "gap_waiting": None}  # fmt: skip
-    pieces = [(f[0], max(f[1], f[2])) for f in page["frames"]] + page["lt"]
     for step in steps:
         t0, t1 = step["t0"], step["t1"]
         got["repaints"] += sum(t0 < d <= t1 for _, d in pictures)
         got["work_ms"] += inside(own, t0, t1)
-        got["longest_ms"] = max(
-            [got["longest_ms"], *(d for t, d in pieces if t < t1 and t + d > t0)]
-        )
+        got["longest_ms"] = max(got["longest_ms"], longest(page, t0, t1)[0])
         for a, b in moves:
             last, end = max(a, t0), min(b, t1)
             if last >= end:
@@ -158,6 +161,17 @@ def moment_of(page, steps):
     return {k: round(v, 1) if isinstance(v, float) else v for k, v in got.items()}
 
 
+def wanted(said):
+    """The score's moments named in `said` ("card,night pick"; "" all of them); a word
+    that names none is a LookupError."""
+    every = [name for name, _, _ in MOMENTS]
+    words = [w.strip() for w in said.split(",") if w.strip()]
+    for w in words:
+        if w not in every:
+            raise LookupError(f"no moment is named {w!r}: {', '.join(every)}")
+    return [n for n in every if n in words or not words]
+
+
 def proved(game):
     """Raises NoNumber unless this game was played whole on the build players get."""
     ran, lost = game.get("ran"), game.get("lost")
@@ -179,10 +193,11 @@ def game_of(game):
     steps = {}
     for step in game["runs"][0]["moments"]:
         steps.setdefault(place(step["name"]), []).append(step)
-    missing = [name for name, _, _ in MOMENTS if name not in steps]
+    asked = wanted(game.get("moments", ""))
+    missing = [name for name in asked if name not in steps]
     if missing:
         raise NoNumber(f"not played: {', '.join(missing)}")
-    got = {name: moment_of(page, steps[name]) for name, _, _ in MOMENTS}
+    got = {name: moment_of(page, steps[name]) for name in asked}
     joins = [s for s in steps.get(None, []) if "joins" in s["name"]]
     got["friends sit down"] = moment_of(page, joins)
     return got
@@ -257,7 +272,10 @@ def text(size, table, games):
 
     head = ["moment", "longest gap ms", "of it work/drawing/wait", "touch ms",
             "on time %", "work ms", "longest piece ms", "repaints", "decoded"]  # fmt: skip
-    rows = [head, ["---"] * len(head)]
+    # Its milliseconds are this machine's: the share between two builds holds.
+    phone = ["carries to a phone", "no", "work: as a share", "no", "no", "as a share",
+             "as a share", "no", "yes"]  # fmt: skip
+    rows = [head, ["---"] * len(head), phone]
     scored = {n: t for n, t in table.items() if n != "friends sit down"}
     for name in [*worst_first(scored), *(set(table) - set(scored))]:
         t = table[name]

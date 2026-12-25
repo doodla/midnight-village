@@ -11,6 +11,11 @@ It opens the app too, as often: first and second visit (tool/chrome_bench/openin
 One more game a table is played with every drawing call counted: its times are not used.
 A lost game is played once more, said, never replaced for its number; the first two both
 lost stop the table.
+`--moments "card,night pick"` ends each game after the last of them and scores only them.
+`--sides <checkout A> <checkout B>` plays two builds in turns (A B B A ...), each on its
+own app and server, and says of each moment whether B is better, worse or no different
+(hill_sides.py; `--on` names the measure before the run). One checkout twice: the noise.
+`--scene` plays a page that has its own entry point, without a server: hill_scene.py.
 `--again <folder>` prints a folder's games once more, playing nothing.
 Exit 0 every game counted, 3 fewer than asked, 2 none.
 """
@@ -23,10 +28,21 @@ import sys
 from pathlib import Path
 
 import hill_score as hill
+import hill_sides as sides
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PORT = "8931"  # pinned: a new port is a new build
+# As run.sh.
+NEEDS = [
+    "--with",
+    "playwright==1.65.3",
+    "--with",
+    "httpx==0.29.0",
+    "--with",
+    "pillow==12.3.0",
+]
+COUNTING = 2  # counting games a side, so their figures have a range too
 
 
 def options(argv):
@@ -40,13 +56,40 @@ def options(argv):
     a.add_argument("--cpu", default="4", help="processor slowdown (4)")
     a.add_argument("--out", default="", help="folder (frontend/build/hill)")
     a.add_argument("--again", default="", help="a folder's games, printed again")
-    return a.parse_args(argv)
+    a.add_argument(
+        "--moments",
+        default="",
+        help="only these of the score's moments, by comma: "
+        + ", ".join(n for n, _, _ in hill.MOMENTS),
+    )
+    a.add_argument(
+        "--sides", nargs=2, metavar=("A", "B"), help="two checkouts, in turns"
+    )
+    a.add_argument(
+        "--on",
+        default="work_ms",
+        choices=list(sides.JUDGED),
+        help="the measure two sides are judged on, named before the run (work_ms)",
+    )
+    args = a.parse_args(argv)
+    try:
+        hill.wanted(args.moments)
+    except LookupError as e:
+        a.error(str(e))
+    for place in args.sides or []:
+        if not (Path(place) / "frontend" / "pubspec.yaml").exists():
+            a.error(f"{place} is no checkout: it has no frontend/pubspec.yaml")
+    return args
 
 
-def play(out, table, name, *more):
-    """One game by run.sh: its exit code. Its log is beside its file."""
+def play(out, table, name, *more, place=None):
+    """One game by run.sh: its exit code. Its log is beside its file. `place`: the
+    checkout whose app and server are played (this one)."""
     env = {"PHONE_FRAMES_PORT": PORT, **os.environ}
     env["PHONE_FRAMES_DRIVER"] = str(HERE / "hill_game.py")
+    if place:
+        env["PHONE_FRAMES_FRONTEND"] = str(Path(place).resolve() / "frontend")
+        env["PHONE_FRAMES_BACKEND"] = str(Path(place).resolve())
     with open(out / f"{table}-{name}.log", "w") as log:
         return subprocess.run(
             [str(HERE / "run.sh"), "--table", table, "--boxes",
@@ -60,27 +103,71 @@ def last_words(out, table, name):
     return " / ".join(lines[-2:])
 
 
-def play_table(out, table, args):
-    if play(out, table, "map", "--map-only"):
-        print(f"[hill] {table}: not mapped: {last_words(out, table, 'map')}")
-        return
-    spare, want, n, lost = 1, args.games, 0, 0
-    while n < want:
-        n += 1
-        file = out / f"{table}-g{n}.json"
-        code = play(out, table, f"g{n}", "--cpu", args.cpu, "--out", str(file))
-        print(f"[hill] {table} game {n}: exit {code}", flush=True)
+class Side:
+    """A build's games at one table: where they are kept, and how many were lost."""
+
+    def __init__(self, out, table, args, place=None):
+        self.out, self.table, self.args, self.place = out, table, args, place
+        self.said = f"{table} {out.name}" if place else table
+        self.n, self.lost, self.spare = 0, 0, 1
+        self.more = ["--cpu", args.cpu, "--moments", args.moments]
+        out.mkdir(parents=True, exist_ok=True)
+
+    def mapped(self):
+        code = play(self.out, self.table, "map", "--map-only",
+                    "--moments", self.args.moments, place=self.place)  # fmt: skip
         if code:
-            print(f"[hill]   {last_words(out, table, f'g{n}')}", flush=True)
-            want, spare = want + spare, 0
-            lost += 1
-        if lost == n == 2:
-            print(
-                f"[hill] {table}: stopped, both games lost: mend the step", flush=True
-            )
-            return
-    file = out / f"{table}-count.json"
-    play(out, table, "count", "--cpu", args.cpu, "--count", "--out", str(file))
+            words = last_words(self.out, self.table, "map")
+            print(f"[hill] {self.said}: not mapped: {words}")
+        return not code
+
+    def game(self):
+        """One game more, and once in all a second for a lost one; False: stop, the
+        first two are lost."""
+        self.n += 1
+        name = f"g{self.n}"
+        file = self.out / f"{self.table}-{name}.json"
+        code = play(self.out, self.table, name, *self.more, "--out", str(file),
+                    place=self.place)  # fmt: skip
+        print(f"[hill] {self.said} game {self.n}: exit {code}", flush=True)
+        if not code:
+            return True
+        print(f"[hill]   {last_words(self.out, self.table, name)}", flush=True)
+        self.lost += 1
+        if self.lost == self.n == 2:
+            print(f"[hill] {self.said}: stopped, both games lost: mend the step")
+            return False
+        if self.spare:
+            self.spare = 0
+            return self.game()
+        return True
+
+    def count(self, nth=1):
+        name = "count" if nth == 1 else f"count{nth}"
+        file = self.out / f"{self.table}-{name}.json"
+        play(self.out, self.table, name, *self.more, "--count", "--out", str(file),
+             place=self.place)  # fmt: skip
+
+
+def play_table(out, table, args):
+    side = Side(out, table, args)
+    if side.mapped() and all(side.game() for _ in range(args.games)):
+        side.count()
+
+
+def play_sides(out, table, args):
+    """Both sides mapped, their games in turns, then their counting games in turns."""
+    both = {
+        n: Side(out / n, table, args, p) for n, p in zip("AB", args.sides, strict=True)
+    }
+    mapped = [side.mapped() for side in both.values()]
+    if not all(mapped):
+        return
+    if all(both[n].game() for n in sides.order(args.games)):
+        nth = {"A": 0, "B": 0}
+        for n in sides.order(COUNTING):
+            nth[n] += 1
+            both[n].count(nth[n])
 
 
 def play_openings(out, args):
@@ -110,6 +197,23 @@ def load(file):
     return json.loads(file.read_text()) if file.exists() else None
 
 
+def counted(file):
+    """{moment: its heaviest frame's counts, and the textures sent in its moves} of a
+    counting game; None: no such game, or lost."""
+    raw = load(file)
+    if not raw or raw["lost"] or not raw.get("drawn"):
+        return None
+    page, played = (raw["runs"][0][k] for k in ("rec", "moments"))
+    out = {}
+    for name in hill.wanted(raw.get("moments", "")):
+        steps = [s for s in played if hill.place(s["name"]) == name]
+        heavy = hill.heaviest(raw["drawn"], steps)
+        ups = raw["uploads"]
+        sent = None if ups is None else hill.uploaded(ups, page, steps) / 1e6
+        out[name] = heavy and {**heavy, "uploaded_mb": sent}
+    return out
+
+
 def read(out, table):
     """A table's games as numbers: {moments, games, proof, not counted, heaviest}."""
     games, proof, left_out = [], [], []
@@ -136,16 +240,18 @@ def read(out, table):
         "each": games,
         "bytes_uploaded": "not measured",
     }
-    counted = load(out / f"{table}-count.json")
-    if counted and counted.get("drawn") and not counted["lost"]:
-        page, played = (counted["runs"][0][k] for k in ("rec", "moments"))
-        got["heaviest_frame"], sent = {}, {}
-        for name, _, _ in hill.MOMENTS:
-            steps = [s for s in played if hill.place(s["name"]) == name]
-            got["heaviest_frame"][name] = hill.heaviest(counted["drawn"], steps)
-            if counted["uploads"] is not None:
-                sent[name] = hill.uploaded(counted["uploads"], page, steps)
-        got["bytes_uploaded"] = sent or "not measured"
+    counting = [
+        c for f in sorted(out.glob(f"{table}-count*.json")) if (c := counted(f))
+    ]
+    got["counting"] = counting
+    if counting:
+        got["heaviest_frame"] = {
+            name: {k: v for k, v in c.items() if k != "uploaded_mb"} if c else None
+            for name, c in counting[0].items()
+        }
+        sent = {n: c["uploaded_mb"] for n, c in counting[0].items() if c}
+        if None not in sent.values():
+            got["bytes_uploaded"] = {n: v * 1e6 for n, v in sent.items()}
     got["worst_first"] = hill.worst_first(
         {n: t for n, t in got["moments"].items() if n != "friends sit down"}
     )
@@ -174,15 +280,56 @@ def said(table, got):
     return "\n".join(lines)
 
 
+def clean(out, table):
+    for old in [*out.glob(f"{table}-*"), *out.glob(f"{table}.*")]:
+        old.unlink()
+
+
+def main_sides(out, tables, args):
+    """`--sides`: each table played (or read again), the two sides beside each other."""
+    whole, short = {}, False
+    for table in tables:
+        if not args.again:
+            for n in "AB":
+                clean(out / n, table)
+            play_sides(out, table, args)
+        both = [read(out / n, table) for n in "AB"]
+        for n, got in zip("AB", both, strict=True):
+            print(
+                f"{n}: {(args.sides or 'AB')['AB'.index(n)]}: "
+                + said(table, got)
+                + "\n"
+            )
+        games = [got["games"] for got in both]
+        if not all(games):
+            short = True
+            continue
+        a, b = (sides.figures(got["each"], got["counting"]) for got in both)
+        rows = sides.compared(a, b)
+        print(sides.text(table, rows, args.on, games) + "\n", flush=True)
+        verdict = sides.verdict(rows, args.on, games)
+        whole[table] = {"games": games, "on": args.on, "A": a, "B": b, "B_is": verdict}
+        short = short or min(games) < args.games
+    (out / "sides.json").write_text(json.dumps(whole, indent=1))
+    print(out / "sides.json")
+    return 2 if not whole else 3 if short and not args.again else 0
+
+
 def main(argv):
+    if "--scene" in argv:
+        scene = ["uv", "run", "--quiet", "--no-project", *NEEDS]
+        return subprocess.run(
+            [*scene, str(HERE / "hill_scene.py"), *argv], check=False
+        ).returncode
     args = options(argv)
     out = Path(args.again or args.out or ROOT / "frontend" / "build" / "hill").resolve()
     out.mkdir(parents=True, exist_ok=True)
     tables = [t for t in args.tables.split(",") if t]
+    if args.sides or (args.again and (out / "A").is_dir()):
+        return main_sides(out, [t for t in tables if t != "openings"], args)
     if not args.again:
         for table in tables:
-            for old in [*out.glob(f"{table}-*"), *out.glob(f"{table}.*")]:
-                old.unlink()
+            clean(out, table)
             if table == "openings":
                 play_openings(out, args)
             else:

@@ -185,7 +185,7 @@ class TheGamesPlayed(unittest.TestCase):
     def played(self, *codes):
         names = []
 
-        def play(out, table, name, *more):
+        def play(out, table, name, *more, **_):
             (out / f"{table}-{name}.log").write_text("its last words")
             names.append(name)
             nth = int(name[1:]) if name[1:].isdigit() else 0

@@ -38,6 +38,17 @@ pixels), the processor slowed 1, 2, 4 or 6 times, the network slowed (150 ms add
   into the page's own work, the drawing and waiting. A game whose page is not cross-origin isolated is no number.
   One more game a table counts the layers, strokes, clips and pictures of the heaviest frame, and the bytes of
   textures uploaded during a move (its times are not used; what shapes upload is not counted).
+  `--moments "card,night pick"` ends each game after the last of them.
+- **Two builds, which is better**: `just hill --sides <checkout A> <checkout B>` plays their games in turns and says of
+  each moment whether B is better, worse or no different (`tool/phone_frames/hill_sides.py`: what decides, what is only
+  told because this machine draws without a graphics chip). One checkout given twice shows the noise.
+  For the script to play a branch with new gestures or words:
+  a control keeps a semantics label, and its words come from the copy file by the key they had;
+  a new gesture or a new screen gets its step in `script.py`, under a name `hill_score.MOMENTS` places (else it stops and says so);
+  a screen that moves by itself comes to a stop, or the script waits for a still screen in vain.
+- **A page with its own entry point, no server**: `just hill --scene <built web folder>` plays two scenes of one build in
+  turns, the page's own work the judge; what the page must offer is in the head of `tool/phone_frames/hill_scene.py`.
+  `--js` plays the build an iPhone runs: told, never judged.
 - **Opening the app**: `just phone-frames --openings` (`tool/chrome_bench/openings.py`: first and repeat visits, cold and by a
   table's link, bytes, processor time, long tasks; `--trace <folder>`). An app already served, the live one too: `tool/chrome_bench/start.py`.
 - **A change against main**: `PHONE_FRAMES_FRONTEND=<checkout>/frontend just phone-frames ...` measures another checkout the same way.
