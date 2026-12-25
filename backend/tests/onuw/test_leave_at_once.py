@@ -18,7 +18,7 @@ from itertools import product
 from typing import Any
 from unittest.mock import patch
 
-from django.db import connection, connections
+from django.db import connection
 from django.urls import reverse
 
 import pytest
@@ -27,10 +27,10 @@ from rest_framework.test import APIClient
 from apps.core.models import Lobby, LobbyMember
 from apps.onuw.models import Game, PlayerRole
 from tests.onuw.test_play_again import TIMERS_OFF, Table
+from tests.own_connection import PATIENCE, OwnConnection
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
-PATIENCE = 20
 OWNER, NEXT, OTHER = range(3)
 LEAVE, START, AGAIN = "core:lobby-leave", "onuw:game-start", "core:lobby-play-again"
 JOIN, CREATE = "core:lobby-join", "core:lobby-list"
@@ -73,7 +73,7 @@ def nothing() -> None:
     pass
 
 
-class Sent(threading.Thread):
+class Sent(OwnConnection):
     """One request, on its own thread and database connection."""
 
     def __init__(
@@ -85,7 +85,7 @@ class Sent(threading.Thread):
         after: Callable[[], None] = nothing,
         step: tuple[str, ...] = THE_LOCK,
     ) -> None:
-        super().__init__(daemon=True)
+        super().__init__()
         seat, name, *body = tap
         self.client = APIClient(raise_request_exception=False)
         self.client.credentials(**table.clients[seat]._credentials)
@@ -96,16 +96,13 @@ class Sent(threading.Thread):
         self.reply: Any = None
         self.start()
 
-    def run(self) -> None:
-        try:
-            with self.around:
-                self.reply = self.client.post(self.url, self.body, format="json")
-        finally:
-            connections.close_all()
+    def act(self) -> None:
+        with self.around:
+            self.reply = self.client.post(self.url, self.body, format="json")
 
     def answer(self) -> Answer:
-        self.join(PATIENCE)
-        assert self.reply is not None, "the request never ended"
+        assert self.end(), "the request never ended"
+        assert self.reply is not None, "the request broke off"
         status = self.reply.status_code
         refused = 400 <= status < 500
         return status, self.reply.json().get("code") if refused else None
@@ -125,11 +122,15 @@ def at_once(
         assert asking.wait(PATIENCE), "the second request never asked for the row"
         threading.Event().wait(longer)
 
-    one = Sent(table, first, after=keep)
-    assert held.wait(PATIENCE), "the first request never locked the table"
-    waits_at = THE_PERSON if first == second and first[1] == JOIN else THE_LOCK
-    two = Sent(table, second, before=asking.set, step=waits_at)
-    return [one.answer(), two.answer()]
+    sent = [Sent(table, first, after=keep)]
+    try:
+        assert held.wait(PATIENCE), "the first request never locked the table"
+        waits_at = THE_PERSON if first == second and first[1] == JOIN else THE_LOCK
+        sent.append(Sent(table, second, before=asking.set, step=waits_at))
+    finally:
+        for request in sent:
+            request.end()
+    return [request.answer() for request in sent]
 
 
 def in_turn(table: Table, first: Tap, second: Tap) -> list[Answer]:

@@ -16,6 +16,7 @@ from apps.onuw.models import Game, Phase, PlayerRole
 from apps.onuw.protocol import stage_token
 from tests.onuw.pending import seated_at
 from tests.onuw.seating import seat_game
+from tests.onuw.test_leave_at_once import Heard
 
 pytestmark = pytest.mark.integration
 
@@ -445,9 +446,11 @@ class TestForceReveal:
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_force_reveal_is_noop_if_timer_already_revealed(self, api_client, db):
+    def test_force_reveal_is_noop_if_timer_already_revealed(
+        self, api_client, db, django_capture_on_commit_callbacks
+    ):
         """If the voting timer already revealed votes and transitioned to
-        results, the host force-reveal is a no-op (400). This prevents
+        results, the host force-reveal is a no-op (409). This prevents
         duplicate vote_reveal and game_results WebSocket events."""
         game, _users, host = seat_game(
             {
@@ -461,6 +464,7 @@ class TestForceReveal:
         )
 
         api_client.force_authenticate(user=host)
+        tapped_in_the_vote = _staged(game)
 
         # Simulate: the timer callback fires and transitions to RESULTS
         # before the host request acquires the lock.
@@ -473,12 +477,18 @@ class TestForceReveal:
         }
         game.save(update_fields=["phase", "results"])
 
-        with _patch_channels():
+        heard = Heard()
+        with (
+            patch("apps.core.effects.get_channel_layer", return_value=heard),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             response = api_client.post(
-                _reveal_url(game.id), _staged(game), format="json"
+                _reveal_url(game.id), tapped_in_the_vote, format="json"
             )
 
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.data["code"] == "wrong_stage"
+        assert heard.kinds == []
         # Phase should still be RESULTS, not re-processed
         game.refresh_from_db()
         assert game.phase == Phase.RESULTS
