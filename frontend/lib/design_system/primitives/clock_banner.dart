@@ -117,6 +117,15 @@ class ClockBanner extends StatelessWidget {
         .ceilToDouble();
   }
 
+  /// What a [detail] of [lines] lines makes the banner higher under [scaler].
+  static double detailRoom(SkinType type, TextScaler scaler, int lines) {
+    final held = scaler.clamp(maxScaleFactor: maxScale);
+    double line(TextStyle style) => held.scale(style.fontSize! * style.height!);
+    final needs =
+        line(type.screenTitle) + line(type.caption) * lines + Space.sm;
+    return math.max(0, needs - lineHeight(type, held)).ceilToDouble();
+  }
+
   /// From the banner's top, under the phone's inset, to its title's line:
   /// the screen's lantern hangs there over no word
   /// ([ScreenLantern.wordsTop]).
@@ -181,7 +190,6 @@ class ClockBanner extends StatelessWidget {
   ({String words, double extra})? _detailIn(
     BuildContext context,
     double width,
-    double height,
     TextStyle title,
     TextStyle under,
   ) {
@@ -195,8 +203,14 @@ class ClockBanner extends StatelessWidget {
       direction: Directionality.of(context),
     );
     if (head.width > width || lines.linesIn(width) > titleLines) return null;
-    final needs = head.height + lines.sizeIn(width).height + Space.sm;
-    return (words: words, extra: math.max(0, needs - height).ceilToDouble());
+    return (
+      words: words,
+      extra: detailRoom(
+        context.skin.typography,
+        MediaQuery.textScalerOf(context),
+        titleLines,
+      ),
+    );
   }
 
   /// The title and the number, on one line as high as [lineHeight]; dressed
@@ -214,7 +228,6 @@ class ClockBanner extends StatelessWidget {
       final detail = _detailIn(
         context,
         room.maxWidth - Space.md - slot,
-        height,
         heading,
         under,
       );

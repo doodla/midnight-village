@@ -538,6 +538,9 @@ void main() {
 
     testWidgets('who dies stands under the question and on No one for the '
         'whole of the first two votes, then no more', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       var learned = _everything.difference({Cue.voteLock, Cue.voteRule});
       for (final shown in [true, true, false]) {
         final s = await ShellSetup.pump(

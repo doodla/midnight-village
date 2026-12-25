@@ -7,7 +7,8 @@ import '../layout/space.dart';
 /// The one thing left to press, left alone: while it is [on], [child] lifts
 /// [distance] and settles after [idle], [times] in all, then rests. A new
 /// [ask] starts it afresh. Whoever presses in time never sees it, so it needs
-/// no memory of who has learned what. With reduced motion it is still.
+/// no memory of who has learned what. A phone put away sees nothing, so it
+/// starts afresh when it is looked at again. With reduced motion it is still.
 class Beckon extends StatefulWidget {
   const Beckon({
     super.key,
@@ -49,11 +50,16 @@ class _BeckonState extends State<Beckon> with SingleTickerProviderStateMixin {
       weight: 1,
     ),
   ]).animate(_lift);
+  late final _away = AppLifecycleListener(
+    onHide: () => _next?.cancel(),
+    onShow: _wait,
+  );
   Timer? _next;
 
   @override
   void initState() {
     super.initState();
+    _away;
     _wait();
   }
 
@@ -66,12 +72,11 @@ class _BeckonState extends State<Beckon> with SingleTickerProviderStateMixin {
   void _wait() {
     _next?.cancel();
     _next = null;
-    if (!widget.on) {
-      _lift.value = 0;
-      return;
-    }
+    if (!widget.on) return;
+    // Not [Timer.tick]: it leaps over what a sleeping phone missed.
+    var left = Beckon.times;
     _next = Timer.periodic(Beckon.idle, (timer) {
-      if (timer.tick == Beckon.times) timer.cancel();
+      if (--left <= 0) timer.cancel();
       if (!MediaQuery.disableAnimationsOf(context)) _lift.forward(from: 0);
     });
   }
@@ -79,6 +84,7 @@ class _BeckonState extends State<Beckon> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _next?.cancel();
+    _away.dispose();
     _lift.dispose();
     super.dispose();
   }

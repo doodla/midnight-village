@@ -7,9 +7,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:midnight_village/design_system/copy/copy.dart';
 import 'package:midnight_village/design_system/primitives/name_tag.dart';
 import 'package:midnight_village/design_system/primitives/paper_mark.dart';
+import 'package:midnight_village/design_system/primitives/player_row.dart';
 import 'package:midnight_village/design_system/primitives/primary_button.dart';
+import 'package:midnight_village/design_system/primitives/screen_frame.dart';
 import 'package:midnight_village/design_system/primitives/square_foot.dart';
 import 'package:midnight_village/design_system/primitives/vote_slip.dart';
 import 'package:midnight_village/design_system/teach/learned_store.dart';
@@ -34,13 +37,20 @@ GameMe _ten(Iterable<String> pending, {bool voted = true}) => GameMe.fromJson(
   ),
 );
 
-Future<void> _show(WidgetTester tester, GameMe me) async {
+Future<void> _show(
+  WidgetTester tester,
+  GameMe me, {
+  bool rule = false,
+  Key? key,
+}) async {
   await pumpSkinned(
     tester,
     ProviderScope(
+      key: key,
       overrides: learnedOverrides({...Cue.values}),
       child: VoteView(
         me: me,
+        rule: rule,
         pick: me.myVote?.choice,
         clock: null,
         onPick: (_) {},
@@ -119,6 +129,57 @@ bool _scrolls(WidgetTester tester) =>
     0;
 
 void main() {
+  testWidgets(
+    'the lines on who dies cost no name its place, nor make the names small',
+    (tester) async {
+      final wrong = <String>[];
+      var said = 0;
+      for (final size in sweepSizes) {
+        for (final scale in sweepScales) {
+          _phone(tester, size, scale);
+          for (final others in [2, 4, 6, 7, 8, 9]) {
+            for (final voted in [false, true]) {
+              final json = sheet.tenLong(
+                sheet.recordedMe(
+                  voted ? 'me_voting_locked' : 'me_voting_unpicked',
+                ),
+              );
+              json['vote_targets'] = (json['vote_targets'] as List)
+                  .take(others)
+                  .toList();
+              final me = GameMe.fromJson(json);
+              final looks = <Object>[];
+              for (final rule in [false, true]) {
+                await _show(tester, me, rule: rule, key: UniqueKey());
+                final slips = tester.widgetList<VoteSlip>(
+                  find.byType(VoteSlip),
+                );
+                looks.add((
+                  slips.first.size == PlayerRowSize.compact,
+                  find.byType(FadingScroll).evaluate().isEmpty,
+                ));
+                final line = find.textContaining(
+                  VoteCopy.rule.split('. ').last,
+                );
+                if (line.evaluate().isNotEmpty) {
+                  said++;
+                  if (find.text(VoteCopy.noOneRule).evaluate().isEmpty) {
+                    wrong.add('$size x$scale, $others: No one says nothing');
+                  }
+                }
+              }
+              if (looks[0] != looks[1]) {
+                wrong.add('$size x$scale, $others, voted $voted: $looks');
+              }
+            }
+          }
+        }
+      }
+      expect(wrong, isEmpty);
+      expect(said, greaterThan(0));
+    },
+  );
+
   for (final size in sweepSizes) {
     for (final scale in sweepScales) {
       testWidgets('09 at ten, ${size.width.round()}x${size.height.round()} '

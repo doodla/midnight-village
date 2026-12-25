@@ -270,6 +270,10 @@ class _VoteViewState extends State<VoteView> {
     return _tags = plan.rows.length <= _lines ? plan : null;
   }
 
+  /// The line under the question took something from the names: it is gone for
+  /// this vote, so it never comes and goes.
+  var _lineCosts = false;
+
   void _fits(bool fits) {
     if (_short == fits) setState(() => _short = !fits);
   }
@@ -324,6 +328,7 @@ class _VoteViewState extends State<VoteView> {
     final me = widget.me;
     final others = VoteView.votable(me);
     final given = _given;
+    final line = widget.rule && !_lineCosts;
     bool onBoard(VoteChoice? choice) =>
         choice != null &&
         (choice.playerId == null || others.any((s) => s.id == choice.playerId));
@@ -341,7 +346,7 @@ class _VoteViewState extends State<VoteView> {
         bleed: true,
         topSlot: ClockBanner(
           title: VoteCopy.headline,
-          detail: widget.rule ? VoteCopy.rule : null,
+          detail: line ? VoteCopy.rule : null,
           countdown: widget.clock,
         ),
         fitsHeight: true,
@@ -416,6 +421,16 @@ class _VoteViewState extends State<VoteView> {
                             noOneDetail: widget.rule
                                 ? VoteCopy.noOneRule
                                 : null,
+                            headTakes: line
+                                ? ClockBanner.detailRoom(
+                                    context.skin.typography,
+                                    MediaQuery.textScalerOf(context),
+                                    ClockBanner.titleLines,
+                                  )
+                                : 0,
+                            onHeadCosts: widget.notSent
+                                ? null
+                                : () => setState(() => _lineCosts = true),
                             onPick: _picked,
                             accepts: _accepts,
                             // A line that comes and goes is no reason.

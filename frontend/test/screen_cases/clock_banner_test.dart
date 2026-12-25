@@ -393,7 +393,11 @@ Future<List<String>> _problems(WidgetTester tester, double scale) async {
   if (box.size != plain) {
     problems.add('the ClockBanner is ${box.size}, not $plain as the plain one');
   }
-  if (timed && '$rooms' != '$plainRooms') {
+  // What is said under the title moves neither number nor candle.
+  final (_, bareRooms) = widget.detail == null
+      ? (plain, plainRooms)
+      : await _plain(tester, scale);
+  if (timed && ('$rooms' != '$plainRooms' || '$rooms' != '$bareRooms')) {
     problems.add(
       'the ClockBanner\'s number and candle stand in $rooms, not in '
       '$plainRooms as on the plain one',

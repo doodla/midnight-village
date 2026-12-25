@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/teach/beckon.dart';
@@ -47,6 +49,35 @@ void main() {
     expect(await rises(tester, 30), Beckon.times);
   });
 
+  testWidgets('a phone that slept over some beckons still stops', (
+    tester,
+  ) async {
+    await runZoned(
+      () => pump(tester),
+      zoneSpecification: ZoneSpecification(
+        createPeriodicTimer: (self, parent, zone, period, run) {
+          late final Timer woken;
+          return woken = _Woken(
+            parent.createPeriodicTimer(zone, period, (_) => run(woken)),
+          );
+        },
+      ),
+    );
+    expect(await rises(tester, 30), Beckon.times);
+  });
+
+  testWidgets('put away it is still, looked at again it starts afresh', (
+    tester,
+  ) async {
+    void goes(List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    await pump(tester);
+    goes([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await tester.pump(const Duration(seconds: 30));
+    goes([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(await rises(tester, 30), Beckon.times);
+  });
+
   testWidgets('it starts afresh for another name, not for a rebuild', (
     tester,
   ) async {
@@ -90,4 +121,17 @@ void main() {
     await pump(tester, still: true);
     expect(await rises(tester, 10), 0);
   });
+}
+
+/// A timer whose [tick] has leapt over the beats a sleeping phone missed.
+class _Woken implements Timer {
+  _Woken(this._timer);
+  final Timer _timer;
+
+  @override
+  int get tick => _timer.tick + 5;
+  @override
+  bool get isActive => _timer.isActive;
+  @override
+  void cancel() => _timer.cancel();
 }

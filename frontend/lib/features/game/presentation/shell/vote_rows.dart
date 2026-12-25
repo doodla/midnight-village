@@ -46,6 +46,8 @@ class VoteRows extends StatefulWidget {
     this.accepts = defaultAccepts,
     this.onFits,
     this.noOneDetail,
+    this.headTakes = 0,
+    this.onHeadCosts,
   });
 
   /// Every tap is taken (a view with no one to decline it).
@@ -85,6 +87,12 @@ class VoteRows extends StatefulWidget {
   /// The line on No one. It is there only where it costs the names nothing:
   /// not their size, nor their all being in view.
   final String? noOneDetail;
+
+  /// What a line in the screen's head takes of the rows' room now, and who is
+  /// told after a layout that it costs them something: their all being in
+  /// view, [noOneDetail], or a size above the smallest.
+  final double headTakes;
+  final VoidCallback? onHeadCosts;
 
   /// Every size, tallest first, with the gap it is set at.
   static const sizes = [
@@ -192,8 +200,9 @@ class _VoteRowsState extends State<VoteRows> {
   /// What [_layout] was measured for: the names (and who is practice), the
   /// room and the text scale. The screen rebuilds every second for its
   /// timer; the names are measured again only when one of these changes.
-  (List<String>, Set<int>, Size, TextScaler, String?)? _measured;
+  (List<String>, Set<int>, Size, TextScaler, String?, double)? _measured;
   late _Layout _layout;
+  var _headCosts = false;
 
   _Layout _layoutFor(BuildContext context, Size room) {
     final seats = widget.seats;
@@ -204,6 +213,7 @@ class _VoteRowsState extends State<VoteRows> {
       room,
       MediaQuery.textScalerOf(context),
       widget.noOneDetail,
+      widget.headTakes,
     );
     final last = _measured;
     if (last != null &&
@@ -211,9 +221,29 @@ class _VoteRowsState extends State<VoteRows> {
         setEquals(last.$2, key.$2) &&
         last.$3 == key.$3 &&
         last.$4 == key.$4 &&
-        last.$5 == key.$5) {
+        last.$5 == key.$5 &&
+        last.$6 == key.$6) {
       return _layout;
     }
+    _measured = key;
+    _layout = _solve(context, room);
+    _headCosts = false;
+    if (widget.headTakes > 0) {
+      final free = _solve(
+        context,
+        Size(room.width, room.height + widget.headTakes),
+      );
+      _headCosts =
+          !_layout.fits ||
+          (_layout.size == VoteRows.sizes.last.$1 &&
+              free.size != _layout.size) ||
+          _layout.detail != free.detail;
+    }
+    return _layout;
+  }
+
+  _Layout _solve(BuildContext context, Size room) {
+    final seats = widget.seats;
     String? detail;
     double height(PlayerRowSize size, double gap, [double stretch = 0]) =>
         VoteRows.heightOf(
@@ -222,7 +252,7 @@ class _VoteRowsState extends State<VoteRows> {
           size,
           gap,
           room.width,
-          practice: practice,
+          practice: widget.practice,
           stretch: stretch,
           noOneDetail: detail,
         );
@@ -258,8 +288,7 @@ class _VoteRowsState extends State<VoteRows> {
     }
     final rest = math.max(0.0, room.height - height(size, gap, stretch));
     final spread = fits && rows > 1 ? math.min(rest / (rows + 1), gap) : 0.0;
-    _measured = key;
-    return _layout = (
+    return (
       size: size,
       gap: gap,
       fits: fits,
@@ -277,7 +306,9 @@ class _VoteRowsState extends State<VoteRows> {
         _inset.deflateSize(room.biggest),
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onFits?.call(_layout.fits);
+        if (!mounted) return;
+        widget.onFits?.call(_layout.fits);
+        if (_headCosts) widget.onHeadCosts?.call();
       });
       final rows = Padding(
         padding: _inset,
