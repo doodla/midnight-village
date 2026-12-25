@@ -97,6 +97,7 @@ class NightBoard extends ConsumerStatefulWidget {
     this.choose = ChooseState.none,
     this.onKeep,
     this.onward,
+    this.over = false,
     this.dress,
   });
 
@@ -145,9 +146,11 @@ class NightBoard extends ConsumerStatefulWidget {
   /// ([BoardKeep]); the caller keeps it on its turn for that.
   final ValueChanged<BoardKeep>? onKeep;
 
-  /// The table has moved on under the open card: where the touch that puts it
-  /// away leads, on the button. Null while the turn goes on.
-  final Words? onward;
+  /// The table has moved on under the open card. Null while the turn goes on.
+  final BoardOnward? onward;
+
+  /// The board is kept past its turn: it owes nothing any more.
+  final bool over;
 
   /// The stage's countdown, as the server gives it, for the clock banner
   /// (only the clock reads it: a second going by redraws the clock, not the
@@ -229,9 +232,9 @@ class _NightBoardState extends ConsumerState<NightBoard>
     became: widget.became,
     took: widget.took,
     held: widget.held,
-    onward: widget.onward,
+    onward: widget.onward?.button,
     extraSeconds: widget.extraSeconds,
-    over: widget.countdown == Countdown.over,
+    over: widget.over,
   );
 
   @override
@@ -355,13 +358,20 @@ class _NightBoardState extends ConsumerState<NightBoard>
 
   Widget _button() {
     final roomFor = _turn.picks.isEmpty ? null : _asks;
-    if (_turn.onward case final words?) {
-      return PrimaryButton(
-        label: words,
-        againNames: true,
-        roomFor: roomFor,
-        onPressed: _putAway,
-      );
+    if (widget.onward case (:final button, title: _)) {
+      return _opened
+          ? PrimaryButton(
+              label: button,
+              againNames: true,
+              roomFor: roomFor,
+              onPressed: _putAway,
+            )
+          // Touched: the board is on its way out, and asks nothing more.
+          : PrimaryButton.done(
+              label: button,
+              againNames: true,
+              roomFor: roomFor,
+            );
     }
     if (widget.prompt.sleeps) {
       return const PrimaryButton.done(
@@ -443,7 +453,7 @@ class _NightBoardState extends ConsumerState<NightBoard>
         // on its paper place beside the table's three on their strip.
         return NightFrame(
           clock: _clock,
-          title: widget.prompt.kind.title,
+          title: widget.onward?.title ?? widget.prompt.kind.title,
           titleAtZero: _titleAtZero,
           countdown: widget.countdown,
           stripExtra: _stripExtra(context),
@@ -505,6 +515,10 @@ class _NightBoardState extends ConsumerState<NightBoard>
     );
   }
 }
+
+/// Where the touch that puts an open card away leads: the words on the button,
+/// and the title of the stage running there, whose clock the board counts.
+typedef BoardOnward = ({Words button, String title});
 
 /// What a night board has for its player past its turn's window.
 enum BoardKeep {

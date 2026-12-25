@@ -117,6 +117,8 @@ final _pages06 = <ScreenEntry>[
     '-drunk-kept-at-dawn': const _KeptAtDawn(pumpNightDrunkKeptAtDawn),
     '-back-to-sleep': const _KeptAtDawn(pumpNightBackToSleep),
     '-back-to-sleep-x1.6': const _KeptAtDawn(pumpNightBackToSleep, scale: 1.6),
+    '-take-my-turn': const _KeptAtDawn(pumpNightTakeMyTurn),
+    '-take-my-turn-x1.6': const _KeptAtDawn(pumpNightTakeMyTurn, scale: 1.6),
     '-lone-werewolf-held': (tester) =>
         pumpNightTeamHeld(tester, 'me_choose_prompt_werewolf_lone'),
     '-lone-werewolf-held-x1.6': _AtText(

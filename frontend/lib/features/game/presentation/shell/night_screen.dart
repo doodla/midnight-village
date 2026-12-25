@@ -23,9 +23,9 @@ import '../stage_seconds.dart';
 /// while `/me/` loads).
 ///
 /// [kept]: the board stays on a turn the table has moved past, drawn from
-/// that view, its clock run out, while it says [onKeep] (`TableShell`). Once
-/// a card is up there ([open]) and this phone has the next stage, the button
-/// says where the touch leads and the clock is gone.
+/// that view, while it says [onKeep] (`TableShell`). Once a card is up there
+/// ([open]) and this phone has the next stage, the button says where the
+/// touch leads, and the banner is that stage's: its title, its clock.
 class NightScreen extends ConsumerWidget {
   const NightScreen({
     super.key,
@@ -49,12 +49,20 @@ class NightScreen extends ConsumerWidget {
 
   final ValueChanged<BoardKeep>? onKeep;
 
-  Words? get _onward => switch (game?.me) {
+  BoardOnward? get _onward => switch (game?.me) {
     _ when !open => null,
-    GameMe(phase: GamePhase.discussion) => NightCopy.joinTheTalk,
-    GameMe(inWindow: true, :final prompt)
-        when prompt?.stage != kept?.prompt?.stage =>
-      NightCopy.backToSleep,
+    GameMe(phase: GamePhase.discussion) => (
+      button: NightCopy.joinTheTalk,
+      title: TalkCopy.headline,
+    ),
+    GameMe(inWindow: true, :final prompt?)
+        when prompt.stage != kept?.prompt?.stage =>
+      (
+        button: prompt.sleeps || prompt.used
+            ? NightCopy.backToSleep
+            : NightCopy.takeMyTurn,
+        title: prompt.kind.title,
+      ),
     _ => null,
   };
 
@@ -69,12 +77,8 @@ class NightScreen extends ConsumerWidget {
       );
     }
     final notifier = ref.read(liveGameProvider(gameId).notifier);
-    final clock = stageCountdown(
-      notifier,
-      deadline: me.deadline,
-      startedAt: me.stageStartedAt,
-    );
     final onward = _onward;
+    final running = onward == null ? me : game!.me;
     return NightBoard(
       seats: me.seats,
       selfId: me.playerId,
@@ -83,14 +87,14 @@ class NightScreen extends ConsumerWidget {
       told: me.report.toldOn(prompt),
       became: me.report.became,
       took: me.report.tookOn(prompt, me.seats),
-      // An untimed window (a debug setting): no number. A kept turn's window
-      // is over, however it ended: 0, and none beside the way onward.
-      countdown: onward != null
-          ? null
-          : clock == null || kept == null
-          ? clock
-          : Countdown.over,
+      // An untimed stage (a debug setting): no number.
+      countdown: stageCountdown(
+        notifier,
+        deadline: running.deadline,
+        startedAt: running.stageStartedAt,
+      ),
       onward: onward,
+      over: kept != null,
       extraSeconds: me.nightExtraSeconds,
       onPick: notifier.pick,
       held: game?.pickHeld ?? false,
