@@ -5,6 +5,7 @@ import 'package:midnight_village/design_system/teach/learned_store.dart';
 import 'package:midnight_village/features/game/presentation/shell/talk_screen.dart';
 
 import '../../../helpers/finger.dart';
+import '../../../helpers/game_events.dart';
 import '../../../helpers/shell_setup.dart';
 
 // The night ends by its clock as a player goes to confirm their pick: the
@@ -88,6 +89,35 @@ void main() {
       expect(s.posts('/ready/'), 1);
       await s.close(tester);
     });
+
+    for (final late in [0, 1, 16]) {
+      testWidgets('so it does with a new view landing $late ms after that '
+          'touch$how', (tester) async {
+        final (s, confirm) = await _picked(tester, still: still);
+        await pressAtLikeAFinger(tester, confirm);
+        s
+          ..answerMe(recordedMe('me_discussion_choose_troublemaker'))
+          ..resume();
+        await tester.pump(_ms * 700);
+        final finger = await tester.startGesture(confirm);
+        for (var i = 0; i < fingerFrames; i++) {
+          await tester.pump(fingerFrame);
+        }
+        expect(find.byType(TalkScreen), findsNothing);
+        await finger.up();
+        if (late > 0) await tester.pump(_ms * late);
+        s.ws.addServerEvent(
+          GameEvents.ownView(recordedMe('me_discussion_choose_troublemaker')),
+        );
+        await tester.pump();
+        await tester.pump(_ms * 320);
+        expect(find.byType(TalkScreen), findsOneWidget);
+        await pressAtLikeAFinger(tester, confirm);
+        await tester.pump(_ms * 100);
+        expect(s.posts('/ready/'), 1);
+        await s.close(tester);
+      });
+    }
 
     testWidgets('a finger on confirm as the night ends does not press the '
         'talk\'s button$how', (tester) async {
