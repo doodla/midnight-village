@@ -76,6 +76,13 @@ results, its own ready flag, its own vote. Of everyone else: names, tokens, seat
 a prompt. `night_extra_seconds` is the table's, the same for all in every stage. `404` for an unknown game, `403`
 for someone who does not play in it.
 
+**The server's clock.** Every answer the game's own code makes, a refusal too, carries `Server-Now`: the server's time
+when the request arrived, in unix seconds with one decimal, rounded down (`Server-Now: 1709844600.3`). A phone counts
+down to `deadline` with the latest time it has been told: the `Server-Now` or the `Date` of a `/me/`, or a view's
+`stage_started_at`. Its own clock counts only once a `/me/` answered with neither header readable; until a `/me/` answered it
+shows no number. `Server-Now` never says how long the work took, so it tells nothing of anyone's play
+(`backend/tests/perf/test_header_hides_play.py`).
+
 **Which of two views is newer.** Within a game the stage only moves forward (the look, window 1, window 2, the
 talk, the vote, the results) and happens once. Of two views the later (`phase`, `current_wave`) is newer; at the
 same stage a read made after it opened is as new or newer. The phone keeps the newest; an older one changes
