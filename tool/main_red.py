@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 import promote_live
-from live_proof import Doubt
+from live_proof import skipped
 
 TITLE = "main is red"
 WATCHED = (
@@ -99,7 +99,8 @@ def open_issue() -> int | None:
 def newest_passed(workflow: str) -> bool:
     """Its newest run on main itself passed, or it never ran there. A pull request's branch
     in someone's copy can be called main too. A run by hand counts for the weekly breaks
-    alone: "Flutter Tests" by hand can redraw the pictures it then compares."""
+    alone: "Flutter Tests" by hand can redraw the pictures it then compares. A round main
+    skipped is no pass: the newest that ran decides."""
     started = {"push", "schedule"} | (
         {"workflow_dispatch"} if workflow == WEEKLY else set()
     )
@@ -112,9 +113,9 @@ def newest_passed(workflow: str) -> bool:
             "--workflow",
             workflow,
             "--limit",
-            "20",
+            "50",  # more than the merges between two full rounds
             "--json",
-            "conclusion,status,event,attempt",
+            "databaseId,conclusion,status,event,attempt",
         )
     )
     # the next try of the live game may be ten changes away: one that failed by hand counts,
@@ -123,7 +124,7 @@ def newest_passed(workflow: str) -> bool:
         (
             r
             for r in runs
-            if r["event"] in started
+            if (r["event"] in started and not was_skipped(workflow, r))
             or (
                 workflow == LIVE
                 and r["conclusion"] != "success"
@@ -132,14 +133,24 @@ def newest_passed(workflow: str) -> bool:
         ),
         None,
     )
-    return own is None or (own["status"], own["conclusion"]) == ("completed", "success")
+    if own is None:
+        return not any(r["event"] in started for r in runs)
+    return (own["status"], own["conclusion"]) == ("completed", "success")
+
+
+def was_skipped(workflow: str, run: dict) -> bool:
+    if workflow not in ROUNDS or run["conclusion"] != "success":
+        return False
+    seen = gh("run", "view", str(run["databaseId"]), "--json", "jobs")
+    return skipped(json.loads(seen)["jobs"])
 
 
 def passed_before(sha: str) -> str:
     """The run in which exactly these files had passed every check, or ''."""
     try:
         return promote_live.proof().before_the_merge(sha)
-    except (Doubt, promote_live.Refused, *promote_live.UNKNOWN_SHAPE):
+    except Exception as trouble:  # noqa: BLE001 (whatever it is, the issue must open)
+        print(f"where these files had passed is not known: {trouble!r}")
         return ""
 
 

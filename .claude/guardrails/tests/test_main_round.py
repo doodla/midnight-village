@@ -5,11 +5,13 @@ Run with: uv run --no-project python -m unittest discover -s .claude/guardrails/
 """
 
 import contextlib
+import http.client
 import io
 import json
 import os
 import sys
 import unittest
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
@@ -20,6 +22,13 @@ import live_proof
 import main_red
 import main_round
 from release_repo import NAME, ReleaseRepo, promote_live
+
+FILE_OF = {
+    "Backend Tests": "backend-tests.yml",
+    "Flutter Tests": "flutter-tests.yml",
+    "PR Description": "pr-description.yml",
+    "Deployed Check": "deployed-check.yml",
+}
 
 
 class ARound(ReleaseRepo):
@@ -137,7 +146,7 @@ class AMissingOrDoubtfulCheck(ARound):
     def test_missing_skipped_failed_or_cut_off(self):
         merge = self.one()
         for run in self.ran("b1"):
-            job = self.github.jobs[run["id"]].pop()
+            job = self.github.jobs[run["id"]].pop(0)
             self.closed(merge, job["name"])
             for ended in ("failure", "skipped", "neutral", "cancelled", None):
                 self.github.jobs[run["id"]].append({**job, "conclusion": ended})
@@ -232,6 +241,140 @@ class AfterASkippedRound(ARound):
         self.full(merge, "")
 
 
+class ASkippedRoundIsNoPass(ARound):
+    def test_it_is_told_by_every_job_of_the_round(self):
+        first, real = f"Backend {live_proof.FIRST_JOB}", "Backend Checks"
+        for ended, others, told in (
+            ("success", ["skipped", "skipped"], True),
+            ("success", ["skipped", "success"], False),
+            ("success", ["skipped", "failure"], False),
+            ("success", ["skipped", None], False),
+            ("success", [], False),
+            ("skipped", ["skipped", "skipped"], False),
+            ("failure", ["skipped", "skipped"], False),
+        ):
+            with self.subTest(ended, others=others):
+                jobs: list[dict] = [{"name": first, "conclusion": ended}]
+                jobs += [{"name": real, "conclusion": other} for other in others]
+                self.assertIs(live_proof.skipped(jobs), told)
+
+    def test_only_main_skips_a_round_a_pull_request_that_did_proves_nothing(self):
+        merge = self.one()
+        for run in self.ran("b1")[:2]:
+            kept = self.github.jobs[run["id"]]
+            self.github.skip(run)
+            self.closed(merge, "skipped")
+            self.github.jobs[run["id"]] = kept
+        self.skipped(merge)
+
+    def test_what_checks_the_game_is_compared_since_the_oldest_full_round(self):
+        """Not since what is live, a round of one workflow, or a run by hand."""
+        changed = self.one(1, {"tool/x.py": "1\n"})
+        self.github.skipped_round(changed)
+        self.go_live(changed)
+        merge = self.one(2)
+        self.closed(merge, "tool/x.py")
+        kept = list(self.github.runs)
+        for name, change in (
+            ("backend-tests.yml", {}),
+            ("flutter-tests.yml", {}),
+            ("", {"event": "workflow_dispatch"}),
+            ("", {"head_repository": {"full_name": "x/copy"}}),
+        ):
+            with self.subTest(name, change=change):
+                real = self.github.check(changed, "push", "main")
+                for run in real:
+                    run.update(change)
+                self.github.runs[:] = kept + [r for r in real if name in r["name"]]
+                self.closed(merge, "tool/x.py")
+                self.github.runs[:] = kept
+        self.github.check(changed, "push", "main")
+        self.skipped(merge)
+
+    def test_main_is_red_by_the_newest_round_that_ran(self):
+        """One merge's Flutter round still ran when the next was proved and skipped; then it
+        ended red, and after it the passes of the next one arrive."""
+        older = self.one(1)
+        red = self.github.check(older, "push", "main")[1]
+        red.update(status="in_progress", conclusion=None)
+        newer = self.one(2)
+        _, skip, _ = self.github.skipped_round(newer)
+        live = self.github.live_check(newer)
+        red.update(status="completed", conclusion="failure")
+        issue: list[str] = []
+        for run, name in ((red, "Flutter Tests"), (live, main_red.LIVE)):
+            self.watch(issue, run, name)
+            self.assertEqual(issue, ["open"], name)
+        self.watch(issue, skip, "Flutter Tests")
+        self.assertEqual(issue, ["open"])
+        proof = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
+        self.checkout()
+        with self.assertRaisesRegex(live_proof.Doubt, "main is red"):
+            proof.main_is_not_red(newer)
+        full = self.github.check(newer, "push", "main")[1]
+        proof = live_proof.Proof(promote_live.git, self.github, NAME, self.required)
+        proof.main_is_not_red(newer)
+        self.watch(issue, full, "Flutter Tests")
+        self.assertEqual(issue, [])
+
+    def test_a_page_of_skipped_rounds_closes_no_issue(self):
+        merge = self.one()
+        runs = [r for r in self.github.runs if r["name"] == "flutter-tests.yml"]
+        for run in runs:
+            self.github.runs.remove(run)
+        skip = self.github.skipped_round(merge)[1]
+        issue = ["open"]
+        self.watch(issue, skip, "Flutter Tests")
+        self.assertEqual(issue, ["open"])
+
+    def watch(self, issue: list[str], run: dict, workflow: str) -> None:
+        """What the watcher does with `issue` when `run` ends."""
+
+        def gh(*args: str) -> str:
+            match args[:2]:
+                case ("issue", "list"):
+                    return json.dumps(
+                        [{"number": 7, "title": main_red.TITLE}] * len(issue)
+                    )
+                case ("issue", "create"):
+                    issue.append("open")
+                case ("issue", "close"):
+                    issue.clear()
+                case ("run", "list"):
+                    file = FILE_OF.get(args[args.index("--workflow") + 1], "none")
+                    rows = [r for r in self.github.runs if r["name"] == file]
+                    return json.dumps(
+                        [
+                            {
+                                "databaseId": r["id"],
+                                "conclusion": r["conclusion"] or "",
+                                "status": r["status"],
+                                "event": r["event"],
+                                "attempt": r["run_attempt"],
+                            }
+                            for r in reversed(rows)
+                            if r["head_branch"] == "main"
+                        ][: int(args[args.index("--limit") + 1])]
+                    )
+                case ("run", "view"):
+                    return json.dumps({"jobs": self.github.jobs[int(args[2])]})
+            return ""
+
+        told = {
+            "RUN_CONCLUSION": run["conclusion"],
+            "RUN_WORKFLOW": workflow,
+            "RUN_URL": run["html_url"],
+            "RUN_SHA": run["head_sha"],
+        }
+        self.checkout(run["head_sha"])
+        with (
+            mock.patch.object(main_red, "gh", gh),
+            mock.patch.dict(os.environ, told),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            main_red.main()
+
+
 class AFullRoundNowAndThen(ARound):
     def test_after_25_changes(self):
         self.assertEqual(live_proof.ROUND_DUE_AFTER, 25)
@@ -270,25 +413,37 @@ class AFullRoundNowAndThen(ARound):
 class TheReleaseWaitsForRealChecks(ARound):
     """Only when the two answers differ: the round was skipped, then the short way closed."""
 
-    def wait(self, commit: str, *answers: bool | None) -> int:
-        """How often it asked before it let the release go."""
-        rows = [
-            {
-                "id": run["id"],
-                "name": job["name"],
-                "status": run["status"],
-                "conclusion": job["conclusion"],
-                "app": {"slug": promote_live.ACTIONS_APP},
-            }
-            for run in self.github.runs
-            if run["head_sha"] == commit
-            for job in self.github.jobs[run["id"]]
-        ]
-        left, clock = list(answers), iter(range(0, 9000, 30))
+    def wait(
+        self,
+        commit: str,
+        *answers: bool | None,
+        after: dict[int, Callable[[], object]] | None = None,
+    ) -> int:
+        """How often it asked before it let the release go; `after`: {second: what happens}."""
+        left, now = list(answers), [0]
+
+        def rows(_: str) -> list[dict]:
+            return [
+                {
+                    "id": run["id"],
+                    "name": job["name"],
+                    "status": run["status"],
+                    "conclusion": job["conclusion"],
+                    "app": {"slug": promote_live.ACTIONS_APP},
+                }
+                for run in self.github.runs
+                if run["head_sha"] == commit
+                for job in self.github.jobs[run["id"]]
+            ]
+
+        def sleep(seconds: int) -> None:
+            now[0] += seconds
+            (after or {}).get(now[0], lambda: None)()
+
         with (
-            mock.patch.object(promote_live, "check_runs", lambda _: rows),
-            mock.patch.object(promote_live, "sleep", lambda _: None),
-            mock.patch.object(promote_live, "clock", lambda: next(clock)),
+            mock.patch.object(promote_live, "check_runs", rows),
+            mock.patch.object(promote_live, "sleep", sleep),
+            mock.patch.object(promote_live, "clock", lambda: now[0]),
         ):
             ask = (lambda: left.pop(0)) if answers else None
             promote_live.wait_for_checks(commit, 300, lambda _: None, ask)
@@ -297,14 +452,42 @@ class TheReleaseWaitsForRealChecks(ARound):
     def test_a_skipped_check_is_never_a_pass(self):
         merge = self.one()
         self.github.skipped_round(merge)
-        for answers in ((), (False,), (None, False)):
+        for answers in ((), (False,) * 4, (None, *(False,) * 4)):
             with self.subTest(answers), self.assertRaises(promote_live.Refused) as no:
                 self.wait(merge, *answers)
-            self.assertIn("(skipped)", str(no.exception))
-            self.assertIn("run all jobs", str(no.exception))
+            for word in (
+                "nothing failed",
+                '"Backend Tests"',
+                '"Flutter Tests"',
+                '"Re-run all jobs"',
+                '"Deployed Check"',
+            ):
+                self.assertIn(word, str(no.exception))
         self.assertEqual(self.wait(merge, None, True), 2)
         self.github.check(merge, "push", "main", run_attempt=2)  # run again, in full
         self.assertEqual(self.wait(merge), 0)
+
+    def test_a_lost_answer_or_three_refuse_no_release(self):
+        merge = self.one()
+        round_ = self.github.skipped_round(merge)
+        self.assertEqual(self.wait(merge, False, True), 2)
+        self.assertEqual(self.wait(merge, False, False, False, True), 4)
+        # the doubt came first, and only then main's round was seen skipped
+        for run in round_:
+            run["status"] = "in_progress"
+        done: dict[int, Callable[[], object]] = {
+            60: lambda: [run.update(status="completed") for run in round_]
+        }
+        self.assertEqual(self.wait(merge, False, True, after=done), 2)
+
+    def test_a_check_that_really_failed_is_not_asked_about_again(self):
+        merge = self.one()
+        self.github.check(merge, "push", "main", conclusion="failure")
+        for run in self.ran("main"):
+            if run["head_sha"] == merge:
+                self.github.jobs[run["id"]][0]["conclusion"] = "failure"
+        with self.assertRaisesRegex(promote_live.Refused, "main is red"):
+            self.wait(merge, False, True)
 
 
 class RedOnFilesThatHadPassed(ARound):
@@ -336,6 +519,15 @@ class RedOnFilesThatHadPassed(ARound):
             self.assertRegex(line, r"passed in .*, failed here: https://red")
             for run in self.ran("b1"):
                 self.assertIn(run["html_url"], line)
+
+    def test_nothing_that_goes_wrong_there_keeps_the_issue_from_opening(self):
+        merge = self.one()
+        for trouble in (http.client.IncompleteRead(b""), RecursionError(), OSError()):
+            with (
+                self.subTest(trouble),
+                mock.patch.object(promote_live, "ask_github", side_effect=trouble),
+            ):
+                self.assertIn("failed on main", self.first_line(merge))
 
     def test_nothing_of_it_for_files_never_checked_or_another_workflow(self):
         merge = self.one()

@@ -112,6 +112,7 @@ class Proof:
     def __init__(self, git: Callable, api: Api, repo: str, required: list[str]):
         self.git, self.api, self.repo = git, api, repo
         self.required = required
+        self.jobs: dict[tuple, list[dict]] = {}  # of the runs that ended
 
     # ---- git ----
 
@@ -210,7 +211,13 @@ class Proof:
         ]
 
     def jobs_of(self, run: dict) -> list[dict]:
-        return _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
+        this = (run["id"], run.get("run_attempt"))
+        if this in self.jobs:
+            return self.jobs[this]
+        jobs = _list(self.api(f"actions/runs/{run['id']}/jobs?per_page=100"), "jobs")
+        if run.get("status") == "completed":
+            self.jobs[this] = jobs
+        return jobs
 
     def green(self, commit: str, event: str, branch: str, first_try: bool) -> list[str]:
         """Every required check succeeded on `commit`, in this repository's own runs; with
@@ -361,18 +368,25 @@ class Proof:
         )
 
     def main_is_not_red(self, commit: str) -> None:
+        """Told by the newest round that ran: a skipped one is no pass."""
         for path in self.workflows(commit):
             ended = self.ended_on_main(path.rsplit("/", 1)[1])
-            newest = next((r for r in ended if r.get("event") == "push"), {})
+            ran = (
+                r
+                for r in ended
+                if r.get("event") == "push"
+                and (r.get("conclusion") != "success" or not skipped(self.jobs_of(r)))
+            )
+            newest = next(ran, {})
             if newest.get("conclusion") != "success":
                 raise Doubt(
                     f"main is red ({path} ended {newest.get('conclusion')} on"
                     f" {str(newest.get('head_sha'))[:10]}): the short way is closed until it is green"
                 )
 
-    def caught_up(self, commit: str, live: str) -> str:
+    def caught_up(self, commit: str, live: str) -> None:
         """Main's checks passed at or after what is live, before the merge, and where one
-        was skipped its proof still holds. The commit of main's last full round."""
+        was skipped its proof still holds."""
         line = self.out(
             "rev-list", "--first-parent", f"--max-count={LOOK_BACK}", f"{commit}^"
         ).splitlines()
@@ -385,7 +399,7 @@ class Proof:
             try:
                 if not all(self.green(older, "push", "main", first_try=False)):
                     self.before_the_merge(older)
-                return self.last_full(commit)
+                return
             except Doubt as doubt:
                 # a run still going may settle it; an ended one will not
                 why = doubt if why is None or isinstance(doubt, NotYet) else why
@@ -495,7 +509,9 @@ class Proof:
         if self.migrated(live_server, commit):
             raise Doubt("it carries a migration: those wait for main's own checks")
         self.main_is_not_red(commit)
-        checked = self.caught_up(commit, live)
+        self.caught_up(commit, live)
+        # a round that is due holds up only this proof, never the merge of a group
+        checked = self.last_full(commit)
         # after the waiting: it asks GitHub once for each release since the last try
         self.the_live_game_works(commit, live, floor)
         itself = [p for p in self.changed(checked, commit) if PROTECTED.match(p)]

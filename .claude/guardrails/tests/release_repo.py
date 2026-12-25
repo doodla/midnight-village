@@ -64,6 +64,10 @@ def read_once(git, remote: Path):
     return asking
 
 
+def may_skip(path: str) -> bool:
+    return not path.endswith("pr-description.yml")
+
+
 class GitHub:
     """Runs, jobs, pull requests and their events, as the API gives them."""
 
@@ -101,8 +105,11 @@ class GitHub:
                 **over,
             }
             self.runs.append(run)
+            ours = (event, branch) == ("push", "main")
+            first = {"conclusion": "success" if ours else "skipped"}
             self.jobs[number] = [
-                {"name": n, "conclusion": "success"} for n in self.repo.names[path]
+                *({"name": n, "conclusion": "success"} for n in self.repo.names[path]),
+                *([{"name": f"Some {live_proof.FIRST_JOB}", **first}] * may_skip(path)),
             ]
             made.append(run)
         return made
@@ -112,15 +119,16 @@ class GitHub:
         skipped matrix job's name is never filled in: "Screens strict at 360" is not there."""
         runs = self.check(commit, "push", "main")
         for run in runs[:2]:
-            names = {
-                re.sub(r"\d+$", "${{ matrix.width }}", job["name"])
-                for job in self.jobs[run["id"]]
-            }
-            self.jobs[run["id"]] = [
-                {"name": f"Some {live_proof.FIRST_JOB}", "conclusion": "success"},
-                *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
-            ]
+            self.skip(run)
         return runs
+
+    def skip(self, run: dict) -> None:
+        *rest, first = self.jobs[run["id"]]
+        names = {re.sub(r"\d+$", "${{ matrix.width }}", job["name"]) for job in rest}
+        self.jobs[run["id"]] = [
+            {**first, "conclusion": "success"},
+            *({"name": name, "conclusion": "skipped"} for name in sorted(names)),
+        ]
 
     def live_check(
         self, commit: str, conclusion: str = "success", tried: str = "success"
