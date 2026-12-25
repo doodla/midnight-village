@@ -66,7 +66,7 @@ void main() {
       board.show(recordedMe('me_choose_prompt_$role'));
       await tester.pumpWidget(board.build());
       await tester.pump();
-      expect(button(tester), (NightCopy.whoIsWithYou, ButtonPhase.ready));
+      expect(button(tester), (TalkCopy.myNight, ButtonPhase.ready));
       expect(_nothing, findsNothing);
       // The card asks too, though this board was at rest long before.
       await tester.pump(LiftedEdge.first);

@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:midnight_village/design_system/primitives/countdown.dart';
 import 'package:midnight_village/design_system/night/night_board.dart';
 import 'package:midnight_village/design_system/night/night_pick.dart';
+import 'package:midnight_village/design_system/night/own_night_card.dart';
 import 'package:midnight_village/design_system/night/choose_prompt.dart';
 import 'package:midnight_village/design_system/teach/lifted_edge.dart';
 import 'package:midnight_village/design_system/faces/night_report.dart';
@@ -229,6 +230,38 @@ void main() {
       await film.run(tester, _step, 'in');
     }
     await film.run(tester, const Duration(milliseconds: 500), 'after');
+    debugDisableShadows = true;
+    await s.close(tester);
+  });
+
+  testWidgets('held: a finger holds the own card while the night ends; it '
+      'covers as the finger lifts', (tester) async {
+    await _phone(tester);
+    debugDisableShadows = false;
+    final s = await ShellSetup.pump(
+      tester,
+      recordedMe('me_choose_prompt_werewolf_pack'),
+      learned: const {Cue.hold, Cue.nightChoose},
+    );
+    await s.settle(tester);
+    s.answerNightResultsSeen();
+    await _loadPictures(tester);
+    final film = _Film('held');
+    final you = tester.getCenter(find.byType(OwnNightCard));
+    await film.run(tester, const Duration(milliseconds: 340), 'night');
+    final finger = await tester.startGesture(you);
+    await film.run(tester, const Duration(milliseconds: 850), 'finger');
+    final talk = recordedMe('me_discussion_choose_werewolf_pack');
+    s.answerMe(talk);
+    s.ws
+      ..addServerEvent(GameEvents.ownView(talk))
+      ..addServerEvent(GameEvents.phaseChange(phase: 'discussion'));
+    await film.run(tester, const Duration(milliseconds: 68), 'finger');
+    await _loadPictures(tester);
+    await film.run(tester, Motion.dawn * 1.5, 'finger');
+    s.waited += const Duration(seconds: 5);
+    await finger.up();
+    await film.run(tester, const Duration(milliseconds: 1000), 'after');
     debugDisableShadows = true;
     await s.close(tester);
   });

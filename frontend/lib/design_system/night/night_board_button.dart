@@ -80,7 +80,7 @@ mixin _NightBoardButton
     if (widget.prompt.sleeps) {
       if (_asksToLook) {
         return PrimaryButton(
-          label: NightCopy.whoIsWithYou,
+          label: TalkCopy.myNight,
           againNames: true,
           onPressed: _peek,
         );

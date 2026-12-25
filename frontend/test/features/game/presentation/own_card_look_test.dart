@@ -22,7 +22,7 @@ const _sleepers = {
 };
 
 Finder get _face => find.byType(HeldFace);
-Finder get _look => find.widgetWithText(PrimaryButton, NightCopy.whoIsWithYou);
+Finder get _look => find.widgetWithText(PrimaryButton, TalkCopy.myNight);
 Finder get _nothing => find.text(NightCopy.nothingToDo).hitTestable();
 
 Future<ShellSetup> _board(WidgetTester tester, String role) async {

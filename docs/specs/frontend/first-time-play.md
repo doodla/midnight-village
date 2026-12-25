@@ -60,8 +60,7 @@ like is its picture (`just look <state>`, `just screens`); what it says is the c
      down with its check, over `TalkCopy.takeBack`.
    A practice player is done at once. No copy says whom anyone voted for before the end board; the night names no one.
 9. **Sentences.** At most 8 words; only a role card's may be longer (operator, 24 December 2026; section 3, "Role
-   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and
-   `NightCopy.whoIsWithYou`, and on the role
+   text"). No "!", "please", "Are you sure" or "you can". The only questions are "Who dies today?" and on the role
    cards the three that name the case a player is in (`questionKept`). Plumbing words ("server", "error", "loading") are banned (`banned` in
    `frontend/test/design_system/copy/copy_rules.dart`).
 10. **Amber.** One amber fill per screen, always the primary button; art is exempt. On day grounds it gets a 2 px
@@ -324,9 +323,9 @@ The faces: `frontend/lib/design_system/faces/face_content.dart`.
   every role alike; its flap stirs as 08 opens until it was opened once (no words). A hold shows it while it lasts;
   a tap shows it for its reading time, then it covers.
 - **What the night action told (24 December 2026: 31 of 31 such cards stood at 0 s and held up the table):** the card
-  the night has open, by itself or by a tap, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
-  its reading time (`ReadingTime`); a touch on it does it at once, a resting finger or a screen reader
-  keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
+  the night has open, by itself, by a tap or under a finger, stays over 08 as the day comes, and goes into My night by itself once 08 stands and it was up for
+  its reading time (`ReadingTime`); a touch on it does it at once, a finger on it (since the night, too)
+  or a screen reader keeps it. It leaves the clock and Ready free. News the night's end brings opens as the day begins to come, the sunrise
   behind it. The last one to choose pressed for it, so it goes the same way; what nobody pressed for (the Insomniac's
   look) stays until the first touch anywhere, which still does its own thing. While the card goes, its place takes late taps. Ready answers
   all the while. A phone that slept or was offline as 08 opened plays no card.
@@ -433,9 +432,9 @@ the Doppelganger; no sound or vibration at night.
 - **No gate at night.** Holding "You" shows what you may do (a role told its team: the board says it); once the turn is over, only what it did.
 - **The button follows the SERVER's prompt**; cards a pick cannot take are dimmed, so a slip cannot waste a turn.
   Doing nothing is picking "You". The phone holds no rules: it compares picks with the prompt's shapes.
-- **A phone with nothing to choose** is asked one thing, the same whatever the role: `NightCopy.whoIsWithYou`
-  (December 2026: Werewolves met their partner only in the morning). It names the news, never the card, which they have
-  read; where nobody is, the card says `RoleCopy.sleep`. The card lifts its lower
+- **A phone with nothing to choose** has one button, the same whatever the role: `TalkCopy.myNight`
+  (December 2026: Werewolves met their partner only in the morning), the name of the envelope that holds the card
+  by day; where nobody is, the card says `RoleCopy.sleep`. The card lifts its lower
   edge once, once more if nobody looks, then never. A tap on the card or the button shows it (a press under 0.3 s
   is a tap, though the face showed): one height for every sleeper, covered at a tap or after its reading time, kept by
   a resting finger, open again at will. The foot is empty
