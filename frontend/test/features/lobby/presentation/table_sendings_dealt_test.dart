@@ -157,6 +157,52 @@ void main() {
       });
     });
 
+    MyTable? board(String id) => MyTable.parse(
+      serverMyTable(
+        code: sendingsCode,
+        status: 'finished',
+        gameId: id,
+        phase: 'results',
+      ),
+    );
+
+    test('as old, and the phone wakes on the board of a finished game: '
+        'dropped, no line on that board', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: board('g1'));
+        final answer = Completer<void>();
+        phone
+          ..line = (() => answer.future)
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        answer.completeError(_dealt);
+        phone.clock.flushMicrotasks();
+        expect(phone.ended, 'false');
+        nothingMore(phone, [none0]);
+      });
+    });
+
+    test('told as too old, then the phone wakes on the board of the game '
+        'after: the line does not follow it there', () {
+      onSendingsPhone((phone) {
+        seated(phone, held: none, now: at('g1'));
+        final answer = Completer<void>();
+        phone
+          ..line = (() => answer.future)
+          ..leave()
+          ..slept = const Duration(minutes: 20);
+        answer.completeError(_dealt);
+        phone.clock.flushMicrotasks();
+        expect(phone.now?.lost, isTrue);
+        when(
+          () => phone.service.fetchMyTable(),
+        ).thenAnswer((_) async => board('g2'));
+        phone.container.invalidate(myTableProvider);
+        phone.pass(1);
+        nothingMore(phone, [none0]);
+      });
+    });
+
     test('as old, and a game runs: dropped', () {
       onSendingsPhone((phone) {
         seated(phone, held: none, now: at('g1', playing: true));

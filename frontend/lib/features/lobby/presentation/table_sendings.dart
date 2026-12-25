@@ -152,8 +152,8 @@ class TableSendings extends Notifier<TableSending?> {
   /// whether it goes once more, for the game `/me/table/` names. Not while
   /// that one is played: it was dealt since the tap. A tap older than
   /// [HealTiming.repeatFor] may be from before that game (the phone slept,
-  /// say): it is told as not sent ([LeaveTooOld]), and the next one names the
-  /// game.
+  /// say): on 02 it is told as not sent ([LeaveTooOld]), and the next one
+  /// names the game.
   Future<bool> _learnsGame(TapCopy copy, MeantFor sent) async {
     if (!sent.inNoGame) return false;
     final leave = copy._record;
@@ -164,6 +164,7 @@ class TableSendings extends Notifier<TableSending?> {
     }
     if (_olderThan(leave, ref.read(healTimingProvider).repeatFor)) {
       _seatRead(copy, now);
+      if (_onABoard(now)) return false;
       throw const LeaveTooOld();
     }
     leave.learns(game);
@@ -496,11 +497,18 @@ class TableSendings extends Notifier<TableSending?> {
   }
 
   /// What `/me/table/` saying [now] makes of a [leave] with no answer: true,
-  /// off the table; false, in a game dealt since the tap; null, it still goes.
+  /// off the table; false, in a game dealt since the tap; null, it still goes
+  /// (or, too old to go, is still told).
   bool? _leftBy(TapRecord leave, MyTable? now) {
     if (now?.lobbyCode != leave.code) return true;
-    return _isDealt(leave, now) && _isPlaying(now) ? false : null;
+    if (_isDealt(leave, now) && _isPlaying(now)) return false;
+    return leave.lastError is LeaveTooOld && _onABoard(now) ? false : null;
   }
+
+  /// The phone shows a game's own board, not 02: the server names a game to
+  /// its players alone.
+  static bool _onABoard(MyTable? now) =>
+      now?.gameId != null && now?.status != TableStatus.waiting;
 
   static bool _isPlaying(MyTable? now) =>
       now?.status == TableStatus.inGame && now?.gamePhase != GamePhase.results;
