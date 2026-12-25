@@ -125,6 +125,48 @@ void main() {
     });
   });
 
+  testWidgets('a name somebody at the table has: 01 says so with the cursor '
+      'after the name, and the next one is sent', (tester) async {
+    final setup = await TableSetup.pump(tester, signedInAs: 'Ben');
+    _answer(setup, 'join_name_taken', 409);
+    await _land(tester, await _typeAndJoin(tester, setup));
+
+    expect(find.text(BannerCopy.nameTaken), findsOneWidget);
+    expect(_typed(tester), ['Ben', _code]);
+    final name = find.byType(EditableText).first;
+    expect(tester.widget<EditableText>(name).focusNode.hasFocus, isTrue);
+    final sent = setup.http.requests.lastWhere((r) => r.path == _path);
+    expect(sent.data, {'names_apart': true});
+
+    await tester.enterText(find.byType(TextField).first, 'Ben K');
+    await tester.pump();
+    expect(find.text(BannerCopy.nameTaken), findsNothing);
+    await setup.close(tester);
+  });
+
+  testWidgets('a letter the name has no room for shakes the paper', (
+    tester,
+  ) async {
+    final setup = await TableSetup.pump(tester);
+    final field = find.byType(TextField).first;
+    double at() => tester.getTopLeft(field).dx;
+    final rest = at();
+    Future<bool> shakes(String typed) async {
+      await tester.enterText(field, typed);
+      var moved = false;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        moved = moved || at() != rest;
+      }
+      return moved;
+    }
+
+    expect(await shakes('Rosalind Fairweather'), isFalse);
+    expect(await shakes('Rosalind Fairweathers'), isTrue);
+    expect(_typed(tester), contains('Rosalind Fairweather'));
+    await setup.close(tester);
+  });
+
   group('a typed code, signed out (the account is made on the way)', () {
     for (final (sample, status, banner) in [
       ..._refusals.take(1),

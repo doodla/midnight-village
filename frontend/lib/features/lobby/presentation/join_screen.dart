@@ -228,6 +228,11 @@ class OpeningWait extends ConsumerWidget {
 /// A name as the server takes it: letters, digits and single spaces, no
 /// space first.
 class _NameFormatter extends TextInputFormatter {
+  _NameFormatter({required this.onFull});
+
+  /// A letter past the last one the name has room for.
+  final VoidCallback onFull;
+
   static final _unwanted = RegExp(r'[^\p{L}\p{N} ]', unicode: true);
 
   @override
@@ -239,6 +244,7 @@ class _NameFormatter extends TextInputFormatter {
         .replaceAll(_unwanted, '')
         .replaceAll(RegExp(' {2,}'), ' ')
         .replaceFirst(RegExp('^ '), '');
+    if (text.trimRight().characters.length > JoinView.nameLength) onFull();
     if (text == newValue.text) return newValue;
     return TextEditingValue(
       text: text,

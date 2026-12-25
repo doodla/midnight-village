@@ -416,6 +416,7 @@ class JoinFlow extends _$JoinFlow {
       'lobby_not_found' => const JoinFlowState(
         banner: BannerCopy.lobbyNotFound,
       ),
+      'name_taken' => const JoinFlowState(banner: BannerCopy.nameTaken),
       'lobby_full' => const JoinFlowState(banner: BannerCopy.lobbyFull),
       'lobby_closed' => const JoinFlowState(banner: BannerCopy.lobbyClosed),
       // The server's coming refusal (409, with that table's code): the

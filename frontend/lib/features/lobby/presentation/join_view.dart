@@ -169,6 +169,12 @@ class _JoinViewState extends State<JoinView> {
   @override
   void didUpdateWidget(JoinView old) {
     super.didUpdateWidget(old);
+    // The name is what to change: the cursor stands after it.
+    if (widget.banner == BannerCopy.nameTaken && old.banner != widget.banner) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.takesFocus) _nameFocus.requestFocus();
+      });
+    }
     final typed = widget.draft?.name ?? '';
     if (_name.text.isNotEmpty || typed.isEmpty) return;
     _typed = (typed, _code.text);
@@ -266,6 +272,9 @@ class _JoinViewState extends State<JoinView> {
   }
 
   final _nameNudge = GlobalKey<NudgeState>();
+  late final _nameLetters = _NameFormatter(
+    onFull: () => _nameNudge.currentState?.nudge(),
+  );
 
   /// A tap on what needs a name before there is one: the cursor goes to the
   /// name field and it is nudged, so the button never looks dead.
@@ -362,7 +371,7 @@ class _JoinViewState extends State<JoinView> {
                             semanticLabel: JoinCopy.nameHint,
                             autofocus: widget.takesFocus && widget.name.isEmpty,
                             maxLength: JoinView.nameLength,
-                            inputFormatters: [_NameFormatter()],
+                            inputFormatters: [_nameLetters],
                             textInputAction: TextInputAction.go,
                             onSubmitted: (_) => _nameEntered(link),
                           ),

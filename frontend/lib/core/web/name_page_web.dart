@@ -10,6 +10,7 @@ external _Page? get _page;
 
 extension type _Page._(JSObject _) implements JSObject {
   external JSPromise<JSString> get name;
+  external void taken();
   external void close();
 }
 
@@ -27,7 +28,10 @@ class _WebNamePage implements NamePage {
   final _Page _over;
 
   @override
-  late final Future<String> name = _over.name.toDart.then((n) => n.toDart);
+  Future<String> get name => _over.name.toDart.then((n) => n.toDart);
+
+  @override
+  void taken() => _over.taken();
 
   @override
   Future<void> close() async {

@@ -4,6 +4,9 @@ part of 'copy.dart';
 abstract final class BannerCopy {
   static const lobbyNotFound = Words._('No table with that code.');
   static const lobbyFull = Words._('That table is full.');
+
+  /// The name typed is another's at that table.
+  static const nameTaken = Words._('Taken here');
   static const lobbyClosed = Words._('That table is playing now.');
   static const alreadyInLobby = Words._("You're at another table.");
   static const goThere = Words._('Go there');

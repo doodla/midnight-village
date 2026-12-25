@@ -135,7 +135,8 @@ class LobbyService {
     }
   }
 
-  /// Joins an existing lobby by code.
+  /// Joins an existing lobby by code. A name somebody there has is refused
+  /// (409 `name_taken`): this app can say so.
   ///
   /// POST /lobbies/<code>/join/
   Future<LobbyState> joinLobby(Door door, String code) async {
@@ -143,6 +144,7 @@ class LobbyService {
       final response = await _client.post<Map<String, dynamic>>(
         door,
         '/lobbies/$code/join/',
+        data: {'names_apart': true},
       );
       return _parseLobbyResponse(response);
     } on DioException catch (e) {

@@ -197,11 +197,19 @@
         text = text.normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '');
         return Array.from(text).slice(0, 20).join('');
       }
+      function shake() {
+        paper.classList.remove('shake');
+        void paper.offsetWidth;
+        paper.classList.add('shake');
+      }
       function typed(event) {
         if (!(event && event.isComposing)) {
           var name = clean(field.value);
+          // A letter too many: the paper shakes it off.
+          if (Array.from(field.value.trim()).length > 20 && Array.from(name).length === 20) shake();
           if (name !== field.value) field.value = name;
         }
+        if (said.textContent === 'Taken here') said.textContent = '';
         form.classList.toggle('bare', !clean(field.value).trim());
         fit();
       }
@@ -221,9 +229,7 @@
         if (asked) return;
         if (!name) {
           field.focus();
-          paper.classList.remove('shake');
-          void paper.offsetWidth;
-          paper.classList.add('shake');
+          shake();
           return;
         }
         waits(true);
@@ -246,13 +252,13 @@
       });
       slip.addEventListener('click', function () { slip.close(); });
       // Join was tapped, and the app is on its way; or it did not come, and Join says so.
-      function waits(on) {
+      function waits(on, why) {
         asked = on;
         field.readOnly = on;
         form.classList.toggle('busy', on);
         form.setAttribute('aria-busy', String(on));
-        said.textContent = on ? '' : 'Not connected';
-        button.textContent = on ? 'Join' : 'Try again';
+        said.textContent = why || '';
+        button.textContent = why === 'Not connected' ? 'Try again' : 'Join';
       }
       function named() { return new Promise(function (resolve) { give = resolve; }); }
       window.mvNamePage = {
@@ -262,12 +268,18 @@
         lost: function () {
           if (!asked) return;
           this.name = named();
-          waits(false);
+          waits(false, 'Not connected');
+        },
+        // Somebody at the table has that name: another is asked for, the cursor after this one.
+        taken: function () {
+          this.name = named();
+          waits(false, 'Taken here');
+          field.focus();
         },
         // The phone is back on a line: what Join was tapped for goes on by itself. A name
         // being changed waits for its own tap.
         again: function () {
-          if (!said.textContent || document.activeElement === field || clean(field.value).trim() !== sent) return false;
+          if (said.textContent !== 'Not connected' || document.activeElement === field || clean(field.value).trim() !== sent) return false;
           join();
           return true;
         },

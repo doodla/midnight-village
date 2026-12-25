@@ -15,8 +15,9 @@ import '../../../helpers/table_setup.dart';
 // field lies over the app until the app has used the name (#607).
 
 class _Page implements NamePage {
-  final typed = Completer<String>();
+  var typed = Completer<String>();
   var closed = 0;
+  var takens = 0;
 
   /// Asked as the page goes: is the app's own first page still drawn?
   bool Function()? asks;
@@ -24,6 +25,12 @@ class _Page implements NamePage {
 
   @override
   Future<String> get name => typed.future;
+
+  @override
+  void taken() {
+    takens++;
+    typed = Completer<String>();
+  }
 
   @override
   Future<void> close() async {
@@ -128,6 +135,34 @@ void main() {
       await setup.close(tester);
     });
   }
+
+  testWidgets('a name somebody at the table has: the page asks again, and the '
+      'next one sits down', (tester) async {
+    final page = _Page();
+    page.asks = () => find.byType(JoinView).evaluate().isNotEmpty;
+    final setup = await _open(tester, page);
+    final joined = ContractSamples.map('http/lobby/joined');
+    setup.http.answer(
+      'POST',
+      _join,
+      ContractSamples.map('http/lobby/join_name_taken'),
+      status: 409,
+    );
+    page.typed.complete('Ana');
+    await _frames(tester);
+    expect(page.takens, 1);
+    expect(page.closed, 0);
+
+    setup.http
+      ..answer('POST', _join, joined)
+      ..answer('GET', '/lobbies/$_code/', joined);
+    page.typed.complete('Ben');
+    await _frames(tester);
+    expect(page.closed, 1);
+    expect(page.overFirstPage, isFalse);
+    expect(_sent(setup, _join), 2);
+    await setup.close(tester);
+  });
 
   testWidgets('no answer before there is an account: the name stands in 01, '
       'which leaves the keyboard down', (tester) async {

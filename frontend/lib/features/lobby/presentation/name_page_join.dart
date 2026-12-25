@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/web/name_page_stub.dart'
     if (dart.library.js_interop) '../../../core/web/name_page_web.dart';
+import '../../../design_system/copy/copy.dart';
 import '../../auth/domain/auth_state.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../../../core/requests/player_request.dart';
@@ -47,12 +48,21 @@ class NamePageJoin extends Notifier<bool> {
     final page = ref.read(namePageProvider);
     if (page == null || _taken) return;
     _taken = true;
-    final name = await page.name;
+    var name = await page.name;
     if (_named) return;
     _named = true;
     try {
       ref.read(joinDraftProvider.notifier).keep(JoinDraft(name: name));
-      if (await ref.read(joinFlowProvider.notifier).join(name, code)) {
+      final flow = ref.read(joinFlowProvider.notifier);
+      var sat = await flow.join(name, code);
+      while (!sat &&
+          ref.read(joinFlowProvider).banner == BannerCopy.nameTaken) {
+        page.taken();
+        name = await page.name;
+        ref.read(joinDraftProvider.notifier).keep(JoinDraft(name: name));
+        sat = await flow.join(name, code);
+      }
+      if (sat) {
         home();
       } else if (ref.read(authProvider) is AuthAuthenticated) {
         // Their account was made: 01 comes back once it is known that they

@@ -833,6 +833,7 @@ const _endYouLines = [
 final banners = <(String, String?)>[
   (BannerCopy.lobbyNotFound, null),
   (BannerCopy.lobbyFull, null),
+  (BannerCopy.nameTaken, null),
   (BannerCopy.lobbyClosed, null),
   (BannerCopy.alreadyInLobby, BannerCopy.goThere),
   (BannerCopy.tableClosed, BannerCopy.goHome),
