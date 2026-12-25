@@ -39,9 +39,11 @@ async function rows({ browser, url, check }) {
   await lost.waitForTimeout(500);
   check(await soon(lost, () => document.querySelector('#mv-name .said').textContent !== ''), 'tried again with no line it says so again');
   await lost.fill('#mv-name input', 'An');
-  await lost.evaluate(() => window.dispatchEvent(new Event('online')));
+  check(await lost.evaluate(() => {
+    window.dispatchEvent(new Event('online'));
+    return !document.querySelector('#mv-name input').readOnly;
+  }), 'the line is back: a name being typed is not sent by itself');
   await lost.waitForTimeout(800);
-  check(await lost.evaluate(() => !document.querySelector('#mv-name input').readOnly), 'the line is back: a name being typed is not sent by itself');
   await lost.fill('#mv-name input', 'Anna');
   up = true;
   await lost.click('#mv-name button');
