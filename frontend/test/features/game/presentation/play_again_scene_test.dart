@@ -384,17 +384,24 @@ void main() {
     await s.close(tester);
   });
 
-  for (final name in [CommonCopy.leave, EndCopy.playAgain]) {
-    testWidgets('a guest whose finger is on $name as the host plays again, '
-        'or just after, presses nothing at the table', (tester) async {
+  // A finger already down on the board's own Leave is that board's press, not
+  // the table's: it is not asked about here.
+  for (final (name, early) in [
+    (CommonCopy.leave, false),
+    (EndCopy.playAgain, false),
+    (EndCopy.playAgain, true),
+  ]) {
+    testWidgets('a guest whose finger comes to $name just after the host '
+        'plays again${early ? ', or was on it,' : ''} presses nothing at the '
+        'table', (tester) async {
       final s = await _atEnd(tester, viewer: 'Ben');
       final at = tester.getCenter(find.text(name).last);
-      final early = await tester.startGesture(at);
+      final finger = early ? await tester.startGesture(at) : null;
       _tableWaits(s, host: false);
       s.ws.addServerEvent(ContractSamples.map('ws/game/play_again'));
       await _begun(tester);
       final sent = s.http.requests.where((r) => r.method != 'GET').length;
-      await early.up();
+      await finger?.up();
       await tester.pump(_ms * 100);
       await pressAtLikeAFinger(tester, at);
       await tester.pump(_ms * 20);
